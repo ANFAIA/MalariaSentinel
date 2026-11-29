@@ -1,7 +1,7 @@
 # Charcas individuales, duración por área y competencia calibrada
 
 *   **Author:** david-fm
-*   **Status:** Plan redactado, revisado con los revisores EGM (2026-11-28) y corregido; pendiente de ejecución
+*   **Status:** Plan redactado; revisado con los revisores EGM el 2026-11-28 y reescrito después con las decisiones del autor (sin segunda revisión); pendiente de ejecución
 *   **Date:** 2026-11-28
 *   **Base:** rama `sim/individualization-movement` (`5b2a4a2`); este plan vive en la rama `sim/charcas-individuales`.
 *   **Origen:** fusión de dos implementaciones del problema de las charcas (`sim/criaderos-clases` y `worktree-criaderos-escalas-deteccion`, referencias históricas, no dependencias), un plan de charcas individuales, cinco fichas de literatura y los artículos leídos en texto completo que figuran en References. Este plan es autocontenido: las Premisas que cita están resumidas en el Apéndice A.
