@@ -59,3 +59,30 @@ add_executable(config_dump config_dump.cpp)
 target_link_libraries(config_dump
     PRIVATE mal_abm_fast_core mal_abm_fast::warnings nlohmann_json::nlohmann_json
 )
+
+# ---------------------------------------------------------------------------
+# Individual breeding pools (plan charcas-individuales). One static library per
+# package so that a half-written file of another package never breaks a build.
+# ---------------------------------------------------------------------------
+add_library(mal_pool_geo STATIC
+    pool_registry.cpp
+    pool_search_index.cpp
+    pool_world.cpp
+    pool_artifact_reader.cpp
+)
+target_link_libraries(mal_pool_geo PUBLIC mal_abm_fast_core)
+
+add_executable(pools_dump pools_dump.cpp)
+target_link_libraries(pools_dump PRIVATE mal_pool_geo mal_abm_fast::warnings)
+
+add_library(mal_pool_aquatic STATIC
+    pool_cohort_bank.cpp
+    pool_aquatic.cpp
+)
+target_link_libraries(mal_pool_aquatic PUBLIC mal_abm_fast_core)
+
+add_library(mal_pool_female STATIC
+    pool_oviposition.cpp
+    exploration.cpp
+)
+target_link_libraries(mal_pool_female PUBLIC mal_abm_fast_core)

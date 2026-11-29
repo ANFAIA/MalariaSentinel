@@ -66,3 +66,13 @@ Fecha: 2026-10-20 · agente 3.
   ClimateEngine.StaticBandsReachAccessor compartían un filename fixed
   en tmp entre PROCESOS ctest -j (nc_create 13/race) — filename único
   por pid (test_coordinator/test_climate/test_env_reader/test_habitat_engine).
+
+## v4 — charcas individuales (plan `docs/plans/in-process/charcas-individuales.md`)
+
+- `version` 3 → 4; `contracts.habitat` "4.0" → "5.0" (artefacto de fracciones a 100 m y registro de charcas).
+- Claves nuevas, **aditivas** (ninguna retirada en W0; la retirada va en W3): `pools.*`, `larva.*`, `rain_loss.*`, `cohort.*`,
+  `oviposition.perception_radius_m`, `oviposition.edge_weight`, `oviposition.none_weight`,
+  `aquatic_stress.desicc_late_grace_days`, `aquatic_stress.desicc_late_daily`.
+- `pools.enabled = false`: el camino de parches sigue siendo el valor por defecto hasta W3.
+- Valores provisionales de `rain_loss.l_max` y `rain_loss.q_ref` (los de TP §6): los reemplaza la calibración de `tools/calibrate_rain_loss.py`.
+- Rechazo al cargar de `humidity.*`, `soil.*`, `lambda_h`, `s_c`, `s_w` (TP §12).

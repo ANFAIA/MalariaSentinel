@@ -138,8 +138,9 @@ def dump_raw(path: str | os.PathLike[str] | None = None) -> dict[str, Any]:
     # py-only input-loader section with no C++ consumer or config_dump entry
     # (task-08), so emitting it would break the py⇄C++ key parity contract.
     for sec in ("ingest", "adults", "eip", "transmission", "dispersal",
-                "host_seeking", "integration", "mating", "oviposition",
-                "aquatic_stages", "thermal", "gonotrophic", "rng"):
+                "host_seeking", "integration", "mating", "oviposition", "pools",
+                "aquatic_stages", "larva", "rain_loss", "cohort", "thermal",
+                "gonotrophic", "rng"):
         for k, v in data[sec].items():
             out[f"{sec}.{k}"] = v
     return out

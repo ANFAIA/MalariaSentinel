@@ -86,6 +86,10 @@ int main(int argc, char** argv) {
             cfg.aquatic_stress.wash_fraction_max;
         out["aquatic_stress.vulnerable_instar_max"] =
             cfg.aquatic_stress.vulnerable_instar_max;
+        out["aquatic_stress.desicc_late_grace_days"] =
+            cfg.aquatic_stress.desicc_late_grace_days;
+        out["aquatic_stress.desicc_late_daily"] =
+            cfg.aquatic_stress.desicc_late_daily;
         out["urban.beta_urban"] = cfg.urban.beta_urban;
         out["urban.rain_pools_built_damage"] =
             cfg.urban.rain_pools_built_damage;
@@ -271,6 +275,30 @@ int main(int argc, char** argv) {
         out["oviposition.step_m"] = cfg.oviposition.step_m;
         out["oviposition.min_attraction"] = cfg.oviposition.min_attraction;
         out["oviposition.timeout_days"] = cfg.oviposition.timeout_days;
+        out["oviposition.perception_radius_m"] = cfg.oviposition.perception_radius_m;
+        out["oviposition.edge_weight"] = cfg.oviposition.edge_weight;
+        out["oviposition.none_weight"] = cfg.oviposition.none_weight;
+        out["pools.enabled"] = cfg.pools.enabled;
+        out["pools.n0_per_km2"] = cfg.pools.n0_per_km2;
+        out["pools.area_ln_mu"] = cfg.pools.area_ln_mu;
+        out["pools.area_ln_sigma"] = cfg.pools.area_ln_sigma;
+        out["pools.area_min_m2"] = cfg.pools.area_min_m2;
+        out["pools.area_max_m2"] = cfg.pools.area_max_m2;
+        out["pools.area_xi_correlation"] = cfg.pools.area_xi_correlation;
+        out["pools.block_degrees"] = cfg.pools.block_degrees;
+        out["pools.water_block_min_fraction"] = cfg.pools.water_block_min_fraction;
+        out["larva.survival_s0"] = cfg.larva.survival_s0;
+        out["larva.capacity_per_m2"] = cfg.larva.capacity_per_m2;
+        out["rain_loss.l_max"] = cfg.rain_loss.l_max;
+        out["rain_loss.q_ref"] = cfg.rain_loss.q_ref;
+        out["rain_loss.stage_ratio_l1"] = cfg.rain_loss.stage_ratio_l1;
+        out["rain_loss.stage_ratio_l2"] = cfg.rain_loss.stage_ratio_l2;
+        out["rain_loss.stage_ratio_l3"] = cfg.rain_loss.stage_ratio_l3;
+        out["rain_loss.stage_ratio_l4"] = cfg.rain_loss.stage_ratio_l4;
+        out["rain_loss.egg_ratio"] = cfg.rain_loss.egg_ratio;
+        out["rain_loss.pupa_ratio"] = cfg.rain_loss.pupa_ratio;
+        out["cohort.merge_tolerance"] = cfg.cohort.merge_tolerance;
+        out["cohort.merge_lnp_tolerance"] = cfg.cohort.merge_lnp_tolerance;
         out["aquatic_stages.egg_daily_mort"] =
             cfg.aquatic_stages.egg_daily_mort;
         out["aquatic_stages.pupa_daily_mort"] =

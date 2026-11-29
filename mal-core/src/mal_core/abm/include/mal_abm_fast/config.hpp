@@ -122,6 +122,12 @@ struct AquaticStressCfg {
     /// instars above it are not affected by the desiccation stressor
     /// (`aquatic_stress.vulnerable_instar_max`).
     int vulnerable_instar_max = 0;
+    /// Dry days of grace (d) before L3-L4 and pupae start to die in a dry pool
+    /// (`aquatic_stress.desicc_late_grace_days`).
+    double desicc_late_grace_days = 0.0;
+    /// Daily mortality (1/d) of L3-L4 and pupae in a dry pool after the grace
+    /// (`aquatic_stress.desicc_late_daily`).
+    double desicc_late_daily = 0.0;
 };
 
 /// Corrections the built surface applies to the habitat potential
@@ -524,6 +530,14 @@ struct OvipositionCfg {
     /// Maximum number of days a female keeps searching for a breeding site
     /// before giving up (`oviposition.timeout_days`).
     int timeout_days = 0;
+    /// Perception radius r_p (m) of a gravid female for breeding pools
+    /// (`oviposition.perception_radius_m`).
+    double perception_radius_m = 0.0;
+    /// Weight (in (0,1]) of a pool at distance r_p relative to one at distance 0;
+    /// fixes the decay scale s = r_p/ln(1/edge_weight) (`oviposition.edge_weight`).
+    double edge_weight = 0.0;
+    /// Weight W_0 of the "none" option in the choice (`oviposition.none_weight`).
+    double none_weight = 0.0;
 };
 
 /// Mortality and density dependence of the aquatic stages
@@ -549,6 +563,63 @@ struct AquaticStagesCfg {
     /// is missing — the freshwater anchor, which yields a suitability of 1
     /// (`aquatic_stages.salinity_missing_psu`).
     double salinity_missing_psu = 0.0;
+};
+
+/// Individual breeding-pool registry (`pools:` section).
+struct PoolsCfg {
+    /// Integration switch: false = patch path, true = pools (`pools.enabled`).
+    bool enabled = false;
+    /// Candidate-site density (sites/km2) (`pools.n0_per_km2`).
+    double n0_per_km2 = 0.0;
+    /// Mean of ln(area in m2) (`pools.area_ln_mu`).
+    double area_ln_mu = 0.0;
+    /// Standard deviation of ln(area) (`pools.area_ln_sigma`).
+    double area_ln_sigma = 0.0;
+    /// Lower truncation of the area (m2) (`pools.area_min_m2`).
+    double area_min_m2 = 0.0;
+    /// Upper truncation of the area (m2) (`pools.area_max_m2`).
+    double area_max_m2 = 0.0;
+    /// Gaussian correlation rho_c between the area percentile and the
+    /// persistence threshold (`pools.area_xi_correlation`).
+    double area_xi_correlation = 0.0;
+    /// Side of the generation block in degrees (`pools.block_degrees`).
+    double block_degrees = 0.0;
+    /// Minimum water or wetland fraction of a block to create its permanent
+    /// pool (`pools.water_block_min_fraction`).
+    double water_block_min_fraction = 0.0;
+};
+
+/// Whole-phase Beverton-Holt larval competition (`larva:` section).
+struct LarvaCfg {
+    /// Basal survival to pupation s0 (`larva.survival_s0`).
+    double survival_s0 = 0.0;
+    /// Capacity per square metre kappa (larvae/m2) (`larva.capacity_per_m2`).
+    double capacity_per_m2 = 0.0;
+};
+
+/// Larval loss by rainfall (`rain_loss:` section).
+struct RainLossCfg {
+    /// Maximum excess loss l_max (`rain_loss.l_max`).
+    double l_max = 0.0;
+    /// Rain scale Q_ref (mm) (`rain_loss.q_ref`).
+    double q_ref = 0.0;
+    /// Relative loss of L1..L4 (`rain_loss.stage_ratio_l1` .. `_l4`).
+    double stage_ratio_l1 = 0.0;
+    double stage_ratio_l2 = 0.0;
+    double stage_ratio_l3 = 0.0;
+    double stage_ratio_l4 = 0.0;
+    /// Relative loss of eggs (`rain_loss.egg_ratio`).
+    double egg_ratio = 0.0;
+    /// Relative loss of pupae (`rain_loss.pupa_ratio`).
+    double pupa_ratio = 0.0;
+};
+
+/// Merge tolerances of the per-pool sub-cohorts (`cohort:` section).
+struct CohortCfg {
+    /// Maximum difference of development fraction to merge (`cohort.merge_tolerance`).
+    double merge_tolerance = 0.0;
+    /// Maximum difference of ln p to merge (`cohort.merge_lnp_tolerance`).
+    double merge_lnp_tolerance = 0.0;
 };
 
 /// Time integration of the movement cascade (`integration:` section).
@@ -668,6 +739,14 @@ struct ModelConfig {
     /// The `aquatic_stages:` section — aquatic mortality and density
     /// dependence.
     AquaticStagesCfg aquatic_stages;
+    /// The `pools:` section — the individual breeding-pool registry.
+    PoolsCfg pools;
+    /// The `larva:` section — whole-phase larval competition.
+    LarvaCfg larva;
+    /// The `rain_loss:` section — larval loss by rainfall.
+    RainLossCfg rain_loss;
+    /// The `cohort:` section — sub-cohort merge tolerances.
+    CohortCfg cohort;
     /// The `thermal:` section — thermal development and egg-production
     /// curves.
     ThermalCfg thermal;

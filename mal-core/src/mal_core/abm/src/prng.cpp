@@ -148,6 +148,23 @@ uint64_t derive_substream_seed(uint64_t master, std::string_view label) {
     return splitmix64_step(state);
 }
 
+uint64_t mix64(uint64_t seed, int32_t ix, int32_t iy, uint32_t type, uint32_t j) {
+    uint64_t st = seed;
+    const uint64_t parts[4] = {static_cast<uint64_t>(static_cast<uint32_t>(ix)),
+                               static_cast<uint64_t>(static_cast<uint32_t>(iy)),
+                               static_cast<uint64_t>(type),
+                               static_cast<uint64_t>(j)};
+    for (const uint64_t v : parts) {
+        st ^= v;
+        (void)splitmix64_step(st);
+    }
+    return st;
+}
+
+double open_unit(uint64_t& state) {
+    return (static_cast<double>(splitmix64_step(state) >> 11) + 0.5) / 9007199254740992.0;
+}
+
 // -- F1.b canonical: Prng ----------------------------------------------------
 //
 // The `Prng` class holds its 4-word xoshiro256** state inline (s_[0..3]).

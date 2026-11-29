@@ -46,7 +46,7 @@ def _message(path: pathlib.Path) -> str:
 def test_canonical_yaml_validates_and_is_typed():
     cfg = validate_model_config()
     assert isinstance(cfg, ModelConfig)
-    assert cfg.version == 3
+    assert cfg.version == 4
     assert isinstance(cfg.pluvial.rain_scale_mm, float)
     assert cfg.pluvial.rain_scale_mm == 2.5
     assert cfg.num_persistent == 3
@@ -581,7 +581,7 @@ def test_paso4_keys_validate_with_plan_values():
     assert cfg.mating.p_mate_male_fraction == 0.072
     assert cfg.mating.male_females_per_night_max == 3
     assert cfg.mating.rain_suppresses_swarming is True
-    assert cfg.contracts.habitat == "4.0"
+    assert cfg.contracts.habitat == "5.0"
     assert cfg.contracts.cogs_state == "4.0"   # flips to 5.0 in Paso 11 (single band)
 
 

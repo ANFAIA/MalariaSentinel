@@ -149,6 +149,8 @@ class AquaticStress(_StrictModel):
     wash_threshold_mm: float
     wash_fraction_max: float
     vulnerable_instar_max: int
+    desicc_late_grace_days: float
+    desicc_late_daily: float
 
 
 class Urban(_StrictModel):
@@ -349,6 +351,9 @@ class Oviposition(_StrictModel):
     step_m: float
     min_attraction: float
     timeout_days: int
+    perception_radius_m: float
+    edge_weight: float
+    none_weight: float
 
 
 class Integration(_StrictModel):
@@ -391,6 +396,43 @@ class AquaticStages(_StrictModel):
     salinity_missing_psu: float
 
 
+class Pools(_StrictModel):
+    """The individual breeding-pool registry: site density, area law, threshold correlation and block geometry."""
+    enabled: bool
+    n0_per_km2: float
+    area_ln_mu: float
+    area_ln_sigma: float
+    area_min_m2: float
+    area_max_m2: float
+    area_xi_correlation: float
+    block_degrees: float
+    water_block_min_fraction: float
+
+
+class Larva(_StrictModel):
+    """The whole-phase Beverton-Holt larval competition: basal survival and capacity per square metre."""
+    survival_s0: float
+    capacity_per_m2: float
+
+
+class RainLoss(_StrictModel):
+    """The rainfall larval loss: saturating excess loss and the per-stage relative loss."""
+    l_max: float
+    q_ref: float
+    stage_ratio_l1: float
+    stage_ratio_l2: float
+    stage_ratio_l3: float
+    stage_ratio_l4: float
+    egg_ratio: float
+    pupa_ratio: float
+
+
+class Cohort(_StrictModel):
+    """The merge tolerances of the per-pool, per-arrival-day sub-cohorts."""
+    merge_tolerance: float
+    merge_lnp_tolerance: float
+
+
 class Rng(_StrictModel):
     """The seeds of the random number generators used by the aquatic submodel."""
     aquatic_seed_washout: int
@@ -422,6 +464,10 @@ class ModelConfig(_StrictModel):
     mating: Mating
     oviposition: Oviposition
     aquatic_stages: AquaticStages
+    pools: Pools
+    larva: Larva
+    rain_loss: RainLoss
+    cohort: Cohort
     thermal: Thermal
     gonotrophic: Gonotrophic
     rng: Rng
@@ -793,6 +839,42 @@ class ModelConfig(_StrictModel):
         if self.dispersal.night_start_hour == self.dispersal.night_end_hour:
             errors.append(
                 "dispersal.night_start_hour must differ from night_end_hour")
+
+        pools = self.pools
+        if not (0.0 <= pools.area_xi_correlation <= 1.0):
+            errors.append("pools.area_xi_correlation must be in [0, 1]")
+        if not (0.0 < pools.area_min_m2 < pools.area_max_m2):
+            errors.append("pools: require 0 < area_min_m2 < area_max_m2")
+        for key in ("n0_per_km2", "area_ln_sigma", "block_degrees"):
+            if getattr(pools, key) <= 0:
+                errors.append(f"pools.{key} must be > 0")
+        if not (0.0 < pools.water_block_min_fraction <= 1.0):
+            errors.append("pools.water_block_min_fraction must be in (0, 1]")
+        ovi = self.oviposition
+        if ovi.perception_radius_m <= 0:
+            errors.append("oviposition.perception_radius_m must be > 0")
+        for key in ("edge_weight", "none_weight"):
+            if not (0.0 < getattr(ovi, key) <= 1.0):
+                errors.append(f"oviposition.{key} must be in (0, 1]")
+        if self.larva.survival_s0 <= 0 or self.larva.survival_s0 > 1:
+            errors.append("larva.survival_s0 must be in (0, 1]")
+        if self.larva.capacity_per_m2 <= 0:
+            errors.append("larva.capacity_per_m2 must be > 0")
+        rl = self.rain_loss
+        if not (0.0 < rl.l_max <= 1.0):
+            errors.append("rain_loss.l_max must be in (0, 1]")
+        if rl.q_ref <= 0:
+            errors.append("rain_loss.q_ref must be > 0")
+        for key in ("stage_ratio_l1", "stage_ratio_l2", "stage_ratio_l3",
+                    "stage_ratio_l4", "egg_ratio", "pupa_ratio"):
+            if not (0.0 <= getattr(rl, key) <= 1.0):
+                errors.append(f"rain_loss.{key} must be in [0, 1]")
+        for key in ("merge_tolerance", "merge_lnp_tolerance"):
+            if getattr(self.cohort, key) <= 0:
+                errors.append(f"cohort.{key} must be > 0")
+        for key in ("desicc_late_grace_days", "desicc_late_daily"):
+            if getattr(self.aquatic_stress, key) < 0:
+                errors.append(f"aquatic_stress.{key} must be >= 0")
 
         if errors:
             raise ValueError(

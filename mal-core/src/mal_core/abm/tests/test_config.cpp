@@ -43,10 +43,10 @@ static std::string canonical_yaml() {
 
 TEST(ConfigParser, ParsesCanonicalModelConstants) {
     const auto cfg = mal_abm_fast::parse_config_file(canonical_yaml());
-    EXPECT_EQ(cfg.version, 3);
+    EXPECT_EQ(cfg.version, 4);
     EXPECT_EQ(cfg.contracts.env_nc, "3.0");
     EXPECT_EQ(cfg.contracts.cogs_state, "4.0");
-    EXPECT_EQ(cfg.contracts.habitat, "4.0");
+    EXPECT_EQ(cfg.contracts.habitat, "5.0");
     EXPECT_FLOAT_EQ(cfg.pluvial.rain_scale_mm, 2.5f);
     EXPECT_FLOAT_EQ(cfg.habitat.activation_min_engine, 0.01f);
     EXPECT_FLOAT_EQ(cfg.habitat.candidate_min_engine, 0.01f);
@@ -256,7 +256,7 @@ TEST(ConfigPaso4, BooleanMustBeTrueOrFalse) {
 
 TEST(ConfigParser, LoadConfigSingletonResolved) {
     const auto& cfg = mal_abm_fast::load_config();
-    EXPECT_EQ(cfg.version, 3);
+    EXPECT_EQ(cfg.version, 4);
 }
 
 // -- task-07: struct defaults are YAML-bound (no compiled model values) -------
@@ -336,4 +336,34 @@ TEST(ConfigBoundDefaults, NightWindowComesFromYaml) {
     EXPECT_EQ(mal_abm_fast::nighttime_hours_count(),
               (cfg.dispersal.night_end_hour -
                cfg.dispersal.night_start_hour + 24) % 24);
+}
+
+// -- plan charcas-individuales (W0): new keys and forbidden keys -------------
+TEST(ConfigPools, NewKeysLoadWithPlanValues) {
+    const auto cfg = mal_abm_fast::parse_config_file(canonical_yaml());
+    EXPECT_FALSE(cfg.pools.enabled);
+    EXPECT_DOUBLE_EQ(cfg.pools.n0_per_km2, 800.0);
+    EXPECT_DOUBLE_EQ(cfg.pools.area_xi_correlation, 0.9);
+    EXPECT_DOUBLE_EQ(cfg.larva.survival_s0, 0.532);
+    EXPECT_DOUBLE_EQ(cfg.larva.capacity_per_m2, 1605.0);
+    EXPECT_DOUBLE_EQ(cfg.rain_loss.l_max, 0.6);
+    EXPECT_DOUBLE_EQ(cfg.rain_loss.stage_ratio_l4, 0.27);
+    EXPECT_DOUBLE_EQ(cfg.cohort.merge_tolerance, 0.02);
+    EXPECT_DOUBLE_EQ(cfg.oviposition.perception_radius_m, 70.0);
+    EXPECT_DOUBLE_EQ(cfg.oviposition.edge_weight, 0.3);
+    EXPECT_DOUBLE_EQ(cfg.oviposition.none_weight, 0.3);
+    EXPECT_DOUBLE_EQ(cfg.aquatic_stress.desicc_late_grace_days, 1.0);
+    EXPECT_DOUBLE_EQ(cfg.aquatic_stress.desicc_late_daily, 0.5);
+}
+
+TEST(ConfigPools, ForbiddenSoilAndHumidityKeysAreRejected) {
+    std::ifstream in(canonical_yaml());
+    std::stringstream ss;
+    ss << in.rdbuf();
+    const std::string base = ss.str();
+    for (const char* extra : {"\nsoil:\n  s_c: 1.0\n", "\nhumidity:\n  a: 1.0\n",
+                              "\naquatic_stress_extra:\n  lambda_h: 0.5\n"}) {
+        const std::string path = write_temp("forbidden.yaml", base + extra);
+        EXPECT_THROW(mal_abm_fast::parse_config_file(path), mal_abm_fast::ConfigError) << extra;
+    }
 }

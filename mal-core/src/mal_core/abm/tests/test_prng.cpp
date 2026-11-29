@@ -333,3 +333,26 @@ TEST(MalAbmFastPrng, BinomialLowPLargeN) {
     const double mean = sum / static_cast<double>(N);
     EXPECT_NEAR(mean, 10.0, 0.5);
 }
+
+// -- plan charcas-individuales: mix64 / open_unit (reference vectors computed
+// independently in Python from the definition in DIP §2) -------------------
+TEST(PoolSeed, Mix64MatchesReferenceVector) {
+    EXPECT_EQ(mal_abm_fast::mix64(12345ULL, 3, -4, 2U, 7U), 8709371129897469933ULL);
+    EXPECT_EQ(mal_abm_fast::mix64(1ULL, 0, 0, 0U, 0xFFFFFFFFU), 8709371129945065428ULL);
+}
+
+TEST(PoolSeed, OpenUnitMatchesReferenceVectorAndIsOpen) {
+    uint64_t st = mal_abm_fast::mix64(12345ULL, 3, -4, 2U, 7U);
+    const double expect[4] = {0.7398275990942198, 0.51412390876870662,
+                              0.85693236626594649, 0.22076198680765952};
+    for (double e : expect) {
+        const double u = mal_abm_fast::open_unit(st);
+        EXPECT_NEAR(u, e, 1e-15);
+        EXPECT_GT(u, 0.0);
+        EXPECT_LT(u, 1.0);
+    }
+}
+
+TEST(PoolSeed, DifferentBlocksGiveDifferentStreams) {
+    EXPECT_NE(mal_abm_fast::mix64(7ULL, 1, 2, 0U, 0U), mal_abm_fast::mix64(7ULL, 2, 1, 0U, 0U));
+}

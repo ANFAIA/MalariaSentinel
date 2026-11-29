@@ -25,14 +25,18 @@
 \expandafter\def\csname ms@k@aquatic_stages.salinity_missing_psu\endcsname{0.0}
 \expandafter\def\csname ms@k@aquatic_stress.desicc_base_daily\endcsname{0.1}
 \expandafter\def\csname ms@k@aquatic_stress.desicc_grace_days\endcsname{5.0}
+\expandafter\def\csname ms@k@aquatic_stress.desicc_late_daily\endcsname{0.5}
+\expandafter\def\csname ms@k@aquatic_stress.desicc_late_grace_days\endcsname{1.0}
 \expandafter\def\csname ms@k@aquatic_stress.desicc_ramp_decay\endcsname{0.3}
 \expandafter\def\csname ms@k@aquatic_stress.vulnerable_instar_max\endcsname{2}
 \expandafter\def\csname ms@k@aquatic_stress.wash_fraction_max\endcsname{0.6}
 \expandafter\def\csname ms@k@aquatic_stress.wash_threshold_mm\endcsname{40.0}
 \expandafter\def\csname ms@k@capacity.persistent_availability\endcsname{1.0}
+\expandafter\def\csname ms@k@cohort.merge_lnp_tolerance\endcsname{0.05}
+\expandafter\def\csname ms@k@cohort.merge_tolerance\endcsname{0.02}
 \expandafter\def\csname ms@k@contracts.cogs_state\endcsname{"4.0"}
 \expandafter\def\csname ms@k@contracts.env_nc\endcsname{"3.0"}
-\expandafter\def\csname ms@k@contracts.habitat\endcsname{"4.0"}
+\expandafter\def\csname ms@k@contracts.habitat\endcsname{"5.0"}
 \expandafter\def\csname ms@k@dispersal.flight_hour\endcsname{20}
 \expandafter\def\csname ms@k@dispersal.night_end_hour\endcsname{6}
 \expandafter\def\csname ms@k@dispersal.night_start_hour\endcsname{18}
@@ -89,6 +93,8 @@
 \expandafter\def\csname ms@k@integration.landing_speed_mm_s\endcsname{50.0}
 \expandafter\def\csname ms@k@integration.phase_duration_hours\endcsname{"12.0, 4.0, 6.0, 2.0"}
 \expandafter\def\csname ms@k@integration.plume_memory_s\endcsname{0.7}
+\expandafter\def\csname ms@k@larva.capacity_per_m2\endcsname{1605.0}
+\expandafter\def\csname ms@k@larva.survival_s0\endcsname{0.532}
 \expandafter\def\csname ms@k@mating.female_attendance_rate\endcsname{0.1033}
 \expandafter\def\csname ms@k@mating.local_swarm_male_offer_factor\endcsname{0.0}
 \expandafter\def\csname ms@k@mating.male_females_per_night_max\endcsname{3}
@@ -104,7 +110,10 @@
 \expandafter\def\csname ms@k@mating.swarm_markers_source\endcsname{"engineering prior"}
 \expandafter\def\csname ms@k@mating.swarm_start_min_after_sunset\endcsname{5.0}
 \expandafter\def\csname ms@k@oviposition.detect_range_m\endcsname{2000.0}
+\expandafter\def\csname ms@k@oviposition.edge_weight\endcsname{0.3}
 \expandafter\def\csname ms@k@oviposition.min_attraction\endcsname{0.3}
+\expandafter\def\csname ms@k@oviposition.none_weight\endcsname{0.3}
+\expandafter\def\csname ms@k@oviposition.perception_radius_m\endcsname{70.0}
 \expandafter\def\csname ms@k@oviposition.scale_m\endcsname{50.0}
 \expandafter\def\csname ms@k@oviposition.step_m\endcsname{50.0}
 \expandafter\def\csname ms@k@oviposition.timeout_days\endcsname{7}
@@ -112,6 +121,23 @@
 \expandafter\def\csname ms@k@pluvial.delta_days\endcsname{1.0}
 \expandafter\def\csname ms@k@pluvial.dry_memory_days\endcsname{5.0}
 \expandafter\def\csname ms@k@pluvial.rain_scale_mm\endcsname{2.5}
+\expandafter\def\csname ms@k@pools.area_ln_mu\endcsname{1.34}
+\expandafter\def\csname ms@k@pools.area_ln_sigma\endcsname{1.5}
+\expandafter\def\csname ms@k@pools.area_max_m2\endcsname{100.0}
+\expandafter\def\csname ms@k@pools.area_min_m2\endcsname{0.02}
+\expandafter\def\csname ms@k@pools.area_xi_correlation\endcsname{0.9}
+\expandafter\def\csname ms@k@pools.block_degrees\endcsname{0.0009}
+\expandafter\def\csname ms@k@pools.enabled\endcsname{false}
+\expandafter\def\csname ms@k@pools.n0_per_km2\endcsname{800.0}
+\expandafter\def\csname ms@k@pools.water_block_min_fraction\endcsname{0.01}
+\expandafter\def\csname ms@k@rain_loss.egg_ratio\endcsname{0.0}
+\expandafter\def\csname ms@k@rain_loss.l_max\endcsname{0.6}
+\expandafter\def\csname ms@k@rain_loss.pupa_ratio\endcsname{0.0}
+\expandafter\def\csname ms@k@rain_loss.q_ref\endcsname{23.7}
+\expandafter\def\csname ms@k@rain_loss.stage_ratio_l1\endcsname{1.0}
+\expandafter\def\csname ms@k@rain_loss.stage_ratio_l2\endcsname{0.76}
+\expandafter\def\csname ms@k@rain_loss.stage_ratio_l3\endcsname{0.51}
+\expandafter\def\csname ms@k@rain_loss.stage_ratio_l4\endcsname{0.27}
 \expandafter\def\csname ms@k@rng.aquatic_seed_larva_mortality\endcsname{123}
 \expandafter\def\csname ms@k@rng.aquatic_seed_stage_mortality\endcsname{42}
 \expandafter\def\csname ms@k@rng.aquatic_seed_washout\endcsname{789}
@@ -409,7 +435,7 @@
 \expandafter\def\csname ms@k@transmission.initial_vector_infected_frac\endcsname{0.0}
 \expandafter\def\csname ms@k@urban.beta_urban\endcsname{0.75}
 \expandafter\def\csname ms@k@urban.rain_pools_built_damage\endcsname{0.3}
-\expandafter\def\csname ms@k@version\endcsname{3}
+\expandafter\def\csname ms@k@version\endcsname{4}
 \expandafter\def\csname ms@k@wildlife.class_suitability.bare\endcsname{0.2}
 \expandafter\def\csname ms@k@wildlife.class_suitability.built\endcsname{0.05}
 \expandafter\def\csname ms@k@wildlife.class_suitability.crops\endcsname{0.3}

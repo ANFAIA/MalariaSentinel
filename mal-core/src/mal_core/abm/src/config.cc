@@ -502,6 +502,26 @@ ModelConfig parse_config_file(const std::string& path) {
     L.root = &root;
     L.path = path;
 
+    // Forbidden keys (plan charcas-individuales, TP §12): soil moisture and
+    // groundwater are excluded from the model, not deferred.
+    {
+        static const char* const kForbidden[] = {"humidity", "soil", "lambda_h", "s_c", "s_w"};
+        auto is_forbidden = [](const std::string& k) {
+            for (const char* f : kForbidden) if (k == f) return true;
+            return false;
+        };
+        for (const auto& [name, node] : root.map) {
+            if (is_forbidden(name)) {
+                L.bad_type.push_back(name + " (forbidden key: soil moisture and groundwater are excluded, plan TP section 12)");
+            }
+            for (const auto& [inner, _unused] : node.map) {
+                if (is_forbidden(inner)) {
+                    L.bad_type.push_back(name + "." + inner + " (forbidden key: soil moisture and groundwater are excluded, plan TP section 12)");
+                }
+            }
+        }
+    }
+
     ModelConfig cfg;
     cfg.version = L.integer(L.key(&root, "", "version"), "version");
     const YNode* contracts = L.section(&root, "contracts");
@@ -565,6 +585,12 @@ ModelConfig parse_config_file(const std::string& path) {
     cfg.aquatic_stress.vulnerable_instar_max = L.integer(
         L.key(aq, "aquatic_stress", "vulnerable_instar_max"),
         "aquatic_stress.vulnerable_instar_max");
+    cfg.aquatic_stress.desicc_late_grace_days = L.num(
+        L.key(aq, "aquatic_stress", "desicc_late_grace_days"),
+        "aquatic_stress.desicc_late_grace_days");
+    cfg.aquatic_stress.desicc_late_daily = L.num(
+        L.key(aq, "aquatic_stress", "desicc_late_daily"),
+        "aquatic_stress.desicc_late_daily");
 
     // -- urban ---------------------------------------------------------------
     const YNode* urb = L.section(&root, "urban");
@@ -963,6 +989,13 @@ ModelConfig parse_config_file(const std::string& path) {
     cfg.oviposition.timeout_days = L.integer(
         L.key(ov, "oviposition", "timeout_days"),
         "oviposition.timeout_days");
+    cfg.oviposition.perception_radius_m = L.num(
+        L.key(ov, "oviposition", "perception_radius_m"),
+        "oviposition.perception_radius_m");
+    cfg.oviposition.edge_weight = L.num(
+        L.key(ov, "oviposition", "edge_weight"), "oviposition.edge_weight");
+    cfg.oviposition.none_weight = L.num(
+        L.key(ov, "oviposition", "none_weight"), "oviposition.none_weight");
 
     // -- aquatic_stages ------------------------------------------------------
     const YNode* stg = L.section(&root, "aquatic_stages");
@@ -984,6 +1017,36 @@ ModelConfig parse_config_file(const std::string& path) {
     cfg.aquatic_stages.salinity_missing_psu = L.num(
         L.key(stg, "aquatic_stages", "salinity_missing_psu"),
         "aquatic_stages.salinity_missing_psu");
+
+    // -- pools / larva / rain_loss / cohort (plan charcas-individuales) -------
+    const YNode* pl = L.section(&root, "pools");
+    cfg.pools.enabled = L.boolean(L.key(pl, "pools", "enabled"), "pools.enabled");
+    cfg.pools.n0_per_km2 = L.num(L.key(pl, "pools", "n0_per_km2"), "pools.n0_per_km2");
+    cfg.pools.area_ln_mu = L.num(L.key(pl, "pools", "area_ln_mu"), "pools.area_ln_mu");
+    cfg.pools.area_ln_sigma = L.num(L.key(pl, "pools", "area_ln_sigma"), "pools.area_ln_sigma");
+    cfg.pools.area_min_m2 = L.num(L.key(pl, "pools", "area_min_m2"), "pools.area_min_m2");
+    cfg.pools.area_max_m2 = L.num(L.key(pl, "pools", "area_max_m2"), "pools.area_max_m2");
+    cfg.pools.area_xi_correlation = L.num(
+        L.key(pl, "pools", "area_xi_correlation"), "pools.area_xi_correlation");
+    cfg.pools.block_degrees = L.num(L.key(pl, "pools", "block_degrees"), "pools.block_degrees");
+    cfg.pools.water_block_min_fraction = L.num(
+        L.key(pl, "pools", "water_block_min_fraction"), "pools.water_block_min_fraction");
+    const YNode* lv = L.section(&root, "larva");
+    cfg.larva.survival_s0 = L.num(L.key(lv, "larva", "survival_s0"), "larva.survival_s0");
+    cfg.larva.capacity_per_m2 = L.num(L.key(lv, "larva", "capacity_per_m2"), "larva.capacity_per_m2");
+    const YNode* rl = L.section(&root, "rain_loss");
+    cfg.rain_loss.l_max = L.num(L.key(rl, "rain_loss", "l_max"), "rain_loss.l_max");
+    cfg.rain_loss.q_ref = L.num(L.key(rl, "rain_loss", "q_ref"), "rain_loss.q_ref");
+    cfg.rain_loss.stage_ratio_l1 = L.num(L.key(rl, "rain_loss", "stage_ratio_l1"), "rain_loss.stage_ratio_l1");
+    cfg.rain_loss.stage_ratio_l2 = L.num(L.key(rl, "rain_loss", "stage_ratio_l2"), "rain_loss.stage_ratio_l2");
+    cfg.rain_loss.stage_ratio_l3 = L.num(L.key(rl, "rain_loss", "stage_ratio_l3"), "rain_loss.stage_ratio_l3");
+    cfg.rain_loss.stage_ratio_l4 = L.num(L.key(rl, "rain_loss", "stage_ratio_l4"), "rain_loss.stage_ratio_l4");
+    cfg.rain_loss.egg_ratio = L.num(L.key(rl, "rain_loss", "egg_ratio"), "rain_loss.egg_ratio");
+    cfg.rain_loss.pupa_ratio = L.num(L.key(rl, "rain_loss", "pupa_ratio"), "rain_loss.pupa_ratio");
+    const YNode* co = L.section(&root, "cohort");
+    cfg.cohort.merge_tolerance = L.num(L.key(co, "cohort", "merge_tolerance"), "cohort.merge_tolerance");
+    cfg.cohort.merge_lnp_tolerance = L.num(
+        L.key(co, "cohort", "merge_lnp_tolerance"), "cohort.merge_lnp_tolerance");
 
     // -- thermal -------------------------------------------------------------
     const YNode* thm = L.section(&root, "thermal");

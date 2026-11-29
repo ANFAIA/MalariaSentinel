@@ -200,3 +200,70 @@ target_link_libraries(test_scenario_seeding
     PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings netCDF::netcdf
 )
 gtest_discover_tests(test_scenario_seeding DISCOVERY_TIMEOUT 30)
+
+# ---------------------------------------------------------------------------
+# Individual breeding pools (plan charcas-individuales): one executable per test,
+# linked against the library of its package. `pool_all` builds all of them.
+# ---------------------------------------------------------------------------
+set(POOL_TEST_TARGETS)
+add_executable(test_pool_registry test_pool_registry.cpp)
+target_link_libraries(test_pool_registry
+    PRIVATE mal_pool_geo GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_pool_registry DISCOVERY_TIMEOUT 30)
+list(APPEND POOL_TEST_TARGETS test_pool_registry)
+add_executable(test_pool_search_index test_pool_search_index.cpp)
+target_link_libraries(test_pool_search_index
+    PRIVATE mal_pool_geo GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_pool_search_index DISCOVERY_TIMEOUT 30)
+list(APPEND POOL_TEST_TARGETS test_pool_search_index)
+add_executable(test_pool_world test_pool_world.cpp)
+target_link_libraries(test_pool_world
+    PRIVATE mal_pool_geo GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_pool_world DISCOVERY_TIMEOUT 30)
+list(APPEND POOL_TEST_TARGETS test_pool_world)
+add_executable(test_pool_artifact_reader test_pool_artifact_reader.cpp)
+target_link_libraries(test_pool_artifact_reader
+    PRIVATE mal_pool_geo GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_pool_artifact_reader DISCOVERY_TIMEOUT 30)
+list(APPEND POOL_TEST_TARGETS test_pool_artifact_reader)
+add_executable(test_competition test_competition.cpp)
+target_link_libraries(test_competition
+    PRIVATE mal_pool_aquatic GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_competition DISCOVERY_TIMEOUT 30)
+list(APPEND POOL_TEST_TARGETS test_competition)
+add_executable(test_rain_loss test_rain_loss.cpp)
+target_link_libraries(test_rain_loss
+    PRIVATE mal_pool_aquatic GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_rain_loss DISCOVERY_TIMEOUT 30)
+list(APPEND POOL_TEST_TARGETS test_rain_loss)
+add_executable(test_cohort_merge test_cohort_merge.cpp)
+target_link_libraries(test_cohort_merge
+    PRIVATE mal_pool_aquatic GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_cohort_merge DISCOVERY_TIMEOUT 30)
+list(APPEND POOL_TEST_TARGETS test_cohort_merge)
+add_executable(test_desiccation test_desiccation.cpp)
+target_link_libraries(test_desiccation
+    PRIVATE mal_pool_aquatic GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_desiccation DISCOVERY_TIMEOUT 30)
+list(APPEND POOL_TEST_TARGETS test_desiccation)
+add_executable(test_gravid_search test_gravid_search.cpp)
+target_link_libraries(test_gravid_search
+    PRIVATE mal_pool_female GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_gravid_search DISCOVERY_TIMEOUT 30)
+list(APPEND POOL_TEST_TARGETS test_gravid_search)
+add_executable(test_exploration test_exploration.cpp)
+target_link_libraries(test_exploration
+    PRIVATE mal_pool_female GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_exploration DISCOVERY_TIMEOUT 30)
+list(APPEND POOL_TEST_TARGETS test_exploration)
+add_custom_target(pool_all DEPENDS ${POOL_TEST_TARGETS} pools_dump)

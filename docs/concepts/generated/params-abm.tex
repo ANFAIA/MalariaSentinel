@@ -10,7 +10,7 @@ Key & Value & Unit & Read by \\
 \code{adults.mort\_floor} & 0.6 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/wire.hpp \\
 \code{adults.opt\_c} & 25.0 & °C & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/wire.hpp, mal-core/src/mal\_core/abm/src/mosquito\_submodel.cpp \\
 \code{adults.sigma\_c} & 15.0 & °C & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/wire.hpp \\
-\code{aquatic\_stages.egg\_daily\_mort} & 0.08 & 1/día & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/aquatic\_cohort\_bank.cpp \\
+\code{aquatic\_stages.egg\_daily\_mort} & 0.08 & 1/día & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp, mal-core/src/mal\_core/abm/src/aquatic\_cohort\_bank.cpp \\
 \code{aquatic\_stages.larva\_bh\_alpha} & 0.05 & adimensional & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/wire.hpp … (+2 more) \\
 \code{aquatic\_stages.larva\_bh\_s0} & 0.95 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/wire.hpp \\
 \code{aquatic\_stages.last\_larval\_instar} & 4 & instar & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/aquatic\_cohort\_bank.cpp \\
@@ -18,6 +18,8 @@ Key & Value & Unit & Read by \\
 \code{aquatic\_stages.salinity\_missing\_psu} & 0.0 & psu & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/aquatic\_cohort\_bank.cpp, mal-core/src/mal\_core/abm/src/climate.cpp \\
 \code{aquatic\_stress.desicc\_base\_daily} & 0.1 & 1/día & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/aquatic\_stress.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp \\
 \code{aquatic\_stress.desicc\_grace\_days} & 5.0 & días & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/aquatic\_stress.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp \\
+\code{aquatic\_stress.desicc\_late\_daily} & 0.5 & 1/día & (loaded, never used) \\
+\code{aquatic\_stress.desicc\_late\_grace\_days} & 1.0 & días & (loaded, never used) \\
 \code{aquatic\_stress.desicc\_ramp\_decay} & 0.3 & 1/día & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/aquatic\_stress.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp \\
 \code{aquatic\_stress.vulnerable\_instar\_max} & 2 & instar & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/aquatic\_cohort\_bank.cpp \\
 \code{aquatic\_stress.wash\_fraction\_max} & 0.6 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/aquatic\_stress.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp \\
@@ -25,7 +27,7 @@ Key & Value & Unit & Read by \\
 \code{capacity.persistent\_availability} & 1.0 & adimensional & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/habitat\_availability.hpp \\
 \code{contracts.cogs\_state} & "4.0" & string & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/output\_contract.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/wire.hpp \\
 \code{contracts.env\_nc} & "3.0" & string & (loaded, never used) \\
-\code{contracts.habitat} & "4.0" & string & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/aquatic\_cohort\_bank.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/aquatic\_stress.hpp … (+28 more) \\
+\code{contracts.habitat} & "5.0" & string & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/aquatic\_cohort\_bank.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/aquatic\_stress.hpp … (+28 more) \\
 \code{dispersal.flight\_hour} & 20 & h & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/engine.cpp \\
 \code{dispersal.night\_end\_hour} & 6 & h & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/multirate\_scheduler.hpp \\
 \code{dispersal.night\_start\_hour} & 18 & h & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/multirate\_scheduler.hpp \\
@@ -48,11 +50,11 @@ Key & Value & Unit & Read by \\
 \code{gonotrophic.resting\_duration\_days} & 0.5 & días & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/gonotrophic\_cycle.hpp \\
 \code{habitat.activation\_min\_engine} & 0.01 & índice & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/aquatic\_stress.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+3 more) \\
 \code{habitat.candidate\_min\_engine} & 0.01 & índice & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/coordinator.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/habitat\_engine.hpp \\
-\code{habitat\_types.dynamics.crop\_pluvial} & "pluvial" & categórico & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{habitat\_types.dynamics.open\_pluvial} & "pluvial" & categórico & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{habitat\_types.dynamics.surface\_persistent} & "persistent" & categórico & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{habitat\_types.dynamics.urban\_persistent} & "persistent" & categórico & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{habitat\_types.dynamics.wetland\_persistent} & "persistent" & categórico & mal-core/src/mal\_core/abm/src/config.cc \\
+\code{habitat\_types.dynamics.crop\_pluvial} & "pluvial" & categórico & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{habitat\_types.dynamics.open\_pluvial} & "pluvial" & categórico & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{habitat\_types.dynamics.surface\_persistent} & "persistent" & categórico & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{habitat\_types.dynamics.urban\_persistent} & "persistent" & categórico & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{habitat\_types.dynamics.wetland\_persistent} & "persistent" & categórico & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
 \code{habitat\_types.dynamics.wetland\_pluvial} & "pluvial" & categórico & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/habitat\_engine.cpp \\
 \code{habitat\_types.types} & "surface\_persistent, wetland\_persistent, urban\_persistent, wetland\_pluvial, open\_pluvial, crop\_pluvial" & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/bite\_ledger.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+5 more) \\
 \code{host\_seeking.indoor\_attraction\_add} & 0.72 & adimensional & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/coordinator.cpp \\
@@ -61,7 +63,10 @@ Key & Value & Unit & Read by \\
 \code{host\_seeking.starvation\_days} & 7 & días & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/wire.hpp \\
 \code{host\_seeking.urbanicity\_add} & 0.2 & adimensional & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/coordinator.cpp \\
 \code{oviposition.detect\_range\_m} & 2000.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/oviposition\_seeking.hpp, mal-core/src/mal\_core/abm/src/mosquito\_submodel.cpp \\
+\code{oviposition.edge\_weight} & 0.3 & adimensional & (loaded, never used) \\
 \code{oviposition.min\_attraction} & 0.3 & adimensional & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/oviposition\_seeking.hpp, mal-core/src/mal\_core/abm/src/oviposition\_seeking.cpp \\
+\code{oviposition.none\_weight} & 0.3 & adimensional & (loaded, never used) \\
+\code{oviposition.perception\_radius\_m} & 70.0 & m & (loaded, never used) \\
 \code{oviposition.scale\_m} & 50.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/oviposition\_seeking.hpp … (+3 more) \\
 \code{oviposition.step\_m} & 50.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/oviposition\_seeking.hpp … (+2 more) \\
 \code{oviposition.timeout\_days} & 7 & días & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/wire.hpp \\
@@ -108,11 +113,11 @@ Key & Value & Unit & Read by \\
 \code{species.arabiensis.salinity\_slope} & 0.15 & psu⁻¹ & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp, mal-core/src/mal\_core/abm/src/species\_params.cpp \\
 \code{species.arabiensis.terminal\_radius\_m} & 0.15 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.arabiensis.visual\_radius\_m} & 0.485 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
-\code{species.arabiensis.weights.crop\_pluvial} & 0.1 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.arabiensis.weights.open\_pluvial} & 0.55 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.arabiensis.weights.surface\_persistent} & 0.1 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.arabiensis.weights.urban\_persistent} & 0.15 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.arabiensis.weights.wetland\_persistent} & 0.1 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
+\code{species.arabiensis.weights.crop\_pluvial} & 0.1 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.arabiensis.weights.open\_pluvial} & 0.55 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.arabiensis.weights.surface\_persistent} & 0.1 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.arabiensis.weights.urban\_persistent} & 0.15 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.arabiensis.weights.wetland\_persistent} & 0.1 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
 \code{species.arabiensis.weights.wetland\_pluvial} & 0.0 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/habitat\_engine.cpp \\
 \code{species.arabiensis.wind\_block\_threshold\_ms} & 0.3375 & m/s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.arabiensis.wind\_reference} & "u100/v100" & string & (loaded, never used) \\
@@ -152,15 +157,15 @@ Key & Value & Unit & Read by \\
 \code{species.coluzzii.salinity\_slope} & 0.08 & psu⁻¹ & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp, mal-core/src/mal\_core/abm/src/species\_params.cpp \\
 \code{species.coluzzii.terminal\_radius\_m} & 0.15 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.coluzzii.visual\_radius\_m} & 0.485 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
-\code{species.coluzzii.weights.crop\_pluvial} & 0.05 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.coluzzii.weights.open\_pluvial} & 0.25 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.coluzzii.weights.surface\_persistent} & 0.4 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.coluzzii.weights.urban\_persistent} & 0.2 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.coluzzii.weights.wetland\_persistent} & 0.1 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
+\code{species.coluzzii.weights.crop\_pluvial} & 0.05 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.coluzzii.weights.open\_pluvial} & 0.25 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.coluzzii.weights.surface\_persistent} & 0.4 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.coluzzii.weights.urban\_persistent} & 0.2 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.coluzzii.weights.wetland\_persistent} & 0.1 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
 \code{species.coluzzii.weights.wetland\_pluvial} & 0.0 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/habitat\_engine.cpp \\
 \code{species.coluzzii.wind\_block\_threshold\_ms} & 0.3375 & m/s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.coluzzii.wind\_reference} & "u100/v100" & string & (loaded, never used) \\
-\code{species.default\_species} & "coluzzii" & string & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/coordinator.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp \\
+\code{species.default\_species} & "coluzzii" & string & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/coordinator.hpp … (+2 more) \\
 \code{species.funestus.activity\_weights} & "0.02, 0.1, 0.8, 0.08" & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp … (+3 more) \\
 \code{species.funestus.aestivation\_supported} & false & booleano & (loaded, never used) \\
 \code{species.funestus.anemotaxis\_deviation\_deg} & 30.0 & ° & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
@@ -197,11 +202,11 @@ Key & Value & Unit & Read by \\
 \code{species.funestus.salinity\_slope} & 0.15 & psu⁻¹ & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp, mal-core/src/mal\_core/abm/src/species\_params.cpp \\
 \code{species.funestus.terminal\_radius\_m} & 0.15 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.funestus.visual\_radius\_m} & 0.485 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
-\code{species.funestus.weights.crop\_pluvial} & 0.05 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.funestus.weights.open\_pluvial} & 0.1 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.funestus.weights.surface\_persistent} & 0.45 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.funestus.weights.urban\_persistent} & 0.1 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.funestus.weights.wetland\_persistent} & 0.3 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
+\code{species.funestus.weights.crop\_pluvial} & 0.05 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.funestus.weights.open\_pluvial} & 0.1 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.funestus.weights.surface\_persistent} & 0.45 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.funestus.weights.urban\_persistent} & 0.1 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.funestus.weights.wetland\_persistent} & 0.3 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
 \code{species.funestus.weights.wetland\_pluvial} & 0.0 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/habitat\_engine.cpp \\
 \code{species.funestus.wind\_block\_threshold\_ms} & 0.3375 & m/s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.funestus.wind\_reference} & "u100/v100" & string & (loaded, never used) \\
@@ -241,11 +246,11 @@ Key & Value & Unit & Read by \\
 \code{species.gambiae\_ss.salinity\_slope} & 0.12 & psu⁻¹ & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp, mal-core/src/mal\_core/abm/src/species\_params.cpp \\
 \code{species.gambiae\_ss.terminal\_radius\_m} & 0.15 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.gambiae\_ss.visual\_radius\_m} & 0.485 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
-\code{species.gambiae\_ss.weights.crop\_pluvial} & 0.1 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.gambiae\_ss.weights.open\_pluvial} & 0.65 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.gambiae\_ss.weights.surface\_persistent} & 0.05 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.gambiae\_ss.weights.urban\_persistent} & 0.15 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.gambiae\_ss.weights.wetland\_persistent} & 0.05 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
+\code{species.gambiae\_ss.weights.crop\_pluvial} & 0.1 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.gambiae\_ss.weights.open\_pluvial} & 0.65 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.gambiae\_ss.weights.surface\_persistent} & 0.05 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.gambiae\_ss.weights.urban\_persistent} & 0.15 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.gambiae\_ss.weights.wetland\_persistent} & 0.05 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
 \code{species.gambiae\_ss.weights.wetland\_pluvial} & 0.0 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/habitat\_engine.cpp \\
 \code{species.gambiae\_ss.wind\_block\_threshold\_ms} & 0.3375 & m/s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.gambiae\_ss.wind\_reference} & "u100/v100" & string & (loaded, never used) \\
@@ -286,19 +291,19 @@ Key & Value & Unit & Read by \\
 \code{species.melas.salinity\_slope} & 0.02 & psu⁻¹ & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp, mal-core/src/mal\_core/abm/src/species\_params.cpp \\
 \code{species.melas.terminal\_radius\_m} & 0.15 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.melas.visual\_radius\_m} & 0.485 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
-\code{species.melas.weights.crop\_pluvial} & 0.05 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.melas.weights.open\_pluvial} & 0.4 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.melas.weights.surface\_persistent} & 0.25 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.melas.weights.urban\_persistent} & 0.15 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.melas.weights.wetland\_persistent} & 0.15 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
+\code{species.melas.weights.crop\_pluvial} & 0.05 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.melas.weights.open\_pluvial} & 0.4 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.melas.weights.surface\_persistent} & 0.25 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.melas.weights.urban\_persistent} & 0.15 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.melas.weights.wetland\_persistent} & 0.15 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
 \code{species.melas.weights.wetland\_pluvial} & 0.0 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/habitat\_engine.cpp \\
 \code{species.melas.wind\_block\_threshold\_ms} & 0.3375 & m/s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.melas.wind\_reference} & "u100/v100" & string & (loaded, never used) \\
-\code{species.neutral.weights.crop\_pluvial} & 0.05 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.neutral.weights.open\_pluvial} & 0.4 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.neutral.weights.surface\_persistent} & 0.25 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.neutral.weights.urban\_persistent} & 0.15 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.neutral.weights.wetland\_persistent} & 0.15 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
+\code{species.neutral.weights.crop\_pluvial} & 0.05 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.neutral.weights.open\_pluvial} & 0.4 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.neutral.weights.surface\_persistent} & 0.25 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.neutral.weights.urban\_persistent} & 0.15 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.neutral.weights.wetland\_persistent} & 0.15 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
 \code{species.neutral.weights.wetland\_pluvial} & 0.0 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/habitat\_engine.cpp \\
 \code{species.stephensi.activity\_weights} & "0.02, 0.1, 0.8, 0.08" & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp … (+3 more) \\
 \code{species.stephensi.aestivation\_supported} & false & booleano & (loaded, never used) \\
@@ -336,11 +341,11 @@ Key & Value & Unit & Read by \\
 \code{species.stephensi.salinity\_slope} & 0.15 & psu⁻¹ & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp, mal-core/src/mal\_core/abm/src/species\_params.cpp \\
 \code{species.stephensi.terminal\_radius\_m} & 0.15 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.stephensi.visual\_radius\_m} & 0.485 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
-\code{species.stephensi.weights.crop\_pluvial} & 0.05 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.stephensi.weights.open\_pluvial} & 0.4 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.stephensi.weights.surface\_persistent} & 0.25 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.stephensi.weights.urban\_persistent} & 0.15 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
-\code{species.stephensi.weights.wetland\_persistent} & 0.15 & --- & mal-core/src/mal\_core/abm/src/config.cc \\
+\code{species.stephensi.weights.crop\_pluvial} & 0.05 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.stephensi.weights.open\_pluvial} & 0.4 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.stephensi.weights.surface\_persistent} & 0.25 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.stephensi.weights.urban\_persistent} & 0.15 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
+\code{species.stephensi.weights.wetland\_persistent} & 0.15 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp \\
 \code{species.stephensi.weights.wetland\_pluvial} & 0.0 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/habitat\_engine.cpp \\
 \code{species.stephensi.wind\_block\_threshold\_ms} & 0.3375 & m/s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.stephensi.wind\_reference} & "u100/v100" & string & (loaded, never used) \\
