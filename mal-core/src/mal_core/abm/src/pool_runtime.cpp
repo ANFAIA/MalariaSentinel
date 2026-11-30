@@ -304,6 +304,11 @@ void PoolRuntime::write_metrics(const std::string& path) const {
                          static_cast<double>(bank_.last_day_larval_deaths()) /
                              static_cast<double>(bank_.last_day_larvae_at_risk()));
     }
+    if (bank_.last_day_rain_at_risk() > 0) {
+        out.emplace_back("rain_loss_fraction",
+                         static_cast<double>(bank_.last_day_rain_deaths()) /
+                             static_cast<double>(bank_.last_day_rain_at_risk()));
+    }
     out.emplace_back("rain_mm", rain_mean_today_);
     if (world_->size() > 0) {
         out.emplace_back("wet_fraction", static_cast<double>(wet_today_) /

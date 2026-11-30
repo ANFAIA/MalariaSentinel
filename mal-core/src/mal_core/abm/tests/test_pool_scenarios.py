@@ -316,12 +316,12 @@ def test_e20_target_and_deviation_checks():
 
 
 def test_e21_excess_is_taken_against_the_dry_control():
-    good = _report("E21", _agg(l1={"loss_fraction": 0.23}, l1_dry={"loss_fraction": 0.055}), "l1")
+    good = _report("E21", _agg(l1={"rain_loss_fraction": 0.23}, l1_dry={"rain_loss_fraction": 0.055}), "l1")
     assert good["expectations"][0]["status"] == "pass"            # excess 0.175
-    bad = _report("E21", _agg(l1={"loss_fraction": 0.30}, l1_dry={"loss_fraction": 0.055}), "l1")
+    bad = _report("E21", _agg(l1={"rain_loss_fraction": 0.30}, l1_dry={"rain_loss_fraction": 0.055}), "l1")
     assert bad["expectations"][0]["status"] == "fail"
     rho = {"l1": {"rain_mm": {"mean": 5.0, "se": 0.0, "n": 4, "values": [1.0, 2.0, 3.0, 4.0]},
-                  "loss_fraction": {"mean": 0.2, "se": 0.0, "n": 4, "values": [0.1, 0.2, 0.3, 0.4]}}}
+                  "rain_loss_fraction": {"mean": 0.2, "se": 0.0, "n": 4, "values": [0.1, 0.2, 0.3, 0.4]}}}
     sp = _report("E21", rho, "l1")
     assert [r["status"] for r in sp["expectations"]][-1] == "pass"
 

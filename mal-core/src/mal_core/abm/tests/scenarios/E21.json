@@ -296,7 +296,7 @@
       "applies_when": "pools_enabled",
       "variant": "l1",
       "control": "l1_dry",
-      "metric": "loss_fraction",
+      "metric": "rain_loss_fraction",
       "target": 0.175,
       "se": 0.012,
       "n_se": 1.0
@@ -306,7 +306,7 @@
       "applies_when": "pools_enabled",
       "variant": "l4",
       "control": "l4_dry",
-      "metric": "loss_fraction",
+      "metric": "rain_loss_fraction",
       "target": 0.048,
       "se": 0.005,
       "n_se": 1.0
@@ -316,14 +316,14 @@
       "applies_when": "pools_enabled",
       "variant": "l1",
       "x": "rain_mm",
-      "y": "loss_fraction"
+      "y": "rain_loss_fraction"
     },
     {
       "kind": "spearman_positive",
       "applies_when": "pools_enabled",
       "variant": "l4",
       "x": "rain_mm",
-      "y": "loss_fraction"
+      "y": "rain_loss_fraction"
     }
   ]
 }

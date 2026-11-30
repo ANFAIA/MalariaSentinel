@@ -471,8 +471,8 @@ larva:        # competencia larvaria por área (plan charcas-individuales, TP §
   capacity_per_m2: 1605.0     # [larvas/m²] κ: capacidad por área; ajuste a Muriu 2013 [A]
 
 rain_loss:    # pérdida de larvas por lluvia (plan charcas-individuales, TP §6)
-  l_max: 0.922                # [fracción] ℓ_max: mejor ajuste de tools/calibrate_rain_loss.py (Paaijmans 2007); región [A], valor [EP]
-  q_ref: 31.3                 # [mm] Q_ref: mejor ajuste de tools/calibrate_rain_loss.py (Paaijmans 2007); región [A], valor [EP]
+  l_max: 0.49                 # [fracción] ℓ_max: par mediano de la región de tools/calibrate_rain_loss.py (estable entre semillas); región [A], valor [EP]
+  q_ref: 13.88                # [mm] Q_ref: par mediano de la región (decisión del autor 2026-11-30); región [A], valor [EP]
   stage_ratio_l1: 1.0         # [adimensional] pérdida relativa de L1 [A]
   stage_ratio_l2: 0.76        # [adimensional] pérdida relativa de L2 (interpolada) [EP]
   stage_ratio_l3: 0.51        # [adimensional] pérdida relativa de L3 (interpolada) [EP]

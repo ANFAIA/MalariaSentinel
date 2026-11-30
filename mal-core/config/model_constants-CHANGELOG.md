@@ -77,3 +77,4 @@ Fecha: 2026-10-20 · agente 3.
 - `rain_loss.l_max` 0,6 → **0,922** y `rain_loss.q_ref` 23,7 → **31,3** mm (W2): mejor ajuste de `tools/calibrate_rain_loss.py`
   (`config/calibration/rain_loss_region.json`); la región compatible es [A], el valor por defecto [EP]. Los valores 0,6 / 23,7 de TP §6 eran ilustrativos.
 - Rechazo al cargar de `humidity.*`, `soil.*`, `lambda_h`, `s_c`, `s_w` (TP §12).
+- Decisión del autor (2026-11-30): `rain_loss.l_max` = 0,49 y `q_ref` = 13,88 mm (par mediano de la región, estable entre semillas) en lugar del mejor ajuste (0,922; 31,3).

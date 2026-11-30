@@ -83,6 +83,11 @@ public:
     /// (rain loss, desiccation and the p^dphi survival).
     uint64_t last_day_larvae_at_risk() const { return day_at_risk_; }
     uint64_t last_day_larval_deaths() const { return day_deaths_; }
+    /// Rain step alone (TP §8 step 3) of the last advance_day: larvae in wet pools
+    /// when the step started and larvae it killed. This is what Paaijmans' excess
+    /// loss measures, so E21 reads it.
+    uint64_t last_day_rain_at_risk() const { return day_rain_at_risk_; }
+    uint64_t last_day_rain_deaths() const { return day_rain_deaths_; }
     /// Totals over all pools (`instar` < 0 = any).
     uint64_t total_by_stage(AquaticStage stage, int instar = -1) const;
     /// The `_aquatic.json` diagnostic of the pool route (adds `top_pools`).
@@ -107,6 +112,8 @@ private:
     uint64_t pupated_ = 0;
     uint64_t day_at_risk_ = 0;
     uint64_t day_deaths_ = 0;
+    uint64_t day_rain_at_risk_ = 0;
+    uint64_t day_rain_deaths_ = 0;
 };
 
 }  // namespace mal_abm_fast

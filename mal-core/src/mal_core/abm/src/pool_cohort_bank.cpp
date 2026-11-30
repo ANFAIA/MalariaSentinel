@@ -176,6 +176,8 @@ void PoolCohortBank::advance_day(const IPoolWorld& world, const DayForcing& forc
     }
     day_at_risk_ = total_by_stage(AquaticStage::LARVA);
     day_deaths_ = 0;
+    day_rain_at_risk_ = 0;
+    day_rain_deaths_ = 0;
     if (cohorts_.empty()) return;
     sort_cohorts();
 
@@ -195,11 +197,17 @@ void PoolCohortBank::advance_day(const IPoolWorld& world, const DayForcing& forc
             if (!world.is_wet(c.pool_id)) continue;
             const Pool& pool = world.pool(c.pool_id);
             if (pool.cell >= forcing.n_cells) continue;
+            if (c.stage == AquaticStage::LARVA) {
+                day_rain_at_risk_ += static_cast<uint64_t>(c.count);
+            }
             const double loss = rain_loss(params.rain_loss, forcing.rain_mm[pool.cell], c.stage,
                                           c.instar);
             if (loss > 0.0) {
                 const int64_t d = remove_deaths(c, binomial_draw(rng_, c.count, loss));
-                if (c.stage == AquaticStage::LARVA) day_deaths_ += static_cast<uint64_t>(d);
+                if (c.stage == AquaticStage::LARVA) {
+                    day_deaths_ += static_cast<uint64_t>(d);
+                    day_rain_deaths_ += static_cast<uint64_t>(d);
+                }
             }
         }
     }
