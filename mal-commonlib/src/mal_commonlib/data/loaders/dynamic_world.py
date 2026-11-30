@@ -746,7 +746,7 @@ def _year_block_fraction_tifs(
     downloaded as one float32 GeoTIFF per tile. Returns the tile paths and
     each tile's ``(ix0, iy0, nx, ny)`` block window.
 
-    UNTESTED in this repository (needs Earth Engine credentials).
+    Not covered by the offline tests (needs Earth Engine credentials).
     """
     import requests
 
@@ -782,12 +782,12 @@ def _year_block_fraction_tifs(
             windows.append((tx, ty, nx, ny))
             if path.exists() and path.stat().st_size > 0:
                 continue
-            region = ee.Geometry.Rectangle(
-                [tx * b, ty * b, (tx + nx) * b, (ty + ny) * b], "EPSG:4326", False
-            )
+            # The window is fixed by crs_transform (north-west corner) plus
+            # dimensions. Passing a region as well made Earth Engine add a
+            # row or column when its edges fall on pixel boundaries.
             url = stack.getDownloadURL(
                 {
-                    "region": region,
+                    "dimensions": f"{nx}x{ny}",
                     "crs": "EPSG:4326",
                     "crs_transform": [b, 0, tx * b, 0, -b, (ty + ny) * b],
                     "format": "GEO_TIFF",
