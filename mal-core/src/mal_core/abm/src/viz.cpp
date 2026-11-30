@@ -15,8 +15,10 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstddef>
 #include <cstring>
 #include <filesystem>
+#include <tuple>
 #include <limits>
 #include <memory>
 #include <string>
@@ -418,12 +420,19 @@ enum class PoolVizState : uint8_t {
 
 // Visual sizing (not model constants).
 constexpr size_t kPoolDotMaxCount = 3000;         // above: per-pixel aggregation
+constexpr size_t kPoolFewCount = 200;             // at or below: large inset + markers
 constexpr double kPoolSqrtAreaPerPx = 8.0;        // radius px = sqrt(area m2) / this
 constexpr int kPoolDotRMin = 1;                   // small dots, map view
 constexpr int kPoolDotRMax = 6;
-constexpr double kPoolInsetWindowM = 400.0;       // zoom window side (m)
-constexpr int kPoolInsetPx = 260;                 // inset panel side (px)
-constexpr int kPoolInsetRMin = 2;                 // inset dots, to scale, min px
+constexpr int kPoolFewRMin = 4;                   // few-pool markers on the map, min px
+constexpr int kPoolInsetPx = 260;                 // inset panel side (px), many pools
+constexpr int kPoolInsetPxFew = 400;              // inset panel side (px), few pools
+constexpr int kPoolColMinW = 460;                // right column kept when the inset sits beside the map
+constexpr double kPoolWindowMinM = 100.0;         // zoom window side bounds (m)
+constexpr double kPoolWindowMaxM = 800.0;
+constexpr double kPoolWindowMarginM = 30.0;       // margin around the first-frame content
+constexpr size_t kPoolFocusNeighbours = 10;       // pools nearest the adults (no immatures)
+constexpr int kPoolInsetRMin = 3;                 // inset dots, to scale, min px
 constexpr uint8_t kPoolFlagImm = 1;               // pool has immatures alive
 
 Color pool_crowd_color(double t) {
@@ -475,38 +484,51 @@ struct PoolInsetGeom {
     int plot = 0;
     int title_scale = 1;
     int title_h = 0;
+    bool beside = false;    // placed beside the map (never over it)
+    double window_m = 0.0;  // zoom window side (m), fixed once the focus is chosen
+    // Window rectangle on the map (map pixels), few-pool view only.
+    int win_x = 0;
+    int win_y = 0;
+    int win_w = 0;
+    int win_h = 0;
 };
 
-PoolInsetGeom make_pool_inset(int x, int y, int side) {
+// Panel geometry for a square panel of `side` px; the position is set by
+// place_pool_inset (the panel may move between the map corners).
+PoolInsetGeom make_pool_inset(int side) {
     PoolInsetGeom g;
     if (side < 120) return g;
     g.on = true;
-    g.x = x;
-    g.y = y;
     g.side = side;
-    const std::string title = "zoom 400 m x 400 m";
+    const std::string title = "zoom 800 m x 800 m";  // widest label
     g.title_scale = text_scale_fit(title, side - 12);
     g.title_h = 8 * g.title_scale + 8;
     g.plot = std::min(side - 8, side - g.title_h - 4);
-    g.plot_x = x + (side - g.plot) / 2;
-    g.plot_y = y + g.title_h;
     return g;
+}
+
+void place_pool_inset(PoolInsetGeom& g, int x, int y) {
+    g.x = x;
+    g.y = y;
+    g.plot_x = x + (g.side - g.plot) / 2;
+    g.plot_y = y + g.title_h;
 }
 
 // Canvas position of a point in local metres, inside the zoom window.
 // False when the point lies outside the window.
 bool inset_point(const PoolInsetGeom& g, double xm, double ym, double fx,
                  double fy, double& px, double& py) {
-    const double half = kPoolInsetWindowM / 2.0;
+    if (g.window_m <= 0.0) return false;
+    const double half = g.window_m / 2.0;
     if (std::fabs(xm - fx) > half || std::fabs(ym - fy) > half) return false;
-    const double sc = static_cast<double>(g.plot) / kPoolInsetWindowM;
+    const double sc = static_cast<double>(g.plot) / g.window_m;
     px = static_cast<double>(g.plot_x) + (xm - (fx - half)) * sc;
     py = static_cast<double>(g.plot_y) + ((fy + half) - ym) * sc;
     return true;
 }
 
 // The zoom inset: window fixed for the run, every pool to scale, adults as
-// small white dots. Drawn last, so nothing paints over it.
+// white dots with a dark outline. Drawn last, so nothing paints over it.
 void draw_pool_inset(Canvas& cv, const PoolInsetGeom& g,
                      std::vector<PoolDot>& dots,
                      const std::vector<std::pair<int, int>>& adults,
@@ -515,20 +537,27 @@ void draw_pool_inset(Canvas& cv, const PoolInsetGeom& g,
     cv.fill_rect(g.x, g.y, g.side, g.side, kPanel);
     char title[48];
     std::snprintf(title, sizeof(title), "zoom %.0f m x %.0f m",
-                  kPoolInsetWindowM, kPoolInsetWindowM);
+                  g.window_m, g.window_m);
     cv.text(g.x + 6, g.y + 4, title, kText, g.title_scale);
     cv.stroke_rect(g.x, g.y, g.side, g.side, kPanelBorder);
     cv.fill_rect(g.plot_x, g.plot_y, g.plot, g.plot, kPoolInsetPlot);
     cv.stroke_rect(g.plot_x, g.plot_y, g.plot, g.plot, kPanelBorder);
     if (!focus_ready) {
-        cv.text(g.plot_x + 6, g.plot_y + g.plot / 2 - 4, "awaiting immatures",
+        cv.text(g.plot_x + 6, g.plot_y + g.plot / 2 - 4, "no pools or adults",
                 kTextDim, 1);
         return;
     }
     std::stable_sort(dots.begin(), dots.end(),
                      [](const PoolDot& a, const PoolDot& b) { return a.st < b.st; });
-    for (const PoolDot& d : dots) cv.disc(d.x, d.y, d.r, d.c);
-    for (const auto& a : adults) cv.disc(a.first, a.second, 1, kPoolWhite);
+    for (const PoolDot& d : dots) {
+        cv.disc(d.x, d.y, d.r, d.c);
+        // Dry pools are near-black on the near-black plot: a faint rim keeps them visible.
+        if (d.st == PoolVizState::Dry) cv.ring(d.x, d.y, d.r, Color{120, 126, 140, 255});
+    }
+    for (const auto& a : adults) {
+        cv.disc(a.first, a.second, 3, Color{10, 10, 12, 255});
+        cv.disc(a.first, a.second, 2, kPoolWhite);
+    }
 }
 
 }  // namespace
@@ -642,13 +671,16 @@ struct GifViz::Impl {
         int64_t wet = 0;
         int64_t with_imm = 0;
     };
+    using Pts = std::vector<std::pair<double, double>>;  // local metres
     void ensure_pool_index(const IPoolWorld& world, double wm, double hm,
                            int mw, int mh);
     void collect_pool_immatures(const PoolRuntime& pools);
-    void choose_focus(const IPoolWorld& world);
+    void choose_focus(const IPoolWorld& world, const Pts& adults_m);
+    void place_inset_on_map(PoolInsetGeom& inset, int mx, int my, int mw,
+                            int mh, double wm, double hm);
     void draw_pool_layer(Canvas& cv, const PoolRuntime& pools, int mx, int my,
-                         int mw, int mh, const PoolInsetGeom& inset,
-                         std::vector<PoolDot>& inset_dots);
+                         int mw, int mh, PoolInsetGeom& inset,
+                         std::vector<PoolDot>& inset_dots, const Pts& adults_m);
 
     std::vector<float> pool_larvae;      // alive L1-L4 per pool (touched ids only)
     std::vector<float> pool_immatures;   // alive E+L+P per pool (touched ids only)
@@ -662,6 +694,7 @@ struct GifViz::Impl {
     bool focus_set = false;              // zoom window, fixed from its first frame
     double focus_x = 0.0;                // local metres
     double focus_y = 0.0;
+    double focus_side_m = 0.0;           // window side, local metres
     PoolCounts pool_counts;
 
     // --- state -----------------------------------------------------------
@@ -822,10 +855,28 @@ void GifViz::Impl::draw(const Engine& engine,
     const int body_h = std::max(100, body_bottom - body_top);
     const int map_rect_x = margin;
     const int map_rect_y = body_top;
-    const int map_rect_w = std::max(
+    int map_rect_w = std::max(
         240, std::min(static_cast<int>(std::lround(0.58 * width)),
                       width - 2 * margin - 300));
     const int map_rect_h = body_h;
+
+    // Few pools (pool route): the zoom inset gets its own column between the
+    // map and the right column, so it never hides map content. The map gives
+    // up the width; the right column keeps kPoolColMinW.
+    const bool pool_few = engine.pools() != nullptr &&
+                          engine.pools()->world().size() <= kPoolFewCount;
+    const int inset_side_beside = std::min(kPoolInsetPxFew, body_h - 16);
+    const int inset_gap = 14;
+    bool inset_beside = false;
+    if (pool_few && inset_side_beside >= 120) {
+        const int room = width - 2 * margin - (inset_side_beside + inset_gap) -
+                         inset_gap - kPoolColMinW;
+        if (room >= 240) {
+            map_rect_w = std::min(map_rect_w, room);
+            inset_beside = true;
+        }
+    }
+    const int inset_col_w = inset_beside ? inset_side_beside + inset_gap : 0;
 
     const double cell = std::min(static_cast<double>(map_rect_w) /
                                      static_cast<double>(W),
@@ -858,8 +909,16 @@ void GifViz::Impl::draw(const Engine& engine,
     // arrow (top-right) and the z inset (bottom-right) stay uncovered.
     PoolInsetGeom inset_geom;
     if (engine.pools() != nullptr) {
-        inset_geom = make_pool_inset(map_rect_x + 8, map_rect_y + 8,
-                                     std::min(kPoolInsetPx, map_rect_w - 16));
+        const int want = pool_few ? kPoolInsetPxFew : kPoolInsetPx;
+        const int side = inset_beside
+            ? inset_side_beside
+            : std::min({want, map_rect_w - 16, map_rect_h - 16});
+        inset_geom = make_pool_inset(side);
+        if (inset_beside) {
+            // Beside the map: top of the body, outside the map rect.
+            inset_geom.beside = true;
+            place_pool_inset(inset_geom, map_rect_x + map_rect_w + inset_gap, body_top);
+        }
     }
 
     const auto& jrc = climate.jrc_persistent();
@@ -945,18 +1004,31 @@ void GifViz::Impl::draw(const Engine& engine,
 
     // -- pool layer (individual breeding pools) ----------------------------
     const PoolRuntime* pools = engine.pools();
-    std::vector<PoolDot> inset_dots;
-    std::vector<std::pair<int, int>> inset_adults;
+    const MosquitoSoA& agents = engine.submodel().agents();
+    // Living adults in the pool frame (metres, y up), by the same lon/lat ->
+    // map mapping as the map itself. They feed the zoom window's first-frame
+    // focus and the inset dots.
+    Impl::Pts adults_m;
     if (pools != nullptr) {
-        draw_pool_layer(cv, *pools, mx, my, mw, mh, inset_geom, inset_dots);
+        const double pool_wm = std::max(1.0, pools->width_m());
+        const double pool_hm = std::max(1.0, pools->height_m());
+        const double dlon = std::max(1.0e-12, engine.aoi().east - engine.aoi().west);
+        const double dlat = std::max(1.0e-12, engine.aoi().north - engine.aoi().south);
+        adults_m.reserve(static_cast<size_t>(std::max<int64_t>(0, agents.n_alive)));
+        for (int64_t i = 0; i < agents.n_alive; ++i) {
+            const size_t si = static_cast<size_t>(i);
+            if (agents.stage[si] != 1) continue;
+            const double xm = (static_cast<double>(agents.lon[si]) - engine.aoi().west) / dlon * pool_wm;
+            const double ym = (static_cast<double>(agents.lat[si]) - engine.aoi().south) / dlat * pool_hm;
+            adults_m.emplace_back(xm, ym);
+        }
+    }
+    std::vector<PoolDot> inset_dots;
+    if (pools != nullptr) {
+        draw_pool_layer(cv, *pools, mx, my, mw, mh, inset_geom, inset_dots, adults_m);
     }
 
     // -- (g) individual adults -------------------------------------------
-    const MosquitoSoA& agents = engine.submodel().agents();
-    // Adults are collected for the zoom inset (pool route) in the same loop.
-    const bool adult_inset = pools != nullptr && inset_geom.on && focus_set;
-    const double pool_wm = pools != nullptr ? std::max(1.0, pools->width_m()) : 1.0;
-    const double pool_hm = pools != nullptr ? std::max(1.0, pools->height_m()) : 1.0;
     int64_t n_females = 0;
     int64_t n_males = 0;
     int64_t n_infected = 0;
@@ -974,17 +1046,6 @@ void GifViz::Impl::draw(const Engine& engine,
         const int ax = lon_to_x(static_cast<double>(agents.lon[si]));
         const int ay = lat_to_y(static_cast<double>(agents.lat[si]));
         if (ax < mx || ax >= mx + mw || ay < my || ay >= my + mh) continue;
-        if (adult_inset) {
-            // Map pixel -> local metres (the pool frame), then into the window.
-            const double xm = (static_cast<double>(ax - mx) + 0.5) / mw * pool_wm;
-            const double ym = (1.0 - (static_cast<double>(ay - my) + 0.5) / mh) * pool_hm;
-            double px = 0.0;
-            double py = 0.0;
-            if (inset_point(inset_geom, xm, ym, focus_x, focus_y, px, py)) {
-                inset_adults.emplace_back(static_cast<int>(std::lround(px)),
-                                          static_cast<int>(std::lround(py)));
-            }
-        }
 
         Color sc = kHostSeek;
         if (female) {
@@ -1082,6 +1143,14 @@ void GifViz::Impl::draw(const Engine& engine,
         } else {
             std::snprintf(zlab, sizeof(zlab), "z n/a (0-1)");
         }
+        if (text_w(zlab, 1) > iw - 8) {
+            // Narrow inset: drop the "(0-1)" suffix so the label stays in its box.
+            if (z_cells > 0) {
+                std::snprintf(zlab, sizeof(zlab), "z %.2f-%.2f", z_lo, z_hi);
+            } else {
+                std::snprintf(zlab, sizeof(zlab), "z n/a");
+            }
+        }
         const int lab_scale = std::max(1, text_scale_fit(zlab, iw - 8));
         const int lab_h = 8 * lab_scale + 3;
         const int lab_y = iy + ih - lab_h;
@@ -1090,7 +1159,39 @@ void GifViz::Impl::draw(const Engine& engine,
     }
 
     // -- zoom inset (pool route; a no-op on the patch route) --------------
+    // The window is outlined on the map (few-pool view): dark under white, so
+    // it reads on both the land and the water tones.
+    if (inset_geom.on && inset_geom.win_w > 0) {
+        cv.stroke_rect(inset_geom.win_x - 1, inset_geom.win_y - 1,
+                       inset_geom.win_w + 2, inset_geom.win_h + 2,
+                       Color{10, 10, 12, 255});
+        cv.stroke_rect(inset_geom.win_x, inset_geom.win_y,
+                       inset_geom.win_w, inset_geom.win_h, kPoolWhite);
+    }
+    std::vector<std::pair<int, int>> inset_adults;
+    if (pools != nullptr && inset_geom.on && focus_set) {
+        for (const auto& a : adults_m) {
+            double px = 0.0;
+            double py = 0.0;
+            if (inset_point(inset_geom, a.first, a.second, focus_x, focus_y, px, py)) {
+                inset_adults.emplace_back(static_cast<int>(std::lround(px)),
+                                          static_cast<int>(std::lround(py)));
+            }
+        }
+    }
     draw_pool_inset(cv, inset_geom, inset_dots, inset_adults, focus_set);
+    if (inset_geom.on && inset_geom.beside && focus_set) {
+        // Key for the panel beside the map (the title carries the window size).
+        const std::vector<std::string> key = {"map rectangle = window",
+                                              "pools to scale (min 3 px)",
+                                              "white dots = adults"};
+        const int ks = std::min(2, text_scale_fit(key[1], inset_geom.side));
+        const int ly = inset_geom.y + inset_geom.side + 10;
+        for (size_t i = 0; i < key.size(); ++i) {
+            cv.text(inset_geom.x, ly + static_cast<int>(i) * (8 * ks + 6), key[i],
+                    kTextDim, ks);
+        }
+    }
 
     // -- scale bar + north ------------------------------------------------
     {
@@ -1116,7 +1217,7 @@ void GifViz::Impl::draw(const Engine& engine,
     }
 
     // -- right column -----------------------------------------------------
-    const int col_x = map_rect_x + map_rect_w + 14;
+    const int col_x = map_rect_x + map_rect_w + 14 + inset_col_w;
     const int col_w = std::max(120, width - col_x - margin);
     // The info block needs room for all of its metric lines even on the
     // 640x384 minimum canvas, so it is reserved first: scale-2 rows when
@@ -1316,40 +1417,147 @@ void GifViz::Impl::collect_pool_immatures(const PoolRuntime& pools) {
     }
 }
 
-// The zoom window centres on the pool with the most immatures on the first
-// frame where any pool has immatures, and stays there for the whole run.
-void GifViz::Impl::choose_focus(const IPoolWorld& world) {
-    if (focus_set || pool_touched.empty()) return;
-    uint32_t best = pool_touched.front();
-    for (const uint32_t id : pool_touched) {
-        const float a = pool_immatures[id];
-        const float b = pool_immatures[best];
-        if (a > b || (a == b && id < best)) best = id;
+// The zoom window is chosen on the first frame that has any pool or adult, and
+// stays fixed for the run:
+//   * immatures present: centre on the pool with the most immatures; the
+//     relevant points are the pools with immatures;
+//   * no immatures, adults present: centre on the centroid of the adults and
+//     of the pools nearest to them; the relevant points are those;
+//   * no adults: centre on the centroid of all pools.
+// The side is the extent of the relevant points around the centre plus a
+// margin, clamped to [kPoolWindowMinM, kPoolWindowMaxM] and rounded to whole
+// metres (it is printed on the panel).
+void GifViz::Impl::choose_focus(const IPoolWorld& world, const Pts& adults_m) {
+    if (focus_set) return;
+    const size_t n = world.size();
+    auto pool_xy = [&](uint32_t id) {
+        const Pool& p = world.pool(id);
+        return std::make_pair(static_cast<double>(p.x), static_cast<double>(p.y));
+    };
+    Pts pts;
+    double cx = 0.0;
+    double cy = 0.0;
+    if (!pool_touched.empty()) {
+        uint32_t best = pool_touched.front();
+        for (const uint32_t id : pool_touched) {
+            const float a = pool_immatures[id];
+            const float b = pool_immatures[best];
+            if (a > b || (a == b && id < best)) best = id;
+        }
+        std::tie(cx, cy) = pool_xy(best);
+        for (const uint32_t id : pool_touched) pts.push_back(pool_xy(id));
+    } else if (!adults_m.empty() || n > 0) {
+        if (adults_m.empty()) {
+            for (size_t id = 0; id < n; ++id)
+                pts.push_back(pool_xy(static_cast<uint32_t>(id)));
+        } else {
+            double ax = 0.0;
+            double ay = 0.0;
+            for (const auto& a : adults_m) {
+                ax += a.first;
+                ay += a.second;
+            }
+            ax /= static_cast<double>(adults_m.size());
+            ay /= static_cast<double>(adults_m.size());
+            pts = adults_m;
+            if (n > 0) {
+                std::vector<uint32_t> order(n);
+                for (size_t id = 0; id < n; ++id) order[id] = static_cast<uint32_t>(id);
+                auto d2 = [&](uint32_t id) {
+                    const auto p = pool_xy(id);
+                    return (p.first - ax) * (p.first - ax) + (p.second - ay) * (p.second - ay);
+                };
+                const size_t k = std::min(n, kPoolFocusNeighbours);
+                std::partial_sort(order.begin(), order.begin() + static_cast<std::ptrdiff_t>(k),
+                                  order.end(),
+                                  [&](uint32_t a, uint32_t b) { return d2(a) < d2(b); });
+                for (size_t i = 0; i < k; ++i) pts.push_back(pool_xy(order[i]));
+            }
+        }
+        for (const auto& q : pts) {
+            cx += q.first;
+            cy += q.second;
+        }
+        cx /= static_cast<double>(pts.size());
+        cy /= static_cast<double>(pts.size());
+    } else {
+        return;  // nothing to see yet: stay on the "no pools or adults" panel
     }
-    const Pool& p = world.pool(best);
-    focus_x = static_cast<double>(p.x);
-    focus_y = static_cast<double>(p.y);
+    if (pts.empty()) return;
+    double ext = 0.0;
+    for (const auto& q : pts) {
+        ext = std::max(ext, std::fabs(q.first - cx));
+        ext = std::max(ext, std::fabs(q.second - cy));
+    }
+    const double side = std::clamp(2.0 * ext + 2.0 * kPoolWindowMarginM,
+                                   kPoolWindowMinM, kPoolWindowMaxM);
+    focus_x = cx;
+    focus_y = cy;
+    focus_side_m = std::round(side);
     focus_set = true;
+}
+
+// Stores the window rectangle on the map (map pixels). When the panel is not
+// beside the map (narrow canvas, or many pools) it is placed over the map:
+// top-left by default, bottom-left (above the scale bar) when the window's
+// rectangle lies under the top-left panel.
+void GifViz::Impl::place_inset_on_map(PoolInsetGeom& inset, int mx, int my,
+                                      int mw, int mh, double wm, double hm) {
+    const int s = inset.side;
+    const double half = focus_side_m / 2.0;
+    const double sx = static_cast<double>(mw) / wm;
+    const double sy = static_cast<double>(mh) / hm;
+    const int rx0 = mx + static_cast<int>(std::floor((focus_x - half) * sx));
+    const int rx1 = mx + static_cast<int>(std::floor((focus_x + half) * sx));
+    const int ry0 = my + static_cast<int>(std::floor(mh - (focus_y + half) * sy));
+    const int ry1 = my + static_cast<int>(std::floor(mh - (focus_y - half) * sy));
+    inset.win_x = rx0;
+    inset.win_y = ry0;
+    inset.win_w = std::max(3, rx1 - rx0 + 1);
+    inset.win_h = std::max(3, ry1 - ry0 + 1);
+    if (inset.beside) return;  // already placed beside the map
+
+    const int top_y = my + 8;
+    const int bot_y = my + mh - 40 - s;  // clears the scale bar label
+    auto hits_window = [&](int x, int y) {
+        return x < rx0 + inset.win_w && rx0 < x + s &&
+               y < ry0 + inset.win_h && ry0 < y + s;
+    };
+    const int x = mx + 8;
+    if (!hits_window(x, top_y)) {
+        place_pool_inset(inset, x, top_y);
+    } else if (bot_y >= my && !hits_window(x, bot_y)) {
+        place_pool_inset(inset, x, bot_y);
+    } else {
+        place_pool_inset(inset, x, top_y);
+    }
 }
 
 // One pass over the pools: state, colour, the map dot (or the per-pixel
 // aggregate) and the inset dot of every pool in the window.
 void GifViz::Impl::draw_pool_layer(Canvas& cv, const PoolRuntime& pools, int mx,
                                    int my, int mw, int mh,
-                                   const PoolInsetGeom& inset,
-                                   std::vector<PoolDot>& inset_dots) {
+                                   PoolInsetGeom& inset,
+                                   std::vector<PoolDot>& inset_dots,
+                                   const Pts& adults_m) {
     const IPoolWorld& world = pools.world();
     const double wm = std::max(1.0, pools.width_m());
     const double hm = std::max(1.0, pools.height_m());
     ensure_pool_index(world, wm, hm, mw, mh);
     collect_pool_immatures(pools);
-    choose_focus(world);
+    choose_focus(world, adults_m);
 
     const double capacity = load_config().larva.capacity_per_m2;
     const size_t n = world.size();
     const bool small = n <= kPoolDotMaxCount;
+    const bool few = n <= kPoolFewCount;
+    if (inset.on && focus_set) {
+        inset.window_m = focus_side_m;
+        place_inset_on_map(inset, mx, my, mw, mh, wm, hm);
+        if (!few) inset.win_w = 0;  // the window rectangle is a few-pool feature
+    }
     const bool insets = inset.on && focus_set;
-    const double inset_sc = static_cast<double>(inset.plot) / kPoolInsetWindowM;
+    const double inset_sc = insets ? static_cast<double>(inset.plot) / focus_side_m : 0.0;
     const double pi = std::acos(-1.0);
 
     std::vector<PoolDot> dots;
@@ -1377,9 +1585,9 @@ void GifViz::Impl::draw_pool_layer(Canvas& cv, const PoolRuntime& pools, int mx,
         const int32_t idx = pool_pix[id];
 
         if (small) {
-            dots.push_back(PoolDot{mx + idx % mw, my + idx / mw,
-                                   pool_map_radius(static_cast<double>(p.area_m2)),
-                                   st, c});
+            int r = pool_map_radius(static_cast<double>(p.area_m2));
+            if (few) r = std::max(kPoolFewRMin, r);
+            dots.push_back(PoolDot{mx + idx % mw, my + idx / mw, r, st, c});
         } else {
             PoolPix& pp = pix_agg[static_cast<size_t>(idx)];
             if (static_cast<uint8_t>(st) > static_cast<uint8_t>(pp.rank)) pp.rank = st;
@@ -1395,8 +1603,7 @@ void GifViz::Impl::draw_pool_layer(Canvas& cv, const PoolRuntime& pools, int mx,
                 const int r = std::max(kPoolInsetRMin,
                     static_cast<int>(std::lround(
                         std::sqrt(std::max(0.0, static_cast<double>(p.area_m2)) / pi)
-                        * inset_sc)));
-                // Skip pools whose disc would spill over the window border.
+                        * inset_sc)));                // Skip pools whose disc would spill over the window border.
                 if (px >= inset.plot_x + r && px <= inset.plot_x + inset.plot - 1 - r &&
                     py >= inset.plot_y + r && py <= inset.plot_y + inset.plot - 1 - r) {
                     inset_dots.push_back(PoolDot{static_cast<int>(std::lround(px)),
@@ -1412,6 +1619,11 @@ void GifViz::Impl::draw_pool_layer(Canvas& cv, const PoolRuntime& pools, int mx,
         // Dry first, alive states last, so the alive dots are never hidden.
         std::stable_sort(dots.begin(), dots.end(),
                          [](const PoolDot& a, const PoolDot& b) { return a.st < b.st; });
+        // Few pools: a thin white outline under every marker, so each pool
+        // reads against the tan land and against its neighbours.
+        if (few) {
+            for (const PoolDot& d : dots) cv.disc(d.x, d.y, d.r + 1, kPoolWhite);
+        }
         for (const PoolDot& d : dots) cv.disc(d.x, d.y, d.r, d.c);
         return;
     }
