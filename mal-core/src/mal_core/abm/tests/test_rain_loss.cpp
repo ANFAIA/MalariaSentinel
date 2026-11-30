@@ -79,7 +79,7 @@ TEST(RainLoss, YamlDefaultsAreTheCalibratedPair) {
     // tools/calibrate_rain_loss.py best fit (config/calibration/rain_loss_region.json).
     const RainLossCfg& y = load_config().rain_loss;
     EXPECT_DOUBLE_EQ(y.l_max, 0.49);
-    EXPECT_DOUBLE_EQ(y.q_ref, 13.88);
+    EXPECT_DOUBLE_EQ(y.q_ref, 11.98);
     EXPECT_DOUBLE_EQ(y.stage_ratio_l1, 1.0);
     EXPECT_DOUBLE_EQ(y.stage_ratio_l4, 0.27);
 }

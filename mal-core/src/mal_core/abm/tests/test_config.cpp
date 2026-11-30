@@ -347,7 +347,7 @@ TEST(ConfigPools, NewKeysLoadWithPlanValues) {
     EXPECT_DOUBLE_EQ(cfg.larva.survival_s0, 0.532);
     EXPECT_DOUBLE_EQ(cfg.larva.capacity_per_m2, 1605.0);
     EXPECT_DOUBLE_EQ(cfg.rain_loss.l_max, 0.49);
-    EXPECT_DOUBLE_EQ(cfg.rain_loss.q_ref, 13.88);
+    EXPECT_DOUBLE_EQ(cfg.rain_loss.q_ref, 11.98);
     EXPECT_DOUBLE_EQ(cfg.rain_loss.stage_ratio_l4, 0.27);
     EXPECT_DOUBLE_EQ(cfg.cohort.merge_tolerance, 0.02);
     EXPECT_DOUBLE_EQ(cfg.oviposition.perception_radius_m, 70.0);

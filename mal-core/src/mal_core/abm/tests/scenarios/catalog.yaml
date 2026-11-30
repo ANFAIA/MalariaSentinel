@@ -862,8 +862,9 @@ E21:
     experiment of Paaijmans et al. 2007, for first-instar and fourth-instar
     larvae, and that the loss grows with the amount of rain.
   setup: >-
-    One always-wet pool of 0.0201 m2 (the 16 cm container). Twenty larvae enter
-    per night, as first instars in one variant and as fourth instars in the other.
+    One always-wet pool of 0.0201 m2 (the 16 cm container). 160 larvae enter per
+    night (the experiment's 8 containers of 20), as first instars in one variant
+    and as fourth instars in the other.
     The rain of each replica is drawn from the 26 nights of the experiment. Two
     control variants run the same lots with no rain. 200 replicas per variant.
   implies: >-
@@ -873,8 +874,9 @@ E21:
     A fail means the law over- or under-kills one stage, or does not respond to
     the amount of rain. It does not check the loss in a pool that dries.
   expected: >-
-    Gate, applies only when the pool route is on. Mean excess loss (rain variant
-    minus its dry control) is 17.5 percent for first instars and 4.8 percent for
+    Gate, applies only when the pool route is on. Mean excess loss of the rain step
+    (larvae killed by rain among the larvae in wet pools; rain variant minus its
+    dry control) is 17.5 percent for first instars and 4.8 percent for
     fourth instars, each within one standard error of the observed value (1.2 and
     0.5 percentage points). The Spearman correlation between the rain of the
     replica and its loss is positive for both stages.

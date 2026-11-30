@@ -140,7 +140,7 @@ def test_numbers_of_the_cases_match_the_plan():
     assert (kinds["l4"]["target"], kinds["l4"]["se"]) == (0.048, 0.005)
     wet = {v["label"]: v for v in e21["variants"]}
     assert wet["l1"]["rain_sample"]["n"] == 26 and wet["l1"]["aquatic"][0]["instar"] == 1
-    assert wet["l4"]["aquatic"][0]["instar"] == 4 and wet["l4"]["aquatic"][0]["count"] == 20
+    assert wet["l4"]["aquatic"][0]["instar"] == 4 and wet["l4"]["aquatic"][0]["count"] == 160
 
     e22 = h.load_spec("E22")
     assert e22["pools_generate"]["count"] == 10_000

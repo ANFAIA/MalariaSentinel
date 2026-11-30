@@ -231,7 +231,7 @@
           "pool_id": 0,
           "stage": "larva",
           "instar": 1,
-          "count": 20
+          "count": 160
         }
       ],
       "rain_sample": {
@@ -246,7 +246,7 @@
           "pool_id": 0,
           "stage": "larva",
           "instar": 4,
-          "count": 20
+          "count": 160
         }
       ],
       "rain_sample": {
@@ -261,7 +261,7 @@
           "pool_id": 0,
           "stage": "larva",
           "instar": 1,
-          "count": 20
+          "count": 160
         }
       ],
       "rain_series_mm": [
@@ -276,7 +276,7 @@
           "pool_id": 0,
           "stage": "larva",
           "instar": 4,
-          "count": 20
+          "count": 160
         }
       ],
       "rain_series_mm": [
