@@ -32,6 +32,7 @@
 #include "mal_abm_fast/habitat_availability.hpp"
 #include "mal_abm_fast/mosquito_state.hpp"
 #include "mal_abm_fast/mosquito_submodel.hpp"
+#include "mal_abm_fast/pool_runtime.hpp"
 #include "mal_abm_fast/transmission.hpp"
 
 namespace mal_abm_fast {
@@ -61,6 +62,19 @@ constexpr Color kAmber{240, 180, 60, 255};
 constexpr Color kLarva{60, 200, 120, 255};
 constexpr Color kPupa{230, 80, 180, 255};
 constexpr Color kDry{170, 170, 176, 255};
+
+// Breeding-pool layer (pools.enabled). Visual colours only; the brightness
+// order separates the states for colour-blind readers: the dry pool is the
+// darkest, wet-empty is a mid blue, dry-with-immatures a bright orange, and
+// wet-with-immatures runs green -> yellow -> red by crowding.
+constexpr Color kPoolDry{104, 92, 74, 255};        // dim brown-grey
+constexpr Color kPoolWetEmpty{64, 150, 255, 255};  // blue
+constexpr Color kPoolDryImm{255, 140, 30, 255};    // orange, desiccating
+constexpr Color kPoolCrowdLow{60, 200, 80, 255};   // green, N/K -> 0
+constexpr Color kPoolCrowdMid{245, 225, 60, 255};  // yellow, N/K = 0.5
+constexpr Color kPoolCrowdHigh{230, 40, 40, 255};  // red, N/K -> 1
+constexpr Color kPoolWhite{255, 255, 255, 255};    // adults in the inset
+constexpr Color kPoolInsetPlot{20, 22, 28, 255};   // inset background
 
 // Discrete availability classes (D9). A continuous ramp over the run range
 // is unreadable here: S sits in [~0.19, ~0.65] with z ~= 0 in the dry
@@ -387,7 +401,7 @@ void draw_forcers(Canvas& cv, int x, int y, int w, int h,
             Color{255, 140, 110, 255}, 2);
 }
 
-void draw_legend(Canvas& cv, int x, int y, bool have_land_frac) {
+void draw_legend(Canvas& cv, int x, int y, bool have_land_frac, bool pool_mode) {
     cv.text(x, y, "legend", kTextDim, 2);
     int cx = x + 104;
 
@@ -413,14 +427,35 @@ void draw_legend(Canvas& cv, int x, int y, bool have_land_frac) {
         cv.text(cx2 + 10, y2, label, kText, 2);
         cx2 += 10 + text_w(label, 2) + 22;
     };
-    swatch_square(kLarva, "patch");
     auto swatch_dot = [&](Color c, const std::string& label) {
         cv.disc(cx2, y2 + 6, 3, c);
         cv.text(cx2 + 8, y2, label, kText, 2);
         cx2 += 8 + text_w(label, 2) + 22;
     };
-    swatch_dot(kAmber, "eggs");
-    swatch_dot(kPupa, "emerged");
+    if (pool_mode) {
+        // Pool states (the patch entries do not apply on the pool route).
+        // "wet+imm" is the crowding ramp green -> yellow -> red.
+        auto swatch_pool = [&](Color c, const std::string& label, bool ramp) {
+            if (ramp) {
+                cv.fill_rect(cx2 - 5, y2 + 1, 4, 11, kPoolCrowdLow);
+                cv.fill_rect(cx2 - 1, y2 + 1, 3, 11, kPoolCrowdMid);
+                cv.fill_rect(cx2 + 2, y2 + 1, 4, 11, kPoolCrowdHigh);
+            } else {
+                cv.fill_rect(cx2 - 5, y2 + 1, 11, 11, c);
+            }
+            cv.stroke_rect(cx2 - 5, y2 + 1, 11, 11, Color{12, 12, 14, 255});
+            cv.text(cx2 + 10, y2, label, kText, 2);
+            cx2 += 10 + text_w(label, 2) + 22;
+        };
+        swatch_pool(kPoolDry, "dry", false);
+        swatch_pool(kPoolWetEmpty, "wet", false);
+        swatch_pool(kPoolCrowdLow, "wet+imm", true);
+        swatch_pool(kPoolDryImm, "dry+imm", false);
+    } else {
+        swatch_square(kLarva, "patch");
+        swatch_dot(kAmber, "eggs");
+        swatch_dot(kPupa, "emerged");
+    }
     cv.ring(cx2, y2 + 6, 6, kInfectious);
     cv.text(cx2 + 10, y2, "I_V", kText, 2);
 
@@ -442,6 +477,133 @@ void draw_legend(Canvas& cv, int x, int y, bool have_land_frac) {
     swatch_base(kOpenSea, "open sea");
     swatch_base(kCoastalWater, "coastal water");
     swatch_base(kLandBase, "land");
+}
+
+// --- breeding-pool layer -----------------------------------------------------
+
+// State of one pool. The order is the "alive" priority used when several pools
+// share a pixel (aggregated view): the highest value wins.
+enum class PoolVizState : uint8_t {
+    None = 0,
+    Dry = 1,       // dry, no immatures
+    WetEmpty = 2,  // wet, no immatures
+    DryImm = 3,    // dry with immatures still alive (desiccating)
+    WetImm = 4,    // wet with immatures; colour follows crowding N/K
+};
+
+// Visual sizing (not model constants).
+constexpr size_t kPoolDotMaxCount = 3000;         // above: per-pixel aggregation
+constexpr double kPoolSqrtAreaPerPx = 8.0;        // radius px = sqrt(area m2) / this
+constexpr int kPoolDotRMin = 1;                   // small dots, map view
+constexpr int kPoolDotRMax = 6;
+constexpr double kPoolInsetWindowM = 400.0;       // zoom window side (m)
+constexpr int kPoolInsetPx = 260;                 // inset panel side (px)
+constexpr int kPoolInsetRMin = 2;                 // inset dots, to scale, min px
+constexpr uint8_t kPoolFlagImm = 1;               // pool has immatures alive
+
+Color pool_crowd_color(double t) {
+    t = std::clamp(t, 0.0, 1.0);
+    if (t < 0.5) return lerp(kPoolCrowdLow, kPoolCrowdMid, 2.0 * t);
+    return lerp(kPoolCrowdMid, kPoolCrowdHigh, 2.0 * t - 1.0);
+}
+
+Color pool_state_color(PoolVizState st, double crowd) {
+    switch (st) {
+        case PoolVizState::WetImm: return pool_crowd_color(crowd);
+        case PoolVizState::DryImm: return kPoolDryImm;
+        case PoolVizState::WetEmpty: return kPoolWetEmpty;
+        default: return kPoolDry;
+    }
+}
+
+// Crowding N/K with K = larva.capacity_per_m2 * area; 0 when K is not positive.
+double pool_crowding(double larvae, double capacity_per_m2, double area_m2) {
+    const double k = capacity_per_m2 * area_m2;
+    return k > 0.0 ? std::min(1.0, larvae / k) : 0.0;
+}
+
+// Map-view radius of a pool: grows with sqrt(area), clamped to [min, max] px.
+int pool_map_radius(double area_m2) {
+    const int r = static_cast<int>(std::lround(
+        std::sqrt(std::max(0.0, area_m2)) / kPoolSqrtAreaPerPx));
+    return std::clamp(r, kPoolDotRMin, kPoolDotRMax);
+}
+
+// A pool or adult to paint in the zoom inset, in canvas pixels.
+struct PoolDot {
+    int x = 0;
+    int y = 0;
+    int r = 0;
+    PoolVizState st = PoolVizState::Dry;
+    Color c{};
+};
+
+// Geometry of the zoom inset (canvas pixels). `on` is false when the map rect
+// is too narrow for it, in which case nothing is drawn.
+struct PoolInsetGeom {
+    bool on = false;
+    int x = 0;
+    int y = 0;
+    int side = 0;      // square panel
+    int plot_x = 0;    // square window area below the title strip
+    int plot_y = 0;
+    int plot = 0;
+    int title_scale = 1;
+    int title_h = 0;
+};
+
+PoolInsetGeom make_pool_inset(int x, int y, int side) {
+    PoolInsetGeom g;
+    if (side < 120) return g;
+    g.on = true;
+    g.x = x;
+    g.y = y;
+    g.side = side;
+    const std::string title = "zoom 400 m x 400 m";
+    g.title_scale = text_scale_fit(title, side - 12);
+    g.title_h = 8 * g.title_scale + 8;
+    g.plot = std::min(side - 8, side - g.title_h - 4);
+    g.plot_x = x + (side - g.plot) / 2;
+    g.plot_y = y + g.title_h;
+    return g;
+}
+
+// Canvas position of a point in local metres, inside the zoom window.
+// False when the point lies outside the window.
+bool inset_point(const PoolInsetGeom& g, double xm, double ym, double fx,
+                 double fy, double& px, double& py) {
+    const double half = kPoolInsetWindowM / 2.0;
+    if (std::fabs(xm - fx) > half || std::fabs(ym - fy) > half) return false;
+    const double sc = static_cast<double>(g.plot) / kPoolInsetWindowM;
+    px = static_cast<double>(g.plot_x) + (xm - (fx - half)) * sc;
+    py = static_cast<double>(g.plot_y) + ((fy + half) - ym) * sc;
+    return true;
+}
+
+// The zoom inset: window fixed for the run, every pool to scale, adults as
+// small white dots. Drawn last, so nothing paints over it.
+void draw_pool_inset(Canvas& cv, const PoolInsetGeom& g,
+                     std::vector<PoolDot>& dots,
+                     const std::vector<std::pair<int, int>>& adults,
+                     bool focus_ready) {
+    if (!g.on) return;
+    cv.fill_rect(g.x, g.y, g.side, g.side, kPanel);
+    char title[48];
+    std::snprintf(title, sizeof(title), "zoom %.0f m x %.0f m",
+                  kPoolInsetWindowM, kPoolInsetWindowM);
+    cv.text(g.x + 6, g.y + 4, title, kText, g.title_scale);
+    cv.stroke_rect(g.x, g.y, g.side, g.side, kPanelBorder);
+    cv.fill_rect(g.plot_x, g.plot_y, g.plot, g.plot, kPoolInsetPlot);
+    cv.stroke_rect(g.plot_x, g.plot_y, g.plot, g.plot, kPanelBorder);
+    if (!focus_ready) {
+        cv.text(g.plot_x + 6, g.plot_y + g.plot / 2 - 4, "awaiting immatures",
+                kTextDim, 1);
+        return;
+    }
+    std::stable_sort(dots.begin(), dots.end(),
+                     [](const PoolDot& a, const PoolDot& b) { return a.st < b.st; });
+    for (const PoolDot& d : dots) cv.disc(d.x, d.y, d.r, d.c);
+    for (const auto& a : adults) cv.disc(a.first, a.second, 1, kPoolWhite);
 }
 
 }  // namespace
@@ -543,6 +705,39 @@ struct GifViz::Impl {
 
     void draw(const Engine& engine, const std::vector<DailyStats>& history,
               int day_index, int total_days);
+
+    // --- breeding-pool layer (pools.enabled) -----------------------------
+    struct PoolPix {
+        PoolVizState rank = PoolVizState::None;  // most alive state in the pixel
+        uint32_t wet = 0;                        // wet pools in the pixel
+        double crowd = 0.0;                      // max N/K of its wet-immature pools
+    };
+    struct PoolCounts {
+        int64_t pools = 0;
+        int64_t wet = 0;
+        int64_t with_imm = 0;
+    };
+    void ensure_pool_index(const IPoolWorld& world, double wm, double hm,
+                           int mw, int mh);
+    void collect_pool_immatures(const PoolRuntime& pools);
+    void choose_focus(const IPoolWorld& world);
+    void draw_pool_layer(Canvas& cv, const PoolRuntime& pools, int mx, int my,
+                         int mw, int mh, const PoolInsetGeom& inset,
+                         std::vector<PoolDot>& inset_dots);
+
+    std::vector<float> pool_larvae;      // alive L1-L4 per pool (touched ids only)
+    std::vector<float> pool_immatures;   // alive E+L+P per pool (touched ids only)
+    std::vector<uint8_t> pool_flags;     // kPoolFlagImm (touched ids only)
+    std::vector<uint32_t> pool_touched;  // pools with immatures in this frame
+    std::vector<int32_t> pool_pix;       // map pixel index of each pool (once)
+    std::vector<uint32_t> pix_total;     // pools per map pixel (once)
+    std::vector<PoolPix> pix_agg;        // per-pixel aggregate (aggregated view)
+    int pool_map_w = 0;
+    int pool_map_h = 0;
+    bool focus_set = false;              // zoom window, fixed from its first frame
+    double focus_x = 0.0;                // local metres
+    double focus_y = 0.0;
+    PoolCounts pool_counts;
 
     // --- state -----------------------------------------------------------
     GifVizConfig cfg;
@@ -764,6 +959,15 @@ void GifViz::Impl::draw(const Engine& engine,
         return my + static_cast<int>(std::lround(t * mh));
     };
 
+    // -- zoom inset geometry (pool route only) ----------------------------
+    // Top-left corner of the map: the scale bar (bottom-left), the north
+    // arrow (top-right) and the z inset (bottom-right) stay uncovered.
+    PoolInsetGeom inset_geom;
+    if (engine.pools() != nullptr) {
+        inset_geom = make_pool_inset(map_rect_x + 8, map_rect_y + 8,
+                                     std::min(kPoolInsetPx, map_rect_w - 16));
+    }
+
     // -- patch lookup grid ----------------------------------------------
     std::vector<const PatchState*> grid(
         static_cast<size_t>(H) * static_cast<size_t>(W), nullptr);
@@ -880,85 +1084,46 @@ void GifViz::Impl::draw(const Engine& engine,
         }
     }
 
-    // -- aquatic aggregates per patch ------------------------------------
-    struct AquaticAgg {
-        int64_t eggs = 0;
-        int64_t larvae = 0;
-        int64_t pupae = 0;
-        int64_t total = 0;
-    };
-    std::unordered_map<int64_t, AquaticAgg> aquatic;
-    for (const auto& co : engine.submodel().cohort_bank().cohorts()) {
-        if (co.count <= 0) continue;
-        AquaticAgg& a = aquatic[co.patch_id];
-        switch (co.stage) {
-            case AquaticStage::EGG: a.eggs += co.count; break;
-            case AquaticStage::LARVA: a.larvae += co.count; break;
-            case AquaticStage::PUPA: a.pupae += co.count; break;
-        }
-        a.total += co.count;
-    }
-
-    const auto& flux = engine.submodel().patch_daily_flux();
-
-    // -- (d)-(f) patch squares, flux dots, dry rings ----------------------
+    // -- aquatic layer -----------------------------------------------------
+    // Patch route (pools == nullptr): per-patch cohort squares and flux dots,
+    // exactly as before. Pool route (pools.enabled): the individual breeding
+    // pools replace that layer (draw_pool_layer), and the zoom inset is
+    // collected here for the pool route.
+    const PoolRuntime* pools = engine.pools();
     int patches_with_aquatic = 0;
-    // Cell centre + square side for every patch that got a square, so the
-    // flux pass below can also mark patches that laid/emerged today but
-    // have no aquatic cohort left (e.g. the last pupae emerged).
-    std::unordered_map<int64_t, std::pair<int, int>> square_centre;
-    std::unordered_map<int64_t, int> square_side;
-    for (const auto& [pid, agg] : aquatic) {
-        ++patches_with_aquatic;
-        // Resolve the patch cell from today's PatchState list.
-        const PatchState* ps = nullptr;
-        for (const auto& cand : patches) {
-            if (cand.patch_id == pid) {
-                ps = &cand;
-                break;
+    std::vector<PoolDot> inset_dots;
+    std::vector<std::pair<int, int>> inset_adults;
+    if (pools == nullptr) {
+        // -- aquatic aggregates per patch --------------------------------
+        struct AquaticAgg {
+            int64_t eggs = 0;
+            int64_t larvae = 0;
+            int64_t pupae = 0;
+            int64_t total = 0;
+        };
+        std::unordered_map<int64_t, AquaticAgg> aquatic;
+        for (const auto& co : engine.submodel().cohort_bank().cohorts()) {
+            if (co.count <= 0) continue;
+            AquaticAgg& a = aquatic[co.patch_id];
+            switch (co.stage) {
+                case AquaticStage::EGG: a.eggs += co.count; break;
+                case AquaticStage::LARVA: a.larvae += co.count; break;
+                case AquaticStage::PUPA: a.pupae += co.count; break;
             }
+            a.total += co.count;
         }
-        if (ps == nullptr || ps->row < 0 || ps->row >= H || ps->col < 0 ||
-            ps->col >= W)
-            continue;
 
-        const double side_d =
-            3.0 + 2.0 * std::log10(1.0 + static_cast<double>(agg.total));
-        const int side = std::max(
-            3, std::min(static_cast<int>(std::lround(cell)) - 2,
-                        static_cast<int>(std::lround(side_d))));
-        const int ccx = (cell_x(ps->col) + cell_x(ps->col + 1)) / 2;
-        const int ccy = (cell_y(ps->row) + cell_y(ps->row + 1)) / 2;
-        const int sx = ccx - side / 2;
-        const int sy = ccy - side / 2;
+        const auto& flux = engine.submodel().patch_daily_flux();
 
-        // Dominant stage decides the fill (plan 04 §2.2 item 4).
-        Color fill = kAmber;
-        if (agg.larvae >= agg.eggs && agg.larvae >= agg.pupae) fill = kLarva;
-        else if (agg.pupae >= agg.eggs && agg.pupae >= agg.larvae) fill = kPupa;
-
-        cv.fill_rect(sx, sy, side, side, fill);
-        cv.stroke_rect(sx, sy, side, side, Color{10, 10, 12, 255});
-        square_centre[pid] = {ccx, ccy};
-        square_side[pid] = side;
-
-        if (ps->habitat_dry_days > 0 && agg.total > 0) {
-            cv.stroke_rect(sx - 2, sy - 2, side + 4, side + 4, kDry);
-        }
-    }
-
-    // -- (e) daily reproductive flux --------------------------------------
-    // Drawn for EVERY patch with flux, including patches whose aquatic
-    // cohorts already emptied today (the emergence would otherwise vanish).
-    for (const auto& [pid, f] : flux) {
-        if (f.eggs_laid <= 0 && f.emerged <= 0) continue;
-        int ccx = 0;
-        int ccy = 0;
-        const auto sc = square_centre.find(pid);
-        if (sc != square_centre.end()) {
-            ccx = sc->second.first;
-            ccy = sc->second.second;
-        } else {
+        // -- (d)-(f) patch squares, flux dots, dry rings ----------------------
+        // Cell centre + square side for every patch that got a square, so the
+        // flux pass below can also mark patches that laid/emerged today but
+        // have no aquatic cohort left (e.g. the last pupae emerged).
+        std::unordered_map<int64_t, std::pair<int, int>> square_centre;
+        std::unordered_map<int64_t, int> square_side;
+        for (const auto& [pid, agg] : aquatic) {
+            ++patches_with_aquatic;
+            // Resolve the patch cell from today's PatchState list.
             const PatchState* ps = nullptr;
             for (const auto& cand : patches) {
                 if (cand.patch_id == pid) {
@@ -966,35 +1131,90 @@ void GifViz::Impl::draw(const Engine& engine,
                     break;
                 }
             }
-            if (ps == nullptr || ps->row < 0 || ps->row >= H ||
-                ps->col < 0 || ps->col >= W)
+            if (ps == nullptr || ps->row < 0 || ps->row >= H || ps->col < 0 ||
+                ps->col >= W)
                 continue;
-            ccx = (cell_x(ps->col) + cell_x(ps->col + 1)) / 2;
-            ccy = (cell_y(ps->row) + cell_y(ps->row + 1)) / 2;
+
+            const double side_d =
+                3.0 + 2.0 * std::log10(1.0 + static_cast<double>(agg.total));
+            const int side = std::max(
+                3, std::min(static_cast<int>(std::lround(cell)) - 2,
+                            static_cast<int>(std::lround(side_d))));
+            const int ccx = (cell_x(ps->col) + cell_x(ps->col + 1)) / 2;
+            const int ccy = (cell_y(ps->row) + cell_y(ps->row + 1)) / 2;
+            const int sx = ccx - side / 2;
+            const int sy = ccy - side / 2;
+
+            // Dominant stage decides the fill (plan 04 §2.2 item 4).
+            Color fill = kAmber;
+            if (agg.larvae >= agg.eggs && agg.larvae >= agg.pupae) fill = kLarva;
+            else if (agg.pupae >= agg.eggs && agg.pupae >= agg.larvae) fill = kPupa;
+
+            cv.fill_rect(sx, sy, side, side, fill);
+            cv.stroke_rect(sx, sy, side, side, Color{10, 10, 12, 255});
+            square_centre[pid] = {ccx, ccy};
+            square_side[pid] = side;
+
+            if (ps->habitat_dry_days > 0 && agg.total > 0) {
+                cv.stroke_rect(sx - 2, sy - 2, side + 4, side + 4, kDry);
+            }
         }
-        const int side = square_side.count(pid) ? square_side[pid] : 5;
-        const int sx = ccx - side / 2;
-        const int sy = ccy - side / 2;
-        if (f.eggs_laid > 0) {
-            const int r = std::clamp(
-                static_cast<int>(std::lround(
-                    1.0 + 0.9 * std::log1p(
-                                    static_cast<double>(f.eggs_laid)))),
-                1, 4);
-            cv.disc(sx, sy, r, kAmber);
+
+        // -- (e) daily reproductive flux --------------------------------------
+        // Drawn for EVERY patch with flux, including patches whose aquatic
+        // cohorts already emptied today (the emergence would otherwise vanish).
+        for (const auto& [pid, f] : flux) {
+            if (f.eggs_laid <= 0 && f.emerged <= 0) continue;
+            int ccx = 0;
+            int ccy = 0;
+            const auto sc = square_centre.find(pid);
+            if (sc != square_centre.end()) {
+                ccx = sc->second.first;
+                ccy = sc->second.second;
+            } else {
+                const PatchState* ps = nullptr;
+                for (const auto& cand : patches) {
+                    if (cand.patch_id == pid) {
+                        ps = &cand;
+                        break;
+                    }
+                }
+                if (ps == nullptr || ps->row < 0 || ps->row >= H ||
+                    ps->col < 0 || ps->col >= W)
+                    continue;
+                ccx = (cell_x(ps->col) + cell_x(ps->col + 1)) / 2;
+                ccy = (cell_y(ps->row) + cell_y(ps->row + 1)) / 2;
+            }
+            const int side = square_side.count(pid) ? square_side[pid] : 5;
+            const int sx = ccx - side / 2;
+            const int sy = ccy - side / 2;
+            if (f.eggs_laid > 0) {
+                const int r = std::clamp(
+                    static_cast<int>(std::lround(
+                        1.0 + 0.9 * std::log1p(
+                                        static_cast<double>(f.eggs_laid)))),
+                    1, 4);
+                cv.disc(sx, sy, r, kAmber);
+            }
+            if (f.emerged > 0) {
+                const int r = std::clamp(
+                    static_cast<int>(std::lround(
+                        1.0 + 0.9 * std::log1p(
+                                        static_cast<double>(f.emerged)))),
+                    1, 4);
+                cv.disc(sx + side - 1, sy, r, kPupa);
+            }
         }
-        if (f.emerged > 0) {
-            const int r = std::clamp(
-                static_cast<int>(std::lround(
-                    1.0 + 0.9 * std::log1p(
-                                    static_cast<double>(f.emerged)))),
-                1, 4);
-            cv.disc(sx + side - 1, sy, r, kPupa);
-        }
+    } else {
+        draw_pool_layer(cv, *pools, mx, my, mw, mh, inset_geom, inset_dots);
     }
 
     // -- (g) individual adults -------------------------------------------
     const MosquitoSoA& agents = engine.submodel().agents();
+    // Adults are collected for the zoom inset (pool route) in the same loop.
+    const bool adult_inset = pools != nullptr && inset_geom.on && focus_set;
+    const double pool_wm = pools != nullptr ? std::max(1.0, pools->width_m()) : 1.0;
+    const double pool_hm = pools != nullptr ? std::max(1.0, pools->height_m()) : 1.0;
     int64_t n_females = 0;
     int64_t n_males = 0;
     int64_t n_infected = 0;
@@ -1012,6 +1232,17 @@ void GifViz::Impl::draw(const Engine& engine,
         const int ax = lon_to_x(static_cast<double>(agents.lon[si]));
         const int ay = lat_to_y(static_cast<double>(agents.lat[si]));
         if (ax < mx || ax >= mx + mw || ay < my || ay >= my + mh) continue;
+        if (adult_inset) {
+            // Map pixel -> local metres (the pool frame), then into the window.
+            const double xm = (static_cast<double>(ax - mx) + 0.5) / mw * pool_wm;
+            const double ym = (1.0 - (static_cast<double>(ay - my) + 0.5) / mh) * pool_hm;
+            double px = 0.0;
+            double py = 0.0;
+            if (inset_point(inset_geom, xm, ym, focus_x, focus_y, px, py)) {
+                inset_adults.emplace_back(static_cast<int>(std::lround(px)),
+                                          static_cast<int>(std::lround(py)));
+            }
+        }
 
         Color sc = kHostSeek;
         if (female) {
@@ -1115,6 +1346,9 @@ void GifViz::Impl::draw(const Engine& engine,
         cv.fill_rect(ix + 1, lab_y, iw - 2, lab_h, Color{0, 0, 0, 200});
         cv.text(ix + 4, lab_y + 1, zlab, kText, lab_scale);
     }
+
+    // -- zoom inset (pool route; a no-op on the patch route) --------------
+    draw_pool_inset(cv, inset_geom, inset_dots, inset_adults, focus_set);
 
     // -- scale bar + north ------------------------------------------------
     {
@@ -1245,9 +1479,18 @@ void GifViz::Impl::draw(const Engine& engine,
                   fmt_count(eggs).c_str(), fmt_count(larvae).c_str(),
                   fmt_count(pupae).c_str());
     info.emplace_back(line, kText);
-    std::snprintf(line, sizeof(line), "aqua patches  %d/%d",
-                  patches_with_aquatic, static_cast<int>(patches.size()));
-    info.emplace_back(line, kText);
+    if (pools != nullptr) {
+        // Pool route: the frame counter (wet pools / pools / pools with immatures).
+        std::snprintf(line, sizeof(line), "pools wet %s/%s  imm %s",
+                      fmt_count(pool_counts.wet).c_str(),
+                      fmt_count(pool_counts.pools).c_str(),
+                      fmt_count(pool_counts.with_imm).c_str());
+        info.emplace_back(line, kText);
+    } else {
+        std::snprintf(line, sizeof(line), "aqua patches  %d/%d",
+                      patches_with_aquatic, static_cast<int>(patches.size()));
+        info.emplace_back(line, kText);
+    }
     std::snprintf(line, sizeof(line), "mean S  %.3f", mean_s);
     info.emplace_back(line, kText);
     std::snprintf(line, sizeof(line), "K_total  %s", fmt_count(k_total).c_str());
@@ -1314,7 +1557,176 @@ void GifViz::Impl::draw(const Engine& engine,
     // -- footer legend ----------------------------------------------------
     cv.fill_rect(0, height - footer_h, width, footer_h, kPanel);
     cv.line(0, height - footer_h, width, height - footer_h, kPanelBorder);
-    draw_legend(cv, margin, height - footer_h + 2, have_lf);
+    draw_legend(cv, margin, height - footer_h + 2, have_lf, pools != nullptr);
+}
+
+// ---------------------------------------------------------------------------
+// Breeding-pool layer
+// ---------------------------------------------------------------------------
+
+// Computed once (pool count and map size are fixed for the run): the map
+// pixel of every pool and the number of pools per pixel.
+void GifViz::Impl::ensure_pool_index(const IPoolWorld& world, double wm,
+                                     double hm, int mw, int mh) {
+    const size_t n = world.size();
+    if (pool_pix.size() == n && pool_map_w == mw && pool_map_h == mh) return;
+    pool_map_w = mw;
+    pool_map_h = mh;
+    pool_pix.assign(n, 0);
+    pix_total.assign(static_cast<size_t>(mw) * static_cast<size_t>(mh), 0u);
+    pool_larvae.assign(n, 0.0f);
+    pool_immatures.assign(n, 0.0f);
+    pool_flags.assign(n, 0u);
+    pool_touched.clear();
+    for (size_t id = 0; id < n; ++id) {
+        const Pool& p = world.pool(static_cast<uint32_t>(id));
+        const int lx = std::clamp(
+            static_cast<int>(std::floor(static_cast<double>(p.x) / wm * mw)), 0, mw - 1);
+        const int ly = std::clamp(
+            static_cast<int>(std::floor((1.0 - static_cast<double>(p.y) / hm) * mh)),
+            0, mh - 1);
+        const int32_t idx = ly * mw + lx;
+        pool_pix[id] = idx;
+        ++pix_total[static_cast<size_t>(idx)];
+    }
+}
+
+// Per-frame immature census from the cohort bank. Only the pools that were
+// touched last frame are reset, so the work follows the immatures, not the
+// pool count.
+void GifViz::Impl::collect_pool_immatures(const PoolRuntime& pools) {
+    for (const uint32_t id : pool_touched) {
+        pool_flags[id] = 0;
+        pool_larvae[id] = 0.0f;
+        pool_immatures[id] = 0.0f;
+    }
+    pool_touched.clear();
+    for (const auto& sc : pools.bank().subcohorts()) {
+        if (sc.count <= 0 || sc.pool_id >= pool_flags.size()) continue;
+        const uint32_t id = sc.pool_id;
+        if (pool_flags[id] == 0) pool_touched.push_back(id);
+        pool_flags[id] |= kPoolFlagImm;
+        const float c = static_cast<float>(sc.count);
+        pool_immatures[id] += c;
+        if (sc.stage == AquaticStage::LARVA) pool_larvae[id] += c;
+    }
+}
+
+// The zoom window centres on the pool with the most immatures on the first
+// frame where any pool has immatures, and stays there for the whole run.
+void GifViz::Impl::choose_focus(const IPoolWorld& world) {
+    if (focus_set || pool_touched.empty()) return;
+    uint32_t best = pool_touched.front();
+    for (const uint32_t id : pool_touched) {
+        const float a = pool_immatures[id];
+        const float b = pool_immatures[best];
+        if (a > b || (a == b && id < best)) best = id;
+    }
+    const Pool& p = world.pool(best);
+    focus_x = static_cast<double>(p.x);
+    focus_y = static_cast<double>(p.y);
+    focus_set = true;
+}
+
+// One pass over the pools: state, colour, the map dot (or the per-pixel
+// aggregate) and the inset dot of every pool in the window.
+void GifViz::Impl::draw_pool_layer(Canvas& cv, const PoolRuntime& pools, int mx,
+                                   int my, int mw, int mh,
+                                   const PoolInsetGeom& inset,
+                                   std::vector<PoolDot>& inset_dots) {
+    const IPoolWorld& world = pools.world();
+    const double wm = std::max(1.0, pools.width_m());
+    const double hm = std::max(1.0, pools.height_m());
+    ensure_pool_index(world, wm, hm, mw, mh);
+    collect_pool_immatures(pools);
+    choose_focus(world);
+
+    const double capacity = load_config().larva.capacity_per_m2;
+    const size_t n = world.size();
+    const bool small = n <= kPoolDotMaxCount;
+    const bool insets = inset.on && focus_set;
+    const double inset_sc = static_cast<double>(inset.plot) / kPoolInsetWindowM;
+    const double pi = std::acos(-1.0);
+
+    std::vector<PoolDot> dots;
+    if (small) {
+        dots.reserve(n);
+    } else {
+        pix_agg.assign(pix_total.size(), PoolPix{});
+    }
+
+    int64_t n_wet = 0;
+    int64_t n_imm = 0;
+    for (size_t id = 0; id < n; ++id) {
+        const Pool& p = world.pool(static_cast<uint32_t>(id));
+        const bool wet = world.is_wet(static_cast<uint32_t>(id));
+        const bool has_imm = (pool_flags[id] & kPoolFlagImm) != 0;
+        const PoolVizState st = wet ? (has_imm ? PoolVizState::WetImm : PoolVizState::WetEmpty)
+                                    : (has_imm ? PoolVizState::DryImm : PoolVizState::Dry);
+        if (wet) ++n_wet;
+        if (has_imm) ++n_imm;
+        const double crowd = st == PoolVizState::WetImm
+            ? pool_crowding(static_cast<double>(pool_larvae[id]), capacity,
+                            static_cast<double>(p.area_m2))
+            : 0.0;
+        const Color c = pool_state_color(st, crowd);
+        const int32_t idx = pool_pix[id];
+
+        if (small) {
+            dots.push_back(PoolDot{mx + idx % mw, my + idx / mw,
+                                   pool_map_radius(static_cast<double>(p.area_m2)),
+                                   st, c});
+        } else {
+            PoolPix& pp = pix_agg[static_cast<size_t>(idx)];
+            if (static_cast<uint8_t>(st) > static_cast<uint8_t>(pp.rank)) pp.rank = st;
+            if (wet) ++pp.wet;
+            if (st == PoolVizState::WetImm) pp.crowd = std::max(pp.crowd, crowd);
+        }
+
+        if (insets) {
+            double px = 0.0;
+            double py = 0.0;
+            if (inset_point(inset, static_cast<double>(p.x), static_cast<double>(p.y),
+                            focus_x, focus_y, px, py)) {
+                const int r = std::max(kPoolInsetRMin,
+                    static_cast<int>(std::lround(
+                        std::sqrt(std::max(0.0, static_cast<double>(p.area_m2)) / pi)
+                        * inset_sc)));
+                // Skip pools whose disc would spill over the window border.
+                if (px >= inset.plot_x + r && px <= inset.plot_x + inset.plot - 1 - r &&
+                    py >= inset.plot_y + r && py <= inset.plot_y + inset.plot - 1 - r) {
+                    inset_dots.push_back(PoolDot{static_cast<int>(std::lround(px)),
+                                                 static_cast<int>(std::lround(py)), r,
+                                                 st, c});
+                }
+            }
+        }
+    }
+    pool_counts = PoolCounts{static_cast<int64_t>(n), n_wet, n_imm};
+
+    if (small) {
+        // Dry first, alive states last, so the alive dots are never hidden.
+        std::stable_sort(dots.begin(), dots.end(),
+                         [](const PoolDot& a, const PoolDot& b) { return a.st < b.st; });
+        for (const PoolDot& d : dots) cv.disc(d.x, d.y, d.r, d.c);
+        return;
+    }
+    for (int ly = 0; ly < mh; ++ly) {
+        for (int lx = 0; lx < mw; ++lx) {
+            const size_t idx = static_cast<size_t>(ly) * static_cast<size_t>(mw) +
+                               static_cast<size_t>(lx);
+            const PoolPix& pp = pix_agg[idx];
+            if (pp.rank == PoolVizState::None) continue;
+            Color c = pool_state_color(pp.rank, pp.crowd);
+            if (pp.rank == PoolVizState::WetEmpty && pix_total[idx] > 0) {
+                // Wet-empty intensity follows the wet fraction of the pixel.
+                const double frac = static_cast<double>(pp.wet) /
+                                    static_cast<double>(pix_total[idx]);
+                c = lerp(kPoolDry, kPoolWetEmpty, std::clamp(frac, 0.0, 1.0));
+            }
+            cv.fill_rect(mx + lx, my + ly, 1, 1, c);
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
