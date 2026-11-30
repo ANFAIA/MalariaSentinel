@@ -15,6 +15,8 @@ grid covering the ``accra-synth-10x10`` bounding box and writes, under
 * ``*_host_static.nc``            nine (y, x) host planes;
 * ``*_wind_6hourly_2024_2024_daily.nc``  u100/v100 on the same cells, for
   ``--wind-field``;
+* ``*_lc_class_fractions_100m.nc``  100 m class counts (contract ``habitat``),
+  derived from the habitat statics of each 1 km cell (see ``build_lc``);
 * ``scenarios/*.json``            copies of the scenario definitions;
 * ``manifest.json``               written through ``mal_core.download.manifest``.
 
@@ -49,6 +51,10 @@ from mal_commonlib.aoi import AOI
 from mal_core.download.manifest import update_dataset, validate_completeness
 from mal_core.habitat import potential as _pot
 from mal_core.habitat.config import CONFIG, dynamics_map, habitat_names
+from mal_core.ingest.daily_nc import (
+    BLOCK_DEGREES, HABITAT_CONTRACT_VERSION, LC_100M_CLASS_NAMES,
+    LC_100M_MANIFEST_KEY, lc_class_fractions_100m_path, write_lc_class_fractions_100m,
+)
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -71,6 +77,19 @@ HOST_VARS = (
 EXTENSIVE_HOST = {"human", "cattle", "goats", "sheep", "pigs", "chickens"}
 STATIC_FEATURES = ("jrc_persistent", "lc_wetland", "lc_built",
                    "lc_open_plus_water", "lc_crop")
+# Habitat feature -> Dynamic World class it stands for in the 100 m artefact.
+# Rule (keeps the synthetic AOI simple): a 1 km cell with feature fraction f
+# gets round(100 f) pixels of that class in every 100 m block inside it; if the
+# classes of one cell add up to more than 100 pixels they are scaled down
+# proportionally. The unclassified rest (sea, no data) is left out, as in the
+# fixtures of make_pool_fixtures.py.
+LC_FEATURE_CLASS = {
+    "jrc_persistent": "water",
+    "lc_open_plus_water": "grass",
+    "lc_wetland": "flooded_vegetation",
+    "lc_crop": "crops",
+    "lc_built": "built",
+}
 
 
 # -- grid geometry ------------------------------------------------------------
@@ -302,6 +321,43 @@ def build_wind(src: Path, out: Path, grid: dict) -> Path:
     return path
 
 
+def build_lc(out: Path, statics: dict[str, np.ndarray]) -> Path:
+    """Write ``<slug>_lc_class_fractions_100m.nc`` on the fixed 100 m block grid.
+
+    Blocks follow the geographic grid of ``pools.block_degrees`` (``ix =
+    floor(lon / b)``, ``iy = floor(lat / b)``); each block takes the class
+    counts of the 1 km cell it falls in (rule in ``LC_FEATURE_CLASS``). Blocks
+    outside the bbox get zero counts.
+    """
+    w, s, e, n = BBOX
+    b = BLOCK_DEGREES
+    ix0, ix1 = int(np.floor(w / b)), int(np.ceil(e / b))
+    iy0, iy1 = int(np.floor(s / b)), int(np.ceil(n / b))
+    lon_c = (np.arange(ix0, ix1) + 0.5) * b
+    lat_c = (np.arange(iy0, iy1) + 0.5) * b
+    cell_w, cell_h = (e - w) / N, (n - s) / N
+    cols = np.clip(np.floor((lon_c - w) / cell_w).astype(int), 0, N - 1)
+    rows = np.clip(np.floor((n - lat_c) / cell_h).astype(int), 0, N - 1)  # row 0 = north
+
+    names = list(LC_100M_CLASS_NAMES)
+    cell = np.zeros((N, N, len(names)), dtype=np.int64)
+    for feat, cls in LC_FEATURE_CLASS.items():
+        frac = np.clip(np.asarray(statics[feat], np.float64), 0.0, 1.0)
+        cell[:, :, names.index(cls)] += np.round(100.0 * frac).astype(np.int64)
+    tot = cell.sum(axis=2, keepdims=True)
+    scale = np.where(tot > 100, 100.0 / np.maximum(tot, 1), 1.0)
+    cell = np.floor(cell * scale).astype(np.int64)
+
+    counts = cell[np.ix_(rows, cols)]                       # (block_y, block_x, class)
+    inside = ((lat_c >= s) & (lat_c <= n))[:, None] & ((lon_c >= w) & (lon_c <= e))[None, :]
+    counts[~inside] = 0
+
+    path = _fresh_path(lc_class_fractions_100m_path(SLUG, out))
+    write_lc_class_fractions_100m(counts, aoi=SLUG, ix0=ix0, iy0=iy0, year=YEAR,
+                                  output_dir=out, block_degrees=b)
+    return path
+
+
 def copy_scenarios(scen_dir: Path, out: Path) -> list[str]:
     dest = out / "scenarios"
     if dest.exists():
@@ -329,6 +385,9 @@ def write_manifest(out: Path, files: dict, scenario_id: str | None) -> None:
                    required_for_abm=True, data_root=root)
     update_dataset(SLUG, "wind", None, files["wind"], type="time-series", format="nc",
                    required_for_abm=False, period={"start": f"{YEAR}-06-01", "end": f"{YEAR}-06-30"},
+                   data_root=root)
+    update_dataset(SLUG, LC_100M_MANIFEST_KEY, None, files["lc"], type="static", format="nc",
+                   required_for_abm=False, contract_version=HABITAT_CONTRACT_VERSION,
                    data_root=root)
     if scenario_id is not None:
         # files == {"<id>": "scenarios/<id>.json"}: year=<id> keys the file by its id.
@@ -377,6 +436,7 @@ def main(argv: list[str] | None = None) -> int:
     hab_path, census = build_habitat(out, grid, statics)
     host_path = build_hosts(args.src, out, rg, grid)
     wind_path = build_wind(args.src, out, grid)
+    lc_path = build_lc(out, statics)
 
     scen_ids = copy_scenarios(args.scenarios_dir, out)
     if args.scenario is not None and args.scenario not in scen_ids:
@@ -384,10 +444,11 @@ def main(argv: list[str] | None = None) -> int:
     print(f"scenarios copied: {len(scen_ids)} -> {out / 'scenarios'}")
 
     files = {"env": env_path.name, "habitat": hab_path.name,
-             "host_static": host_path.name, "wind": wind_path.name}
+             "host_static": host_path.name, "wind": wind_path.name,
+             "lc": lc_path.name}
     write_manifest(out, files, args.scenario)
 
-    for p in (env_path, host_path, wind_path, hab_path, out / "manifest.json"):
+    for p in (env_path, host_path, wind_path, hab_path, lc_path, out / "manifest.json"):
         print(f"wrote {p}")
     print(f"sha256 env.nc       {_sha256(env_path)}")
     print(f"sha256 host_static  {_sha256(host_path)}")
