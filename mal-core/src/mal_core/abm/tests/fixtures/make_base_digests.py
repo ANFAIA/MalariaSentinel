@@ -37,9 +37,12 @@ def compute(src: str | None) -> dict[str, dict[str, str]]:
         cmd += ["--src", src]
     subprocess.run(cmd, check=True, cwd=h.REPO_ROOT, capture_output=True)
     digests: dict[str, dict[str, str]] = {}
+    # legacy=True: the baseline is the PATCH route (a constants copy with
+    # pools.enabled = false, and the spec's legacy_overrides), whatever the
+    # default of model_constants.yaml is.
     with tempfile.TemporaryDirectory() as tmp:
         for sid in h.ALL_IDS:
-            for run in h.run_scenario(sid, out_root=Path(tmp)):
+            for run in h.run_scenario(sid, out_root=Path(tmp), legacy=True):
                 key = sid if run.variant is None else f"{sid}_{run.variant}"
                 digests[key] = h.artifact_digests(run.out_dir)
     return digests

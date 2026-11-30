@@ -78,4 +78,5 @@ Fecha: 2026-10-20 · agente 3.
   (`config/calibration/rain_loss_region.json`); la región compatible es [A], el valor por defecto [EP]. Los valores 0,6 / 23,7 de TP §6 eran ilustrativos.
 - Rechazo al cargar de `humidity.*`, `soil.*`, `lambda_h`, `s_c`, `s_w` (TP §12).
 - Decisión del autor (2026-11-30): `rain_loss.l_max` = 0,49 y `q_ref` = 13,88 mm (par mediano de la región, estable entre semillas) en lugar del mejor ajuste (0,922; 31,3).
+- W3 (paso 1 del corte): `pools.enabled = true` por defecto. El camino de parches queda accesible solo con `pools.enabled: false` en una copia de las constantes (`MAL_MODEL_CONSTANTS`) hasta que se retire su código.
 - Corrección (2026-11-30, decisión del autor): `rain_loss.q_ref` = 11,98 mm. El par (0,49; 13,88) daba un exceso esperado de 0,161, fuera del objetivo de 0,175; las medianas de cada parámetro dan 0,175 / 0,047.

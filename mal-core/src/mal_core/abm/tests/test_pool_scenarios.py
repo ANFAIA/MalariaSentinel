@@ -190,20 +190,20 @@ def test_generated_areas_are_truncated_and_correlated_with_xi():
     assert spearmanr(areas, [p["xi"] for p in pools]).statistic < -0.8   # more area, lower xi
 
 
-# --- E07: legacy file unchanged for the engine --------------------------------
+# --- E07: default route (pools on) and the legacy file it still reproduces ----
 
 def test_e07_legacy_engine_file_is_the_old_one():
     spec = h.load_spec("E07")
-    eng = h._engine_spec(spec, pools_enabled=False)
-    assert "pools_overrides" not in eng and "pools" not in eng
-    assert eng["aquatic"] == spec["aquatic"]
+    eng = h._engine_spec(spec, legacy=True)
+    assert "legacy_overrides" not in eng and "pools" not in eng and "z_fixed" not in eng
     assert eng["aquatic"][0]["x"] == 5100 and eng["aquatic"][0]["cell_id"] == 45
+    assert "pool_id" not in eng["aquatic"][0]
     assert set(eng) <= ENGINE_KEYS
 
 
 def test_e07_pool_route_puts_the_pool_within_70_m_of_the_female():
     spec = h.load_spec("E07")
-    eng = h._engine_spec(spec, pools_enabled=True)
+    eng = h._engine_spec(spec, legacy=False)
     (pool,) = eng["pools"]
     (female,) = eng["agents"]
     dist = ((pool["x"] - female["x"]) ** 2 + (pool["y"] - female["y"]) ** 2) ** 0.5
@@ -215,7 +215,7 @@ def test_e07_pool_route_puts_the_pool_within_70_m_of_the_female():
 
 def test_e07_expectation_is_skipped_on_the_legacy_route_and_checked_on_the_pool_one():
     spec = h.load_spec("E07")
-    legacy = h.evaluate(spec, {})
+    legacy = h.evaluate(spec, {}, pools_enabled=False)
     assert [r["status"] for r in legacy["expectations"]] == ["skipped"] and legacy["passed"]
 
     prepared = h.prepare_pool_spec(spec)
@@ -247,8 +247,7 @@ def test_constants_copy_sets_the_pools_flag_and_overrides(tmp_path):
     assert cfg["pools"]["enabled"] is True
     assert cfg["oviposition"]["perception_radius_m"] == ov["oviposition.perception_radius_m"]
     base = yaml.safe_load(h.CONSTANTS_YAML.read_text())
-    assert base["pools"]["enabled"] is False                     # the canonical file is untouched
-    base["pools"]["enabled"] = True
+    assert base["pools"]["enabled"] is True                      # the canonical default (W3 step 1)
     for dotted, value in ov.items():
         *parents, leaf = dotted.split(".")
         node = base

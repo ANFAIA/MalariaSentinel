@@ -168,6 +168,7 @@ def _run_from_manifest(root: Path, monkeypatch, scenario):
         output_dir=root.parent / "runs",
         data_root=root,
         scenario=scenario,
+        use_lc_artifact=False,   # these tests read the --scenario flag, not the 100 m artefact
     )
     assert result["returncode"] == 0
     run_cmds = [c for c in argv if c[1:2] == ["run"]]

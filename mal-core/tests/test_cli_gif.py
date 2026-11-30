@@ -99,7 +99,7 @@ def test_wrapper_maps_gif_to_default_artifact_path(monkeypatch, tmp_path):
 
     result = wrapper_mod.run_abm_from_manifest(
         aoi="ghana", year=2024, month=1, days=1, seed=7,
-        output_dir=tmp_path, data_root=tmp_path, gif="",
+        output_dir=tmp_path, data_root=tmp_path, use_lc_artifact=False, gif="",
         gif_every=3, gif_fps=5, gif_max_width=720,
     )
 
@@ -136,7 +136,7 @@ def test_wrapper_honours_explicit_gif_path(monkeypatch, tmp_path):
     explicit = tmp_path / "nested" / "run.gif"
     wrapper_mod.run_abm_from_manifest(
         aoi="ghana", year=2024, month=1, days=1, seed=7,
-        output_dir=tmp_path, data_root=tmp_path, gif=str(explicit),
+        output_dir=tmp_path, data_root=tmp_path, use_lc_artifact=False, gif=str(explicit),
     )
 
     assert captured["gif"] == str(explicit)
@@ -168,7 +168,7 @@ def test_wrapper_transmission_sets_trans_log_and_keeps_gif(monkeypatch, tmp_path
 
     wrapper_mod.run_abm_from_manifest(
         aoi="ghana", year=2024, month=1, days=1, seed=7,
-        output_dir=tmp_path, data_root=tmp_path, gif="",
+        output_dir=tmp_path, data_root=tmp_path, use_lc_artifact=False, gif="",
         enable_transmission=True,
     )
 
@@ -206,7 +206,7 @@ def test_wrapper_without_transmission_omits_trans_artifacts(monkeypatch, tmp_pat
 
     wrapper_mod.run_abm_from_manifest(
         aoi="ghana", year=2024, month=1, days=1, seed=7,
-        output_dir=tmp_path, data_root=tmp_path, gif="",
+        output_dir=tmp_path, data_root=tmp_path, use_lc_artifact=False, gif="",
     )
 
     assert "emit_transmission_log" not in captured

@@ -17,6 +17,8 @@
 // prove the fixture really carries the full chain (not an all-zero run).
 #include <gtest/gtest.h>
 
+#include "legacy_route_pin.hpp"
+
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>

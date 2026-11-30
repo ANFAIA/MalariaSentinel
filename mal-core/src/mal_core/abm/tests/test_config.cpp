@@ -341,7 +341,7 @@ TEST(ConfigBoundDefaults, NightWindowComesFromYaml) {
 // -- plan charcas-individuales (W0): new keys and forbidden keys -------------
 TEST(ConfigPools, NewKeysLoadWithPlanValues) {
     const auto cfg = mal_abm_fast::parse_config_file(canonical_yaml());
-    EXPECT_FALSE(cfg.pools.enabled);
+    EXPECT_TRUE(cfg.pools.enabled);  // default since W3 step 1 (was false on the legacy route)
     EXPECT_DOUBLE_EQ(cfg.pools.n0_per_km2, 800.0);
     EXPECT_DOUBLE_EQ(cfg.pools.area_xi_correlation, 0.9);
     EXPECT_DOUBLE_EQ(cfg.larva.survival_s0, 0.532);

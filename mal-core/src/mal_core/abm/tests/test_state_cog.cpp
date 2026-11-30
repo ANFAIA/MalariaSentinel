@@ -41,6 +41,7 @@
 #include <nlohmann/json.hpp>
 
 #include "engine.hpp"
+#include "legacy_route_pin.hpp"
 #include "output_contract.hpp"
 #include "prng.hpp"
 #include "wire.hpp"

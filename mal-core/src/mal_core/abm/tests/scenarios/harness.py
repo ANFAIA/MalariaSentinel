@@ -22,6 +22,8 @@ import copy
 import hashlib
 import json
 import shutil
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -32,7 +34,7 @@ AOI_SLUG = "accra-synth-10x10"
 AOI_BBOX = "-0.2,5.7,-0.10971147034573944,5.789842104336081"
 DATA_ROOT = REPO_ROOT / "runs" / "synthetic"
 CHECK_DIR = REPO_ROOT / "runs" / "_check_current"
-ALL_IDS = [f"E{i:02d}" for i in range(20)]      # E00-E19: legacy route (baseline script)
+ALL_IDS = [f"E{i:02d}" for i in range(20)]      # E00-E19: run on the default route (pools on)
 POOL_IDS = ["E20", "E21", "E22", "E24", "E25", "E26"]   # E23 is retired (plan charcas-individuales)
 
 # Non-spec keys the harness itself reads from a variant element.
@@ -44,10 +46,11 @@ _VARIANT_ONLY = {"label"}
 #   pools_generate               expanded into the frozen ``pools`` list (see generate_pools)
 #   rain_series_source           a CSV resolved into ``rain_series_mm``
 #   config_overrides             dotted model_constants keys applied to a temp copy of the YAML
-#   pools_overrides              spec keys that replace the legacy ones ONLY on the pool route
+#   legacy_overrides            keys that replace the spec's keys on the LEGACY route only
+#                                (value null removes the key); temporary, removed with the legacy code
 HARNESS_KEYS = frozenset({
     "replicas", "seeds", "tolerances", "pools_generate", "rain_series_source",
-    "config_overrides", "pools_overrides",
+    "config_overrides", "legacy_overrides",
 })
 
 
@@ -143,31 +146,57 @@ def run_scenario(
     month: int = 6,
     seed_override: int | None = None,
     debug: bool = False,
+    legacy: bool = False,
 ) -> list[ScenarioRun]:
     """Run every variant of ``scenario_id`` through the manifest route.
 
-    This is the legacy route (``pools.enabled = false``): keys that only the
-    pool route reads are stripped before the engine sees the file, so
-    E00-E19 run exactly as before. Pool scenarios go through
+    Default route (``legacy=False``): the engine's own constants, i.e.
+    ``pools.enabled = true``; the wrapper passes the 100 m class-fraction
+    artefact from the manifest. ``legacy=True`` runs the patch route: a copy of
+    the constants with ``pools.enabled = false`` (``MAL_MODEL_CONSTANTS``) and
+    the spec's ``legacy_overrides`` applied. Pool scenarios go through
     ``run_pool_scenario``.
     """
     spec = load_spec(scenario_id)
     runs: list[ScenarioRun] = []
-    for label, eng_spec in expand_variants(spec):
-        if seed_override is not None:
-            eng_spec = {**eng_spec, "seed": seed_override}
-        sub = scenario_id if label is None else f"{scenario_id}_{label}"
-        out_dir = out_root / sub
-        if out_dir.exists():
-            shutil.rmtree(out_dir)
-        out_dir.mkdir(parents=True)
-        _run_engine_once(
-            scenario_id, label, eng_spec, _engine_spec(eng_spec, pools_enabled=False),
-            out_dir, data_root, enable_transmission, month, debug)
-        run = ScenarioRun(scenario_id, label, out_dir, eng_spec)
-        run.observed = _collect(out_dir, int(eng_spec["seed"]))
-        runs.append(run)
+    with _constants_for(legacy, out_root / "_constants"):
+        for label, eng_spec in expand_variants(spec):
+            if seed_override is not None:
+                eng_spec = {**eng_spec, "seed": seed_override}
+            sub = scenario_id if label is None else f"{scenario_id}_{label}"
+            out_dir = out_root / sub
+            if out_dir.exists():
+                shutil.rmtree(out_dir)
+            out_dir.mkdir(parents=True)
+            _run_engine_once(
+                scenario_id, label, eng_spec, _engine_spec(eng_spec, legacy=legacy),
+                out_dir, data_root, enable_transmission, month, debug)
+            run = ScenarioRun(scenario_id, label, out_dir, eng_spec)
+            run.observed = _collect(out_dir, int(eng_spec["seed"]))
+            runs.append(run)
     return runs
+
+
+@contextmanager
+def _constants_for(legacy: bool, dest_dir: Path) -> Iterator[None]:
+    """Point the engine at the legacy constants copy for the duration of the
+    block (``legacy=True``); a no-op on the default route. The previous value
+    of ``MAL_MODEL_CONSTANTS`` is restored on exit."""
+    if not legacy:
+        yield
+        return
+    import os
+
+    consts = write_legacy_constants(dest_dir / "model_constants.yaml")
+    previous = os.environ.get("MAL_MODEL_CONSTANTS")
+    os.environ["MAL_MODEL_CONSTANTS"] = str(consts)
+    try:
+        yield
+    finally:
+        if previous is None:
+            os.environ.pop("MAL_MODEL_CONSTANTS", None)
+        else:
+            os.environ["MAL_MODEL_CONSTANTS"] = previous
 
 
 def _run_engine_once(
@@ -278,14 +307,15 @@ def evaluate(
     observed: dict[str, Any],
     *,
     variant: str | None = None,
-    pools_enabled: bool = False,
+    pools_enabled: bool = True,
     aggregates: dict[str, dict[str, dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
     """Compare observed vs. expectations. No expectations -> nothing to fail.
 
     An expectation without ``kind`` (the Paso 0/1 form) stays ``pending``. One
-    with ``applies_when: "pools_enabled"`` is ``skipped`` on the legacy route
-    (the behaviour does not exist until the pool route is on). One that names
+    with ``applies_when: "pools_enabled"`` is ``skipped`` when ``pools_enabled``
+    is false (the legacy route, where the behaviour does not exist). The default
+    is the default route (pools on). One that names
     a ``variant`` is evaluated only for that variant. ``aggregates`` maps
     variant label -> metric -> {mean, se, n, values} (``aggregate_replicas``).
     """
@@ -465,31 +495,45 @@ def resolve_rain_series(src: dict[str, Any], repo_root: Path = REPO_ROOT) -> lis
     return series
 
 
-def _engine_spec(spec: dict[str, Any], pools_enabled: bool) -> dict[str, Any]:
-    """What the engine reads: harness-only keys removed; ``pools_overrides``
-    merged on the pool route and dropped on the legacy one (so E07 is the same
-    file for the legacy engine as before)."""
+def write_legacy_constants(dest: Path, config_overrides: dict[str, Any] | None = None) -> Path:
+    """A copy of ``model_constants.yaml`` with ``pools.enabled: false`` (the
+    legacy patch route) plus optional ``config_overrides``. Temporary: removed
+    with the legacy code (next step of W3)."""
+    text = set_constants_keys(
+        CONSTANTS_YAML.read_text(), {"pools.enabled": False, **(config_overrides or {})})
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(text)
+    return dest
+
+
+def _engine_spec(spec: dict[str, Any], legacy: bool) -> dict[str, Any]:
+    """What the engine reads: harness-only keys removed. On the legacy route
+    ``legacy_overrides`` is applied first (a null value removes the key), so
+    E07 is the same file for the legacy engine as before the cutover."""
     out = copy.deepcopy(spec)
-    if pools_enabled:
-        out.update(copy.deepcopy(out.get("pools_overrides") or {}))
+    if legacy:
+        for k, v in (out.get("legacy_overrides") or {}).items():
+            if v is None:
+                out.pop(k, None)
+            else:
+                out[k] = copy.deepcopy(v)
     for k in HARNESS_KEYS:
         out.pop(k, None)
     return out
 
 
 def prepare_pool_spec(spec: dict[str, Any], repo_root: Path = REPO_ROOT) -> dict[str, Any]:
-    """Engine-ready spec of one variant for the pool route: overrides merged,
+    """Engine-ready spec of one variant on the default route (pools on):
     ``pools_generate`` and ``rain_series_source`` expanded, harness keys
     removed. ``days`` follows the rain series when the series is a file."""
     work = copy.deepcopy(spec)
-    work.update(copy.deepcopy(work.get("pools_overrides") or {}))
     if "pools_generate" in work:
         work["pools"] = generate_pools(work["pools_generate"])
     if "rain_series_source" in work:
         series = resolve_rain_series(work["rain_series_source"], repo_root)
         work["rain_series_mm"] = series
         work["days"] = len(series)
-    out = _engine_spec(work, pools_enabled=False)
+    out = _engine_spec(work, legacy=False)
     out["variants"] = []
     return out
 

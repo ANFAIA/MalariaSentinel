@@ -104,7 +104,10 @@ def test_pool_route_without_artifact_fails_with_a_clear_message(tmp_path):
 
 
 def test_patch_route_ignores_the_artifact_option_and_writes_no_pool_output(tmp_path):
-    res = _run(tmp_path / "p", h.CONSTANTS_YAML, _artifact(tmp_path))
+    # LEGACY route, pinned by a constants copy with pools.enabled = false
+    # (the default is now true); removed with the legacy code.
+    legacy = h.write_legacy_constants(tmp_path / "legacy.yaml")
+    res = _run(tmp_path / "p", legacy, _artifact(tmp_path))
     assert res.returncode == 0, res.stderr[-1500:]
     assert not (tmp_path / "p" / "state_pool_metrics.json").exists()
     assert "top_pools" not in (tmp_path / "p" / "state_aquatic.json").read_text()

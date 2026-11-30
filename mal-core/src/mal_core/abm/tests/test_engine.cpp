@@ -52,6 +52,7 @@
 #include <netcdf.h>
 
 #include "engine.hpp"
+#include "legacy_route_pin.hpp"
 #include "prng.hpp"
 #include "wire.hpp"
 

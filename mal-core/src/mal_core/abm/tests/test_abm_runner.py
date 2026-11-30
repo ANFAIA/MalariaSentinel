@@ -182,6 +182,7 @@ class TestManifestWrapper:
                         result = run_abm_from_manifest(
                             aoi="ghana", year=2024, month=1,
                             days=7, output_dir=out_dir,
+                            use_lc_artifact=False,   # snapshot plumbing; the tmp data dir has no artefact
                         )
                         # Check snapshot_every was in the call
                         call_kwargs = mock_instance.run.call_args[1]

@@ -37,6 +37,9 @@ def _run_manifest(tmp_path: Path, **kwargs):
             days=1,
             output_dir=tmp_path,
             data_root=tmp_path,
+            # these tests are about the bbox and the resolution, not the 100 m
+            # artefact (which the default route, pools on, would require)
+            use_lc_artifact=False,
             **kwargs,
         )
     return captured
@@ -56,7 +59,7 @@ def test_explicit_bbox_is_not_overridden(tmp_path):
     assert flags["bbox"] == "1,2,3,4"
 
 
-# -- 100 m artefact flag (opt-in until W2, package B) -------------------------
+# -- 100 m artefact flag (follows pools.enabled; default true since W3) -------
 
 
 def _run_with_artefact(tmp_path: Path, artefact: Path | None, **kwargs):
@@ -99,9 +102,26 @@ def _tiny_artefact(tmp_path: Path, version: str = "5.0") -> Path:
     return out
 
 
-def test_artefact_flag_is_off_by_default(tmp_path):
+def test_artefact_flag_is_on_by_default(tmp_path):
+    # W3 step 1: pools.enabled defaults to true, so the artefact is passed
+    # without asking. This replaces the pre-W3 assertion that it was off by
+    # default (the opt-in default was the legacy route, which is no longer the default).
+    art = _tiny_artefact(tmp_path)
+    flags = _run_with_artefact(tmp_path, art)
+    assert flags["lc_class_fractions"] == art
+
+
+def test_artefact_flag_is_off_on_the_legacy_route(tmp_path, monkeypatch):
+    # LEGACY route, pinned by a constants copy with pools.enabled = false.
+    # Removed with the legacy code (next step of W3).
+    constants = Path(__file__).resolve().parents[1] / "config" / "model_constants.yaml"
+    legacy = tmp_path / "legacy_constants.yaml"
+    text = constants.read_text()
+    assert text.count("  enabled: true") == 1       # the only enabled key is pools.enabled
+    legacy.write_text(text.replace("  enabled: true", "  enabled: false", 1))
+    monkeypatch.setenv("MAL_MODEL_CONSTANTS", str(legacy))
     flags = _run_with_artefact(tmp_path, _tiny_artefact(tmp_path))
-    assert "lc_class_fractions" not in flags      # no current invocation changes
+    assert "lc_class_fractions" not in flags
 
 
 def test_artefact_flag_opt_in_passes_validated_path(tmp_path):
