@@ -1,0 +1,74 @@
+{
+  "id": "E22",
+  "mode": "gate",
+  "seed": 20262022,
+  "days": 1,
+  "replicas": 1,
+  "seeds": [
+    20262022
+  ],
+  "agents": [],
+  "aquatic": [],
+  "humans": [],
+  "livestock": [],
+  "overrides": {},
+  "pools_generate": {
+    "count": 10000,
+    "seed": 20262022,
+    "type": "Open",
+    "xi": "uniform",
+    "layout": {
+      "x0": 0.0,
+      "y0": 0.0,
+      "width_m": 1000.0,
+      "height_m": 1000.0
+    }
+  },
+  "rain_series_mm": [
+    0.0
+  ],
+  "salinity_psu": 0.0,
+  "variants": [
+    {
+      "label": "z02",
+      "z_fixed": 0.2
+    },
+    {
+      "label": "z05",
+      "z_fixed": 0.5
+    },
+    {
+      "label": "z08",
+      "z_fixed": 0.8
+    }
+  ],
+  "tolerances": {
+    "wet_fraction_abs": 0.02
+  },
+  "expectations": [
+    {
+      "kind": "metric_target",
+      "applies_when": "pools_enabled",
+      "variant": "z02",
+      "metric": "wet_fraction",
+      "target": 0.2,
+      "tol": 0.02
+    },
+    {
+      "kind": "metric_target",
+      "applies_when": "pools_enabled",
+      "variant": "z05",
+      "metric": "wet_fraction",
+      "target": 0.5,
+      "tol": 0.02
+    },
+    {
+      "kind": "metric_target",
+      "applies_when": "pools_enabled",
+      "variant": "z08",
+      "metric": "wet_fraction",
+      "target": 0.8,
+      "tol": 0.02
+    }
+  ]
+}

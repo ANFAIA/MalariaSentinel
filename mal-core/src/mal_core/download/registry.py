@@ -50,6 +50,7 @@ class DownloaderSpec:
     reductions: dict[str, str] | None = None
     license: str | None = None
     attribution: str | None = None
+    versions: dict[str, str] | None = None  # output -> source version (e.g. CHIRPS "v3.0")
 
 
 def discover_downloaders() -> dict[str, DownloaderSpec]:
@@ -114,6 +115,7 @@ def discover_downloaders() -> dict[str, DownloaderSpec]:
                 reductions=raw.get("reductions", None),
                 license=raw.get("license", None),
                 attribution=raw.get("attribution", None),
+                versions=raw.get("versions", None),
             )
             registry[spec.name] = spec
             log.debug(

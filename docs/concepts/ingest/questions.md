@@ -128,7 +128,7 @@ is there only one definition?**
 each input, and what does the reduction cost?**
 
 - Citation: `mal-commonlib/src/mal_commonlib/data/loaders/chirps.py:6-7`
-  (CHIRPS v2.0 daily, 0.05°, one file per day), `:230-242` (reprojection to
+  (CHIRPS daily, 0.05°, one file per day), `:342-354` (reprojection to
   the AOI grid with **nearest** neighbour, with the reason documented),
   `mal-commonlib/src/mal_commonlib/data/loaders/era5.py:107` (ERA5-Land
   source grid 0.1°), `mal-commonlib/src/mal_commonlib/data/loaders/jrc_gsw.py:7-12`
@@ -935,6 +935,67 @@ which are code literals?**
   must either be cited as code literals or promoted to keys before the
   document can quote them.
 
+### The pool design (built versus planned)
+
+These questions are about the move to individual breeding pools (plan
+`docs/plans/in-process/charcas-individuales.md`). Part of it is built (CHIRPS
+v3.0, the 100 m class-count writer and builder); the retirement of the habitat
+GeoPackage waits for the cutover. The document states each item as **built**
+or **planned**.
+
+**49. Which rainfall source does the channel come from, and what did not change with it?**
+
+- Citation: `mal-commonlib/src/mal_commonlib/data/loaders/chirps.py` (the
+  `version` and `flavor` parameters, `_reproject_to_aoi_grid`, the
+  `DOWNLOADER` dict), `mal-core/src/mal_core/ingest/daily_nc.py` (the channel
+  and its donor fill).
+- Answer: **built:** CHIRPS v3.0 daily at 0.05 degrees, flavour `rnl`, by
+  default; v2.0 stays selectable (`version` parameter, and the extra output
+  `v2_rainfall_daily` with its own manifest key). The reprojection, the donor
+  fill and the env NC channel did not change, so `contracts.env_nc` did not
+  change.
+
+**50. What is the 100 m class-count artefact, and how does it differ from the four 1 km land-cover planes?**
+
+- Citation: `mal-commonlib/src/mal_commonlib/data/loaders/dynamic_world.py`
+  (`load_dw_class_counts_100m`, `apportion_counts`,
+  `apply_block_land_fraction`), `mal-core/src/mal_core/ingest/daily_nc.py`
+  (`write_lc_class_fractions_100m`, `build_lc_class_fractions_100m`),
+  `mal-core/src/mal_core/download/catalog.py` (`INGEST_ARTIFACTS`).
+- Answer: **built:** for each block of a fixed geographic lattice
+  (`pools.block_degrees`) nine counts (one per Dynamic World class) of 10 m
+  pixels, from 0 to 100, apportioned from class area fractions by largest
+  remainder, sea removed with the coastline polygons, static per AOI
+  (fractions averaged over years). The builder calls Earth Engine, is not
+  called by the `ingest` command, and registers the file as not required; the
+  provider-side route is not covered by the offline tests. **Planned:** the
+  file becomes a required input and the four 1 km planes are computed by
+  aggregating it.
+
+**51. What is retired, and what does a consumer of the GeoPackage have to do?**
+
+- Citation: `mal-core/src/mal_core/ingest/env.py:143-173` (the GeoPackage
+  derived from the written NC), `mal-core/src/mal_core/download/catalog.py`
+  (`INGEST_ARTIFACTS`), `mal-core/src/mal_core/prediction/aoi_resolver.py`
+  (a consumer that globs for the GeoPackage),
+  `docs/plans/in-process/charcas-individuales.md` (DIP section 4, package B).
+- Answer: **planned, at the cutover:** the GeoPackage, the Python static
+  potential, the candidate census (`ingest.candidate_min_ingest`) and the
+  engine's patch set are retired; the manifest no longer requires the
+  GeoPackage; consumers stop depending on it. Sections of the document that
+  describe them (the habitat model, the GeoPackage field by field, the seam,
+  candidate floors) are current until then and are rewritten or retired in
+  the same change as the code.
+
+**52. What is the failure mode when the new artefact is missing?**
+
+- Citation: `docs/plans/in-process/charcas-individuales.md` (TP section 7:
+  the engine's reader compares the artefact's version and fails with a clear
+  message).
+- Answer: **planned:** the engine cannot generate pools without it, so it
+  fails at start-up with a message that names the missing artefact or the
+  version mismatch; the manifest marks it as required.
+
 ---
 
 ## (b) Done-checklist
@@ -1020,6 +1081,10 @@ can check each of the following against the cited file:
     the three places where the order changes the result (Q47).
 28. **Every claim carries a file-and-line citation**, and no citation
     points at a retired specification as authority.
+
+29. **The pool-design change is stated apart**, item by item as built or
+    planned: the document does not claim that the engine reads the 100 m
+    artefact or that the GeoPackage is retired before the cutover (Q49-Q52).
 
 ---
 

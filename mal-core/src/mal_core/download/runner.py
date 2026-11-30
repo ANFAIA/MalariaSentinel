@@ -165,6 +165,7 @@ def run_download(
                             period={"start": t0, "end": t1},
                             license=spec.license,
                             attribution=spec.attribution,
+                            version=(spec.versions or {}).get(output_name),
                             data_root=out_dir.parent,
                         )
                         log.info("    daily NC → %s (period %s to %s)", path.name, t0, t1)
@@ -196,6 +197,7 @@ def run_download(
                             period={"start": t0, "end": t1},
                             license=spec.license,
                             attribution=spec.attribution,
+                            version=(spec.versions or {}).get(output_name),
                             data_root=out_dir.parent,
                         )
                         log.info("    monthly NC → %s (period %s to %s)", path.name, t0, t1)

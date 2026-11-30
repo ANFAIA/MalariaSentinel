@@ -63,7 +63,8 @@ uint64_t derive_substream_seed(uint64_t master, std::string_view label);
 
 // mix64 — stream state of one breeding pool (plan charcas-individuales, DIP §2).
 // st = seed; for v in (uint32_t(ix), uint32_t(iy), type, j) in that order:
-// st ^= v; (void)splitmix64(st). The result is the stream state; draw the
+// st ^= v; st = splitmix64(st) (the MIXED output becomes the new state; keeping
+// only the advanced state gives few distinct streams). The result is the stream state; draw the
 // uniforms with `open_unit(st)`. Deterministic and independent of the AOI bbox.
 uint64_t mix64(uint64_t seed, int32_t ix, int32_t iy, uint32_t type, uint32_t j);
 

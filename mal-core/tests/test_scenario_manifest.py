@@ -120,6 +120,17 @@ def test_declared_scenario_without_file_entry_is_an_error(tmp_path):
         resolve_scenario(AOI, "E01", data_root=r)
 
 
+@pytest.mark.parametrize("sid", ["E20", "E21", "E22", "E24", "E25", "E26"])
+def test_pool_scenario_ids_travel_in_the_manifest(tmp_path, sid):
+    """The pool scenarios (plan charcas-individuales) are ordinary scenario keys."""
+    r = tmp_path / "data"
+    d = _write_manifest(r, _base_datasets(scenarios=(sid,)))
+    _populate(d, scenarios=(sid,))
+    assert validate_completeness(AOI, data_root=r) == []
+    assert declared_scenarios(AOI, data_root=r) == [sid]
+    assert resolve_scenario(AOI, sid, data_root=r) == r / AOI / "scenarios" / f"{sid}.json"
+
+
 def test_invalid_scenario_id_is_rejected(root):
     with pytest.raises(ValueError, match="invalid scenario id"):
         resolve_scenario(AOI, "../E01", data_root=root)

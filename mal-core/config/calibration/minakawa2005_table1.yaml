@@ -1,0 +1,35 @@
+# Values copied from the PDF (J Med Entomol 42(3):295-300): Tables 1 and 2 and the study design.
+reference: >-
+  Minakawa N, Sonye G, Yan G (2005). Relationships Between Occurrence of Anopheles gambiae s.l.
+  (Diptera: Culicidae) and Size and Stability of Larval Habitats. J Med Entomol 42(3):295-300.
+design:
+  site: Mbita Point Village, shore of Lake Victoria, western Kenya (approx. 0.04 km2, open bare ground)
+  period_start: "1999-03-01"
+  period_end: "2000-02-29"        # 366 days
+  period_days: 366
+  paper_year_denominator_days: 365   # 61.8 d of 365 gives the 0.169 target used in the plan
+  water_survey: daily inspection by two fieldworkers; a pool is a discrete standing-water body
+  february_1999_rainfall_mm: 17.5    # no standing water found on 27-28 Feb 1999
+  habitat_size_unit: "m3 (water volume from surface area and depth over 10 grids), NOT area"
+table1:
+  n_habitats: 32
+  habitat_size_m3:               {mean: 0.856, se: 0.411, range: [0.001, 10.560], n: 32}
+  days_water_present:            {mean: 61.8,  se: 10.5,  range: [1, 258],        n: 32}
+  occurrences_water_6d:          {mean: 8.0,   se: 1.7,   range: [0, 39],         n: 32}   # occasions with water continuously present for 6 d
+  days_larvae_found:             {mean: 49.1,  se: 10.8,  range: [0, 248],        n: 32}
+  days_pupae_found:              {mean: 40.1,  se: 10.4,  range: [0, 231],        n: 32}
+  days_required_larvae_to_occur: {mean: 2.4,   se: 0.2,   range: [0, 10],         n: 93}   # n = occurrences
+  days_required_pupae_to_occur:  {mean: 6.8,   se: 1.1,   range: [1, 46],         n: 40}   # n = occurrences
+table2:   # partial Mantel tests (Euclidean distance matrices), r and P
+  habitat_stability:
+    habitat_size:     {r: 0.901, p: "<0.001"}
+    habitat_location: {r: 0.319, p: 0.007}
+  pupal_occurrence:
+    habitat_size:     {r: 0.861, p: "<0.001"}
+    habitat_location: {r: 0.439, p: "<0.001"}
+text_facts:
+  six_largest_habitats_share_of_total_size: 0.98
+  all_habitats_dried_out_at_least_twice: true
+  stability_vs_size_best_fit: {form: power function, r2: 0.91}
+  larvae_present_in_habitats: 30
+  pupae_found_in_habitats: 16

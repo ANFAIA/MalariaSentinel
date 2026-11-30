@@ -198,6 +198,24 @@ class TestRegisterExisting:
         assert actual == expected
         assert all(manifest[key]["files"] for key in expected)
 
+    def test_100m_artefact_migrated_when_present(self, tmp_path):
+        d = self._mk_dir(tmp_path)
+        (d / "ghana_lc_class_fractions_100m.nc").touch()
+        register_existing("ghana", data_dir=d)
+        entry = load_local_manifest(d)["lc_class_fractions_100m"]
+        assert entry["files"]["lc_class_fractions_100m"] == "ghana_lc_class_fractions_100m.nc"
+        assert entry["required_for_abm"] is False
+
+    def test_v2_rainfall_file_never_registers_as_default_rainfall(self, tmp_path):
+        d = tmp_path / "ghana"
+        d.mkdir()
+        (d / "ghana_v2_rainfall_daily_2024_2025_daily.nc").touch()
+        register_existing("ghana", data_dir=d)
+        manifest = load_local_manifest(d)
+        assert "chirps_rainfall_daily" not in manifest
+        assert manifest["chirps_rainfall_daily_v2"]["files"]["chirps_rainfall_daily_v2"] \
+            == "ghana_v2_rainfall_daily_2024_2025_daily.nc"
+
     def test_missing_files_reported(self, tmp_path):
         d = tmp_path / "ghana"
         d.mkdir()
@@ -211,11 +229,55 @@ class TestIngestArtifactsTable:
     """INGEST_ARTIFACTS — the single source of derived-artifact identity."""
 
     def test_expected_keys_present(self):
-        assert {"env", "habitat", "host_static",
-                "host_manifest"} == set(INGEST_ARTIFACTS)
+        assert {"env", "habitat", "host_static", "host_manifest",
+                "lc_class_fractions_100m"} == set(INGEST_ARTIFACTS)
         assert all(art.producer.startswith("mal_core.ingest.")
                    for art in INGEST_ARTIFACTS.values())
         assert INGEST_ARTIFACTS["env"].required_for_abm
         assert INGEST_ARTIFACTS["host_static"].required_for_abm
         assert not INGEST_ARTIFACTS["host_manifest"].required_for_abm
+
+    def test_100m_artefact_is_additive_in_w1(self):
+        art = INGEST_ARTIFACTS["lc_class_fractions_100m"]
+        assert art.producer == "mal_core.ingest.daily_nc.build_lc_class_fractions_100m"
+        # not required until W3: the GeoPackage is still the habitat input
+        assert not art.required_for_abm
+        assert INGEST_ARTIFACTS["habitat"].required_for_abm
+
+    def test_100m_producer_exists_and_has_the_manifest_key(self):
+        import importlib
+
+        mod_name, fn = INGEST_ARTIFACTS["lc_class_fractions_100m"].producer.rsplit(".", 1)
+        mod = importlib.import_module(mod_name)
+        assert callable(getattr(mod, fn))
+        assert mod.LC_100M_MANIFEST_KEY == INGEST_ARTIFACTS["lc_class_fractions_100m"].key
+
+
+class TestChirpsV3Registry:
+    """CHIRPS v3.0 is the default download; v2.0 stays selectable."""
+
+    def test_both_versions_are_registered_keys(self, tmp_path):
+        (tmp_path / "ghana").mkdir()
+        keys = {r["key"] for r in catalog_status("ghana", data_root=tmp_path)}
+        assert {"chirps_rainfall_daily", "chirps_rainfall_daily_v2"} <= keys
+
+    def test_versions_declared_per_output(self):
+        from mal_core.download.registry import discover_downloaders
+
+        spec = discover_downloaders()["chirps"]
+        assert spec.versions == {"rainfall_daily": "v3.0", "v2_rainfall_daily": "v2.0"}
+        assert spec.formats["v2_rainfall_daily"] == "daily"
+
+    def test_abm_profile_downloads_v3_only(self):
+        rows = {r["key"]: r for r in downloadable_datasets()}
+        assert rows["chirps_rainfall_daily"]["in_abm_profile"] is True
+        assert rows["chirps_rainfall_daily_v2"]["in_abm_profile"] is False
+
+    def test_default_loader_is_v3(self):
+        import inspect
+
+        from mal_core.download.registry import discover_downloaders
+
+        func = discover_downloaders()["chirps"].outputs["rainfall_daily"]
+        assert inspect.signature(func).parameters["version"].default == "v3.0"
 

@@ -252,7 +252,7 @@ def test_catalog_documents_every_scenario():
     """Every scenario has a complete catalogue entry; the generator renders it
     into the ABM conceptual document."""
     catalog = yaml.safe_load((h.SCENARIOS_DIR / "catalog.yaml").read_text())
-    assert sorted(catalog) == h.ALL_IDS
+    assert sorted(catalog) == sorted(h.ALL_IDS + h.POOL_IDS)
     for sid, entry in catalog.items():
         assert CATALOG_FIELDS <= set(entry), f"{sid}: missing {CATALOG_FIELDS - set(entry)}"
         assert all(str(entry[k]).strip() for k in CATALOG_FIELDS), f"{sid}: empty field"

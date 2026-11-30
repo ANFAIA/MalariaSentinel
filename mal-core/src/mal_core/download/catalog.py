@@ -63,6 +63,16 @@ INGEST_ARTIFACTS: dict[str, IngestArtifact] = {
         "habitat", "mal_core.ingest.env.build_env_tensor",
         "Habitat patches GeoPackage", required_for_abm=True,
     ),
+    # 100 m Dynamic World class counts (contract ``habitat`` 5.0). Registered
+    # in W1 as NOT required: the engine does not read it until W2 and the
+    # GeoPackage above stays the habitat input until W3, when this entry
+    # becomes required_for_abm=True and ``habitat`` stops being so.
+    "lc_class_fractions_100m": IngestArtifact(
+        "lc_class_fractions_100m",
+        "mal_core.ingest.daily_nc.build_lc_class_fractions_100m",
+        "100 m land-cover class counts NetCDF (block_y, block_x, class=9, uint8)",
+        required_for_abm=False,
+    ),
     "host_static": IngestArtifact(
         "host_static", "mal_core.ingest.hosts.build_host_dataset",
         "Static host grid NC (humans, livestock, urban, buildings)",
@@ -489,6 +499,7 @@ def register_existing(
     artifact_patterns = {
         "env": f"{aoi}_regional_*_env.nc",
         "habitat": f"{aoi}_habitat_patches.gpkg",
+        "lc_class_fractions_100m": f"{aoi}_lc_class_fractions_100m.nc",
         "host_static": f"{aoi}_host_static.nc",
         "host_manifest": "host_manifest.json",
     }

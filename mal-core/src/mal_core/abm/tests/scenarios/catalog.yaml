@@ -308,7 +308,10 @@ E07:
     mother position, not the cell centre. B, closing Step 9: the oviposition site
     is the habitat site, not the host. Oviposition in natal habitat is not modelled
     (section 16.1), so B is about choosing habitat over host, not about the natal
-    site.
+    site. With the pool route on (wave W2) the breeding site is an explicit pool
+    40 m from the female, inside the 70 m perception radius, and assertion A also
+    requires the adults to emerge at the position of that pool; the legacy file
+    is unchanged.
   closes: 'Step 7 and Step 9'
   executable_today: 'seeding-only'
   today: >-
@@ -811,3 +814,206 @@ E19:
   gif: >-
     The standard transmission GIF. For E19 look for the female's short polyline
     ending on the person dot, and a bite marker. The wind is not drawn.
+
+E20:
+  title: "Larval competition by lot (Muriu 2013)"
+  purpose: >-
+    Checks the Beverton-Holt survival of one lot of larvae in one pool against
+    the curve fitted to the field density experiment of Muriu et al. 2013. It
+    answers whether the per-lot competition law, with the basal survival and the
+    capacity per unit area from the configuration, reproduces survival to the
+    pupa at five densities.
+  setup: >-
+    One pool of 0.096 m2 (the pot of the experiment), always wet, with no rain
+    and no desiccation. One lot enters as first-instar larvae of 32, 64, 128,
+    256 or 512 larvae (one variant per density; the lot enters as larvae, so the
+    competing number is the number of larvae, with no egg discount). 200 replicas
+    per variant, seeds fixed in the file.
+  implies: >-
+    A pass means the capacity per area and the basal survival of the competition
+    law reproduce the density dependence that calibrated them, so the pool-level
+    law is wired as the plan states. A fail means the lot is not competing as the
+    formula says, for example the number competing is miscounted. It says nothing
+    about competition between lots on different days.
+  expected: >-
+    Gate, applies only when the pool route is on. Survival to the pupa, mean over
+    200 replicas, is 0.44 at 32 larvae, 0.29 at 128 and 0.12 at 512, each within
+    0.02 of the fitted curve. The deviation from the observed values 0.43, 0.32
+    and 0.09 is reported and must stay at or below 0.035 at each of the three
+    points. The 64 and 256 densities are reported with the curve and have no
+    target of their own.
+  closes: 'Wave W2 (competition by lot)'
+  executable_today: 'no (needs pools.enabled, wave W2)'
+  today: >-
+    Not meaningful yet: the engine has no pool route until wave W2; the scenario
+    file loads and expands, and the harness skips its expectations on the legacy
+    route.
+  verified_now:
+    - "The scenario file loads, expands into five density variants and respects the frozen scenario schema"
+    - "The harness evaluates its expectations only when the pool route is on"
+  gif: >-
+    No transmission GIF is the object of this scenario: it has no humans and no
+    adult seeding. The result is the survival curve in the report file.
+
+E21:
+  title: "Loss of larvae to rain (Paaijmans 2007)"
+  purpose: >-
+    Checks the excess loss of larvae caused by rain against the container
+    experiment of Paaijmans et al. 2007, for first-instar and fourth-instar
+    larvae, and that the loss grows with the amount of rain.
+  setup: >-
+    One always-wet pool of 0.0201 m2 (the 16 cm container). Twenty larvae enter
+    per night, as first instars in one variant and as fourth instars in the other.
+    The rain of each replica is drawn from the 26 nights of the experiment. Two
+    control variants run the same lots with no rain. 200 replicas per variant.
+  implies: >-
+    A pass means the rain-loss law (the excess over the loss of a dry night)
+    reproduces the measured mean excess of both stages and increases with rain,
+    so the rain-loss parameters are consistent with the data that calibrated them.
+    A fail means the law over- or under-kills one stage, or does not respond to
+    the amount of rain. It does not check the loss in a pool that dries.
+  expected: >-
+    Gate, applies only when the pool route is on. Mean excess loss (rain variant
+    minus its dry control) is 17.5 percent for first instars and 4.8 percent for
+    fourth instars, each within one standard error of the observed value (1.2 and
+    0.5 percentage points). The Spearman correlation between the rain of the
+    replica and its loss is positive for both stages.
+  closes: 'Wave W2 (rain loss)'
+  executable_today: 'no (needs pools.enabled, wave W2)'
+  today: >-
+    Not meaningful yet: the engine has no pool route until wave W2; the scenario
+    file loads and expands, and the harness skips its expectations on the legacy
+    route.
+  verified_now:
+    - "The scenario file loads, expands into four variants (two stages, two dry controls) and respects the frozen scenario schema"
+    - "The harness evaluates its expectations only when the pool route is on"
+  gif: >-
+    No transmission GIF is the object of this scenario. The result is the excess
+    loss per stage in the report file.
+
+E22:
+  title: "Fraction of wet pools equals the rain moisture"
+  purpose: >-
+    Unit-level check that, when the moisture index of a cell is held fixed, the
+    fraction of the random pools of the cell that hold water equals that index.
+  setup: >-
+    One cell with 10000 random pools whose thresholds are uniform on (0, 1), the
+    index z fixed at 0.2, 0.5 and 0.8 (one variant each), one day, no rain.
+  implies: >-
+    A pass means the water state of a pool follows its threshold against the cell
+    index, so the fraction of pools with water is a faithful readout of z. A fail
+    means the threshold comparison or the threshold distribution is wrong, which
+    would shift every persistence result.
+  expected: >-
+    Gate, applies only when the pool route is on. The fraction of wet pools is z
+    within 0.02 for each of the three values of z.
+  closes: 'Wave W2 (pool world)'
+  executable_today: 'no (needs pools.enabled, wave W2)'
+  today: >-
+    Not meaningful yet: the engine has no pool route until wave W2; the scenario
+    file loads and expands, and the harness skips its expectations on the legacy
+    route.
+  verified_now:
+    - "The scenario file loads, expands into three variants and its generated pools respect the frozen pool schema"
+    - "The harness evaluates its expectations only when the pool route is on"
+  gif: >-
+    No transmission GIF is the object of this scenario.
+
+E24:
+  title: "One cell of Mbita Point for a year (persistence report)"
+  purpose: >-
+    Reports how long the pools of one cell of open terrain keep water over a year
+    of real rain, to calibrate the rain-fill scale of the moisture index against
+    the persistence of the pools of Minakawa et al. 2005. It is a calibration
+    report, not a gate.
+  setup: >-
+    One cell with 32 random pools (the expected number for the candidate density),
+    rain of one year from March 1999 to February 2000 from the CHIRPS series, and a
+    60 day warm-up before it. Three variants change the dry memory of the index to
+    2.5, 5 and 10 days. The rain file is produced by the calibration package and
+    is read when the scenario is prepared.
+  implies: >-
+    The report says which fraction of the year the formed pools hold water, how
+    many of the 32 form, and the occasions of six consecutive wet days, for each
+    dry memory. Nothing fails: the numbers feed the calibration of the fill scale
+    and the open question on the size-persistence correlation.
+  expected: >-
+    Report only. Target fraction of the year with water of the formed pools is
+    0.17, within the band 0.11 to 0.22; occasions of six consecutive wet days are
+    8.0 plus or minus 1.7. The fill scale is refitted by the calibration script,
+    not by this scenario, and the result sits outside every gate.
+  closes: 'none'
+  executable_today: 'no (needs pools.enabled, wave W2, and the rain file of the calibration package)'
+  today: >-
+    Not meaningful yet: the engine has no pool route until wave W2.
+  verified_now:
+    - "The scenario file loads and expands into three variants; its rain source and generated pools respect the frozen schema"
+  gif: >-
+    No transmission GIF is the object of this scenario.
+
+E25:
+  title: "Gravid-female search sweep (report)"
+  purpose: >-
+    Reports the fraction of gravid females that lay eggs within seven days as the
+    perception radius, the weight of the option of not laying and the exploration
+    range change. It maps the sensitivity of the search rule; it sets no target.
+  setup: >-
+    One gravid female at the centre of a square kilometre with 800 candidate pools
+    (the candidate density), a moisture index fixed at 0.17, no rain, seven days.
+    Eighteen variants cross the perception radius (30 and 70 m), the weight of
+    the option of not laying (0.1, 0.3 and 1) and the exploration range (50, 100
+    and 200 m). The 50 m range also lowers the carbon dioxide activation radius to
+    50 m and the olfactory radius to 30 m, so the configuration check (olfactory
+    below activation, activation not above the exploration range) still holds;
+    the gravid female does not use the host cascade, so those two are inert here.
+    200 replicas per variant.
+  implies: >-
+    The report shows how strongly the egg-laying fraction depends on each of the
+    three constants, which are engineering priors. It does not say that a value
+    is right.
+  expected: >-
+    Report only, with no threshold and outside every gate: the fraction that lays
+    in seven days for each of the eighteen combinations.
+  closes: 'none'
+  executable_today: 'no (needs pools.enabled, wave W2)'
+  today: >-
+    Not meaningful yet: the engine has no pool route until wave W2.
+  verified_now:
+    - "The scenario file loads and expands into eighteen variants whose configuration overrides name existing keys"
+  gif: >-
+    No transmission GIF is the object of this scenario.
+
+E26:
+  title: "Salinity cap and late desiccation (non-regression)"
+  purpose: >-
+    Non-regression check that two rules inherited from the patch model survive the
+    move to individual pools: a pool above the salinity tolerance attracts no
+    female, larvae below the tolerance survive with the current salinity factor,
+    and third- and fourth-instar larvae in a dry pool die by the late desiccation
+    rule.
+  setup: >-
+    Five variants. A gravid female 40 m from one wet pool with salinity above the
+    tolerance of the default species (35 psu) and the same with 5 psu, below it.
+    A lot of 200 larvae in a wet pool at 0 and at 5 psu. A dry pool with 1000
+    third-instar and 1000 fourth-instar larvae followed for four dry days.
+  implies: >-
+    A pass means the salinity cap and the late desiccation behave as before the
+    change. A fail means the migration to pools lost one of them.
+  expected: >-
+    Gate, applies only when the pool route is on. Above the cap the female lays in
+    no replica (choice weight zero); below it she lays in some. Survival of the
+    lot at 5 psu is the survival at 0 psu times the current salinity factor
+    (provisional until the way the factor enters survival is fixed in wave W2).
+    After four dry days, 12.5 percent of the third- and fourth-instar larvae
+    remain (one day of grace and a daily death of 0.5), within 3 points.
+  closes: 'Wave W2 (salinity and desiccation)'
+  executable_today: 'no (needs pools.enabled, wave W2)'
+  today: >-
+    Not meaningful yet: the engine has no pool route until wave W2; the scenario
+    file loads and expands, and the harness skips its expectations on the legacy
+    route.
+  verified_now:
+    - "The scenario file loads, expands into five variants and respects the frozen scenario schema"
+    - "The harness evaluates its expectations only when the pool route is on"
+  gif: >-
+    No transmission GIF is the object of this scenario.

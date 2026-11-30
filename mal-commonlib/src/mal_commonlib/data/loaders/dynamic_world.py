@@ -486,6 +486,390 @@ def load_dw_label_mode(
     return da
 
 
+# ---------------------------------------------------------------------------
+# 100 m block counts (plan charcas-individuales, TP section 7, DIP section 2/4)
+# ---------------------------------------------------------------------------
+#
+# Output contract: for each 100 m block of the FIXED geographic grid of step
+# ``pools.block_degrees`` (0.0009 deg), anchored at 0 deg lon/lat (NOT at the
+# AOI bbox),
+#
+#     ix = floor(lon / block_degrees)      iy = floor(lat / block_degrees)
+#
+# nine uint8 counts (0-100): how many of the 10 m pixels of the block carry
+# each Dynamic World class (0 water, 1 trees, 2 grass, 3 flooded vegetation,
+# 4 crops, 5 shrub and scrub, 6 built, 7 bare, 8 snow and ice). A block is
+# ``SUB_PER_BLOCK x SUB_PER_BLOCK`` = 10 x 10 pixels of ``block_degrees/10``
+# (0.00009 deg ~ 10 m), so a block that is completely covered by valid land
+# sums to EXACTLY 100. Open-sea pixels (coast mask) and no-data pixels are
+# excluded from all nine planes: the counts of a block sum to <= 100.
+#
+# Two routes produce the counts:
+#
+# * ``class_counts_from_label_raster`` (pure numpy, testable offline): takes a
+#   10 m label raster (any geographic grid whose pixel is ~10 m), resamples it
+#   by nearest neighbour onto the exact 10 x 10 sub-grid of every block and
+#   counts. This is the reference semantics.
+# * ``load_dw_class_counts_100m`` (Earth Engine): per-class area fractions with
+#   ``reduceResolution`` from the 10 m label onto the 0.0009 deg grid, rounded
+#   to integer counts by largest-remainder apportionment so that a fully
+#   covered block sums to exactly 100. NOT TESTED HERE: it needs Earth Engine
+#   credentials and quota; only its pure-numpy post-processing
+#   (``apportion_counts``, ``apply_block_land_fraction``) is unit tested.
+#
+# PLAN B (documented, not implemented as a switch): if the Earth Engine quota
+# or run time at 10 m is not enough, sample the modal label every 100 m
+# (as ``load_dw_class_fractions`` does at ``_REQUEST_SCALE_M``) and aggregate
+# the samples of each block (~1 sample per block) into pseudo-counts with a
+# declared standard error (~0.046 for a fraction of 0.3 with ~100 samples).
+# Every consumer reads the same artefact, so the switch only changes this
+# loader.
+
+DW_N_CLASSES = 9
+SUB_PER_BLOCK = 10  # 10 m pixels per 100 m block side
+BLOCK_PIXELS = SUB_PER_BLOCK * SUB_PER_BLOCK  # 100
+DW_COUNT_CLASS_NAMES: tuple[str, ...] = (
+    "water", "trees", "grass", "flooded_vegetation", "crops",
+    "shrub", "built", "bare", "snow_ice",
+)
+_BLOCK_EDGE_EPS = 1e-9  # tolerance of lon/block_degrees against an exact integer
+
+
+def default_block_degrees() -> float:
+    """``pools.block_degrees`` from the model constants (0.0009)."""
+    return float(model_constant("pools", "block_degrees"))
+
+
+def block_index_range(
+    bbox: tuple[float, float, float, float],
+    block_degrees: float | None = None,
+) -> tuple[int, int, int, int]:
+    """Block indices ``(ix0, iy0, ix1, iy1)`` (inclusive) covering a WGS-84 bbox.
+
+    ``ix = floor(lon / block_degrees)``; the east/north edge belongs to the
+    next block, so the last index is ``ceil(e / b) - 1``.
+    """
+    b = default_block_degrees() if block_degrees is None else float(block_degrees)
+    w, s, e, n = bbox
+    ix0 = math.floor(w / b + _BLOCK_EDGE_EPS)
+    iy0 = math.floor(s / b + _BLOCK_EDGE_EPS)
+    ix1 = max(ix0, math.ceil(e / b - _BLOCK_EDGE_EPS) - 1)
+    iy1 = max(iy0, math.ceil(n / b - _BLOCK_EDGE_EPS) - 1)
+    return int(ix0), int(iy0), int(ix1), int(iy1)
+
+
+def class_counts_from_label_raster(
+    labels: np.ndarray,
+    *,
+    west: float,
+    north: float,
+    pixel_deg_x: float,
+    pixel_deg_y: float | None = None,
+    block_degrees: float | None = None,
+    ix0: int | None = None,
+    iy0: int | None = None,
+    n_block_x: int | None = None,
+    n_block_y: int | None = None,
+    sea_mask: np.ndarray | None = None,
+    nodata: int | None = None,
+    row_chunk_blocks: int = 64,
+) -> tuple[np.ndarray, int, int]:
+    """Per-class pixel counts of a 10 m label raster on the fixed 100 m block grid.
+
+    Args:
+        labels: ``(H, W)`` integer raster of Dynamic World labels 0-8, row 0 =
+            north, geographic CRS, pixel ~10 m. Values outside 0-8 and
+            ``nodata`` are no-data.
+        west, north: lon/lat of the raster's upper-left corner (degrees).
+        pixel_deg_x, pixel_deg_y: pixel size in degrees (``pixel_deg_y``
+            defaults to ``pixel_deg_x``).
+        block_degrees: block step (default ``pools.block_degrees``).
+        ix0, iy0, n_block_x, n_block_y: block window of the output; default =
+            all blocks that intersect the raster (``block_index_range``).
+        sea_mask: optional ``(H, W)`` boolean raster on the same grid, True =
+            open sea (coast mask). Those pixels are excluded from all nine
+            planes. Land water (lakes, rivers) is NOT masked.
+        nodata: extra label value to treat as no data (besides values outside
+            0-8).
+        row_chunk_blocks: block rows processed per chunk (memory bound).
+
+    Returns:
+        ``(counts, ix0, iy0)``: ``counts`` is ``(block_y, block_x, 9)`` uint8
+        with block row 0 the SOUTHERNMOST (``iy0``) and ``block_x`` growing
+        east, exactly the artefact layout; each block sums to <= 100 and a
+        block whose 100 sub-pixels are all valid land sums to exactly 100.
+
+    Method: every block is split into 10 x 10 sub-pixels of
+    ``block_degrees / 10``; each sub-pixel takes the label of the raster pixel
+    that contains its centre (nearest neighbour; identity when the raster is
+    already on that grid). Sub-pixels outside the raster, in the sea mask or
+    with no-data labels are dropped.
+    """
+    labels = np.asarray(labels)
+    if labels.ndim != 2:
+        raise ValueError(f"labels must be 2-D (H, W); got shape {labels.shape}")
+    H, W = labels.shape
+    b = default_block_degrees() if block_degrees is None else float(block_degrees)
+    dx = float(pixel_deg_x)
+    dy = float(pixel_deg_x if pixel_deg_y is None else pixel_deg_y)
+    if dx <= 0 or dy <= 0 or b <= 0:
+        raise ValueError("pixel size and block_degrees must be positive")
+    if sea_mask is not None and np.asarray(sea_mask).shape != labels.shape:
+        raise ValueError("sea_mask must have the same shape as labels")
+
+    east = west + W * dx
+    south = north - H * dy
+    if ix0 is None or iy0 is None or n_block_x is None or n_block_y is None:
+        bx0, by0, bx1, by1 = block_index_range((west, south, east, north), b)
+        ix0 = bx0 if ix0 is None else ix0
+        iy0 = by0 if iy0 is None else iy0
+        n_block_x = (bx1 - ix0 + 1) if n_block_x is None else n_block_x
+        n_block_y = (by1 - iy0 + 1) if n_block_y is None else n_block_y
+
+    sub = b / SUB_PER_BLOCK
+    counts = np.zeros((n_block_y, n_block_x, DW_N_CLASSES), dtype=np.uint8)
+
+    # Sub-pixel centres along x (shared by all chunks).
+    sx = (ix0 * b) + (np.arange(n_block_x * SUB_PER_BLOCK) + 0.5) * sub
+    col = np.floor((sx - west) / dx).astype(np.int64)
+    col_ok = (col >= 0) & (col < W)
+    col = np.clip(col, 0, W - 1)
+
+    for by_start in range(0, n_block_y, row_chunk_blocks):
+        by_stop = min(n_block_y, by_start + row_chunk_blocks)
+        # sub-pixel centres along y, south -> north inside the chunk
+        sy = ((iy0 + by_start) * b) + (
+            np.arange((by_stop - by_start) * SUB_PER_BLOCK) + 0.5
+        ) * sub
+        row = np.floor((north - sy) / dy).astype(np.int64)
+        row_ok = (row >= 0) & (row < H)
+        row = np.clip(row, 0, H - 1)
+
+        sampled = labels[np.ix_(row, col)]
+        valid = row_ok[:, None] & col_ok[None, :]
+        valid &= (sampled >= 0) & (sampled < DW_N_CLASSES)
+        if nodata is not None:
+            valid &= sampled != nodata
+        if sea_mask is not None:
+            valid &= ~np.asarray(sea_mask, dtype=bool)[np.ix_(row, col)]
+
+        nby = by_stop - by_start
+        for c in range(DW_N_CLASSES):
+            hit = (valid & (sampled == c)).reshape(
+                nby, SUB_PER_BLOCK, n_block_x, SUB_PER_BLOCK
+            )
+            counts[by_start:by_stop, :, c] = hit.sum(axis=(1, 3), dtype=np.int64)
+    return counts, int(ix0), int(iy0)
+
+
+def apportion_counts(fractions: np.ndarray, total: int = BLOCK_PIXELS) -> np.ndarray:
+    """Integer counts from per-class area fractions, by largest remainder.
+
+    ``fractions`` has shape ``(..., 9)`` with the AREA FRACTION of each class
+    in the block (relative to the whole block, no-data counted as 0), as the
+    Earth Engine ``reduceResolution`` mean gives. The number of valid pixels is
+    ``T = round(total * sum(fractions))``; the nine counts are the floors of
+    ``total * fraction`` plus one extra pixel to the classes with the largest
+    remainders until they add up to ``T``. A fully covered block (sum of
+    fractions 1) therefore sums to exactly ``total``; ``T`` never exceeds
+    ``total``. Returns uint8.
+    """
+    f = np.clip(np.nan_to_num(np.asarray(fractions, dtype=np.float64)), 0.0, None)
+    raw = f * total
+    base = np.floor(raw + 1e-9)
+    target = np.minimum(np.rint(raw.sum(axis=-1)), total).astype(np.int64)
+    missing = target - base.sum(axis=-1).astype(np.int64)
+    rem = raw - base
+    # rank of each class by remainder, largest first (stable: lower class wins ties)
+    order = np.argsort(-rem, axis=-1, kind="stable")
+    rank = np.empty_like(order)
+    np.put_along_axis(
+        rank, order, np.broadcast_to(np.arange(f.shape[-1]), f.shape).copy(), axis=-1
+    )
+    extra = (rank < np.clip(missing, 0, None)[..., None]).astype(np.float64)
+    out = base + extra
+    # a negative ``missing`` (round-off) removes from the largest classes
+    neg = missing < 0
+    if neg.any():
+        for idx in zip(*np.nonzero(neg)):
+            k = int(-missing[idx])
+            while k > 0:
+                j = int(np.argmax(out[idx]))
+                out[idx + (j,)] -= 1
+                k -= 1
+    return np.clip(out, 0, total).astype(np.uint8)
+
+
+def apply_block_land_fraction(counts: np.ndarray, land_fraction: np.ndarray) -> np.ndarray:
+    """Apply a block-level coast mask to the nine count planes.
+
+    Used by the Earth Engine route, where the sea cannot be masked per 10 m
+    pixel locally. ``land_fraction`` ``(block_y, block_x)`` in [0, 1] is the
+    fraction of each block covered by land (GSHHG). The valid pixels of a block
+    are limited to ``round(100 * land_fraction)``; the excess is removed from
+    WATER first (Dynamic World paints the sea as class 0, so the sea must not
+    produce water) and, if water is not enough, from the other classes in
+    proportion to their counts. A block with ``land_fraction == 0`` ends all
+    zeros. Returns uint8.
+    """
+    c = np.asarray(counts, dtype=np.int64).copy()
+    lf = np.clip(np.asarray(land_fraction, dtype=np.float64), 0.0, 1.0)
+    cap = np.rint(BLOCK_PIXELS * lf).astype(np.int64)
+    excess = c.sum(axis=-1) - cap
+    for idx in zip(*np.nonzero(excess > 0)):
+        k = int(excess[idx])
+        take = min(k, int(c[idx + (DW_WATER,)]))
+        c[idx + (DW_WATER,)] -= take
+        k -= take
+        while k > 0:
+            j = int(np.argmax(c[idx]))
+            if c[idx + (j,)] <= 0:
+                break
+            c[idx + (j,)] -= 1
+            k -= 1
+    return c.astype(np.uint8)
+
+
+def _year_block_fraction_tifs(
+    year: int,
+    block_window: tuple[int, int, int, int],
+    block_degrees: float,
+    cache_dir: Path,
+) -> tuple[list[Path], list[tuple[int, int, int, int]]]:
+    """Earth Engine route: download per-class block area fractions for ``year``.
+
+    For every class ``c`` the 10 m modal label of the year is turned into the
+    binary image ``label == c`` (no data -> 0) and reduced with
+    ``reduceResolution(ee.Reducer.mean())`` onto the block grid, expressed as
+    ``crsTransform = [b, 0, 0, 0, -b, 0]`` in EPSG:4326: pixel edges fall on
+    multiples of ``block_degrees``, anchored at 0 deg. The nine bands are
+    downloaded as one float32 GeoTIFF per tile. Returns the tile paths and
+    each tile's ``(ix0, iy0, nx, ny)`` block window.
+
+    UNTESTED in this repository (needs Earth Engine credentials).
+    """
+    import requests
+
+    ee = _ensure_ee()
+    ix0, iy0, ix1, iy1 = block_window
+    b = block_degrees
+    region_all = ee.Geometry.Rectangle([ix0 * b, iy0 * b, (ix1 + 1) * b, (iy1 + 1) * b])
+    coll = (
+        ee.ImageCollection(_EE_COLLECTION)
+        .filterBounds(region_all)
+        .filterDate(f"{year}-01-01", f"{year + 1}-01-01")
+        .select("label")
+    )
+    if coll.size().getInfo() == 0:
+        raise FileNotFoundError(f"No Dynamic World images for year={year}")
+    label = coll.mode().setDefaultProjection(coll.first().projection())
+    bands = [
+        label.eq(c).unmask(0).rename(f"c{c}").toFloat() for c in range(DW_N_CLASSES)
+    ]
+    stack = ee.Image.cat(bands).reduceResolution(
+        reducer=ee.Reducer.mean(), maxPixels=1024
+    ).reproject(crs="EPSG:4326", crsTransform=[b, 0, 0, 0, -b, 0])
+
+    tile_blocks = max(1, _TILE_MAX_PX // 4)  # blocks per tile side (bands x 9 stay small)
+    paths: list[Path] = []
+    windows: list[tuple[int, int, int, int]] = []
+    for ty in range(iy0, iy1 + 1, tile_blocks):
+        for tx in range(ix0, ix1 + 1, tile_blocks):
+            nx = min(tile_blocks, ix1 + 1 - tx)
+            ny = min(tile_blocks, iy1 + 1 - ty)
+            path = cache_dir / f"dw_block_frac_{year}_{tx}_{ty}_{nx}_{ny}.tif"
+            paths.append(path)
+            windows.append((tx, ty, nx, ny))
+            if path.exists() and path.stat().st_size > 0:
+                continue
+            region = ee.Geometry.Rectangle(
+                [tx * b, ty * b, (tx + nx) * b, (ty + ny) * b], "EPSG:4326", False
+            )
+            url = stack.getDownloadURL(
+                {
+                    "region": region,
+                    "crs": "EPSG:4326",
+                    "crs_transform": [b, 0, tx * b, 0, -b, (ty + ny) * b],
+                    "format": "GEO_TIFF",
+                }
+            )
+            resp = requests.get(url, timeout=600)
+            resp.raise_for_status()
+            path.write_bytes(resp.content)
+    return paths, windows
+
+
+def load_dw_class_counts_100m(
+    aoi: "AOI",
+    *,
+    years: Sequence[int],
+    block_degrees: float | None = None,
+    land_fraction_fn=None,
+    cache_dir: Path | None = None,
+) -> tuple[np.ndarray, dict]:
+    """Per-class counts of the 10 m pixels in each 100 m block (Earth Engine route).
+
+    The result is the content of the artefact
+    ``<aoi>_lc_class_fractions_100m.nc`` (written by
+    ``mal_core.ingest.daily_nc.write_lc_class_fractions_100m``). Blocks are
+    static per AOI and year (Dynamic World is annual); with several ``years``
+    the per-year area fractions are AVERAGED before the integer apportionment.
+
+    Args:
+        aoi: the AOI (its WGS-84 bbox selects the blocks).
+        years: run years (>= 2015).
+        block_degrees: block step (default ``pools.block_degrees``).
+        land_fraction_fn: optional callable ``(ix0, iy0, n_block_x, n_block_y,
+            block_degrees) -> (block_y, block_x)`` array with the land
+            fraction of each block (coast mask, e.g. from GSHHG); applied to
+            the nine planes with ``apply_block_land_fraction``. ``None`` = no
+            sea mask (the caller must then mask afterwards).
+        cache_dir: cache for the downloaded fraction tiles.
+
+    Returns:
+        ``(counts, meta)``: ``counts`` ``(block_y, block_x, 9)`` uint8 (row 0 =
+        southernmost block), ``meta`` with ``ix0``, ``iy0``, ``block_degrees``,
+        ``years``.
+
+    Not tested offline: requires Earth Engine credentials (see
+    ``_ensure_ee``). If the quota/time at 10 m is not enough, use Plan B
+    described in the module section header (sample every 100 m).
+    """
+    if not years:
+        raise ValueError("load_dw_class_counts_100m needs at least one year")
+    if min(years) < MIN_YEAR:
+        raise ValueError(f"Dynamic World record starts {MIN_YEAR}-06-27; got {min(years)}")
+    b = default_block_degrees() if block_degrees is None else float(block_degrees)
+    bbox = _aoi_bbox_wgs84(aoi)
+    if not all(np.isfinite(v) for v in bbox):
+        raise ValueError(f"AOI bbox has non-finite values: {bbox}")
+    ix0, iy0, ix1, iy1 = block_index_range(bbox, b)
+    nx, ny = ix1 - ix0 + 1, iy1 - iy0 + 1
+    cache = _ensure_cache_dir(cache_dir)
+
+    acc = np.zeros((ny, nx, DW_N_CLASSES), dtype=np.float64)
+    ys = sorted(set(int(y) for y in years))
+    for year in ys:
+        paths, windows = _year_block_fraction_tifs(year, (ix0, iy0, ix1, iy1), b, cache)
+        for path, (tx, ty, tnx, tny) in zip(paths, windows):
+            with rasterio.open(path) as src:
+                arr = src.read().astype(np.float64)  # (9, tny, tnx), row 0 = north
+            if arr.shape != (DW_N_CLASSES, tny, tnx):
+                raise ValueError(
+                    f"{path.name}: expected {(DW_N_CLASSES, tny, tnx)}, got {arr.shape}"
+                )
+            frac = np.moveaxis(arr[:, ::-1, :], 0, -1)  # south-up, (tny, tnx, 9)
+            acc[ty - iy0: ty - iy0 + tny, tx - ix0: tx - ix0 + tnx, :] += frac
+    counts = apportion_counts(acc / len(ys))
+    if land_fraction_fn is not None:
+        lf = np.asarray(land_fraction_fn(ix0, iy0, nx, ny, b), dtype=np.float64)
+        if lf.shape != (ny, nx):
+            raise ValueError(f"land_fraction_fn returned {lf.shape}; expected {(ny, nx)}")
+        counts = apply_block_land_fraction(counts, lf)
+    meta = {"ix0": ix0, "iy0": iy0, "block_degrees": b, "years": ys}
+    return counts, meta
+
+
 DOWNLOADER = {
     "name": "dynamic_world",
     "description": "Google Dynamic World V1: 10 m land cover (modal label per year, 2015→today, Earth Engine)",
@@ -507,6 +891,15 @@ DOWNLOADER = {
 __all__ = [
     "load_dw_class_fractions",
     "load_dw_label_mode",
+    "load_dw_class_counts_100m",
+    "class_counts_from_label_raster",
+    "apportion_counts",
+    "apply_block_land_fraction",
+    "block_index_range",
+    "default_block_degrees",
+    "DW_COUNT_CLASS_NAMES",
+    "DW_N_CLASSES",
+    "SUB_PER_BLOCK",
     "FEATURE_CLASSES",
     "FEATURE_NAMES",
     "DW_LABEL_NAMES",

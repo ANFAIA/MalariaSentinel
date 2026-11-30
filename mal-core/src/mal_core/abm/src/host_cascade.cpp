@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "mal_abm_fast/config.hpp"
+#include "mal_abm_fast/exploration.hpp"
 #include "mal_abm_fast/species_params.hpp"
 
 namespace mal_abm_fast {
@@ -96,15 +97,8 @@ void explore_step(Flight& f, bool sensed) {
         const double side = (f.rng.uniform_double() < 0.5) ? -1.0 : 1.0;
         heading = f.upwind_angle() + side * (deg2rad(P.casting_angle_deg) + f.uniform(-dev, dev));
     } else {
-        // Correlated random walk: blend the previous heading with a fresh one.
-        const double fresh = f.uniform(-kPi, kPi);
-        if (fs.has_heading) {
-            const double c = P.exploration_step_correlation;
-            heading = std::atan2(c * std::sin(fs.heading) + (1.0 - c) * std::sin(fresh),
-                                 c * std::cos(fs.heading) + (1.0 - c) * std::cos(fresh));
-        } else {
-            heading = fresh;
-        }
+        // Correlated random walk (pure heading rule shared with the pool search).
+        heading = crw_heading(fs.heading, fs.has_heading, P.exploration_step_correlation, f.rng);
     }
     const double dx = std::cos(heading), dy = std::sin(heading);
     if (f.blocked(dx, dy)) {          // the wind stops the advance: time passes, no progress

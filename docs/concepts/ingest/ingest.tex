@@ -17,7 +17,9 @@ turns them into the three artefacts the C++ simulation engine consumes: a daily 
 NetCDF, a static habitat-patch GeoPackage and a static host grid. It
 does not fetch data on the environment path, it does not simulate, and it does not score. This
 document explains what the stage computes, in what order, on which grid, and what its numbers
-mean and do not mean. Every constant quoted here is generated from the shared constants file or
+mean and do not mean. The move to individual breeding pools (a 100\,m class-count artefact, and
+later the retirement of the GeoPackage) is stated apart, built versus planned, in
+\S\ref{sec:pooldesign}. Every constant quoted here is generated from the shared constants file or
 from the generated tables; every behavioural claim carries a file-and-line citation.
 \end{abstract}
 
@@ -112,6 +114,80 @@ ingest content. Where two of these disagree, the lower authority is the bug: the
 and the code are not adjusted to fit a sentence, and the sentence is corrected. That is also why
 the numbers this document quotes are generated macros rather than literals, and why a value the
 code changes makes this document's build fail instead of making the document lie.
+
+\section{The pool design: what is built and what is planned} \label{sec:pooldesign}
+
+\noindent\textbf{Status of this section.} The engine is moving to individual breeding pools
+(plan \code{docs/plans/in-process/charcas-individuales.md}). Part of what that needs is
+already built: the rainfall source is CHIRPS v3.0, and the 100\,m class-count artefact has a
+writer and a builder. The rest happens at the cutover, when the engine switches to pools: until
+then the sections on the habitat model (\S\ref{sec:habitat}), the habitat GeoPackage
+(\S\ref{sec:gpkg}) and the seam with the simulation (\S\ref{sec:seam}) describe what the stage
+does and what the simulation reads. At the cutover they are rewritten or retired in the same
+change that retires the code.
+
+\subsection{The change in one table}
+
+\begin{center}
+\small
+\begin{longtable}{@{}p{3.0cm}p{5.6cm}p{6.0cm}@{}}
+\toprule
+Item & Built today & Planned (at the cutover) \\
+\midrule
+\endhead
+Rainfall source & CHIRPS v3.0, the flavour that starts in 1981, by default; v2.0 is still
+selectable in the loader. Reprojection, donor fill and the NetCDF channel are unchanged, so the
+environment contract \mskey{contracts.env_nc} did not change. & No further change. \\
+100\,m class counts & A builder in the stage computes them from Dynamic World through Earth
+Engine, masks the sea with the coastline polygons, writes
+\code{<aoi>\_lc\_class\_fractions\_100m.nc} under the habitat contract
+\mskey{contracts.habitat} and registers it in the manifest as \emph{not} required. It is not
+called by the \code{ingest} command, and the engine does not read it. & Required input of the
+simulation; the engine generates the pools from it. \\
+The four 1\,km land-cover planes & Computed by the Dynamic World loader from the per-year modal
+label (\S\ref{sec:envinputs}). & Same names in the environment NetCDF, computed by aggregating
+the 100\,m counts, so there is one source of land cover. \\
+Habitat GeoPackage & Written from the statics of the environment NetCDF and required
+(\S\ref{sec:gpkg}). & \textbf{Retired}; no longer written or required. \\
+Static potential, candidate census & The Python potential $H[i,g]$ and the candidate census with
+\mskey{ingest.candidate_min_ingest} (\S\ref{sec:habitat}). & \textbf{Retired}: no per-cell habitat
+potential and no candidate threshold exist in the pool design. \\
+\bottomrule
+\end{longtable}
+\end{center}
+
+\subsection{The 100\,m class-count artefact}
+
+For each block of a fixed geographic lattice of side \mskey{pools.block_degrees} degrees (about
+100\,m), the artefact stores, for each of the nine Dynamic World classes (water, trees, grass,
+flooded vegetation, crops, shrub, built, bare ground, snow and ice), a count of 10\,m pixels as
+an unsigned integer from 0 to 100. The area fraction of each class in the block is taken from
+the 10\,m annual modal label by the provider-side reduction, and the fractions are apportioned
+to integer counts by largest remainder, so a fully covered block adds to exactly 100 and any
+block to at most 100. Sea is removed with the coastline polygons, applied to the nine planes.
+The lattice is anchored at 0$^\circ$ of longitude and latitude, not at the AOI bounding box, so a
+block has the same identity in every AOI. With several years the fractions are averaged before
+they are apportioned, and the artefact is static per AOI.
+
+\noindent\textbf{Choices to name.} (i)~The reduction uses every pixel of the block; the four
+planes of today are computed from a coarser request of the label, with a sampling error that
+this removes. (ii)~A block partly in the sea keeps its full area but a smaller count, so the
+density of pool sites of that block falls in proportion. (iii)~Plan B, if the quota or the time
+of the provider-side reduction is not enough: sampling every 100\,m, with its error declared;
+it is documented and not implemented as a switch. (iv)~The builder fetches from the provider:
+unlike the rest of the environment path (\S\ref{sec:envinputs}), it does not read a downloaded
+input from the manifest. (v)~The provider-side route is not exercised by the offline tests; only
+the apportionment, the coast mask and the writer are.
+
+\noindent\textbf{What the artefact loses.} The arrangement of classes inside a block, the
+within-year phenology (the label is an annual mode), and the identity of an individual pool:
+the block says how much of each class there is, and the engine decides where the pools are,
+with a seed per pool. The artefact is an input to a generator, not a map of pools.
+
+\subsection{What stays the same}
+
+The daily environment NetCDF, its channel names, its grid and its contract version; the host
+grid; the coastline mask and the open-sea rule of the environment NetCDF.
 
 \section{Entry points, artefacts, and the manifest keys they claim} \label{sec:entry}
 
@@ -345,9 +421,9 @@ here. The target resolution is always the AOI grid of \S\ref{sec:frame}.
 Input & Provider & Target & Units; what the reduction loses \\
 \midrule
 \endhead
-\code{chirps\_rainfall\_daily} & CHIRPS v2.0 & AOI grid
+\code{chirps\_rainfall\_daily} & CHIRPS v3.0 & AOI grid
   & mm/day. Nearest-neighbour reprojection
-\src{mal-commonlib/src/mal\_commonlib/data/loaders/chirps.py:230--242}. Loses the sub-cell
+\src{mal-commonlib/src/mal\_commonlib/data/loaders/chirps.py:342--354}. Loses the sub-cell
 structure of each day. \\ \code{era5\_air\_temp\_daily} & ERA5-Land & AOI grid
   & $\!{}^\circ$C daily mean 2\,m air temperature
 \src{mal-commonlib/src/mal\_commonlib/data/loaders/era5.py:107}. Loses the sub-cell gradient. \\
@@ -499,7 +575,7 @@ log sees how many cells the mask removed before seeing how many candidates survi
 
 \subsection{Rainfall: units, donor fill, and the assumption behind it}
 
-The rainfall channel is CHIRPS v2.0 daily precipitation, in millimetres per day
+The rainfall channel is CHIRPS v3.0 daily precipitation, in millimetres per day
 \src{mal-core/src/mal\_core/ingest/daily\_nc.py:406--408}. Its NoData handling is a spatial
 donor fill, applied per day.
 
@@ -648,6 +724,8 @@ acts as a hard gate: a patch whose salinity reaches the species' high tolerance 
 regardless of its accuracy \src{mal-core/src/mal\_core/abm/src/coordinator.cpp:221--225}.
 
 \section{The habitat model} \label{sec:habitat}
+
+\noindent\textbf{Current; retired at the cutover} (\S\ref{sec:pooldesign}): the pool design has no per-cell static potential and no candidate threshold, and this section describes what the stage computes until then.
 
 \subsection{Six habitat types, two temporal classes}
 
@@ -834,6 +912,8 @@ three copies of one number, and a reader comparing the ingest census with the en
 count must not expect them to agree (\S\ref{sec:open} question 10).
 
 \section{The habitat GeoPackage, field by field} \label{sec:gpkg}
+
+\noindent\textbf{Current; retired at the cutover} (\S\ref{sec:pooldesign}): the GeoPackage is to be replaced by the 100\,m class-count artefact, and this section describes what the stage writes until then.
 
 \subsection{What is written}
 

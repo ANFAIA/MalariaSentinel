@@ -1,9 +1,5 @@
 // SPDX-License-Identifier: MIT
-// exploration.cpp — W0 stub of package E. Replaced in W1.
+// exploration.cpp — the walk is header-only (exploration.hpp) because the core
+// library includes it; this translation unit only keeps the header compiling
+// on its own inside `mal_pool_female`.
 #include "mal_abm_fast/exploration.hpp"
-
-namespace mal_abm_fast {
-
-const char* exploration_w0_stub() { return "exploration"; }
-
-}  // namespace mal_abm_fast

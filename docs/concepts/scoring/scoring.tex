@@ -873,6 +873,52 @@ effect on the composite is that two of the thirteen dimensions are
 insensitive to the run being scored --- they can only contribute their full
 weight or collapse it, and they contribute the same value to every run.
 
+\subsection{Planned: D15, D19 and D20 in the pool design}
+\label{sec:poolscorers}
+
+% W3: package F rewrites d15, d19 and d20 on the pool mode of the engine; package G then
+% replaces the prose below with generated values (scorer constants through the code-constant
+% macros) and checks every citation against the new files. Until then this subsection states
+% the intent only, and the paragraphs above describe the scorers as they are today.
+
+\noindent\textbf{Status.} This subsection states what three scorers become when the engine switches
+to the individual-pool design (the cutover of the plan
+\code{docs/plans/in-process/charcas-individuales.md}); it is \emph{planned}, not current. The
+paragraphs above describe the scorers as they are built today. The thirteen dimensions, their
+weights and the composite rule do not change; only what D15, D19 and D20 read and check
+changes.
+
+\begin{description}
+\item[D19, pool persistence.] Today it replays the pluvial recursion on one cell and checks the
+shape of the availability curve. In the pool design it checks the property the registry
+guarantees by construction: with the rain state of a cell held at a fixed value $z$, the
+fraction of random pools that hold water equals $z$ within a tolerance, whatever the
+correlation between pool size and threshold (the thresholds are uniform on the unit interval).
+It still scores the contract and not the run, so the remark on \S\ref{sec:contractdims}
+(a dimension that contributes the same value to every run) applies to it unchanged, unless the
+scorer is changed to read the pool dump of the run.
+\item[D20, response to rain.] Today it evaluates the washout rule at four probe values of
+daily rainfall, around the threshold and the cap of \mskey{aquatic_stress.wash_threshold_mm} and
+\mskey{aquatic_stress.wash_fraction_max}. In the pool design there is no threshold: the loss of
+larvae to rain is a smooth, saturating function of the daily rainfall, zero without rain, with
+a ceiling \mskey{rain_loss.l_max} and a scale \mskey{rain_loss.q_ref}\,mm, scaled by the relative
+loss of each larval instar. The scorer is rewritten to check the shape (zero at no rain,
+monotone, saturating) and that its mean over the rainy nights of the experiment that anchors it
+reproduces the measured excess loss of the first and of the last instar within one standard
+error. Like D19, it scores the contract and not the run.
+\item[D15, persistence.] Today it reads the top patches of the per-day aquatic JSONs and the
+state COGs. It changes with the state contract: when the state COG publishes a single band of
+adult counts per cell, the scorer reads the counts of the cells and the aquatic JSON
+lists pools instead of patches, so the spatial-expansion sub-score is computed on cells. The three
+sub-scores and their geometric mean do not change.
+\end{description}
+
+\noindent\textbf{What does not change.} D1, which does not read a habitat potential, and the
+other ten composite dimensions, the gates, the registry rule and the scorecard contract. The
+thresholds of the scorers that are rewritten are written as constants of the scorer, so the
+generated parameter table is where a reader finds their values; this document does not type
+them.
+
 \section{The AOI convention: explicit in, resolved by convention}
 
 \subsection{The slug is never inferred}

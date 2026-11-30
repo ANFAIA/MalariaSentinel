@@ -132,6 +132,7 @@ def run_abm_from_manifest(
     timeout: int | None = None,
     worktree: str | Path | None = None,
     scenario: str | None = None,
+    use_lc_artifact: bool = False,
     **kwargs,
 ) -> dict[str, Any]:
     """Run ABM using manifest to resolve data paths.
@@ -142,6 +143,14 @@ def run_abm_from_manifest(
     ``scenario`` selects one declared scenario definition (manifest key
     ``scenario:<id>``) and is forwarded to the binary as ``--scenario``. It is
     looked up by id only; an undeclared id is an explicit error.
+
+    ``use_lc_artifact`` (opt-in, default False) resolves the 100 m land-cover
+    class-count artefact (manifest key ``lc_class_fractions_100m``, contract
+    ``habitat`` 5.0), validates that it exists and carries the expected
+    contract version, and forwards its path as ``--lc-class-fractions``. The
+    C++ engine does not read that flag until W2 (plan charcas-individuales),
+    so it must stay off for every current invocation; with it off the command
+    line is byte-identical to the previous one.
 
     When ``enable_transmission`` is true, the binary also writes a versioned
     per-run JSONL debug artifact beside its automatic transmission GIF:
@@ -241,6 +250,22 @@ def run_abm_from_manifest(
         if trans_log is None:
             trans_log = output_dir / f"{aoi}_abm_seed{seed:04d}_transmission_daily.json"
         flags["emit_transmission_log"] = str(trans_log)
+
+    if use_lc_artifact:
+        from mal_core.ingest.daily_nc import validate_lc_class_fractions_100m
+
+        lc_path = resolve(
+            aoi, INGEST_ARTIFACTS["lc_class_fractions_100m"].key,
+            data_dir=data_dir, data_root=data_root,
+        )
+        if not lc_path:
+            raise FileNotFoundError(
+                f"No 100 m land-cover artefact for AOI '{aoi}' (manifest key "
+                f"'{INGEST_ARTIFACTS['lc_class_fractions_100m'].key}'). Build it "
+                f"with mal_core.ingest.daily_nc.build_lc_class_fractions_100m."
+            )
+        validate_lc_class_fractions_100m(lc_path)
+        flags["lc_class_fractions"] = lc_path
 
     if hosts_path:
         flags["hosts"] = hosts_path

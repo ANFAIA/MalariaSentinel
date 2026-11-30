@@ -1,0 +1,106 @@
+{
+  "source": "chirps_v2",
+  "seed": 19990301,
+  "site": {
+    "lat": -0.43,
+    "lon": 34.21
+  },
+  "window_days": 366,
+  "warmup_days": 60,
+  "rain_window_total_mm": 1238.303,
+  "pool_params": {
+    "rho_c": 0.9,
+    "n0_per_km2": 800.0,
+    "cold_start_z": 0.0
+  },
+  "target": {
+    "fraction": 0.169,
+    "interval": [
+      0.11,
+      0.22
+    ],
+    "minakawa_days_water_mean": 61.8,
+    "minakawa_days_water_se": 10.5,
+    "minakawa_occurrences_6d": [
+      8.0,
+      1.7
+    ]
+  },
+  "ensemble_pools": 39344,
+  "step1": {
+    "tau_days": 5.0,
+    "fraction_at_rho_min": 0.678173271155141,
+    "fraction_at_rho_max": 0.29757671054220997,
+    "reached": false,
+    "residual": 0.12857671054220995,
+    "rho_mm": null
+  },
+  "tau_profile": [
+    {
+      "tau_days": 2.5,
+      "fraction_at_rho_min": 0.5664821793256399,
+      "fraction_at_rho_max": 0.21391028915387594,
+      "reached": false,
+      "residual": 0.04491028915387593,
+      "rho_mm": null
+    },
+    {
+      "tau_days": 5.0,
+      "fraction_at_rho_min": 0.678173271155141,
+      "fraction_at_rho_max": 0.29757671054220997,
+      "reached": false,
+      "residual": 0.12857671054220995,
+      "rho_mm": null
+    },
+    {
+      "tau_days": 10.0,
+      "fraction_at_rho_min": 0.7859937816252108,
+      "fraction_at_rho_max": 0.40563720232562206,
+      "reached": false,
+      "residual": 0.23663720232562205,
+      "rho_mm": null
+    }
+  ],
+  "diagnostics": {
+    "large_rho_limit_fraction": {
+      "tau_2.5": 0.20492254247659,
+      "tau_5": 0.2806245936149019,
+      "tau_10": 0.36524669214225486
+    },
+    "provisional_yaml": {
+      "rho_mm": 2.5,
+      "tau_days": 5.0,
+      "fraction": 0.6575481336542244,
+      "expected_sites": 32.0,
+      "formed_mean": 31.43,
+      "formed_sd_between_landscapes": 5.555897165268341,
+      "formed_fraction": 0.9821875,
+      "runs_ge_6d_per_formed_pool_mean": 9.329303213490295,
+      "runs_ge_6d_per_formed_pool_sd": 4.092981066357133,
+      "runs_ge_6d_se_for_32_pools": 0.7235436668223187,
+      "days_with_water_per_formed_pool_mean": 241.21497507689045,
+      "days_with_water_per_formed_pool_sd": 79.1308865403287,
+      "implied_spearman_area_vs_days_with_water": 0.8894427744320865
+    },
+    "at_rho_max_tau_fixed": {
+      "rho_mm": 200.0,
+      "tau_days": 5.0,
+      "fraction": 0.29757671054220997,
+      "expected_sites": 32.0,
+      "formed_mean": 8.75,
+      "formed_sd_between_landscapes": 3.2169336653648704,
+      "formed_fraction": 0.2734375,
+      "runs_ge_6d_per_formed_pool_mean": 4.1516190476190475,
+      "runs_ge_6d_per_formed_pool_sd": 3.636475508388948,
+      "runs_ge_6d_se_for_32_pools": 0.6428441229001557,
+      "days_with_water_per_formed_pool_mean": 112.02019047619048,
+      "days_with_water_per_formed_pool_sd": 105.65226039099164,
+      "implied_spearman_area_vs_days_with_water": 0.6299456220884888
+    }
+  },
+  "step2": {
+    "run": false,
+    "reason": "Minakawa Table 2 gives partial Mantel r between distance matrices of habitat volume (m3) and stability (6-d occurrences) or pupal occurrence, not a rank correlation of area and days with water; the model has no depth, so the two are not comparable. Search task for rho_c (DIP section 8) applies; the value stays [EP] at 0.9."
+  },
+  "status": "failed"
+}

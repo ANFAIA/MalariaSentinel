@@ -119,6 +119,28 @@ records provenance, versioning, and testing status. Throughout, a
 ``parameter'' is a fixed model constant, while a ``state variable'' is
 what would have to be saved to restart a run exactly.
 
+\subsection*{Status of this description: the individual-pool design}
+
+% W3: remove this subsection when the engine switches to pools.enabled = true
+% and the remaining patch vocabulary below has been migrated.
+The model is changing from habitat patches (one candidate cell, a static
+potential and a capacity per cell) to \emph{individual pools}
+(plan \code{charcas-individuales}). This description is written for the pool
+design in the parts that the change reaches most: the rain state and the
+pool registry (Section~7.1, with the decision not to model soil moisture or
+groundwater), the aquatic stages (Section~7.2), the oviposition choice
+(Section~7.4), the input rows for rainfall and land cover (Section~6), the
+daily order (Element~3), the design concepts that name them, and the
+inconsistencies appendix. The engine executes the pool design only when the
+configuration switch \code{pools.enabled} is true
+(\mskey{pools.enabled} in the constants file today); the daily loop reads
+the switch from the integration wave of the plan, it is true from the cutover wave, which also retires the patch path. Passages
+that still use the patch vocabulary (the seeding table, the state-variable
+table, the dispersal snap, the observation outputs, the delivered-product
+readings of Appendix~B.4) describe the path that the cutover removes and are
+marked in the source with \texttt{W3} comments; they are migrated at the
+cutover and until then they are the description of the patch path.
+
 \subsection*{Sources of truth and their precedence}
 
 This description quotes three kinds of authority, and they do not carry
@@ -151,18 +173,19 @@ Symbol & Meaning \\
 \midrule
 $d$ & simulation day index, 0-based; one step is one day \\
 $i$ or $(r,c)$ & grid cell (row $r$, column $c$) \\
-$p$ & habitat patch; in the current implementation one patch per candidate cell \\
-$g$ & habitat type; configured types and engine slots differ (Section~7.1) \\
+$j$ & pool (an individual water body of the pool registry, Section~7.1) \\
+$g$ & pool type: open, crop, urban, surface, wetland (Section~7.1) \\
 $k$ & aquatic stage (egg, larva instar 1--4, pupa) \\
 $T_{i,d}$ & daily mean air temperature at cell $i$ ($^\circ$C) \\
 $R_{i,d}$ & daily rainfall at cell $i$ (mm\,d$^{-1}$) \\
 $\sigma_{i,d}$ & water salinity at cell $i$ (psu; 0 = freshwater) \\
-$H_{i,g}$ & static habitat potential of type $g$ in cell $i$, in $[0,1]$ \\
-$w_g$ & species affinity weight for habitat type $g$ \\
-$z_{i,d}$ & pluvial (rain-driven) habitat state, in $[0,1]$ \\
-$S_{i,d}$ & daily habitat availability (``accuracy'' in the code), in $[0,1]$ \\
-$K_{i,d}$ & daily larval capacity of cell $i$ (individuals) \\
-$N_{p,k,d}$ & number of immatures in cohort $(p,k)$ \\
+$A_j$ & area of pool $j$ (m$^2$) \\
+$\xi_j$ & water threshold of pool $j$, in $[0,1]$: the pool holds water when $z\ge\xi_j$ \\
+$w_g$ & species weight of pool type $g$ in the oviposition choice \\
+$z_{i,d}$ & rain state of cell $i$ (the only meaning of ``moisture''), in $[0,1]$ \\
+$K_j$ & larval capacity of pool $j$ (larvae), proportional to $A_j$ \\
+$N$ & number of larvae of a pool that enters the competition of an arriving batch \\
+$W_j$ & oviposition weight of pool $j$ for a gravid female \\
 $p_d$ & adult daily survival probability \\
 $E$ & extrinsic incubation progress (degree-days) \\
 $H_j$ & number of humans in cell $j$ \\
@@ -246,33 +269,24 @@ reported here as a project claim, not as a model fact
 
 \item[Aquatic immatures (cohorts, not individuals).] Eggs, larvae
   (instars L1--L4), and pupae are not individual agents. They are
-  aggregated as one cohort per (patch, stage, instar) with an integer
-  count and a development fraction. A cohort is a bookkeeping
-  super-individual, not an entity that can be identified or tracked.
+  aggregated as one sub-cohort per (pool, day of arrival, stage, instar)
+  with a count, a development fraction and a log-survival. A cohort is a
+  bookkeeping super-individual, not an entity that can be identified or
+  tracked.
 
-\item[Habitat patches (modeler-defined spatial units).] A patch is a
-  candidate breeding cell. The patch set is the union of the features in
-  the habitat GeoPackage (one point per candidate cell) and any grid cell
-  whose static total potential clears the engine floor
-  (\code{candidate_min_engine} = \mskey{habitat.candidate_min_engine}).
-  Three counts must be kept apart. In the delivered Ghana 2024 product
-  the GeoPackage holds 382,127 point features; 368,761 of those features
-  have \code{habitat_potential} at or above the floor; and 370,061 grid
-  cells have a static total potential at or above the floor. The
-  operational patch set is the \emph{union} of all GeoPackage cells and
-  all floor cells (\code{coordinator.cpp:156-174}), so it is at least
-  382,127 cells; in the delivered
-  product the floor cells are a subset of the GeoPackage cells and the
-  union is exactly 382,127 cells. The three numbers are readings of the
-  delivered artefacts, not model constants
-  (Appendix~B.4).
-  Each patch has a stable \code{patch_id}, a cell $(r,c)$, a static
-  amplitude, and (diagnostic only) a dominant habitat type.
+\item[Pools (modeler-defined water bodies).] A pool is an individual body
+  of water with a stable identifier, a position in local metres, an area, a
+  type (open, crop, urban, surface, wetland) and a water threshold
+  $\xi_j$. The pools are generated at start-up from the class counts of
+  the 100\,m blocks, with a seed per pool, and never change position
+  (Section~7.1). The dynamic state of a pool is its run of consecutive dry
+  days and, for pools that hold immatures, its sub-cohorts.
+  % W3: the patch entity (GeoPackage points, patch_id, candidate floor)
+  % described in earlier versions is retired at the cutover.
 
 \item[Grid cells and the environment.] The AOI is a regular grid of
   1\,km$^2$ cells in EPSG:4326. Cells carry the daily rainfall, air
-  temperature and (optional) salinity, the five static habitat planes,
-  the pluvial state $z$, a dry-day counter, and the daily capacity $K$.
+  temperature and (optional) salinity, the pluvial state $z$ (the only ``moisture''), and the pools they contain.
   The default Ghana AOI is 551 columns $\times$ 779 rows $=429{,}229$
   cells.
 
@@ -293,7 +307,7 @@ reported here as a project claim, not as a model fact
   urbanicity. These are attributes of the environment, not agents.
 
 \item[Collectives.] There are no emergent collectives: no herds, swarms,
-  households, or social groups. ``Patch'', ``cohort'', ``grid cell'', and
+  households, or social groups. ``Pool'', ``cohort'', ``grid cell'', and
   ``phase-specific host grid'' are modeler-defined aggregates.
 \end{description}
 
@@ -325,7 +339,8 @@ densities.}\label{tab:state}\\
 \bottomrule
 \endlastfoot
 Adult mosquito & \code{uid} & integer; stable for life \\
- & \code{patch_id} & integer; patch association, not necessarily the current cell \\
+ & \code{target_pool_id} & integer; the pool chosen by a gravid female and not yet reached (none when she has no destination) \\
+ % W3: the patch association of the patch path is retired at the cutover
  & \code{row}, \code{col} & cell index; current position \\
  & \code{lon}, \code{lat} & decimal degrees, EPSG:4326; current position \\
  & \code{sex} & 0 = male, 1 = female; fixed at emergence \\
@@ -337,22 +352,19 @@ Adult mosquito & \code{uid} & integer; stable for life \\
  & \code{gonotrophic_cycles} & completed cycles; distinguishes first from later cycles \\
  & \code{feeding_success} & daily flag: 1 if fed today, 0 otherwise; reset each day (not restart state) \\
  & \code{species_id} & 0--5; one active species per run \\
- & \code{last_patch_update_row/col} & cache used to skip the patch-snap scan; not biological \\
-Aquatic cohort & \code{patch_id} & integer \\
+Aquatic cohort & \code{pool_id} & integer; the pool of the sub-cohort \\
+ & day of arrival & integer; part of the key of the sub-cohort \\
  & \code{stage} & EGG, LARVA, PUPA \\
  & \code{larval_instar} & 1--4 for LARVA; 0 otherwise \\
  & \code{development} & fraction of the current stage completed, $[0,1]$ \\
  & \code{count} & individuals; integer $\ge 0$ \\
- & \code{mean_age_days} & days; diagnostic counter, incremented only on days when the cohort's patch is active, so it does not advance while the patch is frozen and is not a running age (\code{aquatic_cohort_bank.cpp:346-367}) \\
-Habitat patch & \code{activated} & derived: $S\ge$ activation floor and salinity below the species' high tolerance \\
- & \code{habitat_avail} ($S$) & derived: $[0,1]$; species-neutral daily availability \\
- & \code{k_habitat} ($K$) & derived: individuals; absolute Beverton--Holt capacity \\
- & \code{habitat_dry_days} & days since $S$ last fell below the activation floor \\
- & \code{rain_d}, \code{temp_d}, \code{salinity_ppt} & forcing: mm\,d$^{-1}$, $^\circ$C, psu; copied from the cell \\
+ & \code{ln_p} & log of the survival of the batch from arrival to pupa, fixed at arrival (Equation~\eqref{eq:BH}) \\
+Pool & $A_j$, $\xi_j$, type, position & static: fixed by the registry seed; area in m$^2$, threshold in $[0,1]$ \\
+ & wet today & derived: $z_{c(j),d}\ge\xi_j$ (Equation~\eqref{eq:wet}) \\
+ & dry streak & state: integer; consecutive days without water, for all pools \\
+ & $K_j$ & derived: larvae; $\kappa A_j$ \\
 Grid cell & $z$ & state: $[0,1]$; pluvial state \\
- & $H_{i,g}$ & static input: \codeconst{ingest.env_static_planes} planes in $[0,1]$: JRC, built, wetland, open+water, crop \\
- & \code{dry_days} & state: integer; consecutive days with $S<$ activation floor \\
- & $K$ & derived: individuals; same value exposed through the patch state \\
+ & class counts of the 100\,m blocks & static input: nine counts per block (Section~6) \\
  & rainfall, air temperature, salinity & forcing: mm\,d$^{-1}$, $^\circ$C, psu; daily \\
 Human grid & $S_H,E_H,I_H,R_H$ & persons per cell; $R_H$ is zero when immunity is disabled \\
  & population & static input: persons per cell; constant \\
@@ -382,13 +394,13 @@ one fixed hour per day (\mskey{dispersal.flight_hour}:00) when windborne migrati
 
 \textbf{Space.} One grid cell represents 1\,km$^2$ on the ground, in
 EPSG:4326. Widths are converted with the cosine of the AOI centroid
-latitude; cell area for capacity is computed row by row as
+latitude; cell area is computed row by row as
 $10^{-6}\,(\mskey{ingest.cell_size_hint_m})^2\cos(\phi_i)$\,km$^2$ (about 0.99\,km$^2$ at 8$^\circ$N).
 The default Ghana AOI spans 5$^\circ$ of longitude by 7$^\circ$ of
 latitude, giving 551 $\times$ 779 cells (a bounding box of about
 428,600\,km$^2$, which includes sea and neighbouring land; it is not the
 land area of Ghana). A person is located at a metric position inside
-its cell; a patch, an adult, and every other host are located at a cell,
+its cell; a pool has a metric position, and an adult and every other host are located at a cell,
 with continuous lon/lat carried for dispersal and wind displacement.
 
 \textbf{Biological resolution.} Adults are individuals. Immatures are
@@ -401,8 +413,8 @@ the questions.
 \textbf{Extent.} The model is regional, not global. The default AOI is
 Ghana; any AOI with a matching manifest and habitat product can be run.
 The environmental extent is the AOI bounding box; the biological extent
-is the set of candidate patches within it. Adults can disperse outside
-the candidate patch set but not outside the AOI grid: positions are
+is the set of pools generated within it. Adults can disperse outside
+the pools' surroundings but not outside the AOI grid: positions are
 clamped to the grid at the cell-snapping step.
 
 % =====================================================================
@@ -415,7 +427,7 @@ it is \emph{not} a random permutation: adults are visited in SoA index
 order, and removals use swap-with-last, which changes the index of the
 agent moved into the vacated slot. Cohorts are visited in the order of
 the cohort vector, which is the order of creation and is rebuilt after
-compaction. Patches are emitted in row-major $(r,c)$ order.
+compaction. Pools are numbered by block row, block column, type and index.
 
 The daily schedule is given below in pseudo-code. Names in
 \textsc{small caps} are the processes that become the submodels of
@@ -424,26 +436,26 @@ Element~7.
 \begin{lstlisting}
 for d = 0 .. D-1:
     climate.set_day(d)                       # select the daily band
-    UPDATE HABITAT                           # all cells, row-major
-        z <- f(z, rain_d); S <- f(H, w, z); K <- k_ref * area * S
-        dry_days <- update(S); patch_states <- build_patch_states()
-    mosquito.advance_day(patch_states):
-        ADVANCE AQUATIC STAGES               # cohort bank
-            desiccation -> washout -> egg/pupa mortality
-            -> larval density mortality -> development + promotion
-        EMERGE ADULTS                        # pupae with dev >= 1
+    UPDATE RAIN STATE AND POOL WATER         # z per cell; wet(j) = z >= xi_j; dry streak
+    mosquito.advance_day:
+        ADVANCE AQUATIC STAGES               # sub-cohorts per (pool, arrival day)
+            loss to rain (wet pools) -> desiccation (dry pools)
+            -> egg/pupa mortality -> larval survival p^dphi
+            -> development + promotion + merging
+        EMERGE ADULTS                        # pupae with dev >= 1, at the pool
         bite_ledger.reset_day()
         for each adult female in SoA order:
             RUN GONOTROPHIC CYCLE            # one state transition
             if HOST_SEEKING: increment starvation timer; die at \mskey{host_seeking.starvation_days} d
-            SEEK OVIPOSITION SITE AND OVIPOSIT
+            SEEK OVIPOSITION SITE AND OVIPOSIT   # choose a pool, fly, arrive today
         for each HOST_SEEKING female in SoA order:        # perception cascade
             for phase in DAY, EVENING, NIGHT, DAWN (flight-time budget per day):
                 fly the cascade towards the nearest person; stop when she lands
             if landed: BLOOD_FED, bite event on that person
         DISPERSE ADULTS                      # windborne migration only
-        snap every adult to nearest active patch within \mskey{dispersal.snap_radius_m} m
         SURVIVE ADULTS                       # daily survival draw
+        ARRIVALS: for each pool with batches today
+            N <- live larvae + today's batches; p <- s0 K/(K+N); create sub-cohorts
     if transmission enabled:
         aggregate adult counts; check and trigger human outbreak
         advance vector EIP                   # exposed females only
@@ -470,15 +482,15 @@ together).
 \endhead
 \bottomrule
 \endlastfoot
-Update habitat & coordinator, all cells & row-major $(r,c)$ & synchronous within a cell; cells independent \\
-Advance aquatic stages & cohort bank & cohort-vector order & asynchronous: each cohort is updated in place \\
+Update rain state and pool water & coordinator, all cells and pools & row-major $(r,c)$; pools by identifier & synchronous within a cell; cells independent; the water state of the day is fixed for all later steps \\
+Advance aquatic stages & cohort bank & cohort-vector order & asynchronous: each sub-cohort is updated in place \\
 Emerge adults & pupae with dev $\ge1$ & cohort-vector order & synchronous event list, applied after the scan \\
 Gonotrophic transition & adult females & SoA index order & asynchronous; a state change is visible in the same iteration \\
-Oviposition seeking and laying & gravid females & SoA index order & asynchronous; eggs are added immediately \\
+Oviposition seeking and laying & gravid females & SoA index order & asynchronous; the pool is chosen once per day and the batch is queued for the arrivals step \\
 Host seeking and feeding & host-seeking females & SoA index order, then phase order & asynchronous; a fed female is skipped in later phases; random stream per (uid, day, phase) \\
 Windborne migration & gravid females & SoA index order & asynchronous; positions updated in place \\
-Patch snap & all adults & SoA index order & asynchronous; nearest active patch within \mskey{dispersal.snap_radius_m}\,m \\
 Adult survival & all adults & reverse SoA index order & asynchronous; survivors are compacted by swap-with-last \\
+Arrivals & pools with batches today & pool identifier order & synchronous: $N$ and $p$ are computed once per pool, all of the day's batches share them \\
 Transmission & vector females and human cells & SoA index order; cells row-major & vector EIP then human SEIR; human cohorts shifted per cell \\
 \end{longtable}
 
@@ -486,12 +498,12 @@ Several consequences of this schedule are worth stating explicitly
 because they affect results.
 
 \begin{enumerate}
-\item \textbf{No within-day feedback from adults to habitat.} The habitat
-  state $S$ and capacity $K$ are computed once, from the day's rainfall
-  and the static planes, before any mosquito acts. Adults and immatures
-  cannot change $S$ or $K$ during the day. The only feedback is indirect
-  and delayed: adults lay eggs, and the resulting larvae experience next
-  day's $K$.
+\item \textbf{No within-day feedback from adults to the water state.} The
+  rain state $z$ and the water state of every pool are computed once, from
+  the day's rainfall, before any mosquito acts. Adults and immatures cannot
+  change them during the day. The batches laid today enter the competition of
+  their pool the same day, in the arrivals step, and count as larvae in the
+  $N$ of later batches from the next day.
 \item \textbf{Aquatic promotions do not cascade.} Development is
   accumulated for every cohort first; promotions are then applied. A
   cohort that reaches the end of the egg stage today becomes an L1
@@ -517,8 +529,7 @@ because they affect results.
   a given seed.
 \item \textbf{Transmission is a separate block after the mosquito day.}
   The vector EIP and the human SEIR update therefore use the adult
-  positions and the bite ledger \emph{after} dispersal, patch snapping,
-  and adult mortality. A mosquito that died today does not contribute to
+  positions and the bite ledger \emph{after} dispersal and adult mortality. A mosquito that died today does not contribute to
   today's transmission update, but the bites it recorded before dying
   remain in the ledger.
 \end{enumerate}
@@ -624,8 +635,7 @@ traits'' are fixed rules:
 \end{itemize}
 
 These rules cause individuals to reproduce observed behaviours
-(``move toward the strongest plume'', ``lay in the nearest acceptable
-patch'') rather than to maximize an explicit measure of success. The
+(``move toward the strongest plume'', ``lay in a nearby pool, weighted by type and distance'') rather than to maximize an explicit measure of success. The
 traits are species parameters; they do not change within a run or across
 generations.
 
@@ -634,7 +644,7 @@ generations.
 The model has no explicit objective function and no ranking of
 alternatives by expected fitness. The implicit objective of an adult
 female is to survive and reproduce: find a host, obtain a blood meal,
-mature eggs, and lay them in a suitable patch. The criteria used in the
+mature eggs, and lay them in a suitable pool. The criteria used in the
 two ``decisions'' are:
 
 \begin{itemize}
@@ -643,11 +653,10 @@ two ``decisions'' are:
   decreases exponentially with distance. The female does not evaluate
   the expected number of offspring, the risk of being killed, or the
   quality of the blood meal.
-\item \textbf{Oviposition choice:} the attraction
-  $H^{\text{total}}_p e^{-d_p/\mskey{oviposition.scale_m}}$ of an active
-  patch (Equation~16). The
-  female does not forecast larval survival, competition, or future
-  drying.
+\item \textbf{Oviposition choice:} the weight $W_j$ of a pool that holds
+  water within the perception radius (Equation~\eqref{eq:ovip}), against the
+  weight of not laying (Equation~\eqref{eq:ovipP}). The female does not
+  forecast larval survival, competition, or future drying.
 \end{itemize}
 
 The concept is included to make this explicit: the model is
@@ -683,14 +692,13 @@ Sensing is local and perfect within a radius:
   perception cascade (CO$_2$ activation \mskey{species.coluzzii.co2_activation_radius_m}\,m, olfactory
   \mskey{species.coluzzii.olfactory_radius_m}\,m, visual \mskey{species.coluzzii.visual_radius_m}\,m, contact
   \mskey{species.coluzzii.terminal_radius_m}\,m). There is no perceptual error, no occlusion, and no memory beyond the plume memory.
-\item \textbf{Breeding sites:} a gravid female detects active patches
-  within \mskey{oviposition.detect_range_m}\,m, with attraction equal to
-  the patch's static
-  potential times an exponential decay with a \mskey{oviposition.scale_m}\,m
-  scale.
+\item \textbf{Breeding sites:} a gravid female perceives the pools that
+  hold water within \mskey{oviposition.perception_radius_m}\,m, with a weight
+  equal to the type weight times an exponential decay with distance
+  (Equation~\eqref{eq:ovip}).
 \item \textbf{Environment:} temperature, rainfall, and salinity are
   experienced at the cell; the aquatic stages use the cell temperature
-  of their patch. There is no sensing of conspecifics, no pheromone or
+  of their pool. There is no sensing of conspecifics, no pheromone or
   sound signalling, and no social network.
 \item \textbf{Hosts' perception:} humans and livestock do not perceive or
   respond to mosquitoes. Host counts are a static (or phase-mobile)
@@ -702,12 +710,13 @@ Sensing is local and perfect within a radius:
 The model has three kinds of interaction:
 
 \begin{enumerate}
-\item \textbf{Indirect competition among larvae.} All larvae in a patch
-  share the same daily capacity $K_{p,d}$; survival declines with the
-  total larval count $N_p$ through a Beverton--Holt function
-  (Equation~9). This is exploitation competition for a shared,
-  unmodelled resource, represented as a density-dependent survival
-  penalty.
+\item \textbf{Indirect competition among larvae.} All larvae in a pool
+  share the capacity $K_j$, proportional to its area; the survival of each
+  arriving batch declines with the number of larvae $N$ present when it
+  arrives through a Beverton--Holt function (Equation~\eqref{eq:BH}).
+  This is exploitation competition for a shared, unmodelled resource,
+  represented as a density-dependent survival penalty, computed per pool
+  and not per cell.
 \item \textbf{Vector--host contact.} A feeding female bites one host in
   the selected cell. The interaction is one-sided: the host does not
   respond, does not become aware, and does not change behaviour. The bite
@@ -742,8 +751,10 @@ finite population. The stochastic draws are:
   $\mskey{thermal.efd_max_eggs_per_day}\,m_{\text{EFD}}(T)$) per
   oviposition;
 \item egg and pupa mortality: Binomial($N$, $m_k$) per cohort per day;
-\item larval survival: Binomial($N$, $p_L$) per larval cohort per day;
-\item washout: Binomial($N$, $f(R)$) per cohort on heavy-rain days;
+\item larval survival: Binomial($N$, $p^{\Delta\varphi}s^{\Delta\varphi}$) per larval sub-cohort per day;
+\item loss to rain: Binomial($N$, $\ell(R)\,r_k$) per larval sub-cohort of a pool with water on days with rain;
+\item pool registry: Poisson number of pools per block and type, and four uniform numbers per pool, from a seed that depends on the block, the type and the index;
+\item oviposition choice: one uniform draw per gravid female and day over the weights of the pools and of ``none'';
 \item host selection: one uniform draw per female per feeding attempt,
   used in a weighted roulette over attraction scores;
 \item human infection: for each infectious bite on humans, one uniform
@@ -766,21 +777,19 @@ by running the engine with different master seeds; each rollout is an
 independent trajectory from the same initial conditions and the same
 environmental forcing.
 
-A reproducibility caveat is important for replication: the three
-aquatic mortality processes (washout, egg/pupa mortality, larval
-density mortality) do not use the rollout's random stream. Each uses a
-separate \code{std::mt19937_64} re-seeded every day with a fixed
-constant (\mskey{rng.aquatic_seed_washout}, \mskey{rng.aquatic_seed_stage_mortality}, and
-\mskey{rng.aquatic_seed_larva_mortality}, respectively). Their draws are therefore a
-deterministic function of cohort order and cohort counts, identical
-across rollouts with the same state. The adult, host-selection, and
-transmission draws do use the rollout stream. See Appendix~A.5.
+The aquatic draws of the pool design (loss to rain, stage mortality,
+larval survival) come from sub-streams derived from the rollout seed, so two
+rollouts with different master seeds differ in the aquatic draws as well as in
+the adult, host-selection and transmission draws. The earlier version drew the
+aquatic mortality from three streams re-seeded every day with fixed constants
+and independent of the rollout seed; that behaviour belongs to the patch path
+and is retired with it (Appendix~A.5).
 
 \subsection{Collectives}
 
 No collectives are represented. The model has no herds, swarms, schools,
-households, villages, or social groups as entities. A ``patch'' is a
-modeler-defined cell; a ``cohort'' is a bookkeeping aggregate of
+households, villages, or social groups as entities. A ``pool'' is a
+modeler-defined water body; a ``cohort'' is a bookkeeping aggregate of
 immatures; a ``grid cell'' is a modeler-defined spatial unit; a
 ``phase-specific host grid'' is a derived field. None of these is an
 emergent aggregation of individuals with its own state and behaviour.
@@ -1056,7 +1065,7 @@ resolution of the source is given in the preparation column.}\label{tab:input}\\
 \endhead
 \bottomrule
 \endlastfoot
-Daily rainfall & \bcode{rainfall} & mm\,d$^{-1}$; 1 km, daily & CHIRPS v2.0 (UCSB Climate Hazards Center), native 0.05$^\circ$ ($\sim$5\,km) & Nearest-neighbour reprojection to the AOI grid; NoData filled from the nearest valid cell for that day; open sea set to 0; negative values clipped. A 5\,km product cannot resolve local convective cells; daily totals are smeared over the 1\,km grid. \\
+Daily rainfall & \bcode{rainfall} & mm\,d$^{-1}$; 1 km, daily & CHIRPS v3.0 (UCSB Climate Hazards Center), native 0.05$^\circ$ ($\sim$5\,km); v2.0 stays available behind a version parameter for comparison & Nearest-neighbour reprojection to the AOI grid; NoData filled from the nearest valid cell for that day; open sea set to 0; negative values clipped. A 5\,km product cannot resolve local convective cells; daily totals are smeared over the 1\,km grid. \\
 Daily air temperature & \bcode{air_temp_c} & $^\circ$C; 1 km, daily mean & ERA5-Land 2\,m temperature, native $\sim$9\,km & Bilinear reprojection; open sea set to 0; finite values below $-900$ treated as NoData and replaced by an eight-neighbour wavefront imputation from land. Daily means, not diurnal cycles. \\
 Permanent surface water & \bcode{jrc_persistent} & fraction $[0,1]$; 1 km, static & JRC Global Surface Water v1.4, native 30\,m & Fraction of pixels with $\ge\codeconst{ingest.jrc_occurrence_threshold_pct}\%$ occurrence, averaged to 1\,km; open-sea cells zeroed, coastal lagoons and river mouths inside the configured coastal band retained (\mskey{ingest.coastline_buffer_m}\,m in the current constants; the tree records no value for the setting used when the delivered NC was built, so it is unknown whether the delivered product used this band). Occurrence is not depth, volume, or breeding suitability. \\
 Built land & \bcode{lc_built} & fraction $[0,1]$; 1 km, static & Dynamic World V1 (Google), native 10\,m & Per-year mode-of-year label composite, then areal fraction per 1\,km cell (average resampling); mean over available years. Label 6. Mode-of-year can lose episodic construction. \\
@@ -1064,7 +1073,7 @@ Wetland & \bcode{lc_wetland} & fraction $[0,1]$; 1 km, static & Dynamic World V1
 Open land and water & \bcode{lc_open_plus_water} & fraction $[0,1]$; 1 km, static & Dynamic World V1 & Areal fraction of labels 2 (grass), 5 (shrub), 7 (bare), and 0 (water). In the engine, open habitat adds $\mskey{urban.rain_pools_built_damage}\times$ built land to represent rain pools on sealed surfaces. \\
 Cropland & \bcode{lc_crop} & fraction $[0,1]$; 1 km, static & Dynamic World V1 & Areal fraction of label 4. \\
 Salinity & \bcode{salinity_ppt} & psu; 1 km, daily, optional & SMAP monthly sea-surface salinity & Monthly field broadcast to days; missing values and negatives set to 0 (freshwater). Absent from the delivered Ghana product, so every cell is freshwater there. \\
-Habitat patches & \bcode{habitat_potential}, \bcode{hab_type}, \bcode{row}, \bcode{col} & points; 1 km & Derived from JRC and Dynamic World by ingest & 382,127 point features in the Ghana 2024 product, one per grid cell with any static habitat potential; 368,761 of the features are at or above the \mskey{habitat.candidate_min_engine} engine floor, and 370,061 grid cells clear that floor on their static total potential. The engine's patch set is the union of the file's cells and the floor cells, i.e.\ 382,127 cells in this product. The amplitude is the sum of the six $H$ values, capped at 1. \\
+Land-cover class counts of 100\,m blocks & \bcode{<aoi>_lc_class_fractions_100m.nc}: nine counts per block, one per Dynamic World class & counts 0--100 per block; geographic lattice of the block side (\mskey{pools.block_degrees}$^\circ$), static per AOI and year & Dynamic World V1, native 10\,m; contract \mskey{contracts.habitat} & Every 10\,m pixel of a block is counted (not a sample every 100\,m), with the coastline mask applied to the nine planes; counts add to at most 100 and a fully covered block adds to exactly 100; with several years the counts are averaged. The engine generates the pools from this artefact and fails with a clear message if it is missing. Dynamic World is annual, so the pools do not change within a run. The four 1\,km planes above are, from the cutover, computed from these counts, so there is one source of land cover. \\
 Human population & \bcode{human} & persons per cell; 1 km, static & WorldPop 2020 constrained counts & Sum-preserving aggregation from $\sim$100\,m to 1\,km. A modelled count, not a census; about 32.0 million persons in the delivered bounding box. \\
 Livestock & \bcode{cattle}, \bcode{goats}, \bcode{sheep}, \bcode{pigs}, \bcode{chickens} & animals per cell; 1 km, static & FAO GLW4-2020 & Sum-preserving aggregation from $\sim$10\,km. About 3.5\,M cattle, 14.8\,M goats, 8.6\,M sheep, 2.7\,M pigs, and 121\,M chickens in the delivered grid. \\
 Urban class & \bcode{urban_class} & class code; 1 km, static & GHS-SMOD R2023A & Nearest-neighbour aggregation. The engine's binary rule treats class $\le40$ as urban (indoor fraction \mskey{host_seeking.indoor_fraction_urban}, urbanicity 1) and $>40$ as rural (\mskey{host_seeking.indoor_fraction_rural}, 0). \\
@@ -1118,85 +1127,107 @@ the code does what this document says, not that the parameter values are
 right for a particular district. Appendix~B summarises the test and
 calibration status.
 
-\subsection{Update habitat availability and capacity}
+\subsection{Update the rain state and the water of the pools}
+
+% W3: this subsection and the two that follow (aquatic stages, oviposition)
+% describe the individual-pool design (plan charcas-individuales). They go
+% live when the engine switches to it (pools.enabled = true); until then the
+% patch-based path of the previous version is what the engine executes.
+
+\textbf{Moisture means only $z$.} In this document and in the model,
+``moisture'' (the Spanish \emph{humedad} of the plan and of the code
+comments) names one quantity: the rain-driven state $z_{i,d}\in[0,1]$ of a
+grid cell, an index of how much recent rain the cell has had. It is not soil
+moisture, not air humidity and not the water table; the model has none of
+the three (see the design decision at the end of this subsection).
 
 For every cell, once per day and before any mosquito acts, the model
-updates the pluvial state from the day's rainfall,
+updates $z$ from the day's rainfall,
 \begin{equation}\label{eq:z}
 z_{i,d}=z^{\text{dry}}_{i,d}+\left(1-z^{\text{dry}}_{i,d}\right)
 \left(1-e^{-R_{i,d}/\rho}\right),\qquad
 z^{\text{dry}}_{i,d}=z_{i,d-1}\,e^{-\Delta/\tau},
 \end{equation}
 where $\rho$ is the rainfall scale (\mskey{pluvial.rain_scale_mm}\,mm), $\tau$ the dry-memory time constant
-(\mskey{pluvial.dry_memory_days}\,d), and $\Delta=\mskey{pluvial.delta_days}$\,d.
+(\mskey{pluvial.dry_memory_days}\,d), and $\Delta=\mskey{pluvial.delta_days}$\,d. The rainfall $R$ is the
+daily total of CHIRPS v3.0 (Section~6). All the pools of a cell see the
+same $z$; what tells them apart is their own threshold $\xi_j$.
 
-\textbf{Two vocabularies for habitat types.} The configuration file and
-the Python contract layer name six habitat types ---
-\mskey{habitat_types.types} --- of which three are persistent and three
-pluvial (\code{habitat_types.dynamics}). The engine carries six static
-slots of its own, in the fixed order surface, urban, wetland, open,
-crop, forest, and the forest slot is identically zero
-(\code{habitat_availability.hpp:55-85}; \code{zone_id.hpp:13-21}). The
-engine maps five of the six configured types onto those slots by name:
-\code{surface_persistent} onto the surface slot,
-\code{urban_persistent} onto the urban slot,
-\code{wetland_persistent} onto the wetland slot,
-\code{open_pluvial} onto the open slot and \code{crop_pluvial} onto
-the crop slot (\code{config.cc:472-483}). The configured type
-\code{wetland_pluvial} has no engine slot: in the engine the wetland
-potential enters once, through the persistent wetland slot. The Python
-mirror is different: it defines six potentials, with
-$H_{\text{wetland\_pluvial}}=W$, so the wetland fraction is counted
-twice there (\code{mal_core/habitat/potential.py:74}). The two
-implementations do not agree on the number of habitat types; the
-engine's behaviour is what the rest of this section describes.
+\textbf{The unit of water supply is the pool.} The model does not carry a
+habitat potential per cell. It carries a registry of individual pools, each
+with a position in local metres, an area, a type and a threshold. A pool $j$
+holds water on day $d$ when the state of its cell reaches its threshold,
+\begin{equation}\label{eq:wet}
+\text{wet}_{j,d}=\bigl[\,z_{c(j),d}\ge\xi_j\,\bigr],
+\end{equation}
+where $c(j)$ is the grid cell that contains the pool. A threshold of zero
+therefore means permanent water. The number of consecutive dry days of each
+pool is kept as state; it drives desiccation (Section~7.2).
 
-The static potential of the engine's slots is assembled from the five
-environmental planes
-($J$ = JRC persistent fraction, $B$ = built fraction, $W$ = wetland
-fraction, $O$ = open+water fraction, $C$ = crop fraction):
-\begin{equation}\label{eq:H}
-H_{i,g}=\begin{cases}
-\min(1,\max(0,J_i)), & g=\text{surface},\\
-\min(1,\mskey{urban.beta_urban}\,B_i), & g=\text{urban},\\
-\min(1,\max(0,W_i)), & g=\text{wetland},\\
-\min(1,\max(0,O_i)+\mskey{urban.rain_pools_built_damage}\,B_i), & g=\text{open},\\
-\min(1,\max(0,C_i)), & g=\text{crop},\\
-0, & g=\text{forest}.
-\end{cases}
+\textbf{Generating the registry.} The unit of generation is a block of a
+fixed geographic lattice of side \mskey{pools.block_degrees} degrees (about
+100\,m), anchored at 0$^\circ$ of longitude and latitude, not at the AOI
+bounding box, so that a block has the same identity in every AOI. The ingest
+stage stores, for each block, the count of 10\,m Dynamic World pixels of each
+of the nine classes (Section~6). Each class maps to a pool type:
+\code{open} = grass, shrub and bare ground (classes 2, 5, 7), \code{crop} =
+crops (class 4), \code{urban} = built (class 6), \code{surface} = water
+(class 0) and \code{wetland} = flooded vegetation (class 3); trees (class 1) and
+snow and ice (class 8) generate no pool. For a block $b$ of area $a_b$ with class
+fraction $f_{b,g}$ of type $g\in\{\text{open},\text{crop},\text{urban}\}$, the
+number of random pools is
+\begin{equation}\label{eq:poisson}
+n_{b,g}\sim\text{Poisson}\bigl(N_0\,a_b\,f_{b,g}\bigr),
 \end{equation}
-The daily availability is a weighted sum of the static potential, with
-persistent types at full availability and pluvial types at $z$:
-\begin{equation}\label{eq:S}
-S_{i,d}=\min\left(1,\sum_g w_g H_{i,g}A_{g,d}\right),\qquad
-A_{g,d}=\begin{cases}1,&g\text{ persistent},\\ z_{i,d},&g\text{ pluvial}.\end{cases}
-\end{equation}
-The persistent/pluvial split is not positional: it is read from the
-configured dynamics of each type by name and mapped onto the engine's
-slots, so the surface, urban and wetland slots are persistent and the
-open and crop slots are pluvial; the forest slot has no configured type
-and is always zero.
-The absolute daily capacity is
-\begin{equation}\label{eq:K}
-K_{i,d}=k_{\text{ref}}\,a_i\,S_{i,d},\qquad
-a_i=10^{-6}\,(\mskey{ingest.cell_size_hint_m})^2\cos\phi_i,
-\end{equation}
-with $k_{\text{ref}}=\mskey{species.k_ref}$ and $\phi_i$ the latitude of
-the cell. A cell is an active patch when
-$S_{i,d}\ge S_{\text{act}}=\mskey{habitat.activation_min_engine}$ and its salinity is below the active
-species' high tolerance; otherwise it is inactive. Separately, a dry-day
-counter $D_{i,d}$ is reset to zero on days when $S_{i,d}\ge S_{\text{act}}$
-and incremented otherwise; it drives desiccation in the aquatic submodel.
-The counter therefore tracks $S$, not the salinity gate: a cell that is
-deactivated by salinity can still have $D_{i,d}=0$. The candidate patch
-union is the habitat GeoPackage plus any cell whose static total
-potential clears \mskey{habitat.candidate_min_engine}; the engine's total
-potential is the sum over its five non-zero slots, so the wetland
-fraction enters it once; patches are emitted in row-major order with
-stable identifiers.
+with $N_0=\mskey{pools.n0_per_km2}$ candidate sites per km$^2$ of land.
+$N_0$ counts \emph{candidate} sites: only those whose threshold lies below
+the largest $z$ the cell ever reaches ever hold water. For the \code{surface}
+and \code{wetland} types, a block whose class fraction reaches
+\mskey{pools.water_block_min_fraction} gets one permanent pool of area
+$f\,a_b$ and threshold zero, at a uniform position in the block; a large lake
+is therefore many permanent pools, one per block. Sea pixels are excluded by
+the ingest coastline mask.
 
-\begin{longtable}{@{}L{3.3cm}L{4.4cm}L{1.6cm}L{1.6cm}L{3.6cm}@{}}
-\caption{Parameters of the habitat update.}\label{tab:habparams}\\
+\textbf{Area and threshold of a random pool.} The area of a random pool
+follows a lognormal distribution truncated to
+$[A_{\min},A_{\max}]$ (\mskey{pools.area_min_m2} and
+\mskey{pools.area_max_m2}\,m$^2$), with log-mean $\mu_0=\mskey{pools.area_ln_mu}$ and
+log-deviation $\sigma_A=\mskey{pools.area_ln_sigma}$. With $q_j$ a uniform
+number drawn from the seed of the pool,
+\begin{equation}\label{eq:area}
+A_j=\exp\!\Bigl(\mu_0+\sigma_A\,\Phi^{-1}\bigl(\Phi_{\text{lo}}+q_j(\Phi_{\text{hi}}-\Phi_{\text{lo}})\bigr)\Bigr),
+\end{equation}
+where $\Phi$ is the standard normal distribution function and
+$\Phi_{\text{lo}}$, $\Phi_{\text{hi}}$ its values at the standardised
+bounds $(\ln A_{\min}-\mu_0)/\sigma_A$ and $(\ln A_{\max}-\mu_0)/\sigma_A$.
+The threshold ties the size to how easily the pool holds water:
+\begin{equation}\label{eq:xi}
+Z_{A}=\Phi^{-1}(q_j),\qquad
+Y_j=\rho_c\,Z_A+\sqrt{1-\rho_c^{2}}\,\varepsilon_j,\qquad
+\xi_j=1-\Phi(Y_j),
+\end{equation}
+with $\rho_c=\mskey{pools.area_xi_correlation}$ and $\varepsilon_j\sim N(0,1)$ a
+fixed number per pool. $\varepsilon_j$ is not a physical quantity and not a
+depth: it is the residual that stands for everything that makes two pools of
+the same size last differently and that the model does not measure (depth,
+soil, drainage, shade, micro-relief, groundwater). $Z_A$ is the percentile of the
+truncated distribution turned into a normal score, not the score of the
+untruncated one.
+
+\textbf{Determinism.} The seed of a pool is a function of the run seed, the
+block index $(i_x,i_y)$, the pool type and the index of the pool in its
+block; the draw of the Poisson number uses a reserved index. Four uniform
+numbers come from that seed in a fixed order: two for the position inside the
+block, one for $q_j$ and one for $\varepsilon_j$. The registry is therefore the same in
+every run with the same seed and does not depend on the AOI or on the number
+of threads. The pools are numbered by block row, block column, type and
+index. The position of the pools never changes, so the spatial index used by
+the oviposition search is built once at start-up, with bins the size of the
+perception radius (Section~7.4), and never rebuilt: a query filters by the
+water state of the day.
+
+\begin{longtable}{@{}L{3.6cm}L{4.4cm}L{1.6cm}L{1.6cm}L{3.2cm}@{}}
+\caption{Parameters of the rain state and the pool registry.}\label{tab:habparams}\\
 \toprule
 \textbf{Parameter} & \textbf{Meaning} & \textbf{Unit} & \textbf{Value} & \textbf{Provenance} \\
 \midrule
@@ -1207,95 +1238,202 @@ stable identifiers.
 \endhead
 \bottomrule
 \endlastfoot
-\code{rain_scale_mm} & rainfall scale $\rho$ of the pluvial fill & mm & \mskey{pluvial.rain_scale_mm} & engineering prior, aligned with the d19/d20 scorers \\
-\code{dry_memory_days} & dry-memory time constant $\tau$ & d & \mskey{pluvial.dry_memory_days} & engineering prior \\
+\code{rain_scale_mm} & rainfall scale $\rho$ of the pluvial fill & mm & \mskey{pluvial.rain_scale_mm} & engineering prior; recalibrated by scenario E24 \\
+\code{dry_memory_days} & dry-memory time constant $\tau$ & d & \mskey{pluvial.dry_memory_days} & engineering prior; swept \\
 \code{delta_days} & daily step $\Delta$ & d & \mskey{pluvial.delta_days} & model definition \\
-\code{cold_start_z} & initial pluvial state & -- & \mskey{pluvial.cold_start_z} & model definition \\
-\code{activation_min_engine} & $S_{\text{act}}$, active-patch floor & -- & \mskey{habitat.activation_min_engine} & engineering prior \\
-\code{candidate_min_engine} & engine patch-set floor & -- & \mskey{habitat.candidate_min_engine} & engineering prior \\
-\code{beta_urban} & coefficient of built land in $H_{\text{urban}}$ & -- & \mskey{urban.beta_urban} & engineering prior; unchanged from the deployed calibration \\
-\code{rain_pools_built_damage} & built-land term added to $H_{\text{open}}$ & -- & \mskey{urban.rain_pools_built_damage} & engineering prior \\
-\code{persistent_availability} & $A$ for persistent types & -- & \mskey{capacity.persistent_availability} & model definition \\
-\code{k_ref} & capacity scale & ind.\,km$^{-2}$ & \mskey{species.k_ref} & engineering prior; see Appendix~A.9 on the unit annotation \\
+\code{cold_start_z} & initial rain state & -- & \mskey{pluvial.cold_start_z} & model definition \\
+\code{n0_per_km2} & candidate sites per km$^2$ of land, $N_0$ & km$^{-2}$ & \mskey{pools.n0_per_km2} & literature anchor (Minakawa 2005) transferred to every type, engineering prior \\
+\code{area_ln_mu}, \code{area_ln_sigma} & log-mean and log-deviation of the area & ln\,m$^2$ & \mskey{pools.area_ln_mu}, \mskey{pools.area_ln_sigma} & fit to the cumulative proportions of Forson et al.\ (2023) \\
+\code{area_min_m2}, \code{area_max_m2} & truncation of the area & m$^2$ & \mskey{pools.area_min_m2}, \mskey{pools.area_max_m2} & engineering prior \\
+\code{area_xi_correlation} & $\rho_c$, size--threshold correlation & -- & \mskey{pools.area_xi_correlation} & engineering prior; swept \\
+\code{block_degrees} & side of the generation block & degrees & \mskey{pools.block_degrees} & engineering prior \\
+\code{water_block_min_fraction} & smallest water or wetland fraction that creates a permanent pool & -- & \mskey{pools.water_block_min_fraction} & engineering prior \\
+\code{enabled} & integration switch: pools (true) or the patch path (false) & -- & \mskey{pools.enabled} & integration option, removed from the old path at the cutover \\
 \code{cell_size_hint_m} & default AOI cell size & m & \mskey{ingest.cell_size_hint_m} & model definition \\
 \end{longtable}
 
-\textbf{Origin and rationale.} The submodel replaces the retired pool
-hydrology (water balance in millimetres, topographic wetness index, urban
-floor, capacity clamp). The replacement is deliberately simpler: the
-open products support a static areal fraction and a rain-driven
-availability, not a measured water depth. The urban term encodes the
-premise that leaks, seepage, drainage, and human water storage maintain
-some dry-season breeding supply in built-up areas; it is a proxy, not a
-measurement. The pluvial state is shared by all pluvial habitat types;
-the model does not maintain a separate water balance per type.
+\textbf{Origin and rationale.} The previous version summed static habitat
+fractions into a per-cell potential and a per-cell capacity. That hides the
+two things the field data speak about: pools are small, many and individually
+short-lived, and a female chooses \emph{a} pool, not a cell. A pool registry
+makes both explicit with few parameters: the area distribution is a fit to
+field visits in southern Ghana, the density of sites comes from a
+village on Lake Victoria, and $\xi_j$ turns the shared rain state into a
+different water history for each pool. The pluvial state $z$ is kept from
+the previous version unchanged.
 
-\textbf{Behaviour on the delivered landscape.} Evaluating
-Equations~\eqref{eq:H}--\eqref{eq:K} directly on the Ghana 2024 static
-planes gives a useful characterization of the initial habitat. With the
-species-neutral weights of Appendix~A.1, 11.0\% of cells are above the
-\mskey{habitat.activation_min_engine} activation floor at $z=0$
-(persistent supply only), and 82.9\% are
-above it at $z=1$; the mean capacity rises from 0.61 to 10.4 individuals
-per cell, with a maximum of about 32 at $z=1$. These numbers are computed
-from the delivered planes and the equations above; they are not the
-result of an engine run, they are readings of the delivered artefact
-(Appendix~B.4), and they will change with a different AOI
-or year.
+\textbf{Consequences worth stating.} (i)~Because $\sqrt{1-\rho_c^{2}}$ keeps
+$Y_j$ a standard normal variable, $\xi_j$ is uniform on $(0,1)$ whatever
+$\rho_c$ is: the fraction of random pools that hold water when the cell is
+at $z$ is $z$, and $\rho_c$ only decides \emph{which} pools hold it. A
+large $\rho_c$ makes large pools last longer; at $\rho_c=1$ the threshold is
+a deterministic function of the area. (ii)~All pools of a cell share one
+rainfall value, and the rainfall pixel of CHIRPS is much larger than a cell,
+so neighbouring cells are as wet as each other; the spread comes from
+$\xi_j$ alone. (iii)~Permanent pools (water, wetland) never dry out; their
+area follows the class fraction of the block, not the area distribution of
+random pools.
+
+\subsubsection*{Design decision: no soil moisture and no groundwater}
+
+The model does not use the volumetric soil moisture of ERA5-Land, any
+soil-moisture variable derived from it, a blend of soil moisture and $z$, a
+percentile normalisation of soil moisture, or any representation of the water
+table, nor the download, the NetCDF channel and the parameters that these
+would imply. The engine's configuration loader rejects the keys that would
+introduce them, and the environmental NetCDF has no soil-moisture channel.
+The reasons are six.
+\begin{enumerate}
+\item \textbf{There is no causal relation to apply.} The literature
+  (Yamana and Eltahir 2013, Hardy 2013, McCann 2014) shows correlation
+  between soil moisture or hydrology and the presence and duration of pools,
+  but none gives a formula from soil moisture to pool duration, and Hardy
+  (2013) reports that monthly aggregates do not explain abundance unless
+  water types are separated.
+\item \textbf{The water-table evidence is context-bound.} It comes from
+  simulations and from comparisons between villages with very different
+  water-table depths, and the project holds no water-table depth for Ghana.
+\item \textbf{It is not identifiable.} It would add several parameters for
+  the single calibration target of scenario E24.
+\item \textbf{Its constants do not transfer.} They come from a model of
+  another country and another soil depth, and normalising by percentile
+  fixes the mean of the soil term by construction.
+\item \textbf{It does not solve the problem.} Soil moisture raises $z$, and
+  the calibration target asks for the opposite: a smaller wet fraction.
+\item \textbf{It costs a new coarse dataset,} a loader and a channel, while
+  the size of a pool already explains its stability through one anchored
+  parameter ($\rho_c$, with the cautions stated above).
+\end{enumerate}
+\textbf{When it would be reopened.} Only with (i)~a local series of pool
+duration with soil moisture measured at the same place, (ii)~out-of-sample
+validation or a published causal mechanism, and (iii)~more calibration
+targets than new parameters. One note from the desiccation literature stays
+as a declared limit and not as a parameter: soil moisture after drying
+prolongs larval survival (Gimnig et al.\ 2003).
 
 \subsection{Advance aquatic stages}
 
-Immatures live in cohorts indexed by (patch, stage, instar). Each cohort
-has a count $N$ and a development fraction $x\in[0,1)$ relative to its
-current stage. Development is temperature-dependent. For eggs and pupae
-the rate is Brière-1; for larvae it is quadratic:
+Immatures live in cohorts, not as individuals. A cohort is keyed by
+(pool, day of arrival, stage, instar): every batch of eggs laid in a pool is
+a separate sub-cohort with its own development fraction and its own survival,
+and sub-cohorts of the same pool, stage and instar are merged only when their
+development differs by less than \mskey{cohort.merge_tolerance} of the stage
+and their log-survival by less than \mskey{cohort.merge_lnp_tolerance}
+(the merged log-survival is the count-weighted mean). Each cohort has a count
+$N$ and a development fraction $x\in[0,1)$ relative to its current stage.
+Development is temperature-dependent. For eggs and pupae the rate is Brière-1;
+for larvae it is quadratic:
 \begin{equation}\label{eq:thermal}
 r_{\text{egg/pupa}}(T)=a\,T\,(T-T_L)\sqrt{T_H-T},\qquad
 r_{\text{larva}}(T)=a\,(T-T_L)(T_H-T),
 \end{equation}
-for $T_L<T<T_H$ and zero otherwise, clipped to $[0,1]$ per day. Each
-active-patch cohort accumulates
+for $T_L<T<T_H$ and zero otherwise, clipped to $[0,1]$ per day. A cohort in a
+pool that holds water accumulates
 \begin{equation}\label{eq:dev}
-x_{k,d}=x_{k,d-1}+r_k(T_{p,d});
+x_{k,d}=x_{k,d-1}+r_k(T_{i,d});
 \end{equation}
 a cohort with $x\ge1$ is promoted to the next instar or stage, and its
 development is reset to zero. Promotions are collected first and applied
-after the scan, so they do not cascade within a day. Cohorts on inactive
-patches do not develop; their development is frozen.
+after the scan, so they do not cascade within a day. Cohorts in a pool
+without water do not develop; their development is paused, and they are
+exposed to desiccation (below).
 
-Larval survival is density-dependent and shared by all four instars of a
-patch. With $N_p$ the total larval count of the patch before mortality,
+\textbf{Competition, once per batch and for the whole larval phase.} Larval
+survival from egg to pupa is density-dependent per pool and is computed
+\emph{once per batch}, when the batch arrives, not every day. With
+$K_j=\kappa A_j$ the capacity of pool $j$ ($\kappa=\mskey{larva.capacity_per_m2}$
+larvae per m$^2$ of water) and $N$ the number of larvae it holds,
 \begin{equation}\label{eq:BH}
-p_L=\begin{cases}
-S_0\,\dfrac{K_{p,d}}{K_{p,d}+\alpha N_p}, & K_{p,d}>0,\\[6pt]
-0, & K_{p,d}=0,
-\end{cases}
-\qquad p_L\leftarrow p_L\,s(\sigma_{p,d}),
+p=\frac{s_0\,K_j}{K_j+N},\qquad s_0=\mskey{larva.survival_s0}.
 \end{equation}
-where $S_0=\mskey{aquatic_stages.larva_bh_s0}$ and $\alpha=\mskey{aquatic_stages.larva_bh_alpha}$. If the patch has zero capacity, all
-larvae of that patch die on that day; eggs and pupae are not touched by
-this operation. The salinity multiplier is
+$p$ is the survival of the batch from arrival to pupa. $N$ is a number of
+larvae and is defined at the moment of arrival: the live larvae L1--L4 of the
+pool after the day's development step, plus the batches arriving that day,
+where a batch of eggs counts as the eggs that will reach L1,
+$n\,(1-m_{\text{egg}})^{d_{\text{egg}}}$ with $m_{\text{egg}}=\mskey{aquatic_stages.egg_daily_mort}$ and
+$d_{\text{egg}}$ the egg duration of the thermal curve, and a batch that enters
+already as L1 (the seeding of the initial state and a calibration scenario)
+counts what it carries. All batches arriving the same day in the same pool
+share the same $p$; a batch is not penalised by those that arrive later.
+Larvae that survive in a dry pool still count in $N$ while they are alive.
+
+The survival $p$ is spread over the larval development so that it does not
+depend on how long that development takes at the current temperature:
+\begin{equation}\label{eq:phi}
+n(\varphi)=n_0\,p^{\varphi},\qquad
+\varphi=\frac{(\text{instar}-1)+x}{\mskey{aquatic_stages.last_larval_instar}},
+\end{equation}
+that is, the four instars are treated as equal in duration, and the
+survival of a day is $p^{\Delta\varphi}$ with $\Delta\varphi$ the advance of
+$\varphi$ in the day. The cumulative survival is $p$ whatever the
+temperature.
+
+\textbf{Salinity (kept from the previous version).} Above
+the high tolerance of the default species row a pool does not attract
+(Section~7.4). Below it, a factor $s(\sigma)$ multiplies the larval survival
+of the day, $p^{\Delta\varphi}\,s(\sigma)^{\Delta\varphi}$, with
 \begin{equation}\label{eq:sal}
 s(\sigma)=\begin{cases}
 1, & \sigma\le\sigma_{\text{opt}},\\
 \left(1-\dfrac{\sigma-\sigma_{\text{opt}}}{\sigma_{\text{hi}}-\sigma_{\text{opt}}}\right)
 e^{-b(\sigma-\sigma_{\text{opt}})}, & \sigma_{\text{opt}}<\sigma<\sigma_{\text{hi}},\\
-0, & \sigma\ge\sigma_{\text{hi}}.
+0, & \sigma\ge\sigma_{\text{hi}},
 \end{cases}
 \end{equation}
-Eggs and pupae have constant daily mortality; washout and desiccation are
-applied before development:
-\begin{equation}\label{eq:stress}
-m_{\text{des}}(D)=\begin{cases}0,&D\le\mskey{aquatic_stress.desicc_grace_days},\\ \mskey{aquatic_stress.desicc_base_daily}\left(1-e^{-\mskey{aquatic_stress.desicc_ramp_decay}(D-\mskey{aquatic_stress.desicc_grace_days})}\right),&D>\mskey{aquatic_stress.desicc_grace_days},\end{cases}
-\qquad
-f(R)=\begin{cases}0,&R<\mskey{aquatic_stress.wash_threshold_mm},\\ \min\left(\mskey{aquatic_stress.wash_fraction_max},\,\mskey{aquatic_stress.wash_fraction_max}\,\dfrac{R-\mskey{aquatic_stress.wash_threshold_mm}}{\mskey{aquatic_stress.wash_threshold_mm}}\right),&R\ge\mskey{aquatic_stress.wash_threshold_mm}.\end{cases}
+and $s=1$ in freshwater. A pool takes the salinity of its cell (the monthly
+SMAP sea-surface field of the environmental NetCDF, coarse and informative
+only on the coast). A per-species tolerance, graded oviposition, hatching and
+ionic composition are deferred to a separate design.
+
+\textbf{Loss to rain.} On a day with $R>0$, each larval sub-cohort of a pool
+\emph{that holds water today} loses a binomial number of larvae with
+probability $\ell(R)\,r_k$, where
+\begin{equation}\label{eq:rain}
+\ell(R)=\ell_{\max}\left(1-e^{-R/Q_{\text{ref}}}\right),
 \end{equation}
-Desiccation applies only to eggs and to larvae in instars L1--L2
-(\code{vulnerable_instar_max}=\mskey{aquatic_stress.vulnerable_instar_max}); L3, L4, and pupae are not desiccated.
-Washout applies to all aquatic stages when daily rainfall reaches the
-\mskey{aquatic_stress.wash_threshold_mm}\,mm threshold; the flushed fraction is binomial. The daily order is:
-desiccation, washout, egg/pupa mortality, larval density mortality,
-development and promotion, compaction.
+$\ell_{\max}=\mskey{rain_loss.l_max}$, $Q_{\text{ref}}=\mskey{rain_loss.q_ref}$\,mm, and $r_k$ is the
+relative loss of the stage: $r_{L1}=\mskey{rain_loss.stage_ratio_l1}$,
+$r_{L2}=\mskey{rain_loss.stage_ratio_l2}$, $r_{L3}=\mskey{rain_loss.stage_ratio_l3}$,
+$r_{L4}=\mskey{rain_loss.stage_ratio_l4}$ for the larval instars, and
+$r=\mskey{rain_loss.egg_ratio}$ for eggs and $r=\mskey{rain_loss.pupa_ratio}$ for pupae. There is no
+threshold: any rain above zero acts, and the daily rainfall total of
+CHIRPS is used as if it were the rainfall of the experimental night, without
+rescaling by hours (the experiments of Paaijmans and co-workers last 16
+hours). The survival of a sub-cohort in a pool with water is the
+multiplicative combination
+$p^{\Delta\varphi}\,s^{\Delta\varphi}\,\bigl(1-\ell(R)\,r_k\bigr)$.
+$\ell$ is the \emph{excess} over the dry control of the experiment, which is
+already background mortality. $\ell_{\max}$ and $Q_{\text{ref}}$ come from a
+versioned fitting procedure on the nights of the experiment, and the values
+in the constants file are provisional until it is run on the integrated
+engine; they were fitted on containers of 16\,cm diameter and are applied to
+pools of any area, and the run reports how many pool-days have a rainfall
+above the range the fit covers.
+
+\textbf{Desiccation in pools without water.} All aquatic stages are
+exposed while a pool is dry, and development is paused. Eggs and larvae of
+instars L1 up to the last vulnerable instar
+(\code{vulnerable_instar_max}=\mskey{aquatic_stress.vulnerable_instar_max}) follow the existing curve, with $D$
+the number of consecutive dry days,
+\begin{equation}\label{eq:stress}
+m_{\text{des}}(D)=\begin{cases}0,&D\le\mskey{aquatic_stress.desicc_grace_days},\\ \mskey{aquatic_stress.desicc_base_daily}\left(1-e^{-\mskey{aquatic_stress.desicc_ramp_decay}(D-\mskey{aquatic_stress.desicc_grace_days})}\right),&D>\mskey{aquatic_stress.desicc_grace_days}.\end{cases}
+\end{equation}
+Later larvae and pupae are harder hit than the early stages: after
+$\mskey{aquatic_stress.desicc_late_grace_days}$ dry days of grace, each further dry day removes the
+fraction $\mskey{aquatic_stress.desicc_late_daily}$ of the cohort. This is an engineering prior with a
+single upper-bound anchor (Gimnig and co-workers, 2003, estimate a maximum
+survival of the fourth instar in drying substrate of a few days); there is
+no evidence of diapause or hibernation in \emph{Anopheles} larvae, and the
+constants are swept in the sensitivity runs.
+
+\textbf{Daily order.} The order inside the day is fixed (Element~3):
+(1)~rain state and water state of the pools; (2)~loss to rain in pools with
+water; (3)~desiccation in pools without water; (4)~egg and pupa mortality,
+larval survival $p^{\Delta\varphi}s^{\Delta\varphi}$, development, promotion and
+merging; (5)~emergence; (6)~the adults act, and females that choose a pool
+fly and arrive the same day; (7)~arrivals: for each pool with arrivals,
+$N$ and $p$ are computed and the new sub-cohorts are created. The water
+state of the day is used in every step.
 
 \begin{longtable}{@{}L{4.2cm}L{4.0cm}L{1.4cm}L{1.4cm}L{3.4cm}@{}}
 \caption{Parameters of the aquatic-stage submodel.}\label{tab:aquaparams}\\
@@ -1320,45 +1458,51 @@ development and promotion, compaction.
 \code{pupa_development_scale} & $a$, pupa & d$^{-1}$\,$^\circ$C$^{-2.5}$ & \mskey{thermal.pupa_development_scale} & fit to Bayoh \& Lindsay (2003) \\
 \code{egg_daily_mort} & daily egg mortality & d$^{-1}$ & \mskey{aquatic_stages.egg_daily_mort} & engineering prior; the constants file notes that Depinay (2004) implies about 0.01 \\
 \code{pupa_daily_mort} & daily pupa mortality & d$^{-1}$ & \mskey{aquatic_stages.pupa_daily_mort} & engineering prior \\
-\code{larva_bh_s0} & zero-density larval survival $S_0$ & -- & \mskey{aquatic_stages.larva_bh_s0} & engineering prior \\
-\code{larva_bh_alpha} & competition coefficient $\alpha$ & -- & \mskey{aquatic_stages.larva_bh_alpha} & engineering prior; CLI-overridable \\
+\code{survival_s0} (\code{larva}) & survival of a batch from arrival to pupa at zero density, $s_0$ & -- & \mskey{larva.survival_s0} & fit to Muriu et al.\ (2013), two parameters on three points \\
+\code{capacity_per_m2} (\code{larva}) & capacity per m$^2$ of water, $\kappa$ & m$^{-2}$ & \mskey{larva.capacity_per_m2} & fit to Muriu et al.\ (2013), pot of 0.096\,m$^2$ transferred to pools of any area \\
+\code{l_max}, \code{q_ref} (\code{rain_loss}) & $\ell_{\max}$, $Q_{\text{ref}}$ & --, mm & \mskey{rain_loss.l_max}, \mskey{rain_loss.q_ref} & provisional engineering prior inside a region fitted on Paaijmans et al.\ (2007) \\
+\code{stage_ratio_l1} \dots \code{stage_ratio_l4} & relative loss per larval instar & -- & \mskey{rain_loss.stage_ratio_l1}, \mskey{rain_loss.stage_ratio_l2}, \mskey{rain_loss.stage_ratio_l3}, \mskey{rain_loss.stage_ratio_l4} & L1 and L4 from Paaijmans et al.; L2 and L3 interpolated (engineering prior) \\
+\code{egg_ratio}, \code{pupa_ratio} & relative loss of eggs and pupae & -- & \mskey{rain_loss.egg_ratio}, \mskey{rain_loss.pupa_ratio} & engineering prior; no data \\
+\code{merge_tolerance}, \code{merge_lnp_tolerance} (\code{cohort}) & merging of sub-cohorts & stage fraction, -- & \mskey{cohort.merge_tolerance}, \mskey{cohort.merge_lnp_tolerance} & engineering prior \\
 \code{last_larval_instar} & last larval instar & instar & \mskey{aquatic_stages.last_larval_instar} & model definition \\
-\code{desicc_grace_days} & desiccation grace period & d & \mskey{aquatic_stress.desicc_grace_days} & engineering prior \\
-\code{desicc_base_daily} & desiccation ceiling & d$^{-1}$ & \mskey{aquatic_stress.desicc_base_daily} & engineering prior \\
-\code{desicc_ramp_decay} & desiccation ramp & d$^{-1}$ & \mskey{aquatic_stress.desicc_ramp_decay} & engineering prior \\
-\code{wash_threshold_mm} & washout threshold & mm & \mskey{aquatic_stress.wash_threshold_mm} & engineering prior \\
-\code{wash_fraction_max} & maximum washed fraction & -- & \mskey{aquatic_stress.wash_fraction_max} & engineering prior \\
-\code{vulnerable_instar_max} & last desiccation-vulnerable instar & instar & \mskey{aquatic_stress.vulnerable_instar_max} & model definition \\
+\code{desicc_grace_days} & desiccation grace period (eggs, L1--L2) & d & \mskey{aquatic_stress.desicc_grace_days} & engineering prior \\
+\code{desicc_base_daily} & desiccation ceiling (eggs, L1--L2) & d$^{-1}$ & \mskey{aquatic_stress.desicc_base_daily} & engineering prior \\
+\code{desicc_ramp_decay} & desiccation ramp (eggs, L1--L2) & d$^{-1}$ & \mskey{aquatic_stress.desicc_ramp_decay} & engineering prior \\
+\code{desicc_late_grace_days}, \code{desicc_late_daily} & grace and daily loss for L3--L4 and pupae & d, d$^{-1}$ & \mskey{aquatic_stress.desicc_late_grace_days}, \mskey{aquatic_stress.desicc_late_daily} & engineering prior; swept \\
+\code{vulnerable_instar_max} & last instar on the early desiccation curve & instar & \mskey{aquatic_stress.vulnerable_instar_max} & model definition \\
 \code{salinity_missing_psu} & salinity used when data are absent & psu & \mskey{aquatic_stages.salinity_missing_psu} & model definition (freshwater) \\
 \code{salinity_opt_ppt}, \code{salinity_hi_tol_ppt}, \code{salinity_slope} & species salinity response & psu, psu, psu$^{-1}$ & \mskey{species.coluzzii.salinity_opt_ppt}, \mskey{species.coluzzii.salinity_hi_tol_ppt}, \mskey{species.coluzzii.salinity_slope} & \emph{An.\ coluzzii} row; literature-anchored but not locally fitted \\
-\code{aquatic_seed_washout}, \code{aquatic_seed_stage_mortality}, \code{aquatic_seed_larva_mortality} & fixed daily RNG seeds & -- & \mskey{rng.aquatic_seed_washout}, \mskey{rng.aquatic_seed_stage_mortality}, \mskey{rng.aquatic_seed_larva_mortality} & reproducibility constants \\
 \end{longtable}
 
 \textbf{Origin and rationale.} The cohort formulation keeps the immature
-stages cheap while preserving their temperature-dependent timing and
-their density-dependent loss. The thermal curves are the standard
-mosquito development forms; the values are fitted to laboratory
-development data, not to Ghanaian field populations. The Beverton--Holt
-form is a standard compensatory survival function: at low density,
-survival approaches $S_0$; at high density, survival declines
-hyperbolically, with half of the density-dependent loss at
-$N_p=K/\alpha=20K$. The desiccation and washout stressors are the
-retained biological stresses of the retired pool model, re-driven by the
-new habitat state. The salinity multiplier is an independent gate: it
-multiplies larval survival, so brackish water reduces, and above the
-high tolerance eliminates, larval survival for a freshwater-adapted
-species.
+stages cheap while preserving their temperature-dependent timing and their
+density-dependent loss, and keeping the batch as the unit of the cohort lets
+two batches laid on different days in the same pool compete without being
+averaged. The thermal curves are the standard mosquito development forms;
+the values are fitted to laboratory development data, not to Ghanaian field
+populations. The Beverton--Holt form is a standard compensatory survival
+function; here it is applied to the whole larval phase, with $s_0$ and
+$\kappa$ fitted to a pot experiment, and its capacity is proportional to the
+area of the pool, so a small pool saturates and a large one does not. The
+loss to rain replaces the earlier washout threshold: the experimental
+evidence is a graded loss in containers on rainy nights, not a flush above
+a threshold. The salinity multiplier is an independent factor, so brackish
+water reduces, and above the high tolerance eliminates, larval survival for
+a freshwater-adapted species.
 
-\textbf{Consequences worth stating.} At 25$^\circ$C, the rates give
-about 1.1\,d for eggs, 4.4\,d per larval instar (17.8\,d for four
-instars), and 1\,d for pupae, i.e.\ roughly 20\,d from egg to adult;
-colder and hotter temperatures lengthen the larval stage because the
-quadratic curve peaks at 25$^\circ$C. A dry patch with $S$ below the
-activation floor freezes development but does not automatically kill
-L3, L4, or pupae; those cohorts persist until the patch reactivates or
-until a day with $K=0$ removes the larvae. Eggs and L1--L2 are the
-stages exposed to desiccation, consistent with the configured
-vulnerability window.
+\textbf{Consequences worth stating.} At 25$^\circ$C, the rates give about
+1.1\,d for eggs, 4.4\,d per larval instar (17.8\,d for four instars), and
+1\,d for pupae, i.e.\ roughly 20\,d from egg to adult; colder and hotter
+temperatures lengthen the larval stage because the quadratic curve peaks at
+25$^\circ$C. A dry pool pauses development and, after the grace period,
+removes late larvae and pupae faster than early ones. A large batch in a
+small pool dominates its own $N$, and a batch does not see the batches that
+arrive after it that day or later: both are declared limitations. The
+capacity of the pools does \emph{not} bound the adult population within a
+plausible range: the equilibrium analysis made before the engine work
+(\code{tools/equilibrium_check.py}) concludes that the adult side
+regulates, so absolute abundance is not interpretable and every abundance
+figure is reported relative to a reference run.
 
 \subsection{Emerge adults}
 
@@ -1366,7 +1510,7 @@ When a pupa cohort reaches $x\ge1$ in the promotion pass, its count is
 converted to adults in a synchronous event list applied after the cohort
 scan. Each new adult is assigned a sex by a Bernoulli(0.5) draw, the
 gonotrophic state TENERAL, vector state SUSCEPTIBLE, EIP progress 0, zero
-gonotrophic cycles, and the cell centre of its patch. The new adults are
+gonotrophic cycles, and the position of the pool it emerges from. The new adults are
 appended to the SoA and are subject to adult survival in the same day's
 survival pass. There are no parameters specific to this submodel beyond
 the 0.5 sex ratio.
@@ -1455,28 +1599,69 @@ it also imposes a \mskey{gonotrophic.egg_batch_min}-egg minimum when the thermal
 
 \subsection{Seek an oviposition site and oviposit}
 
-A female in OVIPOSITION\_SEEKING looks for active patches within
-\mskey{oviposition.detect_range_m}\,m and scores them by
+Once per day, when a gravid female without a destination starts her
+site-search phase (inside the adult step of the daily order), she queries the
+pools that hold water within the perception radius
+$r_p=\mskey{oviposition.perception_radius_m}$\,m of her position at that
+moment. The radius is a ceiling by analogy with the host odour range
+(30--70\,m), not a measurement; the spatial index has bins of side $r_p$, so
+the $3\times3$ neighbouring bins cover every point within $r_p$.
+
+\textbf{Weights.} Each pool $j$ at distance $d_j$ gets the weight
 \begin{equation}\label{eq:ovip}
-A_p=H^{\text{tot}}_p\,e^{-d_p/\mskey{oviposition.scale_m}\,\text{m}},
+W_j=\frac{w_{\text{type}(j)}}{w_{\max}}\,e^{-d_j/s},\qquad
+s=\frac{r_p}{\ln\bigl(1/\mskey{oviposition.edge_weight}\bigr)},
 \end{equation}
-where $H^{\text{tot}}_p$ is the patch's static potential (the GeoPackage
-amplitude, or the cell's $S$ when the patch is not in the GeoPackage).
-The best-scoring patch is accepted only if $A_p>\mskey{oviposition.min_attraction}$; otherwise the
-female has no target. If a target exists, she takes one step of
-\mskey{oviposition.step_m}\,m toward it, snaps to a cell, and checks whether her new cell is an active
-patch. If it is, she enters OVIPOSITING and lays; if not, she remains in
-OVIPOSITION\_SEEKING and increments her search timer. If no target is
-found, she stays in place and increments the timer. After
-\mskey{oviposition.timeout_days} days without
-laying, she abandons the batch, returns to HOST\_SEEKING, and does not
-lay. When she lays, the eggs are added to the patch identifier she holds
-at that moment, and the engine re-snaps her to the nearest \emph{active}
-patch within \mskey{dispersal.snap_radius_m}\,m of her cell before laying; if no active patch is in
-range, she keeps her previous patch association and the eggs go there
-(\code{mosquito_submodel.cpp:704,726};
-\code{mosquito_submodel.cpp:965-1006}). The patch that was originally
-detected is therefore not necessarily the one that receives the eggs.
+so that a pool at the edge of the radius weighs \mskey{oviposition.edge_weight}
+of one at distance zero. The type weight $w_{\text{type}}$ is read from the
+neutral species row under the key of the pool type
+(\code{open}\,$\to$\,\code{open_pluvial}\,\mskey{species.neutral.weights.open_pluvial},
+\code{crop}\,$\to$\,\code{crop_pluvial}\,\mskey{species.neutral.weights.crop_pluvial},
+\code{urban}\,$\to$\,\code{urban_persistent}\,\mskey{species.neutral.weights.urban_persistent},
+\code{surface}\,$\to$\,\code{surface_persistent}\,\mskey{species.neutral.weights.surface_persistent},
+\code{wetland}\,$\to$\,\code{wetland_persistent}\,\mskey{species.neutral.weights.wetland_persistent}),
+and $w_{\max}$ is the largest of those five, so the best pool at distance
+zero weighs one. These weights act here only; they do not scale the supply
+of pools. If the salinity of the pool (that of its cell) reaches
+\code{salinity_hi_tol_ppt} of the default species row
+(\mskey{species.coluzzii.salinity_hi_tol_ppt}\,psu for the \emph{An.\ coluzzii} row), $W_j=0$.
+
+\textbf{The ``none'' option.} The female may also choose not to lay today,
+with weight $W_0=\mskey{oviposition.none_weight}$ on the same scale, and
+\begin{equation}\label{eq:ovipP}
+P(j)=\frac{W_j}{W_0+\sum_k W_k},\qquad P(\text{none})=\frac{W_0}{W_0+\sum_k W_k}.
+\end{equation}
+\code{edge_weight} and \code{none_weight} are two independent keys that
+happen to have the same value; the first sets the distance scale, the second
+only the ``none'' option. The radius is a cut of the index, not a biological
+property: a pool far inside the radius already weighs little, and between the
+radius and just beyond it the weight drops from \code{edge_weight} to zero by
+that cut alone.
+
+\textbf{Committed flight.} When she chooses a pool she stores its identifier
+and does not re-evaluate on the way. Within $r_p$ the flight fits the daily
+path budget of the species (\code{daily_move_capacity_m},
+\mskey{species.coluzzii.daily_move_capacity_m}\,m for the default species),
+so she \emph{arrives the same day}, in the arrivals step of the daily order. The
+chosen pool holds water (the filter is applied at the choice and the water
+state of the day does not change afterwards), so she always arrives and the
+batch is created. Death in flight before arrival is not modelled. The whole
+batch goes to one pool.
+
+\textbf{No pool chosen.} If she chooses none, she explores: a correlated
+random walk taken from the movement cascade, of
+$n$ steps per night, $n$ being the daily path length
+(\code{daily_move_capacity_m}) divided by the step length
+\code{exploration_step_m} (\mskey{species.coluzzii.exploration_step_m}\,m)
+per night, inside \code{exploration_range_m}
+(\mskey{species.coluzzii.exploration_range_m}\,m). She does \emph{not}
+re-evaluate during the night: she repeats the draw the next day from where she
+ends. After \mskey{oviposition.timeout_days} days without laying she abandons
+the batch, returns to HOST\_SEEKING, and does not lay.
+
+\textbf{Declared limitation.} One draw per day is an engineering decision;
+drawing at every micro-step would make $W_0$ almost irrelevant. There is no
+sweep key for it.
 
 \begin{longtable}{@{}L{3.3cm}L{4.8cm}L{1.5cm}L{1.5cm}L{3.4cm}@{}}
 \caption{Parameters of the oviposition submodel.}\label{tab:oviparams}\\
@@ -1490,28 +1675,30 @@ detected is therefore not necessarily the one that receives the eggs.
 \endhead
 \bottomrule
 \endlastfoot
-\code{scale_m} & plume decay scale & m & \mskey{oviposition.scale_m} & engineering prior; mechanism after Okal (2013) \\
-\code{detect_range_m} & detection radius & m & \mskey{oviposition.detect_range_m} & engineering prior \\
-\code{step_m} & daily step toward site & m & \mskey{oviposition.step_m} & engineering prior \\
-\code{min_attraction} & acceptance threshold & -- & \mskey{oviposition.min_attraction} & engineering prior \\
-\code{timeout_days} & skip-oviposition timeout & d & \mskey{oviposition.timeout_days} & engineering prior \\
+\code{perception_radius_m} & perception radius $r_p$ & m & \mskey{oviposition.perception_radius_m} & engineering prior; ceiling by analogy with host odour (30--70\,m); swept \\
+\code{edge_weight} & weight of a pool at $r_p$ relative to one at distance zero & -- & \mskey{oviposition.edge_weight} & engineering prior \\
+\code{none_weight} & weight $W_0$ of the ``none'' option & -- & \mskey{oviposition.none_weight} & engineering prior; swept \\
+\code{timeout_days} & search timeout before abandoning the batch & d & \mskey{oviposition.timeout_days} & engineering prior \\
+\code{daily_move_capacity_m} & daily path length (default species row) & m & \mskey{species.coluzzii.daily_move_capacity_m} & literature, mean of the measured 486--695\,m\,d$^{-1}$ \\
+\code{exploration_step_m}, \code{exploration_range_m} & step and range of the exploration walk & m & \mskey{species.coluzzii.exploration_step_m}, \mskey{species.coluzzii.exploration_range_m} & engineering prior; the range is swept \\
+\code{weights} (neutral row) & type weights $w_{\text{type}}$ & -- & see above & engineering prior, no preference data by type \\
 \end{longtable}
 
 \textbf{Origin and rationale.} Gravid females are not assumed to lay
-randomly: they follow a decaying plume toward habitat. The \mskey{oviposition.scale_m}\,m decay
-makes the choice strongly local; the \mskey{oviposition.detect_range_m}\,m detection radius lets a
-female find a site across a few cells, and the \mskey{oviposition.step_m}\,m daily step means
-that a distant site takes several days to reach. The timeout implements
-skip-oviposition: a female without a suitable site resorbs or retains
-eggs rather than laying in a hostile cell. The acceptance threshold
-prevents a female from chasing a negligible potential.
+randomly or to follow a plume from kilometres away: the choice is local, among
+the pools that she can perceive, weighted by type and by distance, with an
+explicit option of not laying. The earlier plume with a detection radius of
+kilometres and a daily step is retired; it asked for a perception range that
+no study measures and made the batch land in a cell, not in a pool. The
+timeout implements skip-oviposition: a female without a suitable site
+resorbs or retains eggs rather than laying in a hostile place.
 
-\textbf{Consequence of the timeout.} A female walks at most \mskey{oviposition.step_m}\,m per day
-for \mskey{oviposition.timeout_days} days before abandoning the batch, so the effective reachable radius
-is about 350\,m, not the \mskey{oviposition.detect_range_m}\,m detection radius. A site detected between
-350\,m and 2\,km can only be reached if the female is displaced by local
-dispersal or wind while she is searching. The detection radius is
-therefore an upper bound on perception, not on successful location.
+\textbf{Consequences.} The choice and the arrival are on the same day, so a
+batch lands in the pool the female chose, and the eggs of that batch enter the
+competition of that pool the same day (Section~7.2). A female with no pool in
+reach only explores and repeats the draw daily, so the fraction that lays
+within the timeout is an output of the density of pools, $r_p$, $W_0$ and the
+exploration range (reported by scenario E25, without threshold).
 
 \subsection{Seek hosts and feed}
 
@@ -1643,7 +1830,10 @@ the state reset still occur. Lon/lat
 may leave the AOI during wind displacement; the cell index is clamped to
 the AOI border at the next snap.
 
-After dispersal, every adult is snapped to the nearest active patch
+% W3: the patch snap below belongs to the patch path; with pools an adult
+% has no patch association and the step does not exist.
+\emph{Patch path only (retired at the cutover; with pools the adult carries no
+patch association and there is no snap).} After dispersal, every adult is snapped to the nearest active patch
 within \mskey{dispersal.snap_radius_m}\,m. If no active patch is within that radius, the previous
 patch association is kept. The snap is skipped when the adult's
 $(r,c)$ has not changed since the previous day (a cache in
@@ -1839,17 +2029,17 @@ the source tree, not recommendations. File and function names refer to
 the engine under \code{mal-core/src/mal_core/abm/}.
 
 \begin{enumerate}
-\item \textbf{The habitat update uses the species-neutral affinity row.}
-  \bcode{CoordinatorModel::update_habitat_day()} and
-  \code{to_dataframe()} call \code{default_species_weights()} with no
-  argument, which returns the neutral row (surface \mskey{species.neutral.weights.surface_persistent}, wetland \mskey{species.neutral.weights.wetland_persistent},
-  urban \mskey{species.neutral.weights.urban_persistent}, wetland pluvial \mskey{species.neutral.weights.wetland_pluvial}, open \mskey{species.neutral.weights.open_pluvial}, crop \mskey{species.neutral.weights.crop_pluvial}), not the active
-  species' row. The per-species \code{species.<name>.weights} rows are
-  loaded and exposed by \bcode{default_species_weights(SpeciesId)} but
-  are not consumed by the habitat update. Consequently $S$ and $K$ are
-  species-neutral in the current release; the species affects salinity,
-  host preference, phase activity, and plume scale, but not the habitat
-  offer.
+\item \textbf{The pool-type weights use the species-neutral row.} The
+  oviposition choice reads the type weights $w_{\text{type}}$ from the neutral
+  species row (\mskey{species.neutral.weights.surface_persistent} for surface,
+  \mskey{species.neutral.weights.wetland_persistent} for wetland,
+  \mskey{species.neutral.weights.urban_persistent} for urban,
+  \mskey{species.neutral.weights.open_pluvial} for open and
+  \mskey{species.neutral.weights.crop_pluvial} for crop), not from the active
+  species' row. The per-species rows are loaded but not consumed by the
+  choice. The weights act only on the choice and never on the supply of
+  pools, so the supply is species-neutral; the species affects salinity,
+  host preference, phase activity and flight budget.
 
 \item \textbf{Feeding success is not stochastic, and two states are
   unreachable.} \bcode{gonotrophic.feeding_success_rate} (\mskey{gonotrophic.feeding_success_rate}) is
@@ -1872,24 +2062,20 @@ the engine under \code{mal-core/src/mal_core/abm/}.
   daily flight-time budget over the phases; a phase with weight zero does not
   fly. They are not probabilities.
 
-\item \textbf{The three aquatic mortality streams are fixed and
-  re-seeded daily.} \code{washout()}, \code{stage_mortality()}, and
-  \bcode{larva_mortality_density()} each construct a fresh
-  \code{std::mt19937_64} with a constant seed (\mskey{rng.aquatic_seed_washout}, \mskey{rng.aquatic_seed_stage_mortality}, \mskey{rng.aquatic_seed_larva_mortality}) on every
-  call. Their draws depend on cohort order and counts but not on the
-  rollout seed, and the same random sequence is reused every day. This is
-  a deliberate reproducibility choice, but it means that two rollouts
-  differ only in adult, host-selection, and transmission draws, not in
-  the aquatic mortality draws.
+\item \textbf{The aquatic draws come from the rollout seed (pool design).}
+  The sub-cohort bank derives its random sub-streams from the run seed, so
+  the aquatic mortality draws change with the master seed. The patch path
+  that this replaces re-seeded three streams every day with fixed constants
+  and its draws were identical across rollouts; the constants are retired
+  at the cutover.
 
-\item \textbf{The GeoPackage \code{dynamics} column is a string, but the
-  loader reads an integer.} The delivered Ghana file stores
-  \code{dynamics} as a string (the habitat type's dynamic label), while
-  \bcode{HabitatEngine::load_from_gpkg()} calls \code{GetIntField()} on
-  it. The field is therefore 0 for every patch. It is diagnostic only:
-  the coordinator's persistent/pluvial split comes from
-  \code{habitat_types.dynamics} in the constants file, not from the
-  patch record.
+\item \textbf{The GeoPackage of habitat patches is retired.} The patch
+  path read a GeoPackage of candidate cells whose \code{dynamics} column
+  was a string read as an integer (so it was zero for every patch and
+  diagnostic only). The pool design reads no GeoPackage: the engine generates
+  the pools from the 100\,m class-count artefact (Section~7.1), and the
+  persistent/pluvial split is the threshold $\xi_j$ of each pool, not a
+  configured label per type.
 
 \item \textbf{The sidecar's \code{abm_params_hash} is a placeholder.}
   The state sidecar writes \code{"sha256:pending"} for this key; it is
@@ -1904,14 +2090,18 @@ the engine under \code{mal-core/src/mal_core/abm/}.
   \bcode{parasite_eip_progress}, and the transmission log reports the
   vector compartments correctly.
 
-\item \textbf{\code{k_ref} is annotated with a per-day unit but is
-  consumed as a standing capacity.} The constants file labels
-  \code{species.k_ref} as ind\,km$^{-2}$\,d$^{-1}$, but
-  Equation~\eqref{eq:K} multiplies it by area and $S$ and the result is
-  used directly as $K$ in the Beverton--Holt expression, where it must be
-  a count. The implemented meaning is individuals per cell; no per-day
-  dimension cancels. The unit annotation should be read as a provenance
-  note, not as a dimensional statement.
+\item \textbf{Resolved: the capacity scale and the 40\,mm washout threshold.}
+  The patch path carried two unresolved items. The capacity-scale constant
+  of the species rows was annotated with a per-day unit but consumed as a standing capacity per
+  cell, and it multiplied an availability that had no area behind it. The
+  washout acted only above a threshold of daily rainfall, although the
+  experimental evidence is a graded loss at much lower rainfall. Both are
+  resolved by the pool design, not patched: the capacity is
+  $K_j=\kappa A_j$ with $\kappa$ in larvae per m$^2$ of water
+  (\code{larva.capacity_per_m2}), so the unit is the unit used, and the loss
+  to rain is the graded excess $\ell(R)\,r_k$ of Equation~\eqref{eq:rain},
+  with no threshold. The capacity-scale key and the two washout keys are removed from the
+  constants file at the cutover.
 
 \item \textbf{\code{daily_mort_basal} is a survival probability.} The
   key name says ``mortality'', but \mskey{adults.daily_mort_basal} is the daily probability of
@@ -1931,20 +2121,14 @@ the engine under \code{mal-core/src/mal_core/abm/}.
   aborts the run if the live adult count exceeds it. It does not reserve
   memory, cap births, or alter the dynamics.
 
-\item \textbf{Open water and open sea are not separated by the habitat
-  planes.} The \code{lc_open_plus_water} plane includes Dynamic World's
-  water class (label 0), and the ingest saltwater filter zeroes only the
-  JRC persistent plane. An open-sea cell can therefore be a candidate
-  patch with $H_{\text{open}}=1$, $S\approx0.40$ at $z=1$, and $K>0$. Its
-  air temperature is the 0.0 sentinel (a finite value, so
-  \code{impute_temp_nans} does not touch it), so aquatic development is
-  zero and adults there survive at the \mskey{adults.mort_floor} floor. The \code{land_frac}
-  plane, when present, is used by the diagnostic GIF basemap but is not
-  part of the habitat feature bundle and does not gate the habitat update.
-  In the delivered Ghana product a Gulf of Guinea cell (row 745, column
-  275) has \code{jrc_persistent}=0, \code{lc_open_plus_water}=1,
-  $H_{\text{total}}=1$, and a GeoPackage feature with potential 1.0,
-  confirming its membership in the candidate set.
+\item \textbf{Sea pixels and coastal water.} The class counts of the 100\,m
+  blocks exclude sea and no-data pixels with the coastline mask of the ingest
+  stage, applied to all nine planes, so open sea generates no pool. The
+  water class still includes coastal lagoons and river mouths inside the
+  masked band, and the Dynamic World water class is not a measure of
+  breeding suitability. The patch path, in which an open-sea cell could be a
+  candidate patch with a cold sentinel temperature, is retired with it.
+
 \end{enumerate}
 
 % =====================================================================
@@ -1960,26 +2144,21 @@ validated loader, and a parity test compares the Python dump of every key
 with the C++ dump of the same file, so a key added on one side without the
 other fails loudly \emph{for the constants file}. The state output
 contract is version \mskey{contracts.cogs_state}
-(the two bands are raw adult counts, the \code{k_max} key is retired,
-and the band names are \bcode{adult_patch_count} and
-\code{adult_cell_count}); the environmental NetCDF contract is version
+(raw adult counts; two bands, one of them per patch association, until the
+cutover, and the single band \bcode{adult_cell_count} after it)
+% W3: contracts.cogs_state moves to the one-band contract; the environmental NetCDF contract is version
 \mskey{contracts.env_nc} (daily rainfall and air temperature, five static habitat planes,
 optional salinity). The two contracts are versioned independently. A
 change to a frozen key requires a version bump and a contract review.
 
-Two divergences between the Python habitat mirror and the engine must be
-recorded, because they break the assumption that one implementation
-mirrors the other. First, \bcode{mal_core/habitat/capacity.py:30}
-hardcodes \code{K\_REF\_DIAG\_PER\_KM2} $=\codeconst{ingest.k_ref_diag_per_km2}$
-as
-the capacity scale, where the engine uses \code{species.k\_ref}
-$=\mskey{species.k_ref}$ (\code{habitat_availability.hpp:191-193}); the two
-are not the same quantity, and the Python one is not read from the
-constants file at all. Second, \code{capacity.species_accuracy} defaults
-to the \emph{coluzzii} weight row, while the engine's habitat update uses
-the \emph{neutral} row (\code{coordinator.cpp:117}). The Python habitat
-module is therefore a diagnostic implementation, not a parity reference
-for the engine's behaviour.
+The Python habitat module keeps a mirror of the pool registry (area,
+threshold and water state with the same numeric conventions) for the
+calibration scripts and the scenarios. Unlike the habitat mirror of the patch
+path, which was a diagnostic implementation with a different capacity
+constant and a different species row, the registry mirror is compared with
+the engine by a parity test over a large set of pools (positions, areas and
+thresholds to a tight relative tolerance); that test is a gate of the
+integration wave of the plan.
 
 \subsection*{B.2 Software testing}
 
@@ -2032,6 +2211,7 @@ from the generated values.
   and about 0.99\,km$^2$ per cell at 8$^{\circ}$N: read from the shape
   and the geolocation of
   \code{data/ghana/ghana_regional_2024_2024_env.nc}.
+% W3: the patch counts below are readings of the patch path's GeoPackage and go with it.
 \item \textbf{Habitat patch counts.} 382{,}127 point features in
   \code{data/ghana/ghana_habitat_patches.gpkg}; 368{,}761 of them
   with \code{habitat_potential} at or above 0.01; and 370{,}061 grid
@@ -2164,7 +2344,7 @@ DOI: 10.1038/s41597-022-01307-4.
 Funk, C.C., Peterson, P.J., Landsfeld, M.F., et al. (2014)
 A quasi-global precipitation time series for drought monitoring.
 \emph{U.S. Geological Survey Data Series} 832, 4\,p.
-Data: UCSB Climate Hazards Center, CHIRPS-2.0.
+Data: UCSB Climate Hazards Center, CHIRPS (v3.0 in use; v2.0 selectable).
 
 \bibitem{Grimm2006}
 Grimm, V., Berger, U., Bastiansen, F., et al. (2006)

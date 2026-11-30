@@ -156,7 +156,7 @@ uint64_t mix64(uint64_t seed, int32_t ix, int32_t iy, uint32_t type, uint32_t j)
                                static_cast<uint64_t>(j)};
     for (const uint64_t v : parts) {
         st ^= v;
-        (void)splitmix64_step(st);
+        st = splitmix64_step(st);
     }
     return st;
 }

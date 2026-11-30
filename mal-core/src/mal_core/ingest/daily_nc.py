@@ -586,3 +586,248 @@ def _read_salinity_monthly(
             key = np.datetime64(str(times[i])[:10], "D")
             out[key] = arr
     return out
+
+
+
+# ---------------------------------------------------------------------------
+# 100 m land-cover class-count artefact (contract ``habitat`` 5.0)
+# ---------------------------------------------------------------------------
+#
+# Plan charcas-individuales, TP section 7 / DIP section 2: a NetCDF4 file
+# ``<aoi>_lc_class_fractions_100m.nc`` with ONE variable
+#
+#     class_count  uint8  (block_y, block_x, class)   class = 9
+#
+# the number (0-100) of 10 m Dynamic World pixels of each class in each 100 m
+# block of the FIXED geographic grid of step ``pools.block_degrees`` anchored
+# at 0 deg (``ix = floor(lon / b)``, ``iy = floor(lat / b)``). ``block_y``
+# grows NORTH (row 0 = southernmost block ``origin_iy``). Sea and no-data
+# pixels are excluded, so a block sums to <= 100 and a fully covered block to
+# exactly 100. The writer lives here (not in ``env.py``) so the env NC
+# (``env_nc`` 3.0) and its builder stay untouched in W1; the GeoPackage is
+# still written by ``env.py`` until W3.
+
+LC_100M_PRODUCT = "lc_class_fractions_100m"
+LC_100M_MANIFEST_KEY = "lc_class_fractions_100m"
+LC_100M_CLASS_NAMES: tuple[str, ...] = (
+    "water", "trees", "grass", "flooded_vegetation", "crops",
+    "shrub", "built", "bare", "snow_ice",
+)
+HABITAT_CONTRACT_VERSION = str(_MODEL_CONSTANTS["contracts"]["habitat"])
+BLOCK_DEGREES = float(_MODEL_CONSTANTS["pools"]["block_degrees"])
+
+
+def lc_class_fractions_100m_path(aoi: str, output_dir: pathlib.Path) -> pathlib.Path:
+    """Standard file name ``<aoi>_lc_class_fractions_100m.nc`` (static: no year)."""
+    return pathlib.Path(output_dir) / f"{aoi}_{LC_100M_PRODUCT}.nc"
+
+
+def write_lc_class_fractions_100m(
+    counts: np.ndarray,
+    *,
+    aoi: str,
+    ix0: int,
+    iy0: int,
+    year: int,
+    output_dir: pathlib.Path,
+    block_degrees: float | None = None,
+) -> pathlib.Path:
+    """Write the 100 m class-count artefact; returns its path.
+
+    Layout and attributes are exactly those of
+    ``abm/tests/fixtures/make_pool_fixtures.py`` (the frozen contract):
+    variable ``class_count`` uint8 ``(block_y, block_x, class)`` and global
+    attributes ``contract=habitat``, ``contract_version`` (from
+    ``contracts.habitat``), ``block_degrees``, ``origin_lon``,
+    ``origin_lat`` (the south-west corner of block (0, 0)), ``origin_ix``,
+    ``origin_iy``, ``year`` and ``class_names``.
+
+    Args:
+        counts: ``(block_y, block_x, 9)`` integer counts, each in 0-100 and
+            each block summing to <= 100 (else ``ValueError``).
+        ix0, iy0: geographic block index of block column 0 / row 0.
+        year: Dynamic World year (with several run years pass the last one;
+            the counts are the multi-year average of the fractions).
+        block_degrees: block step (default ``pools.block_degrees``).
+    """
+    b = BLOCK_DEGREES if block_degrees is None else float(block_degrees)
+    arr = np.asarray(counts)
+    if arr.ndim != 3 or arr.shape[2] != len(LC_100M_CLASS_NAMES):
+        raise ValueError(
+            f"counts must have shape (block_y, block_x, {len(LC_100M_CLASS_NAMES)}); "
+            f"got {arr.shape}"
+        )
+    if arr.min() < 0 or arr.max() > 100:
+        raise ValueError("class counts must be in 0..100")
+    if int(arr.astype(np.int64).sum(axis=2).max(initial=0)) > 100:
+        raise ValueError("a block has class counts summing to more than 100")
+    arr = arr.astype(np.uint8)
+
+    ds = xr.Dataset(
+        {"class_count": (("block_y", "block_x", "class"), arr)},
+        coords={"class": np.arange(len(LC_100M_CLASS_NAMES), dtype=np.int8)},
+        attrs={
+            "contract": "habitat",
+            "contract_version": HABITAT_CONTRACT_VERSION,
+            "block_degrees": b,
+            "origin_lon": int(ix0) * b,
+            "origin_lat": int(iy0) * b,
+            "origin_ix": int(ix0),
+            "origin_iy": int(iy0),
+            "year": int(year),
+            "class_names": ",".join(LC_100M_CLASS_NAMES),
+        },
+    )
+    output_dir = pathlib.Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    out = lc_class_fractions_100m_path(aoi, output_dir)
+    ds.to_netcdf(
+        out, format="NETCDF4",
+        encoding={"class_count": {"dtype": "uint8", "zlib": True}},
+    )
+    return out
+
+
+def validate_lc_class_fractions_100m(
+    path: pathlib.Path, *, expected_version: str | None = None
+) -> dict:
+    """Check that the artefact exists and carries the expected contract version.
+
+    The engine refuses an artefact whose version differs (without it the
+    pools cannot be generated), so the Python side fails early with the same
+    message. Returns ``{"path", "contract_version", "block_degrees", "shape"}``.
+    Raises ``FileNotFoundError`` when missing and ``ValueError`` on a wrong
+    contract, version, variable, dtype or shape.
+    """
+    path = pathlib.Path(path)
+    if not path.exists():
+        raise FileNotFoundError(
+            f"100 m land-cover artefact not found: {path}. Build it with "
+            f"mal_core.ingest.daily_nc.build_lc_class_fractions_100m."
+        )
+    want = HABITAT_CONTRACT_VERSION if expected_version is None else str(expected_version)
+    with xr.open_dataset(path) as ds:
+        attrs = dict(ds.attrs)
+        if str(attrs.get("contract")) != "habitat":
+            raise ValueError(f"{path.name}: contract is {attrs.get('contract')!r}, expected 'habitat'")
+        got = str(attrs.get("contract_version"))
+        if got != want:
+            raise ValueError(
+                f"{path.name}: contract_version {got!r} but this build needs "
+                f"{want!r}; rebuild the artefact (malariasim ingest)."
+            )
+        if "class_count" not in ds:
+            raise ValueError(f"{path.name}: missing variable 'class_count'")
+        var = ds["class_count"]
+        if var.dims != ("block_y", "block_x", "class") or var.sizes["class"] != 9:
+            raise ValueError(f"{path.name}: class_count dims are {var.dims}, expected (block_y, block_x, class=9)")
+        if var.dtype != np.uint8:
+            raise ValueError(f"{path.name}: class_count is {var.dtype}, expected uint8")
+        shape = tuple(int(v) for v in var.shape)
+    return {
+        "path": str(path),
+        "contract_version": got,
+        "block_degrees": float(attrs.get("block_degrees", float("nan"))),
+        "shape": shape,
+    }
+
+
+def block_land_fraction_from_polygons(
+    land_geometries,
+    ix0: int,
+    iy0: int,
+    n_block_x: int,
+    n_block_y: int,
+    block_degrees: float | None = None,
+    sub: int = 10,
+) -> np.ndarray:
+    """Land fraction of each 100 m block from land polygons (the coast mask).
+
+    Rasterises the polygons on a ``sub x sub`` sub-grid per block (10 x 10 =
+    the 10 m pixels) and averages. Returns ``(block_y, block_x)`` float32 in
+    [0, 1], row 0 = southernmost block (the artefact layout). Used as the
+    ``land_fraction_fn`` of ``load_dw_class_counts_100m``.
+    """
+    from rasterio.features import rasterize
+    from rasterio.transform import from_origin
+
+    b = BLOCK_DEGREES if block_degrees is None else float(block_degrees)
+    shapes = [(g, 1) for g in land_geometries if g is not None and not g.is_empty]
+    if not shapes:
+        return np.zeros((n_block_y, n_block_x), dtype=np.float32)
+    step = b / sub
+    transform = from_origin(ix0 * b, (iy0 + n_block_y) * b, step, step)
+    big = rasterize(
+        shapes, out_shape=(n_block_y * sub, n_block_x * sub),
+        transform=transform, fill=0, dtype=np.uint8,
+    )
+    frac = big.reshape(n_block_y, sub, n_block_x, sub).mean(axis=(1, 3), dtype=np.float32)
+    return frac[::-1].astype(np.float32)  # raster row 0 = north -> artefact row 0 = south
+
+
+def build_lc_class_fractions_100m(
+    aoi: str,
+    data_dir: pathlib.Path,
+    *,
+    years: list[int],
+    output_dir: pathlib.Path | None = None,
+    cache_dir: pathlib.Path | None = None,
+    register: bool = True,
+) -> dict:
+    """Build the 100 m class-count artefact for an AOI (Earth Engine + GSHHG).
+
+    Runs ``load_dw_class_counts_100m`` with the GSHHG land polygons as coast
+    mask, writes ``<aoi>_lc_class_fractions_100m.nc`` and registers it in the
+    manifest under ``lc_class_fractions_100m``. NOT exercised by the offline
+    tests: it needs Earth Engine credentials and the GSHHG archive (the pieces
+    it composes are tested separately).
+    """
+    import geopandas as gpd
+    from shapely.geometry import box
+
+    from mal_commonlib.aoi import AOI
+    from mal_commonlib.data.loaders import coastline as _coast
+    from mal_commonlib.data.loaders import dynamic_world as _dw
+
+    from ..download.manifest import update_dataset
+
+    data_dir = pathlib.Path(data_dir)
+    output_dir = pathlib.Path(output_dir) if output_dir else data_dir
+    aoi_obj = AOI.from_slug(aoi)
+
+    shp = _coast._ensure_gshhg_shapefile(
+        _coast._ensure_cache_dir(None), _coast.default_resolution()
+    )
+    coast = gpd.read_file(shp)
+    if coast.crs is None:
+        coast = coast.set_crs("EPSG:4326")
+    bbox = _dw._aoi_bbox_wgs84(aoi_obj)
+    clipped = gpd.clip(coast, gpd.GeoDataFrame(geometry=[box(*bbox)], crs="EPSG:4326"))
+
+    def _land_fraction(ix0, iy0, nx, ny, b):
+        return block_land_fraction_from_polygons(clipped.geometry, ix0, iy0, nx, ny, b)
+
+    counts, meta = _dw.load_dw_class_counts_100m(
+        aoi_obj, years=years, land_fraction_fn=_land_fraction, cache_dir=cache_dir,
+    )
+    out = write_lc_class_fractions_100m(
+        counts, aoi=aoi, ix0=meta["ix0"], iy0=meta["iy0"],
+        year=max(meta["years"]), output_dir=output_dir,
+        block_degrees=meta["block_degrees"],
+    )
+    if register:
+        update_dataset(
+            aoi, LC_100M_MANIFEST_KEY, None, out.name,
+            type="static", format="nc", variables=["class_count"],
+            required_for_abm=False,  # becomes required in W3 (DIP section 6)
+            license=_dw.DOWNLOADER.get("license"),
+            attribution=_dw.DOWNLOADER.get("attribution"),
+            data_root=output_dir.parent,
+        )
+    return {
+        "lc_100m_path": str(out),
+        "format": "nc",
+        "aoi_slug": aoi,
+        "grid": f"{counts.shape[0]}x{counts.shape[1]} blocks",
+        "contract_version": HABITAT_CONTRACT_VERSION,
+    }

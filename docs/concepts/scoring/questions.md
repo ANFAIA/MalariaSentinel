@@ -495,6 +495,29 @@ dimensions — D16 uses radius coverage instead of an AUC
 (`d16_detection_coverage.py:119-143`). They are leftovers from the retired
 occurrence-AUC scorers. **Open** (part c).
 
+**Q46. (Planned, tied to the cutover of the individual-pool design.) What do D19 and D20 check once the habitat contract is the pool registry?**
+Citation: `mal-core/src/mal_core/scoring/scorers/d19_pool_persistence.py:51-71`;
+`mal-core/src/mal_core/scoring/scorers/d20_washout_response.py:41-63`;
+`docs/plans/in-process/charcas-individuales.md` (DIP section 4, package F).
+Answer: **planned, not current.** D19 checks that, with the rain state of a
+cell held fixed, the fraction of random pools that hold water equals that
+state within a tolerance (the pool thresholds are uniform on the unit
+interval); D20 is rewritten for a smooth, saturating loss of larvae to rain
+with no threshold (`rain_loss.*`), checking its shape and its mean against
+the experiment that anchors it. Both still score the contract and not the
+run unless the scorer is changed to read the run's pool dump. The document
+must state the current washout-threshold behaviour as current and this one as
+planned, and must leave a marker where the cutover completes it.
+
+**Q47. (Planned.) What changes in D15, and what does not?**
+Citation: `mal-core/src/mal_core/scoring/scorers/d15_persistence.py:71-126`
+(reads the per-day aquatic JSONs and the state COGs);
+`docs/plans/in-process/charcas-individuales.md` (DIP section 4, package F).
+Answer: **planned:** the scorer reads the cell counts of the single-band
+state COG instead of the patch band, and the aquatic JSON lists pools instead
+of patches; the three sub-scores and their geometric mean do not change. D1
+does not read a habitat potential and does not change.
+
 ---
 
 ## (b) Done-checklist
@@ -547,6 +570,9 @@ The `scoring` conceptual document is done when:
 - [ ] Every claim about behaviour resolves to a `path:line` a reviewer can
       open, and the document states where the code does not answer the
       question (the stance note's S10).
+- [ ] The planned pool-design changes to D15, D19 and D20 are stated apart
+      from the current behaviour, with a marker where the cutover completes
+      them (Q46, Q47).
 
 ---
 
