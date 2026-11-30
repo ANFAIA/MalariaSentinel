@@ -1,11 +1,13 @@
 """Tests of the Python pool mirror mal_core.habitat.pools (DIP section 2 / section 4 package A).
 
-The C++/Python parity (10^4 pools against ``pools_dump``) is a W2 gate; here
-``compare_pool_tables`` is only exercised against itself.
+The C++/Python parity (10^4 pools against ``pools_dump``, W2 gate) needs the
+built executable ``abm/build/src/pools_dump`` and is skipped without it.
 """
 from __future__ import annotations
 
+import io
 import math
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +19,7 @@ from scipy.stats import kstest, spearmanr
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "mal-core" / "src" / "mal_core" / "abm" / "tests" / "fixtures" / "tiny_lc_class_fractions_100m.nc"
 M64 = (1 << 64) - 1
+POOLS_DUMP = ROOT / "mal-core" / "src" / "mal_core" / "abm" / "build" / "src" / "pools_dump"
 
 
 @pytest.fixture(scope="module")
@@ -252,3 +255,45 @@ def test_compare_pool_tables(params):
     assert P.compare_pool_tables(a, b)["ok"]
     b.xi = b.xi * (1 + 1e-3)
     assert not P.compare_pool_tables(a, b)["ok"]
+
+
+# ---- C++ / Python parity (W2 gate) ------------------------------------------------------------
+
+
+@pytest.mark.skipif(not POOLS_DUMP.exists(), reason="pools_dump is not built (abm/build/src)")
+def test_cpp_python_parity_on_more_than_ten_thousand_pools(tmp_path, params):
+    from mal_core.ingest.daily_nc import write_lc_class_fractions_100m
+
+    # 56 x 56 blocks near Accra with every class that creates pools.
+    rng = np.random.default_rng(20261130)
+    n = 56
+    counts = np.zeros((n, n, 9), dtype=np.int64)
+    counts[..., 1] = 20                                   # trees: no pools
+    counts[..., 2] = rng.integers(0, 30, (n, n))          # grass
+    counts[..., 4] = rng.integers(0, 15, (n, n))          # crops
+    counts[..., 6] = rng.integers(0, 15, (n, n))          # built
+    counts[..., 7] = rng.integers(0, 15, (n, n))          # bare
+    counts[..., 0] = rng.integers(0, 3, (n, n))           # water: some blocks permanent
+    counts[..., 3] = rng.integers(0, 2, (n, n))           # flooded vegetation
+    b = params.block_degrees
+    ix0, iy0 = int(math.floor(-0.2 / b)), int(math.floor(5.7 / b))
+    art = write_lc_class_fractions_100m(counts, aoi="parity", ix0=ix0, iy0=iy0, year=2024,
+                                        output_dir=tmp_path)
+    seed, lon0, lat0 = 987654321987, -0.2, 5.7
+    out = subprocess.run(
+        [str(POOLS_DUMP), "--artifact", str(art), "--seed", str(seed),
+         "--lon0", str(lon0), "--lat0", str(lat0)],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    rows = np.loadtxt(io.StringIO(out), delimiter=",", skiprows=1)
+
+    mirror = P.generate_from_artifact(art, seed=seed, params=params, origin=(lon0, lat0))
+    assert len(mirror) >= 10_000
+    assert len(rows) == len(mirror)
+    empty = np.zeros(len(rows))
+    cpp = P.PoolTable(id=rows[:, 0].astype(np.int64), ix=empty, iy=empty,
+                      type=rows[:, 1].astype(np.int64), j=empty, lon=empty, lat=empty,
+                      x=rows[:, 2], y=rows[:, 3], area_m2=rows[:, 4], xi=rows[:, 5])
+    result = P.compare_pool_tables(mirror, cpp, rtol=1e-6)
+    assert result["ok"], result
+    assert set(np.unique(cpp.type)) == {0, 1, 2, 3, 4}

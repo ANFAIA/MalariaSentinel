@@ -70,6 +70,7 @@ void Engine::seed_scenario_population_(const SeedingConfig& cfg,
 
     // cell_id is the row-major grid index and must agree with (x, y).
     for (const auto& aq : spec.aquatic) {
+        if (aq.pool_id >= 0) continue;
         const ScenarioCell c = locate(aq.x, aq.y);
         const int64_t expected = static_cast<int64_t>(c.row) * W + c.col;
         if (aq.cell_id != expected) {
@@ -99,6 +100,31 @@ void Engine::seed_scenario_population_(const SeedingConfig& cfg,
                   << spec.livestock.size()
                   << " livestock; not seeded yet (livestock: Paso 2c)\n";
     }
+}
+
+bool Engine::check_pool_route_(const SeedingConfig& cfg) {
+    const bool enabled = load_config().pools.enabled;
+    if (!enabled && cfg.scenario && cfg.scenario->has_pool_keys()) {
+        throw std::runtime_error("scenario '" + cfg.scenario->id +
+                                 "' declares pool keys; it needs pools.enabled = true");
+    }
+    return enabled;
+}
+
+std::vector<SeedInstruction> Engine::take_immatures_(std::vector<SeedInstruction>& instructions) {
+    std::vector<SeedInstruction> immatures = instructions;
+    for (auto& inst : instructions) inst.n_larvae = 0;
+    return immatures;
+}
+
+void Engine::setup_pools_(const SeedingConfig& cfg, const PoolRunOptions& options,
+                          std::vector<SeedInstruction> immatures) {
+    pools_ = std::make_unique<PoolRuntime>(aoi_, climate_->h(), climate_->w(), cfg.scenario,
+                                           options);
+    pools_->set_initial_immatures(std::move(immatures));
+    sub_->set_pool_runtime(pools_.get(), coord_->register_all_cells());
+    std::cout << "Engine: individual breeding pools on (" << pools_->world().size()
+              << " pools)\n";
 }
 
 // Individual people and the perception cascade (plan Paso 2a + Paso 5).
@@ -170,7 +196,8 @@ Engine::Engine(AOI aoi,
                RuntimeOverrides overrides,
                const std::string& hosts_path,
                const std::string& wind_field_path,
-               TransmissionParams transmission_params)
+               TransmissionParams transmission_params,
+               PoolRunOptions pool_options)
     : aoi_(std::move(aoi)),
       current_date_(start_date),
       start_date_(start_date),
@@ -275,6 +302,9 @@ Engine::Engine(AOI aoi,
     seeding_config.host_weighting_scale_m = static_cast<float>(
         CascadeParams::for_species(species_params_.id).daily_move_capacity_m);
 
+    const bool pool_route = check_pool_route_(seeding_config);
+    std::vector<SeedInstruction> pool_immatures;
+
     if (seeding_config.mode == SeedingMode::UNIFORM) {
         // UNIFORM path: explicit per-patch adult/immature counts over
         // the day-0 union (contract 4.0 — retired init_frac × K_MAX).
@@ -295,6 +325,7 @@ Engine::Engine(AOI aoi,
                 seeding_config.n_adults_per_patch,
                 seeding_config.n_immatures_per_patch);
         }
+        if (pool_route) pool_immatures = take_immatures_(uniform_instructions);
         if (!uniform_instructions.empty()) {
             seeding_patch_.patch_id = uniform_instructions.front().patch_id;
             seeding_patch_.row      = uniform_instructions.front().row;
@@ -325,8 +356,9 @@ Engine::Engine(AOI aoi,
         // candidate patches by the potential floor and build the
         // per-patch seed instructions, then construct the submodel
         // from the explicit list.
-        const std::vector<SeedInstruction> instructions =
+        std::vector<SeedInstruction> instructions =
             coord_->build_seed_instructions(seeding_config);
+        if (pool_route) pool_immatures = take_immatures_(instructions);
         if (!instructions.empty()) {
             seeding_patch_.patch_id = instructions.front().patch_id;
             seeding_patch_.row      = instructions.front().row;
@@ -369,6 +401,7 @@ Engine::Engine(AOI aoi,
     // -- M7.8 species --------------------------------------------------------
     sub_->set_species(species_params_);
     sub_->cohort_bank_mutable().set_species(species_params_);
+    if (pool_route) setup_pools_(seeding_config, pool_options, std::move(pool_immatures));
 
     // -- Optional wind field (M7.6) -----------------------------------------
     if (!wind_field_path.empty()) {
@@ -434,7 +467,8 @@ Engine::Engine(AOI aoi,
                const std::string& hosts_path,
                const std::string& wind_field_path,
                TransmissionParams transmission_params,
-               int32_t warmup_bands)
+               int32_t warmup_bands,
+               PoolRunOptions pool_options)
     : aoi_(std::move(aoi)),
       climate_(std::move(shared_climate)),
       current_date_(start_date),
@@ -500,6 +534,9 @@ Engine::Engine(AOI aoi,
     seeding_config.host_weighting_scale_m = static_cast<float>(
         CascadeParams::for_species(species_params_.id).daily_move_capacity_m);
 
+    const bool pool_route = check_pool_route_(seeding_config);
+    std::vector<SeedInstruction> pool_immatures;
+
     if (seeding_config.mode == SeedingMode::UNIFORM) {
         // UNIFORM path: explicit per-patch adult/immature counts over
         // the day-0 union (contract 4.0 — retired init_frac × K_MAX).
@@ -516,6 +553,7 @@ Engine::Engine(AOI aoi,
                 seeding_config.n_adults_per_patch,
                 seeding_config.n_immatures_per_patch);
         }
+        if (pool_route) pool_immatures = take_immatures_(uniform_instructions);
         if (!uniform_instructions.empty()) {
             seeding_patch_.patch_id = uniform_instructions.front().patch_id;
             seeding_patch_.row      = uniform_instructions.front().row;
@@ -540,8 +578,9 @@ Engine::Engine(AOI aoi,
     } else if (seeding_config.mode == SeedingMode::SCENARIO) {
         seed_scenario_population_(seeding_config, sub_seed, n_patches);
     } else {
-        const std::vector<SeedInstruction> instructions =
+        std::vector<SeedInstruction> instructions =
             coord_->build_seed_instructions(seeding_config);
+        if (pool_route) pool_immatures = take_immatures_(instructions);
         if (!instructions.empty()) {
             seeding_patch_.patch_id = instructions.front().patch_id;
             seeding_patch_.row      = instructions.front().row;
@@ -584,6 +623,7 @@ Engine::Engine(AOI aoi,
     // -- M7.8 species --------------------------------------------------------
     sub_->set_species(species_params_);
     sub_->cohort_bank_mutable().set_species(species_params_);
+    if (pool_route) setup_pools_(seeding_config, pool_options, std::move(pool_immatures));
 
     // -- Optional wind field (M7.6) -----------------------------------------
     if (!wind_field_path.empty()) {
@@ -647,9 +687,18 @@ void Engine::step() {
     // Contract v3.0: advance the pluvial state z + per-cell accuracy S
     // and absolute capacity K with today's rainfall (replaces
     // activate_patches + build_K_eff_grid from the retired pool model).
-    coord_->update_habitat_day();
+    // Pool route: the scenario rain (series or sample) forces z and the rain loss.
+    if (pools_) {
+        coord_->update_habitat_day(0.0f, &pools_->day_rain(day_index, climate_->rain_daily()));
+    } else {
+        coord_->update_habitat_day();
+    }
 
     coord_->to_dataframe();
+    // TP section 8, steps 1-2: today's forcing and water state of every pool.
+    if (pools_) {
+        pools_->begin_day(day_index, climate_->temp_d(), climate_->salinity(), coord_->z());
+    }
 
     // 3. Submodel advances one day using the cached per-patch
     //    state. This calls the 5 per-day ops in order (larva
@@ -662,6 +711,7 @@ void Engine::step() {
         sub_->set_current_day_index(day_index);
     }
     sub_->advance_day(aoi_, coord_->patch_states_today());
+    if (pools_) pools_->end_day(day_index);
 
     // 3b. Transmission step (M7.4/M7.4.1): advance vector EIP, human infections, and record stats
     if (transmission_model_ && transmission_model_->is_enabled()) {
@@ -756,7 +806,11 @@ void Engine::snapshot(const std::string& path,
             diag_path = diag_path.substr(0, diag_path.size() - tif_ext.size());
         }
         diag_path += "_aquatic.json";
-        sub_->cohort_bank().write_diagnostics(diag_path, day_index);
+        if (pools_) {
+            pools_->bank().write_diagnostics(diag_path, day_index);
+        } else {
+            sub_->cohort_bank().write_diagnostics(diag_path, day_index);
+        }
     }
 }
 

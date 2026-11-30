@@ -47,7 +47,7 @@ _VARIANT_ONLY = {"label"}
 #   pools_overrides              spec keys that replace the legacy ones ONLY on the pool route
 HARNESS_KEYS = frozenset({
     "replicas", "seeds", "tolerances", "pools_generate", "rain_series_source",
-    "config_overrides", "pools_overrides", "observe_from_day",
+    "config_overrides", "pools_overrides",
 })
 
 
@@ -339,16 +339,15 @@ def exit_code(report: dict[str, Any]) -> int:
 # ----------------------------------------------------------------------------
 # Pool route (plan charcas-individuales, package F)
 #
-# A pool scenario runs with ``pools.enabled = true``. The engine can NOT do that
-# before W2 (the registry, the bank and the female are not wired yet), so
-# ``run_pool_scenario`` refuses to run until ``POOLS_ENGINE_READY`` is set to
-# True by the integrator in W2 (or the caller passes ``force=True``). Everything
+# A pool scenario runs with ``pools.enabled = true`` (wired into the engine in
+# W2). ``POOLS_ENGINE_READY = False`` makes ``run_pool_scenario`` refuse to run
+# unless the caller passes ``force=True``. Everything
 # else in this block (loading, expanding, preparing the engine file, the
 # constants copy, aggregation and the expectation checks) is engine-free and
 # unit-tested.
 # ----------------------------------------------------------------------------
 
-POOLS_ENGINE_READY = False
+POOLS_ENGINE_READY = True
 CONSTANTS_YAML = REPO_ROOT / "mal-core" / "config" / "model_constants.yaml"
 
 
@@ -633,9 +632,9 @@ def _check(
 
 def _emergence_positions(out_dir: Path, stem: str, n_seeded: int) -> list[list[float]] | None:
     """(x, y) of the first appearance of every adult that was not seeded, from
-    the ``--debug`` agents Parquet. Stopgap until W2 adds ``pool_id`` to the
-    debug output: it assumes the seeded adults hold the ``n_seeded`` smallest
-    uids and that an emerged adult is recorded where it emerged."""
+    the ``--debug`` agents Parquet (the seeded adults hold the ``n_seeded``
+    smallest uids). On the pool route the file has ``pool_id``; an emerged adult
+    must carry its natal pool on that first day, else it is left out."""
     path = out_dir / f"{stem}_agents.parquet"
     if not path.exists():
         return None
@@ -644,7 +643,8 @@ def _emergence_positions(out_dir: Path, stem: str, n_seeded: int) -> list[list[f
     t = pq.read_table(path).to_pandas().sort_values(["day", "uid"])
     first = t.groupby("uid", sort=True).first()
     seeded = set(first.index[:n_seeded])
-    return [[float(r.x_m), float(r.y_m)] for uid, r in first.iterrows() if uid not in seeded]
+    return [[float(r.x_m), float(r.y_m)] for uid, r in first.iterrows()
+            if uid not in seeded and ("pool_id" not in first.columns or r.pool_id >= 0)]
 
 
 def _collect_pool_observables(out_dir: Path, seed: int, spec: dict[str, Any]) -> dict[str, Any]:
@@ -685,9 +685,7 @@ def run_pool_scenario(
     copy of the constants (``MAL_MODEL_CONSTANTS``) carrying the pools flag and
     the scenario's ``config_overrides``, and the replicas aggregated.
 
-    Cannot run before W2: the engine ignores the flag until the pool path is
-    integrated, so this raises unless ``POOLS_ENGINE_READY`` (set by the
-    integrator in W2) or ``force`` is true. ``max_replicas`` truncates the
+    Raises unless ``POOLS_ENGINE_READY`` or ``force`` is true. ``max_replicas`` truncates the
     seeds for smoke runs.
     """
     import os

@@ -1173,6 +1173,8 @@ static std::string exe_dir() {
 #endif
 }
 
+std::string executable_dir() { return exe_dir(); }
+
 std::string resolve_config_path() {
     if (const char* env = std::getenv("MAL_MODEL_CONSTANTS")) {
         return env;

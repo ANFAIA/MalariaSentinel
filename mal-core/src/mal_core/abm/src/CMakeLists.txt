@@ -27,6 +27,7 @@ add_library(mal_abm_fast_core STATIC
     viz_common.cpp
     viz_tx.cpp
     debug_parquet_writer.cpp
+    pool_runtime.cpp
 )
 target_include_directories(mal_abm_fast_core
     PUBLIC
@@ -86,3 +87,7 @@ add_library(mal_pool_female STATIC
     exploration.cpp
 )
 target_link_libraries(mal_pool_female PUBLIC mal_abm_fast_core)
+
+# The engine (core) drives the three packages when pools.enabled = true; they use
+# the core in turn (CMake allows the cycle between static libraries).
+target_link_libraries(mal_abm_fast_core PUBLIC mal_pool_geo mal_pool_aquatic mal_pool_female)

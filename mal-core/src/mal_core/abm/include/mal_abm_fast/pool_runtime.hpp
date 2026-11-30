@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: MIT
+// pool_runtime.hpp — what the engine owns when `pools.enabled = true`
+// (plan charcas-individuales, TP section 8, DIP section 5): the pool world,
+// the cohort bank, the female search parameters, the per-day forcing, the
+// initial seeding of immatures into pools and the run metrics.
+//
+// Daily protocol (Engine::step, TP section 8):
+//   rain = day_rain(day, climate_rain)      step 1 (scenario series / sample override)
+//   ... the coordinator advances z with that rain ...
+//   begin_day(day, temp, salinity, z)       steps 1-2 (water state of today)
+//   MosquitoSubmodel::advance_day           steps 3-8 (bank, emergence, females, arrivals)
+//   end_day(day)                            metric bookkeeping
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <unordered_set>
+#include <vector>
+
+#include "mal_abm_fast/pool_cohort_bank.hpp"
+#include "mal_abm_fast/pool_interfaces.hpp"
+#include "mal_abm_fast/pool_oviposition.hpp"
+#include "mal_abm_fast/pool_world.hpp"
+#include "mal_abm_fast/prng.hpp"
+#include "mal_abm_fast/seeding.hpp"
+#include "mal_abm_fast/species_params.hpp"
+#include "mal_abm_fast/wire.hpp"
+
+namespace mal_abm_fast {
+
+/// What the caller tells the engine about the pool route (ignored when
+/// `pools.enabled = false`).
+struct PoolRunOptions {
+    uint64_t run_seed = 0;      ///< seed of the run (`--seed` + rollout): pool landscape
+    std::string artifact_path;  ///< 100 m class-count artefact (`--lc-class-fractions`)
+};
+
+class PoolRuntime {
+public:
+    /// Grid of the env NC: `h` x `w` cells (row 0 = north). `spec` is the
+    /// scenario (nullptr otherwise). Explicit scenario pools win over the
+    /// artefact; with neither it throws std::runtime_error.
+    PoolRuntime(const AOI& aoi, int32_t h, int32_t w, std::shared_ptr<const ScenarioSpec> spec,
+                const PoolRunOptions& options);
+
+    PoolRuntime(const PoolRuntime&) = delete;
+    PoolRuntime& operator=(const PoolRuntime&) = delete;
+
+    /// Immature stages of the detection / uniform seeding, placed in the pools
+    /// of the instruction's cell on the first begin_day.
+    void set_initial_immatures(std::vector<SeedInstruction> instructions) {
+        initial_ = std::move(instructions);
+    }
+
+    /// Daily rain of every cell: the scenario series or sample, else `climate_rain`.
+    const std::vector<float>& day_rain(int day, const std::vector<float>& climate_rain);
+
+    /// Sets today's temperature, salinity and water state. `z` is the moisture
+    /// index of the cells (overridden by `z_fixed`). Empty `salinity` = freshwater.
+    void begin_day(int day, const std::vector<float>& temp, const std::vector<float>& salinity,
+                   const std::vector<float>& z);
+
+    /// Records the water and larval metrics of the day.
+    void end_day(int day);
+
+    /// Records that the female `uid` laid a batch on `day`.
+    void record_oviposition(int64_t uid, int day);
+
+    const IPoolWorld& world() const { return *world_; }
+    PoolWorld& world_mutable() { return *world_; }
+    PoolCohortBank& bank() { return bank_; }
+    const PoolCohortBank& bank() const { return bank_; }
+    PoolContext context() { return PoolContext{world_.get(), &bank_}; }
+    const PoolParams& params() const { return params_; }
+    const GravidSearchParams& search_params() const { return search_; }
+    const DayForcing& forcing() const { return forcing_; }
+    int day() const { return forcing_.day; }
+    double width_m() const { return width_m_; }
+    double height_m() const { return height_m_; }
+
+    /// Writes `{metric: number}` (only the metrics that apply to this run).
+    void write_metrics(const std::string& path) const;
+
+private:
+    void seed_initial_(int day);
+
+    int32_t h_ = 0, w_ = 0;
+    double width_m_ = 0.0, height_m_ = 0.0;
+    std::shared_ptr<const ScenarioSpec> spec_;
+    SpeciesParams species_;  ///< default_species row (salinity)
+    PoolParams params_;
+    GravidSearchParams search_;
+    std::unique_ptr<PoolWorld> world_;
+    PoolCohortBank bank_;
+    Prng seed_rng_;
+    uint64_t run_seed_ = 0;
+
+    std::vector<SeedInstruction> initial_;
+    bool seeded_ = false;
+
+    std::vector<float> rain_, temp_, salinity_, z_;
+    DayForcing forcing_;
+
+    // Metrics.
+    std::vector<uint16_t> wet_days_, wet_run_, long_runs_;  ///< per pool, from observe_from_day
+    int observed_days_ = 0;
+    size_t wet_today_ = 0;
+    double rain_mean_today_ = 0.0;
+    std::unordered_set<int64_t> oviposited_early_;
+};
+
+}  // namespace mal_abm_fast

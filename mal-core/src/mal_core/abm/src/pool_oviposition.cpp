@@ -51,6 +51,7 @@ GravidSearchParams GravidSearchParams::from_config(const ModelConfig& cfg, const
     p.daily_move_capacity_m = row.daily_move_capacity_m;
     p.exploration_step_m = row.exploration_step_m;
     p.exploration_step_correlation = row.exploration_step_correlation;
+    p.exploration_range_m = row.exploration_range_m;
     p.w_max = 0.0;
     for (size_t t = 0; t < p.type_weight.size(); ++t) {
         p.type_weight[t] = cfg.species.neutral_weights[static_cast<size_t>(kZoneOfPoolType[t])];
@@ -136,8 +137,19 @@ GravidSearchOutcome gravid_search_day(const GravidSearchParams& prm, const IPool
 
     // "None": nightly exploration from where she is, search again tomorrow.
     const int n = prm.exploration_steps();
+    const double x0 = walk.x;
+    const double y0 = walk.y;
     for (int i = 0; i < n; ++i) {
         walk = explore_step(walk, prm.exploration_step_m, prm.exploration_step_correlation, rng);
+        // The night stays inside the exploration disc: a step that leaves it
+        // ends on its border (the heading is kept).
+        if (prm.exploration_range_m > 0.0) {
+            const double d = std::hypot(walk.x - x0, walk.y - y0);
+            if (d > prm.exploration_range_m) {
+                walk.x = x0 + (walk.x - x0) * prm.exploration_range_m / d;
+                walk.y = y0 + (walk.y - y0) * prm.exploration_range_m / d;
+            }
+        }
         if (std::isfinite(width_m)) walk.x = std::clamp(walk.x, 0.0, std::nextafter(width_m, 0.0));
         if (std::isfinite(height_m)) walk.y = std::clamp(walk.y, 0.0, std::nextafter(height_m, 0.0));
     }

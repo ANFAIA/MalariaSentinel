@@ -22,6 +22,7 @@
 #include "host_landscape.hpp"
 #include "oviposition_seeking.hpp"
 #include "mosquito_submodel.hpp"
+#include "pool_runtime.hpp"
 #include "prng.hpp"
 #include "seeding.hpp"
 #include "wire.hpp"
@@ -71,7 +72,8 @@ public:
            RuntimeOverrides overrides = {},
            const std::string& hosts_path = "",
            const std::string& wind_field_path = "",
-           TransmissionParams transmission_params = TransmissionParams{});
+           TransmissionParams transmission_params = TransmissionParams{},
+           PoolRunOptions pool_options = PoolRunOptions{});
 
     // Optimized constructor: accepts a pre-loaded shared ClimateEngine.
     // Used by multi-rollout simulations to share climate data across
@@ -88,7 +90,8 @@ public:
            const std::string& hosts_path = "",
            const std::string& wind_field_path = "",
            TransmissionParams transmission_params = TransmissionParams{},
-           int32_t warmup_bands = 0);
+           int32_t warmup_bands = 0,
+           PoolRunOptions pool_options = PoolRunOptions{});
 
     // Advance the model by one day. Mirrors `AnophelesABM.step()`:
     //   1. coord_->activate_patches()
@@ -151,6 +154,13 @@ public:
     const HostLandscape*          host_landscape()    const { return host_landscape_.get(); }
 
     const TransmissionModel* transmission() const { return transmission_model_.get(); }
+
+    /// The individual-pool runtime; nullptr when `pools.enabled = false`.
+    const PoolRuntime* pools() const { return pools_.get(); }
+    /// Writes the pool run metrics (`<stem>_pool_metrics.json`); no-op on the patch path.
+    void write_pool_metrics(const std::string& path) const {
+        if (pools_) pools_->write_metrics(path);
+    }
     /// The individual people of the run (the transmission model's, or the
     /// stand-alone population when transmission is off); nullptr when the run
     /// has no individual people.
@@ -190,6 +200,16 @@ private:
     // submodel from the spec. Sets `sub_`.
     void seed_scenario_population_(const SeedingConfig& cfg, uint64_t sub_seed,
                                    int32_t n_patches);
+    // Pool route (pools.enabled): rejects pool scenario keys on the patch path,
+    // else returns whether the pool route is on.
+    static bool check_pool_route_(const SeedingConfig& cfg);
+    // Detection / uniform seeding on the pool route: removes the immatures from
+    // the instructions (they go into pools) and returns the originals.
+    static std::vector<SeedInstruction> take_immatures_(std::vector<SeedInstruction>& instructions);
+    // Builds the pool runtime and wires it into the submodel.
+    void setup_pools_(const SeedingConfig& cfg, const PoolRunOptions& options,
+                      std::vector<SeedInstruction> immatures);
+
     // Individual people + perception cascade wiring (plan Paso 2a / Paso 5).
     void finish_individuals_(const SeedingConfig& cfg, uint64_t micro_seed);
 
@@ -199,6 +219,7 @@ private:
     std::unique_ptr<HabitatEngine>          habitat_;
     std::unique_ptr<CoordinatorModel>       coord_;
     std::unique_ptr<MosquitoSubmodel>       sub_;
+    std::unique_ptr<PoolRuntime>            pools_;
     std::chrono::sys_days                   current_date_;
     std::chrono::sys_days                   start_date_;
     SeedingPatch                            seeding_patch_;

@@ -1,4 +1,6 @@
-"""CHIRPS daily precipitation loader (M1.3a, channel: rainfall).
+"""CHIRPS v3.0 daily precipitation loader (M1.3a, channel: rainfall).
+
+Daily GeoTIFFs at 0.05° (~5 km) resolution.
 
 Public surface:
     load_chirps_rainfall_daily(aoi, *, years, months=None, cache_dir=None,
@@ -72,7 +74,7 @@ CHIRPS_VERSIONS: tuple[str, ...] = ("v2.0", "v3.0")
 CHIRPS_V3_FLAVORS: tuple[str, ...] = ("rnl", "sat")
 CHIRPS_DEFAULT_VERSION = "v3.0"
 CHIRPS_DEFAULT_FLAVOR = "rnl"
-# First year of each series (rnl: 1981; sat: 1998, IMERG).
+# First year of each series: CHIRPS starts in 1981 (rnl, v2.0); sat in 1998 (IMERG).
 _CHIRPS_FIRST_YEAR = {("v2.0", None): 1981, ("v3.0", "rnl"): 1981, ("v3.0", "sat"): 1998}
 # A global CHIRPS daily file is several MiB; anything below this is an error
 # page or a truncated body.

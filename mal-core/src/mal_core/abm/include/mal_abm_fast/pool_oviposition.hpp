@@ -13,9 +13,10 @@
 // A pool j* chosen => committed flight: she arrives the same day (the water
 // state is not queried again) and the whole lot goes to j*. "None" => the
 // nightly exploration (n = daily_move_capacity_m / exploration_step_m steps of
-// exploration_step_m, correlated random walk) and a new draw the next day from
-// where she ended; after oviposition.timeout_days days of searching the batch
-// is abandoned.
+// exploration_step_m, correlated random walk, kept inside the disc of radius
+// exploration_range_m centred where the night starts) and a new draw the next
+// day from where she ended; after oviposition.timeout_days days of searching
+// the batch is abandoned.
 #pragma once
 
 #include <array>
@@ -44,6 +45,9 @@ struct GravidSearchParams {
     double daily_move_capacity_m = 0.0; ///< species row
     double exploration_step_m = 0.0;    ///< species row
     double exploration_step_correlation = 0.0;  ///< species row
+    /// species row: radius of the disc, centred where the night starts, that the
+    /// nightly exploration cannot leave (TP section 4). 0 = unbounded.
+    double exploration_range_m = 0.0;
     /// species.neutral.weights per PoolType (index = uint8_t(PoolType)).
     std::array<double, 5> type_weight{};
     double w_max = 0.0;                 ///< max of the five used weights

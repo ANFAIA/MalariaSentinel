@@ -107,6 +107,7 @@ struct DebugParquetWriter::Impl {
     std::vector<int32_t> a_day; std::vector<int64_t> a_uid; std::vector<int8_t> a_sex;
     std::vector<float> a_x, a_y; std::vector<int32_t> a_row, a_col, a_age;
     std::vector<std::string> a_gono, a_stage, a_vec; std::vector<int64_t> a_patch;
+    bool pools = false; std::vector<int64_t> a_pool;   // pool route only
     // humans
     std::vector<int32_t> h_day; std::vector<int64_t> h_id; std::vector<float> h_x, h_y;
     std::vector<int32_t> h_cell, h_timer; std::vector<std::string> h_state;
@@ -149,6 +150,11 @@ void DebugParquetWriter::record_day(const Engine& engine, int day) {
             si < soa.cascade_stage.size() ? soa.cascade_stage[si] : 0)));
         m.a_vec.emplace_back(vector_name(soa.vector_state[si]));
         m.a_patch.push_back(soa.patch_id[si]);
+        if (engine.pools() != nullptr) {
+            m.pools = true;
+            const uint32_t pid = soa.target_pool_id[si];
+            m.a_pool.push_back(pid == kNoPool ? int64_t{-1} : static_cast<int64_t>(pid));
+        }
     }
     if (const HumanCompartmentGrid* hg = engine.human_population()) {
         const HumanSoA& p = hg->people();
@@ -199,6 +205,15 @@ std::vector<std::string> DebugParquetWriter::finish() {
             column<arrow::Int32Builder>(m.a_col), column<arrow::Int32Builder>(m.a_age),
             str_column(m.a_gono), str_column(m.a_stage), str_column(m.a_vec),
             column<arrow::Int64Builder>(m.a_patch)});
+        if (m.pools) {
+            auto added = t->AddColumn(
+                t->num_columns(), arrow::field("pool_id", arrow::int64()),
+                std::make_shared<arrow::ChunkedArray>(column<arrow::Int64Builder>(m.a_pool)));
+            if (!added.ok()) {
+                throw std::runtime_error("debug parquet: " + added.status().ToString());
+            }
+            t = *added;
+        }
         paths.push_back(m.stem + "_agents.parquet");
         write_table(paths.back(), t);
     }

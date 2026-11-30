@@ -16,6 +16,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
+#include <iomanip>
 #include <limits>
 #include <numeric>
 #include <stdexcept>
@@ -46,8 +48,10 @@ int64_t binomial_draw(Prng& rng, int64_t n, double p) {
     return total;
 }
 
-void remove_deaths(PoolCohortBank::SubCohort& c, int64_t deaths) {
-    c.count -= std::min(deaths, c.count);
+int64_t remove_deaths(PoolCohortBank::SubCohort& c, int64_t deaths) {
+    const int64_t removed = std::min(deaths, c.count);
+    c.count -= removed;
+    return removed;
 }
 
 double larval_phi(const PoolCohortBank::SubCohort& c, int n_instars) {
@@ -98,16 +102,18 @@ void PoolCohortBank::add_subcohort(uint32_t pool_id, int arrival_day, AquaticSta
     c.development = development;
     c.ln_p = ln_p;
     c.phi = larval_phi(c, n_instars);
+    c.seeded = stage == AquaticStage::LARVA;
     cohorts_.push_back(c);
+    if (c.seeded) larvae_entered_ += static_cast<uint64_t>(count);
     sort_cohorts();
 }
 
 void PoolCohortBank::sort_cohorts() {
     std::sort(cohorts_.begin(), cohorts_.end(), [](const SubCohort& a, const SubCohort& b) {
         return std::make_tuple(a.pool_id, a.arrival_day, static_cast<int>(a.stage), a.instar,
-                               a.development, a.ln_p, a.count) <
+                               a.development, a.ln_p, a.count, a.seeded) <
                std::make_tuple(b.pool_id, b.arrival_day, static_cast<int>(b.stage), b.instar,
-                               b.development, b.ln_p, b.count);
+                               b.development, b.ln_p, b.count, b.seeded);
     });
 }
 
@@ -120,9 +126,9 @@ void PoolCohortBank::merge_cohorts(const PoolParams& params) {
         const SubCohort& a = cohorts_[i];
         const SubCohort& b = cohorts_[j];
         return std::make_tuple(a.pool_id, static_cast<int>(a.stage), a.instar, a.development,
-                               a.ln_p, a.arrival_day, a.count) <
+                               a.ln_p, a.arrival_day, a.count, a.seeded) <
                std::make_tuple(b.pool_id, static_cast<int>(b.stage), b.instar, b.development,
-                               b.ln_p, b.arrival_day, b.count);
+                               b.ln_p, b.arrival_day, b.count, b.seeded);
     });
     std::vector<SubCohort> out;
     out.reserve(cohorts_.size());
@@ -140,6 +146,7 @@ void PoolCohortBank::merge_cohorts(const PoolParams& params) {
         for (size_t k = group_start; k < out.size(); ++k) {
             SubCohort& m = out[k];
             if (m.pool_id != c.pool_id || m.stage != c.stage || m.instar != c.instar) continue;
+            if (m.seeded != c.seeded) continue;
             if (std::fabs(m.development - c.development) < tol_dev &&
                 lnp_close(m.ln_p, c.ln_p, tol_lnp)) {
                 const double wa = static_cast<double>(m.count);
@@ -167,6 +174,8 @@ void PoolCohortBank::advance_day(const IPoolWorld& world, const DayForcing& forc
     } else {
         last_temp_c_.clear();
     }
+    day_at_risk_ = total_by_stage(AquaticStage::LARVA);
+    day_deaths_ = 0;
     if (cohorts_.empty()) return;
     sort_cohorts();
 
@@ -188,7 +197,10 @@ void PoolCohortBank::advance_day(const IPoolWorld& world, const DayForcing& forc
             if (pool.cell >= forcing.n_cells) continue;
             const double loss = rain_loss(params.rain_loss, forcing.rain_mm[pool.cell], c.stage,
                                           c.instar);
-            if (loss > 0.0) remove_deaths(c, binomial_draw(rng_, c.count, loss));
+            if (loss > 0.0) {
+                const int64_t d = remove_deaths(c, binomial_draw(rng_, c.count, loss));
+                if (c.stage == AquaticStage::LARVA) day_deaths_ += static_cast<uint64_t>(d);
+            }
         }
     }
 
@@ -199,7 +211,10 @@ void PoolCohortBank::advance_day(const IPoolWorld& world, const DayForcing& forc
         if (world.is_wet(c.pool_id)) continue;
         const double m = desiccation_mortality(params.aquatic_stress, c.stage, c.instar,
                                                world.dry_streak_days(c.pool_id));
-        if (m > 0.0) remove_deaths(c, binomial_draw(rng_, c.count, m));
+        if (m > 0.0) {
+            const int64_t d = remove_deaths(c, binomial_draw(rng_, c.count, m));
+            if (c.stage == AquaticStage::LARVA) day_deaths_ += static_cast<uint64_t>(d);
+        }
     }
 
     // Step 5-6: mortalities, larval survival, development, promotion, emergence.
@@ -222,6 +237,7 @@ void PoolCohortBank::advance_day(const IPoolWorld& world, const DayForcing& forc
         const double phi_old = c.stage == AquaticStage::LARVA ? c.phi
                                : c.stage == AquaticStage::PUPA ? 1.0
                                                                : 0.0;
+        const AquaticStage stage_before = c.stage;
         c.development += rate;
         bool emerged = false;
         for (int guard = 0; c.development >= 1.0 && guard < 8; ++guard) {
@@ -258,7 +274,12 @@ void PoolCohortBank::advance_day(const IPoolWorld& world, const DayForcing& forc
             }
             const double surv = std::exp(dphi * (c.ln_p + ln_s));
             const int64_t alive = binomial_draw(rng_, c.count, surv);
+            day_deaths_ += static_cast<uint64_t>(c.count - alive);
             c.count = alive;
+        }
+        if (c.seeded && stage_before != AquaticStage::PUPA &&
+            (c.stage == AquaticStage::PUPA || emerged)) {
+            pupated_ += static_cast<uint64_t>(c.count);
         }
         if (emerged) {
             emerged_[c.pool_id] += static_cast<uint64_t>(c.count);
@@ -333,7 +354,9 @@ void PoolCohortBank::resolve_arrivals(const IPoolWorld& world, const PoolParams&
                 c.development = 0.0;
                 c.ln_p = ln_p;
                 c.phi = 0.0;
+                c.seeded = !lots[k].is_eggs;
                 cohorts_.push_back(c);
+                if (c.seeded) larvae_entered_ += static_cast<uint64_t>(sum);
             }
             k = m;
         }
@@ -370,6 +393,75 @@ uint64_t PoolCohortBank::count_by_stage(uint32_t pool_id, AquaticStage stage, in
         n += static_cast<uint64_t>(c.count);
     }
     return n;
+}
+
+uint64_t PoolCohortBank::total_by_stage(AquaticStage stage, int instar) const {
+    uint64_t n = 0;
+    for (const SubCohort& c : cohorts_) {
+        if (c.stage != stage || c.count <= 0) continue;
+        if (instar >= 0 && c.instar != instar) continue;
+        n += static_cast<uint64_t>(c.count);
+    }
+    return n;
+}
+
+uint64_t PoolCohortBank::seeded_larvae_alive() const {
+    uint64_t n = 0;
+    for (const SubCohort& c : cohorts_) {
+        if (c.seeded && c.stage == AquaticStage::LARVA && c.count > 0) {
+            n += static_cast<uint64_t>(c.count);
+        }
+    }
+    return n;
+}
+
+void PoolCohortBank::write_diagnostics(const std::string& path, int day) const {
+    std::ofstream f(path);
+    if (!f.is_open()) return;
+
+    std::map<uint32_t, uint64_t> per_pool;
+    std::array<double, 3> dev_sum{};
+    std::array<uint64_t, 3> dev_n{};
+    uint64_t total = 0;
+    for (const SubCohort& c : cohorts_) {
+        if (c.count <= 0) continue;
+        const auto n = static_cast<uint64_t>(c.count);
+        total += n;
+        per_pool[c.pool_id] += n;
+        const auto s = static_cast<size_t>(c.stage);
+        dev_sum[s] += c.development * static_cast<double>(n);
+        dev_n[s] += n;
+    }
+    std::vector<std::pair<uint32_t, uint64_t>> top(per_pool.begin(), per_pool.end());
+    std::stable_sort(top.begin(), top.end(),
+                     [](const auto& a, const auto& b) { return a.second > b.second; });
+
+    f << "{\n  \"day\": " << day << ",\n  \"total_aquatic\": " << total << ",\n";
+    f << "  \"by_stage\": {\n    \"egg\": " << total_by_stage(AquaticStage::EGG)
+      << ",\n    \"larva\": " << total_by_stage(AquaticStage::LARVA)
+      << ",\n    \"pupa\": " << total_by_stage(AquaticStage::PUPA) << "\n  },\n";
+    f << "  \"by_instar\": {\n";
+    for (int i = 1; i <= 4; ++i) {
+        f << "    \"L" << i << "\": " << total_by_stage(AquaticStage::LARVA, i)
+          << (i < 4 ? "," : "") << "\n";
+    }
+    f << "  },\n";
+    // The patch path writes top_patches; this route has no patches.
+    f << "  \"top_patches\": [\n  ],\n  \"top_pools\": [\n";
+    constexpr size_t kTop = 10;
+    const size_t n_top = std::min(top.size(), kTop);
+    for (size_t i = 0; i < n_top; ++i) {
+        f << "    {\"pool_id\": " << top[i].first << ", \"count\": " << top[i].second << "}"
+          << (i + 1 < n_top ? "," : "") << "\n";
+    }
+    f << "  ],\n  \"mean_development\": {\n";
+    const char* const names[3] = {"egg", "larva", "pupa"};
+    for (size_t s = 0; s < 3; ++s) {
+        const double mean = dev_n[s] > 0 ? dev_sum[s] / static_cast<double>(dev_n[s]) : 0.0;
+        f << "    \"" << names[s] << "\": " << std::fixed << std::setprecision(4) << mean
+          << (s < 2 ? "," : "") << "\n";
+    }
+    f << "  }\n}\n";
 }
 
 double PoolCohortBank::last_p(uint32_t pool_id) const {

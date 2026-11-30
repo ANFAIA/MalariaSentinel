@@ -47,6 +47,7 @@
 namespace mal_abm_fast {
 
 class HumanCompartmentGrid;
+class PoolRuntime;
 struct TransmissionParams;
 
 /// Per-day population statistics, populated by advance_day().
@@ -175,6 +176,15 @@ public:
     void set_species(const SpeciesParams& sp) { species_params_ = sp; }
     const SpeciesParams& species_params() const { return species_params_; }
 
+    // Pool route (pools.enabled = true; non-owning, the Engine owns it). With it
+    // set, advance_day runs the per-pool aquatic bank and the gravid pool search
+    // instead of the patch cohort bank and the patch oviposition. `cell_pid` is
+    // the patch id of every grid cell (CoordinatorModel::register_all_cells).
+    void set_pool_runtime(PoolRuntime* pools, std::vector<int64_t> cell_pid) {
+        pools_ = pools;
+        cell_pid_ = std::move(cell_pid);
+    }
+
     // Wind field setter (M7.6 — windborne migration).
     void set_wind_field(const WindField* w) { wind_field_ = w; }
     void set_current_month(int m) { current_month_ = m; }
@@ -256,6 +266,21 @@ public:
     adult_density_by_cell(const AOI& aoi) const;
 
 private:
+    // Appends one adult with the default (newly emerged) fields.
+    void push_adult_(int64_t uid, int64_t patch_id, int32_t row, int32_t col, uint8_t sex,
+                     float lon, float lat, float pos_x, float pos_y, uint32_t pool_id);
+    // Egg batch of one oviposition at water temperature `temp_c` (NaN: no modifier).
+    int32_t draw_egg_batch_(float temp_c);
+    // Places an adult at (x, y) metres (clamped into the AOI) and derives cell and lon/lat.
+    void set_position_(size_t si, const AOI& aoi, double x, double y);
+    // Adds today's emergence of the pool bank as adults at the pool positions.
+    int64_t emerge_from_pools_(const AOI& aoi);
+    // The daily pool search of one OVIPOSITION_SEEKING female; returns eggs laid.
+    int64_t pool_search_(size_t si, const AOI& aoi);
+
+    PoolRuntime* pools_ = nullptr;
+    std::vector<int64_t> cell_pid_;
+
     MosquitoSoA  soa_;
     AquaticCohortBank cohort_bank_;
     Prng         rng_;

@@ -769,6 +769,9 @@ ModelConfig parse_config_file(const std::string& path);
 /// ../config/, ../../config/, mal-core/config/). Throws when nothing found.
 std::string resolve_config_path();
 
+/// Directory of the running executable ("." when it cannot be determined).
+std::string executable_dir();
+
 /// Habitat-type name → ZoneId (static mapping table; throws ConfigError
 /// on an unknown name). wetland_pluvial has NO ZoneId — nullopt.
 std::optional<ZoneId> zone_id_of_habitat(const std::string& name);

@@ -747,3 +747,60 @@ TEST(ScenarioSeeding, RegisterScenarioCellRejectsCellOutsideGrid) {
 
     std::filesystem::remove(nc);
 }
+
+// ===========================================================================
+// Pool route keys (plan charcas-individuales, DIP section 2)
+// ===========================================================================
+
+TEST(ScenarioSeeding, PoolKeysAreParsed) {
+    const std::string p = write_json("pool_keys", R"({"id":"s","seed":1,"days":3,"agents":[],
+        "pools":[{"id":0,"x":10.0,"y":20.0,"area_m2":3.8,"xi":0.25,"type":"Wetland"}],
+        "z_fixed":0.5,"rain_series_mm":[0,1.5,2],"salinity_psu":5,
+        "females":[{"x":1,"y":2,"state":"gravid"},{"x":3,"y":4,"state":"host_seeking"}],
+        "aquatic":[{"pool_id":0,"stage":"larva","instar":3,"count":7},
+                   {"pool_id":0,"stage":"pupa","instar":0,"count":2,"development":0.9}],
+        "observe_from_day":1})");
+    const ScenarioSpec s = load_scenario_spec(p);
+    std::filesystem::remove(p);
+    EXPECT_TRUE(s.has_pool_keys());
+    ASSERT_EQ(s.pools.size(), 1U);
+    EXPECT_EQ(s.pools[0].type, PoolType::Wetland);
+    EXPECT_DOUBLE_EQ(s.pools[0].xi, 0.25);
+    ASSERT_TRUE(s.z_fixed.has_value());
+    EXPECT_DOUBLE_EQ(*s.salinity_psu, 5.0);
+    EXPECT_EQ(s.rain_series_mm.size(), 3U);
+    EXPECT_EQ(s.n_females, 2);
+    ASSERT_EQ(s.agents.size(), 2U);
+    EXPECT_EQ(s.agents[0].state, GonotrophicState::GRAVID);
+    EXPECT_EQ(s.agents[1].state, GonotrophicState::HOST_SEEKING);
+    ASSERT_EQ(s.aquatic.size(), 2U);
+    EXPECT_EQ(s.aquatic[0].pool_id, 0);
+    EXPECT_EQ(s.aquatic[0].stage, AquaticStage::LARVA);
+    EXPECT_EQ(s.aquatic[0].instar, 3);
+    EXPECT_EQ(s.aquatic[1].stage, AquaticStage::PUPA);
+    EXPECT_EQ(s.observe_from_day, 1);
+}
+
+TEST(ScenarioSeeding, RainSampleLoadsThePaaijmansNights) {
+    const std::string p = write_json("rain_sample", R"({"id":"s","seed":1,"days":2,"agents":[],
+        "rain_sample":{"source":"paaijmans_nights","n":26}})");
+    const ScenarioSpec s = load_scenario_spec(p);
+    std::filesystem::remove(p);
+    ASSERT_EQ(s.rain_sample_nights.size(), 26U);
+    EXPECT_DOUBLE_EQ(s.rain_sample_nights.front(), 27.20);
+    EXPECT_DOUBLE_EQ(s.rain_sample_nights.back(), 0.19);
+}
+
+TEST(ScenarioSeeding, PoolKeysAreValidated) {
+    EXPECT_NE(load_error("bad_series", R"({"id":"s","seed":1,"days":2,"agents":[],
+        "rain_series_mm":[0]})").find("length must equal days"), std::string::npos);
+    EXPECT_NE(load_error("bad_type", R"({"id":"s","seed":1,"days":2,"agents":[],
+        "pools":[{"id":0,"x":1,"y":1,"area_m2":1,"xi":0,"type":"Pond"}]})").find("$.pools[0].type"),
+        std::string::npos);
+    EXPECT_NE(load_error("bad_instar", R"({"id":"s","seed":1,"days":2,"agents":[],
+        "aquatic":[{"pool_id":0,"stage":"larva","count":1}]})").find("instar"), std::string::npos);
+    EXPECT_NE(load_error("bad_female", R"({"id":"s","seed":1,"days":2,"agents":[],
+        "females":[{"x":1,"y":1,"state":"resting"}]})").find("$.females[0].state"),
+        std::string::npos);
+    EXPECT_FALSE(load_scenario_spec(write_json("plain", kMinimal)).has_pool_keys());
+}

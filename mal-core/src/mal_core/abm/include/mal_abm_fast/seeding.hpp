@@ -33,11 +33,13 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "aquatic_stages.hpp"
 #include "gonotrophic_cycle.hpp"
+#include "pool_interfaces.hpp"
 #include "prng.hpp"
 
 namespace mal_abm_fast {
@@ -83,6 +85,19 @@ struct ScenarioAquatic {
     uint8_t instar = 0;
     float development = 0.0f;
     int64_t count = 0;
+    // Pool form (plan charcas-individuales, pools.enabled = true): the cohort
+    // is declared by pool id instead of (x, y, cell_id). -1 = legacy form.
+    int64_t pool_id = -1;
+};
+
+// Explicit breeding pool of a scenario (pool route only).
+struct ScenarioPool {
+    uint32_t id = 0;
+    double x = 0.0;
+    double y = 0.0;
+    double area_m2 = 0.0;
+    double xi = 0.0;
+    PoolType type = PoolType::Open;
 };
 
 // Human individual. Declared and validated here; seeded by Paso 2.
@@ -110,6 +125,25 @@ struct ScenarioSpec {
     std::vector<ScenarioHuman> humans;
     std::vector<ScenarioLivestock> livestock;
     std::map<std::string, double> overrides;   // cascade keys, applied by the engine (Paso 5)
+
+    // -- Pool route (plan charcas-individuales, DIP section 2). All optional;
+    // any of them requires pools.enabled = true. `females` are appended to
+    // `agents` (the last `n_females` entries).
+    std::vector<ScenarioPool> pools;           // explicit pools (no artefact is read)
+    std::optional<double> z_fixed;             // constant moisture index of every cell
+    std::vector<double> rain_series_mm;        // daily rain of every cell (length = days)
+    std::vector<double> rain_sample_nights;    // rain_sample: the nightly depths to draw from
+    std::optional<double> salinity_psu;        // salinity of every cell
+    int32_t n_females = 0;
+    int32_t observe_from_day = 0;              // first day of the pool water metrics
+
+    bool has_pool_keys() const {
+        bool pool_aquatic = false;
+        for (const auto& a : aquatic) pool_aquatic = pool_aquatic || a.pool_id >= 0;
+        return !pools.empty() || z_fixed.has_value() || !rain_series_mm.empty() ||
+               !rain_sample_nights.empty() || salinity_psu.has_value() || n_females > 0 ||
+               observe_from_day > 0 || pool_aquatic;
+    }
 };
 
 // Parse and validate one scenario JSON. Throws std::runtime_error with the

@@ -74,5 +74,6 @@ Fecha: 2026-10-20 · agente 3.
   `oviposition.perception_radius_m`, `oviposition.edge_weight`, `oviposition.none_weight`,
   `aquatic_stress.desicc_late_grace_days`, `aquatic_stress.desicc_late_daily`.
 - `pools.enabled = false`: el camino de parches sigue siendo el valor por defecto hasta W3.
-- Valores provisionales de `rain_loss.l_max` y `rain_loss.q_ref` (los de TP §6): los reemplaza la calibración de `tools/calibrate_rain_loss.py`.
+- `rain_loss.l_max` 0,6 → **0,922** y `rain_loss.q_ref` 23,7 → **31,3** mm (W2): mejor ajuste de `tools/calibrate_rain_loss.py`
+  (`config/calibration/rain_loss_region.json`); la región compatible es [A], el valor por defecto [EP]. Los valores 0,6 / 23,7 de TP §6 eran ilustrativos.
 - Rechazo al cargar de `humidity.*`, `soil.*`, `lambda_h`, `s_c`, `s_w` (TP §12).

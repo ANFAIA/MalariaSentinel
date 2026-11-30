@@ -1,9 +1,8 @@
 """Engine-free tests of the pool scenarios E20-E26 and of the harness pool route
 (plan charcas-individuales, package F, wave W1).
 
-Nothing here runs the binary: the engine cannot execute pool scenarios before
-W2. These tests pin what W1 delivers: the six scenario files and the example
-fixture respect the frozen schema (DIP section 2), load and expand, the harness
+Nothing here runs the binary. These tests pin the six scenario files and the
+example fixture respect the frozen schema (DIP section 2), load and expand, the harness
 prepares the engine file and the constants copy correctly, and the expectation
 checks behave. They run on any platform.
 """
@@ -25,6 +24,7 @@ ENGINE_KEYS = {
     "id", "mode", "seed", "days", "agents", "aquatic", "humans", "livestock",
     "overrides", "variants", "expectations",
     "pools", "z_fixed", "rain_series_mm", "rain_sample", "salinity_psu", "females",
+    "observe_from_day",
 }
 SCHEMA_KEYS = ENGINE_KEYS | set(h.HARNESS_KEYS) | {"_comment"}
 POOL_TYPES = {"Open", "Crop", "Urban", "Surface", "Wetland"}
@@ -231,8 +231,9 @@ def test_e07_expectation_is_skipped_on_the_legacy_route_and_checked_on_the_pool_
 
 # --- the pool route plumbing -------------------------------------------------
 
-def test_pool_route_refuses_to_run_before_w2():
-    assert h.POOLS_ENGINE_READY is False
+def test_pool_route_refuses_to_run_when_the_engine_flag_is_off(monkeypatch):
+    assert h.POOLS_ENGINE_READY is True
+    monkeypatch.setattr(h, "POOLS_ENGINE_READY", False)
     with pytest.raises(RuntimeError, match="before W2"):
         h.run_pool_scenario("E20")
 

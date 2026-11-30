@@ -2054,7 +2054,7 @@ LOADER_GRID_SPECS: tuple[dict[str, Any], ...] = (
             {
                 "kind": "regex",
                 "where": "docstring",
-                "pattern": r"CHIRPS (v2\.0) daily precipitation loader",
+                "pattern": r"CHIRPS (v\d\.\d) daily precipitation loader",
                 "group": 1,
             },
             {

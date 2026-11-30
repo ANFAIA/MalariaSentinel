@@ -44,6 +44,7 @@
 #include "mal_abm_fast/human_state.hpp"
 #include "mal_abm_fast/transmission.hpp"
 #include "mal_abm_fast/host_cascade.hpp"
+#include "mal_abm_fast/pool_runtime.hpp"
 
 namespace mal_abm_fast {
 
@@ -164,6 +165,10 @@ inline void swap_with_last(MosquitoSoA& soa, int64_t i, int64_t n) {
     std::swap(soa.pos_x[i],             soa.pos_x[n - 1]);
     std::swap(soa.pos_y[i],             soa.pos_y[n - 1]);
     std::swap(soa.cascade_stage[i],     soa.cascade_stage[n - 1]);
+    std::swap(soa.target_pool_id[i],    soa.target_pool_id[n - 1]);
+    std::swap(soa.days_searched[i],     soa.days_searched[n - 1]);
+    std::swap(soa.walk_heading[i],      soa.walk_heading[n - 1]);
+    std::swap(soa.has_heading[i],       soa.has_heading[n - 1]);
 }
 
 // Trim every SoA vector to `new_size` (the new live range after a
@@ -195,6 +200,18 @@ inline void trim_soa(MosquitoSoA& soa, size_t new_size) {
     soa.pos_x.resize(new_size);
     soa.pos_y.resize(new_size);
     soa.cascade_stage.resize(new_size);
+    soa.target_pool_id.resize(new_size);
+    soa.days_searched.resize(new_size);
+    soa.walk_heading.resize(new_size);
+    soa.has_heading.resize(new_size);
+}
+
+// The pool-route fields of a newly appended agent.
+inline void push_pool_fields(MosquitoSoA& soa, uint32_t pool_id) {
+    soa.target_pool_id.push_back(pool_id);
+    soa.days_searched.push_back(0);
+    soa.walk_heading.push_back(0.0f);
+    soa.has_heading.push_back(0);
 }
 
 }  // namespace
@@ -275,6 +292,7 @@ MosquitoSubmodel::MosquitoSubmodel(int32_t n_patches,
             soa_.pos_x.push_back(std::numeric_limits<float>::quiet_NaN());
             soa_.pos_y.push_back(std::numeric_limits<float>::quiet_NaN());
             soa_.cascade_stage.push_back(0);
+            push_pool_fields(soa_, kNoPool);
         }
         if (n_eggs > 0) {
             const int64_t n0 = n_eggs / 5;
@@ -363,6 +381,10 @@ MosquitoSubmodel::MosquitoSubmodel(int32_t n_patches,
     soa_.pos_x.reserve(cap);
     soa_.pos_y.reserve(cap);
     soa_.cascade_stage.reserve(cap);
+    soa_.target_pool_id.reserve(cap);
+    soa_.days_searched.reserve(cap);
+    soa_.walk_heading.reserve(cap);
+    soa_.has_heading.reserve(cap);
 
     for (const auto& inst : instructions) {
         // Contract 4.0: counts seed verbatim. The M17.4 adult cap
@@ -399,6 +421,7 @@ MosquitoSubmodel::MosquitoSubmodel(int32_t n_patches,
             soa_.pos_x.push_back(std::numeric_limits<float>::quiet_NaN());
             soa_.pos_y.push_back(std::numeric_limits<float>::quiet_NaN());
             soa_.cascade_stage.push_back(0);
+            push_pool_fields(soa_, kNoPool);
         }
         // Larvae: distribute across aquatic stages with pre-set
         // development progress (age-structured seeding). This creates
@@ -479,8 +502,10 @@ void MosquitoSubmodel::seed_scenario(
         soa_.pos_x.push_back(static_cast<float>(a.x));
         soa_.pos_y.push_back(static_cast<float>(a.y));
         soa_.cascade_stage.push_back(0);
+        push_pool_fields(soa_, kNoPool);
     }
     for (const auto& aq : spec.aquatic) {
+        if (aq.pool_id >= 0) continue;   // pool form: the engine seeds the pool bank
         const ScenarioCell c = locate(aq.x, aq.y);
         cohort_bank_.seed_stage(c.pid, aq.stage, aq.instar, aq.count,
                                 aq.development);
@@ -575,55 +600,67 @@ void MosquitoSubmodel::advance_day(const AOI& aoi,
             static_cast<long long>(n_hs));
     }
 
-    // -- G3 lifecycle: aquatic cohort bank handles egg/larva/pupa --
-    // 1. Advance aquatic development, mortality, promotions
-    cohort_bank_.advance_day(patch_states, overrides_);
-    // 2. Collect emerged adults from completed pupae
-    const auto emergence = cohort_bank_.collect_emergence(patch_states);
-    // 3. Add emerged adults to MosquitoSoA
     int64_t n_emerged = 0;
-    for (const auto& ev : emergence) {
-        for (int64_t k = 0; k < ev.n_adults; ++k) {
-            soa_.uid.push_back(soa_.next_uid++);
-            soa_.patch_id.push_back(ev.patch_id);
-            soa_.row.push_back(ev.row);
-            soa_.col.push_back(ev.col);
-            soa_.stage.push_back(1);  // adult
-            soa_.sex.push_back((rng_.uniform_double() < 0.5) ? 0 : 1);
-            // Snap lon/lat to cell centre
-            const int32_t w = aoi.cells_per_side();
-            const int32_t h = cells_per_side_h(aoi);
-            const double cellW = (aoi.east - aoi.west) / static_cast<double>(w);
-            const double cellH = (aoi.north - aoi.south) / static_cast<double>(h);
-            soa_.lon.push_back(static_cast<float>(
-                aoi.west + (static_cast<double>(ev.col) + 0.5) * cellW));
-            soa_.lat.push_back(static_cast<float>(
-                aoi.north - (static_cast<double>(ev.row) + 0.5) * cellH));
-            soa_.development_progress.push_back(0.0f);
-            soa_.parasite_eip_progress.push_back(0.0f);
-            soa_.aquatic_stage.push_back(0);
-            soa_.larval_instar.push_back(0);
-            soa_.stage_age.push_back(0);
-            soa_.days_since_active.push_back(0);
-            soa_.gonotrophic_state.push_back(
-                static_cast<uint8_t>(GonotrophicState::TENERAL));
-            soa_.gonotrophic_timer.push_back(0);
-            soa_.gonotrophic_cycles.push_back(0);
-            soa_.feeding_success.push_back(0.0f);
-            soa_.species_id.push_back(
-                static_cast<uint8_t>(species_params_.id));
-            soa_.vector_state.push_back(
-                static_cast<uint8_t>(VectorTransmissionState::SUSCEPTIBLE));
-            soa_.last_patch_update_row.push_back(ev.row);
-            soa_.last_patch_update_col.push_back(ev.col);
-            soa_.pos_x.push_back(std::numeric_limits<float>::quiet_NaN());
-            soa_.pos_y.push_back(std::numeric_limits<float>::quiet_NaN());
-            soa_.cascade_stage.push_back(0);
+    if (pools_ != nullptr) {
+        // Pool events of the previous day are over.
+        std::fill(soa_.target_pool_id.begin(), soa_.target_pool_id.end(), kNoPool);
+        // Steps 3-6 (TP section 8): rain loss, desiccation, development, emergence.
+        pools_->bank().advance_day(pools_->world(), pools_->forcing(), pools_->params());
+        // Dead agents may still sit past n_alive: drop them before appending.
+        trim_soa(soa_, static_cast<size_t>(soa_.n_alive));
+        n_emerged = emerge_from_pools_(aoi);
+        soa_.n_alive = static_cast<int64_t>(soa_.uid.size());
+    } else {
+        // -- G3 lifecycle: aquatic cohort bank handles egg/larva/pupa --
+        // 1. Advance aquatic development, mortality, promotions
+        cohort_bank_.advance_day(patch_states, overrides_);
+        // 2. Collect emerged adults from completed pupae
+        const auto emergence = cohort_bank_.collect_emergence(patch_states);
+        // 3. Add emerged adults to MosquitoSoA
+        for (const auto& ev : emergence) {
+            for (int64_t k = 0; k < ev.n_adults; ++k) {
+                soa_.uid.push_back(soa_.next_uid++);
+                soa_.patch_id.push_back(ev.patch_id);
+                soa_.row.push_back(ev.row);
+                soa_.col.push_back(ev.col);
+                soa_.stage.push_back(1);  // adult
+                soa_.sex.push_back((rng_.uniform_double() < 0.5) ? 0 : 1);
+                // Snap lon/lat to cell centre
+                const int32_t w = aoi.cells_per_side();
+                const int32_t h = cells_per_side_h(aoi);
+                const double cellW = (aoi.east - aoi.west) / static_cast<double>(w);
+                const double cellH = (aoi.north - aoi.south) / static_cast<double>(h);
+                soa_.lon.push_back(static_cast<float>(
+                    aoi.west + (static_cast<double>(ev.col) + 0.5) * cellW));
+                soa_.lat.push_back(static_cast<float>(
+                    aoi.north - (static_cast<double>(ev.row) + 0.5) * cellH));
+                soa_.development_progress.push_back(0.0f);
+                soa_.parasite_eip_progress.push_back(0.0f);
+                soa_.aquatic_stage.push_back(0);
+                soa_.larval_instar.push_back(0);
+                soa_.stage_age.push_back(0);
+                soa_.days_since_active.push_back(0);
+                soa_.gonotrophic_state.push_back(
+                    static_cast<uint8_t>(GonotrophicState::TENERAL));
+                soa_.gonotrophic_timer.push_back(0);
+                soa_.gonotrophic_cycles.push_back(0);
+                soa_.feeding_success.push_back(0.0f);
+                soa_.species_id.push_back(
+                    static_cast<uint8_t>(species_params_.id));
+                soa_.vector_state.push_back(
+                    static_cast<uint8_t>(VectorTransmissionState::SUSCEPTIBLE));
+                soa_.last_patch_update_row.push_back(ev.row);
+                soa_.last_patch_update_col.push_back(ev.col);
+                soa_.pos_x.push_back(std::numeric_limits<float>::quiet_NaN());
+                soa_.pos_y.push_back(std::numeric_limits<float>::quiet_NaN());
+                soa_.cascade_stage.push_back(0);
+                push_pool_fields(soa_, kNoPool);
+            }
+            n_emerged += ev.n_adults;
+            patch_daily_flux_[ev.patch_id].emerged += ev.n_adults;
         }
-        n_emerged += ev.n_adults;
-        patch_daily_flux_[ev.patch_id].emerged += ev.n_adults;
+        soa_.n_alive = static_cast<int64_t>(soa_.uid.size());
     }
-    soa_.n_alive = static_cast<int64_t>(soa_.uid.size());
 
     // Adults alive after emergence: deaths of the day (starvation, windborne
     // loss and adult mortality) are counted against this number.
@@ -660,6 +697,12 @@ void MosquitoSubmodel::advance_day(const AOI& aoi,
                 --i;  // reprocess the element swapped into position i
                 continue;
             }
+        }
+
+        // Pool route: one pool search per day replaces the patch walk and deposit.
+        if (pools_ != nullptr && g_state == GonotrophicState::OVIPOSITION_SEEKING) {
+            n_ovipositions += pool_search_(si, aoi);
+            continue;
         }
 
         // Handle OVIPOSITION_SEEKING: directed walk toward breeding site (Plan D).
@@ -742,27 +785,8 @@ void MosquitoSubmodel::advance_day(const AOI& aoi,
         if (g_state == GonotrophicState::OVIPOSITING) {
             // Update patch_id before depositing eggs (Plan D Phase 4).
             update_patch_id(i, soa_.row[si], soa_.col[si], patch_states, aoi);
-            // Egg batch size is a stochastic binomial draw (per female,
-            // per oviposition), clamped to the species' feasible range.
-            // The per-trial probability is scaled by the EFD thermal
-            // modifier (birth_rate.hpp, in [0,1]) — the same per-patch
-            // water temperature (temp_d) that drives adult survival.
-            // Temperature extremes zero the batch.
-            // NaN temp (patch absent from today's states) → no modifier.
-            double p_batch =
-                static_cast<double>(gonotrophic_params_.egg_batch_mean) /
-                static_cast<double>(gonotrophic_params_.egg_batch_n);
-            const float t_ovip = seeding_temp_d(patch_states,
-                                                soa_.row[si], soa_.col[si]);
-            if (!std::isnan(static_cast<double>(t_ovip))) {
-                p_batch *= birth_rate_modifier(static_cast<double>(t_ovip));
-            }
-            int32_t eggs = rng_.binomial(
-                gonotrophic_params_.egg_batch_n, p_batch);
-            if (eggs < gonotrophic_params_.egg_batch_min)
-                eggs = gonotrophic_params_.egg_batch_min;
-            if (eggs > gonotrophic_params_.egg_batch_max)
-                eggs = gonotrophic_params_.egg_batch_max;
+            const int32_t eggs = draw_egg_batch_(seeding_temp_d(
+                patch_states, soa_.row[si], soa_.col[si]));
             cohort_bank_.add_eggs(soa_.patch_id[si],
                                   static_cast<int64_t>(eggs));
             patch_daily_flux_[soa_.patch_id[si]].eggs_laid += eggs;
@@ -803,15 +827,25 @@ void MosquitoSubmodel::advance_day(const AOI& aoi,
     (void)pre_mort_n_alive;
     const int64_t n_deaths      = n_alive_after_emergence - post_mort_n_alive;
 
+    // Step 8 (TP section 8): the lots of today get their competition survival.
+    if (pools_ != nullptr) {
+        pools_->bank().resolve_arrivals(pools_->world(), pools_->params());
+    }
+    const auto stage_total = [&](AquaticStage stage) -> int64_t {
+        return pools_ != nullptr
+                   ? static_cast<int64_t>(pools_->bank().total_by_stage(stage))
+                   : static_cast<int64_t>(cohort_bank_.count_by_stage(stage));
+    };
+
     last_day_stats_.day          = day_idx;
     last_day_stats_.n_alive      = post_mort_n_alive;
     last_day_stats_.n_adults     = post_n_adults;
-    last_day_stats_.n_larvae     = cohort_bank_.count_by_stage(AquaticStage::LARVA);
+    last_day_stats_.n_larvae     = stage_total(AquaticStage::LARVA);
     last_day_stats_.n_births     = n_emerged;  // emergence is the only "birth"
     last_day_stats_.n_deaths     = n_deaths;
     last_day_stats_.n_maturation = 0;
-    last_day_stats_.n_eggs       = cohort_bank_.count_by_stage(AquaticStage::EGG);
-    last_day_stats_.n_pupae      = cohort_bank_.count_by_stage(AquaticStage::PUPA);
+    last_day_stats_.n_eggs       = stage_total(AquaticStage::EGG);
+    last_day_stats_.n_pupae      = stage_total(AquaticStage::PUPA);
     last_day_stats_.n_emerged    = n_emerged;
     last_day_stats_.eip_frac = (post_mort_n_alive > 0)
         ? static_cast<float>(post_n_adults) / static_cast<float>(post_mort_n_alive)
@@ -866,6 +900,129 @@ void MosquitoSubmodel::advance_day(const AOI& aoi,
             static_cast<long long>(last_day_stats_.n_alive));
         g_tdbg = TransmissionDebugStats{};
     }
+}
+
+// ---------------------------------------------------------------------------
+// Shared helpers and the pool route (plan charcas-individuales, TP sections 4, 8)
+// ---------------------------------------------------------------------------
+
+int32_t MosquitoSubmodel::draw_egg_batch_(float temp_c) {
+    // Egg batch size is a stochastic binomial draw (per female, per
+    // oviposition), clamped to the species' feasible range. The per-trial
+    // probability is scaled by the EFD thermal modifier (birth_rate.hpp, in
+    // [0,1]) of the water temperature; temperature extremes zero the batch.
+    // NaN temp -> no modifier.
+    double p_batch = static_cast<double>(gonotrophic_params_.egg_batch_mean) /
+                     static_cast<double>(gonotrophic_params_.egg_batch_n);
+    if (!std::isnan(static_cast<double>(temp_c))) {
+        p_batch *= birth_rate_modifier(static_cast<double>(temp_c));
+    }
+    int32_t eggs = rng_.binomial(gonotrophic_params_.egg_batch_n, p_batch);
+    if (eggs < gonotrophic_params_.egg_batch_min) eggs = gonotrophic_params_.egg_batch_min;
+    if (eggs > gonotrophic_params_.egg_batch_max) eggs = gonotrophic_params_.egg_batch_max;
+    return eggs;
+}
+
+void MosquitoSubmodel::push_adult_(int64_t uid, int64_t patch_id, int32_t row, int32_t col,
+                                   uint8_t sex, float lon, float lat, float pos_x, float pos_y,
+                                   uint32_t pool_id) {
+    soa_.uid.push_back(uid);
+    soa_.patch_id.push_back(patch_id);
+    soa_.row.push_back(row);
+    soa_.col.push_back(col);
+    soa_.stage.push_back(1);  // adult
+    soa_.sex.push_back(sex);
+    soa_.lon.push_back(lon);
+    soa_.lat.push_back(lat);
+    soa_.development_progress.push_back(0.0f);
+    soa_.parasite_eip_progress.push_back(0.0f);
+    soa_.aquatic_stage.push_back(0);
+    soa_.larval_instar.push_back(0);
+    soa_.stage_age.push_back(0);
+    soa_.days_since_active.push_back(0);
+    soa_.gonotrophic_state.push_back(static_cast<uint8_t>(GonotrophicState::TENERAL));
+    soa_.gonotrophic_timer.push_back(0);
+    soa_.gonotrophic_cycles.push_back(0);
+    soa_.feeding_success.push_back(0.0f);
+    soa_.species_id.push_back(static_cast<uint8_t>(species_params_.id));
+    soa_.vector_state.push_back(static_cast<uint8_t>(VectorTransmissionState::SUSCEPTIBLE));
+    soa_.last_patch_update_row.push_back(row);
+    soa_.last_patch_update_col.push_back(col);
+    soa_.pos_x.push_back(pos_x);
+    soa_.pos_y.push_back(pos_y);
+    soa_.cascade_stage.push_back(0);
+    push_pool_fields(soa_, pool_id);
+}
+
+void MosquitoSubmodel::set_position_(size_t si, const AOI& aoi, double x, double y) {
+    const double wm = pools_->width_m();
+    const double hm = pools_->height_m();
+    // Float positions strictly inside [0, size).
+    const float fx = std::min(static_cast<float>(std::clamp(x, 0.0, wm)),
+                              std::nextafter(static_cast<float>(wm), 0.0f));
+    const float fy = std::min(static_cast<float>(std::clamp(y, 0.0, hm)),
+                              std::nextafter(static_cast<float>(hm), 0.0f));
+    soa_.pos_x[si] = fx;
+    soa_.pos_y[si] = fy;
+    xy_to_cell(aoi, fx, fy, soa_.row[si], soa_.col[si]);
+    const LonLat ll = xy_to_lonlat(aoi, fx, fy);
+    soa_.lon[si] = static_cast<float>(ll.lon);
+    soa_.lat[si] = static_cast<float>(ll.lat);
+}
+
+int64_t MosquitoSubmodel::emerge_from_pools_(const AOI& aoi) {
+    int64_t n_emerged = 0;
+    for (const Emergence& ev : pools_->bank().collect_emergence()) {
+        const Pool& pool = pools_->world().pool(ev.pool_id);
+        const int64_t pid = cell_pid_.at(pool.cell);
+        for (uint32_t k = 0; k < ev.n; ++k) {
+            const uint8_t sex = (rng_.uniform_double() < 0.5) ? 0 : 1;
+            push_adult_(soa_.next_uid++, pid, 0, 0, sex, 0.0f, 0.0f, 0.0f, 0.0f, ev.pool_id);
+            const size_t si = soa_.uid.size() - 1;
+            set_position_(si, aoi, pool.x, pool.y);
+            soa_.last_patch_update_row[si] = soa_.row[si];
+            soa_.last_patch_update_col[si] = soa_.col[si];
+        }
+        n_emerged += ev.n;
+        patch_daily_flux_[pid].emerged += ev.n;
+    }
+    return n_emerged;
+}
+
+int64_t MosquitoSubmodel::pool_search_(size_t si, const AOI& aoi) {
+    FemaleWalk walk;
+    walk.x = soa_.pos_x[si];
+    walk.y = soa_.pos_y[si];
+    walk.heading = soa_.walk_heading[si];
+    walk.has_heading = soa_.has_heading[si] != 0;
+    GravidSearchState search;
+    search.days_searched = soa_.days_searched[si];
+    const int day = pools_->day();
+    GravidSearchOutcome out = gravid_search_day(
+        pools_->search_params(), pools_->world(), search, walk, day, 0.0f, rng_,
+        pools_->width_m(), pools_->height_m());
+    soa_.days_searched[si] = search.days_searched;
+    soa_.walk_heading[si] = static_cast<float>(walk.heading);
+    soa_.has_heading[si] = walk.has_heading ? 1 : 0;
+    set_position_(si, aoi, walk.x, walk.y);
+
+    int64_t laid = 0;
+    if (out.kind == GravidSearchOutcome::Kind::Oviposited) {
+        const Pool& pool = pools_->world().pool(out.target_pool_id);
+        const int32_t eggs = draw_egg_batch_(pools_->forcing().temp_c[pool.cell]);
+        out.lot.count = static_cast<float>(eggs);
+        pools_->context().bank->add_lot(out.lot);
+        soa_.target_pool_id[si] = out.target_pool_id;
+        patch_daily_flux_[cell_pid_.at(pool.cell)].eggs_laid += eggs;
+        pools_->record_oviposition(soa_.uid[si], day);
+        laid = eggs;
+    }
+    if (out.kind != GravidSearchOutcome::Kind::Explored) {
+        // Batch laid or abandoned: back to host seeking.
+        soa_.gonotrophic_state[si] = static_cast<uint8_t>(GonotrophicState::HOST_SEEKING);
+        soa_.gonotrophic_timer[si] = 0;
+    }
+    return laid;
 }
 
 // ---------------------------------------------------------------------------
@@ -973,6 +1130,7 @@ void MosquitoSubmodel::adult_dispersal(const AOI& aoi) {
                         soa_.gonotrophic_state[si] = static_cast<uint8_t>(
                             GonotrophicState::OVIPOSITION_SEEKING);
                         soa_.gonotrophic_timer[si] = 0;
+                        soa_.days_searched[si] = 0;
                     } else {
                         // Died during migration — remove
                         swap_with_last(soa_, i, soa_.n_alive);

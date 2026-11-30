@@ -14,6 +14,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <map>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -352,4 +353,50 @@ TEST(MalAbmFastMosquitoSubmodel, DeterminismAfterDesiccation) {
     }
     EXPECT_EQ(a.total_agents(), b.total_agents());
     EXPECT_EQ(a.density_by_patch(), b.density_by_patch());
+}
+
+// Plan charcas-individuales, DIP section 7 "SoA": the pool fields follow their
+// agent through push_back, the swap-with-last of the compaction and the resize.
+TEST(MalAbmFastMosquitoSubmodel, PoolFieldsFollowTheAgentThroughCompaction) {
+    using namespace mal_abm_fast;
+    ScenarioSpec spec;
+    spec.id = "soa";
+    spec.seed = 1;
+    spec.days = 1;
+    constexpr int kAgents = 400;
+    spec.agents.resize(kAgents);
+    MosquitoSubmodel sub(1, std::vector<SeedInstruction>{}, 7);
+    sub.seed_scenario(spec, [](double, double) { return ScenarioCell{0, 0, 0, 0.0, 0.0}; });
+
+    MosquitoSoA& soa = sub.soa_mutable();
+    const auto sizes_match = [&soa]() {
+        EXPECT_EQ(soa.target_pool_id.size(), soa.uid.size());
+        EXPECT_EQ(soa.days_searched.size(), soa.uid.size());
+        EXPECT_EQ(soa.walk_heading.size(), soa.uid.size());
+        EXPECT_EQ(soa.has_heading.size(), soa.uid.size());
+        EXPECT_EQ(soa.pos_x.size(), soa.uid.size());
+    };
+    sizes_match();                                   // push_back
+    EXPECT_EQ(soa.target_pool_id.front(), kNoPool);
+    for (size_t i = 0; i < soa.uid.size(); ++i) {    // reference values from the uid
+        const auto u = static_cast<uint32_t>(soa.uid[i]);
+        soa.target_pool_id[i] = 1000U + u;
+        soa.days_searched[i] = static_cast<int32_t>(u % 7U);
+        soa.walk_heading[i] = static_cast<float>(u) * 0.01f;
+        soa.has_heading[i] = static_cast<uint8_t>(u % 2U);
+    }
+    const std::vector<PatchState> none;
+    for (int d = 0; d < 5; ++d) sub.adult_mortality(none);   // swap + resize
+
+    ASSERT_GT(sub.total_agents(), 0);
+    ASSERT_LT(sub.total_agents(), kAgents);          // somebody was compacted away
+    ASSERT_EQ(static_cast<int64_t>(soa.uid.size()), sub.total_agents());
+    sizes_match();
+    for (size_t i = 0; i < soa.uid.size(); ++i) {
+        const auto u = static_cast<uint32_t>(soa.uid[i]);
+        EXPECT_EQ(soa.target_pool_id[i], 1000U + u);
+        EXPECT_EQ(soa.days_searched[i], static_cast<int32_t>(u % 7U));
+        EXPECT_FLOAT_EQ(soa.walk_heading[i], static_cast<float>(u) * 0.01f);
+        EXPECT_EQ(soa.has_heading[i], static_cast<uint8_t>(u % 2U));
+    }
 }

@@ -75,10 +75,11 @@ TEST(RainLoss, Cuj5HandComputedAt25mm) {
     EXPECT_EQ(rain_loss(c, 25.0, AquaticStage::PUPA, 0), 0.0);
 }
 
-TEST(RainLoss, YamlDefaultsMatchTheProvisionalValues) {
+TEST(RainLoss, YamlDefaultsAreTheCalibratedPair) {
+    // tools/calibrate_rain_loss.py best fit (config/calibration/rain_loss_region.json).
     const RainLossCfg& y = load_config().rain_loss;
-    EXPECT_DOUBLE_EQ(y.l_max, 0.6);
-    EXPECT_DOUBLE_EQ(y.q_ref, 23.7);
+    EXPECT_DOUBLE_EQ(y.l_max, 0.922);
+    EXPECT_DOUBLE_EQ(y.q_ref, 31.3);
     EXPECT_DOUBLE_EQ(y.stage_ratio_l1, 1.0);
     EXPECT_DOUBLE_EQ(y.stage_ratio_l4, 0.27);
 }

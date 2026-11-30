@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "gonotrophic_cycle.hpp"
+#include "pool_oviposition.hpp"
 
 namespace mal_abm_fast {
 
@@ -65,6 +66,14 @@ struct MosquitoSoA {
     std::vector<float>    pos_y;
     // Last stage the perception cascade reached for this adult (CascadeStage).
     std::vector<uint8_t>  cascade_stage;
+    // Pool route (plan charcas-individuales; kNoPool / 0 with pools.enabled =
+    // false). target_pool_id: the pool the agent is at today because of a pool
+    // event (emergence: natal pool; oviposition: chosen pool, the committed
+    // flight arrives the same day); cleared at the next day's adult pass.
+    std::vector<uint32_t> target_pool_id;
+    std::vector<int32_t>  days_searched;   // gravid search days with no pool chosen
+    std::vector<float>    walk_heading;    // exploration heading (rad)
+    std::vector<uint8_t>  has_heading;     // 0 before the first exploration step
 
     int64_t n_alive  = 0;   // valid prefix length of all SoA vectors
     int64_t next_uid = 0;   // next unique_id to allocate

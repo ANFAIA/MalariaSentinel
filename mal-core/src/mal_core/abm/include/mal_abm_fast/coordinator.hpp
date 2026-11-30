@@ -126,7 +126,14 @@ public:
     /// `gamma_t`: temperature scaling of the pluvial drying memory —
     /// tau_eff = pluvial.dry_memory_days * (1 - gamma_T *
     /// clamp((T_opt - temp)/T_ref)) when gamma_T > 0.
-    void update_habitat_day(float gamma_t = 0.0f);
+    /// `rain_override` (pool route, scenario rain) replaces the climate rain of the day.
+    void update_habitat_day(float gamma_t = 0.0f,
+                            const std::vector<float>* rain_override = nullptr);
+    /// Moisture index z of every cell after the last update_habitat_day.
+    const std::vector<float>& z() const { return z_; }
+    /// Pool route: registers every grid cell as a candidate cell (so every cell has
+    /// a patch id and a daily temperature) and returns the id of each cell.
+    std::vector<int64_t> register_all_cells();
 
     /// Species salinity high-tolerance (psu). Patches whose water
     /// salinity exceeds this cannot breed (activated=false). Engine

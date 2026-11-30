@@ -413,6 +413,7 @@ OUTPUT
     std::string env_path;
     std::string habitat_path;
     std::string output_path;
+    std::string lc_artifact_path;   // pool route (pools.enabled)
 
     std::string seeding_mode = "random-viable";
     double      detection_radius_km = 5.0;
@@ -538,6 +539,12 @@ OUTPUT
                     "Candidate habitat GeoPackage (.gpkg). Each feature: "
                     "row, col, habitat_potential, dynamics.")
         ->required()
+        ->check(CLI::ExistingFile)
+        ->group("Input Data");
+    run->add_option("--lc-class-fractions", lc_artifact_path,
+                    "100 m land-cover class-count artefact (contract habitat 5.0). "
+                    "Read only with pools.enabled = true: the pool registry is "
+                    "generated from it (a scenario with explicit pools needs none).")
         ->check(CLI::ExistingFile)
         ->group("Input Data");
     run->add_option("--output", output_path,
@@ -914,8 +921,14 @@ OUTPUT
                                              warmup_bands > 0
                                                  ? warmup_bands + days
                                                  : days);
-            const int32_t required =
+            int32_t required =
                 (warmup_bands > 0) ? (warmup_bands + days) : days;
+            // A pool scenario with its own rain series may outlast the env NC:
+            // only temperature comes from it, and the last band repeats.
+            if (mal_abm_fast::load_config().pools.enabled && seeding_config.scenario &&
+                !seeding_config.scenario->rain_series_mm.empty() && warmup_bands == 0) {
+                required = std::min(required, shared_climate->n_days());
+            }
             if (required > 0 && shared_climate->n_days() < required) {
                 throw std::runtime_error(
                     "env NC file has " + std::to_string(shared_climate->n_days())
@@ -1042,7 +1055,8 @@ OUTPUT
             engine_ptr = std::make_unique<mal_abm_fast::Engine>(
                 aoi, thread_climate, habitat_path, rng, start_date,
                 seeding_config, overrides, hosts_path,
-                wind_field_path, transmission_params, warmup_bands);
+                wind_field_path, transmission_params, warmup_bands,
+                mal_abm_fast::PoolRunOptions{seed_rollout, lc_artifact_path});
         } catch (const std::exception& e) {
             std::cerr << "abm_run: rollout " << i
                       << " failed to build engine: " << e.what() << "\n";
@@ -1371,6 +1385,11 @@ OUTPUT
             engine.snapshot(rollout_path, year, month,
                             static_cast<int32_t>(seed_rollout),
                             n_rollouts, i);
+            if (engine.pools() != nullptr) {
+                std::filesystem::path metrics(rollout_path);
+                metrics.replace_extension("");
+                engine.write_pool_metrics(metrics.string() + "_pool_metrics.json");
+            }
 
             // Final transmission snapshot (M7.4)
             if (enable_transmission) {

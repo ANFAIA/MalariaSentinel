@@ -22,11 +22,16 @@
 // geodesy metres-per-degree accessor. This is a coarse approximation
 // but adequate for "snap a village to the nearest patch".
 #include "mal_abm_fast/seeding.hpp"
+#include "mal_abm_fast/config.hpp"
 #include "mal_abm_fast/host_cascade.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <set>
@@ -364,6 +369,103 @@ void parse_stage(const std::string& name, const std::string& path,
                   "unsupported stage '" + name + "' (expected EGG, L1..L4, PUPA)");
 }
 
+// Pool-form stage: "egg" | "larva" (needs instar 1..4) | "pupa", any case,
+// or the legacy names EGG, L1..L4, PUPA.
+void parse_pool_stage(const Json& c, const std::string& path, const std::string& where,
+                      AquaticStage& stage, uint8_t& instar) {
+    if (!c.contains("stage") || !c.at("stage").is_string()) {
+        scenario_fail(path, where + ".stage", "required string");
+    }
+    std::string name = c.at("stage").get<std::string>();
+    for (char& ch : name) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+    const int given = c.contains("instar") ? static_cast<int>(c.at("instar").get<double>()) : -1;
+    if (name == "LARVA") {
+        if (given < 1 || given > 4) {
+            scenario_fail(path, where + ".instar", "a larva needs an instar in 1..4");
+        }
+        stage = AquaticStage::LARVA;
+        instar = static_cast<uint8_t>(given);
+        return;
+    }
+    parse_stage(name, path, where + ".stage", stage, instar);
+    if (given > 0 && given != instar) {
+        scenario_fail(path, where + ".instar", "disagrees with the stage");
+    }
+}
+
+PoolType parse_pool_type(const std::string& name, const std::string& path,
+                         const std::string& where) {
+    if (name == "Open") return PoolType::Open;
+    if (name == "Crop") return PoolType::Crop;
+    if (name == "Urban") return PoolType::Urban;
+    if (name == "Surface") return PoolType::Surface;
+    if (name == "Wetland") return PoolType::Wetland;
+    scenario_fail(path, where, "must be Open, Crop, Urban, Surface or Wetland");
+}
+
+// The nightly rain depths of rain_sample source "paaijmans_nights": the
+// calibration CSV (columns doy, rain_mm, ...), taken from MAL_PAAIJMANS_NIGHTS
+// or searched upwards from the constants file in use, the scenario file, the
+// executable and the working directory.
+std::vector<double> load_paaijmans_nights(const std::string& scenario_path) {
+    namespace fs = std::filesystem;
+    constexpr const char* kName = "paaijmans2007_fig1_nightly_rain.csv";
+    std::string found;
+    std::error_code ec;
+    if (const char* env = std::getenv("MAL_PAAIJMANS_NIGHTS")) {
+        found = env;
+    } else {
+        const std::vector<fs::path> roots = {
+            fs::path(resolve_config_path()), fs::path(scenario_path),
+            fs::path(executable_dir()) / "mal_abm_fast", fs::current_path(ec)};
+        for (const auto& root : roots) {
+            fs::path dir = fs::absolute(root, ec);
+            for (int depth = 0; depth < 10 && found.empty(); ++depth) {
+                for (const fs::path& cand :
+                     {dir / "calibration" / kName, dir / "config" / "calibration" / kName,
+                      dir / "mal-core" / "config" / "calibration" / kName}) {
+                    if (fs::is_regular_file(cand, ec)) {
+                        found = cand.string();
+                        break;
+                    }
+                }
+                if (!dir.has_parent_path() || dir.parent_path() == dir) break;
+                dir = dir.parent_path();
+            }
+            if (!found.empty()) break;
+        }
+    }
+    std::ifstream in(found);
+    if (found.empty() || !in) {
+        throw std::runtime_error(std::string("rain_sample: cannot find ") + kName +
+                                 " (set MAL_PAAIJMANS_NIGHTS)");
+    }
+    std::vector<double> nights;
+    std::string line;
+    int col = -1;
+    while (std::getline(in, line)) {
+        if (line.empty() || line[0] == '#') continue;
+        std::vector<std::string> cells;
+        size_t start = 0;
+        for (;;) {
+            const size_t comma = line.find(',', start);
+            cells.push_back(line.substr(start, comma == std::string::npos ? comma : comma - start));
+            if (comma == std::string::npos) break;
+            start = comma + 1;
+        }
+        if (col < 0) {
+            for (size_t i = 0; i < cells.size(); ++i) {
+                if (cells[i].rfind("rain_mm", 0) == 0) col = static_cast<int>(i);
+            }
+            if (col < 0) throw std::runtime_error("rain_sample: no rain_mm column in " + found);
+            continue;
+        }
+        nights.push_back(std::stod(cells.at(static_cast<size_t>(col))));
+    }
+    if (nights.empty()) throw std::runtime_error("rain_sample: no nights in " + found);
+    return nights;
+}
+
 }  // namespace
 
 ScenarioSpec load_scenario_spec(const std::string& path) {
@@ -377,7 +479,10 @@ ScenarioSpec load_scenario_spec(const std::string& path) {
     }
     check_keys(root,
                {"id", "mode", "seed", "days", "agents", "aquatic", "humans",
-                "livestock", "overrides", "variants", "expectations"},
+                "livestock", "overrides", "variants", "expectations",
+                // pool route (plan charcas-individuales, DIP section 2)
+                "pools", "z_fixed", "rain_series_mm", "rain_sample", "salinity_psu",
+                "females", "observe_from_day"},
                path, "$");
 
     ScenarioSpec spec;
@@ -446,6 +551,28 @@ ScenarioSpec load_scenario_spec(const std::string& path) {
         for (size_t i = 0; i < root.at("aquatic").size(); ++i) {
             const std::string where = "$.aquatic[" + std::to_string(i) + "]";
             const Json& c = root.at("aquatic")[i];
+            if (c.is_object() && c.contains("pool_id")) {
+                check_keys(c, {"pool_id", "stage", "instar", "development", "count"}, path, where);
+                ScenarioAquatic pa;
+                const double pid = number_field(c, "pool_id", path, where);
+                if (pid < 0.0 || pid != std::floor(pid)) {
+                    scenario_fail(path, where + ".pool_id", "must be a non-negative integer");
+                }
+                pa.pool_id = static_cast<int64_t>(pid);
+                parse_pool_stage(c, path, where, pa.stage, pa.instar);
+                pa.development =
+                    static_cast<float>(optional_number(c, "development", 0.0, path, where));
+                if (pa.development < 0.0f || pa.development >= 1.0f) {
+                    scenario_fail(path, where + ".development", "must lie in [0, 1)");
+                }
+                const double n = number_field(c, "count", path, where);
+                if (n < 0.0 || n != static_cast<double>(static_cast<int64_t>(n))) {
+                    scenario_fail(path, where + ".count", "must be a non-negative integer");
+                }
+                pa.count = static_cast<int64_t>(n);
+                spec.aquatic.push_back(pa);
+                continue;
+            }
             check_keys(c, {"x", "y", "cell_id", "stage", "instar", "development", "count"},
                        path, where);
             ScenarioAquatic aq;
@@ -526,6 +653,108 @@ ScenarioSpec load_scenario_spec(const std::string& path) {
             }
             spec.overrides[it.key()] = it.value().get<double>();
         }
+    }
+
+    // -- pool route (plan charcas-individuales, DIP section 2) --------------
+    if (root.contains("pools")) {
+        std::set<uint32_t> ids;
+        for (size_t i = 0; i < root.at("pools").size(); ++i) {
+            const std::string where = "$.pools[" + std::to_string(i) + "]";
+            const Json& pj = root.at("pools")[i];
+            check_keys(pj, {"id", "x", "y", "area_m2", "xi", "type"}, path, where);
+            ScenarioPool pl;
+            const double id = number_field(pj, "id", path, where);
+            if (id < 0.0 || id != std::floor(id)) {
+                scenario_fail(path, where + ".id", "must be a non-negative integer");
+            }
+            pl.id = static_cast<uint32_t>(id);
+            pl.x = number_field(pj, "x", path, where);
+            pl.y = number_field(pj, "y", path, where);
+            pl.area_m2 = number_field(pj, "area_m2", path, where);
+            pl.xi = number_field(pj, "xi", path, where);
+            if (!(pl.area_m2 > 0.0)) scenario_fail(path, where + ".area_m2", "must be > 0");
+            if (pl.xi < 0.0 || pl.xi > 1.0) scenario_fail(path, where + ".xi", "must lie in [0, 1]");
+            if (!pj.contains("type") || !pj.at("type").is_string()) {
+                scenario_fail(path, where + ".type", "required string");
+            }
+            pl.type = parse_pool_type(pj.at("type").get<std::string>(), path, where + ".type");
+            if (!ids.insert(pl.id).second) scenario_fail(path, where + ".id", "repeated id");
+            spec.pools.push_back(pl);
+        }
+        if (!ids.empty() && *ids.rbegin() != ids.size() - 1) {
+            scenario_fail(path, "$.pools", "ids must be 0..n-1");
+        }
+    }
+    for (const auto& aq : spec.aquatic) {
+        if (aq.pool_id >= 0 && aq.pool_id >= static_cast<int64_t>(spec.pools.size()) &&
+            !spec.pools.empty()) {
+            scenario_fail(path, "$.aquatic",
+                          "pool_id " + std::to_string(aq.pool_id) + " is not in $.pools");
+        }
+    }
+    if (root.contains("z_fixed")) {
+        const double z = number_field(root, "z_fixed", path, "$");
+        if (z < 0.0 || z > 1.0) scenario_fail(path, "$.z_fixed", "must lie in [0, 1]");
+        spec.z_fixed = z;
+    }
+    if (root.contains("rain_series_mm") && root.contains("rain_sample")) {
+        scenario_fail(path, "$.rain_sample", "excludes rain_series_mm");
+    }
+    if (root.contains("rain_series_mm")) {
+        for (const auto& v : root.at("rain_series_mm")) {
+            if (!v.is_number() || v.get<double>() < 0.0) {
+                scenario_fail(path, "$.rain_series_mm", "must hold numbers >= 0");
+            }
+            spec.rain_series_mm.push_back(v.get<double>());
+        }
+        if (spec.rain_series_mm.size() != static_cast<size_t>(spec.days)) {
+            scenario_fail(path, "$.rain_series_mm", "length must equal days");
+        }
+    }
+    if (root.contains("rain_sample")) {
+        const Json& rs = root.at("rain_sample");
+        check_keys(rs, {"source", "n"}, path, "$.rain_sample");
+        if (!rs.contains("source") || rs.at("source") != "paaijmans_nights") {
+            scenario_fail(path, "$.rain_sample.source", "must be 'paaijmans_nights'");
+        }
+        spec.rain_sample_nights = load_paaijmans_nights(path);
+        const double n = number_field(rs, "n", path, "$.rain_sample");
+        if (n != static_cast<double>(spec.rain_sample_nights.size())) {
+            scenario_fail(path, "$.rain_sample.n",
+                          "the calibration file holds " +
+                              std::to_string(spec.rain_sample_nights.size()) + " nights");
+        }
+    }
+    if (root.contains("salinity_psu")) {
+        const double psu = number_field(root, "salinity_psu", path, "$");
+        if (psu < 0.0) scenario_fail(path, "$.salinity_psu", "must be >= 0");
+        spec.salinity_psu = psu;
+    }
+    if (root.contains("females")) {
+        for (size_t i = 0; i < root.at("females").size(); ++i) {
+            const std::string where = "$.females[" + std::to_string(i) + "]";
+            const Json& f = root.at("females")[i];
+            check_keys(f, {"x", "y", "state"}, path, where);
+            ScenarioAgent ag;
+            ag.x = number_field(f, "x", path, where);
+            ag.y = number_field(f, "y", path, where);
+            ag.sex = AdultSex::FEMALE;
+            const std::string st = (f.contains("state") && f.at("state").is_string())
+                                       ? f.at("state").get<std::string>()
+                                       : std::string();
+            if (st == "gravid") ag.state = GonotrophicState::GRAVID;
+            else if (st == "host_seeking") ag.state = GonotrophicState::HOST_SEEKING;
+            else scenario_fail(path, where + ".state", "must be 'gravid' or 'host_seeking'");
+            spec.agents.push_back(ag);
+            ++spec.n_females;
+        }
+    }
+    if (root.contains("observe_from_day")) {
+        const double d = number_field(root, "observe_from_day", path, "$");
+        if (d < 0.0 || d >= days || d != std::floor(d)) {
+            scenario_fail(path, "$.observe_from_day", "must be an integer in [0, days)");
+        }
+        spec.observe_from_day = static_cast<int32_t>(d);
     }
     return spec;
 }

@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -458,4 +459,36 @@ TEST(CoordinatorModel, SalinityAboveHiTolDeactivatesPatch) {
 
     std::filesystem::remove(nc_path);
     std::filesystem::remove_all(temp_dir("coordinator_salinity_hab"));
+}
+
+// Pool route (plan charcas-individuales): the coordinator takes the scenario
+// rain for z and gives every cell a patch id.
+TEST(CoordinatorModel, PoolRouteRainOverrideAndAllCellsRegistered) {
+    using namespace mal_abm_fast;
+    GDALAllRegister();
+    AOI aoi = make_aoi_4x4();
+    const auto nc_path = MakeTmpEnvNC();
+    std::filesystem::remove(nc_path);
+    WriteSyntheticEnvNC(nc_path, 1);
+    auto climate = std::make_shared<ClimateEngine>();
+    climate->load_from_env_nc(nc_path.string(), aoi);
+    const std::string hab_path = write_hab_gpkg("coordinator_pool", aoi, 2, 2);
+    HabitatEngine habitat;
+    habitat.load_from_gpkg(hab_path, aoi);
+    CoordinatorModel coord(std::move(aoi), climate, std::move(habitat), int32_t{1},
+                           make_date(2024, 1, 1));
+
+    const size_t n = static_cast<size_t>(climate->h()) * static_cast<size_t>(climate->w());
+    const std::vector<float> dry(n, 0.0f);
+    coord.update_habitat_day(0.0f, &dry);
+    ASSERT_EQ(coord.z().size(), n);
+    for (const float z : coord.z()) EXPECT_EQ(z, 0.0f);
+    coord.update_habitat_day();                      // the climate rain (60 mm)
+    for (const float z : coord.z()) EXPECT_GT(z, 0.99f);
+
+    const std::vector<int64_t> pid = coord.register_all_cells();
+    ASSERT_EQ(pid.size(), n);
+    EXPECT_EQ(std::set<int64_t>(pid.begin(), pid.end()).size(), n);
+    EXPECT_EQ(coord.to_dataframe().size(), n);
+    std::filesystem::remove(nc_path);
 }

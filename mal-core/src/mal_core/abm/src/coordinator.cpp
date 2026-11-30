@@ -89,7 +89,8 @@ void CoordinatorModel::warm_up_pluvial(int32_t n_warmup_bands) {
     (void)z_cold;
 }
 
-void CoordinatorModel::update_habitat_day(float gamma_t) {
+void CoordinatorModel::update_habitat_day(float gamma_t,
+                                          const std::vector<float>* rain_override) {
     // MVP: gamma_T = 0 keeps drying purely rain-driven (plan §6.4 —
     // temperature already acts through the aquatic development and
     // adult-survival submodels; a second penalty would double-count).
@@ -118,7 +119,7 @@ void CoordinatorModel::update_habitat_day(float gamma_t) {
 
     // 1. Pluvial state advance (rain-driven only in the MVP).
     for (size_t i = 0; i < n; ++i) {
-        const float rain = climate_->rain_daily()[i];
+        const float rain = rain_override ? (*rain_override)[i] : climate_->rain_daily()[i];
         z_[i] = update_z_step(
                 z_[i], std::max(0.0f, rain),
                 static_cast<float>(load_config().pluvial.delta_days));
@@ -180,6 +181,35 @@ int64_t CoordinatorModel::register_scenario_cell(int32_t row, int32_t col) {
                                                 : next_patch_id_++;
     }
     patch_registry_[cell] = pid;
+    return pid;
+}
+
+std::vector<int64_t> CoordinatorModel::register_all_cells() {
+    const int32_t H = climate_->h();
+    const int32_t W = climate_->w();
+    std::vector<int64_t> pid(static_cast<size_t>(H) * static_cast<size_t>(W), -1);
+    // Same rule as register_scenario_cell: the gpkg index (last patch of the
+    // cell wins), else the stable registry, else a new id.
+    const auto& patches = habitat_.patches();
+    for (size_t i = 0; i < patches.size(); ++i) {
+        const auto& p = patches[i];
+        if (p.row < 0 || p.col < 0 || p.row >= H || p.col >= W) continue;
+        pid[static_cast<size_t>(p.row) * static_cast<size_t>(W) + static_cast<size_t>(p.col)] =
+            static_cast<int64_t>(i);
+    }
+    for (int32_t r = 0; r < H; ++r) {
+        for (int32_t c = 0; c < W; ++c) {
+            const size_t idx = static_cast<size_t>(r) * static_cast<size_t>(W) +
+                               static_cast<size_t>(c);
+            const std::pair<int32_t, int32_t> cell{r, c};
+            if (pid[idx] < 0) {
+                const auto it = patch_registry_.find(cell);
+                pid[idx] = (it != patch_registry_.end()) ? it->second : next_patch_id_++;
+            }
+            patch_registry_[cell] = pid[idx];
+            scenario_cells_.push_back(cell);
+        }
+    }
     return pid;
 }
 
