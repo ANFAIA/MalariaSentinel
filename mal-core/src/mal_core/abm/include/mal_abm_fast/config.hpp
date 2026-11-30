@@ -64,16 +64,6 @@ struct HabitatCfg {
     std::map<std::string, std::string> dynamics;    ///< persistent | pluvial
     size_t num_persistent = 0;                      ///< DERIVED at load
     std::array<bool, kNumZoneId> persistent_zone{}; ///< ZoneId→dynamics==persistent
-    /// Habitat-accuracy index S above which a cell counts as a live
-    /// (activated) patch; below it the cell counts as habitat-dry and its
-    /// aquatic cohorts desiccate (`habitat.activation_min_engine`).
-    double activation_min_engine = 0.0;
-    /// Minimum habitat potential S a cell must reach to become a candidate
-    /// patch at all — the union of the coordinator's candidate filter and the
-    /// habitat engine's feature floor (`habitat.candidate_min_engine`).
-    /// Distinct from ingest.candidate_min_ingest, which the ingest census
-    /// applies instead.
-    double candidate_min_engine = 0.0;
 };
 
 /// Rain-driven state of the pluvial (seasonal) habitats: the shared
@@ -111,13 +101,6 @@ struct AquaticStressCfg {
     /// Rate (1/day) at which the desiccation ramp grows with each day past
     /// the grace period (`aquatic_stress.desicc_ramp_decay`).
     double desicc_ramp_decay = 0.0;
-    /// Daily rainfall (mm) at or above which heavy rain washes aquatic
-    /// cohorts out of their patches (`aquatic_stress.wash_threshold_mm`).
-    double wash_threshold_mm = 0.0;
-    /// Maximum fraction (in [0,1]) of a patch's aquatic cohorts that a
-    /// single heavy-rain event can wash out
-    /// (`aquatic_stress.wash_fraction_max`).
-    double wash_fraction_max = 0.0;
     /// Highest larval instar (index) still vulnerable to desiccation;
     /// instars above it are not affected by the desiccation stressor
     /// (`aquatic_stress.vulnerable_instar_max`).
@@ -232,21 +215,11 @@ struct SpeciesCfg {
     /// (species_params.hpp, coordinator) and as the fallback of the species
     /// registry (`species.default_species`).
     std::string default_species;
-    double k_ref = 0.0;                         ///< [ind·km⁻²·d⁻¹]
     std::map<std::string, SpeciesRow> rows;     ///< named rows, by NAME
     /// Habitat affinities (fraction per habitat type, Σ=1) of the
     /// species-neutral row, used by runs that select no explicit species
     /// (`species.neutral.weights`).
     std::array<double, kNumZoneId> neutral_weights{};
-};
-
-/// Availability of the persistent habitats (`capacity:` section of
-/// model_constants.yaml).
-struct CapacityCfg {
-    /// Availability factor A (dimensionless, in [0,1]) applied to every
-    /// persistent habitat whose potential is positive
-    /// (`capacity.persistent_availability`).
-    double persistent_availability = 0.0;
 };
 
 /// Geodesic constants used to convert between metric distances and
@@ -288,11 +261,6 @@ struct IngestCfg {
     /// Default cell size (m) of the simulation grid when the run does not
     /// override the AOI resolution (`ingest.cell_size_hint_m`).
     double cell_size_hint_m = 0.0;
-    /// Habitat-potential floor (index) applied by the ingest census when it
-    /// marks candidate patches — a deliberately different role from
-    /// habitat.candidate_min_engine, which the engine applies afterwards
-    /// (`ingest.candidate_min_ingest`).
-    double candidate_min_ingest = 0.0;
     /// Minimum radius (in cells) of the morphological dilation applied to
     /// the land/ocean masks (`ingest.min_dilation_radius_cells`). Loaded
     /// into this struct but read by no engine code.
@@ -512,12 +480,6 @@ struct HostSeekingCfg {
 /// Search for a breeding site: the attraction plume and the geometry of
 /// the search (`oviposition:` section of model_constants.yaml).
 struct OvipositionCfg {
-    /// Decay length (m) of the oviposition attraction plume around a
-    /// breeding site (`oviposition.scale_m`).
-    double scale_m = 0.0;
-    /// Length (m) of the step taken while moving towards a breeding site
-    /// (`oviposition.step_m`).
-    double step_m = 0.0;
     /// Maximum number of days a female keeps searching for a breeding site
     /// before giving up (`oviposition.timeout_days`).
     int timeout_days = 0;
@@ -666,7 +628,6 @@ struct ModelConfig {
     /// persistent/pluvial dynamics of each type and the zone masks derived
     /// from them.
     HabitatCfg habitat_types;
-    HabitatCfg habitat;   ///< activation/candidate thresholds
     /// The `pluvial:` section — the rain-driven wetness state of the
     /// seasonal habitats.
     PluvialCfg pluvial;
@@ -678,9 +639,6 @@ struct ModelConfig {
     /// The `species:` section — the species rows, the active species and
     /// the capacity constant.
     SpeciesCfg species;
-    /// The `capacity:` section — the availability of the persistent
-    /// habitats.
-    CapacityCfg capacity;
     /// The `geodesy:` section — Earth radius and the degrees-to-metres
     /// conversion.
     GeodesyCfg geodesy;
@@ -739,18 +697,5 @@ std::string executable_dir();
 /// Habitat-type name → ZoneId (static mapping table; throws ConfigError
 /// on an unknown name). wetland_pluvial has NO ZoneId — nullopt.
 std::optional<ZoneId> zone_id_of_habitat(const std::string& name);
-
-/// Habitat-accuracy threshold S above which a cell counts as a live
-/// (activated) patch; reads habitat.activation_min_engine from the
-/// configuration singleton.
-inline float habitat_activation_min() {
-    return static_cast<float>(load_config().habitat.activation_min_engine);
-}
-
-/// Habitat-potential floor a cell must clear to become a candidate patch;
-/// reads habitat.candidate_min_engine from the configuration singleton.
-inline float habitat_candidate_min_engine() {
-    return static_cast<float>(load_config().habitat.candidate_min_engine);
-}
 
 }  // namespace mal_abm_fast

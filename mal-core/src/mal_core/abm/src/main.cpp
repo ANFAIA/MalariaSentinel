@@ -352,9 +352,9 @@ OpenMP parallelism for multi-rollout execution.
 ARCHITECTURE
   Engine
     ├── ClimateEngine      — daily temperature + rainfall, habitat statics
-    ├── HabitatEngine      — candidate habitat patches (gpkg) with potential
+    ├── PoolWorld         — breeding pools from the 100 m artefact (registry, search index)
     ├── HostLandscape       — human/livestock density grids (optional)
-    ├── CoordinatorModel   — patch activation, state aggregation
+    ├── CoordinatorModel   — pool water state, state aggregation
     └── MosquitoSubmodel   — population lifecycle
           ├── AquaticCohortBank  — egg → larva → pupa development
           ├── GonotrophicCycle   — female biting/oviposition state machine
@@ -382,9 +382,8 @@ DAILY SIMULATION LOOP (Engine::step)
   6. advance date by 1 day
 
 OUTPUT
-  State COG (.tif): 2 bands (contract 4.0 — raw adult counts per cell)
-    Band 1 — adult_patch_count (adults associated via their patch, post-dispersal)
-    Band 2 — adult_cell_count (adults at their current position)
+  State COG (.tif): 1 band (contract 5.0 — raw adult counts per cell)
+    Band 1 — adult_cell_count (adults at their current position)
   Sidecar JSON: metadata, rollout info, contract version
 )mal");
     app.set_version_flag("--version", "0.1.0");
@@ -410,7 +409,7 @@ OUTPUT
     int         threads = 0;
     std::string env_path;
     std::string output_path;
-    std::string lc_artifact_path;   // pool route (pools.enabled)
+    std::string lc_artifact_path;   // pool route
 
     std::string seeding_mode = "random-viable";
     double      detection_radius_km = 5.0;
@@ -531,7 +530,7 @@ OUTPUT
         ->group("Input Data");
     run->add_option("--lc-class-fractions", lc_artifact_path,
                     "100 m land-cover class-count artefact (contract habitat 5.0). "
-                    "Read only with pools.enabled = true: the pool registry is "
+                    "Read only with the pool route: the pool registry is "
                     "generated from it (a scenario with explicit pools needs none).")
         ->check(CLI::ExistingFile)
         ->group("Input Data");
@@ -856,7 +855,9 @@ OUTPUT
         // The scenario is the whole population: no human seeding, no
         // prevalence seeded from the human grid.
         human_seeding_mode = "none";
-        initial_human_prevalence = 0.0;
+        // Semantic zero (no seeded prevalence in a scenario run), not a model value.
+        constexpr double kNoSeededPrevalence = 0.0;
+        initial_human_prevalence = kNoSeededPrevalence;
     }
 
     // -- AOI resolution ------------------------------------------------

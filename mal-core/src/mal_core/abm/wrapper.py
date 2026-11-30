@@ -275,7 +275,7 @@ def run_abm_from_manifest(
     #
     # TRANSMISSION GIF (plan 05): when the run has enable_transmission, the
     # C++ binary ALSO emits a second, automatic GIF named
-    # `<stem>_transmission.gif` (sibling of the habitat GIF, or of `--output`
+    # `<stem>_transmission.gif` (sibling of the plain GIF, or of `--output`
     # when `--gif` is absent). It shares --gif-every/--gif-fps/--gif-max-width
     # and needs NO new kwarg here — its path is computed inside the binary.
     # The binary writes the structured sibling `<stem>_transmission_debug.jsonl`

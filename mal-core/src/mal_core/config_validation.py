@@ -28,7 +28,7 @@ loader tests):
 * ``species.default_species`` is one of the named species rows.
 * ``geodesy.metres_per_deg_lat == π · earth_radius_m / 180`` (±1e-9).
 * ``contracts.*`` match ``mayor.menor``; ``ingest.nodata_*`` are negative;
-  ``species.k_ref > 0``; ``version > 0``.
+  ``version > 0``.
 * ``transmission.*`` probabilities/fractions in ``[0, 1]`` and durations
   positive; ``thermal.*`` thresholds ordered (tmin < topt < tmax) with
   positive scales; ``gonotrophic`` egg batch ``0 < min <= mean <= max <= n``;
@@ -126,12 +126,6 @@ class HabitatTypes(_StrictModel):
     dynamics: dict[str, Literal["persistent", "pluvial"]]
 
 
-class Habitat(_StrictModel):
-    """The engine's habitat thresholds: when a patch is activated and when a habitat candidate is admitted."""
-    activation_min_engine: float
-    candidate_min_engine: float
-
-
 class Pluvial(_StrictModel):
     """The parameters of the pluvial, rain-fed habitat response: rainfall scaling, dry memory and cold start."""
     rain_scale_mm: float
@@ -141,12 +135,10 @@ class Pluvial(_StrictModel):
 
 
 class AquaticStress(_StrictModel):
-    """The desiccation and washout stress applied to the aquatic stages."""
+    """The desiccation stress applied to the aquatic stages."""
     desicc_grace_days: float
     desicc_base_daily: float
     desicc_ramp_decay: float
-    wash_threshold_mm: float
-    wash_fraction_max: float
     vulnerable_instar_max: int
     desicc_late_grace_days: float
     desicc_late_daily: float
@@ -206,9 +198,8 @@ class NeutralRow(_StrictModel):
 
 
 class Species(_StrictModel):
-    """The species section: the default species, the reference capacity and one parameter row per species."""
+    """The species section: the default species and one parameter row per species."""
     default_species: str
-    k_ref: float
     coluzzii: SpeciesRow
     gambiae_ss: SpeciesRow
     funestus: SpeciesRow
@@ -220,11 +211,6 @@ class Species(_StrictModel):
     def named_rows(self) -> dict[str, SpeciesRow]:
         """The six named species parameter rows, keyed by species name."""
         return {name: getattr(self, name) for name in NAMED_SPECIES}
-
-
-class Capacity(_StrictModel):
-    """The scaling of the habitat capacity relative to the reference value."""
-    persistent_availability: float
 
 
 class Geodesy(_StrictModel):
@@ -244,7 +230,6 @@ class Ingest(_StrictModel):
     coastline_resolution: str
     sea_water_floor: float
     cell_size_hint_m: float
-    candidate_min_ingest: float
     min_dilation_radius_cells: int
     fill_frac_valid_max: float
     ocean_mask_threshold: float
@@ -343,9 +328,7 @@ class HostSeeking(_StrictModel):
 
 
 class Oviposition(_StrictModel):
-    """The oviposition site-search parameters: the attraction kernel scale and the search geometry."""
-    scale_m: float
-    step_m: float
+    """The oviposition site-search parameters: the search timeout and the perception geometry."""
     timeout_days: int
     perception_radius_m: float
     edge_weight: float
@@ -432,12 +415,10 @@ class ModelConfig(_StrictModel):
     version: int
     contracts: Contracts
     habitat_types: HabitatTypes
-    habitat: Habitat
     pluvial: Pluvial
     aquatic_stress: AquaticStress
     urban: Urban
     species: Species
-    capacity: Capacity
     geodesy: Geodesy
     ingest: Ingest
     wildlife: Wildlife
@@ -670,10 +651,6 @@ class ModelConfig(_StrictModel):
                         f"species.{name}.activity_weights sum {act_total!r} "
                         "!= 1.0 (±1e-9)")
 
-        if self.species.k_ref <= 0:
-            errors.append(
-                f"species.k_ref must be > 0, got {self.species.k_ref!r}")
-
         self._check_movement_blood_male_keys(errors)
 
         expected_mpd = math.pi * self.geodesy.earth_radius_m / 180.0
@@ -803,11 +780,6 @@ class ModelConfig(_StrictModel):
                 "gonotrophic egg batch must satisfy 0 < min <= mean <= max "
                 f"<= n, got {gono.egg_batch_min!r}/{gono.egg_batch_mean!r}/"
                 f"{gono.egg_batch_max!r}/{gono.egg_batch_n!r}")
-
-        if self.oviposition.step_m <= 0:
-            errors.append(
-                f"oviposition.step_m must be > 0, got "
-                f"{self.oviposition.step_m!r}")
 
         for name, hour in (("dispersal.night_start_hour",
                             self.dispersal.night_start_hour),

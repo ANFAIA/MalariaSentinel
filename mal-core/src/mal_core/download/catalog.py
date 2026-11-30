@@ -59,19 +59,15 @@ INGEST_ARTIFACTS: dict[str, IngestArtifact] = {
         "Daily env NetCDF (time,y,x) — the C++ ABM climate/habitat input",
         required_for_abm=True,
     ),
-    "habitat": IngestArtifact(
-        "habitat", "mal_core.ingest.env.build_env_tensor",
-        "Habitat patches GeoPackage", required_for_abm=True,
-    ),
-    # 100 m Dynamic World class counts (contract ``habitat`` 5.0). Registered
-    # in W1 as NOT required: the engine does not read it until W2 and the
-    # GeoPackage above stays the habitat input until W3, when this entry
-    # becomes required_for_abm=True and ``habitat`` stops being so.
+    # 100 m Dynamic World class counts (contract ``habitat`` 5.0): the only
+    # habitat input of the ABM (individual breeding pools). Built by the
+    # ingest stage (mal_core.ingest.env.build_env_tensor) when Earth Engine
+    # is available.
     "lc_class_fractions_100m": IngestArtifact(
         "lc_class_fractions_100m",
         "mal_core.ingest.daily_nc.build_lc_class_fractions_100m",
         "100 m land-cover class counts NetCDF (block_y, block_x, class=9, uint8)",
-        required_for_abm=False,
+        required_for_abm=True,
     ),
     "host_static": IngestArtifact(
         "host_static", "mal_core.ingest.hosts.build_host_dataset",
@@ -498,7 +494,6 @@ def register_existing(
     # Ingest artifacts — conventional names mirror what each builder writes.
     artifact_patterns = {
         "env": f"{aoi}_regional_*_env.nc",
-        "habitat": f"{aoi}_habitat_patches.gpkg",
         "lc_class_fractions_100m": f"{aoi}_lc_class_fractions_100m.nc",
         "host_static": f"{aoi}_host_static.nc",
         "host_manifest": "host_manifest.json",

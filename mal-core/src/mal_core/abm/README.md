@@ -29,25 +29,22 @@ top-level `mal-abm-fast/` package no longer exists).
 
 ## Individual breeding pools (plan `charcas-individuales`)
 
-The engine is changing from habitat patches (one candidate cell, a static
-potential and a capacity per cell) to **individual breeding pools**: a
-registry of water bodies, each with a position, an area, a type and a water
+The engine runs individual breeding pools, which replace the former habitat patches (one candidate cell, a static
+potential and a capacity per cell). The engine keeps a
+registry of pools, each with a position, an area, a type and a water
 threshold; larval competition per pool; a graded loss of larvae to rain; and a
 gravid female that chooses a pool within her perception radius and flies to
 it the same day. The model is described in
 `docs/concepts/abm/odd-2010-malariasentinel.tex` (Section 7.1, 7.2 and 7.4) and
 the plan is `docs/plans/in-process/charcas-individuales.md`.
 
-### The `pools.enabled` switch
+### The pool route (the only route)
 
-`pools.enabled` in `mal-core/config/model_constants.yaml` selects the path. The
-daily loop does not read it until the integration wave of the plan (W2); until
-then the pool libraries are built and unit-tested only.
-
-| Value | Behaviour |
-|---|---|
-| `false` (current default) | The previous patch path runs untouched. E00-E19 are identical bit for bit to `tests/golden/base_E00_E19/`. The pool files below are compiled and unit-tested but not wired into the daily loop. |
-| `true` | The engine reads the 100 m class-count artefact, builds the `PoolRegistry`, the `PoolWorld` and the pool cohort bank, runs the daily order of the plan (TP section 8) and passes a `PoolContext` to the female. The default flips to `true` at the cutover wave, which also retires the patch path and the habitat GeoPackage. |
+The engine runs the individual-pool design only. There is no switch: the former
+patch route (one candidate cell per GeoPackage point) has been removed. The
+daily loop reads the 100 m class-count artefact (`--lc-class-fractions`), builds
+the `PoolRegistry`, the `PoolWorld` and the pool cohort bank, and runs the daily
+order of the plan (TP section 8).
 
 ### New files (one library per package)
 
@@ -153,7 +150,7 @@ Direct binary invocation (matching what the wrapper does):
 ./bin/mal_abm_fast_darwin run \
     --aoi ghana --year 2024 --month 6 --seed 1 --days 30 \
     --env    data/ghana/ghana_regional_2024_2025_env.nc \
-    --habitat data/ghana/ghana_habitat_patches.gpkg \
+    --lc-class-fractions data/ghana/ghana_lc_class_fractions_100m.nc \
     --output /tmp/rollout/state.tif
 ```
 
@@ -161,7 +158,7 @@ Direct binary invocation (matching what the wrapper does):
 
 `./bin/mal_abm_fast run --help` documents all of them. Main groups:
 
-- **Grid/inputs**: `--aoi` | `--bbox/--crs/--resolution-m/--scale`, `--env`, `--habitat`, `--hosts`, `--wind-field`
+- **Grid/inputs**: `--aoi` | `--bbox/--crs/--resolution-m/--scale`, `--env`, `--lc-class-fractions`, `--hosts`, `--wind-field`
 - **Run shape**: `--year --month --days(1..731) --seed --n-rollouts --threads --snapshot-every --max-population`
 - **Mosquito dynamics**: `--disperse-prob/--disperse-sigma-m/--disperse-max-m`, `--larva-bh-alpha`, `--seeding-mode`, `--init-frac`, detection-seeding flags (`--detection-points`, `--n-adults-per-detection`, …)
 - **Transmission**: `--beta-hv`, `--beta-vh`, `--human-incubation-days`, `--human-infectious-days`, `--immunity-duration-days`, `--initial-human-prevalence`, outbreak flags (`--human-outbreak-day/--foci/--cases/--min-density`, `--human-foci-coords`, …)

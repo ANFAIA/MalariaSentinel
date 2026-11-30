@@ -106,7 +106,7 @@ public:
 };
 
 /// What the engine hands to the female submodel when pools are enabled (W2);
-/// null when `pools.enabled = false`.
+/// null when `the removed patch route`.
 struct PoolContext {
     IPoolWorld* world = nullptr;
     IPoolBank* bank = nullptr;

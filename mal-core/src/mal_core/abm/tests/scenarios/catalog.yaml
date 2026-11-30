@@ -843,7 +843,7 @@ E20:
     points. The 64 and 256 densities are reported with the curve and have no
     target of their own.
   closes: 'Wave W2 (competition by lot)'
-  executable_today: 'no (needs pools.enabled, wave W2)'
+  executable_today: 'no (needs the pool route, wave W2)'
   today: >-
     Not meaningful yet: the engine has no pool route until wave W2; the scenario
     file loads and expands, and the harness skips its expectations on the legacy
@@ -881,7 +881,7 @@ E21:
     0.5 percentage points). The Spearman correlation between the rain of the
     replica and its loss is positive for both stages.
   closes: 'Wave W2 (rain loss)'
-  executable_today: 'no (needs pools.enabled, wave W2)'
+  executable_today: 'no (needs the pool route, wave W2)'
   today: >-
     Not meaningful yet: the engine has no pool route until wave W2; the scenario
     file loads and expands, and the harness skips its expectations on the legacy
@@ -910,7 +910,7 @@ E22:
     Gate, applies only when the pool route is on. The fraction of wet pools is z
     within 0.02 for each of the three values of z.
   closes: 'Wave W2 (pool world)'
-  executable_today: 'no (needs pools.enabled, wave W2)'
+  executable_today: 'no (needs the pool route, wave W2)'
   today: >-
     Not meaningful yet: the engine has no pool route until wave W2; the scenario
     file loads and expands, and the harness skips its expectations on the legacy
@@ -945,7 +945,7 @@ E24:
     8.0 plus or minus 1.7. The fill scale is refitted by the calibration script,
     not by this scenario, and the result sits outside every gate.
   closes: 'none'
-  executable_today: 'no (needs pools.enabled, wave W2, and the rain file of the calibration package)'
+  executable_today: 'no (needs the pool route, wave W2, and the rain file of the calibration package)'
   today: >-
     Not meaningful yet: the engine has no pool route until wave W2.
   verified_now:
@@ -977,7 +977,7 @@ E25:
     Report only, with no threshold and outside every gate: the fraction that lays
     in seven days for each of the eighteen combinations.
   closes: 'none'
-  executable_today: 'no (needs pools.enabled, wave W2)'
+  executable_today: 'no (needs the pool route, wave W2)'
   today: >-
     Not meaningful yet: the engine has no pool route until wave W2.
   verified_now:
@@ -1009,7 +1009,7 @@ E26:
     After four dry days, 12.5 percent of the third- and fourth-instar larvae
     remain (one day of grace and a daily death of 0.5), within 3 points.
   closes: 'Wave W2 (salinity and desiccation)'
-  executable_today: 'no (needs pools.enabled, wave W2)'
+  executable_today: 'no (needs the pool route, wave W2)'
   today: >-
     Not meaningful yet: the engine has no pool route until wave W2; the scenario
     file loads and expands, and the harness skips its expectations on the legacy

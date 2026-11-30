@@ -121,25 +121,18 @@ what would have to be saved to restart a run exactly.
 
 \subsection*{Status of this description: the individual-pool design}
 
-% W3: remove this subsection when the engine switches to pools.enabled = true
-% and the remaining patch vocabulary below has been migrated.
-The model is changing from habitat patches (one candidate cell, a static
-potential and a capacity per cell) to \emph{individual pools}
-(plan \code{charcas-individuales}). This description is written for the pool
-design in the parts that the change reaches most: the rain state and the
-pool registry (Section~7.1, with the decision not to model soil moisture or
-groundwater), the aquatic stages (Section~7.2), the oviposition choice
-(Section~7.4), the input rows for rainfall and land cover (Section~6), the
-daily order (Element~3), the design concepts that name them, and the
-inconsistencies appendix. The engine executes the pool design only when the
-configuration switch \code{pools.enabled} is true
-(\mskey{pools.enabled} in the constants file today); the daily loop reads
-the switch from the integration wave of the plan, it is true from the cutover wave, which also retires the patch path. Passages
-that still use the patch vocabulary (the seeding table, the state-variable
-table, the dispersal snap, the observation outputs, the delivered-product
-readings of Appendix~B.4) describe the path that the cutover removes and are
-marked in the source with \texttt{W3} comments; they are migrated at the
-cutover and until then they are the description of the patch path.
+The model is the \emph{individual-pool} design (plan \code{charcas-individuales}):
+each breeding site is a pool with its own area and drying threshold, and the
+cell moisture \code{z} decides which pools hold water. The former habitat-patch
+route (one candidate cell per GeoPackage point, a static potential and a
+capacity per cell) has been removed; the engine has no switch between the two
+designs. The habitat input is the 100~m land-cover artefact
+(\code{lc\_class\_fractions\_100m}). The rain state and the pool registry
+(Section~7.1, with the decision not to model soil moisture or groundwater), the
+aquatic stages (Section~7.2), the oviposition choice (Section~7.4), the input
+rows for rainfall and land cover (Section~6) and the daily order (Element~3)
+describe this design. Where a passage below still names a patch, that is the
+removed route's vocabulary and is to be read as the pool that replaces it.
 
 \subsection*{Sources of truth and their precedence}
 
@@ -281,7 +274,6 @@ reported here as a project claim, not as a model fact
   the 100\,m blocks, with a seed per pool, and never change position
   (Section~7.1). The dynamic state of a pool is its run of consecutive dry
   days and, for pools that hold immatures, its sub-cohorts.
-  % W3: the patch entity (GeoPackage points, patch_id, candidate floor)
   % described in earlier versions is retired at the cutover.
 
 \item[Grid cells and the environment.] The AOI is a regular grid of
@@ -340,7 +332,6 @@ densities.}\label{tab:state}\\
 \endlastfoot
 Adult mosquito & \code{uid} & integer; stable for life \\
  & \code{target_pool_id} & integer; the pool chosen by a gravid female and not yet reached (none when she has no destination) \\
- % W3: the patch association of the patch path is retired at the cutover
  & \code{row}, \code{col} & cell index; current position \\
  & \code{lon}, \code{lat} & decimal degrees, EPSG:4326; current position \\
  & \code{sex} & 0 = male, 1 = female; fixed at emergence \\
@@ -916,7 +907,7 @@ selected patch unless stated.}\label{tab:seed}\\
 \endhead
 \bottomrule
 \endlastfoot
-\code{random-viable} (default) & 3 patches drawn uniformly without replacement from the viable set (gpkg potential $\ge\mskey{habitat.candidate_min_engine}$) & 50 per patch & 30 per patch, distributed over stages \\
+\code{random-viable} (default) & 3 patches drawn uniformly without replacement from the viable set & 50 per patch & 30 per patch, distributed over stages \\
 \code{uniform} & every candidate cell of the day-0 union & 30 per patch & 270 per patch, distributed over stages \\
 \code{explicit} & user-supplied points; nearest viable patch within 5\,km; points with no patch in range are dropped & 50 per point (fixed by the parser) & 30 per point (fixed by the parser) \\
 \code{host-weighted} & 3 patches sampled without replacement with weight $\sum_j \text{host score}_j e^{-d_{pj}/s_s}$ within 5\,km, $s_s$ the daily path length (\mskey{species.coluzzii.daily_move_capacity_m}\,m for the default species) & 50 per patch & 30 per patch \\
@@ -1129,7 +1120,6 @@ calibration status.
 
 \subsection{Update the rain state and the water of the pools}
 
-% W3: this subsection and the two that follow (aquatic stages, oviposition)
 % describe the individual-pool design (plan charcas-individuales). They go
 % live when the engine switches to it (pools.enabled = true); until then the
 % patch-based path of the previous version is what the engine executes.
@@ -1248,7 +1238,6 @@ water state of the day.
 \code{area_xi_correlation} & $\rho_c$, size--threshold correlation & -- & \mskey{pools.area_xi_correlation} & engineering prior; swept \\
 \code{block_degrees} & side of the generation block & degrees & \mskey{pools.block_degrees} & engineering prior \\
 \code{water_block_min_fraction} & smallest water or wetland fraction that creates a permanent pool & -- & \mskey{pools.water_block_min_fraction} & engineering prior \\
-\code{enabled} & integration switch: pools (true) or the patch path (false) & -- & \mskey{pools.enabled} & integration option, removed from the old path at the cutover \\
 \code{cell_size_hint_m} & default AOI cell size & m & \mskey{ingest.cell_size_hint_m} & model definition \\
 \end{longtable}
 
@@ -1830,17 +1819,9 @@ the state reset still occur. Lon/lat
 may leave the AOI during wind displacement; the cell index is clamped to
 the AOI border at the next snap.
 
-% W3: the patch snap below belongs to the patch path; with pools an adult
-% has no patch association and the step does not exist.
-\emph{Patch path only (retired at the cutover; with pools the adult carries no
-patch association and there is no snap).} After dispersal, every adult is snapped to the nearest active patch
-within \mskey{dispersal.snap_radius_m}\,m. If no active patch is within that radius, the previous
-patch association is kept. The snap is skipped when the adult's
-$(r,c)$ has not changed since the previous day (a cache in
-\code{update_patch_id}), so a stationary adult keeps its previous
-association even if that patch has since deactivated; the association is
-recomputed when the adult changes cell. The patch association is what
-band~1 of the state output counts; band~2 counts the current cell.
+With pools an adult carries no patch association and there is no snap after
+dispersal: the adult stays in the cell it reached. The state output carries one
+band, \code{adult\_cell\_count}, with the adults of each cell.
 
 \begin{longtable}{@{}L{3.4cm}L{4.5cm}L{1.4cm}L{1.5cm}L{3.8cm}@{}}
 \caption{Parameters of the dispersal submodel.}\label{tab:dispparams}\\
@@ -1859,7 +1840,6 @@ band~1 of the state output counts; band~2 counts the current cell.
 \code{wind_survival} & survival during wind flight & -- & \mskey{dispersal.wind_survival} & engineering prior; mechanism recorded as Sanogo (2021) \\
 \code{wind_self_speed_ms} & own flight speed & m\,s$^{-1}$ & \mskey{dispersal.wind_self_speed_ms} & engineering prior \\
 \code{flight_hour} & hour used for the wind lookup & h & \mskey{dispersal.flight_hour} & model definition \\
-\code{snap_radius_m} & patch-snap radius & m & \mskey{dispersal.snap_radius_m} & engineering prior \\
 \code{night_start_hour}, \code{night_end_hour} & night window for wind flight & h & \mskey{dispersal.night_start_hour}, \mskey{dispersal.night_end_hour} & model definition \\
 \end{longtable}
 
@@ -1870,9 +1850,7 @@ range of mark--release--recapture estimates for \emph{An.\ gambiae}
 complex populations, but the value is a prior, not a local estimate. The
 wind path represents the well-documented long-distance transport of
 mosquitoes in the Sahel; it is optional because it requires a wind field
-and is not part of the delivered Ghana product. The \mskey{dispersal.snap_radius_m}\,m snap reflects
-the resolution of the habitat product: an adult between two patches is
-associated with the nearest active one, not with the nearest cell.
+and is not part of the delivered Ghana product.
 
 \subsection{Survive adults}
 
@@ -2146,7 +2124,6 @@ other fails loudly \emph{for the constants file}. The state output
 contract is version \mskey{contracts.cogs_state}
 (raw adult counts; two bands, one of them per patch association, until the
 cutover, and the single band \bcode{adult_cell_count} after it)
-% W3: contracts.cogs_state moves to the one-band contract; the environmental NetCDF contract is version
 \mskey{contracts.env_nc} (daily rainfall and air temperature, five static habitat planes,
 optional salinity). The two contracts are versioned independently. A
 change to a frozen key requires a version bump and a contract review.
@@ -2211,7 +2188,6 @@ from the generated values.
   and about 0.99\,km$^2$ per cell at 8$^{\circ}$N: read from the shape
   and the geolocation of
   \code{data/ghana/ghana_regional_2024_2024_env.nc}.
-% W3: the patch counts below are readings of the patch path's GeoPackage and go with it.
 \item \textbf{Habitat patch counts.} 382{,}127 point features in
   \code{data/ghana/ghana_habitat_patches.gpkg}; 368{,}761 of them
   with \code{habitat_potential} at or above 0.01; and 370{,}061 grid

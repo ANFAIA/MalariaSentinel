@@ -87,7 +87,6 @@ def test_canonical_loads_and_derives():
     assert CONFIG["contracts"]["cogs_state"] == "5.0"
     assert CONFIG["pluvial"]["rain_scale_mm"] == 2.5
     assert CONFIG["species"]["default_species"] == "coluzzii"
-    assert CONFIG["species"]["k_ref"] == 50.0
 
 
 @pytest.mark.parametrize("name", [

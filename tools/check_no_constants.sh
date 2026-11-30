@@ -45,7 +45,11 @@ for lit in '2\.5f' '0\.72f' '0\.2f' '1\.0e-6' '111320' '16\.0f' '110\.0f'; do
     hits=$(grep -rn --include='*.cpp' --include='*.hpp' -e "$lit" \
         mal-core/src/mal_core/abm/src mal-core/src/mal_core/abm/include 2>/dev/null \
         | grep -v "config.cc\|config.hpp\|config_dump.cpp\|test_config.cpp" \
-        | grep -vE 'transmission\.(hpp|cpp)|mobility_schedule|species_params\.cpp|host_seeking|dispersal\.hpp|\*none\*' || true)
+        | grep -vE 'transmission\.(hpp|cpp)|mobility_schedule|species_params\.cpp|host_seeking|dispersal\.hpp|\*none\*' \
+        | grep -vE 'pool_registry\.hpp' || true)
+    # pool_registry.hpp: the local projection frame of DIP §2 (111320 m per
+    # degree of longitude at the equator, shared with mal_core/habitat/pools.py).
+    # It is a coordinate convention, not a model parameter: allowed here.
     [ -n "$hits" ] && { echo "HIT [$lit]:"; echo "$hits" | head -4; fail=1; }
 done
 # kRef consts (50.0f k_ref; egg/pupa pair) — same allowlist for the v2
@@ -67,10 +71,11 @@ for lit in '1\.0e-6' '-9999' '9999'; do
     [ -n "$hits" ] && { echo "PY-HIT [$lit]:"; echo "$hits" | head -4; fail=1; }
 done
 
-# seeds outside the yaml
+# seeds outside the yaml (the GIF layout of viz*.cpp is not a random seed:
+# its panel proportions are rendering choices, not model values)
 hits=$(grep -rn --include='*.cpp' -e '789' -e '\b42\b' -e '\b123\b' \
     mal-core/src/mal_core/abm/src 2>/dev/null \
-    | grep -v "config.cc\|config_dump.cpp" || true)
+    | grep -v "config.cc\|config_dump.cpp\|/viz\.cpp:\|/viz_tx\.cpp:" || true)
 [ -n "$hits" ] && { echo "HIT [seeds outside rng]:"; echo "$hits" | head -4; fail=1; }
 
 # task-07: model literals moved to the YAML must not reappear in the origin
@@ -135,10 +140,6 @@ _hits=$(awk '
 check_absent "mal-core/src/mal_core/cli.py" \
     '(beta_hv|beta_vh|human_incubation_days|human_infectious_days|immunity_duration_days|initial_human_prevalence|initial_vector_infected_frac)[[:space:]]*:[[:space:]]*(float|int)[[:space:]]*=[[:space:]]*typer\.Option\([[:space:]]*[0-9]' \
     'Python CLI transmission defaults'
-# Python scoring twin of capacity.persistent_availability (C8).
-check_absent "mal-core/src/mal_core/habitat/capacity.py" \
-    'else[[:space:]]*1\.0([^0-9]|$)' \
-    'persistent availability literal'
 # ingest.valid_count_epsilon must stay consumed.
 check_absent "mal-commonlib/src/mal_commonlib/data/loaders/dynamic_world.py" \
     'valid_count,[[:space:]]*1e-9' \

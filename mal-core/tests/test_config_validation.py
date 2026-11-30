@@ -104,7 +104,6 @@ _MISSING_CASES = [
     ("contracts", "env_nc"),
     ("contracts", "habitat"),
     ("habitat_types", "types"),
-    ("habitat", "activation_min_engine"),
     ("pluvial", "rain_scale_mm"),
     ("aquatic_stress", "desicc_grace_days"),
     ("urban", "beta_urban"),
@@ -112,7 +111,6 @@ _MISSING_CASES = [
     ("species", "coluzzii", "weights"),
     ("species", "funestus", "pref"),
     ("species", "neutral", "weights"),
-    ("capacity", "persistent_availability"),
     ("geodesy", "earth_radius_m"),
     ("ingest", "nodata_sentinel"),
     ("adults", "daily_mort_basal"),
@@ -122,7 +120,7 @@ _MISSING_CASES = [
     ("gonotrophic", "egg_batch_n"),
     ("dispersal", "wind_migration_prob"),
     ("host_seeking", "starvation_days"),
-    ("oviposition", "scale_m"),
+    ("oviposition", "timeout_days"),
     ("aquatic_stages", "egg_daily_mort"),
     ("integration", "phase_duration_hours"),
     ("integration", "dt_terminal_s"),
@@ -345,14 +343,6 @@ def test_nodata_must_be_negative(tmp_path, key):
 
     message = _message(_tmp_yaml(tmp_path, mutate))
     assert f"ingest.{key}" in message
-
-
-def test_k_ref_must_be_positive(tmp_path):
-    def mutate(data):
-        data["species"]["k_ref"] = 0.0
-
-    message = _message(_tmp_yaml(tmp_path, mutate))
-    assert "k_ref" in message
 
 
 # -- full YAML coverage (key-by-key) ---------------------------------------

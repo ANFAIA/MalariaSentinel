@@ -544,15 +544,6 @@ ModelConfig parse_config_file(const std::string& path) {
         }
     }
 
-    // -- habitat thresholds --------------------------------------------------
-    const YNode* hab = L.section(&root, "habitat");
-    cfg.habitat.activation_min_engine = L.num(
-        L.key(hab, "habitat", "activation_min_engine"),
-        "habitat.activation_min_engine");
-    cfg.habitat.candidate_min_engine = L.num(
-        L.key(hab, "habitat", "candidate_min_engine"),
-        "habitat.candidate_min_engine");
-
     // -- pluvial -------------------------------------------------------------
     const YNode* pluv = L.section(&root, "pluvial");
     cfg.pluvial.rain_scale_mm = L.num(
@@ -576,12 +567,6 @@ ModelConfig parse_config_file(const std::string& path) {
     cfg.aquatic_stress.desicc_ramp_decay = L.num(
         L.key(aq, "aquatic_stress", "desicc_ramp_decay"),
         "aquatic_stress.desicc_ramp_decay");
-    cfg.aquatic_stress.wash_threshold_mm = L.num(
-        L.key(aq, "aquatic_stress", "wash_threshold_mm"),
-        "aquatic_stress.wash_threshold_mm");
-    cfg.aquatic_stress.wash_fraction_max = L.num(
-        L.key(aq, "aquatic_stress", "wash_fraction_max"),
-        "aquatic_stress.wash_fraction_max");
     cfg.aquatic_stress.vulnerable_instar_max = L.integer(
         L.key(aq, "aquatic_stress", "vulnerable_instar_max"),
         "aquatic_stress.vulnerable_instar_max");
@@ -604,7 +589,6 @@ ModelConfig parse_config_file(const std::string& path) {
     const YNode* sp = L.section(&root, "species");
     cfg.species.default_species = L.str(
         L.key(sp, "species", "default_species"), "species.default_species");
-    cfg.species.k_ref = L.num(L.key(sp, "species", "k_ref"), "species.k_ref");
     for (const char* name : kNamedSpecies) {
         const YNode* row = L.key(sp, "species", name);
         if (row == nullptr) continue;
@@ -832,12 +816,6 @@ ModelConfig parse_config_file(const std::string& path) {
     cfg.mating.rain_suppresses_swarming = L.boolean(
         L.key(mat, "mating", "rain_suppresses_swarming"), "mating.rain_suppresses_swarming");
 
-    // -- capacity ------------------------------------------------------------
-    const YNode* cap = L.section(&root, "capacity");
-    cfg.capacity.persistent_availability = L.num(
-        L.key(cap, "capacity", "persistent_availability"),
-        "capacity.persistent_availability");
-
     // -- geodesy -------------------------------------------------------------
     const YNode* geo = L.section(&root, "geodesy");
     cfg.geodesy.earth_radius_m = L.num(L.key(geo, "geodesy", "earth_radius_m"),
@@ -867,9 +845,6 @@ ModelConfig parse_config_file(const std::string& path) {
         "ingest.sea_water_floor");
     cfg.ingest.cell_size_hint_m = L.num(
         L.key(ing, "ingest", "cell_size_hint_m"), "ingest.cell_size_hint_m");
-    cfg.ingest.candidate_min_ingest = L.num(
-        L.key(ing, "ingest", "candidate_min_ingest"),
-        "ingest.candidate_min_ingest");
     cfg.ingest.min_dilation_radius_cells = L.integer(
         L.key(ing, "ingest", "min_dilation_radius_cells"),
         "ingest.min_dilation_radius_cells");
@@ -974,10 +949,6 @@ ModelConfig parse_config_file(const std::string& path) {
 
     // -- oviposition ---------------------------------------------------------
     const YNode* ov = L.section(&root, "oviposition");
-    cfg.oviposition.scale_m = L.num(L.key(ov, "oviposition", "scale_m"),
-                                    "oviposition.scale_m");
-    cfg.oviposition.step_m = L.num(L.key(ov, "oviposition", "step_m"),
-                                   "oviposition.step_m");
     cfg.oviposition.timeout_days = L.integer(
         L.key(ov, "oviposition", "timeout_days"),
         "oviposition.timeout_days");

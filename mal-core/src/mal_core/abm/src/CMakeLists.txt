@@ -85,6 +85,6 @@ add_library(mal_pool_female STATIC
 )
 target_link_libraries(mal_pool_female PUBLIC mal_abm_fast_core)
 
-# The engine (core) drives the three packages when pools.enabled = true; they use
+# The engine (core) drives the three packages when the pool route; they use
 # the core in turn (CMake allows the cycle between static libraries).
 target_link_libraries(mal_abm_fast_core PUBLIC mal_pool_geo mal_pool_aquatic mal_pool_female)

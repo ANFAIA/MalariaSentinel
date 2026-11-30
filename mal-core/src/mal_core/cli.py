@@ -211,7 +211,7 @@ def ingest(
     Use --what to build a specific component.
 
     Key parameters:
-      --what: env (daily env NC + habitat), hosts (host_static.nc),
+      --what: env (daily env NC + 100 m land-cover artefact), hosts (host_static.nc),
               or all (default)
     """
     from .ingest import build_env_tensor, build_host_dataset
@@ -700,7 +700,7 @@ def _ensure_env_stack(aoi: str, years: list[int], skip: bool = False) -> Path:
 
 
 def _ensure_abm_inputs(aoi: str, data_dir: Path) -> None:
-    """Ensure habitat patches and the host grid exist.
+    """Ensure the env NC, the 100 m land-cover artefact and the host grid exist.
 
     Presence checks go through the catalog (manifest = single source of
     truth; identity keys from INGEST_ARTIFACTS). Production keeps writing
@@ -711,14 +711,12 @@ def _ensure_abm_inputs(aoi: str, data_dir: Path) -> None:
     from .download.catalog import INGEST_ARTIFACTS, resolve
     from .ingest import build_host_dataset
 
-    habitat = resolve(
-        aoi, INGEST_ARTIFACTS["habitat"].key, data_dir=data_dir
-    )
-    if habitat is None:
-        # Not registered yet: build the env stack (registers env+habitat).
+    lc_key = INGEST_ARTIFACTS["lc_class_fractions_100m"].key
+    env = resolve(aoi, INGEST_ARTIFACTS["env"].key, data_dir=data_dir)
+    if env is None:
         from .ingest import build_env_tensor
 
-        typer.echo("Building habitat patches (env builder)...")
+        typer.echo("Building the env NC (env builder)...")
         build_env_tensor(
             aoi=aoi,
             year=2024,
@@ -726,13 +724,19 @@ def _ensure_abm_inputs(aoi: str, data_dir: Path) -> None:
             output_dir=data_dir,
             data_root=data_dir.parent,
         )
-        habitat = resolve(
-            aoi, INGEST_ARTIFACTS["habitat"].key, data_dir=data_dir
+    lc = resolve(aoi, lc_key, data_dir=data_dir)
+    if lc is None:
+        from .ingest.daily_nc import build_lc_class_fractions_100m
+
+        typer.echo("Building the 100 m land-cover artefact (Earth Engine)...")
+        build_lc_class_fractions_100m(
+            aoi, data_dir=data_dir, years=[2024], output_dir=data_dir,
         )
-        if habitat is None:
+        lc = resolve(aoi, lc_key, data_dir=data_dir)
+        if lc is None:
             raise FileNotFoundError(
-                "habitat patch gpkg build failed "
-                f"(manifest key '{INGEST_ARTIFACTS['habitat'].key}')"
+                "100 m land-cover artefact build failed "
+                f"(manifest key '{lc_key}')"
             )
 
     hosts = resolve(

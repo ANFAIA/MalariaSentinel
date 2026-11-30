@@ -31,7 +31,7 @@ Notes:
       are readable with the already-installed ``rasterio`` / ``rioxarray``.
     * Returns raw mm per day. The ABM consumes the band in mm: the
       pluvial availability response uses ``pluvial.rain_scale_mm`` and the
-      washout response uses ``aquatic_stress.wash_threshold_mm`` (both in
+      rain-loss response uses ``rain_loss.q_ref`` (both in
       model_constants.yaml), so the band must stay in mm. The suitability
       overlay applies its own min-max normalization at consumption time.
       A previous version of the (now deleted) monthly loader normalized

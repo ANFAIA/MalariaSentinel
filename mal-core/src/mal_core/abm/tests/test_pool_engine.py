@@ -1,4 +1,4 @@
-"""End-to-end runs of the binary on the pool route (``pools.enabled = true``),
+"""End-to-end runs of the binary on the pool route,
 plan charcas-individuales, wave W2: the production route reads the 100 m
 class-count artefact (``--lc-class-fractions``), writes the additive outputs and
 is byte-identical for the same seed.

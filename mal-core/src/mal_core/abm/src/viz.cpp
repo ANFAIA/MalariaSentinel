@@ -62,7 +62,7 @@ constexpr Color kAmber{240, 180, 60, 255};
 constexpr Color kLarva{60, 200, 120, 255};
 constexpr Color kPupa{230, 80, 180, 255};
 
-// Breeding-pool layer (pools.enabled). Visual colours only; the brightness
+// Breeding-pool layer (the pool route). Visual colours only; the brightness
 // order separates the states for colour-blind readers: the dry pool is the
 // darkest, wet-empty is a mid blue, dry-with-immatures a bright orange, and
 // wet-with-immatures runs green -> yellow -> red by crowding.
@@ -631,7 +631,7 @@ struct GifViz::Impl {
     void draw(const Engine& engine, const std::vector<DailyStats>& history,
               int day_index, int total_days);
 
-    // --- breeding-pool layer (pools.enabled) -----------------------------
+    // --- breeding-pool layer (the pool route) -----------------------------
     struct PoolPix {
         PoolVizState rank = PoolVizState::None;  // most alive state in the pixel
         uint32_t wet = 0;                        // wet pools in the pixel

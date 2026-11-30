@@ -38,10 +38,12 @@ def _write_manifest(root: Path, datasets: dict) -> Path:
 
 
 def _base_datasets(scenarios: tuple[str, ...] = ("E01",)) -> dict:
-    """Minimal manifest: env + habitat (required by the ABM) plus scenarios."""
+    """Minimal manifest: env + the 100 m artefact (required by the ABM) plus scenarios."""
     datasets: dict = {
         "env": {"type": "time-series", "files": {"2024": "env_2024.nc"}},
-        "habitat": {"type": "static", "files": {"habitat": "habitat.gpkg"}},
+        "lc_class_fractions_100m": {
+            "type": "static", "files": {"lc_class_fractions_100m": "lc_class_fractions_100m.nc"},
+        },
     }
     for sid in scenarios:
         datasets[scenario_key(sid)] = {
@@ -55,7 +57,7 @@ def _base_datasets(scenarios: tuple[str, ...] = ("E01",)) -> dict:
 
 def _populate(d: Path, scenarios: tuple[str, ...] = ("E01",)) -> None:
     (d / "env_2024.nc").write_bytes(b"nc")
-    (d / "habitat.gpkg").write_bytes(b"gpkg")
+    (d / "lc_class_fractions_100m.nc").write_bytes(b"nc")
     (d / "scenarios").mkdir(exist_ok=True)
     for sid in scenarios:
         (d / "scenarios" / f"{sid}.json").write_text(
@@ -228,11 +230,3 @@ def test_cli_scenario_and_data_root_reach_the_wrapper(monkeypatch, tmp_path):
     assert captured["data_root"] == tmp_path / "data"
 
 
-# --- the producer's dynamics code matches the engine's contract ----------------
-
-def test_dynamics_codes_cover_every_habitat_label():
-    from mal_core.habitat.config import dynamics_map
-    from mal_core.ingest.env import DYNAMICS_CODE
-
-    assert set(DYNAMICS_CODE.values()) == {0, 1}
-    assert set(DYNAMICS_CODE) == set(dynamics_map().values())

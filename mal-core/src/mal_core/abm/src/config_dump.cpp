@@ -66,10 +66,6 @@ int main(int argc, char** argv) {
         }
         out["habitat_types.num_persistent"] =
             int(cfg.habitat_types.num_persistent);
-        out["habitat.activation_min_engine"] =
-            cfg.habitat.activation_min_engine;
-        out["habitat.candidate_min_engine"] =
-            cfg.habitat.candidate_min_engine;
         out["pluvial.rain_scale_mm"] = cfg.pluvial.rain_scale_mm;
         out["pluvial.dry_memory_days"] = cfg.pluvial.dry_memory_days;
         out["pluvial.delta_days"] = cfg.pluvial.delta_days;
@@ -80,10 +76,6 @@ int main(int argc, char** argv) {
             cfg.aquatic_stress.desicc_base_daily;
         out["aquatic_stress.desicc_ramp_decay"] =
             cfg.aquatic_stress.desicc_ramp_decay;
-        out["aquatic_stress.wash_threshold_mm"] =
-            cfg.aquatic_stress.wash_threshold_mm;
-        out["aquatic_stress.wash_fraction_max"] =
-            cfg.aquatic_stress.wash_fraction_max;
         out["aquatic_stress.vulnerable_instar_max"] =
             cfg.aquatic_stress.vulnerable_instar_max;
         out["aquatic_stress.desicc_late_grace_days"] =
@@ -94,7 +86,6 @@ int main(int argc, char** argv) {
         out["urban.rain_pools_built_damage"] =
             cfg.urban.rain_pools_built_damage;
         out["species.default_species"] = cfg.species.default_species;
-        out["species.k_ref"] = cfg.species.k_ref;
         for (const auto& [name, row] : cfg.species.rows) {
             out["species." + name + ".weights"] = json_of(row.weights);
             out["species." + name + ".activity_weights"] =
@@ -208,8 +199,6 @@ int main(int argc, char** argv) {
             cfg.mating.swarm_markers_source;
         out["mating.rain_suppresses_swarming"] =
             cfg.mating.rain_suppresses_swarming;
-        out["capacity.persistent_availability"] =
-            cfg.capacity.persistent_availability;
         out["geodesy.earth_radius_m"] = cfg.geodesy.earth_radius_m;
         out["geodesy.metres_per_deg_lat"] = cfg.geodesy.metres_per_deg_lat;
         out["ingest.nodata_sentinel"] = cfg.ingest.nodata_sentinel;
@@ -220,7 +209,6 @@ int main(int argc, char** argv) {
         out["ingest.coastline_resolution"] = cfg.ingest.coastline_resolution;
         out["ingest.sea_water_floor"] = cfg.ingest.sea_water_floor;
         out["ingest.cell_size_hint_m"] = cfg.ingest.cell_size_hint_m;
-        out["ingest.candidate_min_ingest"] = cfg.ingest.candidate_min_ingest;
         out["ingest.min_dilation_radius_cells"] =
             cfg.ingest.min_dilation_radius_cells;
         out["ingest.fill_frac_valid_max"] = cfg.ingest.fill_frac_valid_max;
@@ -269,8 +257,6 @@ int main(int argc, char** argv) {
             cfg.host_seeking.indoor_fraction_urban;
         out["host_seeking.indoor_fraction_rural"] =
             cfg.host_seeking.indoor_fraction_rural;
-        out["oviposition.scale_m"] = cfg.oviposition.scale_m;
-        out["oviposition.step_m"] = cfg.oviposition.step_m;
         out["oviposition.timeout_days"] = cfg.oviposition.timeout_days;
         out["oviposition.perception_radius_m"] = cfg.oviposition.perception_radius_m;
         out["oviposition.edge_weight"] = cfg.oviposition.edge_weight;

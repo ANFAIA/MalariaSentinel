@@ -26,8 +26,8 @@ from the generated tables; every behavioural claim carries a file-and-line citat
 \tableofcontents
 
 \bigskip \noindent\textbf{Notation.} Symbols used in this document are named on first use, with
-the code symbol that implements them in parentheses, e.g.\ the static habitat potential $H[i,g]$
-(\code{static\_potential} in \src{mal-core/src/mal\_core/habitat/potential.py:50}). File
+the code symbol that implements them in parentheses, e.g.\ the class counts $C[b,k]$ of the 100\,m artefact
+(\code{write\_lc\_class\_fractions\_100m} in \src{mal-core/src/mal\_core/ingest/daily\_nc.py}). File
 citations are given as \src{path:line} or \src{path:line--line} and can be checked by opening
 the file at that line.
 
@@ -141,16 +141,16 @@ environment contract \mskey{contracts.env_nc} did not change. & No further chang
 100\,m class counts & A builder in the stage computes them from Dynamic World through Earth
 Engine, masks the sea with the coastline polygons, writes
 \code{<aoi>\_lc\_class\_fractions\_100m.nc} under the habitat contract
-\mskey{contracts.habitat} and registers it in the manifest as \emph{not} required. It is not
-called by the \code{ingest} command, and the engine does not read it. & Required input of the
+\mskey{contracts.habitat} and registers it in the manifest as required for the ABM. The
+\code{ingest} command calls it; without Earth Engine credentials it is skipped with a warning,
+and the ABM refuses to run until it exists. & Required input of the
 simulation; the engine generates the pools from it. \\
 The four 1\,km land-cover planes & Computed by the Dynamic World loader from the per-year modal
 label (\S\ref{sec:envinputs}). & Same names in the environment NetCDF, computed by aggregating
 the 100\,m counts, so there is one source of land cover. \\
 Habitat GeoPackage & Written from the statics of the environment NetCDF and required
 (\S\ref{sec:gpkg}). & \textbf{Retired}; no longer written or required. \\
-Static potential, candidate census & The Python potential $H[i,g]$ and the candidate census with
-\mskey{ingest.candidate_min_ingest} (\S\ref{sec:habitat}). & \textbf{Retired}: no per-cell habitat
+Static potential, candidate census & The Python potential $H[i,g]$ and the candidate census (\S\ref{sec:habitat}). & \textbf{Retired}: no per-cell habitat
 potential and no candidate threshold exist in the pool design. \\
 \bottomrule
 \end{longtable}
@@ -340,8 +340,7 @@ The engine needs the ground area of a cell to turn a dimensionless accuracy into
 capacity. Both the Python reference module and the C++ engine compute it with the same
 equirectangular approximation: the north--south side is taken to be exactly the nominal
 resolution, and the east--west side is that resolution times the cosine of the latitude
-\src{mal-core/src/mal\_core/habitat/capacity.py:39--46},
-\src{mal-core/src/mal\_core/abm/include/mal\_abm\_fast/habitat\_availability.hpp:188--194}. The
+\src{mal-core/src/mal\_core/abm/include/mal\_abm\_fast/habitat\_availability.hpp}. The
 engine applies it per grid row, at the row's centre latitude
 \src{mal-core/src/mal\_core/abm/src/coordinator.cpp:130--134}.
 
@@ -358,9 +357,8 @@ and the C++ engine use the same formula, the two mirrors agree with each other e
 discrepancy is a small systematic bias in every capacity number, proportional to cell area, not
 a disagreement between implementations.
 
-The Python module states the factor explicitly: edge cells clipped by the AOI bounding box are
-not area-corrected, and per-row accuracy is a documented sensitivity extension
-\src{mal-core/src/mal\_core/habitat/capacity.py:1--14}.
+The engine's header states the factor explicitly: edge cells clipped by the AOI bounding box are
+not area-corrected, and per-row accuracy is a documented sensitivity extension.
 
 \section{Inputs: what is required, what is optional, and how it is resolved}
 \label{sec:envinputs}
@@ -652,8 +650,8 @@ potential is the mean of the years' fractions, not the fraction of the modal yea
 deliberate smoothing, and a named choice rather than a default.
 
 NaN in a static plane becomes zero \src{mal-core/src/mal\_core/ingest/daily\_nc.py:314}. The
-rationale is recorded in the habitat module: absence of land-cover evidence is not a wet signal
-\src{mal-core/src/mal\_core/habitat/potential.py:31--34}.
+rationale of the retired potential mapping was that absence of land-cover evidence is not a wet
+signal; the 100\,m counts keep that reading, since a pixel without a class is not counted.
 
 \subsection{The open-sea rule, stated as a formula}
 
@@ -723,289 +721,38 @@ freshwater \src{mal-core/src/mal\_core/abm/src/env\_reader.cpp:254--272}. When i
 acts as a hard gate: a patch whose salinity reaches the species' high tolerance cannot breed,
 regardless of its accuracy \src{mal-core/src/mal\_core/abm/src/coordinator.cpp:221--225}.
 
-\section{The habitat model} \label{sec:habitat}
+\section{The habitat input and the pool model} \label{sec:habitat}
 
-\noindent\textbf{Current; retired at the cutover} (\S\ref{sec:pooldesign}): the pool design has no per-cell static potential and no candidate threshold, and this section describes what the stage computes until then.
-
-\subsection{Six habitat types, two temporal classes}
-
-The habitat types are frozen in the shared constants file, together with the temporal class of
-each \src{mal-core/config/model\_constants.yaml:12--21}. The ordered list is
-\mskey{habitat_types.types}, and the temporal class of each is a named constant:
-\mskey{habitat_types.dynamics.surface_persistent},
-\mskey{habitat_types.dynamics.wetland_persistent} and
-\mskey{habitat_types.dynamics.urban_persistent} are
-\mskey{habitat_types.dynamics.surface_persistent}-class persistent habitats;
-\mskey{habitat_types.dynamics.wetland_pluvial}, \mskey{habitat_types.dynamics.open_pluvial} and
-\mskey{habitat_types.dynamics.crop_pluvial} are pluvial.
-
-The validator enforces two invariants on this list. The dynamics keys must be exactly the type
-list \src{mal-core/src/mal\_core/config\_validation.py:379--382}, and every species' affinity
-row must carry a weight for exactly those types and sum to one
-\src{mal-core/src/mal\_core/config\_validation.py:395--416}. A third invariant is specific: the
-\code{wetland\_pluvial} weight must be zero in every row, because the engine has no zone for
-that type and a non-zero weight would be silently dropped on the C++ side
-\src{mal-core/src/mal\_core/config\_validation.py:417--423}.
-
-\subsection{The static potential $H[i,g]$}
-
-The static potential is a pure function of the \codeconst{ingest.env_static_planes} feature
-planes, computed in one place
-\src{mal-core/src/mal\_core/habitat/potential.py:50--80}. Writing $P$ for the permanent-water
-fraction, $V$ for the flooded-vegetation fraction, $U$ for the built fraction, $O$ for the
-open-plus-water fraction and $C$ for the crop fraction, the six values are
-
-\begin{align}
-H_{\text{surface\_persistent}} &= P, & H_{\text{wetland\_persistent}} &= V, &
-H_{\text{urban\_persistent}} &= \beta_{\text{urban}}\, U, \\ H_{\text{wetland\_pluvial}} &= V, &
-H_{\text{open\_pluvial}} &= O + \delta_{\text{built}}\, U, & H_{\text{crop\_pluvial}} &= C,
-\end{align}
-
-\noindent where $\beta_{\text{urban}} = \mskey{urban.beta_urban}$ and $\delta_{\text{built}} =
-\mskey{urban.rain_pools_built_damage}$ \src{mal-core/src/mal\_core/habitat/potential.py:44--49}.
-Every value is clipped to $[0,1]$, and a missing feature is an error rather than a zero
-\src{mal-core/src/mal\_core/habitat/potential.py:96--103}. The total is the sum of the six,
-clipped again to $[0,1]$ \src{mal-core/src/mal\_core/habitat/potential.py:82--90}.
-
-Two design decisions are recorded in the module's own preamble and are worth repeating. The
-urban persistent contribution is not gated by the permanent-water fraction or by rainfall: a
-cell with built cover and no recorded water keeps a small persistent offer through the dry
-season \src{mal-core/src/mal\_core/habitat/potential.py:29--31}. And there is no weighting
-matrix: the earlier linear-weight design was dropped, and resurrecting it would require a new
-decision \src{mal-core/src/mal\_core/habitat/potential.py:34--36}.
+The stage computes no habitat potential and no candidate census. Its only habitat
+output is the 100\,m class-count artefact (\code{lc\_class\_fractions\_100m},
+\S\ref{sec:pooldesign}), built from Dynamic World and the coastline mask. The engine
+turns that artefact into breeding pools (the registry, with one threshold $\xi$ per
+pool and an area drawn from the artefact's land-cover counts) and computes every
+pool's response to rainfall. Those steps are specified in the ABM document, not here.
+The former per-cell potential $H[i,g]$, the six habitat types with their static
+weights, and the per-cell capacity are retired with the patch route.
 
 \subsection{What the numbers are not} \label{sec:hnot}
 
-$H$ is an \emph{index of relative offer} in $[0,1]$. It is not a measured pool count, not a
-water depth, not a water volume, and not a probability that a given cell contains a given number
-of larvae. The habitat module says so in its own preamble
-\src{mal-core/src/mal\_core/habitat/potential.py:6--12}, and the contract table repeats it. The
-consequences for a reader are:
-
-\begin{itemize}
-\item $H$ is dimensionless and has no units. It can be compared between cells of the same grid
-and between runs of the same AOI; it cannot be read as ``this cell has this much water''. 
-\item
-The total is a \emph{sum over types}, so it is only meaningful as an index of overall offer. It
-is used as such: as the candidate filter and as the oviposition-attraction amplitude. 
-\item The
-urban and open-pluvial contributions are scaled by two engineering constants, so the index is a
-construct, not a measurement. Their provenance is declared in \S\ref{sec:provenance}.
-\end{itemize}
+The class counts are pixel counts of a land-cover product. They are not
+probabilities that a pool exists, not pool areas and not water volumes. A pool is
+created by the engine from these counts together with its own draws; the stage
+records no pool.
 
 \subsection{The two temporal responses are computed by the engine, not here} \label{sec:dynamic}
 
-The habitat model has two shared temporal responses $A[i,k,t]$, indexed by the temporal class
-$k$ of the habitat type:
+The cell moisture index $z$ follows rainfall every day (a drying memory and a rain
+recharge, \code{pluvial.dry\_memory\_days} and \code{pluvial.rain\_scale\_mm}). A pool
+holds water when $z \ge \xi$. The stage writes the rainfall channel the engine reads
+for this; it does not compute $z$.
 
-\begin{itemize}
-\item \textbf{persistent}: $A$ is the constant \mskey{capacity.persistent_availability} on every
-day \src{mal-core/src/mal\_core/habitat/availability.py:5--9}. The persistent offer is
-deliberately insensitive to drought; that is a documented minimum-viable-product limitation, not
-an oversight \src{mal-core/src/mal\_core/habitat/availability.py:5--9}. 
-\item \textbf{pluvial}:
-$A$ is a state $z[i,t] \in [0,1]$ integrated day by day from the rainfall channel this stage
-writes,
-    \begin{equation}
-z_{\text{dry}} = z \,\exp\!\left(-\Delta t / \tau_{\text{dry}}\right), \qquad z = z_{\text{dry}}
-+ (1 - z_{\text{dry}})\bigl(1 - \exp(-r / r_{\text{scale}})\bigr),
-    \end{equation}
-with $\tau_{\text{dry}} = \mskey{pluvial.dry_memory_days}$, $r_{\text{scale}} =
-\mskey{pluvial.rain_scale_mm}$ and $\Delta t = \mskey{pluvial.delta_days}$
-\src{mal-core/src/mal\_core/habitat/availability.py:38--56}. The C++ mirror is the same
-recursion
-\src{mal-core/src/mal\_core/abm/include/mal\_abm\_fast/habitat\_availability.hpp:98--113}, and
-the engine calls it once per cell per day
-\src{mal-core/src/mal\_core/abm/src/coordinator.cpp:119--125}.
-\end{itemize}
+\section{The habitat GeoPackage (retired)} \label{sec:gpkg}
 
-The Python availability module is a reference mirror, and it has \emph{no production consumer
-at all}: the only modules that import it are two test modules
-\src{mal-core/tests/test\_scoring\_pools.py:25},
-\src{mal-core/tests/test\_habitat\_python\_contract.py:19--25}. The calibration scorer that
-exercises the pluvial recursion does not import it either --- it imports the capacity module
-and re-implements the $z$ step in place
-\src{mal-core/src/mal\_core/scoring/scorers/d19\_pool\_persistence.py:23--24},
-\src{mal-core/src/mal\_core/scoring/scorers/d19\_pool\_persistence.py:66--72}. The live
-integration is the C++ code in the coordinator
-\src{mal-core/src/mal\_core/habitat/availability.py:1--30}. The consequence for this document is
-worth stating plainly: \emph{the ingest stage writes the forcing for $A$; it does not write $A$
-itself}.
-
-\subsection{$S$ and $K$ are computed by the engine, not here}
-
-The daily accuracy and the daily capacity are engine quantities:
-
-\begin{equation}
-S[i,s,t] = \operatorname{clip}\Bigl(\sum_g w[s,g]\, H[i,g]\, A[i,k(g),t],\; 0,\; 1\Bigr), \qquad
-K[i,s,t] = k_{\text{ref}} \cdot \text{cell\_area\_km}^2[i] \cdot \max(0, S[i,s,t]).
-\end{equation}
-
-\noindent The engine computes them per cell per day
-\src{mal-core/src/mal\_core/abm/src/coordinator.cpp:129--149},
-\src{mal-core/src/mal\_core/abm/include/mal\_abm\_fast/habitat\_availability.hpp:159--185}, with
-$k_{\text{ref}} = \mskey{species.k_ref}$, an absolute per-cell capacity in individuals per day
-per square kilometre \src{mal-core/config/model\_constants.yaml:47--52}.
-
-The Python reference module computes $S$ and $K$ for the scorer path with a \emph{different}
-capacity constant, a diagnostic one, explicitly documented as not being the engine's:
-\codeconst{ingest.k_ref_diag_per_km2} individuals per square kilometre per day
-\src{mal-core/src/mal\_core/habitat/capacity.py:26--30}. The two are different concepts and must
-not be read as one number; the tombstone module that used to hold shared constants repeats the
-distinction \src{mal-core/src/mal\_core/habitat/constants.py:1--16}. The reader who wants the
-capacity that the simulation actually uses should take $k_{\text{ref}} = \mskey{species.k_ref}$
-and the formula above (\S\ref{sec:open} question 9).
-
-\subsection{The Python and C++ potentials do not compute the same set}
-
-The two implementations agree on the five living values but not on the \emph{set} of types.
-
-\begin{itemize}
-\item Python produces six habitat types, including \code{wetland\_pluvial}, whose value is the
-flooded-vegetation fraction again \src{mal-core/src/mal\_core/habitat/potential.py:71--79}. Its
-total therefore adds the flooded-vegetation fraction a second time. 
-\item The engine produces
-six \emph{zones}, one of which is a permanently zero forest zone, and has no
-\code{wetland\_pluvial} zone at all
-\src{mal-core/src/mal\_core/abm/include/mal\_abm\_fast/habitat\_availability.hpp:56--85},
-\src{mal-core/src/mal\_core/abm/include/mal\_abm\_fast/zone\_id.hpp:13--21}. Its total does not
-include the second flooded-vegetation term
-\src{mal-core/src/mal\_core/abm/include/mal\_abm\_fast/habitat\_availability.hpp:87--96}.
-\end{itemize}
-
-The consequence is a bounded but real difference between the two totals: the Python total
-exceeds the engine's by at most the flooded-vegetation fraction, which is at most one. The
-quantity $S$ is unaffected, because the \code{wetland\_pluvial} affinity is zero in every
-species row and the validator enforces it
-\src{mal-core/src/mal\_core/config\_validation.py:417--423}. What is affected is the amplitude
-written into the GeoPackage and the count printed by the ingest census --- both of which use the
-Python total (\S\ref{sec:open} question 2).
-
-\subsection{Three candidate floors, with three different roles}
-
-\begin{center}
-\small
-\begin{longtable}{@{}p{3.3cm}p{2.4cm}p{8.0cm}@{}}
-\toprule
-Floor & Value & Role \\
-\midrule
-\endhead
-Ingest census & \mskey{ingest.candidate_min_ingest}
-  & The threshold above which a cell is counted as a candidate in the
-environment build; an empty count is a hard error
-\src{mal-core/src/mal\_core/ingest/daily\_nc.py:376--387}. \\ GeoPackage membership & $0$
-  & The threshold above which a cell is written into the GeoPackage as a
-point feature \src{mal-core/src/mal\_core/ingest/env.py:70}. \\ Engine floor &
-\mskey{habitat.candidate_min_engine}
-  & The threshold below which the engine drops a patch from the GeoPackage,
-and the threshold at which the engine admits a cell into its own candidate union
-\src{mal-core/src/mal\_core/abm/src/habitat\_engine.cpp:214--219},
-\src{mal-core/src/mal\_core/abm/src/coordinator.cpp:169--175}. \\
-\bottomrule
-\end{longtable}
-\end{center}
-
-\smallskip \noindent The constants file states that the ingest floor and the engine floor have
-different roles and are deliberately not mirrors of each other
-\src{mal-core/config/model\_constants.yaml:151--153}. The three thresholds are therefore not
-three copies of one number, and a reader comparing the ingest census with the engine's candidate
-count must not expect them to agree (\S\ref{sec:open} question 10).
-
-\section{The habitat GeoPackage, field by field} \label{sec:gpkg}
-
-\noindent\textbf{Current; retired at the cutover} (\S\ref{sec:pooldesign}): the GeoPackage is to be replaced by the 100\,m class-count artefact, and this section describes what the stage writes until then.
-
-\subsection{What is written}
-
-The GeoPackage holds one Point feature per candidate cell, positioned at the cell centre in the
-AOI's coordinate reference system \src{mal-core/src/mal\_core/ingest/env.py:69--73},
-\src{mal-core/src/mal\_core/ingest/env.py:99--103}. The columns are:
-
-\begin{center}
-\small
-\begin{longtable}{@{}p{3.5cm}p{9.4cm}@{}}
-\toprule
-Column & Meaning \\
-\midrule
-\endhead
-\code{hab\_type} & The dominant habitat type: the argument maximum of the six potential values
-at that cell \src{mal-core/src/mal\_core/ingest/env.py:81--85}. \\ \code{dynamics} & The
-temporal class of that dominant type, written as the string \code{persistent} or \code{pluvial}
-\src{mal-core/src/mal\_core/ingest/env.py:86--90}. \\ \code{habitat\_potential} & The clipped
-total potential of the cell, the amplitude used for oviposition attraction
-\src{mal-core/src/mal\_core/ingest/env.py:91}. \\ \code{row}, \code{col} & The grid identity of
-the cell, the pair the engine indexes by \src{mal-core/src/mal\_core/ingest/env.py:92--93}. \\
-\code{aoi\_slug} & The slug of the area the file belongs to
-\src{mal-core/src/mal\_core/ingest/env.py:94}. \\ \code{hab\_<type>} & One column per habitat
-type, carrying that type's per-cell potential \src{mal-core/src/mal\_core/ingest/env.py:96--97}.
-\\
-\end{longtable}
-\end{center}
-
-\smallskip \noindent There are deliberately no empty beacon columns: the retired
-\code{twi\_value} and \code{urban\_capacity\_factor} columns are gone
-\src{mal-core/src/mal\_core/ingest/env.py:60--62}.
-
-\subsection{What the engine actually reads}
-
-The engine resolves the fields \code{hab\_type}, \code{habitat\_potential}, \code{dynamics},
-\code{row} and \code{col} \src{mal-core/src/mal\_core/abm/src/habitat\_engine.cpp:165--171}. It
-accepts any feature regardless of \code{hab\_type} --- viability is decided on potential, not on
-the label \src{mal-core/src/mal\_core/abm/src/habitat\_engine.cpp:190--192}. It does \emph{not}
-read the \code{hab\_<type>} columns: it recomputes the potential from the environment NetCDF's
-static planes \src{mal-core/src/mal\_core/abm/src/climate.cpp:196--215},
-\src{mal-core/src/mal\_core/abm/include/mal\_abm\_fast/habitat\_availability.hpp:56--85}. The
-Python-side potential in the GeoPackage and the C++-side potential are therefore two
-implementations of the same idea, differing as described in \S\ref{sec:habitat}. The module
-preamble's claim that the C++ parser requires the H columns
-\src{mal-core/src/mal\_core/ingest/env.py:60--62} is contradicted by the reader, and the reader
-wins.
-
-\subsection{Verified on the delivered Ghana file}
-
-Reading \code{data/ghana/ghana\_habitat\_patches.gpkg} with a geospatial reader gives 382\,127
-Point features on the 779 by 551 Ghana grid --- 89\,\% of the cells. The \code{hab\_type}
-distribution is \code{open\_pluvial} 326\,608, \code{urban\_persistent} 26\,696,
-\code{surface\_persistent} 15\,069, \code{crop\_pluvial} 13\,316 and \code{wetland\_persistent}
-438; the \code{dynamics} column splits 339\,924 \code{pluvial} and 42\,203 \code{persistent}.
-The amplitude ranges from $3\times10^{-6}$ to one, with a median near 0.725. The count agrees
-with the \code{n\_candidate\_cells} attribute of the environment NetCDF, so the census and the
-GeoPackage agree in that run.
-
-The dominance of \code{open\_pluvial} is a direct consequence of the Dynamic World mapping: the
-open-plus-water plane includes the water class, so nearly every non-ocean cell carries some
-open-pluvial potential.
-
-\subsection{The delivered file was produced by the pre-fix implementation}
-
-The delivered artefacts do not satisfy the open-sea rule this document describes, because they
-were produced by an earlier implementation of the builder. The delivered environment NetCDF
-carries no \code{land\_frac} plane, although the builder writes one whenever the coastline
-slot resolves \src{mal-core/src/mal\_core/ingest/daily\_nc.py:443--447}; and the stored
-coastline artefact \code{data/ghana/ghana\_land\_mask.tif} is a binary $\{0,1\}$ mask, whereas
-the current loader returns a per-cell land fraction
-\src{mal-commonlib/src/mal\_commonlib/data/loaders/coastline.py:297--330}. Applying the
-current rule to the stored statics marks 45\,674 cells open sea, all of them present in the
-GeoPackage, and would reduce the candidate count from 382\,127 to 336\,453. The feature count,
-the type distribution and the amplitudes verified above are therefore that earlier
-implementation's, not the current builder's (\S\ref{sec:open} question 19).
-
-\subsection{Two disclosed defects}
-
-\begin{description}
-\item[No version on the file.] The GeoPackage carries neither a contract version nor a generator
-version. The writer writes no metadata \src{mal-core/src/mal\_core/ingest/env.py:99--105}, and
-the delivered file has no \code{gpkg\_metadata} table at all. Only the environment NetCDF is
-versioned (\S\ref{sec:envnc}). A reader of the GeoPackage has no way to tell which mapping
-produced it (\S\ref{sec:open} question 3). 
-\item[The \code{dynamics} column is a string and is
-read as an integer.] The writer emits \code{persistent} or \code{pluvial}
-\src{mal-core/src/mal\_core/ingest/env.py:86--90}; the reader fetches the field with an integer
-accessor \src{mal-core/src/mal\_core/abm/src/habitat\_engine.cpp:220}, which on a string field
-yields zero. The engine's per-patch dynamics flag is therefore always zero, including for
-pluvial patches. The field is diagnostic only, so the simulation is unaffected and the
-diagnostic is wrong (\S\ref{sec:open} question 4).
-\end{description}
+The candidate-patch GeoPackage (one point per cell whose potential passed a floor,
+with the six potentials and a dynamics code) is no longer written and no longer
+required by the manifest. The engine has no patch route, so nothing reads it. The
+defects that were recorded against it belonged to the removed route and are not
+carried forward; the file is kept only in the git history.
 
 \section{The environment NetCDF contract} \label{sec:envnc}
 
@@ -1252,24 +999,18 @@ altogether, the engine prints its own complaint about the environment NetCDF's c
 
 \subsection{How the engine forms its candidate set}
 
-The engine's patch set is the \emph{union} of two sources: the patches read from the GeoPackage,
-and every cell whose recomputed total potential passes the engine's floor
-\src{mal-core/src/mal\_core/abm/src/coordinator.cpp:161--175}. The GeoPackage is thus a
-conservative starting set rather than the authoritative one, and the two candidate counts need
-not agree (\S\ref{sec:open} question 10).
-
-Each patch's daily state is then computed from the recomputed potential, the current pluvial
-state and the salinity channel \src{mal-core/src/mal\_core/abm/src/coordinator.cpp:207--226}. A
-patch is activated when its accuracy reaches \mskey{habitat.activation_min_engine}, and is
-deactivated regardless of accuracy when its salinity reaches the species' high tolerance.
+The engine builds its pools from the 100\,m artefact and the registry it derives from it; the
+GeoPackage is no longer an input. Each pool's daily state (water or no water, the larval
+competition and the rain loss) is computed from the current pluvial state and the salinity
+channel, both of which this stage supplies as forcing.
 
 \subsection{What the engine recomputes}
 
-The engine recomputes the potential, the two temporal responses, the daily accuracy and the
-daily capacity from the static planes and the rainfall channel, every day (\S\ref{sec:dynamic}).
-It therefore consumes the ingest artefacts as \emph{static structure plus forcing}: the grid,
-the candidate cells, the amplitudes, and the daily rainfall and temperature. Everything dynamic
-about habitat is downstream.
+The engine recomputes the pool registry, the moisture index $z$ and the daily state of every
+pool from the 100\,m artefact, the static planes and the rainfall channel, every day
+(\S\ref{sec:dynamic}). It therefore consumes the ingest artefacts as \emph{static structure plus
+forcing}: the grid, the land-cover counts, and the daily rainfall and temperature. Everything
+dynamic about habitat is downstream.
 
 \section{Declaration of absences} \label{sec:absences}
 
@@ -1287,8 +1028,7 @@ retired channel and its broadcast path are gone
 \item \textbf{No vegetation-index
 channel} \src{mal-core/src/mal\_core/ingest/daily\_nc.py:36--40}. 
 \item \textbf{No alpha or
-theta weighting matrix} between potential and accuracy
-\src{mal-core/src/mal\_core/habitat/potential.py:34--36}. 
+theta weighting matrix} between potential and accuracy.
 \item \textbf{No species selection};
 the potentials written are species-independent. 
 \item \textbf{No capacity computation}: $S$ and
@@ -1320,9 +1060,7 @@ that the C++ and Python readers agree \src{mal-core/config/model\_constants.yaml
 tunable per run by an environment variable
 \src{mal-core/src/mal\_core/ingest/daily\_nc.py:240--242}. \\ \mskey{ingest.sea_water_floor} &
 engineering prior & Land fraction below which a cell counts as water
-\src{mal-core/config/model\_constants.yaml:148}. \\ \mskey{ingest.candidate_min_ingest} &
-engineering prior & The census floor; a guard against an empty static field, not a biological
-threshold \src{mal-core/config/model\_constants.yaml:151--153}. \\
+\src{mal-core/config/model\_constants.yaml:148}. \\
 \mskey{ingest.fill_frac_valid_max} & engineering prior & The NoData fraction above which a cell
 may no longer donate \src{mal-core/config/model\_constants.yaml:155}. \\
 \mskey{ingest.grid_degrees_step_max} & engineering prior & The condition under which CF latitude
@@ -1336,20 +1074,13 @@ measurement or literature anchor is recorded for it
 \src{mal-core/config/model\_constants.yaml:43}. \\ \mskey{urban.rain_pools_built_damage} &
 engineering prior & Adds a rain-pool contribution on the built surface to the open-pluvial
 potential; likewise unanchored \src{mal-core/config/model\_constants.yaml:44}. \\
-\mskey{capacity.persistent_availability} & model definition & The constant persistent response;
-deliberately drought-insensitive \src{mal-core/config/model\_constants.yaml:129}. \\
 \mskey{pluvial.rain_scale_mm} & engineering prior & The rainfall scale of the pluvial recharge
 \src{mal-core/config/model\_constants.yaml:29}. \\ \mskey{pluvial.dry_memory_days} & engineering
 prior & The drying memory of the pluvial state \src{mal-core/config/model\_constants.yaml:30}.
 \\ \mskey{pluvial.delta_days} & model definition & The one-day integration step
 \src{mal-core/config/model\_constants.yaml:31}. \\ \mskey{pluvial.cold_start_z} & model
 definition & The state before the first simulated day
-\src{mal-core/config/model\_constants.yaml:32}. \\ \mskey{species.k_ref} & engineering prior &
-The engine's per-cell capacity scale \src{mal-core/config/model\_constants.yaml:51}. \\
-\mskey{habitat.candidate_min_engine} & engineering prior & The engine's candidate floor
-\src{mal-core/config/model\_constants.yaml:25}. \\ \mskey{habitat.activation_min_engine} &
-engineering prior & The daily activation threshold
-\src{mal-core/config/model\_constants.yaml:24}. \\
+\src{mal-core/config/model\_constants.yaml:32}. \\
 \end{longtable}
 \end{center}
 

@@ -103,7 +103,7 @@ def _tiny_artefact(tmp_path: Path, version: str = "5.0") -> Path:
 
 
 def test_artefact_flag_is_on_by_default(tmp_path):
-    # W3 step 1: pools.enabled defaults to true, so the artefact is passed
+    # The pool route is the only route, so the artefact is passed
     # without asking. This replaces the pre-W3 assertion that it was off by
     # default (the opt-in default was the legacy route, which is no longer the default).
     art = _tiny_artefact(tmp_path)

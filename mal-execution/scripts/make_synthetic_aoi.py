@@ -8,10 +8,6 @@ grid covering the ``accra-synth-10x10`` bounding box and writes, under
 * ``*_regional_2024_2024_env.nc``  env NetCDF, contract ``env_nc`` 3.0 with
   the nine variables the C++ reader needs (rainfall, air_temp_c, five habitat
   statics, land_frac, salinity_ppt);
-* ``*_habitat_patches.gpkg``      one Point per candidate cell (dynamics as
-  int 0 persistent / 1 pluvial, potential recomputed with
-  ``mal_core.habitat.potential``, cells below the engine floor dropped and
-  counted);
 * ``*_host_static.nc``            nine (y, x) host planes;
 * ``*_wind_6hourly_2024_2024_daily.nc``  u100/v100 on the same cells, for
   ``--wind-field``;
@@ -24,8 +20,7 @@ Regridding is conservative: intensive quantities (rain, temperature,
 fractions, potential inputs) are overlap-area means, extensive counts
 (population, livestock) are overlap-area sums, and categorical urban class
 takes the source cell with the largest overlap. Nothing is random: two runs
-produce byte-identical NetCDF files (the GeoPackage is exempt: it stamps
-``gpkg_contents.last_change``).
+produce byte-identical NetCDF files.
 
 Usage (from the repository root)::
 
@@ -42,15 +37,12 @@ import shutil
 import sys
 from pathlib import Path
 
-import geopandas as gpd
 import numpy as np
 import xarray as xr
-from shapely.geometry import Point
 
 from mal_commonlib.aoi import AOI
 from mal_core.download.manifest import update_dataset, validate_completeness
-from mal_core.habitat import potential as _pot
-from mal_core.habitat.config import CONFIG, dynamics_map, habitat_names
+from mal_core.habitat.config import CONFIG
 from mal_core.ingest.daily_nc import (
     BLOCK_DEGREES, HABITAT_CONTRACT_VERSION, LC_100M_CLASS_NAMES,
     LC_100M_MANIFEST_KEY, lc_class_fractions_100m_path, write_lc_class_fractions_100m,
@@ -194,16 +186,14 @@ def build_env(src: Path, out: Path, grid: dict, rg: Regridder) -> tuple[Path, np
         data[v] = np.clip(data[v], 0.0, 1.0).astype(np.float32)
 
     statics = {k: data[k].astype(np.float64) for k in STATIC_FEATURES}
-    h_total = np.asarray(_pot.total_potential(_pot.static_potential(statics)), dtype=np.float64)
-    n_candidates = int((h_total > float(CONFIG["ingest"]["candidate_min_ingest"])).sum())
 
-    attrs = dict(env.attrs)  # the source's n_candidate_cells is NOT this AOI's: replaced below
+    attrs = dict(env.attrs)
+    attrs.pop("n_candidate_cells", None)  # retired attribute of the source NC
     attrs.update({
         "title": f"MalariaSentinel synthetic daily env tensor — {SLUG}",
         "aoi_slug": SLUG,
         "generator_version": "make_synthetic_aoi-0.1",
         "contract_version": contract,
-        "n_candidate_cells": n_candidates,
     })
     ds = xr.Dataset(
         {
@@ -223,52 +213,6 @@ def build_env(src: Path, out: Path, grid: dict, rg: Regridder) -> tuple[Path, np
     path = _fresh_path(out / f"{SLUG}_regional_{YEAR}_{YEAR}_env.nc")
     ds.to_netcdf(path, encoding=_nc_encoding(ds))
     return path, statics
-
-
-def build_habitat(out: Path, grid: dict, statics: dict[str, np.ndarray]) -> tuple[Path, dict]:
-    """Write the candidate-patch GeoPackage; return its path and the census."""
-    h_static = _pot.static_potential(statics)
-    h_total = np.asarray(_pot.total_potential(h_static), dtype=np.float64)
-
-    ingest_floor = float(CONFIG["ingest"]["candidate_min_ingest"])
-    engine_floor = float(CONFIG["habitat"]["candidate_min_engine"])
-    above_ingest = h_total > ingest_floor
-    keep = above_ingest & (h_total >= engine_floor)
-    census = {
-        "cells_total": int(h_total.size),
-        "cells_above_ingest_floor": int(above_ingest.sum()),
-        "dropped_below_engine_floor": int((above_ingest & ~keep).sum()),
-        "patches_written": int(keep.sum()),
-        "engine_floor": engine_floor,
-    }
-    print(f"candidate census: {census}")
-
-    dyn = dynamics_map()
-    dyn_int = {"persistent": 0, "pluvial": 1}
-    types = list(habitat_names())
-    rows, cols = np.nonzero(keep)
-    lat_c, lon_c = grid["lat_c"], grid["lon_c"]
-    dominant = [max(types, key=lambda g: float(h_static[g][r, c])) for r, c in zip(rows, cols)]
-
-    data = {
-        "hab_type": np.array(dominant, dtype=object),
-        "dynamics": np.array([dyn_int[dyn[g]] for g in dominant], dtype=np.int32),
-        "habitat_potential": h_total[rows, cols],
-        "row": rows.astype(np.int32),
-        "col": cols.astype(np.int32),
-        "aoi_slug": np.array([SLUG] * len(rows), dtype=object),
-    }
-    for g in types:
-        data[f"hab_{g}"] = np.asarray(h_static[g], dtype=np.float64)[rows, cols]
-
-    gdf = gpd.GeoDataFrame(
-        data,
-        geometry=[Point(float(lon_c[c]), float(lat_c[r])) for r, c in zip(rows, cols)],
-        crs=CRS,
-    )
-    path = _fresh_path(out / f"{SLUG}_habitat_patches.gpkg")
-    gdf.to_file(path, driver="GPKG")
-    return path, census
 
 
 def build_hosts(src: Path, out: Path, rg: Regridder, grid: dict) -> Path:
@@ -379,15 +323,13 @@ def write_manifest(out: Path, files: dict, scenario_id: str | None) -> None:
     update_dataset(SLUG, "env", YEAR, files["env"], type="time-series", format="nc",
                    required_for_abm=True, period={"start": f"{YEAR}-01-01", "end": f"{YEAR}-12-31"},
                    data_root=root)
-    update_dataset(SLUG, "habitat", None, files["habitat"], type="static", format="gpkg",
-                   required_for_abm=True, data_root=root)
     update_dataset(SLUG, "host_static", None, files["host_static"], type="static", format="nc",
                    required_for_abm=True, data_root=root)
     update_dataset(SLUG, "wind", None, files["wind"], type="time-series", format="nc",
                    required_for_abm=False, period={"start": f"{YEAR}-06-01", "end": f"{YEAR}-06-30"},
                    data_root=root)
     update_dataset(SLUG, LC_100M_MANIFEST_KEY, None, files["lc"], type="static", format="nc",
-                   required_for_abm=False, contract_version=HABITAT_CONTRACT_VERSION,
+                   required_for_abm=True, contract_version=HABITAT_CONTRACT_VERSION,
                    data_root=root)
     if scenario_id is not None:
         # files == {"<id>": "scenarios/<id>.json"}: year=<id> keys the file by its id.
@@ -433,7 +375,6 @@ def main(argv: list[str] | None = None) -> int:
 
     out.mkdir(parents=True, exist_ok=True)
     env_path, statics = build_env(args.src, out, grid, rg)
-    hab_path, census = build_habitat(out, grid, statics)
     host_path = build_hosts(args.src, out, rg, grid)
     wind_path = build_wind(args.src, out, grid)
     lc_path = build_lc(out, statics)
@@ -443,17 +384,16 @@ def main(argv: list[str] | None = None) -> int:
         raise FileNotFoundError(f"scenario {args.scenario!r} not found in {args.scenarios_dir}")
     print(f"scenarios copied: {len(scen_ids)} -> {out / 'scenarios'}")
 
-    files = {"env": env_path.name, "habitat": hab_path.name,
+    files = {"env": env_path.name,
              "host_static": host_path.name, "wind": wind_path.name,
              "lc": lc_path.name}
     write_manifest(out, files, args.scenario)
 
-    for p in (env_path, host_path, wind_path, hab_path, lc_path, out / "manifest.json"):
+    for p in (env_path, host_path, wind_path, lc_path, out / "manifest.json"):
         print(f"wrote {p}")
     print(f"sha256 env.nc       {_sha256(env_path)}")
     print(f"sha256 host_static  {_sha256(host_path)}")
     print(f"sha256 wind.nc      {_sha256(wind_path)}")
-    print(f"census {census}")
     missing = validate_completeness(SLUG, data_root=out.parent)
     print(f"validate_completeness: {missing or 'OK (no missing files)'}")
     return 0 if not missing else 1

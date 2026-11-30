@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// pool_runtime.hpp — what the engine owns when `pools.enabled = true`
+// pool_runtime.hpp — what the engine owns when the pool route
 // (plan charcas-individuales, TP section 8, DIP section 5): the pool world,
 // the cohort bank, the female search parameters, the per-day forcing, the
 // initial seeding of immatures into pools and the run metrics.
@@ -30,7 +30,7 @@
 namespace mal_abm_fast {
 
 /// What the caller tells the engine about the pool route (ignored when
-/// `pools.enabled = false`).
+/// `the removed patch route`).
 struct PoolRunOptions {
     uint64_t run_seed = 0;      ///< seed of the run (`--seed` + rollout): pool landscape
     std::string artifact_path;  ///< 100 m class-count artefact (`--lc-class-fractions`)

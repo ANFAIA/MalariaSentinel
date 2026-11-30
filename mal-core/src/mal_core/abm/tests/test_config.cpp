@@ -48,8 +48,6 @@ TEST(ConfigParser, ParsesCanonicalModelConstants) {
     EXPECT_EQ(cfg.contracts.cogs_state, "5.0");
     EXPECT_EQ(cfg.contracts.habitat, "5.0");
     EXPECT_FLOAT_EQ(cfg.pluvial.rain_scale_mm, 2.5f);
-    EXPECT_FLOAT_EQ(cfg.habitat.activation_min_engine, 0.01f);
-    EXPECT_FLOAT_EQ(cfg.habitat.candidate_min_engine, 0.01f);
     // weights pre-transformed by NAME → ZoneId (wetland_pluvial col = 0):
     const auto& coluzzii = cfg.species.rows.at("coluzzii");
     EXPECT_FLOAT_EQ(float(coluzzii.weights[0]), 0.40f);   // surface_persistent

@@ -152,12 +152,12 @@ class TestManifestWrapper:
                     data_dir = Path(tmp) / "data" / "ghana"
                     data_dir.mkdir(parents=True)
                     (data_dir / "env.tif").touch()
-                    (data_dir / "hab.gpkg").touch()
+                    (data_dir / "lc.nc").touch()
                     (data_dir / "manifest.json").write_text(
                         json.dumps({
                             "datasets": {
                                 "env": {"files": {"2024": "env.tif"}},
-                                "habitat": {"files": {"habitat": "hab.gpkg"}},
+                                "lc_class_fractions_100m": {"files": {"lc_class_fractions_100m": "lc.nc"}},
                             }
                         })
                     )

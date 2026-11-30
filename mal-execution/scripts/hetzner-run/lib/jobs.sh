@@ -39,11 +39,10 @@ _ensure_local_path() {
 #   Builds the remote command that runs the ABM (and, when the AOI data is
 #   not already present, the download+ingest prep). Uses the lightweight
 #   uv profile so torch/fastapi are not installed on the VM.
-#   verify_env_bands=1: inject a 1-day ABM probe that FAILS unless the
-#   binary logs that the env NC static bands (twi / k_capacity_mult /
-#   catchment_ratio) were loaded — guards against GDAL driver versions
-#   that do not expose plain 2-D NetCDF variables (the netCDF-C fallback
-#   in env_reader must also have worked).
+#   verify_env_bands=1: inject a 1-day ABM probe (env NC + 100 m artefact)
+#   that FAILS unless the binary runs to completion — guards against GDAL
+#   driver versions that do not expose plain 2-D NetCDF variables (the
+#   netCDF-C fallback in env_reader must also have worked).
 _build_sim_cmd() {
   local repo_name="$1" aoi="$2" year="$3" month="$4" days="$5" seed="$6"
   local n_rollouts="$7" snapshot_every="$8" run_name="$9" gif="${10}" data_ready="${11}"
@@ -59,7 +58,7 @@ _build_sim_cmd() {
   if [[ "$verify_env_bands" == "1" ]]; then
     # NOTE: use the freshly built binary (build/src/mal_abm_fast) — the
     # bin/ copy carries a platform suffix that must be resolved ON the VM.
-    verify_cmd="mal-core/src/mal_core/abm/build/src/mal_abm_fast run --aoi $aoi --env data/$aoi/${aoi}_regional_2024_2025_env.nc --habitat data/$aoi/${aoi}_habitat_patches.gpkg --year $year --month $month --days 1 --seed 1 --n-rollouts 1 --snapshot-every 1 --output /tmp/verify_d1.tif --hosts data/$aoi/${aoi}_host_static.nc --seeding-mode host-weighted 2>&1 | tee /work/verify_env_bands.log | grep -aq 'carries static catchment_ratio' && grep -aq 'carries static k_capacity_mult' /work/verify_env_bands.log && grep -aq 'carries static TWI' /work/verify_env_bands.log && echo '[verify-env-bands] OK' && "
+    verify_cmd="mal-core/src/mal_core/abm/build/src/mal_abm_fast run --aoi $aoi --env data/$aoi/${aoi}_regional_2024_2025_env.nc --lc-class-fractions data/$aoi/${aoi}_lc_class_fractions_100m.nc --year $year --month $month --days 1 --seed 1 --n-rollouts 1 --snapshot-every 1 --output /tmp/verify_d1.tif --hosts data/$aoi/${aoi}_host_static.nc --seeding-mode host-weighted > /work/verify_env_bands.log 2>&1 && echo '[verify-env-bands] OK' && "
   fi
 
   local cmd="cd /work/code/$repo_name && uv sync $sync_args && uv run malariasim abm --compile && "

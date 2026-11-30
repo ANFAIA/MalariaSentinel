@@ -122,7 +122,7 @@ struct ScenarioSpec {
     std::map<std::string, double> overrides;   // cascade keys, applied by the engine (Paso 5)
 
     // -- Pool route (plan charcas-individuales, DIP section 2). All optional;
-    // any of them requires pools.enabled = true. `females` are appended to
+    // any of them requires the pool route. `females` are appended to
     // `agents` (the last `n_females` entries).
     std::vector<ScenarioPool> pools;           // explicit pools (no artefact is read)
     std::optional<double> z_fixed;             // constant moisture index of every cell

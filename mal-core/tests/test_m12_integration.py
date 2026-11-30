@@ -71,35 +71,8 @@ def test_daily_env_nc_contract_statics_and_daily_air(tmp_path, write_manifest):
         np.testing.assert_allclose(
             ds["jrc_persistent"].values, [[0.4, 0.0], [0.0, 0.2]]
         )
-        assert result["n_candidate_cells"] > 0
     finally:
         ds.close()
-
-
-def test_daily_env_nc_nodata_inputs_fail_loud(tmp_path, write_manifest):
-    """Nodata planes (-9999) are treated as zero potential; with no other
-    habitat the candidate census raises instead of silently ingesting an
-    empty habitat surface."""
-    times = np.arange(np.datetime64("2024-06-01"), np.datetime64("2024-06-03"))
-    write_rainfall_nc(
-        tmp_path / "ghana_rainfall_daily_2024_2025_daily.nc", times)
-    write_air_temp_daily_nc(
-        tmp_path / "ghana_air_temp_daily_2024_2025_daily.nc", times)
-    write_jrc_features_nc(
-        tmp_path / "ghana_habitat_features.nc", [[0.0, 0.0], [0.0, 0.0]])
-    write_dw_fractions_nc(
-        tmp_path / "ghana_class_fractions.nc",
-        built=0.0, wetland=0.0, openp=0.0, crop=0.0)
-    write_manifest(tmp_path, {
-        "chirps_rainfall_daily": "ghana_rainfall_daily_2024_2025_daily.nc",
-        "era5_air_temp_daily": "ghana_air_temp_daily_2024_2025_daily.nc",
-        "jrc_habitat_features": "ghana_habitat_features.nc",
-        "dw_class_fractions": "ghana_class_fractions.nc",
-    })
-    import pytest
-
-    with pytest.raises(RuntimeError, match="0 candidate habitat"):
-        build_daily_env_nc("ghana", tmp_path)
 
 
 def test_coastline_zeros_ocean_static_plane(tmp_path, monkeypatch, write_manifest):
@@ -173,18 +146,15 @@ def test_coastline_band_keeps_coastal_water(tmp_path, monkeypatch, write_manifes
         ds.close()
 
 
-def test_open_sea_has_no_habitat_statics_and_no_candidate(
+def test_open_sea_has_no_habitat_statics(
         tmp_path, monkeypatch, write_manifest):
     """D1: open sea carries zero habitat.
 
     Dynamic World reports its "water" class at 1.0 on every ocean cell, so
-    without masking all five statics, ``h_total > 0`` everywhere and the
-    habitat gpkg keeps a breeding candidate in mid-ocean (the engine then
-    seeded aquatic cohorts on cells with S = 0). The coastal band keeps its
-    statics: lagoons and river mouths are real habitat.
+    without masking all five statics the engine could seed aquatic cohorts
+    in mid-ocean (cells with S = 0). The coastal band keeps its statics:
+    lagoons and river mouths are real habitat.
     """
-    from mal_core.habitat.potential import static_potential, total_potential
-
     monkeypatch.setenv("COASTLINE_BUFFER_M", "0")
     times = np.arange(np.datetime64("2024-06-01"), np.datetime64("2024-06-03"))
     # 2x2: column 0 land, column 1 ocean. DW open+water = 1.0 everywhere,
@@ -204,48 +174,8 @@ def test_open_sea_has_no_habitat_statics_and_no_candidate(
             arr = ds[name].values
             assert np.all(arr[sea] == 0.0), f"{name} leaks into open sea"
             assert np.any(arr[~sea] > 0.0), f"{name} wiped on land"
-        h_total = total_potential(static_potential({
-            "jrc_persistent": ds.jrc_persistent.values,
-            "lc_built": ds.lc_built.values,
-            "lc_wetland": ds.lc_wetland.values,
-            "lc_open_plus_water": ds.lc_open_plus_water.values,
-            "lc_crop": ds.lc_crop.values,
-        }))
-        assert np.all(np.asarray(h_total)[sea] == 0.0)
     finally:
         ds.close()
-
-    # The gpkg candidate union follows the statics: land cells only here,
-    # i.e. exactly the number of non-sea cells with h_total > 0.
-    import geopandas as gpd
-
-    from mal_core.ingest.env import _write_habitat_patches_gpkg
-
-    ds = xr.open_dataset(result["env_path"])
-    statics = {
-        "jrc_persistent": ds.jrc_persistent.values,
-        "lc_built": ds.lc_built.values,
-        "lc_wetland": ds.lc_wetland.values,
-        "lc_open_plus_water": ds.lc_open_plus_water.values,
-        "lc_crop": ds.lc_crop.values,
-    }
-    ds.close()
-    # Minimal AOI stub matching the 2x2 grid written by the fixtures.
-    class _Stub:
-        slug = "ghana"
-        crs = "EPSG:4326"
-        bbox = (0.0, 0.0, 2.0, 2.0)
-
-        @staticmethod
-        def cells_per_side():
-            return (2, 2)
-
-    path = _write_habitat_patches_gpkg(
-        tmp_path / "patches.gpkg", statics, _Stub())
-    gdf = gpd.read_file(path)
-    expected = int((np.asarray(total_potential(static_potential(statics))) > 0).sum())
-    assert len(gdf) == expected
-    assert len(gdf) < 4, "open sea must not become a candidate cell"
 
 
 def test_coastline_disabled_by_negative_env(tmp_path, monkeypatch, write_manifest):

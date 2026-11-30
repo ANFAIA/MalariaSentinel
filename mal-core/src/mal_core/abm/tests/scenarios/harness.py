@@ -150,11 +150,9 @@ def run_scenario(
 ) -> list[ScenarioRun]:
     """Run every variant of ``scenario_id`` through the manifest route.
 
-    Default route (``legacy=False``): the engine's own constants, i.e.
-    ``pools.enabled = true``; the wrapper passes the 100 m class-fraction
-    artefact from the manifest. ``legacy=True`` runs the patch route: a copy of
-    the constants with ``pools.enabled = false`` (``MAL_MODEL_CONSTANTS``) and
-    the spec's ``legacy_overrides`` applied. Pool scenarios go through
+    The pool route is the only route: the engine's own constants; the wrapper
+    passes the 100 m class-fraction artefact from the manifest. ``legacy=True``
+    (the removed patch route) raises. Pool scenarios go through
     ``run_pool_scenario``.
     """
     spec = load_spec(scenario_id)
@@ -370,8 +368,8 @@ def exit_code(report: dict[str, Any]) -> int:
 # ----------------------------------------------------------------------------
 # Pool route (plan charcas-individuales, package F)
 #
-# A pool scenario runs with ``pools.enabled = true`` (wired into the engine in
-# W2). ``POOLS_ENGINE_READY = False`` makes ``run_pool_scenario`` refuse to run
+# A pool scenario runs on the pool route, the only route of the engine.
+# ``POOLS_ENGINE_READY = False`` makes ``run_pool_scenario`` refuse to run
 # unless the caller passes ``force=True``. Everything
 # else in this block (loading, expanding, preparing the engine file, the
 # constants copy, aggregation and the expectation checks) is engine-free and
@@ -391,7 +389,7 @@ def _yaml_scalar(value: Any) -> str:
 
 
 def set_constants_keys(text: str, overrides: dict[str, Any]) -> str:
-    """Set dotted scalar keys (``pools.enabled``, ``species.coluzzii.x``) in the
+    """Set dotted scalar keys (``species.coluzzii.x``, ``pools.n0_per_km2``) in the
     flat ``model_constants.yaml`` text, keeping every comment. A key that does
     not exist is an error, never a silent no-op."""
     import re
@@ -421,8 +419,7 @@ def set_constants_keys(text: str, overrides: dict[str, Any]) -> str:
 
 
 def write_pool_constants(dest: Path, config_overrides: dict[str, Any] | None = None) -> Path:
-    """A copy of ``model_constants.yaml`` with ``pools.enabled: true`` plus the
-    scenario's ``config_overrides``. The binary reads it through the
+    """A copy of ``model_constants.yaml`` with the scenario's ``config_overrides``. The binary reads it through the
     ``MAL_MODEL_CONSTANTS`` environment variable (``config.cc``)."""
     text = set_constants_keys(
         CONSTANTS_YAML.read_text(), {**(config_overrides or {})})
@@ -719,9 +716,9 @@ def run_pool_scenario(
     force: bool = False,
 ) -> list[PoolVariantRun]:
     """Run every variant of a scenario through the manifest route with
-    ``pools.enabled = true``: one engine run per seed of the variant, a temp
-    copy of the constants (``MAL_MODEL_CONSTANTS``) carrying the pools flag and
-    the scenario's ``config_overrides``, and the replicas aggregated.
+    the pool route: one engine run per seed of the variant, a temp copy of the
+    constants (``MAL_MODEL_CONSTANTS``) carrying the scenario's
+    ``config_overrides``, and the replicas aggregated.
 
     Raises unless ``POOLS_ENGINE_READY`` or ``force`` is true. ``max_replicas`` truncates the
     seeds for smoke runs.
@@ -730,8 +727,7 @@ def run_pool_scenario(
 
     if not (POOLS_ENGINE_READY or force):
         raise RuntimeError(
-            "the engine cannot run pool scenarios before W2 (pools.enabled is not "
-            "wired); set harness.POOLS_ENGINE_READY = True when it is")
+            "pool scenarios need the pool engine; set harness.POOLS_ENGINE_READY = True")
     spec = load_spec(scenario_id)
     out: list[PoolVariantRun] = []
     for label, vspec in expand_variants(spec):

@@ -1,83 +1,106 @@
-"""D20: Washout response scorer (canonical; contract v3.0, 2026-10-17).
+"""D20: Rain-loss response scorer (individual pools; charcas-individuales, TP §6).
 
-Verifies that heavy rain causes a measured washout of aquatic cohorts:
-  - A rain event above ``aquatic_stress.wash_threshold_mm`` maps to a
-    flush fraction that grows linearly and is capped by
-    ``aquatic_stress.wash_fraction_max``.
-  - A rain event below that threshold causes no washout.
-  - Rain enters as the daily forcing the engine reads (rain_d = daily
-    rainfall, not a pool supply state) — the proxy redesign keeps rain
-    out of the static habitat planes by design (plan 02 §6).
+Verifies the excess larval loss on rainy days, ``l(R) = l_max (1 - exp(-R/Q_ref))``:
+  - ``l(0) = 0``: a dry day adds no excess loss over the dry control.
+  - ``l`` is monotone non-decreasing in ``R`` and saturates at ``l_max``.
+  - The mean of ``l`` over the 26 rainy nights of Paaijmans et al. 2007
+    (Figure 1, digitised in ``config/calibration``) reproduces the observed
+    excess loss of L1 (17.5 %) and L4 (4.8 %) within one standard error.
+  - Reference cases: R = 0, 10 and 40 mm.
 
-Both anchors are read from model_constants.yaml (single source).
+Parameters come from ``rain_loss.*`` in model_constants.yaml (single source).
 """
 from __future__ import annotations
 
+import csv
 from pathlib import Path
 from typing import Any
 
+from mal_core.habitat.aquatic_stress import rain_loss, rain_loss_probability, stage_ratio
 from mal_core.habitat.config import CONFIG
-from mal_core.habitat.aquatic_stress import washout_fraction
 
 from .base import Scorer, ScorerResult
 
-_WASH_MM = float(CONFIG["aquatic_stress"]["wash_threshold_mm"])
-_WASH_MAX = float(CONFIG["aquatic_stress"]["wash_fraction_max"])
+_CALIBRATION_CSV = (
+    Path(__file__).resolve().parents[4] / "config" / "calibration"
+    / "paaijmans2007_fig1_nightly_rain.csv"
+)
+_TARGETS = {
+    # stage -> (observed excess loss, standard error), Paaijmans 2007 Fig. 2 [A]
+    "L1": (0.175, 0.012),
+    "L4": (0.048, 0.005),
+}
+
+
+def _nightly_rain_mm() -> list[float]:
+    """Rain of the 26 rainy nights of the Paaijmans calibration (comment lines skipped)."""
+    with _CALIBRATION_CSV.open(encoding="utf-8") as fh:
+        rows = csv.DictReader(line for line in fh if not line.startswith("#"))
+        return [float(row["rain_mm"]) for row in rows]
 
 
 class WashoutResponseScorer(Scorer):
-    """D20: washout response to heavy rain (weighted composite)."""
+    """D20: excess larval loss on rainy days (weighted composite)."""
 
     name = "D20_washout_response"
     kind = "composite"
     weight = 1.0
     description = (
-        f"Heavy rain washes out cohorts: 50mm -> >=0.15 (cap "
-        f"{_WASH_MAX} at 80mm); flat below "
-        f"{_WASH_MM}mm"
+        "Rain loss: l(0) = 0, monotone and saturating at l_max; mean over the "
+        "26 Paaijmans nights gives L1 17.5 % and L4 4.8 % within 1 SE"
     )
     min_score = 0.70
 
     def score(self, run_dir: Path, ctx: dict[str, Any]) -> ScorerResult:
-        """Score washout response with the aquatic-stress contract."""
+        """Score the rain-loss response against the calibration targets."""
         diagnostics: dict[str, Any] = {}
 
-        # 1. 50 mm -> real washout.
-        frac_50 = washout_fraction(50.0)
-        diagnostics["frac_50mm"] = round(frac_50, 4)
-        test1_ok = frac_50 >= 0.15
+        # 1. Dry day: no excess loss.
+        dry_ok = rain_loss_probability(0.0) == 0.0
+        diagnostics["l_0mm"] = rain_loss_probability(0.0)
 
-        # 2. 30 mm -> no washout (below threshold).
-        frac_30 = washout_fraction(30.0)
-        diagnostics["frac_30mm"] = round(frac_30, 4)
-        test2_ok = frac_30 == 0.0
+        # 2. Monotone and saturating over 0..100 mm.
+        grid = [0.5 * k for k in range(201)]
+        values = [rain_loss_probability(r) for r in grid]
+        monotone = all(b >= a - 1e-12 for a, b in zip(values, values[1:]))
+        l_max = float(CONFIG["rain_loss"]["l_max"])
+        saturates = 0.99 * l_max <= values[-1] <= l_max
+        diagnostics["l_100mm"] = round(values[-1], 4)
 
-        # 3. 80 mm -> cap.
-        frac_80 = washout_fraction(80.0)
-        diagnostics["frac_80mm"] = round(frac_80, 4)
-        test3_ok = abs(frac_80 - _WASH_MAX) < 0.001
+        # 3. Reference cases.
+        cases = {"l_10mm": round(rain_loss_probability(10.0), 4),
+                 "l_40mm": round(rain_loss_probability(40.0), 4)}
+        diagnostics.update(cases)
+        cases_ok = 0.0 < cases["l_10mm"] < cases["l_40mm"] <= l_max + 1e-9
 
-        # 4. 40 mm -> exactly at threshold (~0).
-        frac_40 = washout_fraction(40.0)
-        diagnostics["frac_40mm"] = round(frac_40, 4)
-        test4_ok = frac_40 <= 0.01
+        # 4. Mean over the 26 calibration nights within 1 SE per stage.
+        nights = _nightly_rain_mm()
+        mean_excess = sum(rain_loss_probability(r) for r in nights) / len(nights)
+        stage_ok = {}
+        for stage, (target, se) in _TARGETS.items():
+            observed = mean_excess * stage_ratio(stage)
+            stage_ok[stage] = abs(observed - target) <= se
+            diagnostics[f"mean_excess_{stage}"] = round(observed, 4)
+        nights_ok = all(stage_ok.values())
+        diagnostics["n_nights"] = len(nights)
+        diagnostics["rain_loss_40mm_L4"] = round(rain_loss(40.0, "L4"), 4)
 
         score = 0.0
-        if test1_ok:
-            score += 0.3
-        if test2_ok:
-            score += 0.3
-        if test3_ok:
+        if dry_ok:
             score += 0.2
-        if test4_ok:
+        if monotone and saturates:
             score += 0.2
+        if cases_ok:
+            score += 0.2
+        if nights_ok:
+            score += 0.4
 
         return ScorerResult(
             score=round(score, 4),
-            value=round(frac_50, 4),
+            value=round(mean_excess * stage_ratio("L1"), 4),
             target=(
-                f"washout at 50mm >= 0.15; none at 30mm; cap at 80mm = "
-                f"{_WASH_MAX}"
+                "l(0) = 0; monotone, saturating at l_max; mean over 26 nights "
+                "L1 17.5 % and L4 4.8 % within 1 SE"
             ),
             diagnostics=diagnostics,
             passed=score >= 0.70,

@@ -6,7 +6,7 @@ Outputs:
   - abm_inputs/03_rainfall_timeseries.gif  (animated rainfall)
   - abm_inputs/04_water_temp_timeseries.gif (animated water temp)
   - abm_inputs/05_water_frac_timeseries.gif (animated water fraction)
-  - abm_inputs/07_habitat_patches.png      (habitat from GPKG)
+  - abm_inputs/07_habitat_water_100m.png   (water fraction of the 100 m artefact)
   - abm_inputs/08_cohort_log.png           (simulation output)
 """
 from __future__ import annotations
@@ -152,20 +152,22 @@ def make_timeseries_gif(var_name: str, label: str, cmap: str, filename: str, ste
     ds.close()
     return len(frames)
 
-# ── 7. Habitat patches ────────────────────────────────────────────
+# ── 7. Habitat: water fraction of the 100 m land-cover artefact ──
 def plot_habitat():
-    print("[7/8] Habitat patches...")
-    import geopandas as gpd
+    print("[7/8] Habitat (100 m water fraction)...")
+    from mal_core.ingest.daily_nc import LC_100M_CLASS_NAMES
 
-    gdf = gpd.read_file(DATA / "ghana_habitat_patches.gpkg")
+    with xr.open_dataset(DATA / "ghana_lc_class_fractions_100m.nc") as ds:
+        counts = ds["class_count"].values.astype(float)
+    water = counts[:, :, LC_100M_CLASS_NAMES.index("water")]
+    total = counts.sum(axis=2)
+    frac = np.where(total > 0, water / np.maximum(total, 1.0), np.nan)
     fig, ax = plt.subplots(figsize=(12, 10))
-    gdf.plot(ax=ax, column="suitability" if "suitability" in gdf.columns else None,
-             legend=True, cmap="YlGn", edgecolor="black", linewidth=0.3)
-    ax.set_title("ABM Input: Habitat Patches (Ghana)", fontsize=14, fontweight="bold")
-    ax.set_xlabel("Lon")
-    ax.set_ylabel("Lat")
+    im = ax.imshow(frac, cmap="Blues", vmin=0, vmax=1)
+    fig.colorbar(im, ax=ax, label="water fraction per 100 m block")
+    ax.set_title("ABM Input: Water fraction, 100 m blocks (Ghana)", fontsize=14, fontweight="bold")
     plt.tight_layout()
-    fig.savefig(OUT / "07_habitat_patches.png", dpi=150, bbox_inches="tight")
+    fig.savefig(OUT / "07_habitat_water_100m.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
 
 # ── 8. Cohort log from simulation output ──────────────────────────

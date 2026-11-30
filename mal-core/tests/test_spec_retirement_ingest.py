@@ -22,21 +22,11 @@ from _habitat_fixtures import (
 )
 from mal_core.habitat.config import CONFIG
 from mal_core.ingest.daily_nc import (
-    HABITAT_CANDIDATE_MIN,
     NODATA_SENTINEL,
     build_daily_env_nc,
 )
 
 INGEST_SRC = Path(__file__).resolve().parents[1] / "src" / "mal_core" / "ingest"
-
-
-# ---------------------------------------------------------------------------
-# INV-20: the habitat candidate floor
-# ---------------------------------------------------------------------------
-
-def test_habitat_candidate_min_is_the_configured_floor():
-    assert CONFIG["ingest"]["candidate_min_ingest"] == 1e-6
-    assert HABITAT_CANDIDATE_MIN == 1e-6
 
 
 def test_nodata_sentinel_is_the_configured_value():
@@ -148,45 +138,6 @@ def test_env_nc_requires_air_temperature_for_every_rainfall_day(tmp_path, write_
     })
     with pytest.raises(Exception):
         build_daily_env_nc("ghana", tmp_path)
-
-
-# ---------------------------------------------------------------------------
-# INV-6: the habitat GeoPackage columns
-# ---------------------------------------------------------------------------
-
-def _small_aoi():
-    from mal_commonlib.aoi import AOI, Scale
-
-    return AOI(slug="tiny", name="Tiny", bbox=(0.0, 0.0, 0.02, 0.02),
-               crs="EPSG:4326", resolution_m=1000, scale=Scale.REGIONAL)
-
-
-def test_habitat_gpkg_carries_the_documented_columns(tmp_path):
-    from mal_core.ingest.env import _write_habitat_patches_gpkg
-
-    aoi = _small_aoi()
-    h, w = aoi.cells_per_side()
-    statics = {
-        "jrc_persistent": np.full((h, w), 0.5, dtype=np.float32),
-        "lc_built": np.zeros((h, w), dtype=np.float32),
-        "lc_wetland": np.zeros((h, w), dtype=np.float32),
-        "lc_open_plus_water": np.zeros((h, w), dtype=np.float32),
-        "lc_crop": np.zeros((h, w), dtype=np.float32),
-    }
-    path = tmp_path / "tiny_habitat_patches.gpkg"
-    _write_habitat_patches_gpkg(path, statics, aoi)
-
-    import geopandas as gpd
-
-    gdf = gpd.read_file(path)
-    for col in ("hab_type", "habitat_potential", "dynamics", "row", "col",
-                "aoi_slug"):
-        assert col in gdf.columns, f"the habitat gpkg is missing the {col!r} column"
-    assert set(gdf["aoi_slug"]) == {"tiny"}
-    # The engine reads an int code (0 = persistent, 1 = pluvial), not a string.
-    assert set(gdf["dynamics"]) <= {0, 1}
-    assert gdf["dynamics"].dtype.kind == "i"
-    assert (gdf["habitat_potential"] > 0).all()
 
 
 # ---------------------------------------------------------------------------

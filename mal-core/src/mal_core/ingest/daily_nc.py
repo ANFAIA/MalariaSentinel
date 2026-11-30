@@ -68,13 +68,6 @@ NODATA_SENTINEL = float(_INGEST["nodata_sentinel"])
 COASTLINE_BUFFER_M_DEFAULT = float(_INGEST["coastline_buffer_m"])
 SEA_WATER_FLOOR = float(_INGEST["sea_water_floor"])
 
-# Candidate-cell floor: cells whose total potential (sum of the six H
-# features, computed by mal_core.habitat.potential) is below this are
-# outside the ABM patch union. Values live in model_constants.yaml
-# (ingest.candidate_min_ingest); the engine's patch floor is a separate
-# key (habitat.candidate_min_engine) with a different role.
-HABITAT_CANDIDATE_MIN = float(_INGEST["candidate_min_ingest"])
-
 # --- consumer dependency table (the ONLY dataset knowledge in this file) ------
 #
 # Identity of every input is its manifest key; resolution happens entirely
@@ -169,7 +162,7 @@ def build_daily_env_nc(
 
     Returns:
         dict with 'env_path' (str), 'format' ('nc'), 'aoi_slug', 'n_days',
-        'n_candidate_cells' and 'grid'.
+        'grid' and 'variables'.
     """
     data_dir = pathlib.Path(data_dir)
     output_dir = pathlib.Path(output_dir) if output_dir else data_dir
@@ -343,7 +336,7 @@ def build_daily_env_nc(
     #
     # So ALL FIVE habitat statics are zeroed on open sea, not just JRC.
     # Without this, Dynamic World's `lc_open_plus_water` is 1.0 on every ocean
-    # cell (the "water" class), h_total > 0, the gpkg keeps 2745 candidates
+    # cell (the "water" class), the open-sea cells keep their class counts
     # and the engine can seed aquatic cohorts on open sea where S = 0 —
     # cohorts drawn as habitat in mid-ocean. See the round-2 AOI review.
     # No dilation: the band is a distance query, not a mask mutation.
@@ -381,19 +374,6 @@ def build_daily_env_nc(
             f"coast: land {n_land} cells (>50% land), mixed {n_mixed}, "
             f"coastal water {n_coast}, open sea {n_sea} "
             f"(band {coast_band_m:.0f} m, floor {SEA_WATER_FLOOR:g})"
-        )
-
-    # --- candidate-cell census (pure statics, no DEM, no NDVI thresholds) --
-    from mal_core.habitat import potential as _pot
-    h_static = _pot.static_potential({**jrc, **wc})
-    h_total = np.asarray(_pot.total_potential(h_static), dtype=np.float32)
-    candidate = h_total > HABITAT_CANDIDATE_MIN
-    n_candidates = int(candidate.sum())
-    if n_candidates == 0:
-        raise RuntimeError(
-            f"CRITICAL: 0 candidate habitat cells for AOI '{aoi}' — the "
-            "static habitat potential is empty. Check the "
-            "jrc_habitat_features / dw_class_fractions files."
         )
 
     # --- optional SMAP monthly salinity (M7.8) -----------------------------
@@ -447,7 +427,6 @@ def build_daily_env_nc(
             "scale": "regional",
             "contract_version": _ENV_NC,
             "generator_version": "proxy-habitat-v1-0.1.0",
-            "n_candidate_cells": int(n_candidates),
         },
     )
     if land_frac is not None:
@@ -518,8 +497,6 @@ def build_daily_env_nc(
         f"  air_temp_c: [{air_temp_c.min():.1f}, {air_temp_c.max():.1f}]\n"
         f"  jrc_persistent: [{jrc['jrc_persistent'].min():.3f}, "
         f"{jrc['jrc_persistent'].max():.3f}]\n"
-        f"  candidate habitat cells (> "
-        f"{HABITAT_CANDIDATE_MIN}): {n_candidates} of {h * w}"
         f"\n  contract_version: {_ENV_NC}"
     )
 
@@ -528,7 +505,6 @@ def build_daily_env_nc(
         "format": "nc",
         "aoi_slug": aoi,
         "n_days": n_days,
-        "n_candidate_cells": n_candidates,
         "grid": f"{h}x{w}",
         "variables": variables,
         "contract_version": _ENV_NC,
@@ -819,7 +795,7 @@ def build_lc_class_fractions_100m(
         update_dataset(
             aoi, LC_100M_MANIFEST_KEY, None, out.name,
             type="static", format="nc", variables=["class_count"],
-            required_for_abm=False,  # becomes required in W3 (DIP section 6)
+            required_for_abm=True,
             license=_dw.DOWNLOADER.get("license"),
             attribution=_dw.DOWNLOADER.get("attribution"),
             data_root=output_dir.parent,

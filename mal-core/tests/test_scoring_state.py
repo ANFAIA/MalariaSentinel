@@ -99,14 +99,18 @@ class TestCoupling:
         assert "one band" in result.diagnostics["skipped_reason"]
 
     def test_coupling_uncorrelated(self, tmp_path: Path) -> None:
+        # Uncorrelated bands used to score low. With one band in the state COG
+        # the scorer must skip, not compute a value: the status is asserted so
+        # the test cannot pass vacuously on a missing ``value``.
         rng = np.random.default_rng(42)
         b0 = rng.random((50, 50), dtype=np.float32)
         b1 = rng.random((50, 50), dtype=np.float32)
         create_test_cog(tmp_path / "state_seed0001.tif", b0, b1)
         scorer = CouplingScorer()
         result = scorer.score(tmp_path, {})
-        assert result.value < 0.30
-        assert result.score < 0.60
+        assert result.status == "skipped"
+        assert not result.passed
+        assert "one band" in result.diagnostics["skipped_reason"]
 
     def test_coupling_no_file(self, tmp_path: Path) -> None:
         scorer = CouplingScorer()

@@ -27,9 +27,9 @@
 \expandafter\def\csname cc@k@ingest.bbox_west\endcsname{-3.5}
 % ingest.cell_size_m = 1000  (mal-commonlib/src/mal_commonlib/aois.yaml:20)
 \expandafter\def\csname cc@k@ingest.cell_size_m\endcsname{1000}
-% ingest.env_daily_channels = 0  (mal-core/src/mal_core/ingest/daily_nc.py:414)
+% ingest.env_daily_channels = 0  (mal-core/src/mal_core/ingest/daily_nc.py:394)
 \expandafter\def\csname cc@k@ingest.env_daily_channels\endcsname{0}
-% ingest.env_static_planes = 1  (mal-core/src/mal_core/ingest/daily_nc.py:414)
+% ingest.env_static_planes = 1  (mal-core/src/mal_core/ingest/daily_nc.py:394)
 \expandafter\def\csname cc@k@ingest.env_static_planes\endcsname{1}
 % ingest.fallback_building_rural = 0.1  (mal-core/src/mal_core/ingest/hosts.py:142)
 \expandafter\def\csname cc@k@ingest.fallback_building_rural\endcsname{0.1}
@@ -39,19 +39,17 @@
 \expandafter\def\csname cc@k@ingest.fallback_wildlife_proxy\endcsname{0.3}
 % ingest.jrc_occurrence_threshold_pct = 80  (mal-commonlib/src/mal_commonlib/data/loaders/jrc_gsw.py:72)
 \expandafter\def\csname cc@k@ingest.jrc_occurrence_threshold_pct\endcsname{80}
-% ingest.k_ref_diag_per_km2 = 1329900.0  (mal-core/src/mal_core/habitat/capacity.py:30)
-\expandafter\def\csname cc@k@ingest.k_ref_diag_per_km2\endcsname{1329900.0}
 % ingest.urban_class_rural = 50  (mal-core/src/mal_core/ingest/hosts.py:126)
 \expandafter\def\csname cc@k@ingest.urban_class_rural\endcsname{50}
 % ingest.urban_class_urban = 30  (mal-core/src/mal_core/ingest/hosts.py:125)
 \expandafter\def\csname cc@k@ingest.urban_class_urban\endcsname{30}
 % ingest.urban_class_water = 20  (mal-core/src/mal_core/ingest/hosts.py:127)
 \expandafter\def\csname cc@k@ingest.urban_class_water\endcsname{20}
-% prediction.block_size = 128  (mal-core/src/mal_core/prediction/predictor.py:126)
+% prediction.block_size = 128  (mal-core/src/mal_core/prediction/predictor.py:128)
 \expandafter\def\csname cc@k@prediction.block_size\endcsname{128}
 % prediction.contract_version_manifest = "1.1"  (mal-core/src/mal_core/prediction/registry.py:31)
 \expandafter\def\csname cc@k@prediction.contract_version_manifest\endcsname{"1.1"}
-% prediction.contract_version_sidecar = "1.1"  (mal-core/src/mal_core/prediction/predictor.py:146)
+% prediction.contract_version_sidecar = "1.1"  (mal-core/src/mal_core/prediction/predictor.py:148)
 \expandafter\def\csname cc@k@prediction.contract_version_sidecar\endcsname{"1.1"}
 % prediction.in_channels = 10  (mal-core/src/mal_core/prediction/registry.py:32)
 \expandafter\def\csname cc@k@prediction.in_channels\endcsname{10}
@@ -89,22 +87,6 @@
 \expandafter\def\csname cc@k@scoring.d16_sensitivity_radius_mid_km\endcsname{5.0}
 % scoring.d16_sensitivity_radius_near_km = 2.0  (mal-core/src/mal_core/scoring/scorers/d16_detection_coverage.py:45)
 \expandafter\def\csname cc@k@scoring.d16_sensitivity_radius_near_km\endcsname{2.0}
-% scoring.d19_activation_floor = 0.05  (mal-core/src/mal_core/scoring/scorers/d19_pool_persistence.py:81)
-\expandafter\def\csname cc@k@scoring.d19_activation_floor\endcsname{0.05}
-% scoring.d19_check_drying_weight = 0.2  (mal-core/src/mal_core/scoring/scorers/d19_pool_persistence.py:130)
-\expandafter\def\csname cc@k@scoring.d19_check_drying_weight\endcsname{0.2}
-% scoring.d19_check_floor_weight = 0.3  (mal-core/src/mal_core/scoring/scorers/d19_pool_persistence.py:134)
-\expandafter\def\csname cc@k@scoring.d19_check_floor_weight\endcsname{0.3}
-% scoring.d19_check_monotone_weight = 0.2  (mal-core/src/mal_core/scoring/scorers/d19_pool_persistence.py:132)
-\expandafter\def\csname cc@k@scoring.d19_check_monotone_weight\endcsname{0.2}
-% scoring.d19_check_persistence_weight = 0.3  (mal-core/src/mal_core/scoring/scorers/d19_pool_persistence.py:128)
-\expandafter\def\csname cc@k@scoring.d19_check_persistence_weight\endcsname{0.3}
-% scoring.d19_dry_days = 10  (mal-core/src/mal_core/scoring/scorers/d19_pool_persistence.py:84)
-\expandafter\def\csname cc@k@scoring.d19_dry_days\endcsname{10}
-% scoring.d19_pulse_days = 3  (mal-core/src/mal_core/scoring/scorers/d19_pool_persistence.py:78)
-\expandafter\def\csname cc@k@scoring.d19_pulse_days\endcsname{3}
-% scoring.d19_rain_pulse_mm = 30.0  (mal-core/src/mal_core/scoring/scorers/d19_pool_persistence.py:79)
-\expandafter\def\csname cc@k@scoring.d19_rain_pulse_mm\endcsname{30.0}
 % scoring.d1_band_max = 0.7  (mal-core/src/mal_core/scoring/scorers/d1_habitat_occupancy.py:33)
 \expandafter\def\csname cc@k@scoring.d1_band_max\endcsname{0.7}
 % scoring.d1_band_min = 0.2  (mal-core/src/mal_core/scoring/scorers/d1_habitat_occupancy.py:33)
@@ -113,26 +95,6 @@
 \expandafter\def\csname cc@k@scoring.d1_center\endcsname{0.45}
 % scoring.d1_sigma = 0.15  (mal-core/src/mal_core/scoring/scorers/d1_habitat_occupancy.py:35)
 \expandafter\def\csname cc@k@scoring.d1_sigma\endcsname{0.15}
-% scoring.d20_cap_probe_mm = 80.0  (mal-core/src/mal_core/scoring/scorers/d20_washout_response.py:56)
-\expandafter\def\csname cc@k@scoring.d20_cap_probe_mm\endcsname{80.0}
-% scoring.d20_check_cap_weight = 0.2  (mal-core/src/mal_core/scoring/scorers/d20_washout_response.py:71)
-\expandafter\def\csname cc@k@scoring.d20_check_cap_weight\endcsname{0.2}
-% scoring.d20_check_no_washout_weight = 0.3  (mal-core/src/mal_core/scoring/scorers/d20_washout_response.py:69)
-\expandafter\def\csname cc@k@scoring.d20_check_no_washout_weight\endcsname{0.3}
-% scoring.d20_check_threshold_weight = 0.2  (mal-core/src/mal_core/scoring/scorers/d20_washout_response.py:73)
-\expandafter\def\csname cc@k@scoring.d20_check_threshold_weight\endcsname{0.2}
-% scoring.d20_check_washout_weight = 0.3  (mal-core/src/mal_core/scoring/scorers/d20_washout_response.py:67)
-\expandafter\def\csname cc@k@scoring.d20_check_washout_weight\endcsname{0.3}
-% scoring.d20_min_washout_fraction = 0.15  (mal-core/src/mal_core/scoring/scorers/d20_washout_response.py:48)
-\expandafter\def\csname cc@k@scoring.d20_min_washout_fraction\endcsname{0.15}
-% scoring.d20_no_washout_probe_mm = 30.0  (mal-core/src/mal_core/scoring/scorers/d20_washout_response.py:51)
-\expandafter\def\csname cc@k@scoring.d20_no_washout_probe_mm\endcsname{30.0}
-% scoring.d20_threshold_max_fraction = 0.01  (mal-core/src/mal_core/scoring/scorers/d20_washout_response.py:63)
-\expandafter\def\csname cc@k@scoring.d20_threshold_max_fraction\endcsname{0.01}
-% scoring.d20_threshold_probe_mm = 40.0  (mal-core/src/mal_core/scoring/scorers/d20_washout_response.py:61)
-\expandafter\def\csname cc@k@scoring.d20_threshold_probe_mm\endcsname{40.0}
-% scoring.d20_washout_probe_mm = 50.0  (mal-core/src/mal_core/scoring/scorers/d20_washout_response.py:46)
-\expandafter\def\csname cc@k@scoring.d20_washout_probe_mm\endcsname{50.0}
 % scoring.d21_horizon_day = 30  (mal-core/src/mal_core/scoring/scorers/d21_dispersal_kernel.py:112)
 \expandafter\def\csname cc@k@scoring.d21_horizon_day\endcsname{30}
 % scoring.d21_p50_band_max = 0.7  (mal-core/src/mal_core/scoring/scorers/d21_dispersal_kernel.py:39)
@@ -185,12 +147,6 @@
 \expandafter\def\csname cc@k@scoring.d5_center\endcsname{0.5}
 % scoring.d5_sigma = 0.25  (mal-core/src/mal_core/scoring/scorers/d5_morans.py:98)
 \expandafter\def\csname cc@k@scoring.d5_sigma\endcsname{0.25}
-% scoring.d8_min_score = 0.4  (mal-core/src/mal_core/scoring/scorers/d8_coupling.py:35)
-\expandafter\def\csname cc@k@scoring.d8_min_score\endcsname{0.4}
-% scoring.d8_pass_threshold = 0.3  (mal-core/src/mal_core/scoring/scorers/d8_coupling.py:81)
-\expandafter\def\csname cc@k@scoring.d8_pass_threshold\endcsname{0.3}
-% scoring.d8_score_divisor = 0.5  (mal-core/src/mal_core/scoring/scorers/d8_coupling.py:75)
-\expandafter\def\csname cc@k@scoring.d8_score_divisor\endcsname{0.5}
 % scoring.gate_census_reference = 27000000  (mal-core/src/mal_core/scoring/scorers/gates.py:191)
 \expandafter\def\csname cc@k@scoring.gate_census_reference\endcsname{27000000}
 % scoring.gate_ratio_band_max = 1.2  (mal-core/src/mal_core/scoring/scorers/gates.py:214)

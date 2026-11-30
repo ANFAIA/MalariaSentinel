@@ -21,11 +21,6 @@ habitat_types:          # tipos de hábitat del motor (orden = API de índice py
     open_pluvial:        pluvial      # [categórico] agua abierta estacional (lluvia)
     crop_pluvial:        pluvial      # [categórico] cultivo estacional (lluvia)
 
-habitat:
-  activation_min_engine: 0.01  # [índice] umbral S ⇒ celda parche viva (coordinator.cpp); el valor py muerto no entra (plan §5)
-  candidate_min_engine: 0.01   # [índice] piso de parche del MOTOR (union coordinator + filtro gpkg);
-                               # el census del ingest usa ingest.candidate_min_ingest (rol distinto)
-
 pluvial:
   rain_scale_mm: 2.5       # [mm] escala de lluvia del relleno pluvial (valor del motor; alineado con scorers d19/d20)
   dry_memory_days: 5.0     # [días] τ_ref de memoria seca (único espejo 1:1 correcto)
@@ -36,8 +31,6 @@ aquatic_stress:
   desicc_grace_days: 5.0        # [días] días secos de gracia antes de desecar
   desicc_base_daily: 0.10       # [1/día] techo diario del ramp de desecación
   desicc_ramp_decay: 0.3        # [1/día] exponente del ramp de desecación
-  wash_threshold_mm: 40.0       # [mm] lluvia diaria que dispara lavado de cohortes (fuente única de los 3 nombres previos)
-  wash_fraction_max: 0.60       # [fracción] fracción máxima de cohortes lavada por lluvia
   vulnerable_instar_max: 2      # [instar] último instar vulnerable a desecación (EGG + L1 + L2)
   desicc_late_grace_days: 1.0   # [días] días secos de gracia de L3–L4 y pupas [EP] (plan charcas-individuales, TP §5)
   desicc_late_daily: 0.5        # [1/día] mortalidad diaria de L3–L4 y pupas tras la gracia [EP]
@@ -49,10 +42,6 @@ urban:
 
 species:
   default_species: coluzzii     # [string] fila de especie activa por defecto
-  # K único del motor: UNA clave, no por especie — el engine tiene un solo
-  # k_ref; K_ref per-species es extensión futura (version-bump).
-  k_ref: 50.0   # [ind·km⁻²·d⁻¹] capacidad de Beverton-Holt por especie;
-                # la versión py en OTRA unidad no entra (veredicto §9.1)
   # Pesos por especie, por NOMBRE de habitat_types. Mapping fila C++ ZoneId
   # {jrc, urban, wetland, open, crop, forest} → nombres YAML:
   #   jrc→surface_persistent, urban→urban_persistent, wetland→wetland_persistent,
@@ -290,9 +279,6 @@ species:
     weights: {surface_persistent: 0.25, wetland_persistent: 0.15, urban_persistent: 0.15,
               wetland_pluvial: 0.00, open_pluvial: 0.40, crop_pluvial: 0.05}   # [fracción] afinidad por tipo de hábitat (Σ=1.00)
 
-capacity:
-  persistent_availability: 1.0    # [adimensional] A(persistent) del MVP (UNA clave)
-
 geodesy:
   earth_radius_m: 6371008.8       # [m] radio medio WGS84 (el lado vivo es el C++, wire.hpp)
   metres_per_deg_lat: 111195.08023353292  # [m/°] = π·R/180 exacto (el loader valida la
@@ -313,9 +299,6 @@ ingest:          # lado py (escritor NC) + valores de paridad cruzada C++⇄py
   sea_water_floor: 0.05         # [fracción] land_frac por debajo de este umbral = agua.
                                 # Regla de mar abierto: agua Y distancia a tierra > banda.
   cell_size_hint_m: 1000.0      # [m] resolución por defecto del hint de celda
-  candidate_min_ingest: 1.0e-6  # [índice] piso census del ingest — rol DISTINTO de
-                                # candidate_min_engine (NO espejo; por diseño: marca
-                                # casi-todo en NC y el motor filtra a su umbral)
   min_dilation_radius_cells: 1  # [celdas] radio mínimo de dilatación de la máscara
   fill_frac_valid_max: 0.5      # [fracción] celda válida si su fracción NoData es menor que este tope
   ocean_mask_threshold: 0.5     # [fracción] umbral de la máscara de océano
@@ -411,10 +394,7 @@ host_seeking:   # inanición y modificadores de atracción; la cascada de percep
   indoor_fraction_rural: 0.30     # [fracción] endofilia rural
 
 oviposition:
-  scale_m: 50.0       # [m] decaimiento del penacho (mecanismo: Okal 2013; escala = engineering prior)
-                          # compute_attraction lo reciben del caller (engine)
-  step_m: 50.0            # [m] paso de step_toward
-  timeout_days: 7         # [días] timeout de búsqueda de criadero
+  timeout_days: 7        # [días] timeout de búsqueda de criadero
   perception_radius_m: 70.0   # [m] radio de percepción de charcas de la hembra grávida; techo por analogía con el olor de huésped 30–70 m [EP]
   edge_weight: 0.3        # [adimensional] peso de una charca abierta a distancia r_p respecto de la de distancia 0; fija la escala s = r_p/ln(1/edge_weight) [EP]
   none_weight: 0.3        # [adimensional] peso W_0 de la opción "ninguna", en la escala de w_tipo/w_max [EP]

@@ -108,14 +108,12 @@ def dump_raw(path: str | os.PathLike[str] | None = None) -> dict[str, Any]:
     out["habitat_types.num_persistent"] = sum(
         1 for v in data["habitat_types"]["dynamics"].values()
         if v == "persistent")
-    for sec in ("habitat", "pluvial", "aquatic_stress", "urban", "capacity",
-                "geodesy"):
+    for sec in ("pluvial", "aquatic_stress", "urban", "geodesy"):
         for k, v in data[sec].items():
             out[f"{sec}.{k}"] = v
     out["species.default_species"] = data["species"]["default_species"]
-    out["species.k_ref"] = data["species"]["k_ref"]
     for name, row in data["species"].items():
-        if name in ("default_species", "k_ref"):
+        if name == "default_species":
             continue
         if "weights" not in row:
             continue

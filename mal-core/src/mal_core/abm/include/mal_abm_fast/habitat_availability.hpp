@@ -179,38 +179,6 @@ inline std::array<float, kNumZoneId> default_species_weights() {
  * -- the day formula ----------------------------------------------------------
  */
 
-/// Static sum_k w[g] * H[*, g] * A[*, k] accuracy: persistent habitats ride
-/// at capacity.persistent_availability (A = that constant whenever their
-/// potential > 0); pluvial habitats use the rain-driven z. No path takes
-/// S above 1.
-inline float species_accuracy(const std::array<float, kNumZoneId>& h,
-                              const std::array<float, kNumZoneId>& w,
-                              float z_pluvial) {
-    // Persistent/pluvial split comes from habitat_types.dynamics (names),
-    // precomputed as a ZoneId bitset at load time (no positional rule).
-    const auto& persistent_zone = load_config().habitat_types.persistent_zone;
-    float s = 0.0f;
-    for (size_t g = 0; g < kNumZoneId; ++g) {
-        if (w[g] <= 0.0f || h[g] <= 0.0f) continue;
-        const float availability =
-            persistent_zone[g]
-                ? static_cast<float>(
-                      load_config().capacity.persistent_availability)
-                : std::clamp(z_pluvial, 0.0f, 1.0f);
-        s += w[g] * h[g] * availability;
-    }
-    return std::clamp(s, 0.0f, 1.0f);
-}
-
-/// Absolute capacity (individual-equivalent units; plan §5.4):
-///   K[i, s, t] = K_ref[s] * cell_area_km2 * S[i, s, t]
-/// `cell_area_km2` handles cut AOI edge cells; the return is a plain
-/// multiplier the cohort bank uses as-is (ABSOLUTE K — not K_MAX × f, the
-/// removed urban clamp).
-inline double k_habitat(double s, double cell_area_km2) {
-    return load_config().species.k_ref * cell_area_km2 * std::max(0.0, s);
-}
-
 /// Approximate cell area (km²) at a given latitude and edge cell size (m).
 inline double cell_area_km2(double lat_deg, double cell_size_m) {
     // Equirectangular approximation, adequate at the scale of a single cell:
