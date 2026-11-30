@@ -6,12 +6,12 @@
 //   * UNIFORM: emit zero instructions. The submodel seeds the
 //              SeedingConfig explicit per-patch counts in every
 //              candidate patch (via build_uniform_seed_instructions).
-//   * RANDOM_VIABLE: pick N random patch_ids from `viable_patch_ids`,
+//   * RANDOM_VIABLE: pick N random candidate cells (cells with a pool),
 //              where each chosen patch receives
 //              `n_adults_per_detection` adults (ready to disperse)
 //              and `n_larvae_per_detection` larvae (need EIP).
 //   * EXPLICIT: for each user-supplied DetectionPoint, find the
-//              nearest viable patch within `detection_radius_km`
+//              nearest candidate cell within `detection_radius_km`
 //              (Euclidean metric on lon/lat — a proper geodesic
 //              metric is a future improvement). If no patch is
 //              within radius, the point is silently dropped.
@@ -69,17 +69,16 @@ inline double haversine_km(double lon1, double lat1,
     return std::sqrt(dlon_km * dlon_km + dlat_km * dlat_km);
 }
 
-// Find the index (into `viable_patch_ids`) of the nearest patch
+// Find the index (into the candidate cells) of the nearest cell
 // to (lon, lat) within `radius_km`. Returns -1 if no patch is
 // within radius. Operates on the parallel arrays directly to
 // avoid a hashmap allocation.
 inline int32_t find_nearest_patch(
     double lon, double lat, double radius_km,
-    const std::vector<int32_t>& viable_patch_ids,
     const std::vector<std::array<double, 2>>& patch_lonlat) {
     int32_t best_idx = -1;
     double  best_dist = radius_km;
-    for (size_t i = 0; i < viable_patch_ids.size(); ++i) {
+    for (size_t i = 0; i < patch_lonlat.size(); ++i) {
         const double plon = patch_lonlat[i][0];
         const double plat = patch_lonlat[i][1];
         const double d = haversine_km(lon, lat, plon, plat);
@@ -95,7 +94,6 @@ inline int32_t find_nearest_patch(
 
 std::vector<SeedInstruction> build_seed_instructions_host_weighted(
     const SeedingConfig& config,
-    const std::vector<int32_t>& viable_patch_ids,
     const std::vector<std::array<double, 2>>& patch_lonlat,
     const std::vector<std::array<int32_t, 2>>& patch_rowcol,
     const std::vector<float>& cell_host_score,
@@ -104,7 +102,7 @@ std::vector<SeedInstruction> build_seed_instructions_host_weighted(
     float cell_size_m,
     Prng& rng) {
     std::vector<SeedInstruction> out;
-    const size_t n_patches = viable_patch_ids.size();
+    const size_t n_patches = patch_lonlat.size();
     if (n_patches == 0 || cell_host_score.empty() ||
         grid_h <= 0 || grid_w <= 0 || !(cell_size_m > 0.0f)) {
         return out;
@@ -191,7 +189,6 @@ std::vector<SeedInstruction> build_seed_instructions_host_weighted(
             if (chosen == n_patches) break;
         }
         SeedInstruction inst;
-        inst.patch_id = viable_patch_ids[chosen];
         inst.row      = patch_rowcol[chosen][0];
         inst.col      = patch_rowcol[chosen][1];
         inst.lon      = patch_lonlat[chosen][0];
@@ -206,7 +203,6 @@ std::vector<SeedInstruction> build_seed_instructions_host_weighted(
 
 std::vector<SeedInstruction> build_seed_instructions_for_patches(
     const SeedingConfig& config,
-    const std::vector<int32_t>& viable_patch_ids,
     const std::vector<std::array<double, 2>>& patch_lonlat,
     const std::vector<std::array<int32_t, 2>>& patch_rowcol,
     Prng& rng) {
@@ -220,16 +216,15 @@ std::vector<SeedInstruction> build_seed_instructions_for_patches(
             return out;
 
         case SeedingMode::RANDOM_VIABLE: {
-            if (viable_patch_ids.empty()) return out;
-            if (patch_lonlat.size() != viable_patch_ids.size() ||
-                patch_rowcol.size() != viable_patch_ids.size()) {
+            if (patch_lonlat.empty()) return out;
+            if (patch_rowcol.size() != patch_lonlat.size()) {
                 throw std::runtime_error(
-                    "build_seed_instructions: viable_patch_ids / patch_lonlat / "
+                    "build_seed_instructions: patch_lonlat / "
                     "patch_rowcol size mismatch");
             }
             const int32_t n = std::min<int32_t>(
                 config.n_detections,
-                static_cast<int32_t>(viable_patch_ids.size()));
+                static_cast<int32_t>(patch_lonlat.size()));
             if (n <= 0) return out;
 
             // Sample without replacement using a Fisher-Yates
@@ -237,7 +232,7 @@ std::vector<SeedInstruction> build_seed_instructions_for_patches(
             // stream is consumed in `n + (n_patches - n)` draws so
             // two calls with the same seed produce the same
             // selection.
-            const int32_t nv = static_cast<int32_t>(viable_patch_ids.size());
+            const int32_t nv = static_cast<int32_t>(patch_lonlat.size());
             std::vector<int32_t> idx(static_cast<size_t>(nv));
             for (int32_t i = 0; i < nv; ++i) idx[static_cast<size_t>(i)] = i;
             for (int32_t i = 0; i < n; ++i) {
@@ -253,7 +248,6 @@ std::vector<SeedInstruction> build_seed_instructions_for_patches(
             for (int32_t k = 0; k < n; ++k) {
                 const int32_t i = idx[static_cast<size_t>(k)];
                 SeedInstruction inst;
-                inst.patch_id = viable_patch_ids[static_cast<size_t>(i)];
                 inst.row      = patch_rowcol[static_cast<size_t>(i)][0];
                 inst.col      = patch_rowcol[static_cast<size_t>(i)][1];
                 inst.lon      = patch_lonlat[static_cast<size_t>(i)][0];
@@ -267,21 +261,19 @@ std::vector<SeedInstruction> build_seed_instructions_for_patches(
 
         case SeedingMode::EXPLICIT: {
             if (config.detections.empty()) return out;
-            if (viable_patch_ids.empty()) return out;
-            if (patch_lonlat.size() != viable_patch_ids.size() ||
-                patch_rowcol.size() != viable_patch_ids.size()) {
+            if (patch_lonlat.empty()) return out;
+            if (patch_rowcol.size() != patch_lonlat.size()) {
                 throw std::runtime_error(
-                    "build_seed_instructions: viable_patch_ids / patch_lonlat / "
+                    "build_seed_instructions: patch_lonlat / "
                     "patch_rowcol size mismatch");
             }
             out.reserve(config.detections.size());
             for (const auto& det : config.detections) {
                 const int32_t idx = find_nearest_patch(
                     det.lon, det.lat, config.detection_radius_km,
-                    viable_patch_ids, patch_lonlat);
+                    patch_lonlat);
                 if (idx < 0) continue;  // no patch within radius
                 SeedInstruction inst;
-                inst.patch_id = viable_patch_ids[static_cast<size_t>(idx)];
                 inst.row      = patch_rowcol[static_cast<size_t>(idx)][0];
                 inst.col      = patch_rowcol[static_cast<size_t>(idx)][1];
                 inst.lon      = patch_lonlat[static_cast<size_t>(idx)][0];
@@ -573,33 +565,9 @@ ScenarioSpec load_scenario_spec(const std::string& path) {
                 spec.aquatic.push_back(pa);
                 continue;
             }
-            check_keys(c, {"x", "y", "cell_id", "stage", "instar", "development", "count"},
-                       path, where);
-            ScenarioAquatic aq;
-            aq.x = number_field(c, "x", path, where);
-            aq.y = number_field(c, "y", path, where);
-            aq.cell_id = static_cast<int64_t>(number_field(c, "cell_id", path, where));
-            if (!c.contains("stage") || !c.at("stage").is_string()) {
-                scenario_fail(path, where + ".stage", "required string");
-            }
-            parse_stage(c.at("stage").get<std::string>(), path, where + ".stage",
-                        aq.stage, aq.instar);
-            if (c.contains("instar") &&
-                static_cast<int>(c.at("instar").get<double>()) != aq.instar) {
-                scenario_fail(path, where + ".instar",
-                              "disagrees with stage (L1..L4 fix the instar)");
-            }
-            aq.development = static_cast<float>(
-                optional_number(c, "development", 0.0, path, where));
-            if (aq.development < 0.0f || aq.development > 1.0f) {
-                scenario_fail(path, where + ".development", "must lie in [0, 1]");
-            }
-            const double count = number_field(c, "count", path, where);
-            if (count < 0.0 || count != static_cast<double>(static_cast<int64_t>(count))) {
-                scenario_fail(path, where + ".count", "must be a non-negative integer");
-            }
-            aq.count = static_cast<int64_t>(count);
-            spec.aquatic.push_back(aq);
+            scenario_fail(path, where,
+                          "the x/y/cell_id aquatic form is retired (charcas-individuales W3): "
+                          "declare the cohort by pool_id");
         }
     }
 

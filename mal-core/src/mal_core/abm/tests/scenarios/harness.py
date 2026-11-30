@@ -122,14 +122,14 @@ def _collect(out_dir: Path, seed: int) -> dict[str, Any]:
                 })
         obs["bites_by_day"] = bites
         obs["human_bites_total"] = sum(b["human_successful"] for b in bites)
-    # adult cell counts per day from the COG snapshots (band 2 = cell count)
+    # adult cell counts per day from the COG snapshots (band 1 = adult_cell_count, contract 5.0)
     try:
         import rasterio  # noqa: PLC0415
 
         cells = []
         for tif in sorted(out_dir.glob(f"{stem}_day*.tif")):
             with rasterio.open(tif) as ds:
-                a = ds.read(2)
+                a = ds.read(1)
             nz = [[int(r), int(c), float(a[r, c])] for r, c in zip(*a.nonzero())]
             cells.append({"snapshot": tif.stem[-6:], "occupied_cells": nz})
         obs["adult_cells_by_snapshot"] = cells
@@ -185,6 +185,7 @@ def _constants_for(legacy: bool, dest_dir: Path) -> Iterator[None]:
     if not legacy:
         yield
         return
+    raise RuntimeError("the legacy patch route was removed (charcas-individuales W3 step 2)")
     import os
 
     consts = write_legacy_constants(dest_dir / "model_constants.yaml")
@@ -424,7 +425,7 @@ def write_pool_constants(dest: Path, config_overrides: dict[str, Any] | None = N
     scenario's ``config_overrides``. The binary reads it through the
     ``MAL_MODEL_CONSTANTS`` environment variable (``config.cc``)."""
     text = set_constants_keys(
-        CONSTANTS_YAML.read_text(), {"pools.enabled": True, **(config_overrides or {})})
+        CONSTANTS_YAML.read_text(), {**(config_overrides or {})})
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(text)
     return dest
@@ -496,15 +497,8 @@ def resolve_rain_series(src: dict[str, Any], repo_root: Path = REPO_ROOT) -> lis
 
 
 def write_legacy_constants(dest: Path, config_overrides: dict[str, Any] | None = None) -> Path:
-    """A copy of ``model_constants.yaml`` with ``pools.enabled: false`` (the
-    legacy patch route) plus optional ``config_overrides``. Temporary: removed
-    with the legacy code (next step of W3)."""
-    text = set_constants_keys(
-        CONSTANTS_YAML.read_text(), {"pools.enabled": False, **(config_overrides or {})})
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(text)
-    return dest
-
+    """Removed with the legacy patch route (W3 step 2): there is no route switch."""
+    raise RuntimeError("the legacy patch route was removed (charcas-individuales W3 step 2)")
 
 def _engine_spec(spec: dict[str, Any], legacy: bool) -> dict[str, Any]:
     """What the engine reads: harness-only keys removed. On the legacy route

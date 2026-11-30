@@ -120,14 +120,6 @@ class CppAbmWrapper:
         return self._flags_schema
 
 
-def _pools_enabled() -> bool:
-    """``pools.enabled`` of the constants file the binary will read
-    (``MAL_MODEL_CONSTANTS``, else the repository's model_constants.yaml)."""
-    from mal_core.habitat.config import load_config
-
-    return bool(load_config()["pools"]["enabled"])
-
-
 def run_abm_from_manifest(
     aoi: str,
     year: int = 2024,
@@ -155,10 +147,8 @@ def run_abm_from_manifest(
     ``use_lc_artifact`` forwards the 100 m land-cover class-count artefact
     (manifest key ``lc_class_fractions_100m``, contract ``habitat`` 5.0) as
     ``--lc-class-fractions``, after validating that it exists and carries the
-    expected contract version. The default (None) follows ``pools.enabled`` of
-    the constants the binary reads: with it false the command line is the same
-    as before; with it true the artefact is passed, except for a scenario run
-    on an AOI without one (a pool scenario declares its pools explicitly; the
+    expected contract version. The default (None) passes the artefact, except
+    for a scenario run on an AOI without one (a pool scenario declares its pools explicitly; the
     engine fails if it does not). True forces it, False never passes it.
 
     When ``enable_transmission`` is true, the binary also writes a versioned
@@ -198,10 +188,6 @@ def run_abm_from_manifest(
         aoi, INGEST_ARTIFACTS["env"].key, year=year,
         data_dir=data_dir, data_root=data_root,
     )
-    habitat_path = resolve(
-        aoi, INGEST_ARTIFACTS["habitat"].key, data_dir=data_dir,
-        data_root=data_root,
-    )
     hosts_path = resolve(
         aoi, INGEST_ARTIFACTS["host_static"].key, data_dir=data_dir,
         data_root=data_root,
@@ -214,11 +200,6 @@ def run_abm_from_manifest(
         raise FileNotFoundError(
             f"No env data found for AOI '{aoi}', year {year} "
             f"(manifest key '{INGEST_ARTIFACTS['env'].key}')"
-        )
-    if not habitat_path:
-        raise FileNotFoundError(
-            f"No habitat data found for AOI '{aoi}' "
-            f"(manifest key '{INGEST_ARTIFACTS['habitat'].key}')"
         )
     # Scenario: exactly the declared scenario:<id> key; no fallback to another.
     scenario_path = (
@@ -235,7 +216,6 @@ def run_abm_from_manifest(
     flags: dict[str, Any] = {
         "aoi": aoi,
         "env": env_path,
-        "habitat": habitat_path,
         "year": year,
         "month": month,
         "days": days,
@@ -260,9 +240,7 @@ def run_abm_from_manifest(
             trans_log = output_dir / f"{aoi}_abm_seed{seed:04d}_transmission_daily.json"
         flags["emit_transmission_log"] = str(trans_log)
 
-    pass_artifact = use_lc_artifact
-    if pass_artifact is None:
-        pass_artifact = _pools_enabled()
+    pass_artifact = True if use_lc_artifact is None else use_lc_artifact
     if pass_artifact:
         from mal_core.ingest.daily_nc import validate_lc_class_fractions_100m
 

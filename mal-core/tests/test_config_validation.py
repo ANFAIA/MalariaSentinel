@@ -124,7 +124,6 @@ _MISSING_CASES = [
     ("host_seeking", "starvation_days"),
     ("oviposition", "scale_m"),
     ("aquatic_stages", "egg_daily_mort"),
-    ("rng", "aquatic_seed_washout"),
     ("integration", "phase_duration_hours"),
     ("integration", "dt_terminal_s"),
     ("mating", "p_mate_male_fraction"),
@@ -155,11 +154,11 @@ def test_missing_key_is_named(tmp_path, path):
 def test_all_missing_keys_listed_together(tmp_path):
     def mutate(data):
         del data["pluvial"]["rain_scale_mm"]
-        del data["rng"]["aquatic_seed_washout"]
+        del data["pools"]["n0_per_km2"]
         del data["adults"]["opt_c"]
 
     message = _message(_tmp_yaml(tmp_path, mutate))
-    for dotted in ("pluvial.rain_scale_mm", "rng.aquatic_seed_washout",
+    for dotted in ("pluvial.rain_scale_mm", "pools.n0_per_km2",
                    "adults.opt_c"):
         assert dotted in message
 
@@ -508,7 +507,6 @@ def test_no_duplicate_validation_in_cpp_or_thin_loader():
     (("transmission", "beta_vh"), -0.1),
     (("transmission", "initial_human_prevalence"), 2.0),
     (("gonotrophic", "feeding_success_rate"), 1.2),
-    (("oviposition", "min_attraction"), 2.0),
     (("ingest", "residential_from_indoor_frac"), 1.5),
 ])
 def test_probability_must_be_a_fraction(tmp_path, path, value):
@@ -582,7 +580,7 @@ def test_paso4_keys_validate_with_plan_values():
     assert cfg.mating.male_females_per_night_max == 3
     assert cfg.mating.rain_suppresses_swarming is True
     assert cfg.contracts.habitat == "5.0"
-    assert cfg.contracts.cogs_state == "4.0"   # flips to 5.0 in Paso 11 (single band)
+    assert cfg.contracts.cogs_state == "5.0"   # one band (adult_cell_count), W3 step 2
 
 
 def test_directed_flight_budget_is_derived(tmp_path):

@@ -67,6 +67,10 @@ public:
     /// Records that the female `uid` laid a batch on `day`.
     void record_oviposition(int64_t uid, int day);
 
+    /// Grid of the env NC (rows, columns): the cell index of a pool or adult is row * w + col.
+    int32_t grid_h() const { return h_; }
+    int32_t grid_w() const { return w_; }
+
     const IPoolWorld& world() const { return *world_; }
     PoolWorld& world_mutable() { return *world_; }
     PoolCohortBank& bank() { return bank_; }

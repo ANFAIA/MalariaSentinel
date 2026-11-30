@@ -31,7 +31,6 @@
 #include "mal_abm_fast/bite_ledger.hpp"
 #include "mal_abm_fast/engine.hpp"
 #include "mal_abm_fast/gonotrophic_cycle.hpp"
-#include "mal_abm_fast/habitat_engine.hpp"
 #include "mal_abm_fast/host_landscape.hpp"
 #include "mal_abm_fast/human_state.hpp"
 #include "mal_abm_fast/mosquito_state.hpp"

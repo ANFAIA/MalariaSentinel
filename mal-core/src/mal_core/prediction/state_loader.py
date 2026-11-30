@@ -1,7 +1,7 @@
 """M6 & M7.4 — Load real ABM state from rollout snapshots (vector + transmission).
 
 Picks the snapshot closest to the target month from runs directory or AOI directory,
-crops/resamples to the AOI bbox, and returns the (C, H, W) state tensor (2 or 6 channels).
+crops/resamples to the AOI bbox, and returns the (C, H, W) state tensor (1 adult band, or 5 with the transmission bands).
 """
 from __future__ import annotations
 

@@ -478,9 +478,6 @@ struct DispersalCfg {
     /// Hour of the day (0-23) at which the wind flight is triggered
     /// (`dispersal.flight_hour`).
     int flight_hour = 0;
-    /// Radius (m) within which an adult is snapped to the nearest activated
-    /// patch (`dispersal.snap_radius_m`).
-    double snap_radius_m = 0.0;
     /// First hour (0-23) of the night window in which wind migration and
     /// the multirate schedule apply (`dispersal.night_start_hour`).
     int night_start_hour = 0;
@@ -518,15 +515,9 @@ struct OvipositionCfg {
     /// Decay length (m) of the oviposition attraction plume around a
     /// breeding site (`oviposition.scale_m`).
     double scale_m = 0.0;
-    /// Detection radius (m) within which a breeding site is visible to the
-    /// oviposition kernel (`oviposition.detect_range_m`).
-    double detect_range_m = 0.0;
     /// Length (m) of the step taken while moving towards a breeding site
     /// (`oviposition.step_m`).
     double step_m = 0.0;
-    /// Minimum attraction (dimensionless) a breeding site must have for it
-    /// to be accepted (`oviposition.min_attraction`).
-    double min_attraction = 0.0;
     /// Maximum number of days a female keeps searching for a breeding site
     /// before giving up (`oviposition.timeout_days`).
     int timeout_days = 0;
@@ -549,13 +540,6 @@ struct AquaticStagesCfg {
     /// Daily mortality rate (1/day) applied to the pupae of every patch
     /// (`aquatic_stages.pupa_daily_mort`).
     double pupa_daily_mort = 0.0;
-    /// Low-density survival fraction (in [0,1]) of the larval stage in the
-    /// Beverton-Holt density response (`aquatic_stages.larva_bh_s0`).
-    double larva_bh_s0 = 0.0;
-    /// Competition coefficient alpha (dimensionless) of the Beverton-Holt
-    /// larval density response p = S0 * K / (K + alpha * N)
-    /// (`aquatic_stages.larva_bh_alpha`).
-    double larva_bh_alpha = 0.0;
     /// Index of the last (most advanced) larval instar the engine tracks,
     /// e.g. L4 (`aquatic_stages.last_larval_instar`).
     int last_larval_instar = 0;
@@ -567,8 +551,6 @@ struct AquaticStagesCfg {
 
 /// Individual breeding-pool registry (`pools:` section).
 struct PoolsCfg {
-    /// Integration switch: false = patch path, true = pools (`pools.enabled`).
-    bool enabled = false;
     /// Candidate-site density (sites/km2) (`pools.n0_per_km2`).
     double n0_per_km2 = 0.0;
     /// Mean of ln(area in m2) (`pools.area_ln_mu`).
@@ -672,22 +654,6 @@ struct MatingCfg {
     /// [booleano] la lluvia suprime el enjambre (0 parejas por enjambre en el pico de lluvias) [P] (`mating.rain_suppresses_swarming`).
     bool rain_suppresses_swarming = false;
 };
-
-/// Seeds of the engine's production random sub-streams; they make a run
-/// reproducible and test fixtures do not belong here (`rng:` section of
-/// model_constants.yaml).
-struct RngCfg {
-    /// Seed of the sub-stream that draws the rain washout of aquatic
-    /// cohorts (`rng.aquatic_seed_washout`).
-    int aquatic_seed_washout = 0;
-    /// Seed of the sub-stream that draws egg and pupa stage mortality
-    /// (`rng.aquatic_seed_stage_mortality`).
-    int aquatic_seed_stage_mortality = 0;
-    /// Seed of the sub-stream that draws larval density-dependent mortality
-    /// (`rng.aquatic_seed_larva_mortality`).
-    int aquatic_seed_larva_mortality = 0;
-};
-
 /// The whole parsed and validated model configuration: one member per
 /// top-level section of model_constants.yaml.
 struct ModelConfig {
@@ -753,8 +719,6 @@ struct ModelConfig {
     /// The `gonotrophic:` section — blood-feeding and egg-batch
     /// parameters.
     GonotrophicCfg gonotrophic;
-    /// The `rng:` section — the production random seeds.
-    RngCfg rng;
 };
 
 /// Parse + validate the model constants YAML (singleton; loads once).

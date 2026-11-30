@@ -5,6 +5,7 @@
 #include <netcdf.h>
 
 #include <filesystem>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 
@@ -57,6 +58,10 @@ int64_t read_int_attr(int ncid, const std::string& path, const char* name) {
 }  // namespace
 
 PoolArtifact read_pool_artifact(const std::string& path, const std::string& expected_version) {
+    // netCDF-C is not thread-safe: the rollouts of a run build their pools in
+    // parallel, so every read of the artefact is serialised here.
+    static std::mutex netcdf_mutex;
+    std::lock_guard<std::mutex> lock(netcdf_mutex);
     if (!std::filesystem::exists(path)) {
         fail(path, "file not found. The 100 m class-count artefact is required to generate "
                    "breeding pools (run the ingest step that writes contract 'habitat' " +

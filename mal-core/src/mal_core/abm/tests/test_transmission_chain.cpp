@@ -14,12 +14,14 @@
 
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "mal_abm_fast/aoi.hpp"
 #include "mal_abm_fast/climate.hpp"
 #include "mal_abm_fast/host_landscape.hpp"
 #include "mal_abm_fast/mosquito_submodel.hpp"
+#include "mal_abm_fast/pool_runtime.hpp"
 #include "mal_abm_fast/seeding.hpp"
 #include "mal_abm_fast/transmission.hpp"
 #include "mal_abm_fast/wire.hpp"
@@ -40,23 +42,6 @@ AOI make_aoi() {
     return aoi;
 }
 
-std::vector<PatchState> make_patch_states(int32_t h, int32_t w) {
-    std::vector<PatchState> ps(static_cast<size_t>(h) * static_cast<size_t>(w));
-    for (int32_t r = 0; r < h; ++r) {
-        for (int32_t c = 0; c < w; ++c) {
-            const size_t idx = static_cast<size_t>(r) * static_cast<size_t>(w) +
-                               static_cast<size_t>(c);
-            ps[idx].patch_id  = static_cast<int64_t>(idx);
-            ps[idx].row       = r;
-            ps[idx].col       = c;
-            ps[idx].activated = true;
-            ps[idx].rain_d    = 20.0f;
-            ps[idx].temp_d    = 25.0f;
-            ps[idx].k_habitat = 1000.0f;
-        }
-    }
-    return ps;
-}
 
 // A focus cell with humans but NO same-cell vectors; the only vectors sit
 // in the neighbouring cell, one host-seeking radius away.
@@ -132,8 +117,6 @@ TEST(TransmissionChain, CompletesHumanVectorHumanCycle) {
     std::vector<SeedInstruction> instructions;
     for (int k = 0; k < 20; ++k) {
         SeedInstruction inst;
-        inst.patch_id = static_cast<int32_t>(
-            static_cast<size_t>(vector_r) * w + vector_c);
         inst.row = vector_r;
         inst.col = vector_c;
         // 20 m inside the cell next to the focus, spread north-south.
@@ -144,7 +127,29 @@ TEST(TransmissionChain, CompletesHumanVectorHumanCycle) {
         instructions.push_back(inst);
     }
 
-    MosquitoSubmodel sub(1, instructions, 11);
+    MosquitoSubmodel sub(instructions, 11);
+    // One pool, where the gravid females actually are. Females feed on the
+    // people of the focus cell and rest there, so their gravid search starts
+    // around x 1490-1575 m, y 1240-1920 m. A gravid female only accepts a pool
+    // within the 70 m perception radius (pool_oviposition.cpp); a pool at the
+    // cell centre of the vectors, ~480 m away, is never found and every female
+    // spends 7 days searching before she host-seeks again, so the human leg
+    // waits on a handful of infectious bites. The pool sits among the people.
+    auto spec = std::make_shared<ScenarioSpec>();
+    spec->id = "chain";
+    spec->mode = "report";
+    spec->days = 45;
+    spec->z_fixed = 1.0;
+    ScenarioPool pool;
+    pool.id = 0;
+    pool.x = 1530.0;
+    pool.y = 1560.0;
+    pool.area_m2 = 100.0;
+    pool.xi = 0.0;
+    pool.type = PoolType::Open;
+    spec->pools = {pool};
+    PoolRuntime pools(aoi, h, w, spec, PoolRunOptions{});
+    sub.set_pool_runtime(&pools);
     sub.set_host_landscape(&hosts);
     // The people of the focus cell are individuals with a spatial index; the
     // females fly the perception cascade towards them.
@@ -153,7 +158,9 @@ TEST(TransmissionChain, CompletesHumanVectorHumanCycle) {
     sub.set_cascade(CascadeParams::for_species(MosquitoSpeciesId::ANOPHELES_COLUZZII), 99);
     sub.set_transmission_params(&params);
 
-    const std::vector<PatchState> patch_states = make_patch_states(h, w);
+    const std::vector<float> zeros(n_cells, 0.0f);
+    const std::vector<float> temp(n_cells, 25.0f);
+    const std::vector<float> wet(n_cells, 1.0f);
     ClimateEngine climate;
 
     bool saw_e_v = false;
@@ -163,10 +170,13 @@ TEST(TransmissionChain, CompletesHumanVectorHumanCycle) {
     bool saw_bites_on_humans = false;
 
     for (int32_t day = 0; day < 45; ++day) {
-        sub.advance_day(aoi, patch_states);
-        tm.advance_vector_eip(sub.soa_mutable(), climate, patch_states, aoi);
+        pools.day_rain(day, zeros);
+        pools.begin_day(day, temp, {}, wet);
+        sub.advance_day(aoi);
+        tm.advance_vector_eip(sub.soa_mutable(), climate, aoi);
         tm.advance_human_transmission(sub.bite_ledger_mutable(), aoi);
         tm.record_daily_stats(day, sub.soa(), sub.bite_ledger());
+        pools.end_day(day);
 
         const auto& stats = tm.last_day_stats();
         saw_bites_on_humans |= stats.total_bites_on_humans > 0;

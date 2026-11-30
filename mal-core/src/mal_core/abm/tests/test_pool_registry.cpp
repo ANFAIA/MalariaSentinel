@@ -22,7 +22,6 @@ namespace {
 
 PoolsCfg default_cfg(double rho_c = 0.9) {
     PoolsCfg c;
-    c.enabled = true;
     c.n0_per_km2 = 800.0;
     c.area_ln_mu = 1.34;
     c.area_ln_sigma = 1.5;

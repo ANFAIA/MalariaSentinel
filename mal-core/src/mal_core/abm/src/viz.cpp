@@ -4,10 +4,10 @@
 // is composed into an RGBA canvas and encoded with the vendored gif-h.
 //
 // Shape encodes scale (hard rule from the plan):
-//   * square  = patch / aquatic cohort aggregate (occupancy, not quality)
+//   * disc in a pool cell = one breeding pool (wet / dry / immatures)
 //   * circle  = individual adult agent
-// The map background is S(i,t) (species-neutral availability), never the
-// gpkg `habitat_potential` (~0.9999 at ingest) and never K (K ∝ S).
+// The map background is the land/sea basemap; the moisture index z is the
+// inset map and the z legend (the pools are wet where z reaches their xi).
 #include "mal_abm_fast/viz.hpp"
 #include "mal_abm_fast/viz_common.hpp"
 
@@ -61,13 +61,12 @@ constexpr Color kWater{38, 92, 190, 255};
 constexpr Color kAmber{240, 180, 60, 255};
 constexpr Color kLarva{60, 200, 120, 255};
 constexpr Color kPupa{230, 80, 180, 255};
-constexpr Color kDry{170, 170, 176, 255};
 
 // Breeding-pool layer (pools.enabled). Visual colours only; the brightness
 // order separates the states for colour-blind readers: the dry pool is the
 // darkest, wet-empty is a mid blue, dry-with-immatures a bright orange, and
 // wet-with-immatures runs green -> yellow -> red by crowding.
-constexpr Color kPoolDry{104, 92, 74, 255};        // dim brown-grey
+constexpr Color kPoolDry{44, 48, 58, 255};         // dark slate: clear against the tan land
 constexpr Color kPoolWetEmpty{64, 150, 255, 255};  // blue
 constexpr Color kPoolDryImm{255, 140, 30, 255};    // orange, desiccating
 constexpr Color kPoolCrowdLow{60, 200, 80, 255};   // green, N/K -> 0
@@ -75,44 +74,6 @@ constexpr Color kPoolCrowdMid{245, 225, 60, 255};  // yellow, N/K = 0.5
 constexpr Color kPoolCrowdHigh{230, 40, 40, 255};  // red, N/K -> 1
 constexpr Color kPoolWhite{255, 255, 255, 255};    // adults in the inset
 constexpr Color kPoolInsetPlot{20, 22, 28, 255};   // inset background
-
-// Discrete availability classes (D9). A continuous ramp over the run range
-// is unreadable here: S sits in [~0.19, ~0.65] with z ~= 0 in the dry
-// season, so most cells land in the bottom fifth and neighbouring cells
-// differ by <= 4 RGB units. Fixed, numerically meaningful bounds instead:
-// every class is a visibly different colour, the encoding is identical
-// across frames and runs, and the run's own min/max is printed next to the
-// legend so the reader still knows which classes the run used.
-constexpr int kSBoundCount = 9;
-constexpr double kSBounds[kSBoundCount] = {
-    0.00, 0.02, 0.10, 0.20, 0.25, 0.30, 0.35, 0.45, 1.00};
-// D6: the S palette is a LAND palette. Blue already means water in the
-// basemap (navy open sea, steel coastal band), and the old ramp put its
-// [0.10,0.20) class at (34,104,168) — a blue, which is exactly where dry-
-// season land sits (S ~ 0.12). The result was land reading as water and the
-// coastal band (S = 0.25) reading as land. The sequence below runs
-// taupe -> khaki -> olive -> green -> yellow -> cream, so "more habitat"
-// stays monotone in warmth/lightness and no class can be confused with sea.
-constexpr Color kSClassColors[kSBoundCount - 1] = {
-    {86, 84, 80, 255},    // [0.00,0.02) no habitat: basemap shows through
-    {128, 124, 112, 255}, // [0.02,0.10) trace, grey-taupe
-    {150, 142, 104, 255}, // [0.10,0.20) low, single-zone cells: khaki
-    {168, 158, 96, 255},  // [0.20,0.25) below the persistent floor
-    {150, 176, 84, 255},  // [0.25,0.30) persistent water, dry: olive
-    {120, 178, 80, 255},  // [0.30,0.35) persistent + first rain: green
-    {208, 196, 96, 255},  // [0.35,0.45) standing water: yellow
-    {242, 236, 168, 255}, // [0.45,1.00] near-saturated, wet season: cream
-};
-
-int s_class_index(double v) {
-    int i = 0;
-    while (i < kSBoundCount - 2 && v >= kSBounds[i + 1]) ++i;
-    return i;
-}
-
-Color s_class_color(double v) {
-    return kSClassColors[s_class_index(v)];
-}
 
 Color z_colormap(double t) {
     return lerp(Color{10, 26, 64, 255}, Color{82, 158, 255, 255}, t);
@@ -124,62 +85,41 @@ Color z_colormap(double t) {
 // ---------------------------------------------------------------------------
 
 
-// Discrete S legend for the right column (D8/D9). The strip shows the eight
-// classes with their numeric bounds; the run's observed range is printed on
-// the title row so the reader still sees which part of the scale the run
-// actually used.
-void draw_s_legend(Canvas& cv, int x, int y, int w, int h,
-                   double s_min, double s_max) {
+// z legend for the right column: the pluvial moisture index z, on the ramp of
+// the inset map (z_colormap). A pool is wet where z reaches its threshold xi.
+void draw_z_legend(Canvas& cv, int x, int y, int w, int h) {
     cv.fill_rect(x, y, w, h, kPanel);
     cv.stroke_rect(x, y, w, h, kPanelBorder);
     const int pad = 6;
-    // Compact bound labels ("0" / ".02" / "1") are the only form that fits
-    // the 286 px column at the 640 canvas; wider canvases get scale 2.
     const int lab_scale = (w >= 460) ? 2 : 1;
     const bool wide = (h >= 40);
     int strip_y = y + 14;
     if (wide) {
-        cv.text(x + pad, y + 4, "S avail. land", kTextDim, 1);
-        char run[48];
-        std::snprintf(run, sizeof(run), "run %.2f-%.2f", s_min, s_max);
-        if (text_w(run, 1) + text_w("S avail. land", 1) + 4 * pad <= w) {
-            cv.text(x + w - pad - text_w(run, 1), y + 4, run, kTextDim, 1);
-        }
+        cv.text(x + pad, y + 4, "z moisture (inset map)", kTextDim, 1);
     } else {
         // Narrow canvas: the title row is dropped so the two charts keep
-        // their height; the bounds below the strip already say what it is.
+        // their height; the labels below the strip say what it is.
         strip_y = y + 4;
     }
     const int strip_h = wide ? 10 : 8;
-    const int n_cls = kSBoundCount - 1;
+    const int n_cls = 8;
     const int sx = x + pad;
     const int sw = std::max(4, (w - 2 * pad) / n_cls);
     for (int i = 0; i < n_cls; ++i) {
         cv.fill_rect(sx + i * sw, strip_y, sw - 1, strip_h,
-                     kSClassColors[i]);
+                     z_colormap((static_cast<double>(i) + 0.5) / n_cls));
     }
-    cv.stroke_rect(sx, strip_y, sw * n_cls, strip_h,
-                   Color{235, 235, 240, 255});
-    // One label per class boundary, centred on it and clamped to the panel.
+    cv.stroke_rect(sx, strip_y, sw * n_cls, strip_h, Color{235, 235, 240, 255});
     const int lab_y = strip_y + strip_h + 2;
-    for (int i = 0; i < kSBoundCount; ++i) {
-        char buf[16];
-        if (i == 0) {
-            std::snprintf(buf, sizeof(buf), "0");
-        } else if (i == kSBoundCount - 1) {
-            std::snprintf(buf, sizeof(buf), "1");
-        } else {
-            std::snprintf(buf, sizeof(buf), "%.2f", kSBounds[i]);
-            // Drop the leading zero: ".20" keeps nine labels legible.
-            if (buf[0] == '0') {
-                std::memmove(buf, buf + 1, std::strlen(buf));
-            }
-        }
-        const int bx = sx + i * sw - text_w(buf, lab_scale) / 2;
+    const char* labels[3] = {"0", "0.5", "1"};
+    const double at[3] = {0.0, 0.5, 1.0};
+    for (int i = 0; i < 3; ++i) {
+        const int cx = sx + static_cast<int>(std::lround(at[i] * sw * n_cls));
+        const int bx = cx - text_w(labels[i], lab_scale) / 2;
         const int x0 = x + pad;
-        const int x1 = x + w - pad - text_w(buf, lab_scale);
+        const int x1 = x + w - pad - text_w(labels[i], lab_scale);
         cv.text(std::clamp(bx, std::min(x0, x1), std::max(x0, x1)), lab_y,
-                buf, kText, lab_scale);
+                labels[i], kText, lab_scale);
     }
 }
 
@@ -421,17 +361,6 @@ void draw_legend(Canvas& cv, int x, int y, bool have_land_frac, bool pool_mode) 
     // 2 px at every width (visible as a clipped "base" row at 2048).
     const int y2 = y + 19;
     int cx2 = x + 104;
-    auto swatch_square = [&](Color c, const std::string& label) {
-        cv.fill_rect(cx2 - 5, y2 + 1, 11, 11, c);
-        cv.stroke_rect(cx2 - 5, y2 + 1, 11, 11, Color{12, 12, 14, 255});
-        cv.text(cx2 + 10, y2, label, kText, 2);
-        cx2 += 10 + text_w(label, 2) + 22;
-    };
-    auto swatch_dot = [&](Color c, const std::string& label) {
-        cv.disc(cx2, y2 + 6, 3, c);
-        cv.text(cx2 + 8, y2, label, kText, 2);
-        cx2 += 8 + text_w(label, 2) + 22;
-    };
     if (pool_mode) {
         // Pool states (the patch entries do not apply on the pool route).
         // "wet+imm" is the crowding ramp green -> yellow -> red.
@@ -451,10 +380,6 @@ void draw_legend(Canvas& cv, int x, int y, bool have_land_frac, bool pool_mode) 
         swatch_pool(kPoolWetEmpty, "wet", false);
         swatch_pool(kPoolCrowdLow, "wet+imm", true);
         swatch_pool(kPoolDryImm, "dry+imm", false);
-    } else {
-        swatch_square(kLarva, "patch");
-        swatch_dot(kAmber, "eggs");
-        swatch_dot(kPupa, "emerged");
     }
     cv.ring(cx2, y2 + 6, 6, kInfectious);
     cv.text(cx2 + 10, y2, "I_V", kText, 2);
@@ -750,9 +675,6 @@ struct GifViz::Impl {
     std::unique_ptr<Canvas> canvas;
 
     // Running S range over the whole run (stable colour scale, plan 04 §2.2).
-    double s_min = 1.0;
-    double s_max = 0.0;
-    bool have_s = false;
 
     std::vector<float> rain_hist;
     std::vector<float> temp_hist;
@@ -776,8 +698,7 @@ struct GifViz::Impl {
     // Rule, in order:
     //   1. static habitat signal present (jrc + built + wetland +
     //      open_plus_water + crop > 0), minus the ingest's ocean fill;
-    //   2. cells whose patch has habitat_avail > 0.01 today;
-    //   3. the full grid, labelled "grid".
+    //   2. the full grid, labelled "grid".
     // The ocean filter in step 1 is necessary because every static plane also
     // covers the sea (lc_open_plus_water == 1.0 over all 2203 ocean cells in
     // accra), so the plane sum alone selects 2745/2745 cells and reproduces
@@ -786,12 +707,11 @@ struct GifViz::Impl {
     // genuinely sits at 0 C keeps its cells.
     std::vector<uint8_t> plane_mask;  // static planes (computed once)
     std::vector<uint8_t> land_mask;   // plane mask minus ocean fill (per day)
-    std::vector<uint8_t> patch_mask;
     std::vector<uint8_t> full_mask;
     int stat_mask_h = 0;
     int stat_mask_w = 0;
     bool stat_mask_done = false;
-    // 1 = static habitat planes, 2 = active patches today, 3 = full grid.
+    // 1 = static habitat planes (land), 3 = full grid.
     int mask_kind = 0;
     bool temp_unusable = false;
 
@@ -832,28 +752,9 @@ struct GifViz::Impl {
         return count;
     }
 
-    // Layer 2: cells whose patch has any habitat availability today.
-    int build_patch_mask(const std::vector<PatchState>& patches, int h, int w) {
-        const size_t n = static_cast<size_t>(h) * static_cast<size_t>(w);
-        patch_mask.assign(n, 0);
-        int count = 0;
-        for (const auto& ps : patches) {
-            if (ps.row < 0 || ps.row >= h || ps.col < 0 || ps.col >= w) continue;
-            if (!(ps.habitat_avail > 0.01f)) continue;
-            const size_t i = static_cast<size_t>(ps.row) * static_cast<size_t>(w) +
-                             static_cast<size_t>(ps.col);
-            if (!patch_mask[i]) {
-                patch_mask[i] = 1u;
-                ++count;
-            }
-        }
-        return count;
-    }
-
     // Resolve the mask for this frame; sets `mask_kind` and returns a
     // pointer to the chosen bitmask (never null).
     const std::vector<uint8_t>* resolve_mask(const ClimateEngine& climate,
-                                             const std::vector<PatchState>& patches,
                                              int h, int w) {
         const size_t n = static_cast<size_t>(h) * static_cast<size_t>(w);
         if (n == 0) return nullptr;
@@ -886,11 +787,6 @@ struct GifViz::Impl {
             mask_kind = 1;
             return &land_mask;
         }
-        // Layer 2 is rebuilt every frame: patch activation can change.
-        if (build_patch_mask(patches, h, w) >= need) {
-            mask_kind = 2;
-            return &patch_mask;
-        }
         if (full_mask.size() != n) full_mask.assign(n, 1u);
         mask_kind = 3;
         return &full_mask;
@@ -899,7 +795,6 @@ struct GifViz::Impl {
     const char* mask_label() const {
         switch (mask_kind) {
             case 1: return "land";
-            case 2: return "land";  // patch cells are land by construction
             default: return "grid";
         }
     }
@@ -914,7 +809,6 @@ void GifViz::Impl::draw(const Engine& engine,
 
     const auto& climate = engine.climate();
     const auto& coord = engine.coordinator();
-    const auto& patches = coord.patch_states_today();
     const int H = climate.h();
     const int W = climate.w();
     if (H <= 0 || W <= 0) return;
@@ -968,19 +862,6 @@ void GifViz::Impl::draw(const Engine& engine,
                                      std::min(kPoolInsetPx, map_rect_w - 16));
     }
 
-    // -- patch lookup grid ----------------------------------------------
-    std::vector<const PatchState*> grid(
-        static_cast<size_t>(H) * static_cast<size_t>(W), nullptr);
-    for (const auto& ps : patches) {
-        if (ps.row < 0 || ps.row >= H || ps.col < 0 || ps.col >= W) continue;
-        grid[static_cast<size_t>(ps.row) * static_cast<size_t>(W) +
-             static_cast<size_t>(ps.col)] = &ps;
-    }
-
-    // -- (a) S background -------------------------------------------------
-    // Discrete classes (see kSBounds): colour never depends on the run
-    // range, so a cell keeps its colour from frame to frame. s_min/s_max
-    // are still tracked and printed with the legend.
     const auto& jrc = climate.jrc_persistent();
     const bool have_jrc =
         jrc.size() == static_cast<size_t>(H) * static_cast<size_t>(W);
@@ -1025,14 +906,9 @@ void GifViz::Impl::draw(const Engine& engine,
             const int ch = std::max(1, y1 - y0);
             const size_t idx = static_cast<size_t>(r) * static_cast<size_t>(W) +
                                static_cast<size_t>(c);
-            const PatchState* ps = grid[idx];
             Color base = kNeutralCell;
             bool is_water = false;
-            if (!have_lf) {
-                if (ps != nullptr) {
-                    base = s_class_color(static_cast<double>(ps->habitat_avail));
-                }
-            } else {
+            if (have_lf) {
                 const bool water = lf[idx] < kSeaWaterFloor;
                 is_water = water;
                 bool sea = water;
@@ -1058,23 +934,6 @@ void GifViz::Impl::draw(const Engine& engine,
                 cv.fill_rect(x0, y0, cw, ch, w);
             }
 
-            // Habitat overlay: land only, and only from the second class up.
-            //   * class [0.00,0.02) is "no habitat" -> nothing drawn, the
-            //     basemap tile shows through (bare ground stays bare);
-            //   * water cells keep the basemap colour: S on the coastal band
-            //     is the structural persistent floor (0.25), not a habitat
-            //     gradient, so tinting it would paint the water green and
-            //     destroy the one cue that separates land from sea.
-            // On land the class fill is strong (200/255) because the land
-            // base is itself a tan tone; the coastline stays readable because
-            // the water cells are never touched by this layer.
-            if (have_lf && !is_water && ps != nullptr &&
-                ps->habitat_avail >= kSBounds[1]) {
-                Color s = s_class_color(
-                    static_cast<double>(ps->habitat_avail));
-                s.a = 200;
-                cv.fill_rect(x0, y0, cw, ch, s);
-            }
             // (c) human prevalence tint
             if (have_prev && tr->human_grid().prev_at(r, c) > 0.0) {
                 Color p = kPrev;
@@ -1084,128 +943,11 @@ void GifViz::Impl::draw(const Engine& engine,
         }
     }
 
-    // -- aquatic layer -----------------------------------------------------
-    // Patch route (pools == nullptr): per-patch cohort squares and flux dots,
-    // exactly as before. Pool route (pools.enabled): the individual breeding
-    // pools replace that layer (draw_pool_layer), and the zoom inset is
-    // collected here for the pool route.
+    // -- pool layer (individual breeding pools) ----------------------------
     const PoolRuntime* pools = engine.pools();
-    int patches_with_aquatic = 0;
     std::vector<PoolDot> inset_dots;
     std::vector<std::pair<int, int>> inset_adults;
-    if (pools == nullptr) {
-        // -- aquatic aggregates per patch --------------------------------
-        struct AquaticAgg {
-            int64_t eggs = 0;
-            int64_t larvae = 0;
-            int64_t pupae = 0;
-            int64_t total = 0;
-        };
-        std::unordered_map<int64_t, AquaticAgg> aquatic;
-        for (const auto& co : engine.submodel().cohort_bank().cohorts()) {
-            if (co.count <= 0) continue;
-            AquaticAgg& a = aquatic[co.patch_id];
-            switch (co.stage) {
-                case AquaticStage::EGG: a.eggs += co.count; break;
-                case AquaticStage::LARVA: a.larvae += co.count; break;
-                case AquaticStage::PUPA: a.pupae += co.count; break;
-            }
-            a.total += co.count;
-        }
-
-        const auto& flux = engine.submodel().patch_daily_flux();
-
-        // -- (d)-(f) patch squares, flux dots, dry rings ----------------------
-        // Cell centre + square side for every patch that got a square, so the
-        // flux pass below can also mark patches that laid/emerged today but
-        // have no aquatic cohort left (e.g. the last pupae emerged).
-        std::unordered_map<int64_t, std::pair<int, int>> square_centre;
-        std::unordered_map<int64_t, int> square_side;
-        for (const auto& [pid, agg] : aquatic) {
-            ++patches_with_aquatic;
-            // Resolve the patch cell from today's PatchState list.
-            const PatchState* ps = nullptr;
-            for (const auto& cand : patches) {
-                if (cand.patch_id == pid) {
-                    ps = &cand;
-                    break;
-                }
-            }
-            if (ps == nullptr || ps->row < 0 || ps->row >= H || ps->col < 0 ||
-                ps->col >= W)
-                continue;
-
-            const double side_d =
-                3.0 + 2.0 * std::log10(1.0 + static_cast<double>(agg.total));
-            const int side = std::max(
-                3, std::min(static_cast<int>(std::lround(cell)) - 2,
-                            static_cast<int>(std::lround(side_d))));
-            const int ccx = (cell_x(ps->col) + cell_x(ps->col + 1)) / 2;
-            const int ccy = (cell_y(ps->row) + cell_y(ps->row + 1)) / 2;
-            const int sx = ccx - side / 2;
-            const int sy = ccy - side / 2;
-
-            // Dominant stage decides the fill (plan 04 §2.2 item 4).
-            Color fill = kAmber;
-            if (agg.larvae >= agg.eggs && agg.larvae >= agg.pupae) fill = kLarva;
-            else if (agg.pupae >= agg.eggs && agg.pupae >= agg.larvae) fill = kPupa;
-
-            cv.fill_rect(sx, sy, side, side, fill);
-            cv.stroke_rect(sx, sy, side, side, Color{10, 10, 12, 255});
-            square_centre[pid] = {ccx, ccy};
-            square_side[pid] = side;
-
-            if (ps->habitat_dry_days > 0 && agg.total > 0) {
-                cv.stroke_rect(sx - 2, sy - 2, side + 4, side + 4, kDry);
-            }
-        }
-
-        // -- (e) daily reproductive flux --------------------------------------
-        // Drawn for EVERY patch with flux, including patches whose aquatic
-        // cohorts already emptied today (the emergence would otherwise vanish).
-        for (const auto& [pid, f] : flux) {
-            if (f.eggs_laid <= 0 && f.emerged <= 0) continue;
-            int ccx = 0;
-            int ccy = 0;
-            const auto sc = square_centre.find(pid);
-            if (sc != square_centre.end()) {
-                ccx = sc->second.first;
-                ccy = sc->second.second;
-            } else {
-                const PatchState* ps = nullptr;
-                for (const auto& cand : patches) {
-                    if (cand.patch_id == pid) {
-                        ps = &cand;
-                        break;
-                    }
-                }
-                if (ps == nullptr || ps->row < 0 || ps->row >= H ||
-                    ps->col < 0 || ps->col >= W)
-                    continue;
-                ccx = (cell_x(ps->col) + cell_x(ps->col + 1)) / 2;
-                ccy = (cell_y(ps->row) + cell_y(ps->row + 1)) / 2;
-            }
-            const int side = square_side.count(pid) ? square_side[pid] : 5;
-            const int sx = ccx - side / 2;
-            const int sy = ccy - side / 2;
-            if (f.eggs_laid > 0) {
-                const int r = std::clamp(
-                    static_cast<int>(std::lround(
-                        1.0 + 0.9 * std::log1p(
-                                        static_cast<double>(f.eggs_laid)))),
-                    1, 4);
-                cv.disc(sx, sy, r, kAmber);
-            }
-            if (f.emerged > 0) {
-                const int r = std::clamp(
-                    static_cast<int>(std::lround(
-                        1.0 + 0.9 * std::log1p(
-                                        static_cast<double>(f.emerged)))),
-                    1, 4);
-                cv.disc(sx + side - 1, sy, r, kPupa);
-            }
-        }
-    } else {
+    if (pools != nullptr) {
         draw_pool_layer(cv, *pools, mx, my, mw, mh, inset_geom, inset_dots);
     }
 
@@ -1380,7 +1122,7 @@ void GifViz::Impl::draw(const Engine& engine,
     // 640x384 minimum canvas, so it is reserved first: scale-2 rows when
     // the body is tall enough, otherwise compact scale-1 rows. The two
     // charts split what is left.
-    const int n_info_lines = (cfg.transmission && tr != nullptr) ? 11 : 9;
+    const int n_info_lines = (cfg.transmission && tr != nullptr) ? 8 : 6;
     int info_h = 22 + n_info_lines * 18;
     if (body_h - info_h - 16 < 120) info_h = 22 + n_info_lines * 11;
     // Discrete classes need a strip plus nine bound labels; the compact form
@@ -1416,38 +1158,20 @@ void GifViz::Impl::draw(const Engine& engine,
     draw_population(cv, col_x, body_top, col_w, pop_h, history,
                     pop_lo_dec, pop_hi_dec);
     if (legend_below_map) {
-        draw_s_legend(cv, map_rect_x, my + mh + 2, map_rect_w, 22, s_min,
-                      s_max);
+        draw_z_legend(cv, map_rect_x, my + mh + 2, map_rect_w, 22);
     } else {
-        draw_s_legend(cv, col_x, body_top + pop_h + 8, col_w, sbar_h, s_min,
-                      s_max);
+        draw_z_legend(cv, col_x, body_top + pop_h + 8, col_w, sbar_h);
     }
     draw_forcers(cv, col_x, body_top + pop_h + 8 + sbar_h + 8, col_w, forc_h,
                  rain_hist, temp_hist, day_index, mask_label(),
                  !temp_unusable);
 
-    // Info block values, all from live state.
-    int64_t k_total = 0;
-    double s_sum = 0.0;
-    int s_count = 0;
-    for (const auto& ps : patches) {
-        k_total += static_cast<int64_t>(std::llround(ps.k_habitat));
-        if (ps.habitat_avail >= 0.01f) {
-            s_sum += static_cast<double>(ps.habitat_avail);
-            ++s_count;
-        }
-    }
-    const double mean_s = s_count > 0 ? s_sum / static_cast<double>(s_count) : 0.0;
-    const int64_t adults = n_females + n_males;
-
+    // Info block values, all from live state (pool route).
     int64_t eggs = 0, larvae = 0, pupae = 0;
-    for (const auto& co : engine.submodel().cohort_bank().cohorts()) {
-        if (co.count <= 0) continue;
-        switch (co.stage) {
-            case AquaticStage::EGG: eggs += co.count; break;
-            case AquaticStage::LARVA: larvae += co.count; break;
-            case AquaticStage::PUPA: pupae += co.count; break;
-        }
+    if (pools != nullptr) {
+        eggs = static_cast<int64_t>(pools->bank().total_by_stage(AquaticStage::EGG));
+        larvae = static_cast<int64_t>(pools->bank().total_by_stage(AquaticStage::LARVA));
+        pupae = static_cast<int64_t>(pools->bank().total_by_stage(AquaticStage::PUPA));
     }
 
     double rain_mean = 0.0;
@@ -1486,27 +1210,7 @@ void GifViz::Impl::draw(const Engine& engine,
                       fmt_count(pool_counts.pools).c_str(),
                       fmt_count(pool_counts.with_imm).c_str());
         info.emplace_back(line, kText);
-    } else {
-        std::snprintf(line, sizeof(line), "aqua patches  %d/%d",
-                      patches_with_aquatic, static_cast<int>(patches.size()));
-        info.emplace_back(line, kText);
     }
-    std::snprintf(line, sizeof(line), "mean S  %.3f", mean_s);
-    info.emplace_back(line, kText);
-    std::snprintf(line, sizeof(line), "K_total  %s", fmt_count(k_total).c_str());
-    info.emplace_back(line, kText);
-    // D4: adults/K as a percentage with two significant digits. "0.000"
-    // hid a real (if small) occupancy; "<0.1%" is explicit about the floor.
-    const double adults_pct =
-        k_total > 0 ? 100.0 * static_cast<double>(adults) /
-                          static_cast<double>(k_total)
-                    : 0.0;
-    if (adults_pct >= 0.1) {
-        std::snprintf(line, sizeof(line), "adults/K  %.2g%%", adults_pct);
-    } else {
-        std::snprintf(line, sizeof(line), "adults/K  <0.1%%");
-    }
-    info.emplace_back(line, kText);
     if (temp_unusable) {
         std::snprintf(line, sizeof(line), "rain %.1fmm  T n/a", rain_mean);
     } else {
@@ -1767,9 +1471,7 @@ void GifViz::observe(const Engine& engine,
         // run whose habitats sit at ~27.7 C.
         const int ch = engine.climate().h();
         const int cw = engine.climate().w();
-        const auto* mask = im.resolve_mask(engine.climate(),
-                                          engine.coordinator().patch_states_today(),
-                                          ch, cw);
+        const auto* mask = im.resolve_mask(engine.climate(), ch, cw);
         const size_t n_cells = mask != nullptr ? mask->size() : 0u;
         const auto& rain_arr = engine.climate().rain_daily();
         const auto& temp_arr = engine.climate().temp_d();
@@ -1851,21 +1553,6 @@ void GifViz::observe(const Engine& engine,
             im.pop_hi_dec = std::max(im.pop_hi_dec, hi_needed);
             im.pop_lo_dec = std::min(im.pop_lo_dec, lo_needed);
             while (im.pop_hi_dec - im.pop_lo_dec < 2) ++im.pop_hi_dec;
-        }
-
-        // Running S range: updated every day, so the colour scale is stable
-        // across frames but adapts to the whole run (plan 04 §2.2).
-        for (const auto& ps : engine.coordinator().patch_states_today()) {
-            const double v = static_cast<double>(ps.habitat_avail);
-            if (!std::isfinite(v)) continue;
-            if (!im.have_s) {
-                im.s_min = v;
-                im.s_max = v;
-                im.have_s = true;
-            } else {
-                im.s_min = std::min(im.s_min, v);
-                im.s_max = std::max(im.s_max, v);
-            }
         }
 
         // Contract: a frame is emitted iff `day % every == 0` — no forced

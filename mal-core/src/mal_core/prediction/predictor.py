@@ -27,11 +27,13 @@ from ..scenario import ScenarioConfig, interventions_to_params
 from .state_loader import load_abm_state
 
 
+# State stack = the one adult band of the state COG (contract 5.0:
+# adult_cell_count) + the four transmission bands (state_loader.py).
+STATE_CHANNELS = 5
+
 BAND_NAMES_MAP = {
     1: ["predicted_risk"],
-    2: ["predicted_adult_patch_count", "predicted_adult_cell_count"],
-    6: [
-        "predicted_adult_patch_count",
+    STATE_CHANNELS: [
         "predicted_adult_cell_count",
         "predicted_human_prevalence",
         "predicted_human_incidence",
@@ -41,7 +43,7 @@ BAND_NAMES_MAP = {
 }
 
 
-def _generate_dummy_inputs(h: int, w: int, state_channels: int = 6) -> tuple[np.ndarray, np.ndarray]:
+def _generate_dummy_inputs(h: int, w: int, state_channels: int = STATE_CHANNELS) -> tuple[np.ndarray, np.ndarray]:
     """All-zero state and environment stacks of the requested shape."""
     state = np.zeros((state_channels, h, w), dtype=np.float32)
     env = np.zeros((ENV_CHANNELS, h, w), dtype=np.float32)
@@ -54,7 +56,7 @@ def _load_real_inputs(aoi: AOI, month: int, rollout_dir: str | Path | None = Non
     try:
         state = load_abm_state(aoi, month=month, rollout_dir=rollout_dir, include_transmission=True)
     except FileNotFoundError:
-        state = np.zeros((6, H, W), dtype=np.float32)
+        state = np.zeros((STATE_CHANNELS, H, W), dtype=np.float32)
 
     try:
         env = load_env_stack(aoi)

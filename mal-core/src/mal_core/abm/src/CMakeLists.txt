@@ -5,9 +5,7 @@ add_library(mal_abm_fast_core STATIC
     prng.cpp
     eip.cpp
     climate.cpp
-    habitat_engine.cpp
     mosquito_state.cpp
-    aquatic_cohort_bank.cpp
     mosquito_submodel.cpp
     coordinator.cpp
     output_contract.cpp
@@ -15,7 +13,6 @@ add_library(mal_abm_fast_core STATIC
     seeding.cpp
     host_landscape.cpp
     host_cascade.cpp
-    oviposition_seeking.cpp
     wind_field.cpp
     species_params.cpp
     config.cc

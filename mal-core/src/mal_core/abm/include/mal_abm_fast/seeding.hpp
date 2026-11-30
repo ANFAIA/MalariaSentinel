@@ -75,18 +75,13 @@ struct ScenarioAgent {
     bool infective = false;
 };
 
-// Aquatic cohort. `cell_id` is the row-major grid index (row * cols + col)
-// and must agree with (x, y); `stage` is EGG, L1..L4 or PUPA.
+// Aquatic cohort of a scenario pool. `stage` is EGG, L1..L4 or PUPA.
 struct ScenarioAquatic {
-    double x = 0.0;
-    double y = 0.0;
-    int64_t cell_id = -1;
     AquaticStage stage = AquaticStage::EGG;
     uint8_t instar = 0;
     float development = 0.0f;
     int64_t count = 0;
-    // Pool form (plan charcas-individuales, pools.enabled = true): the cohort
-    // is declared by pool id instead of (x, y, cell_id). -1 = legacy form.
+    // The cohort is declared by the id of a scenario pool (the only form).
     int64_t pool_id = -1;
 };
 
@@ -155,7 +150,6 @@ ScenarioSpec load_scenario_spec(const std::string& path);
 // coordinates stored in the SoA (interim until Paso 5 moves the SoA to
 // metric positions).
 struct ScenarioCell {
-    int64_t pid = -1;
     int32_t row = 0;
     int32_t col = 0;
     double  lon = 0.0;
@@ -234,7 +228,6 @@ struct SeedingConfig {
 // counts are seeded verbatim (the M17.4 urban_capacity_factor and the
 // K_MAX cap retired with plan 03-retirada-k-max).
 struct SeedInstruction {
-    int32_t patch_id = 0;
     int32_t row      = 0;
     int32_t col      = 0;
     double  lon      = 0.0;
@@ -248,11 +241,10 @@ struct SeedInstruction {
 
 // Build a list of SeedInstructions from a SeedingConfig + habitat info.
 //
-//   `viable_patch_ids` — patch_ids that pass the viability filter
-//                         (water_frac > min_water_frac AND twi > min_twi).
-//                         Pass the full set in UNIFORM mode (it is unused).
-//   `patch_lonlat`     — per-patch [lon, lat] (parallel to viable_patch_ids).
-//   `patch_rowcol`     — per-patch [row, col] (parallel to viable_patch_ids).
+//   (the candidate cells are the cells that hold a breeding pool; the
+//   planners work on their arrays and emit no ids)
+//   `patch_lonlat`     — per-candidate-cell [lon, lat].
+//   `patch_rowcol`     — per-candidate-cell [row, col] (same order).
 //   `rng`              — used for random selection in RANDOM_VIABLE mode.
 //
 // Returns an empty vector for UNIFORM mode (the submodel uses the
@@ -264,7 +256,6 @@ struct SeedInstruction {
 // first and then calls this free function.
 std::vector<SeedInstruction> build_seed_instructions_for_patches(
     const SeedingConfig& config,
-    const std::vector<int32_t>& viable_patch_ids,
     const std::vector<std::array<double, 2>>& patch_lonlat,
     const std::vector<std::array<int32_t, 2>>& patch_rowcol,
     Prng& rng);
@@ -283,7 +274,6 @@ std::vector<SeedInstruction> build_seed_instructions_for_patches(
 // Patches with zero weight (no hosts within radius) are never sampled.
 std::vector<SeedInstruction> build_seed_instructions_host_weighted(
     const SeedingConfig& config,
-    const std::vector<int32_t>& viable_patch_ids,
     const std::vector<std::array<double, 2>>& patch_lonlat,
     const std::vector<std::array<int32_t, 2>>& patch_rowcol,
     const std::vector<float>& cell_host_score,

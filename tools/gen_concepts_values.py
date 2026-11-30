@@ -367,7 +367,7 @@ def _readers_of(key: str) -> list[str]:
 # C++ cross-checks: the contract the C++ engine implements.
 # ---------------------------------------------------------------------------
 
-BAND_RE = re.compile(r'STATE_BAND_NAMES\[2\]\s*=\s*\{([^}]*)\}')
+BAND_RE = re.compile(r'STATE_BAND_NAMES\[1\]\s*=\s*\{([^}]*)\}')
 
 
 def cpp_band_names() -> list[str]:
@@ -2330,6 +2330,8 @@ def _scenario_facts(spec: dict[str, Any]) -> list[tuple[str, str]]:
         facts.append((
             "Aquatic cohorts",
             "; ".join(
+                f"{c['count']} {c['stage']} in pool {c['pool_id']}"
+                if "pool_id" in c else
                 f"{c['count']} {c['stage']} at ({c['x']:g}, {c['y']:g}) m"
                 for c in spec["aquatic"]),
         ))

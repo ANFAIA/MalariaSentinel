@@ -140,7 +140,7 @@ def dump_raw(path: str | os.PathLike[str] | None = None) -> dict[str, Any]:
     for sec in ("ingest", "adults", "eip", "transmission", "dispersal",
                 "host_seeking", "integration", "mating", "oviposition", "pools",
                 "aquatic_stages", "larva", "rain_loss", "cohort", "thermal",
-                "gonotrophic", "rng"):
+                "gonotrophic"):
         for k, v in data[sec].items():
             out[f"{sec}.{k}"] = v
     return out

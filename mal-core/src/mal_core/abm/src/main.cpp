@@ -19,14 +19,12 @@
 //   mal_abm_fast run \
 //     --aoi ghana --year 2024 --month 6 --seed 1 --days 30 \
 //     --env    data/runs/ghana/ghana_regional_2024_06_env.tif \
-//     --habitat data/runs/ghana/ghana_regional_2024_06_habitat_patches.gpkg \
 //     --output data/runs/ghana/ghana_regional_2024_06_seed0001.tif
 //
 // F1.c multi-rollout:
 //   mal_abm_fast run --n-rollouts 3 \
 //     --aoi ghana --year 2024 --month 6 --seed 1 --days 30 \
 //     --env    data/runs/ghana/ghana_regional_2024_06_env.tif \
-//     --habitat data/runs/ghana/ghana_regional_2024_06_habitat_patches.gpkg \
 //     --output /tmp/rollout/state.tif
 //   -> /tmp/rollout/state_seed0000.tif
 //      /tmp/rollout/state_seed0001.tif
@@ -411,7 +409,6 @@ OUTPUT
     int64_t     max_population = 0;
     int         threads = 0;
     std::string env_path;
-    std::string habitat_path;
     std::string output_path;
     std::string lc_artifact_path;   // pool route (pools.enabled)
 
@@ -430,9 +427,6 @@ OUTPUT
 
     // Wind field (optional; M7.6 windborne migration).
     std::string wind_field_path;
-
-    // Runtime overrides for dispersal and larval parameters.
-    float larva_bh_alpha   = mal_abm_fast::LARVA_BH_ALPHA();
 
     bool debug_population = false;
     std::string cohort_log_path;
@@ -535,12 +529,6 @@ OUTPUT
                     "lc_crop) per contract v3.0.")
         ->required()
         ->group("Input Data");
-    run->add_option("--habitat", habitat_path,
-                    "Candidate habitat GeoPackage (.gpkg). Each feature: "
-                    "row, col, habitat_potential, dynamics.")
-        ->required()
-        ->check(CLI::ExistingFile)
-        ->group("Input Data");
     run->add_option("--lc-class-fractions", lc_artifact_path,
                     "100 m land-cover class-count artefact (contract habitat 5.0). "
                     "Read only with pools.enabled = true: the pool registry is "
@@ -635,15 +623,6 @@ OUTPUT
                     "Explicit detection points: 'lat,lon;lat,lon;...'. "
                     "Example: '5.6,-0.2;9.4,-0.8'. EXPLICIT mode only.")
         ->group("Seeding");
-
-    // ─── Population Dynamics ─────────────────────────────────────────────
-    run->add_option("--larva-bh-alpha", larva_bh_alpha,
-                    "Beverton-Holt competition coefficient (default 0.05). "
-                    "Controls density-dependent larval mortality: "
-                    "survival = S0 / (1 + alpha * N_larvae / K). "
-                    "Higher = stronger competition at high density.")
-        ->default_val(mal_abm_fast::LARVA_BH_ALPHA())
-        ->group("Population Dynamics");
 
     // ─── Output & Debug ──────────────────────────────────────────────────
     run->add_option("--snapshot-every", snapshot_every,
@@ -880,10 +859,6 @@ OUTPUT
         initial_human_prevalence = 0.0;
     }
 
-    // -- Runtime overrides for larval parameters -----------------------
-    mal_abm_fast::RuntimeOverrides overrides;
-    overrides.larva_bh_alpha   = larva_bh_alpha;
-
     // -- AOI resolution ------------------------------------------------
     mal_abm_fast::AOI aoi;
     try {
@@ -925,7 +900,7 @@ OUTPUT
                 (warmup_bands > 0) ? (warmup_bands + days) : days;
             // A pool scenario with its own rain series may outlast the env NC:
             // only temperature comes from it, and the last band repeats.
-            if (mal_abm_fast::load_config().pools.enabled && seeding_config.scenario &&
+            if (seeding_config.scenario &&
                 !seeding_config.scenario->rain_series_mm.empty() && warmup_bands == 0) {
                 required = std::min(required, shared_climate->n_days());
             }
@@ -1050,17 +1025,23 @@ OUTPUT
         auto thread_climate = shared_climate->clone_for_thread();
 
         // -- Build the engine -----------------------------------------
+        // The rollouts build their engines one at a time: the host landscape and
+        // the pool artefact are read with netCDF, which is not thread-safe. The
+        // daily loop of each rollout stays parallel.
         std::unique_ptr<mal_abm_fast::Engine> engine_ptr;
-        try {
-            engine_ptr = std::make_unique<mal_abm_fast::Engine>(
-                aoi, thread_climate, habitat_path, rng, start_date,
-                seeding_config, overrides, hosts_path,
-                wind_field_path, transmission_params, warmup_bands,
-                mal_abm_fast::PoolRunOptions{seed_rollout, lc_artifact_path});
-        } catch (const std::exception& e) {
-            std::cerr << "abm_run: rollout " << i
-                      << " failed to build engine: " << e.what() << "\n";
-            std::exit(EXIT_FAILURE);
+#pragma omp critical(mal_abm_engine_build)
+        {
+            try {
+                engine_ptr = std::make_unique<mal_abm_fast::Engine>(
+                    aoi, thread_climate, rng, start_date,
+                    seeding_config, hosts_path,
+                    wind_field_path, transmission_params, warmup_bands,
+                    mal_abm_fast::PoolRunOptions{seed_rollout, lc_artifact_path});
+            } catch (const std::exception& e) {
+                std::cerr << "abm_run: rollout " << i
+                          << " failed to build engine: " << e.what() << "\n";
+                std::exit(EXIT_FAILURE);
+            }
         }
         auto& engine = *engine_ptr;
         engine.set_max_population(max_population);
@@ -1073,10 +1054,6 @@ OUTPUT
         // for the first 10 days, then every 5 days.
         if (debug_population) {
             engine.set_debug_population(true);
-            const auto sp = engine.seeding_patch();
-            if (sp.patch_id >= 0) {
-                engine.set_debug_seeding_patch(sp.patch_id, sp.row, sp.col);
-            }
         }
 
         // -- Rollout output path --------------------------------------

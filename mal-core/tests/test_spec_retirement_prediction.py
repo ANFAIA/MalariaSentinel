@@ -174,7 +174,7 @@ def test_the_risk_raster_carries_the_documented_profile(prediction):
         assert src.profile.get("tiled") is True
         assert src.descriptions[0] in (
             "predicted_risk",
-            "predicted_adult_patch_count",
+            "predicted_adult_cell_count",
         )
 
 

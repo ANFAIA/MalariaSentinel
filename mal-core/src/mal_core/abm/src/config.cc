@@ -947,8 +947,6 @@ ModelConfig parse_config_file(const std::string& path) {
         "dispersal.wind_self_speed_ms");
     cfg.dispersal.flight_hour = L.integer(
         L.key(dsp, "dispersal", "flight_hour"), "dispersal.flight_hour");
-    cfg.dispersal.snap_radius_m = L.num(
-        L.key(dsp, "dispersal", "snap_radius_m"), "dispersal.snap_radius_m");
     cfg.dispersal.night_start_hour = L.integer(
         L.key(dsp, "dispersal", "night_start_hour"),
         "dispersal.night_start_hour");
@@ -978,14 +976,8 @@ ModelConfig parse_config_file(const std::string& path) {
     const YNode* ov = L.section(&root, "oviposition");
     cfg.oviposition.scale_m = L.num(L.key(ov, "oviposition", "scale_m"),
                                     "oviposition.scale_m");
-    cfg.oviposition.detect_range_m = L.num(
-        L.key(ov, "oviposition", "detect_range_m"),
-        "oviposition.detect_range_m");
     cfg.oviposition.step_m = L.num(L.key(ov, "oviposition", "step_m"),
                                    "oviposition.step_m");
-    cfg.oviposition.min_attraction = L.num(
-        L.key(ov, "oviposition", "min_attraction"),
-        "oviposition.min_attraction");
     cfg.oviposition.timeout_days = L.integer(
         L.key(ov, "oviposition", "timeout_days"),
         "oviposition.timeout_days");
@@ -1005,12 +997,6 @@ ModelConfig parse_config_file(const std::string& path) {
     cfg.aquatic_stages.pupa_daily_mort = L.num(
         L.key(stg, "aquatic_stages", "pupa_daily_mort"),
         "aquatic_stages.pupa_daily_mort");
-    cfg.aquatic_stages.larva_bh_s0 = L.num(
-        L.key(stg, "aquatic_stages", "larva_bh_s0"),
-        "aquatic_stages.larva_bh_s0");
-    cfg.aquatic_stages.larva_bh_alpha = L.num(
-        L.key(stg, "aquatic_stages", "larva_bh_alpha"),
-        "aquatic_stages.larva_bh_alpha");
     cfg.aquatic_stages.last_larval_instar = L.integer(
         L.key(stg, "aquatic_stages", "last_larval_instar"),
         "aquatic_stages.last_larval_instar");
@@ -1020,7 +1006,6 @@ ModelConfig parse_config_file(const std::string& path) {
 
     // -- pools / larva / rain_loss / cohort (plan charcas-individuales) -------
     const YNode* pl = L.section(&root, "pools");
-    cfg.pools.enabled = L.boolean(L.key(pl, "pools", "enabled"), "pools.enabled");
     cfg.pools.n0_per_km2 = L.num(L.key(pl, "pools", "n0_per_km2"), "pools.n0_per_km2");
     cfg.pools.area_ln_mu = L.num(L.key(pl, "pools", "area_ln_mu"), "pools.area_ln_mu");
     cfg.pools.area_ln_sigma = L.num(L.key(pl, "pools", "area_ln_sigma"), "pools.area_ln_sigma");
@@ -1113,18 +1098,6 @@ ModelConfig parse_config_file(const std::string& path) {
     cfg.gonotrophic.resting_duration_days = L.num(
         L.key(gon, "gonotrophic", "resting_duration_days"),
         "gonotrophic.resting_duration_days");
-
-    // -- rng -----------------------------------------------------------------
-    const YNode* rng = L.section(&root, "rng");
-    cfg.rng.aquatic_seed_washout = L.integer(
-        L.key(rng, "rng", "aquatic_seed_washout"),
-        "rng.aquatic_seed_washout");
-    cfg.rng.aquatic_seed_stage_mortality = L.integer(
-        L.key(rng, "rng", "aquatic_seed_stage_mortality"),
-        "rng.aquatic_seed_stage_mortality");
-    cfg.rng.aquatic_seed_larva_mortality = L.integer(
-        L.key(rng, "rng", "aquatic_seed_larva_mortality"),
-        "rng.aquatic_seed_larva_mortality");
 
     L.raise();
 

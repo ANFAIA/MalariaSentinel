@@ -111,7 +111,6 @@ TEST(TransmissionModel, VectorEipProgressionAtConstantTemp) {
     MosquitoSoA soa;
     soa.n_alive = 1;
     soa.uid.push_back(1);
-    soa.patch_id.push_back(0);
     soa.row.push_back(0);
     soa.col.push_back(0);
     soa.stage.push_back(1);  // adult
@@ -123,31 +122,26 @@ TEST(TransmissionModel, VectorEipProgressionAtConstantTemp) {
     soa.aquatic_stage.push_back(0);
     soa.larval_instar.push_back(0);
     soa.stage_age.push_back(0);
-    soa.days_since_active.push_back(0);
     soa.gonotrophic_state.push_back(0);
     soa.gonotrophic_timer.push_back(0);
     soa.gonotrophic_cycles.push_back(0);
     soa.feeding_success.push_back(0.0f);
     soa.species_id.push_back(0);
     soa.vector_state.push_back(static_cast<uint8_t>(VectorTransmissionState::EXPOSED));
-    soa.last_patch_update_row.push_back(0);
-    soa.last_patch_update_col.push_back(0);
 
     ClimateEngine climate;
-    // We can test with dummy patch_states where temp_d is 25 deg C (daily GD = 25 - 16 = 9)
-    std::vector<PatchState> patch_states;
     AOI aoi;
 
     // At 25°C: 12 days * 9 = 108 GD (< 110 threshold) -> still EXPOSED
     for (int day = 1; day <= 12; ++day) {
-        tm.advance_vector_eip(soa, climate, patch_states, aoi);
+        tm.advance_vector_eip(soa, climate, aoi);
         EXPECT_EQ(soa.vector_state[0], static_cast<uint8_t>(VectorTransmissionState::EXPOSED))
             << "Day " << day;
     }
     EXPECT_NEAR(soa.parasite_eip_progress[0], 108.0f, 1e-4f);
 
     // Day 13: 108 + 9 = 117 GD (>= 110 threshold) -> transitions to INFECTIOUS
-    tm.advance_vector_eip(soa, climate, patch_states, aoi);
+    tm.advance_vector_eip(soa, climate, aoi);
     EXPECT_EQ(soa.vector_state[0], static_cast<uint8_t>(VectorTransmissionState::INFECTIOUS));
     EXPECT_NEAR(soa.parasite_eip_progress[0], 117.0f, 1e-4f);
 
@@ -171,7 +165,6 @@ TEST(TransmissionModel, SeedVectorInfections) {
     soa.n_alive = N;
     for (int i = 0; i < N; ++i) {
         soa.uid.push_back(i);
-        soa.patch_id.push_back(0);
         soa.row.push_back(0);
         soa.col.push_back(0);
         soa.stage.push_back(1);
@@ -183,15 +176,12 @@ TEST(TransmissionModel, SeedVectorInfections) {
         soa.aquatic_stage.push_back(0);
         soa.larval_instar.push_back(0);
         soa.stage_age.push_back(0);
-        soa.days_since_active.push_back(0);
         soa.gonotrophic_state.push_back(0);
         soa.gonotrophic_timer.push_back(0);
         soa.gonotrophic_cycles.push_back(0);
         soa.feeding_success.push_back(0.0f);
         soa.species_id.push_back(0);
         soa.vector_state.push_back(static_cast<uint8_t>(VectorTransmissionState::SUSCEPTIBLE));
-        soa.last_patch_update_row.push_back(0);
-        soa.last_patch_update_col.push_back(0);
     }
 
     tm.seed_vector_infections(soa, 0.20);
@@ -233,24 +223,20 @@ TEST(TransmissionModel, FemaleOnlyVectorInfectionInvariant) {
     soa.n_alive = 2;
 
     // Mosquito 0: Adult Male (sex=0)
-    soa.uid.push_back(1); soa.patch_id.push_back(0); soa.row.push_back(0); soa.col.push_back(0);
+    soa.uid.push_back(1); soa.row.push_back(0); soa.col.push_back(0);
     soa.stage.push_back(1); soa.sex.push_back(0); soa.lon.push_back(0.0f); soa.lat.push_back(0.0f);
     soa.development_progress.push_back(0.0f); soa.parasite_eip_progress.push_back(0.0f);
-    soa.aquatic_stage.push_back(0); soa.larval_instar.push_back(0); soa.stage_age.push_back(0);
-    soa.days_since_active.push_back(0); soa.gonotrophic_state.push_back(0); soa.gonotrophic_timer.push_back(0);
+    soa.aquatic_stage.push_back(0); soa.larval_instar.push_back(0); soa.stage_age.push_back(0); soa.gonotrophic_state.push_back(0); soa.gonotrophic_timer.push_back(0);
     soa.gonotrophic_cycles.push_back(0); soa.feeding_success.push_back(0.0f); soa.species_id.push_back(0);
     soa.vector_state.push_back(static_cast<uint8_t>(VectorTransmissionState::SUSCEPTIBLE));
-    soa.last_patch_update_row.push_back(0); soa.last_patch_update_col.push_back(0);
 
     // Mosquito 1: Adult Female (sex=1)
-    soa.uid.push_back(2); soa.patch_id.push_back(0); soa.row.push_back(0); soa.col.push_back(0);
+    soa.uid.push_back(2); soa.row.push_back(0); soa.col.push_back(0);
     soa.stage.push_back(1); soa.sex.push_back(1); soa.lon.push_back(0.0f); soa.lat.push_back(0.0f);
     soa.development_progress.push_back(0.0f); soa.parasite_eip_progress.push_back(0.0f);
-    soa.aquatic_stage.push_back(0); soa.larval_instar.push_back(0); soa.stage_age.push_back(0);
-    soa.days_since_active.push_back(0); soa.gonotrophic_state.push_back(0); soa.gonotrophic_timer.push_back(0);
+    soa.aquatic_stage.push_back(0); soa.larval_instar.push_back(0); soa.stage_age.push_back(0); soa.gonotrophic_state.push_back(0); soa.gonotrophic_timer.push_back(0);
     soa.gonotrophic_cycles.push_back(0); soa.feeding_success.push_back(0.0f); soa.species_id.push_back(0);
     soa.vector_state.push_back(static_cast<uint8_t>(VectorTransmissionState::SUSCEPTIBLE));
-    soa.last_patch_update_row.push_back(0); soa.last_patch_update_col.push_back(0);
 
     // Seed 100% infection
     tm.seed_vector_infections(soa, 1.0);

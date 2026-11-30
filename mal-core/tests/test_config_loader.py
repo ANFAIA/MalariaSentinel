@@ -84,7 +84,7 @@ def test_canonical_loads_and_derives():
         {"wetland_pluvial", "open_pluvial", "crop_pluvial"})
     assert CONFIG["version"] == 4
     assert CONFIG["contracts"]["env_nc"] == "3.0"
-    assert CONFIG["contracts"]["cogs_state"] == "4.0"
+    assert CONFIG["contracts"]["cogs_state"] == "5.0"
     assert CONFIG["pluvial"]["rain_scale_mm"] == 2.5
     assert CONFIG["species"]["default_species"] == "coluzzii"
     assert CONFIG["species"]["k_ref"] == 50.0

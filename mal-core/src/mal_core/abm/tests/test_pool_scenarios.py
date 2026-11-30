@@ -192,15 +192,6 @@ def test_generated_areas_are_truncated_and_correlated_with_xi():
 
 # --- E07: default route (pools on) and the legacy file it still reproduces ----
 
-def test_e07_legacy_engine_file_is_the_old_one():
-    spec = h.load_spec("E07")
-    eng = h._engine_spec(spec, legacy=True)
-    assert "legacy_overrides" not in eng and "pools" not in eng and "z_fixed" not in eng
-    assert eng["aquatic"][0]["x"] == 5100 and eng["aquatic"][0]["cell_id"] == 45
-    assert "pool_id" not in eng["aquatic"][0]
-    assert set(eng) <= ENGINE_KEYS
-
-
 def test_e07_pool_route_puts_the_pool_within_70_m_of_the_female():
     spec = h.load_spec("E07")
     eng = h._engine_spec(spec, legacy=False)
@@ -213,41 +204,16 @@ def test_e07_pool_route_puts_the_pool_within_70_m_of_the_female():
     assert exp["kind"] == "emergence_at_pool" and exp["applies_when"] == "pools_enabled"
 
 
-def test_e07_expectation_is_skipped_on_the_legacy_route_and_checked_on_the_pool_one():
-    spec = h.load_spec("E07")
-    legacy = h.evaluate(spec, {}, pools_enabled=False)
-    assert [r["status"] for r in legacy["expectations"]] == ["skipped"] and legacy["passed"]
-
-    prepared = h.prepare_pool_spec(spec)
-    at_pool = {"emergence_positions": [[4840.0, 5200.0], [4840.2, 5200.0]]}
-    away = {"emergence_positions": [[5100.0, 5200.0]]}
-    nothing = {"emergence_positions": []}
-    assert h.evaluate(prepared, at_pool, pools_enabled=True)["passed"]
-    assert not h.evaluate(prepared, away, pools_enabled=True)["passed"]
-    assert not h.evaluate(prepared, nothing, pools_enabled=True)["passed"]
-    pending = h.evaluate(prepared, {}, pools_enabled=True)
-    assert pending["expectations"][0]["status"] == "pending" and pending["passed"]
-
-
-# --- the pool route plumbing -------------------------------------------------
-
-def test_pool_route_refuses_to_run_when_the_engine_flag_is_off(monkeypatch):
-    assert h.POOLS_ENGINE_READY is True
-    monkeypatch.setattr(h, "POOLS_ENGINE_READY", False)
-    with pytest.raises(RuntimeError, match="before W2"):
-        h.run_pool_scenario("E20")
-
-
 def test_constants_copy_sets_the_pools_flag_and_overrides(tmp_path):
     from mal_core.config_validation import validate_model_config
 
     ov = h.load_spec("E25")["variants"][0]["config_overrides"]
     path = h.write_pool_constants(tmp_path / "mc.yaml", ov)
     cfg = yaml.safe_load(path.read_text())
-    assert cfg["pools"]["enabled"] is True
+    assert "enabled" not in cfg["pools"]                         # the switch is gone: the pool route is the only route
     assert cfg["oviposition"]["perception_radius_m"] == ov["oviposition.perception_radius_m"]
     base = yaml.safe_load(h.CONSTANTS_YAML.read_text())
-    assert base["pools"]["enabled"] is True                      # the canonical default (W3 step 1)
+    assert "enabled" not in base["pools"]                        # no switch in the canonical constants either
     for dotted, value in ov.items():
         *parents, leaf = dotted.split(".")
         node = base

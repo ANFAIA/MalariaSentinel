@@ -51,13 +51,16 @@ def _run(out_dir: Path, constants: Path, artifact: Path | None, seed: int = 42):
         "--year", "2024", "--month", "1", "--seed", str(seed), "--days", "30",
         "--n-adults-per-detection", "300", "--n-larvae-per-detection", "600",
         "--env", str(FIXTURES / "tiny_env.nc"),
-        "--habitat", str(FIXTURES / "tiny_habitat.gpkg"),
+        "--lc-class-fractions", str(FIXTURES / "tiny_lc_class_fractions_100m.nc"),
         "--emit-cohort-log", str(out_dir / "cohort.json"),
         "--debug",
         "--output", str(out_dir / "state.tif"),
     ]
+    flag = cmd.index("--lc-class-fractions")
     if artifact is not None:
-        cmd += ["--lc-class-fractions", str(artifact)]
+        cmd[flag + 1] = str(artifact)
+    else:
+        del cmd[flag:flag + 2]   # no artifact at all: the engine must refuse
     env = {**os.environ, "MAL_MODEL_CONSTANTS": str(constants)}
     return subprocess.run(cmd, capture_output=True, text=True, env=env, check=False)
 
@@ -103,16 +106,6 @@ def test_pool_route_without_artifact_fails_with_a_clear_message(tmp_path):
     assert "--lc-class-fractions" in res.stderr
 
 
-def test_patch_route_ignores_the_artifact_option_and_writes_no_pool_output(tmp_path):
-    # LEGACY route, pinned by a constants copy with pools.enabled = false
-    # (the default is now true); removed with the legacy code.
-    legacy = h.write_legacy_constants(tmp_path / "legacy.yaml")
-    res = _run(tmp_path / "p", legacy, _artifact(tmp_path))
-    assert res.returncode == 0, res.stderr[-1500:]
-    assert not (tmp_path / "p" / "state_pool_metrics.json").exists()
-    assert "top_pools" not in (tmp_path / "p" / "state_aquatic.json").read_text()
-
-
 def test_scenario_route_with_explicit_pools_is_deterministic(tmp_path):
     spec = {
         "id": "det", "mode": "report", "seed": 7, "days": 12, "agents": [],
@@ -133,7 +126,7 @@ def test_scenario_route_with_explicit_pools_is_deterministic(tmp_path):
             [str(BINARY), "run", "--bbox", BBOX, "--year", "2024", "--month", "1",
              "--seed", "7", "--days", "12", "--scenario", str(scenario),
              "--env", str(FIXTURES / "tiny_env.nc"),
-             "--habitat", str(FIXTURES / "tiny_habitat.gpkg"),
+             "--lc-class-fractions", str(FIXTURES / "tiny_lc_class_fractions_100m.nc"),
              "--debug", "--output", str(out / "state.tif")],
             capture_output=True, text=True, check=False,
             env={**os.environ, "MAL_MODEL_CONSTANTS": str(constants)})

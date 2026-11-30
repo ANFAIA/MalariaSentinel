@@ -257,7 +257,6 @@ int main(int argc, char** argv) {
         out["dispersal.wind_self_speed_ms"] =
             cfg.dispersal.wind_self_speed_ms;
         out["dispersal.flight_hour"] = cfg.dispersal.flight_hour;
-        out["dispersal.snap_radius_m"] = cfg.dispersal.snap_radius_m;
         out["dispersal.night_start_hour"] = cfg.dispersal.night_start_hour;
         out["dispersal.night_end_hour"] = cfg.dispersal.night_end_hour;
         out["host_seeking.starvation_days"] =
@@ -271,14 +270,11 @@ int main(int argc, char** argv) {
         out["host_seeking.indoor_fraction_rural"] =
             cfg.host_seeking.indoor_fraction_rural;
         out["oviposition.scale_m"] = cfg.oviposition.scale_m;
-        out["oviposition.detect_range_m"] = cfg.oviposition.detect_range_m;
         out["oviposition.step_m"] = cfg.oviposition.step_m;
-        out["oviposition.min_attraction"] = cfg.oviposition.min_attraction;
         out["oviposition.timeout_days"] = cfg.oviposition.timeout_days;
         out["oviposition.perception_radius_m"] = cfg.oviposition.perception_radius_m;
         out["oviposition.edge_weight"] = cfg.oviposition.edge_weight;
         out["oviposition.none_weight"] = cfg.oviposition.none_weight;
-        out["pools.enabled"] = cfg.pools.enabled;
         out["pools.n0_per_km2"] = cfg.pools.n0_per_km2;
         out["pools.area_ln_mu"] = cfg.pools.area_ln_mu;
         out["pools.area_ln_sigma"] = cfg.pools.area_ln_sigma;
@@ -303,9 +299,6 @@ int main(int argc, char** argv) {
             cfg.aquatic_stages.egg_daily_mort;
         out["aquatic_stages.pupa_daily_mort"] =
             cfg.aquatic_stages.pupa_daily_mort;
-        out["aquatic_stages.larva_bh_s0"] = cfg.aquatic_stages.larva_bh_s0;
-        out["aquatic_stages.larva_bh_alpha"] =
-            cfg.aquatic_stages.larva_bh_alpha;
         out["aquatic_stages.last_larval_instar"] =
             cfg.aquatic_stages.last_larval_instar;
         out["aquatic_stages.salinity_missing_psu"] =
@@ -346,11 +339,6 @@ int main(int argc, char** argv) {
         out["gonotrophic.egg_batch_max"] = cfg.gonotrophic.egg_batch_max;
         out["gonotrophic.resting_duration_days"] =
             cfg.gonotrophic.resting_duration_days;
-        out["rng.aquatic_seed_washout"] = cfg.rng.aquatic_seed_washout;
-        out["rng.aquatic_seed_stage_mortality"] =
-            cfg.rng.aquatic_seed_stage_mortality;
-        out["rng.aquatic_seed_larva_mortality"] =
-            cfg.rng.aquatic_seed_larva_mortality;
         std::cout << out.dump() << "\n";
         return 0;
     } catch (const std::exception& e) {

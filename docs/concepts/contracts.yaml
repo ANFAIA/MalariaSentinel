@@ -91,7 +91,6 @@ artefacts:
     consumers: [scoring, prediction, training]
     version_from: contracts.cogs_state
     bands:
-      - adult_patch_count
       - adult_cell_count
     sentinel: -9999.0
     compatibility: >-
@@ -120,7 +119,6 @@ artefacts:
       - nodata
       - shape
     band_names:
-      - adult_patch_count
       - adult_cell_count
     nodata: -9999.0
     compatibility: >-

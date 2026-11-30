@@ -33,18 +33,12 @@ target_link_libraries(test_smoke
 )
 gtest_discover_tests(test_smoke DISCOVERY_TIMEOUT 30)
 
-# F1.b: IO layer tests (env_reader, climate, habitat_engine).
+# F1.b: IO layer tests (env_reader, climate).
 add_executable(test_env_reader test_env_reader.cpp)
 target_link_libraries(test_env_reader
     PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings netCDF::netcdf
 )
 gtest_discover_tests(test_env_reader DISCOVERY_TIMEOUT 30)
-
-add_executable(test_habitat_engine test_habitat_engine.cpp)
-target_link_libraries(test_habitat_engine
-    PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
-)
-gtest_discover_tests(test_habitat_engine DISCOVERY_TIMEOUT 30)
 
 add_executable(test_climate test_climate.cpp)
 target_link_libraries(test_climate

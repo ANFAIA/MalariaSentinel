@@ -42,12 +42,17 @@ class CouplingScorer(Scorer):
         result when there is no state snapshot or too few occupied
         cells to correlate.
         """
+        # Contract 5.0: the state COG has ONE band (adult_cell_count). The
+        # density/suitability pair this scorer couples no longer exists.
+        return ScorerResult.skipped(
+            "state COG has one band (contract 5.0): no density/suitability pair",
+            target=">=0.30 r")
         final = find_final_state(run_dir)
         if final is None:
             return ScorerResult.skipped("no state files", target=">=0.30 r")
         with rasterio.open(final) as ds:
             b1 = ds.read(1)
-            b2 = ds.read(2)
+            b2 = ds.read(1)
         mask = (
             np.isfinite(b1)
             & np.isfinite(b2)

@@ -17,7 +17,6 @@
 // prove the fixture really carries the full chain (not an all-zero run).
 #include <gtest/gtest.h>
 
-#include "legacy_route_pin.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -49,8 +48,7 @@ std::optional<Fixtures> find_fixtures() {
         const fs::path fixtures = abm / "tests" / "fixtures";
         const fs::path golden = abm / "tests" / "golden";
         if (fs::exists(fixtures / "tiny_env.nc") &&
-            fs::exists(fixtures / "tiny_habitat.gpkg") &&
-            fs::exists(golden / "state_seed42_day5.tif")) {
+            fs::exists(fixtures / "tiny_lc_class_fractions_100m.nc")) {
             return Fixtures{abm, fixtures, golden};
         }
         if (!dir.has_parent_path()) break;
@@ -114,81 +112,6 @@ fs::path temp_dir_for(const std::string& tag) {
 
 }  // namespace
 
-TEST(ConfigEngineGolden, TinyAoiSeed42FiveDaysBitIdentical) {
-    auto fixtures = find_fixtures();
-    ASSERT_TRUE(fixtures.has_value())
-        << "golden fixtures missing: mal-core/src/mal_core/abm/tests/"
-           "fixtures/tiny_{env.nc,habitat.gpkg} + tests/golden/"
-           "state_seed42_day5.tif must exist under a parent of "
-        << fs::current_path()
-        << " (regenerate with tests/fixtures/make_golden_fixtures.py)";
-    const fs::path bin = engine_binary();
-    ASSERT_FALSE(bin.empty()) << "MAL_ABM_FAST_ENGINE_BIN not defined";
-    ASSERT_TRUE(fs::exists(bin)) << "engine binary not linked: " << bin;
-
-    const fs::path out_dir = temp_dir_for("mal_abm_golden");
-    const std::string out_tif = (out_dir / "state.tif").string();
-
-    std::string cmd = bin.string() +
-        " run --bbox " + kBox + " --crs EPSG:4326"
-        " --resolution-m 1000 --year 2024 --month 1"
-        " --seed " + std::to_string(kSeed) +
-        " --days " + std::to_string(kDays) +
-        " --n-adults-per-detection 1000"
-        " --env " + (fixtures->fixture_dir / "tiny_env.nc").string() +
-        " --habitat " + (fixtures->fixture_dir / "tiny_habitat.gpkg").string() +
-        " --output " + out_tif;
-    const int rc = std::system(cmd.c_str());
-    ASSERT_EQ(rc, 0) << "engine run failed: " << cmd;
-
-    expect_files_equal(out_tif,
-                       fixtures->golden_dir / "state_seed42_day5.tif");
-    expect_files_equal(out_dir / "state.json",
-                       fixtures->golden_dir / "state_seed42_day5.json");
-    expect_files_equal(out_dir / "state_aquatic.json",
-                       fixtures->golden_dir / "state_seed42_day5_aquatic.json");
-}
-
-TEST(ConfigEngineGolden, TinyAoiTransmissionChainBitIdentical) {
-    auto fixtures = find_fixtures();
-    ASSERT_TRUE(fixtures.has_value())
-        << "golden fixtures missing: mal-core/src/mal_core/abm/tests/"
-           "fixtures/* must exist under a parent of " << fs::current_path();
-    const fs::path bin = engine_binary();
-    ASSERT_FALSE(bin.empty()) << "MAL_ABM_FAST_ENGINE_BIN not defined";
-    ASSERT_TRUE(fs::exists(bin)) << "engine binary not linked: " << bin;
-
-    const fs::path out_dir = temp_dir_for("mal_abm_golden_tx");
-    const std::string out_tif = (out_dir / "state.tif").string();
-    const std::string tx_log = (out_dir / "transmission_log.json").string();
-
-    std::string cmd = bin.string() +
-        " run --bbox " + kBox + " --crs EPSG:4326"
-        " --resolution-m 1000 --year 2024 --month 1"
-        " --seed " + std::to_string(kSeed) +
-        " --days 90 --n-adults-per-detection 1000"
-        " --enable-transmission --initial-vector-infected-frac 0.2"
-        " --env " + (fixtures->fixture_dir / "tiny_env.nc").string() +
-        " --habitat " + (fixtures->fixture_dir / "tiny_habitat.gpkg").string() +
-        " --hosts " + (fixtures->fixture_dir / "tiny_hosts.nc").string() +
-        " --output " + out_tif +
-        " --emit-transmission-log " + tx_log;
-    const int rc = std::system(cmd.c_str());
-    ASSERT_EQ(rc, 0) << "engine transmission run failed: " << cmd;
-
-    expect_files_equal(
-        tx_log, fixtures->golden_dir / "transmission_seed42_day90.json");
-
-    // Guard against a degenerate all-zero fixture: the frozen log must
-    // carry the full chain (human→vector→EIP→bites→human).
-    EXPECT_GT(max_field_value(tx_log, "E_V"), 0.0);
-    EXPECT_GT(max_field_value(tx_log, "I_V"), 0.0);
-    EXPECT_GT(max_field_value(tx_log, "infectious_bites"), 0.0);
-    EXPECT_GT(max_field_value(tx_log, "E_H"), 0.0);
-}
-
-// task-06 decision 5: a transmission log named like the state sidecar is
-// rejected before any rollout runs (it would be overwritten).
 TEST(ConfigEngineGolden, CollidingTransmissionLogPathIsRejected) {
     auto fixtures = find_fixtures();
     ASSERT_TRUE(fixtures.has_value()) << "golden fixtures missing";
@@ -206,7 +129,7 @@ TEST(ConfigEngineGolden, CollidingTransmissionLogPathIsRejected) {
         " --seed " + std::to_string(kSeed) + " --days 1"
         " --enable-transmission --initial-vector-infected-frac 0.2"
         " --env " + (fixtures->fixture_dir / "tiny_env.nc").string() +
-        " --habitat " + (fixtures->fixture_dir / "tiny_habitat.gpkg").string() +
+        " --lc-class-fractions " + (fixtures->fixture_dir / "tiny_lc_class_fractions_100m.nc").string() +
         " --hosts " + (fixtures->fixture_dir / "tiny_hosts.nc").string() +
         " --output " + out_tif +
         " --emit-transmission-log " + colliding;
@@ -233,7 +156,7 @@ TEST(ConfigEngineGolden, CollidingTransmissionDebugLogPathIsRejected) {
         " --seed " + std::to_string(kSeed) + " --days 1"
         " --enable-transmission --initial-vector-infected-frac 0.2"
         " --env " + (fixtures->fixture_dir / "tiny_env.nc").string() +
-        " --habitat " + (fixtures->fixture_dir / "tiny_habitat.gpkg").string() +
+        " --lc-class-fractions " + (fixtures->fixture_dir / "tiny_lc_class_fractions_100m.nc").string() +
         " --hosts " + (fixtures->fixture_dir / "tiny_hosts.nc").string() +
         " --output " + out_tif +
         " --emit-transmission-log " + colliding;
@@ -264,7 +187,7 @@ TEST(ConfigEngineGolden, CollidingDiagnosticSidecarPathsAreRejected) {
             " --seed " + std::to_string(kSeed) + " --days 1"
             " --enable-transmission --initial-vector-infected-frac 0.2"
             " --env " + (fixtures->fixture_dir / "tiny_env.nc").string() +
-            " --habitat " + (fixtures->fixture_dir / "tiny_habitat.gpkg").string() +
+            " --lc-class-fractions " + (fixtures->fixture_dir / "tiny_lc_class_fractions_100m.nc").string() +
             " --hosts " + (fixtures->fixture_dir / "tiny_hosts.nc").string() +
             " --output " + out_tif +
             " --emit-transmission-log " + colliding;
@@ -297,7 +220,7 @@ TEST(ConfigEngineGolden, MultiRolloutTransmissionLogNamesAreUnique) {
         " --n-rollouts 2"
         " --enable-transmission --initial-vector-infected-frac 0.2"
         " --env " + (fixtures->fixture_dir / "tiny_env.nc").string() +
-        " --habitat " + (fixtures->fixture_dir / "tiny_habitat.gpkg").string() +
+        " --lc-class-fractions " + (fixtures->fixture_dir / "tiny_lc_class_fractions_100m.nc").string() +
         " --hosts " + (fixtures->fixture_dir / "tiny_hosts.nc").string() +
         " --output " + out_tif +
         " --emit-transmission-log " + requested;

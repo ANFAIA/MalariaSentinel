@@ -89,7 +89,7 @@ PoolRuntime::PoolRuntime(const AOI& aoi, int32_t h, int32_t w,
         registry = PoolRegistry::generate(art, cfg.pools, options.run_seed, geo);
     } else {
         throw std::runtime_error(
-            "pools.enabled = true needs --lc-class-fractions <lc_class_fractions_100m.nc> "
+            "the pool route needs --lc-class-fractions <lc_class_fractions_100m.nc> "
             "(or a scenario with explicit 'pools')");
     }
     if (spec_) {
@@ -97,7 +97,7 @@ PoolRuntime::PoolRuntime(const AOI& aoi, int32_t h, int32_t w,
             if (aq.pool_id < 0) {
                 throw std::runtime_error(
                     "scenario '" + spec_->id +
-                    "': with pools.enabled the aquatic cohorts must be declared by pool_id");
+                    "': on the pool route the aquatic cohorts must be declared by pool_id");
             }
             if (aq.pool_id >= static_cast<int64_t>(registry.size())) {
                 throw std::runtime_error("scenario '" + spec_->id + "': pool_id " +

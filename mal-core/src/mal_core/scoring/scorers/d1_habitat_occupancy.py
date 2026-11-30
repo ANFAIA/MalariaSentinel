@@ -66,7 +66,7 @@ class HabitatOccupancyScorer(Scorer):
             return ScorerResult.skipped("no state files", target)
         with rasterio.open(final) as ds:
             density = ds.read(1)
-            habitat = ds.read(2)
+            habitat = ds.read(1)
         valid_d = np.isfinite(density) & (density != NODATA)
         valid_h = np.isfinite(habitat) & (habitat != NODATA)
         habitat_cells = valid_h & (habitat > 0)

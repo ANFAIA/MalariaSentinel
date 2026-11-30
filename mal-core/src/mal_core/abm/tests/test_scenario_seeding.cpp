@@ -32,10 +32,8 @@
 #include <netcdf.h>
 
 #include "aoi.hpp"
-#include "aquatic_cohort_bank.hpp"
 #include "climate.hpp"
 #include "coordinator.hpp"
-#include "habitat_engine.hpp"
 #include "mosquito_submodel.hpp"
 #include "prng.hpp"
 #include "seeding.hpp"
@@ -148,7 +146,6 @@ ScenarioCell fake_locate(double x, double y) {
     ScenarioCell c;
     c.col = static_cast<int32_t>(x / 100.0);
     c.row = static_cast<int32_t>(y / 100.0);
-    c.pid = static_cast<int64_t>(c.row) * 10 + c.col;
     c.lon = 1.0 + x * 1e-5;
     c.lat = 2.0 + y * 1e-5;
     return c;
@@ -181,15 +178,16 @@ ScenarioSpec make_seed_spec() {
     spec.agents = {a0, a1, a2};
 
     ScenarioAquatic e;
-    e.x = 50.0; e.y = 50.0; e.cell_id = 0;
+    e.pool_id = 0;
     e.stage = AquaticStage::EGG; e.instar = 0; e.development = 0.5f; e.count = 100;
     ScenarioAquatic l;
-    l.x = 150.0; l.y = 50.0; l.cell_id = 1;
+    l.pool_id = 0;
     l.stage = AquaticStage::LARVA; l.instar = 3; l.development = 0.2f; l.count = 40;
     ScenarioAquatic p;
-    p.x = 250.0; p.y = 350.0; p.cell_id = 1;  // cell_id is not checked by the submodel
+    p.pool_id = 0;
     p.stage = AquaticStage::PUPA; p.instar = 0; p.development = 0.0f; p.count = 7;
     spec.aquatic = {e, l, p};
+    spec.pools = {ScenarioPool{0, 10.0, 20.0, 3.8, 0.0, PoolType::Open}};
     return spec;
 }
 
@@ -253,8 +251,9 @@ TEST(ScenarioSeeding, LoadsEveryField) {
              "age_days": 4, "infective": true},
             {"x": 10.0, "y": 20.0, "sex": "MALE"}
         ],
+        "pools": [{"id": 0, "x": 50.0, "y": 60.0, "area_m2": 3.8, "xi": 0.25, "type": "Open"}],
         "aquatic": [
-            {"x": 50.0, "y": 60.0, "cell_id": 3, "stage": "L3", "instar": 3,
+            {"pool_id": 0, "stage": "L3", "instar": 3,
              "development": 0.25, "count": 120}
         ],
         "humans": [{"x": 1.0, "y": 2.0, "state": "INFECTIOUS", "timer": 3.5}],
@@ -288,7 +287,7 @@ TEST(ScenarioSeeding, LoadsEveryField) {
     ASSERT_EQ(s.aquatic.size(), 1u);
     EXPECT_EQ(s.aquatic[0].stage, AquaticStage::LARVA);
     EXPECT_EQ(s.aquatic[0].instar, 3);
-    EXPECT_EQ(s.aquatic[0].cell_id, 3);
+    EXPECT_EQ(s.aquatic[0].pool_id, 0);
     EXPECT_FLOAT_EQ(s.aquatic[0].development, 0.25f);
     EXPECT_EQ(s.aquatic[0].count, 120);
 
@@ -358,8 +357,8 @@ TEST(ScenarioSeeding, UnknownAgentKeyNamesItsPath) {
 
 TEST(ScenarioSeeding, UnknownAquaticAndHumanKeysNameTheirPaths) {
     const std::string aq = load_error("aq_unknown",
-        R"({"id":"s","seed":1,"days":1,"agents":[],"aquatic":[)"
-        R"({"x":0,"y":0,"cell_id":0,"stage":"EGG","count":1,"colour":"red"}]})");
+        R"({"id":"s","seed":1,"days":1,"agents":[],"pools":[{"id":0,"x":1,"y":1,"area_m2":1,"xi":0,"type":"Open"}],"aquatic":[)"
+        R"({"pool_id":0,"stage":"EGG","count":1,"colour":"red"}]})");
     EXPECT_NE(aq.find("$.aquatic[0].colour"), std::string::npos) << aq;
 
     const std::string hu = load_error("hu_unknown",
@@ -392,37 +391,37 @@ TEST(ScenarioSeeding, InvalidAgentStateIsRejected) {
 
 TEST(ScenarioSeeding, InvalidAquaticStageIsRejected) {
     const std::string l5 = load_error("stage_l5",
-        R"({"id":"s","seed":1,"days":1,"agents":[],"aquatic":[)"
-        R"({"x":0,"y":0,"cell_id":0,"stage":"L5","count":1}]})");
+        R"({"id":"s","seed":1,"days":1,"agents":[],"pools":[{"id":0,"x":1,"y":1,"area_m2":1,"xi":0,"type":"Open"}],"aquatic":[)"
+        R"({"pool_id":0,"stage":"L5","count":1}]})");
     EXPECT_NE(l5.find("$.aquatic[0].stage"), std::string::npos) << l5;
 
     const std::string lower = load_error("stage_lower",
-        R"({"id":"s","seed":1,"days":1,"agents":[],"aquatic":[)"
-        R"({"x":0,"y":0,"cell_id":0,"stage":"egg","count":1}]})");
+        R"({"id":"s","seed":1,"days":1,"agents":[],"pools":[{"id":0,"x":1,"y":1,"area_m2":1,"xi":0,"type":"Open"}],"aquatic":[)"
+        R"({"pool_id":0,"stage":"ovum","count":1}]})");
     EXPECT_NE(lower.find("$.aquatic[0].stage"), std::string::npos) << lower;
 }
 
 TEST(ScenarioSeeding, InstarMustAgreeWithLarvalStage) {
     const std::string msg = load_error("instar_mismatch",
-        R"({"id":"s","seed":1,"days":1,"agents":[],"aquatic":[)"
-        R"({"x":0,"y":0,"cell_id":0,"stage":"L2","instar":3,"count":1}]})");
+        R"({"id":"s","seed":1,"days":1,"agents":[],"pools":[{"id":0,"x":1,"y":1,"area_m2":1,"xi":0,"type":"Open"}],"aquatic":[)"
+        R"({"pool_id":0,"stage":"L2","instar":3,"count":1}]})");
     EXPECT_NE(msg.find("$.aquatic[0].instar"), std::string::npos) << msg;
 }
 
 TEST(ScenarioSeeding, AquaticDevelopmentAndCountRanges) {
     const std::string dev = load_error("dev_range",
-        R"({"id":"s","seed":1,"days":1,"agents":[],"aquatic":[)"
-        R"({"x":0,"y":0,"cell_id":0,"stage":"EGG","development":1.5,"count":1}]})");
+        R"({"id":"s","seed":1,"days":1,"agents":[],"pools":[{"id":0,"x":1,"y":1,"area_m2":1,"xi":0,"type":"Open"}],"aquatic":[)"
+        R"({"pool_id":0,"stage":"EGG","development":1.5,"count":1}]})");
     EXPECT_NE(dev.find("$.aquatic[0].development"), std::string::npos) << dev;
 
     const std::string neg = load_error("count_neg",
-        R"({"id":"s","seed":1,"days":1,"agents":[],"aquatic":[)"
-        R"({"x":0,"y":0,"cell_id":0,"stage":"EGG","count":-1}]})");
+        R"({"id":"s","seed":1,"days":1,"agents":[],"pools":[{"id":0,"x":1,"y":1,"area_m2":1,"xi":0,"type":"Open"}],"aquatic":[)"
+        R"({"pool_id":0,"stage":"EGG","count":-1}]})");
     EXPECT_NE(neg.find("$.aquatic[0].count"), std::string::npos) << neg;
 
     const std::string frac = load_error("count_frac",
-        R"({"id":"s","seed":1,"days":1,"agents":[],"aquatic":[)"
-        R"({"x":0,"y":0,"cell_id":0,"stage":"EGG","count":1.5}]})");
+        R"({"id":"s","seed":1,"days":1,"agents":[],"pools":[{"id":0,"x":1,"y":1,"area_m2":1,"xi":0,"type":"Open"}],"aquatic":[)"
+        R"({"pool_id":0,"stage":"EGG","count":1.5}]})");
     EXPECT_NE(frac.find("$.aquatic[0].count"), std::string::npos) << frac;
 }
 
@@ -527,7 +526,7 @@ TEST(ScenarioSeeding, MissingFileIsReported) {
 // ===========================================================================
 
 TEST(ScenarioSeeding, SeedScenarioPlacesAdultsAtSpecPositions) {
-    MosquitoSubmodel sub(100, std::vector<SeedInstruction>{}, 1);
+    MosquitoSubmodel sub(std::vector<SeedInstruction>{}, 1);
     const ScenarioSpec spec = make_seed_spec();
     sub.seed_scenario(spec, fake_locate);
 
@@ -557,7 +556,6 @@ TEST(ScenarioSeeding, SeedScenarioPlacesAdultsAtSpecPositions) {
         EXPECT_EQ(soa.gonotrophic_state[i], expect_state[i]) << "agent " << i;
         EXPECT_EQ(soa.vector_state[i], expect_vs[i]) << "agent " << i;
         EXPECT_EQ(soa.stage_age[i], expect_age[i]) << "agent " << i;
-        EXPECT_EQ(soa.patch_id[i], c.pid) << "agent " << i;
         EXPECT_EQ(soa.row[i], c.row) << "agent " << i;
         EXPECT_EQ(soa.col[i], c.col) << "agent " << i;
         EXPECT_NEAR(soa.lon[i], c.lon, 1e-6) << "agent " << i;
@@ -566,191 +564,6 @@ TEST(ScenarioSeeding, SeedScenarioPlacesAdultsAtSpecPositions) {
     }
     EXPECT_EQ(soa.next_uid, 3);
 }
-
-TEST(ScenarioSeeding, SeedScenarioSeedsAquaticCohorts) {
-    MosquitoSubmodel sub(100, std::vector<SeedInstruction>{}, 1);
-    const ScenarioSpec spec = make_seed_spec();
-    sub.seed_scenario(spec, fake_locate);
-
-    const AquaticCohortBank& bank = sub.cohort_bank();
-    EXPECT_EQ(bank.count_by_stage(AquaticStage::EGG), 100);
-    EXPECT_EQ(bank.count_by_stage(AquaticStage::LARVA), 40);
-    EXPECT_EQ(bank.count_by_stage(AquaticStage::PUPA), 7);
-    EXPECT_EQ(bank.count_by_stage_instar(AquaticStage::LARVA, 3), 40);
-    EXPECT_EQ(bank.total_aquatic(), 147);
-
-    bool found_egg = false;
-    for (const auto& c : bank.cohorts()) {
-        if (c.stage == AquaticStage::EGG) {
-            found_egg = true;
-            EXPECT_EQ(c.patch_id, fake_locate(50.0, 50.0).pid);
-            EXPECT_FLOAT_EQ(c.development, 0.5f);
-        }
-    }
-    EXPECT_TRUE(found_egg);
-}
-
-TEST(ScenarioSeeding, SeedScenarioConsumesNoRngAndIsSeedIndependent) {
-    // Two submodels with different master seeds receive the same spec. Nothing
-    // in seed_scenario may draw from the RNG, so the initial state is identical.
-    MosquitoSubmodel a(100, std::vector<SeedInstruction>{}, 1);
-    MosquitoSubmodel b(100, std::vector<SeedInstruction>{}, 999);
-    const ScenarioSpec spec = make_seed_spec();
-    a.seed_scenario(spec, fake_locate);
-    b.seed_scenario(spec, fake_locate);
-
-    const MosquitoSoA& sa = a.soa();
-    const MosquitoSoA& sb = b.soa();
-    EXPECT_EQ(sa.n_alive, sb.n_alive);
-    EXPECT_EQ(sa.uid, sb.uid);
-    EXPECT_EQ(sa.patch_id, sb.patch_id);
-    EXPECT_EQ(sa.row, sb.row);
-    EXPECT_EQ(sa.col, sb.col);
-    EXPECT_EQ(sa.stage, sb.stage);
-    EXPECT_EQ(sa.sex, sb.sex);
-    EXPECT_EQ(sa.lon, sb.lon);
-    EXPECT_EQ(sa.lat, sb.lat);
-    EXPECT_EQ(sa.gonotrophic_state, sb.gonotrophic_state);
-    EXPECT_EQ(sa.gonotrophic_timer, sb.gonotrophic_timer);
-    EXPECT_EQ(sa.vector_state, sb.vector_state);
-    EXPECT_EQ(sa.stage_age, sb.stage_age);
-    EXPECT_EQ(sa.development_progress, sb.development_progress);
-    EXPECT_EQ(sa.parasite_eip_progress, sb.parasite_eip_progress);
-
-    for (const AquaticStage st : {AquaticStage::EGG, AquaticStage::LARVA, AquaticStage::PUPA}) {
-        EXPECT_EQ(a.cohort_bank().count_by_stage(st), b.cohort_bank().count_by_stage(st));
-    }
-}
-
-TEST(ScenarioSeeding, SeedScenarioWithEmptySpecSeedsNothing) {
-    MosquitoSubmodel sub(100, std::vector<SeedInstruction>{}, 1);
-    ScenarioSpec spec;
-    spec.id = "empty";
-    sub.seed_scenario(spec, fake_locate);
-    EXPECT_EQ(sub.soa().n_alive, 0);
-    EXPECT_EQ(sub.cohort_bank().total_aquatic(), 0);
-}
-
-// ===========================================================================
-// AquaticCohortBank::seed_streams
-// ===========================================================================
-
-namespace {
-
-AquaticCohortBank make_seeded_bank(uint64_t master) {
-    AquaticCohortBank bank;
-    bank.seed_streams(master);
-    bank.seed_stage(0, AquaticStage::EGG, 0, 5000, 0.0f);
-    bank.seed_stage(0, AquaticStage::LARVA, 2, 5000, 0.3f);
-    bank.seed_stage(1, AquaticStage::PUPA, 0, 5000, 0.0f);
-    return bank;
-}
-
-std::vector<PatchState> make_wet_patches() {
-    std::vector<PatchState> ps(2);
-    for (int64_t i = 0; i < 2; ++i) {
-        PatchState& p = ps[static_cast<size_t>(i)];
-        p.patch_id = i;
-        p.row = 0;
-        p.col = static_cast<int32_t>(i);
-        p.activated = true;
-        p.rain_d = 30.0f;
-        p.temp_d = 25.0f;
-        p.habitat_avail = 1.0f;
-        p.k_habitat = 2000.0f;
-        p.salinity_ppt = 0.0f;
-    }
-    return ps;
-}
-
-std::vector<int64_t> run_bank_days(AquaticCohortBank& bank, int days) {
-    const auto ps = make_wet_patches();
-    const RuntimeOverrides overrides{};
-    for (int d = 0; d < days; ++d) bank.advance_day(ps, overrides);
-    std::vector<int64_t> counts;
-    for (const auto& c : bank.cohorts()) counts.push_back(c.count);
-    return counts;
-}
-
-int64_t sum_counts(const std::vector<int64_t>& v) {
-    int64_t s = 0;
-    for (const int64_t x : v) s += x;
-    return s;
-}
-
-}  // namespace
-
-TEST(ScenarioSeeding, SameMasterSeedGivesSameMortality) {
-    AquaticCohortBank a = make_seeded_bank(7);
-    AquaticCohortBank b = make_seeded_bank(7);
-    const int64_t before = a.total_aquatic();
-    ASSERT_EQ(before, 15000);
-
-    const auto ca = run_bank_days(a, 10);
-    const auto cb = run_bank_days(b, 10);
-    EXPECT_EQ(ca, cb);
-    EXPECT_EQ(a.total_aquatic(), b.total_aquatic());
-    // Non-vacuous: the stochastic mortality really removed individuals.
-    EXPECT_LT(sum_counts(ca), before);
-}
-
-TEST(ScenarioSeeding, DifferentMasterSeedGivesDifferentMortality) {
-    AquaticCohortBank a = make_seeded_bank(7);
-    AquaticCohortBank b = make_seeded_bank(8);
-    const auto ca = run_bank_days(a, 10);
-    const auto cb = run_bank_days(b, 10);
-    EXPECT_NE(ca, cb);
-}
-
-// ===========================================================================
-// CoordinatorModel::register_scenario_cell
-// ===========================================================================
-
-TEST(ScenarioSeeding, RegisterScenarioCellAddsCandidateOutsideFloor) {
-    const std::filesystem::path nc = scratch_path("coord_zero.nc");
-    std::filesystem::remove(nc);
-    // Zero static planes: no cell passes the candidate floor on its own.
-    write_env_nc(nc, 1, 4, 4, 0.0f);
-
-    const AOI aoi = make_aoi_4x4();
-    auto climate = std::make_shared<ClimateEngine>();
-    climate->load_from_env_nc(nc.string(), aoi);
-    CoordinatorModel coord(aoi, climate, HabitatEngine{}, 1, make_date(2024, 1, 1));
-
-    const int64_t pid = coord.register_scenario_cell(1, 2);
-    EXPECT_GE(pid, 0);
-    // Registering the same cell again returns the same stable pid.
-    EXPECT_EQ(coord.register_scenario_cell(1, 2), pid);
-
-    coord.update_habitat_day();
-    const auto states = coord.to_dataframe();
-    ASSERT_EQ(states.size(), 1u);
-    EXPECT_EQ(states[0].row, 1);
-    EXPECT_EQ(states[0].col, 2);
-    EXPECT_EQ(states[0].patch_id, pid);
-
-    std::filesystem::remove(nc);
-}
-
-TEST(ScenarioSeeding, RegisterScenarioCellRejectsCellOutsideGrid) {
-    const std::filesystem::path nc = scratch_path("coord_bounds.nc");
-    std::filesystem::remove(nc);
-    write_env_nc(nc, 1, 4, 4, 0.0f);
-
-    const AOI aoi = make_aoi_4x4();
-    auto climate = std::make_shared<ClimateEngine>();
-    climate->load_from_env_nc(nc.string(), aoi);
-    CoordinatorModel coord(aoi, climate, HabitatEngine{}, 1, make_date(2024, 1, 1));
-
-    EXPECT_THROW(coord.register_scenario_cell(4, 0), std::runtime_error);
-    EXPECT_THROW(coord.register_scenario_cell(0, -1), std::runtime_error);
-
-    std::filesystem::remove(nc);
-}
-
-// ===========================================================================
-// Pool route keys (plan charcas-individuales, DIP section 2)
-// ===========================================================================
 
 TEST(ScenarioSeeding, PoolKeysAreParsed) {
     const std::string p = write_json("pool_keys", R"({"id":"s","seed":1,"days":3,"agents":[],

@@ -106,7 +106,7 @@ struct DebugParquetWriter::Impl {
     // agents
     std::vector<int32_t> a_day; std::vector<int64_t> a_uid; std::vector<int8_t> a_sex;
     std::vector<float> a_x, a_y; std::vector<int32_t> a_row, a_col, a_age;
-    std::vector<std::string> a_gono, a_stage, a_vec; std::vector<int64_t> a_patch;
+    std::vector<std::string> a_gono, a_stage, a_vec; 
     bool pools = false; std::vector<int64_t> a_pool;   // pool route only
     // humans
     std::vector<int32_t> h_day; std::vector<int64_t> h_id; std::vector<float> h_x, h_y;
@@ -149,7 +149,6 @@ void DebugParquetWriter::record_day(const Engine& engine, int day) {
         m.a_stage.emplace_back(cascade_stage_name(static_cast<CascadeStage>(
             si < soa.cascade_stage.size() ? soa.cascade_stage[si] : 0)));
         m.a_vec.emplace_back(vector_name(soa.vector_state[si]));
-        m.a_patch.push_back(soa.patch_id[si]);
         if (engine.pools() != nullptr) {
             m.pools = true;
             const uint32_t pid = soa.target_pool_id[si];
@@ -197,14 +196,13 @@ std::vector<std::string> DebugParquetWriter::finish() {
             arrow::field("col", arrow::int32()), arrow::field("age_days", arrow::int32()),
             arrow::field("gonotrophic_state", arrow::utf8()),
             arrow::field("cascade_stage", arrow::utf8()),
-            arrow::field("vector_state", arrow::utf8()), arrow::field("patch_id", arrow::int64())});
+            arrow::field("vector_state", arrow::utf8())});
         auto t = arrow::Table::Make(schema, {
             column<arrow::Int32Builder>(m.a_day), column<arrow::Int64Builder>(m.a_uid),
             column<arrow::Int8Builder>(m.a_sex), column<arrow::FloatBuilder>(m.a_x),
             column<arrow::FloatBuilder>(m.a_y), column<arrow::Int32Builder>(m.a_row),
             column<arrow::Int32Builder>(m.a_col), column<arrow::Int32Builder>(m.a_age),
-            str_column(m.a_gono), str_column(m.a_stage), str_column(m.a_vec),
-            column<arrow::Int64Builder>(m.a_patch)});
+            str_column(m.a_gono), str_column(m.a_stage), str_column(m.a_vec)});
         if (m.pools) {
             auto added = t->AddColumn(
                 t->num_columns(), arrow::field("pool_id", arrow::int64()),

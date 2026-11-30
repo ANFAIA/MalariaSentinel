@@ -31,7 +31,6 @@ enum class VectorTransmissionState : uint8_t {
 
 struct MosquitoSoA {
     std::vector<int64_t>  uid;                    // unique_id (stable for the agent's life)
-    std::vector<int64_t>  patch_id;               // join key with PatchState
     std::vector<int32_t>  row;                    // current cell (row, col)
     std::vector<int32_t>  col;
     std::vector<uint8_t>  stage;                  // 0 = immature/aquatic, 1 = adult
@@ -43,7 +42,6 @@ struct MosquitoSoA {
     std::vector<uint8_t>  aquatic_stage;          // EGG=0, LARVA=1, PUPA=2 (stage==0 only)
     std::vector<uint8_t>  larval_instar;          // 1–4 instar (LARVA stage only)
     std::vector<int32_t>  stage_age;              // days in the current stage
-    std::vector<int32_t>  days_since_active;      // days since patch was active (desiccation)
 
     // G4: Gonotrophic cycle fields (females only; males keep defaults).
     std::vector<uint8_t>  gonotrophic_state;      // GonotrophicState enum
@@ -53,12 +51,6 @@ struct MosquitoSoA {
     std::vector<uint8_t>  species_id;              // MosquitoSpeciesId (0 = ANOPHELES_COLUZZII)
     std::vector<uint8_t>  vector_state;            // VectorTransmissionState (0=SUSCEPTIBLE, 1=EXPOSED, 2=INFECTIOUS)
 
-    // Patch tracking cache (Plan D Phase 4): last (row, col) passed to
-    // update_patch_id(). If the agent hasn't moved since the last call,
-    // update_patch_id() is O(1) instead of O(N_patches).
-    std::vector<int32_t>  last_patch_update_row;
-    std::vector<int32_t>  last_patch_update_col;
-
     // Paso 5: continuous metric position (plan §1/§3), metres from the
     // south-west corner of the AOI. NaN = "not set yet": the submodel derives
     // it from lon/lat on the first day. row/col/lon/lat become DERIVED from it.
@@ -66,8 +58,7 @@ struct MosquitoSoA {
     std::vector<float>    pos_y;
     // Last stage the perception cascade reached for this adult (CascadeStage).
     std::vector<uint8_t>  cascade_stage;
-    // Pool route (plan charcas-individuales; kNoPool / 0 with pools.enabled =
-    // false). target_pool_id: the pool the agent is at today because of a pool
+    // Pool route (plan charcas-individuales). target_pool_id: the pool the agent is at today because of a pool
     // event (emergence: natal pool; oviposition: chosen pool, the committed
     // flight arrives the same day); cleared at the next day's adult pass.
     std::vector<uint32_t> target_pool_id;

@@ -6,9 +6,9 @@ Key & Value & Unit & Read by \\
 \midrule
 \endhead
 \code{capacity.persistent\_availability} & 1.0 & adimensional & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/habitat\_availability.hpp \\
-\code{contracts.cogs\_state} & "4.0" & string & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/output\_contract.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/wire.hpp \\
+\code{contracts.cogs\_state} & "5.0" & string & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/output\_contract.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/wire.hpp \\
 \code{contracts.env\_nc} & "3.0" & string & (loaded, never used) \\
-\code{contracts.habitat} & "5.0" & string & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/aquatic\_cohort\_bank.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/aquatic\_stress.hpp … (+33 more) \\
+\code{contracts.habitat} & "5.0" & string & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/climate.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+23 more) \\
 \code{geodesy.earth\_radius\_m} & 6371008.8 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/aoi.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/wire.hpp \\
 \code{geodesy.metres\_per\_deg\_lat} & 111195.08023353292 & m/° & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/aoi.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+3 more) \\
 \code{habitat\_types.dynamics.crop\_pluvial} & "pluvial" & categórico & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp, mal-core/src/mal\_core/abm/src/pool\_oviposition.cpp \\
@@ -16,7 +16,7 @@ Key & Value & Unit & Read by \\
 \code{habitat\_types.dynamics.surface\_persistent} & "persistent" & categórico & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp, mal-core/src/mal\_core/abm/src/pool\_oviposition.cpp \\
 \code{habitat\_types.dynamics.urban\_persistent} & "persistent" & categórico & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp, mal-core/src/mal\_core/abm/src/pool\_oviposition.cpp \\
 \code{habitat\_types.dynamics.wetland\_persistent} & "persistent" & categórico & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp, mal-core/src/mal\_core/abm/src/pool\_oviposition.cpp \\
-\code{habitat\_types.dynamics.wetland\_pluvial} & "pluvial" & categórico & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/habitat\_engine.cpp \\
+\code{habitat\_types.dynamics.wetland\_pluvial} & "pluvial" & categórico & (loaded, never used) \\
 \code{habitat\_types.types} & "surface\_persistent, wetland\_persistent, urban\_persistent, wetland\_pluvial, open\_pluvial, crop\_pluvial" & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/bite\_ledger.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+6 more) \\
 \code{ingest.candidate\_min\_ingest} & 1e-06 & índice & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/ingest/daily\_nc.py \\
 \code{ingest.cell\_size\_hint\_m} & 1000.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/wire.hpp … (+2 more) \\
@@ -33,9 +33,9 @@ Key & Value & Unit & Read by \\
 \code{ingest.residential\_from\_indoor\_frac} & 0.8 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/host\_landscape.cpp \\
 \code{ingest.sea\_water\_floor} & 0.05 & fracción & mal-commonlib/src/mal\_commonlib/data/loaders/coastline.py, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+2 more) \\
 \code{ingest.valid\_count\_epsilon} & 1e-09 & cuentas & mal-commonlib/src/mal\_commonlib/data/loaders/dynamic\_world.py, mal-commonlib/src/mal\_commonlib/data/loaders/jrc\_gsw.py, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp \\
-\code{pluvial.cold\_start\_z} & 0.0 & adimensional & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/coordinator.cpp \\
+\code{pluvial.cold\_start\_z} & 0.0 & adimensional & (loaded, never used) \\
 \code{pluvial.delta\_days} & 1.0 & días & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/habitat\_availability.hpp, mal-core/src/mal\_core/abm/src/coordinator.cpp \\
-\code{pluvial.dry\_memory\_days} & 5.0 & días & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/coordinator.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/habitat\_availability.hpp \\
+\code{pluvial.dry\_memory\_days} & 5.0 & días & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/habitat\_availability.hpp \\
 \code{pluvial.rain\_scale\_mm} & 2.5 & mm & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/habitat\_availability.hpp \\
 \code{urban.beta\_urban} & 0.75 & adimensional & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/habitat\_availability.hpp \\
 \code{urban.rain\_pools\_built\_damage} & 0.3 & adimensional & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/habitat\_availability.hpp \\

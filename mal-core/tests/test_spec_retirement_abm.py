@@ -52,16 +52,16 @@ def test_the_sidecar_key_order_is_frozen():
 
 def test_the_state_cog_has_exactly_two_bands_and_the_pinned_names():
     header = (CPP_INCLUDE / "wire.hpp").read_text(encoding="utf-8")
-    match = re.search(r"STATE_BAND_NAMES\[2\]\s*=\s*\{([^}]*)\}", header)
+    match = re.search(r"STATE_BAND_NAMES\[1\]\s*=\s*\{([^}]*)\}", header)
     assert match, "STATE_BAND_NAMES not found in wire.hpp"
     names = re.findall(r'"([^"]+)"', match.group(1))
-    assert names == ["adult_patch_count", "adult_cell_count"]
+    assert names == ["adult_cell_count"]
 
 
 def test_the_contract_version_is_4_0():
     from mal_core.habitat.config import CONFIG
 
-    assert CONFIG["contracts"]["cogs_state"] == "4.0"
+    assert CONFIG["contracts"]["cogs_state"] == "5.0"
     assert CONFIG["contracts"]["env_nc"] == "3.0"
 
 
@@ -109,7 +109,6 @@ def test_the_cpp_state_cog_test_pins_the_band_descriptions_and_the_transform():
     """The C++ test already pins what the retired spec claimed."""
     text = (CPP_TESTS / "test_state_cog.cpp").read_text(encoding="utf-8")
     assert "STATE_BAND_NAMES[0]" in text
-    assert "STATE_BAND_NAMES[1]" in text
     assert "j[\"transform\"].size(), 6u" in text
     assert "k_max" in text  # the removal of k_max is asserted there
 

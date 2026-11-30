@@ -45,7 +45,7 @@ TEST(ConfigParser, ParsesCanonicalModelConstants) {
     const auto cfg = mal_abm_fast::parse_config_file(canonical_yaml());
     EXPECT_EQ(cfg.version, 4);
     EXPECT_EQ(cfg.contracts.env_nc, "3.0");
-    EXPECT_EQ(cfg.contracts.cogs_state, "4.0");
+    EXPECT_EQ(cfg.contracts.cogs_state, "5.0");
     EXPECT_EQ(cfg.contracts.habitat, "5.0");
     EXPECT_FLOAT_EQ(cfg.pluvial.rain_scale_mm, 2.5f);
     EXPECT_FLOAT_EQ(cfg.habitat.activation_min_engine, 0.01f);
@@ -164,7 +164,7 @@ TEST(ConfigParser, MissingKeysListedTogether) {
         const std::string msg = e.what();
         EXPECT_NE(msg.find("missing keys"), std::string::npos);
         EXPECT_NE(msg.find("pluvial.rain_scale_mm"), std::string::npos);
-        EXPECT_NE(msg.find("rng.aquatic_seed_washout"), std::string::npos);
+        EXPECT_NE(msg.find("pools.n0_per_km2"), std::string::npos) << msg;
     }
 }
 
@@ -341,7 +341,6 @@ TEST(ConfigBoundDefaults, NightWindowComesFromYaml) {
 // -- plan charcas-individuales (W0): new keys and forbidden keys -------------
 TEST(ConfigPools, NewKeysLoadWithPlanValues) {
     const auto cfg = mal_abm_fast::parse_config_file(canonical_yaml());
-    EXPECT_TRUE(cfg.pools.enabled);  // default since W3 step 1 (was false on the legacy route)
     EXPECT_DOUBLE_EQ(cfg.pools.n0_per_km2, 800.0);
     EXPECT_DOUBLE_EQ(cfg.pools.area_xi_correlation, 0.9);
     EXPECT_DOUBLE_EQ(cfg.larva.survival_s0, 0.532);

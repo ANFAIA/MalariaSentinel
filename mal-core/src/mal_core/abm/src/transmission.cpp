@@ -415,10 +415,8 @@ void TransmissionModel::check_and_trigger_outbreak(
 void TransmissionModel::advance_vector_eip(
     MosquitoSoA& soa,
     const ClimateEngine& climate,
-    const std::vector<PatchState>& patch_states,
     const AOI& aoi)
 {
-    (void)patch_states;
     (void)aoi;
 
     for (int64_t i = 0; i < soa.n_alive; ++i) {

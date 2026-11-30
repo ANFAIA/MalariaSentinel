@@ -32,7 +32,6 @@ loader tests):
 * ``transmission.*`` probabilities/fractions in ``[0, 1]`` and durations
   positive; ``thermal.*`` thresholds ordered (tmin < topt < tmax) with
   positive scales; ``gonotrophic`` egg batch ``0 < min <= mean <= max <= n``;
-  movement kernels positive, ``oviposition.min_attraction`` in ``[0, 1]``
   and ``dispersal.night_*_hour`` in ``[0, 24)`` with a non-empty window.
 * ``wildlife.class_suitability`` keys are exactly the nine Dynamic World
   classes with values in ``[0, 1]``; ``Σ wildlife.weights == 1`` (±1e-9)
@@ -330,7 +329,6 @@ class Dispersal(_StrictModel):
     wind_survival: float
     wind_self_speed_ms: float
     flight_hour: int
-    snap_radius_m: float
     night_start_hour: int
     night_end_hour: int
 
@@ -347,9 +345,7 @@ class HostSeeking(_StrictModel):
 class Oviposition(_StrictModel):
     """The oviposition site-search parameters: the attraction kernel scale and the search geometry."""
     scale_m: float
-    detect_range_m: float
     step_m: float
-    min_attraction: float
     timeout_days: int
     perception_radius_m: float
     edge_weight: float
@@ -390,15 +386,12 @@ class AquaticStages(_StrictModel):
     """The mortality and density-dependence parameters of the aquatic stages: eggs, larvae and pupae."""
     egg_daily_mort: float
     pupa_daily_mort: float
-    larva_bh_s0: float
-    larva_bh_alpha: float
     last_larval_instar: int
     salinity_missing_psu: float
 
 
 class Pools(_StrictModel):
     """The individual breeding-pool registry: site density, area law, threshold correlation and block geometry."""
-    enabled: bool
     n0_per_km2: float
     area_ln_mu: float
     area_ln_sigma: float
@@ -433,13 +426,6 @@ class Cohort(_StrictModel):
     merge_lnp_tolerance: float
 
 
-class Rng(_StrictModel):
-    """The seeds of the random number generators used by the aquatic submodel."""
-    aquatic_seed_washout: int
-    aquatic_seed_stage_mortality: int
-    aquatic_seed_larva_mortality: int
-
-
 class ModelConfig(_StrictModel):
     """Whole-file schema + cross-section invariants."""
 
@@ -470,7 +456,6 @@ class ModelConfig(_StrictModel):
     cohort: Cohort
     thermal: Thermal
     gonotrophic: Gonotrophic
-    rng: Rng
 
     _source_path: pathlib.Path | None = PrivateAttr(default=None)
 
@@ -764,8 +749,6 @@ class ModelConfig(_StrictModel):
                  self.transmission.initial_vector_infected_frac),
                 ("gonotrophic.feeding_success_rate",
                  self.gonotrophic.feeding_success_rate),
-                ("oviposition.min_attraction",
-                 self.oviposition.min_attraction),
                 ("ingest.residential_from_indoor_frac",
                  self.ingest.residential_from_indoor_frac)):
             if not (0.0 <= value <= 1.0):
@@ -821,10 +804,6 @@ class ModelConfig(_StrictModel):
                 f"<= n, got {gono.egg_batch_min!r}/{gono.egg_batch_mean!r}/"
                 f"{gono.egg_batch_max!r}/{gono.egg_batch_n!r}")
 
-        if self.oviposition.detect_range_m <= 0:
-            errors.append(
-                "oviposition.detect_range_m must be > 0, got "
-                f"{self.oviposition.detect_range_m!r}")
         if self.oviposition.step_m <= 0:
             errors.append(
                 f"oviposition.step_m must be > 0, got "

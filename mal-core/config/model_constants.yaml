@@ -7,7 +7,7 @@ version: 4                                # [int] versión del esquema; bump obl
 
 contracts:              # contratos congelados de entrada/salida (plan §9.3)
   env_nc: "3.0"         # [string] contrato del env NC (entrada habitat; daily_nc.py)
-  cogs_state: "4.0"     # [string] contrato del state COG + sidecar (wire.hpp); pasa a "5.0" en el Paso 11, cuando el COG publica una sola banda
+  cogs_state: "5.0"     # [string] contrato del state COG + sidecar (wire.hpp): una banda, adult_cell_count
   habitat: "5.0"        # [string] contrato del artefacto de fracciones por clase a 100 m y del registro de charcas (plan charcas-individuales)
 
 habitat_types:          # tipos de hábitat del motor (orden = API de índice py; C++ carga por NOMBRE)
@@ -398,7 +398,6 @@ dispersal:
   wind_survival: 0.85         # [fracción] supervivencia durante migración eólica (Sanogo 2021: alta supervivencia en ensayo de altitud; la fracción es engineering prior)
   wind_self_speed_ms: 1.0     # [m/s] velocidad propia añadida al viento
   flight_hour: 20             # [h] hora de set_current_hour para el vuelo
-  snap_radius_m: 500.0        # [m] snap adulto→parche activado más cercano
   night_start_hour: 18        # [h] inicio de la ventana nocturna (dispersión eólica/multirate)
   night_end_hour: 6           # [h] fin exclusivo; si < start la ventana cruza medianoche
 
@@ -413,10 +412,8 @@ host_seeking:   # inanición y modificadores de atracción; la cascada de percep
 
 oviposition:
   scale_m: 50.0       # [m] decaimiento del penacho (mecanismo: Okal 2013; escala = engineering prior)
-  detect_range_m: 2000.0  # [m] ÚNICO radio del kernel: detect_breeding_cell y
                           # compute_attraction lo reciben del caller (engine)
   step_m: 50.0            # [m] paso de step_toward
-  min_attraction: 0.3     # [adimensional] atracción mínima para aceptar un criadero
   timeout_days: 7         # [días] timeout de búsqueda de criadero
   perception_radius_m: 70.0   # [m] radio de percepción de charcas de la hembra grávida; techo por analogía con el olor de huésped 30–70 m [EP]
   edge_weight: 0.3        # [adimensional] peso de una charca abierta a distancia r_p respecto de la de distancia 0; fija la escala s = r_p/ln(1/edge_weight) [EP]
@@ -450,13 +447,10 @@ mating:   # capa macho y apareamiento (plan §8, §12): oferta de cupos por enja
 aquatic_stages:
   egg_daily_mort: 0.08        # [1/día] mortalidad diaria de huevo; engineering prior (Giglioli no es verificable en papers/; Depinay 2004 local da ~0.99 de supervivencia diaria, ≈0.01 de mortalidad, diferencia documentada)
   pupa_daily_mort: 0.05       # [1/día] mortalidad diaria de pupa
-  larva_bh_s0: 0.95           # [fracción] supervivencia basal de Beverton-Holt larvaria
-  larva_bh_alpha: 0.05        # [adimensional] coef de competencia α de Beverton-Holt
   last_larval_instar: 4       # [instar] último instar larvario (L4)
   salinity_missing_psu: 0.0   # [psu] sin datos ⇒ agua dulce (UNA clave para 6 sitios)
 
-pools:        # registro de charcas individuales (plan charcas-individuales, TP §3)
-  enabled: true               # [booleano] opción de integración: true = charcas (por defecto desde W3); false = camino de parches legado (se retira en el paso siguiente de W3)
+pools:        # registro de charcas individuales (plan charcas-individuales, TP §3); única ruta del motor desde W3
   n0_per_km2: 800.0           # [sitios/km²] densidad de sitios candidatos; Minakawa 2005 (32 charcas en ≈0,04 km²) [P] + transferencia [EP]
   area_ln_mu: 1.34            # [ln m²] media de ln A (mediana 3,8 m²); ajuste a Forson 2023 [A]
   area_ln_sigma: 1.5          # [ln m²] desviación de ln A; ajuste a Forson 2023 [A]
@@ -483,8 +477,3 @@ rain_loss:    # pérdida de larvas por lluvia (plan charcas-individuales, TP §6
 cohort:       # subcohortes por charca y día de llegada (plan charcas-individuales, TP §5)
   merge_tolerance: 0.02       # [fracción de etapa] δ_fus: diferencia máxima de desarrollo para fusionar subcohortes [EP]
   merge_lnp_tolerance: 0.05   # [adimensional] diferencia máxima de ln p para fusionar subcohortes [EP]
-
-rng:          # seeds de PRODUCCIÓN del motor (reproducibilidad; test fixtures NO van aquí)
-  aquatic_seed_washout: 789             # [int] seed del sub-stream de lavado por lluvia
-  aquatic_seed_stage_mortality: 42      # [int] seed del sub-stream de mortalidad por etapa
-  aquatic_seed_larva_mortality: 123     # [int] seed del sub-stream de mortalidad larvaria

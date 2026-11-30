@@ -236,7 +236,6 @@ public:
     /// Advance extrinsic incubation period (EIP) for all exposed adult females (E_V -> I_V).
     void advance_vector_eip(MosquitoSoA& soa,
                             const ClimateEngine& climate,
-                            const std::vector<PatchState>& patch_states,
                             const AOI& aoi);
 
     /// Advance the human SEIR timers one day, then apply today's infectious
