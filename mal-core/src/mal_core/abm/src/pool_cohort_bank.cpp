@@ -454,8 +454,7 @@ void PoolCohortBank::write_diagnostics(const std::string& path, int day) const {
           << (i < 4 ? "," : "") << "\n";
     }
     f << "  },\n";
-    // The patch path writes top_patches; this route has no patches.
-    f << "  \"top_patches\": [\n  ],\n  \"top_pools\": [\n";
+    f << "  \"top_pools\": [\n";
     constexpr size_t kTop = 10;
     const size_t n_top = std::min(top.size(), kTop);
     for (size_t i = 0; i < n_top; ++i) {

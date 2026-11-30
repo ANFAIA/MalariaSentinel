@@ -7,7 +7,9 @@ that 30-day scorers never see. Three sub-scores (geometric mean):
 - no_extinction: total aquatic > 0 for every sampled day after the
   minimum horizon
 - expansion: occupied cells at last day >= a fraction of cells at the
-  horizon (from state COGs; falls back to top_patches counts)
+  horizon (from the one-band state COGs, band 1 = ``adult_cell_count``;
+  contract 5.0). The aquatic JSON carries no occupancy count: its
+  ``top_pools`` list is capped at 10 entries, so it cannot stand in.
 
 Horizon = last available day; runs shorter than the minimum horizon
 (``score()``) are skipped.
@@ -123,23 +125,6 @@ class LongHorizonPersistenceScorer(Scorer):
             cells_last = _count_occupied(cog_by_day[last_day])
             if cells_base and cells_last is not None and cells_base > 0:
                 expansion = min((cells_last / cells_base) / 0.20, 1.0)
-        if expansion == 0.0:
-            # fallback: top_patches counts from the aquatic JSONs
-            def _patches_from(day: int) -> int:
-                """Number of top_patches listed in the aquatic JSON of that day (0 if absent)."""
-                for p in find_aquatic_day_files(run_dir):
-                    if _parse_day(p) == day:
-                        try:
-                            return len(json.loads(p.read_text()).get("top_patches", []))
-                        except (json.JSONDecodeError, OSError):
-                            return 0
-                return 0
-
-            p_base = _patches_from(base_day) if base_day is not None else 0
-            p_last = _patches_from(last_day)
-            if p_base > 0:
-                expansion = min((p_last / p_base) / 0.20, 1.0)
-
         subs = [survival, no_ext, expansion]
         geo = (
             math.prod(subs) ** (1.0 / len(subs)) if all(s > 0 for s in subs) else 0.0

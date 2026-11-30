@@ -720,8 +720,7 @@ def emit_prediction_params() -> str:
         "\\endhead",
     ]
     meanings = {
-        "adult_patch_count": "adults associated with their patch, post-dispersal",
-        "adult_cell_count": "adults at their current cell",
+        "adult_cell_count": "adults at their current cell (raw count, the only band)",
     }
     for band in cpp_band_names():
         out.append(

@@ -595,9 +595,10 @@ rest of the pipeline?**
   "download → ingest → abm → score → train → predict"),
   `mal-core/src/mal_core/cli.py:665-693` (the automatic download+ingest step
   in the `abm` command), `mal-core/src/mal_core/abm/wrapper.py:116-121`.
-- Answer: the env tensor and the habitat GeoPackage must exist before the
-  ABM can start; they are *ingest* products registered in the same manifest
-  under the keys `env` and `habitat`. The download stage therefore produces
+- Answer: the env tensor and the 100 m class-count artefact
+  (`lc_class_fractions_100m`) must exist before the ABM can start; they are
+  *ingest* products registered in the same manifest under the keys `env` and
+  `lc_class_fractions_100m`. The habitat GeoPackage is no longer produced. The download stage therefore produces
   raw layers, and the same manifest later carries the derived artefacts.
 
 ### Numbers and constants
@@ -664,10 +665,9 @@ rest of the pipeline?**
 - Citation: `mal-core/src/mal_core/download/catalog.py` (`INGEST_ARTIFACTS`),
   `mal-core/src/mal_core/download/manifest.py` (completeness validation),
   `mal-core/src/mal_core/download/registry.py` (the profile table).
-- Answer: **planned, at the cutover:** the class-count artefact becomes a
-  required habitat input and the habitat GeoPackage stops being required.
-  Before the cutover the manifest requires what the document's current
-  sections say it requires.
+- Answer: **done at the cutover:** the class-count artefact
+  (`lc_class_fractions_100m`, `catalog.py:66`) is the only habitat input the
+  ABM requires, and the habitat GeoPackage is no longer in the catalogue.
 
 ---
 

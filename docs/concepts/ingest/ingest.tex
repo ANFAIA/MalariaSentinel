@@ -120,11 +120,11 @@ code changes makes this document's build fail instead of making the document lie
 \noindent\textbf{Status of this section.} The engine is moving to individual breeding pools
 (plan \code{docs/plans/in-process/charcas-individuales.md}). Part of what that needs is
 already built: the rainfall source is CHIRPS v3.0, and the 100\,m class-count artefact has a
-writer and a builder. The rest happens at the cutover, when the engine switches to pools: until
-then the sections on the habitat model (\S\ref{sec:habitat}), the habitat GeoPackage
+writer and a builder. The cutover is done: the engine executes the pool design only, and the
+sections on the habitat model (\S\ref{sec:habitat}), the habitat GeoPackage
 (\S\ref{sec:gpkg}) and the seam with the simulation (\S\ref{sec:seam}) describe what the stage
-does and what the simulation reads. At the cutover they are rewritten or retired in the same
-change that retires the code.
+describe the retired patch route and are kept as history; the items of the
+open-question list marked [Retired] concern it.
 
 \subsection{The change in one table}
 
@@ -1150,15 +1150,15 @@ question a reader is entitled to ask and the code does not settle.
 \begin{enumerate}
 \item \textbf{The host path downloads; the environment path does not.} Is the asymmetry
 intended? (\S\ref{sec:hostdownloads}.) 
-\item \textbf{There are two different totals of the
+\item \textbf{[Retired] There are two different totals of the
 habitat potential} --- the Python one and the engine's. Which is the intended definition, and
 which should the GeoPackage's amplitude use? (\S\ref{sec:habitat}.) 
-\item \textbf{The GeoPackage
+\item \textbf{[Retired] The GeoPackage
 carries no version.} Should a contract version be stamped on it? (\S\ref{sec:gpkg}.) 
 \item
-\textbf{The \code{dynamics} column is written as a string and read as an integer}, so the
+\textbf{[Retired] The \code{dynamics} column is written as a string and read as an integer}, so the
 engine's per-patch flag is always zero. (\S\ref{sec:gpkg}.) 
-\item \textbf{The manifest's habitat
+\item \textbf{[Retired in part] The manifest's habitat
 variable list does not match the file}. (\S\ref{sec:manifest}.) 
 \item \textbf{The command-line
 defaults place files and manifest entries in different directories}. (\S\ref{sec:entry}.) 
@@ -1171,14 +1171,14 @@ constants file. (\S\ref{sec:literals}.)
 \item \textbf{There
 are two capacity scales in the codebase}, the engine's and the Python diagnostic one.
 (\S\ref{sec:dynamic}.) 
-\item \textbf{The three candidate floors have distinct roles}, but
+\item \textbf{[Retired] The three candidate floors have distinct roles}, but
 nothing prevents the GeoPackage from carrying patches the engine immediately drops.
 (\S\ref{sec:habitat}.) 
 \item \textbf{The open-sea filter degrades silently} when the coastline
 artefact is missing. (\S\ref{sec:statics}.) 
 \item \textbf{The declared \code{host\_static} slot
 is never read} by the environment builder. (\S\ref{sec:envinputs}.) 
-\item \textbf{The frame has
+\item \textbf{[Retired in part] The frame has
 two owners}, reconciled only by a shape assertion on the GeoPackage path. (\S\ref{sec:frame}.)
 \item \textbf{The cell-area factor is an approximation} whose size is stated rather than
 corrected. (\S\ref{sec:frame}.) 
@@ -1191,7 +1191,7 @@ it reclassifies, so the engine reads the area of interest as mostly urban when i
 rural. (\S\ref{sec:hosts}.)
 \item \textbf{The delivered environment NetCDF was produced by the pre-fix implementation},
 which is why it carries no \code{land\_frac} plane. (\S\ref{sec:envnc}.)
-\item \textbf{The delivered GeoPackage's candidate set includes open-sea cells} that the
+\item \textbf{[Retired] The delivered GeoPackage's candidate set includes open-sea cells} that the
 current open-sea rule would remove. (\S\ref{sec:gpkg}.)
 \end{enumerate}
 

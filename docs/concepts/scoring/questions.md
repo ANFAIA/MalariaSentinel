@@ -222,8 +222,9 @@ recorded in the `skipped` map, not in `gates`.
 Citation: `mal-core/src/mal_core/scoring/scorers/gates.py:35-40`, `:65-66`;
 `mal-core/src/mal_core/abm/src/main.cpp:387-390`;
 `mal-core/src/mal_core/abm/src/output_contract.cpp:5-9`.
-Answer: because the state COG changed contract: under contract 4.0 the bands
-are **raw per-cell adult counts** (`adult_patch_count`, `adult_cell_count`),
+Answer: because the state COG changed contract: under contract 5.0 the single band
+is a **raw per-cell adult count** (`adult_cell_count`; the two-band layout of
+contract 4.0 is retired),
 not normalised fractions, so values above 1 are expected and the old [0, 1]
 envelope no longer applies (`gates.py:36-40`).
 
@@ -245,17 +246,15 @@ Citation: `mal-core/src/mal_core/scoring/scorers/d1_habitat_occupancy.py:51-53`;
 `mal-core/src/mal_core/scoring/scorers/d5_morans.py:70-71`;
 `mal-core/src/mal_core/scoring/scorers/d8_coupling.py:32-34`;
 `mal-core/src/mal_core/abm/src/main.cpp:387-390`.
-Answer: **open and important.** The engine writes band 1 =
-`adult_patch_count` (adults associated via their patch, post-dispersal) and
-band 2 = `adult_cell_count` (adults at their current position) — both raw
-counts (`main.cpp:387-390`). But D1 reads band 2 as "habitat cells the engine
-treats as aquatic-capable habitat" (`d1_habitat_occupancy.py:3-5`, `:53`),
-D5's docstring calls band 2 "host-seeking pressure" while computing on band 1
-(`d5_morans.py:1-4`, `:71`), and D8 correlates band 1 against band 2 as
-"density vs host-seeking pressure" (`d8_coupling.py:1-6`). Under contract 4.0
-both bands are adult counts, so the habitat/suitability reading no longer
-matches the artifact. The document must state what is actually measured today
-and flag the mismatch.
+Answer: **resolved (contract 5.0).** The engine writes one band, band 1 =
+`adult_cell_count` (raw adults at their current cell; `main.cpp:386-390`,
+`wire.hpp:175`). The habitat/suitability reading of the earlier two-band
+layout is gone with the second band. The scorers now match it as follows:
+D5 computes Moran's I on band 1 and its docstring says so (`d5_morans.py:1-10`);
+D1 and D8 read a habitat denominator or a second band that the COG no longer
+carries, so both always return a skipped result with a contract-5.0 reason
+(`d1_habitat_occupancy.py`, `d8_coupling.py`); D15 counts occupied cells in
+band 1 (`d15_persistence.py`).
 
 **Q24. How does each composite dimension turn a measurement into a score?**
 Citation: the per-scorer modules; representative: `d1_habitat_occupancy.py:62-66`
@@ -509,14 +508,16 @@ run unless the scorer is changed to read the run's pool dump. The document
 must state the current washout-threshold behaviour as current and this one as
 planned, and must leave a marker where the cutover completes it.
 
-**Q47. (Planned.) What changes in D15, and what does not?**
+**Q47. (Done in W3.) What changes in D15, and what does not?**
 Citation: `mal-core/src/mal_core/scoring/scorers/d15_persistence.py:71-126`
 (reads the per-day aquatic JSONs and the state COGs);
 `docs/plans/in-process/charcas-individuales.md` (DIP section 4, package F).
-Answer: **planned:** the scorer reads the cell counts of the single-band
-state COG instead of the patch band, and the aquatic JSON lists pools instead
-of patches; the three sub-scores and their geometric mean do not change. D1
-does not read a habitat potential and does not change.
+Answer: **done:** the scorer reads the cell counts of the single-band state COG
+(band 1), and the aquatic JSON lists pools (`top_pools`). The legacy
+`top_patches` fallback is removed: `top_pools` is capped at ten entries, so it
+cannot stand for an occupancy count, and the expansion sub-score is 0 when no
+COG can be read. The three sub-scores and their geometric mean do not change.
+D1 is retired (always skipped) because the COG holds no habitat denominator.
 
 ---
 

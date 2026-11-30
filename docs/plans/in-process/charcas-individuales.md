@@ -98,6 +98,7 @@ Además de la rejilla de celdas, el ABM mantiene una capa de **parches** de háb
 *   **Salinidad por especie.** Diferida a `m7-3-multi-species.md` (estudio de la salinidad en *Anopheles*: tolerancias por especie, oviposición graduada, eclosión y desarrollo). Aquí solo se conserva el comportamiento actual.
 *   **Referencia adicional de persistencia en Ghana.** Forson et al. 2023 (59 hábitats, estabilidad estacional) queda como contraste de E24, no como objetivo: sus hábitats son sobre todo pozos y estanques con agua subterránea.
 *   **Decisiones sujetas a revisión.** `N_0` de terreno abierto aplicado a todos los tipos; un sorteo de elección por día y hembra; posición uniforme dentro del bloque de 100 m; área de la charca de agua permanente igual a la fracción del bloque.
+*   **Corrida de un año en Accra con siembra uniforme: explosión (2026-11-30).** La corrida de un año explota: adultos 7·10³ al día 50, 4·10⁶ al día 226, 4,6·10⁷ al día 262 y 2,9·10⁸ al día 293; RSS de 7,5 GB; se detuvo. Causas probables: (i) las charcas de agua permanente (área = fracción de agua de cada bloque de 100 m; total ≈ 6·10⁷ m²; `K` ≈ 10¹¹ larvas) dan 10–30 veces la capacidad de todas las charcas de lluvia juntas; (ii) el resultado de equilibrio de W0b (el lado adulto regula, con `N/K` ≈ 53). **La puerta de escala de DIP §9 no pasa.** Se están escribiendo los planes de análisis; no hay ninguno ejecutado todavía.
 
 ## Critical User Journeys (CUJs)
 

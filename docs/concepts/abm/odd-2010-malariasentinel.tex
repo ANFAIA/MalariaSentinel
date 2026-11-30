@@ -131,8 +131,8 @@ designs. The habitat input is the 100~m land-cover artefact
 (Section~7.1, with the decision not to model soil moisture or groundwater), the
 aquatic stages (Section~7.2), the oviposition choice (Section~7.4), the input
 rows for rainfall and land cover (Section~6) and the daily order (Element~3)
-describe this design. Where a passage below still names a patch, that is the
-removed route's vocabulary and is to be read as the pool that replaces it.
+describe this design. The seeding unit of the seeding modes (Section~5.2) is
+the candidate cell, a cell that holds at least one pool.
 
 \subsection*{Sources of truth and their precedence}
 
@@ -755,7 +755,7 @@ finite population. The stochastic draws are:
 \item phase-specific human and livestock movement: a multinomial flow
   per origin cell, per phase, per day;
 \item outbreak focus selection and, in random-viable mode, the choice of
-  seeding patches: uniform draws without replacement;
+  seeding cells (random-viable mode): uniform draws without replacement;
 \item host-weighted seeding: a weighted roulette without replacement.
 \end{itemize}
 
@@ -793,11 +793,10 @@ every cell is known to the observer. There is no sampling, no detection
 error, and no virtual ecologist. The observation layer is:
 
 \begin{itemize}
-\item \textbf{State COG} (GeoTIFF, float32, 2 bands, NoData $\mskey{ingest.nodata_sentinel}$):
-  band 1 \code{adult_patch_count} (adults associated with each cell via
-  their patch, after dispersal), band 2 \code{adult_cell_count} (adults
-  at their current position). Both are raw counts of all adults, males
-  included; there is no normalization by capacity.
+\item \textbf{State COG} (GeoTIFF, float32, 1 band, NoData $\mskey{ingest.nodata_sentinel}$):
+  band 1 \code{adult_cell_count} (adults at their current cell, after
+  dispersal). It is a raw count of all adults, males included; there is no
+  normalization by capacity.
 \item \textbf{State sidecar} (JSON): fifteen keys, written in the
   emission order of \code{write_state_sidecar}
   (\code{output_contract.cpp:248-271}) ---
@@ -813,16 +812,16 @@ error, and no virtual ecologist. The observation layer is:
   \code{abm\_params\_hash} (a placeholder: the code writes
   \code{"sha256:pending"}, not a computed hash --- Appendix~A),
   \code{contract\_version},
-  \code{band\_names} (the two state band names),
+  \code{band\_names} (the one state band name),
   \code{nodata} (the NoData sentinel of the COG), and
-  \code{shape} (a three-element array $[2, h, w]$: the number of bands,
+  \code{shape} (a three-element array $[1, h, w]$: the number of bands,
   the number of rows, and the number of columns).
 \item \textbf{Transmission COG} (optional, 4 bands, float32): human
   prevalence, human incidence per person, infectious vector pressure
   (infectious bites delivered per cell per day), and a binary active-focus
   band (prevalence at or above the focus threshold, or any incidence).
 \item \textbf{Aquatic diagnostics} (JSON): total aquatic count, counts by
-  stage and instar, top ten patches by count, and mean development by
+  stage and instar, top ten pools by count (\code{top_pools}), and mean development by
   stage.
 \item \textbf{Cohort log} (JSON, optional): daily adult, larva, egg, and pupa
   counts, emergence and death counts, and the legacy \code{eip_frac} field (Appendix~A.8).
@@ -866,16 +865,15 @@ the first call to \code{step()}, the following holds.
   the requested horizon (plus any warm-up bands), the five static habitat
   planes, and optional salinity. The active day is the first simulation
   band.
-\item The coordinate and capacity fields are \emph{not} yet computed:
-  $z=0$ in every cell, the dry-day counters are 0, and $K=0$. They are
-  filled by the first \code{update_habitat_day()} call, which consumes
+\item The rain state is not yet advanced:
+  $z=0$ in every cell and the dry-day counters are 0. They are
+  advanced by the first \code{update_habitat_day()} call, which consumes
   the first day's rainfall. The pluvial state at the first mosquito
   update is therefore the response to the start date's rain, not the
   cold-start zero.
-\item The patch states are not yet built. In the default detection-based
-  modes, the first \code{to_dataframe()} call in \code{step()} builds the
-  candidate union and assigns stable patch identifiers; the uniform mode
-  builds the day-0 union during construction.
+\item The pool registry is built before the seeding, from the 100\,m artefact
+  (Section~7.1). The candidate cells of the seeding are the cells that hold a
+  pool.
 \item The adult and aquatic populations are those produced by the
   seeding mode (Section~5.2).
 \item The human population is created from the host grid
@@ -896,7 +894,7 @@ The engine supports four seeding modes. The default is
 
 \begin{longtable}{@{}L{2.3cm}L{3.3cm}L{4.1cm}L{4.9cm}@{}}
 \caption{Seeding modes and their initial populations. Counts are per
-selected patch unless stated.}\label{tab:seed}\\
+selected candidate cell unless stated.}\label{tab:seed}\\
 \toprule
 \textbf{Mode} & \textbf{Selection} & \textbf{Adults} & \textbf{Immatures} \\
 \midrule
@@ -907,21 +905,21 @@ selected patch unless stated.}\label{tab:seed}\\
 \endhead
 \bottomrule
 \endlastfoot
-\code{random-viable} (default) & 3 patches drawn uniformly without replacement from the viable set & 50 per patch & 30 per patch, distributed over stages \\
-\code{uniform} & every candidate cell of the day-0 union & 30 per patch & 270 per patch, distributed over stages \\
-\code{explicit} & user-supplied points; nearest viable patch within 5\,km; points with no patch in range are dropped & 50 per point (fixed by the parser) & 30 per point (fixed by the parser) \\
-\code{host-weighted} & 3 patches sampled without replacement with weight $\sum_j \text{host score}_j e^{-d_{pj}/s_s}$ within 5\,km, $s_s$ the daily path length (\mskey{species.coluzzii.daily_move_capacity_m}\,m for the default species) & 50 per patch & 30 per patch \\
+\code{random-viable} (default) & 3 candidate cells drawn uniformly without replacement & 50 per cell & 30 per cell, distributed over stages \\
+\code{uniform} & every candidate cell & 30 per cell & 270 per cell, distributed over stages \\
+\code{explicit} & user-supplied points; nearest candidate cell within 5\,km; points with no candidate cell in range are dropped & 50 per point (fixed by the parser) & 30 per point (fixed by the parser) \\
+\code{host-weighted} & 3 candidate cells sampled without replacement with weight $\sum_j \text{host score}_j e^{-d_{cj}/s_s}$ within 5\,km, $s_s$ the daily path length (\mskey{species.coluzzii.daily_move_capacity_m}\,m for the default species) & 50 per cell & 30 per cell \\
 \end{longtable}
 
 Every seeded adult is created with \code{stage}=1, a sex drawn
 Bernoulli(0.5), gonotrophic state TENERAL, vector state SUSCEPTIBLE,
 EIP progress 0, zero completed cycles, and the cell-centre lon/lat of its
-patch. Adults are immediately able to disperse, but a TENERAL female
+seeded cell. Adults are immediately able to disperse, but a TENERAL female
 must pass through MATE\_SEEKING before she can seek a host: her first
 blood meal occurs on the second daily update after seeding (or later, if
 no host is found).
 
-The immature count of a detection-seeded patch is distributed as
+The immature count of a seeded cell is distributed as
 follows. The integer allocation is computed from the requested count
 $n$ as
 \[
@@ -930,7 +928,8 @@ n_{L4}=\max(1,\lfloor0.15n\rfloor),\quad
 n_{L3}=n_{L2}=\lfloor0.25n\rfloor,\quad
 n_{L1}=\lfloor0.20n\rfloor,
 \]
-and the remainder is eggs. The pre-set development fractions are 0.58
+and the remainder is eggs. The immatures are placed in the wet pools of the
+seeded cell (in all of its pools when none is wet). The pre-set development fractions are 0.58
 for pupae, 0.47 for L4, 0.38 for L3, 0.29 for L2, 0.20 for L1, and 0.00
 for eggs. These fractions are fractions of the current stage, not ages;
 they stagger the first emergence wave instead of releasing all immatures
@@ -941,7 +940,7 @@ visible: the nominal 10/20/25/25/15/5 percentages become 16.7/20/23.3/
 23.3/13.3/3.3 at $n=30$.
 
 If the candidate set is empty, or if no seeding instruction is produced
-(no viable patch, no host within range in host-weighted mode, no
+(no candidate cell, no host within range in host-weighted mode, no
 detection point in range in explicit mode), the population starts empty.
 An empty population cannot produce a new generation, because there are
 no adults to lay eggs; the run then reports zero vectors throughout.
@@ -1024,7 +1023,7 @@ the climate and habitat inputs are fixed files.
 
 The environmental drivers, the static habitat planes, the host counts,
 the building fraction, the urban class, and the optional wind field are data-based. The initial mosquito counts, the number of
-detection patches, the detection radius, the outbreak size, and the
+detection points, the detection radius, the outbreak size, and the
 cluster radius are scenario choices, not estimates. The model constants
 are literature values or explicit engineering priors, as recorded in the
 constants file and in the parameter tables of Element~7. The project states
@@ -1120,9 +1119,7 @@ calibration status.
 
 \subsection{Update the rain state and the water of the pools}
 
-% describe the individual-pool design (plan charcas-individuales). They go
-% live when the engine switches to it (pools.enabled = true); until then the
-% patch-based path of the previous version is what the engine executes.
+% The individual-pool design is the only design the engine executes.
 
 \textbf{Moisture means only $z$.} In this document and in the model,
 ``moisture'' (the Spanish \emph{humedad} of the plan and of the code
@@ -1582,7 +1579,7 @@ couple biting, egg production, and habitat quality. The first cycle is
 slower than later ones, reflecting the initial maturation of the
 reproductive system. The batch size is a binomial draw rather than a
 fixed mean so that individual females vary; the thermal modifier ties
-fecundity to the same per-patch temperature that drives development and
+fecundity to the same per-cell temperature that drives development and
 survival. The clamp keeps a batch within a plausible range but, as noted,
 it also imposes a \mskey{gonotrophic.egg_batch_min}-egg minimum when the thermal modifier is zero.
 
@@ -1859,12 +1856,13 @@ Each adult draws a uniform random number and survives with probability
 p_d(T)=\mskey{adults.daily_mort_basal}\,\exp\left(-\frac{(T-\mskey{adults.opt_c})^2}{2\cdot\mskey{adults.sigma_c}^2}\right),
 \end{equation}
 clamped to $[\mskey{adults.mort_floor},\mskey{adults.mort_cap}]$. The temperature $T$ is that of
-the adult's \emph{current cell}: the engine builds a cell-indexed
-temperature grid from the patch states and looks it up at the adult's
-$(r,c)$ (\code{mosquito_submodel.cpp:1104-1153}). An adult whose cell is
-not in that table --- it is not a candidate patch --- gets the bare basal
-value \mskey{adults.daily_mort_basal} with no Gaussian term, and the clamp
-leaves that value unchanged. The survival draw is independent of sex,
+the adult's \emph{current cell}: the engine reads a cell-indexed
+temperature grid at the adult's $(r,c)$ (the adult survival loop of
+\code{mosquito_submodel.cpp}). A cell without a finite temperature reads
+25\,$^\circ$C, as in the climate lookup. Only an adult outside the grid, or
+with no grid at all, gets the bare basal value
+\mskey{adults.daily_mort_basal} with no Gaussian term, and the clamp leaves
+that value unchanged. The survival draw is independent of sex,
 age, gonotrophic
 state, and infection state; there is no senescence, no insecticide, and
 no host-defense mortality. The function is named
@@ -2122,17 +2120,15 @@ validated loader, and a parity test compares the Python dump of every key
 with the C++ dump of the same file, so a key added on one side without the
 other fails loudly \emph{for the constants file}. The state output
 contract is version \mskey{contracts.cogs_state}
-(raw adult counts; two bands, one of them per patch association, until the
-cutover, and the single band \bcode{adult_cell_count} after it)
+(raw adult counts; one band, \bcode{adult_cell_count}, since the cutover to
+individual pools)
 \mskey{contracts.env_nc} (daily rainfall and air temperature, five static habitat planes,
 optional salinity). The two contracts are versioned independently. A
 change to a frozen key requires a version bump and a contract review.
 
 The Python habitat module keeps a mirror of the pool registry (area,
 threshold and water state with the same numeric conventions) for the
-calibration scripts and the scenarios. Unlike the habitat mirror of the patch
-path, which was a diagnostic implementation with a different capacity
-constant and a different species row, the registry mirror is compared with
+calibration scripts and the scenarios. The registry mirror is compared with
 the engine by a parity test over a large set of pools (positions, areas and
 thresholds to a tight relative tolerance); that test is a gate of the
 integration wave of the plan.
@@ -2188,26 +2184,22 @@ from the generated values.
   and about 0.99\,km$^2$ per cell at 8$^{\circ}$N: read from the shape
   and the geolocation of
   \code{data/ghana/ghana_regional_2024_2024_env.nc}.
-\item \textbf{Habitat patch counts.} 382{,}127 point features in
-  \code{data/ghana/ghana_habitat_patches.gpkg}; 368{,}761 of them
-  with \code{habitat_potential} at or above 0.01; and 370{,}061 grid
-  cells whose static total potential, computed with the engine's five
-  non-zero slots, is at or above 0.01. The first two are read from the
-  GeoPackage, the third is computed from the static planes of the
-  environmental NetCDF.
+\item \textbf{Habitat patch GeoPackage.} The file
+  \code{data/ghana/ghana_habitat_patches.gpkg} is no longer read by the
+  engine. The counts it gave (its point features and their
+  \code{habitat_potential}) belong to the removed patch route and are not
+  restated for the pool design.
 \item \textbf{Population and livestock of the delivered grid.}
   32{,}048{,}206 humans, 3{,}457{,}920 cattle, 14{,}807{,}556 goats,
   8{,}591{,}670 sheep, 2{,}691{,}326 pigs and 121{,}353{,}624 chickens:
   read from \code{data/ghana/}.
-\item \textbf{Habitat characterization of the delivered landscape.} The
-  11.0\% and 82.9\% of cells above the activation floor at $z=0$ and
-  $z=1$, and the mean capacities of 0.61 and 10.4 individuals per cell
-  with a maximum of about 32: computed from the static planes of the
-  environmental NetCDF with the equations of Section~7.1. They are not
-  the output of an engine run.
+\item \textbf{Habitat characterization of the removed patch route.} The
+  activation-floor shares and the per-cell capacities that an earlier version
+  reported are retired with the patch capacity. No figure of that kind is
+  given for the pool design.
 \item \textbf{Engine constants with no key.} The Bernoulli(0.5) sex
   ratio at emergence; the seeding counts (50 adults and 30 immatures
-  per selected patch, 3 foci of 50 cases, a minimum cell population of
+  per seeded cell, 3 foci of 50 cases, a minimum cell population of
   50, a focus prevalence threshold of 0.01); the stage-allocation
   fractions of the seeded immatures (0.05, 0.15, 0.25, 0.20) and the
   0.05 density term of the cluster seeding rule; the 0.5 attraction gate of

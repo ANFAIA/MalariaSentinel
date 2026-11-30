@@ -30,10 +30,11 @@ def load_abm_state(
         month: Target month (1-12). Picks snapshot at day = month*30 or closest available.
         rollout_dir: Path to rollout directory. Defaults to runs/<aoi.slug>/, runs/abm/, or runs/1year-50r/.
         seed: Rollout seed to use.
-        include_transmission: If True, loads 4-band transmission raster and stacks with 2-band vector state.
+        include_transmission: If True, loads the 4-band transmission raster and stacks it with the
+            1-band state COG (adult_cell_count, contract 5.0).
 
     Returns:
-        state: (C, H, W) float32, aligned to the AOI grid (C=6 if transmission present, else C=2).
+        state: (C, H, W) float32, aligned to the AOI grid (C=5 if transmission present, else C=1).
     """
     candidate_dirs = []
     if rollout_dir:

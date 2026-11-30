@@ -3,8 +3,9 @@
 This file is the question set for the conceptual document of the **ingest
 stage** of the MalariaSentinel pipeline (the stage that turns raw, downloaded
 layers into the three artefacts the C++ engine consumes: the daily
-environment NetCDF, the static habitat-patch GeoPackage, the host-density
-grid). It was compiled by reading the
+environment NetCDF, the 100 m land-cover class-count artefact and the
+host-density grid; the habitat-patch GeoPackage was retired with the individual
+pools, see the status note below). It was compiled by reading the
 implementation: `mal-core/src/mal_core/ingest/` (`daily_nc.py`, `env.py`,
 `hosts.py`, `_shared.py`), the habitat reference modules in
 `mal-core/src/mal_core/habitat/` (`potential.py`, `availability.py`,
@@ -26,6 +27,16 @@ contract names and versions come from `docs/concepts/contracts.yaml` and
 ---
 
 ## (a) Question set
+
+> **Status (2026-11-30).** The habitat-patch GeoPackage and the habitat model of
+> the removed patch route (the static potential H, the activation S, the
+> capacity K and the candidate-cell rule) are retired with the individual
+> breeding pools (plan `charcas-individuales`). The ingest code writes no
+> GeoPackage, and the engine reads the 100 m class-count artefact and the env
+> NetCDF only. Questions tagged **[retired]** below, and every passage of the
+> other questions that names the GeoPackage, H, S, K or the patch set, describe
+> that route: their answers are kept as history and no longer describe the code.
+> Question 51 says what a consumer of the GeoPackage does now.
 
 ### Purpose and boundary
 
@@ -348,7 +359,7 @@ broadcast?**
 
 ### The habitat model
 
-**18. Where is the static breeding-habitat potential H computed, and what
+**18. [retired] Where is the static breeding-habitat potential H computed, and what
 exactly is it?**
 
 - Citation: `mal-core/src/mal_core/habitat/potential.py:50-80`
@@ -370,7 +381,7 @@ exactly is it?**
   docstring says so explicitly, and the contract table repeats it
   (`docs/concepts/contracts.yaml`, artefact `habitat`).
 
-**19. Which constants enter H, and what provenance tier do they carry?**
+**19. [retired] Which constants enter H, and what provenance tier do they carry?**
 
 - Citation: `mal-core/config/model_constants.yaml:42-45`
   (`urban.beta_urban`, `urban.rain_pools_built_damage`),
@@ -385,7 +396,7 @@ exactly is it?**
   engineering priors / model definitions and the document must say so on
   their face (S5).
 
-**20. Where is the species affinity w[s,g] defined, and what are the six
+**20. [retired] Where is the species affinity w[s,g] defined, and what are the six
 habitat types and their temporal classes?**
 
 - Citation: `mal-core/config/model_constants.yaml:12-21`
@@ -402,7 +413,7 @@ habitat types and their temporal classes?**
   *enforces* that, because the engine has no separate zone for it. The
   active row is `species.default_species` (`coluzzii`).
 
-**21. Where are the two shared temporal responses A[i,k,t] computed?**
+**21. [retired] Where are the two shared temporal responses A[i,k,t] computed?**
 
 - Citation: `mal-core/src/mal_core/habitat/availability.py:1-30` (the two
   responses in prose), `:38-56` (`update_pluvial_state`:
@@ -425,7 +436,7 @@ habitat types and their temporal classes?**
   persistent response is deliberately insensitive to drought — that is a
   documented MVP limitation, not an accident.
 
-**22. Where are S and K computed, and with which constant?**
+**22. [retired] Where are S and K computed, and with which constant?**
 
 - Citation: `mal-core/src/mal_core/abm/src/coordinator.cpp:139-148`
   (`S = species_accuracy(h, weights, z)`; `K_cell_ = k_habitat(S,
@@ -445,7 +456,7 @@ habitat types and their temporal classes?**
   are distinct concepts and the document must not present them as one
   number. → part (c).
 
-**23. Do the Python and C++ habitat models compute the same H, and the same
+**23. [retired] Do the Python and C++ habitat models compute the same H, and the same
 total?**
 
 - Citation: `mal-core/src/mal_core/habitat/potential.py:71-79` (Python's six
@@ -469,7 +480,7 @@ total?**
   (≤ 1). S is unaffected, because the `wetland_pluvial` weight is zero
   everywhere. → part (c).
 
-**24. What is the candidate-cell rule, and is it the same rule in ingest
+**24. [retired] What is the candidate-cell rule, and is it the same rule in ingest
 and in the engine?**
 
 - Citation: `mal-core/src/mal_core/ingest/daily_nc.py:76`
@@ -490,7 +501,7 @@ and in the engine?**
   (`mal-core/config/model_constants.yaml:151-153`). The document must
   state all three and their distinct roles.
 
-**25. What is written into the habitat GeoPackage, field by field?**
+**25. [retired] What is written into the habitat GeoPackage, field by field?**
 
 - Citation: `mal-core/src/mal_core/ingest/env.py:87-97` (the columns:
   `hab_type`, `dynamics`, `habitat_potential`, `row`, `col`, `aoi_slug`,
@@ -516,7 +527,7 @@ and in the engine?**
   `lc_open_plus_water` includes the `water` class, so nearly every
   non-ocean cell scores some open-pluvial potential.
 
-**26. Which columns of the GeoPackage does the engine actually read, and
+**26. [retired] Which columns of the GeoPackage does the engine actually read, and
 is the GeoPackage versioned?**
 
 - Citation: `mal-core/src/mal_core/abm/src/habitat_engine.cpp:167-176`
@@ -539,7 +550,7 @@ is the GeoPackage versioned?**
   `gpkg_metadata` table at all, and `gpkg_contents` carries only the layer
   name, type and identifier. Only the env NC is versioned. → part (c).
 
-**27. What are the type and the version of the `dynamics` column, and does
+**27. [retired] What are the type and the version of the `dynamics` column, and does
 the engine's reader agree with it?**
 
 - Citation: `mal-core/src/mal_core/ingest/env.py:88-90` (`dynamics` is
@@ -844,7 +855,7 @@ each plane?**
   "no salinity data", which the engine answers with a configured freshwater
   anchor. A static plane of the wrong size is silently treated as zero.
 
-**44. How does the engine build its candidate patch set from the GeoPackage
+**44. [retired] How does the engine build its candidate patch set from the GeoPackage
 and the statics?**
 
 - Citation: `mal-core/src/mal_core/abm/src/coordinator.cpp:156-175`
@@ -861,7 +872,7 @@ and the statics?**
   `habitat.activation_min_engine`, and a patch whose salinity exceeds the
   species' tolerance is deactivated regardless of S.
 
-**45. What does ingest *not* pass to the engine, and what does the engine
+**45. [retired] What does ingest *not* pass to the engine, and what does the engine
 recompute itself?**
 
 - Citation: `mal-core/src/mal_core/abm/src/climate.cpp:200-215` (the statics
@@ -1098,7 +1109,7 @@ can check each of the following against the cited file:
    manifest-resolved (`daily_nc.py:186-190`). Is the asymmetry intended, and
    should the host path also become manifest-only (its inputs are already
    downloaded and registered by the download stage)?
-2. **Two different `H_total`s.** Python's `total_potential` sums six
+2. **[retired] Two different `H_total`s.** Python's `total_potential` sums six
    types including `wetland_pluvial = lc_wetland`
    (`potential.py:71-79`); the engine's `habitat_total_potential` sums six
    zones including a permanently-zero `FOREST`
@@ -1108,13 +1119,13 @@ can check each of the following against the cited file:
    `lc_wetland`. Which is the intended definition of "total habitat
    potential"? The gpkg's amplitude is also written from the Python value
    while the engine's patch amplitude is the C++ value.
-3. **The GeoPackage carries no version.** The env NC carries
+3. **[retired] The GeoPackage carries no version.** The env NC carries
    `contract_version` and `generator_version` attributes; the gpkg carries
    neither, and `docs/concepts/contracts.yaml` records the `habitat`
    artefact with no `version_from` key. A reader of the gpkg has no way to
    know which mapping produced it. Should a `contract_version` be stamped
    on the gpkg?
-4. **The `dynamics` column type mismatch.** Written as the string
+4. **[retired] The `dynamics` column type mismatch.** Written as the string
    `persistent`/`pluvial` (`env.py:88-90`), read as an integer
    (`habitat_engine.cpp:220`). The engine's per-patch dynamics flag is
    therefore always 0. The field is diagnostic only, so the simulation is
@@ -1145,12 +1156,12 @@ can check each of the following against the cited file:
    Python diagnostic `K_REF_DIAG_PER_KM2`. Which of these should be
    promoted to `model_constants.yaml` so that the document can generate
    them?
-9. **`species.k_ref = 50` and `K_REF_DIAG_PER_KM2 = 0.143·9.3·1e6` are two
+9. **[retired] `species.k_ref = 50` and `K_REF_DIAG_PER_KM2 = 0.143·9.3·1e6` are two
    different K scales in the same codebase** (`model_constants.yaml:51`
    versus `capacity.py:30`). The Python one is documented as a scorer
    diagnostic and not the engine's, but the document will state one
    capacity formula; which is the one the reader should carry?
-10. **The three candidate floors** (`1e-6` ingest census, `0.0` gpkg
+10. **[retired] The three candidate floors** (`1e-6` ingest census, `0.0` gpkg
     membership, `0.01` engine floor) are documented as having distinct
     roles, but nothing prevents the gpkg from carrying patches the engine
     immediately drops, or the ingest census from reporting a count the
