@@ -1,5 +1,7 @@
 # 07 — Engine hygiene: dead paths, duplicated state, one type for one column
 
+*   **Nota de estado (2026-12-01):** las claves y piezas que este documento cita (`k_ref`, `oviposition.scale_m`, `habitat_patches`, `candidate_min`, `habitat_potential`, `patch_id`) están sustituidas por el registro de charcas de `charcas-individuales.md`; las referencias que siguen son históricas.
+
 > **Status**: pending (2026-11-17). This document holds **only work that has not been
 > done**. The parts already covered by other plans are not repeated here: the removal
 > of the cell-attraction field, the retirement of `update_patch_id` and

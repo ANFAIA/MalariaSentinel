@@ -1,5 +1,7 @@
 # Individualización de personas y rediseño del movimiento de mosquitos
 
+*   **Nota de estado (2026-12-01):** los Pasos 7, 9 y 11 y la §9 de este documento están sustituidos por `charcas-individuales.md` (registro de charcas, competencia por área, elección por radio de 70 m). El resto (personas, cascada de movimiento, metros locales) se mantiene. Las claves citadas abajo (`k_ref`, `habitat_patches`, `patch_id`, `candidate_min`) son históricas.
+
 *   **Author:** david-fm
 *   **Status:** Plan — pendiente de la revisión final del autor
 *   **Date:** 2026-11

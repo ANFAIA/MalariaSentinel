@@ -14,7 +14,7 @@ top-level `mal-abm-fast/` package no longer exists).
 
 | Path | Purpose |
 |---|---|
-| `include/mal_abm_fast/*.hpp` | Public C++ headers (params, wire, prng, eip, climate, habitat_engine, mosquito/human state, host_cascade, coordinator, engine, output_contract, env_reader, aoi, species_params…) |
+| `include/mal_abm_fast/*.hpp` | Public C++ headers (params, wire, prng, eip, climate, pool_* (registry, world, search index, cohort bank, oviposition, runtime), mosquito/human state, host_cascade, coordinator, engine, output_contract, env_reader, aoi, species_params…) |
 | `src/*.cpp` | Implementations (engine loop, host landscape, aquatic cohorts, transmission, wind field, seeding |
 | `src/main.cpp` | CLI entry point (CLI11) — `run` subcommand, 50+ flags |
 | `tests/test_*.cpp` | GoogleTest suites (climate, coordinator, eip, engine, env_reader, gonotrophic, host_cascade…) |

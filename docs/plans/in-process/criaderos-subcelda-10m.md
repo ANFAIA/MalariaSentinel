@@ -1,7 +1,9 @@
 # Criaderos a 10 m, agua por poza y estado dinámico
 
+*   **Nota de estado (2026-12-01):** sustituido por `charcas-individuales.md`; el balance de agua en mm, `depth_max` y el índice reconstruido cada día ya no existen. Las referencias que siguen son históricas.
+
 *   **Author:** david-fm
-*   **Status:** Draft
+*   **Status:** Sustituido por `charcas-individuales.md`
 *   **Date:** 2026-11-21
 
 --------------------------------------------------------------------------------

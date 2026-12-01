@@ -1,5 +1,7 @@
 # 05 — Parameters and calibration: provenance of every constant
 
+*   **Nota de estado (2026-12-01):** las claves y piezas que este documento cita (`k_ref`, `oviposition.scale_m`, `habitat_patches`, `candidate_min`, `habitat_potential`, `patch_id`) están sustituidas por el registro de charcas de `charcas-individuales.md`; las referencias que siguen son históricas.
+
 > **Status**: pending (2026-11-17). This document holds **only work that has not been
 > done**. The **rule** is already binding: every parameter that enters the engine must
 > have an entry in `model_constants.yaml` with its value, unit, evidence tier
