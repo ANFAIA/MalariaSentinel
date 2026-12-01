@@ -158,7 +158,7 @@ El orden va de lo que no cambia nada a lo que aproxima. Cada fase se cierra con 
 
 *Diseño. Sin implementar y sin medir; las ganancias son estimaciones.*
 
-**5.0 Antes de escribir GPU: el límite está fuera de los vuelos.** Con la búsqueda ya en paralelo, el resto del día en serie pesa (ver «Ejecución»). Una GPU que hiciera los vuelos en tiempo cero no pasaría de la ganancia que marca esa fracción. Orden propuesto: primero repartir el banco acuático entre hilos (un generador por charca; cambia los números concretos una vez, no las probabilidades: *aproximación validada*), después la GPU.
+**5.0 Cuánto puede ganar.** Perfil del motor actual en la corrida anual de Accra con ≈4·10⁶ adultos (muestreo de 25 s, hilo principal): búsqueda de huésped 58 % del día, búsqueda de charca 12 %, mortalidad 7 %, banco acuático 5 %, resto 18 %. Una GPU que hiciera los vuelos en tiempo cero dejaría el día en el 42 % de hoy: **como mucho 2,4 veces**. Para más, hay que repartir también el resto del día entre hilos (varias pasadas consumen un generador compartido: haría falta azar por individuo, que cambia los números concretos una vez, no las probabilidades).
 
 **5.1 Qué va a la GPU.** Solo la primera pasada de la búsqueda (`cascade_feeding_pass`, `fly`). La segunda pasada (picaduras, transmisión, registro) queda en CPU, en el orden actual. La interfaz ya existe en el código: un lote de hembras entra, un resultado por hembra sale.
 
