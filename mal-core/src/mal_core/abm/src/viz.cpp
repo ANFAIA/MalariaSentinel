@@ -74,7 +74,7 @@ constexpr uint8_t kPoolFlagImm = 1;  // pool has immatures alive
 // Adult density scale: decades of adults per km2, fixed for every frame and
 // every run. Values above the top decade are drawn in the top colour.
 constexpr int kDensLoDec = 0;   // 1 adult per km2
-constexpr int kDensHiDec = 4;   // 10 000 adults per km2
+constexpr int kDensHiDec = 6;   // 1 000 000 adults per km2 (a year of Accra reaches the 100 000s)
 
 constexpr int kHeaderH = 50;
 constexpr int kMargin = 10;
@@ -98,9 +98,23 @@ std::string fmt_decade(int d) {
         std::snprintf(b, sizeof(b), "%.0f", v);
     } else if (d < 6) {
         std::snprintf(b, sizeof(b), "%.0fk", v / 1.0e3);
-    } else {
+    } else if (d < 9) {
         std::snprintf(b, sizeof(b), "%.0fM", v / 1.0e6);
+    } else {
+        std::snprintf(b, sizeof(b), "%.0fB", v / 1.0e9);
     }
+    return std::string(b);
+}
+
+// Counts for the "Now" panel, short enough to stay at the large text size
+// (up to billions): 9682, 12.6k, 29.7M, 2.5B.
+std::string fmt_big(int64_t v) {
+    char b[24];
+    const double d = static_cast<double>(v);
+    if (v >= 1000000000) std::snprintf(b, sizeof(b), "%.1fB", d / 1.0e9);
+    else if (v >= 1000000) std::snprintf(b, sizeof(b), "%.1fM", d / 1.0e6);
+    else if (v >= 10000) std::snprintf(b, sizeof(b), "%.1fk", d / 1.0e3);
+    else std::snprintf(b, sizeof(b), "%lld", static_cast<long long>(v));
     return std::string(b);
 }
 
@@ -914,23 +928,23 @@ void GifViz::Impl::draw(const Engine& engine,
                   std::max(day_index, total_days));
     info.emplace_back(line, kText);
     std::snprintf(line, sizeof(line), "females %s  males %s",
-                  fmt_count(n_females).c_str(), fmt_count(n_males).c_str());
+                  fmt_big(n_females).c_str(), fmt_big(n_males).c_str());
     info.emplace_back(line, kText);
     std::snprintf(line, sizeof(line), "infectious females %s",
-                  fmt_count(n_infected).c_str());
+                  fmt_big(n_infected).c_str());
     info.emplace_back(line, n_infected > 0 ? kInfectious : kText);
     std::snprintf(line, sizeof(line), "eggs %s  larvae %s",
-                  fmt_count(eggs).c_str(), fmt_count(larvae).c_str());
+                  fmt_big(eggs).c_str(), fmt_big(larvae).c_str());
     info.emplace_back(line, kText);
-    std::snprintf(line, sizeof(line), "pupae %s", fmt_count(pupae).c_str());
+    std::snprintf(line, sizeof(line), "pupae %s", fmt_big(pupae).c_str());
     info.emplace_back(line, kText);
     if (have_pools) {
         std::snprintf(line, sizeof(line), "wet pools %s of %s",
-                      fmt_count(pool_counts.wet).c_str(),
-                      fmt_count(pool_counts.pools).c_str());
+                      fmt_big(pool_counts.wet).c_str(),
+                      fmt_big(pool_counts.pools).c_str());
         info.emplace_back(line, kText);
         std::snprintf(line, sizeof(line), "pools with immatures %s",
-                      fmt_count(pool_counts.with_imm).c_str());
+                      fmt_big(pool_counts.with_imm).c_str());
         info.emplace_back(line, kText);
     }
     const int n_info = static_cast<int>(info.size());
