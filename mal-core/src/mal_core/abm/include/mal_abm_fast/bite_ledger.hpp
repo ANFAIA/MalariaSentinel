@@ -8,6 +8,7 @@
 #pragma once
 
 #include <cstdint>
+#include <unordered_map>
 #include <vector>
 
 #include "gonotrophic_cycle.hpp"
@@ -82,6 +83,7 @@ public:
     /// Reset all aggregates (and events) for the next day.
     void reset_day() {
         today_.clear();
+        index_.clear();
         events_.clear();
     }
 
@@ -125,15 +127,18 @@ private:
     std::vector<BiteEventAggregate> today_;
     std::vector<BiteEvent> events_;
 
+    /// (row, col, host) -> position in today_. Only a lookup: today_ keeps the
+    /// order of first appearance, which the outputs follow.
+    std::unordered_map<uint64_t, size_t> index_;
+
     /// Find existing aggregate for (row, col, host) or create a new one.
     BiteEventAggregate& find_or_create(int32_t row, int32_t col, HostType host) {
-        for (auto& agg : today_) {
-            if (agg.row == row && agg.col == col && agg.host == host) {
-                return agg;
-            }
-        }
-        today_.push_back({row, col, host, 0, 0, 0});
-        return today_.back();
+        const uint64_t key = (static_cast<uint64_t>(static_cast<uint32_t>(row)) << 36) ^
+                             (static_cast<uint64_t>(static_cast<uint32_t>(col)) << 8) ^
+                             static_cast<uint64_t>(static_cast<uint8_t>(host));
+        const auto [it, inserted] = index_.try_emplace(key, today_.size());
+        if (inserted) today_.push_back({row, col, host, 0, 0, 0});
+        return today_[it->second];
     }
 };
 
