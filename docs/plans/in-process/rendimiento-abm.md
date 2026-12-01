@@ -23,6 +23,64 @@
 
 ---
 
+## Análisis inicial (paso 0) para 10⁹ adultos o más
+
+*2026-12-01. Premisa fijada por el autor: habrá miles de millones de adultos. Sustituye la escala de 10⁸ que suponen las secciones 1 a 9 y la decisión 4. Mediciones sobre la rama tras el cierre de charcas (`bench` con el build `perf`; Accra con una copia instrumentada del motor en la carpeta temporal, no versionada).*
+
+### Línea base
+
+| Medida | Resultado |
+|---|---|
+| Checksum, 2·10⁵ adultos × 40 días, semillas 42 / 43 / 44 | `eed6f72890dbabb2` / `7d5f7bd0045943bc` / `ebcb584d8ef1342e`; 80,7 a 82,7 s; pico 0,52 GB |
+| Coste de un vuelo de búsqueda, sintético (10⁶ y 10⁷ adultos) | ≈49 µs, lineal |
+| Pico de memoria, 10⁷ adultos × 4 días | 1,88 GB (incluye charcas y eventos) |
+| Accra, AOI de prueba, 180 días | 676 613 vuelos, 90,6 % aterriza; **27,5 µs por vuelo**; 0,122 vuelos por adulto-día |
+| Micro-pasos de rastreo por vuelo | 513 de media |
+| **Micro-pasos bloqueados por el viento** | **59,4 %** (24,6 % en la fase visual) |
+| Personas y charcas formadas en el AOI | 5 640 276 y 1 598 396 |
+| Adultos que son machos al final del día 180 | ≈50 % (en su charca natal) |
+
+**Proyección a 10⁹ (calculada, no medida):** 1,2·10⁸ vuelos al día; ≈56 min por día simulado en un núcleo; ≈8 min con 8 núcleos suponiendo 7×; ≈49 h por año. La memoria actual (91 B por adulto como mínimo) serían 91 GB en una máquina de 32 GB: **hoy no cabe**.
+
+### Propuestas
+
+«Exacta» = la misma distribución de resultados del modelo. «Aprox.» = introduce un error que hay que medir.
+
+| # | Propuesta | Qué mejora | Identidad | Evidencia |
+|---|---|---|---|---|
+| A | Saltar el bucle bloqueado de la fase visual | **−15,4 % del tiempo de vuelo** | Serie diaria idéntica | Medido (prototipo, 2 repeticiones) |
+| B | Saltar los rechazos bloqueados de la fase olfativa y de activación (sortear cuántos hubo) | Otro 35 % de los micro-pasos de rastreo son bloqueados | Exacta, cambia la secuencia de sorteos | Estimado |
+| C | Ledger con índice denso; no guardar un evento por picadura salvo que se pida; sumar huevos por charca | Evita cuellos seriales que a 10⁹ son ≈5,6 GB al día y búsquedas lineales | Exacta | Código leído; sin medir |
+| D | Búsqueda de la persona más cercana con salida temprana | Tiempo y ancho de banda de memoria | Exacta si se conserva el desempate | Sin medir |
+| E | **Machos como contadores por charca** | La mitad de los individuos | Exacta (no vuelan ni los arrastra el viento) | Código leído; reparto medido |
+| F | Quitar campos que no se usan y empaquetar | 91 B → 14 B (exacto) u 8 B (posición cuantizada) | Exacta / aprox. (≤8 mm) | Presupuesto calculado |
+| G | Hembras como contadores por (lugar, estado) | Con 10⁹, ≈8 veces menos registros (≈1,3·10⁸) | Exacta en la charca; aprox. ≤15 cm sobre la persona | Estimado desde la mezcla de estados medida; supone reparto uniforme |
+| H | RNG por contador (Philox) y paralelo por teselas | ≈7× en 8 núcleos | Exacta en lógica | Cota de Amdahl |
+| I | **GPU Metal** (núcleo de rastreo por oleadas, coordenadas relativas, fp32) | 5 a 15× sobre 8 núcleos | Estadística | Estimado; ancho de banda puede limitar antes |
+| J | Macro-paso de rastreo (tabular el vuelo desde la distancia d) | 120 a 700 iteraciones → 1 | Aprox. | Estimado |
+| K | NVIDIA alquilada (CUDA) | 4 a 10× sobre Metal | Estadística | Estimado, cifras sin verificar |
+| L | Teselas sobre SSD, o varias máquinas | Quita el límite de memoria | Exacta en lógica | Las hembras no interactúan dentro del día |
+
+**Los conteos (E, G) ahorran memoria, casi no tiempo:** el tiempo está en los vuelos, que siguen siendo uno por hembra.
+
+**Rechazos de la sección 6 que hay que revisar a 10⁹:** agregar adultos es exacto para estados intercambiables; procesar por teselas no necesita acceso aleatorio; con contadores hace falta un binomial exacto (el actual aproxima por una normal).
+
+### Orden propuesto
+
+1. A, B, C, D: baratas y exactas.
+2. E y F: con ellas 10⁹ caben en 32 GB (7 a 14 GB las hembras).
+3. H (pasos 3 a 6 de la sección 9).
+4. Prototipo Metal del rastreo, adelantado respecto al paso 10.
+5. G, J, K, L según el tiempo objetivo que fije el autor.
+
+### Pendiente de decisión del autor
+
+*   **Viento.** El bloqueo usa ERA5 **a 100 m** (mediana 3,95 m/s; el 99,8 % supera 0,39 m/s) para una hembra que vuela a 0,34 m/s en busca de huésped. Es una cuestión de fidelidad antes que de velocidad: con viento cercano al suelo cambiarían los resultados y el coste. No se ha cambiado.
+*   **Aproximaciones** G (≤15 cm) y J: se aceptan o no.
+*   **Objetivo de tiempo** por año simulado.
+
+---
+
 ## Glosario
 
 *   **Adulto:** mosquito hembra o macho individual en el SoA (`MosquitoSoA`). Cada adulto es un individuo con uid.
