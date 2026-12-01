@@ -737,6 +737,40 @@ void GifViz::Impl::draw(const Engine& engine,
         }
     }
 
+    // -- few individuals: mark each one (small scenarios) ------------------
+    // A cell colour cannot say where one female or one pool is, so with at most
+    // kFewMarks of them each gets its own mark at its position on the map.
+    constexpr int64_t kFewMarks = 200;
+    const bool mark_adults = n_females + n_males > 0 && n_females + n_males <= kFewMarks;
+    const bool mark_pools = pools != nullptr && pools->world().size() > 0 &&
+                            pools->world().size() <= static_cast<size_t>(kFewMarks);
+    if (mark_pools) {
+        const IPoolWorld& world = pools->world();
+        const double wm = std::max(1.0, pools->width_m());
+        const double hm = std::max(1.0, pools->height_m());
+        for (uint32_t id = 0; id < world.size(); ++id) {
+            const Pool& pool = world.pool(id);
+            const int px = mx + static_cast<int>(std::lround(pool.x / wm * mw));
+            const int py = my + mh - static_cast<int>(std::lround(pool.y / hm * mh));
+            cv.fill_rect(px - 5, py - 5, 11, 11, world.is_wet(id) ? kWetBlue : kSandDry);
+            cv.stroke_rect(px - 5, py - 5, 11, 11, kWhite);
+        }
+    }
+    if (mark_adults) {
+        for (int64_t i = 0; i < agents.n_alive; ++i) {
+            const size_t si = static_cast<size_t>(i);
+            if (agents.stage[si] != 1) continue;
+            const int px = mx + static_cast<int>(std::lround(
+                (static_cast<double>(agents.lon[si]) - west) / dlon * mw));
+            const int py = my + static_cast<int>(std::lround(
+                (north - static_cast<double>(agents.lat[si])) / dlat * mh));
+            if (agents.sex[si] == 1) cv.disc(px, py, 3, kWhite);
+            else cv.ring(px, py, 3, kWhite);
+            if (agents.vector_state[si] == static_cast<uint8_t>(VectorTransmissionState::INFECTIOUS))
+                cv.ring(px, py, 6, kInfectious);
+        }
+    }
+
     // -- main map title and footer (legend + scale bar, below the map) -----
     {
         const std::string t1 = "Adult mosquitoes per km2 (brighter = more)";
@@ -765,6 +799,12 @@ void GifViz::Impl::draw(const Engine& engine,
         cv.fill_rect(sx, ly, 10, 10, kLandMuted);
         cv.stroke_rect(sx, ly, 10, 10, kText);
         cv.text(sx + 15, ly + 1, "no adults", kTextDim, 1);
+        // Marks are explained only in the frames that draw them.
+        std::string marks;
+        if (mark_adults) marks = "dot = female, ring = male";
+        if (mark_pools) marks += std::string(marks.empty() ? "" : "; ") + "square = pool (blue wet, sand dry)";
+        const int mkx = x + text_w("adults per km2 (log scale)", ks) + 16;   // beside the legend title
+        if (!marks.empty()) put_fit(cv, mkx, fy + 6, map_x0 + map_avail_w - mkx, marks, kText, 1);
 
         // Scale bar: whole kilometres (10 km when it fits), right-aligned.
         const double px_per_km = static_cast<double>(cell) * 1000.0 / res_m;
