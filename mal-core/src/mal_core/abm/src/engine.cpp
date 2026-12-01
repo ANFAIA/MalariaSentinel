@@ -235,6 +235,16 @@ void Engine::init_(uint64_t coord_seed, uint64_t sub_seed, int32_t warmup_bands,
                 "Engine: WindField load failed for '" +
                 wind_field_path + "': " + e.what());
         }
+        wind_field_->set_simulation_start(static_cast<int64_t>(start_date_.time_since_epoch().count()));
+        if (wind_field_->has_calendar()) {
+            const int64_t off = static_cast<int64_t>(start_date_.time_since_epoch().count()) -
+                                wind_field_->first_day_epoch();
+            if (off < 0 || off >= wind_field_->n_days()) {
+                std::cout << "Engine: WARNING wind file starts "
+                          << wind_field_->first_day_epoch() << " (days since epoch) and covers "
+                          << wind_field_->n_days() << " days; the run starts outside it, wind is zero there\n";
+            }
+        }
         sub_->set_wind_field(wind_field_.get());
     }
 

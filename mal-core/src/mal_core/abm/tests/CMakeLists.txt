@@ -261,3 +261,10 @@ target_link_libraries(test_exploration
 gtest_discover_tests(test_exploration DISCOVERY_TIMEOUT 30)
 list(APPEND POOL_TEST_TARGETS test_exploration)
 add_custom_target(pool_all DEPENDS ${POOL_TEST_TARGETS} pools_dump)
+
+# The wind file is read by calendar date (valid_time), not by file position.
+add_executable(test_wind_field test_wind_field.cpp)
+target_link_libraries(test_wind_field
+    PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings netCDF::netcdf
+)
+gtest_discover_tests(test_wind_field DISCOVERY_TIMEOUT 30)
