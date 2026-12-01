@@ -3,7 +3,7 @@
 Contract ``env_nc`` 3.0 (the daily env NetCDF, one NC per AOI) and contract
 ``habitat`` 5.0 (``<aoi>_lc_class_fractions_100m.nc``: per-block class counts
 of the 10 m Dynamic World pixels). The habitat patch GeoPackage was retired
-with the individual breeding pools (docs/plans/in-process/charcas-individuales.md):
+with the individual breeding pools (docs/plans/completed/charcas-individuales.md):
 the engine reads the 100 m artefact instead, and the 1 km land-cover planes
 are aggregated from it (one source of land-cover).
 """

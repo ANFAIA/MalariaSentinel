@@ -9,7 +9,7 @@ other stages keep their question set beside their document in this shape
 `docs/concepts/abm/odd-2010-template.tex`, which is the structural question
 set of the seven ODD elements. This file is the complement: the questions the
 template does not ask and that the engine's change to **individual breeding
-pools** (plan `docs/plans/in-process/charcas-individuales.md`) makes
+pools** (plan `docs/plans/completed/charcas-individuales.md`) makes
 necessary — what the unit of water supply is, how a pool gets its water, how
 larvae compete, how a female chooses, and what the model deliberately does
 not contain.
@@ -230,7 +230,7 @@ handled?**
 document claim about absolute abundance?**
 
 - Citation: `tools/equilibrium_check.py`; TP §11 row 17;
-  `docs/plans/in-process/charcas-individuales.md` (Open Questions, the
+  `docs/plans/completed/charcas-individuales.md` (Open Questions, the
   equilibrium result).
 - Answer: no. The analysis made before the engine work concludes that the
   adult side regulates and not the pools' capacity, so absolute abundance is

@@ -1,7 +1,7 @@
 # Charcas individuales, duración por área y competencia calibrada
 
 *   **Author:** david-fm
-*   **Status:** Plan cerrado tras dos revisiones EGM (2026-11-28 y 2026-11-29) y listo para ejecutar
+*   **Status:** Cerrado el 2026-12-01 (ejecutado hasta W4 menos la escala; ver §10)
 *   **Date:** 2026-11-29
 *   **Base:** rama `sim/individualization-movement` (`5b2a4a2`); este plan vive en la rama `sim/charcas-individuales`.
 *   **Origen:** fusión de dos implementaciones del problema de las charcas (`sim/criaderos-clases` y `worktree-criaderos-escalas-deteccion`, referencias históricas, no dependencias), un plan de charcas individuales, cinco fichas de literatura y los artículos leídos en texto completo que figuran en References. Las Premisas que cita están resumidas en el Apéndice A; el estudio de salinidad queda fuera de este plan (`m7-3-multi-species.md`).
@@ -803,7 +803,28 @@ La lista incluye las pruebas con una aserción numérica o de comportamiento nue
 
 ### 10. Cierre
 
-Tras W4: mover este plan a `docs/plans/completed/charcas-individuales.md` (Move), actualizar el SITEMAP y borrar los informes temporales (`*_report.md`, borradores) que hayan quedado.
+**Estado al cerrar (2026-12-01).** Se ejecutaron W0, W0b, W1–W3 y W4 salvo la escala. Los barridos de TP §11, los informes de las filas 5, 11 y 20 de TP §11, la revisión de coherencia, `ruff` y las pruebas de verificación están hechos y se describen en §8 y en esta sección.
+
+**Verificación (2026-12-01).**
+*   `cmake --build` del ABM: sin cambios que compilar (`ninja: no work to do`). No se recompiló, así que no se copió ningún binario a `bin/`.
+*   `ctest` en `mal-core/src/mal_core/abm/build`: 322 de 322 pasan.
+*   `pytest` (sin `test_training.py` ni `test_unet.py`, con `MAL_SYNTHETIC_SRC` apuntando al AOI de prueba): 756 pasan y 1 falla. La falla, `test_prediction_pipeline.py::test_state_loader_fallback_and_shape`, es la misma que había antes: no hay instantáneas de ABM del AOI `ghana` en este equipo.
+*   Reproducibilidad: dos corridas de 60 días con la semilla 42 y el binario de producción dan 185 ficheros idénticos byte a byte (`diff -r` sin salida).
+*   `tools/gen_concepts_values.py --check`: limpio.
+
+**Lo que no se hizo, y por qué.**
+1.  **Escala (un año de Accra con 10⁵ hembras, memoria pico y tiempo de DIP §9).** Aplazada por el autor. Los umbrales de DIP §9 (≤ 150 MB de registro, ≤ 2× tiempo, ≤ 1 GB de pico) no se han medido. La verificación de escala de W4 queda abierta.
+2.  **E24 con CHIRPS v3.0.** Dropeado por el autor. El servidor de CHC respondió `429 Too Many Requests`. E24 queda con el resultado de v2.0 (no alcanza 0,17; 0,52 / 0,62 / 0,74 con τ = 2,5 / 5 / 10 d). La comparación v2.0/v3.0 (TP §11, fila 14) no se hizo.
+3.  **E24 paso 2 (calibrar `ρ_c` con Minakawa).** No hecho. Su alternativa, la búsqueda de la mejor cifra de `ρ_c`, se hizo con dos consultas en PubMed y una en la web. No dio ninguna correlación tamaño–persistencia publicada. `ρ_c = 0,9` se mantiene como `[EP]` (TP §11, fila 13 y Apéndice A).
+4.  **Fila 1 de TP §11 (reparto diurno de la lluvia en Accra con IMERG).** No obtenida. IMERG exige una cuenta de NASA Earthdata: una petición sin credenciales devuelve la página de acceso. Cuatro consultas bibliográficas no dieron una cifra publicada para el sur de Ghana, así que no se cita ninguna. El supuesto sigue con análisis previo pendiente.
+5.  **Filas 5, 11 y 20 de TP §11.** Hechas solo para el AOI de prueba de Accra. Los demás AOI no se corrieron (una corrida a la vez, y no había otro AOI con el artefacto de 100 m).
+6.  **Fila 12 (memoria), que forma parte de la escala.** Queda con el punto 1.
+7.  **Coherencia de documentos.** Se corrigieron las afirmaciones actuales que contradecían el código (contrato del estado, número de puertas, banda única del estado, `kPhaseActivityEpsilon`, rutas y líneas inexistentes). Las menciones históricas a contrato 4.0 se conservan. No se revisaron una por una todas las preguntas de `ingest/questions.md`: la mayoría describen el camino de parches ya retirado y solo se anotaron sus rutas retiradas. Los PDF de `docs/concepts/*/` no se regeneraron.
+8.  **`ruff`.** Quedan 3 avisos en los `.py` añadidos por la rama sin arreglo seguro (2 `RUF046` que exigen un arreglo no seguro y 1 `EXE001`). No se aplicó ningún arreglo no seguro.
+9.  **Claves no usadas.** `docs/plans/in-process/rendimiento-abm.md` y `poblacion-y-charcas.md` no se tocaron, como se pidió.
+
+**Cierre.** El plan se mueve a `docs/plans/completed/charcas-individuales.md`. Los planes que siguen en curso son `poblacion-y-charcas.md` y `rendimiento-abm.md`.
+
 
 ## Risks & Mitigations
 

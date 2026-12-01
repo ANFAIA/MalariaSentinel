@@ -36,7 +36,7 @@ threshold; larval competition per pool; a graded loss of larvae to rain; and a
 gravid female that chooses a pool within her perception radius and flies to
 it the same day. The model is described in
 `docs/concepts/abm/odd-2010-malariasentinel.tex` (Section 7.1, 7.2 and 7.4) and
-the plan is `docs/plans/in-process/charcas-individuales.md`.
+the plan is `docs/plans/completed/charcas-individuales.md`.
 
 ### The pool route (the only route)
 

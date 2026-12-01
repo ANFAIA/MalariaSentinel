@@ -949,7 +949,7 @@ which are code literals?**
 ### The pool design (built versus planned)
 
 These questions are about the move to individual breeding pools (plan
-`docs/plans/in-process/charcas-individuales.md`). Part of it is built (CHIRPS
+`docs/plans/completed/charcas-individuales.md`). Part of it is built (CHIRPS
 v3.0, the 100 m class-count writer and builder); the retirement of the habitat
 GeoPackage waits for the cutover. The document states each item as **built**
 or **planned**.
@@ -989,7 +989,7 @@ or **planned**.
   derived from the written NC), `mal-core/src/mal_core/download/catalog.py`
   (`INGEST_ARTIFACTS`), `mal-core/src/mal_core/prediction/aoi_resolver.py`
   (a consumer that globs for the GeoPackage),
-  `docs/plans/in-process/charcas-individuales.md` (DIP section 4, package B).
+  `docs/plans/completed/charcas-individuales.md` (DIP section 4, package B).
 - Answer: **planned, at the cutover:** the GeoPackage, the Python static
   potential, the candidate census (`ingest.candidate_min_ingest`) and the
   engine's patch set are retired; the manifest no longer requires the
@@ -1000,7 +1000,7 @@ or **planned**.
 
 **52. What is the failure mode when the new artefact is missing?**
 
-- Citation: `docs/plans/in-process/charcas-individuales.md` (TP section 7:
+- Citation: `docs/plans/completed/charcas-individuales.md` (TP section 7:
   the engine's reader compares the artefact's version and fails with a clear
   message).
 - Answer: **planned:** the engine cannot generate pools without it, so it

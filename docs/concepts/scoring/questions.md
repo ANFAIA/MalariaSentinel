@@ -497,7 +497,7 @@ occurrence-AUC scorers. **Open** (part c).
 **Q46. (Planned, tied to the cutover of the individual-pool design.) What do D19 and D20 check once the habitat contract is the pool registry?**
 Citation: `mal-core/src/mal_core/scoring/scorers/d19_pool_persistence.py:51-71`;
 `mal-core/src/mal_core/scoring/scorers/d20_washout_response.py:41-63`;
-`docs/plans/in-process/charcas-individuales.md` (DIP section 4, package F).
+`docs/plans/completed/charcas-individuales.md` (DIP section 4, package F).
 Answer: **planned, not current.** D19 checks that, with the rain state of a
 cell held fixed, the fraction of random pools that hold water equals that
 state within a tolerance (the pool thresholds are uniform on the unit
@@ -511,7 +511,7 @@ planned, and must leave a marker where the cutover completes it.
 **Q47. (Done in W3.) What changes in D15, and what does not?**
 Citation: `mal-core/src/mal_core/scoring/scorers/d15_persistence.py:71-126`
 (reads the per-day aquatic JSONs and the state COGs);
-`docs/plans/in-process/charcas-individuales.md` (DIP section 4, package F).
+`docs/plans/completed/charcas-individuales.md` (DIP section 4, package F).
 Answer: **done:** the scorer reads the cell counts of the single-band state COG
 (band 1), and the aquatic JSON lists pools (`top_pools`). The legacy
 `top_patches` fallback is removed: `top_pools` is capped at ten entries, so it

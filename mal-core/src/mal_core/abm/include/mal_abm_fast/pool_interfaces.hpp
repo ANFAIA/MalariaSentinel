@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // pool_interfaces.hpp — frozen contracts of the individual breeding-pool model
-// (plan docs/plans/in-process/charcas-individuales.md, DIP §2).
+// (plan docs/plans/completed/charcas-individuales.md, DIP §2).
 //
 // Packages C (registry / world), D (cohort bank) and E (female behaviour) build
 // against THESE interfaces in W1; the integrator wires them in W2. Changing a
