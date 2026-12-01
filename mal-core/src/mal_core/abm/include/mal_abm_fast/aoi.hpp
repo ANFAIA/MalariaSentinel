@@ -78,4 +78,13 @@ inline void xy_to_cell(const AOI& aoi, double x, double y,
     row = r < 0 ? 0 : (r >= H ? H - 1 : r);
 }
 
+// The same, into the 16-bit cell indices of the mosquito state.
+inline void xy_to_cell(const AOI& aoi, double x, double y,
+                       int16_t& row, int16_t& col) noexcept {
+    int32_t r = 0, c = 0;
+    xy_to_cell(aoi, x, y, r, c);
+    row = static_cast<int16_t>(r);
+    col = static_cast<int16_t>(c);
+}
+
 }  // namespace mal_abm_fast

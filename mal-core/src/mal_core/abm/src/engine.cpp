@@ -182,6 +182,10 @@ void Engine::init_(uint64_t coord_seed, uint64_t sub_seed, int32_t warmup_bands,
     // seeding: the candidate cells of the seeding are the cells that hold a pool.
     const int32_t H = climate_->h();
     const int32_t W = climate_->w();
+    if (H > 32767 || W > 32767) {   // the mosquito state keeps 16-bit cell indices
+        throw std::runtime_error("grid of " + std::to_string(W) + "x" + std::to_string(H) +
+                                 " cells exceeds 32767 per side");
+    }
     pools_ = std::make_unique<PoolRuntime>(aoi_, H, W, seeding_config.scenario, pool_options);
     const std::vector<CellRowCol> candidates = pool_cells(pools_->world(), H, W);
 

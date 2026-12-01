@@ -146,16 +146,12 @@ inline void swap_with_last(MosquitoSoA& soa, int64_t i, int64_t n) {
     std::swap(soa.sex[i],          soa.sex[n - 1]);
     std::swap(soa.lon[i],          soa.lon[n - 1]);
     std::swap(soa.lat[i],          soa.lat[n - 1]);
-    std::swap(soa.development_progress[i], soa.development_progress[n - 1]);
     std::swap(soa.parasite_eip_progress[i], soa.parasite_eip_progress[n - 1]);
-    std::swap(soa.aquatic_stage[i], soa.aquatic_stage[n - 1]);
-    std::swap(soa.larval_instar[i], soa.larval_instar[n - 1]);
     std::swap(soa.stage_age[i],    soa.stage_age[n - 1]);
     std::swap(soa.gonotrophic_state[i], soa.gonotrophic_state[n - 1]);
     std::swap(soa.gonotrophic_timer[i], soa.gonotrophic_timer[n - 1]);
     std::swap(soa.gonotrophic_cycles[i], soa.gonotrophic_cycles[n - 1]);
     std::swap(soa.feeding_success[i],   soa.feeding_success[n - 1]);
-    std::swap(soa.species_id[i],        soa.species_id[n - 1]);
     std::swap(soa.vector_state[i],      soa.vector_state[n - 1]);
     std::swap(soa.pos_x[i],             soa.pos_x[n - 1]);
     std::swap(soa.pos_y[i],             soa.pos_y[n - 1]);
@@ -177,16 +173,12 @@ inline void trim_soa(MosquitoSoA& soa, size_t new_size) {
     soa.sex.resize(new_size);
     soa.lon.resize(new_size);
     soa.lat.resize(new_size);
-    soa.development_progress.resize(new_size);
     soa.parasite_eip_progress.resize(new_size);
-    soa.aquatic_stage.resize(new_size);
-    soa.larval_instar.resize(new_size);
     soa.stage_age.resize(new_size);
     soa.gonotrophic_state.resize(new_size);
     soa.gonotrophic_timer.resize(new_size);
     soa.gonotrophic_cycles.resize(new_size);
     soa.feeding_success.resize(new_size);
-    soa.species_id.resize(new_size);
     soa.vector_state.resize(new_size);
     soa.pos_x.resize(new_size);
     soa.pos_y.resize(new_size);
@@ -264,16 +256,12 @@ void MosquitoSubmodel::seed_scenario(
         soa_.sex.push_back(static_cast<uint8_t>(a.sex));
         soa_.lon.push_back(static_cast<float>(c.lon));
         soa_.lat.push_back(static_cast<float>(c.lat));
-        soa_.development_progress.push_back(0.0f);
         soa_.parasite_eip_progress.push_back(0.0f);
-        soa_.aquatic_stage.push_back(0);
-        soa_.larval_instar.push_back(0);
         soa_.stage_age.push_back(a.age_days);
         soa_.gonotrophic_state.push_back(static_cast<uint8_t>(a.state));
         soa_.gonotrophic_timer.push_back(0);
         soa_.gonotrophic_cycles.push_back(0);
-        soa_.feeding_success.push_back(0.0f);
-        soa_.species_id.push_back(static_cast<uint8_t>(species_params_.id));
+        soa_.feeding_success.push_back(0);
         soa_.vector_state.push_back(static_cast<uint8_t>(
             a.infective ? VectorTransmissionState::INFECTIOUS
                         : VectorTransmissionState::SUSCEPTIBLE));
@@ -358,13 +346,15 @@ void MosquitoSubmodel::advance_day(const AOI& aoi) {
         if (soa_.sex[si] != 1) continue;  // females only
 
         auto g_state = static_cast<GonotrophicState>(soa_.gonotrophic_state[si]);
-        auto& g_timer = soa_.gonotrophic_timer[si];
-        auto& g_cycles = soa_.gonotrophic_cycles[si];
-        soa_.feeding_success[si] = 0.0f;
+        int32_t g_timer = soa_.gonotrophic_timer[si];
+        int32_t g_cycles = soa_.gonotrophic_cycles[si];
+        soa_.feeding_success[si] = 0;
 
         // Daily state transition
         advance_gonotrophic_one_day(
             g_state, g_timer, g_cycles, gonotrophic_params_);
+        soa_.gonotrophic_timer[si] = static_cast<int16_t>(g_timer);
+        soa_.gonotrophic_cycles[si] = static_cast<int16_t>(g_cycles);
         soa_.gonotrophic_state[si] = static_cast<uint8_t>(g_state);
 
         // Starvation timer for HOST_SEEKING (Plan D).
@@ -504,16 +494,12 @@ void MosquitoSubmodel::push_adult_(int64_t uid, int32_t row, int32_t col, uint8_
     soa_.sex.push_back(sex);
     soa_.lon.push_back(lon);
     soa_.lat.push_back(lat);
-    soa_.development_progress.push_back(0.0f);
     soa_.parasite_eip_progress.push_back(0.0f);
-    soa_.aquatic_stage.push_back(0);
-    soa_.larval_instar.push_back(0);
     soa_.stage_age.push_back(0);
     soa_.gonotrophic_state.push_back(static_cast<uint8_t>(GonotrophicState::TENERAL));
     soa_.gonotrophic_timer.push_back(0);
     soa_.gonotrophic_cycles.push_back(0);
-    soa_.feeding_success.push_back(0.0f);
-    soa_.species_id.push_back(static_cast<uint8_t>(species_params_.id));
+    soa_.feeding_success.push_back(0);
     soa_.vector_state.push_back(static_cast<uint8_t>(VectorTransmissionState::SUSCEPTIBLE));
     soa_.pos_x.push_back(pos_x);
     soa_.pos_y.push_back(pos_y);
@@ -802,7 +788,7 @@ void MosquitoSubmodel::cascade_feeding_pass(
                 bite_ledger_.record_attempt(soa_.row[si], soa_.col[si], host);
                 soa_.gonotrophic_state[si] = static_cast<uint8_t>(GonotrophicState::BLOOD_FED);
                 soa_.gonotrophic_timer[si] = 0;
-                soa_.feeding_success[si] = 1.0f;
+                soa_.feeding_success[si] = 1;
                 ++n_feeds;
                 record_female_feed(si, soa_, host, soa_.row[si], soa_.col[si],
                                    bite_ledger_, human_grid_, transmission_params_, rng_);
@@ -833,7 +819,7 @@ void MosquitoSubmodel::cascade_feeding_pass(
             bite_ledger_.record_attempt(prow, pcol, HostType::HUMAN);
             soa_.gonotrophic_state[si] = static_cast<uint8_t>(GonotrophicState::BLOOD_FED);
             soa_.gonotrophic_timer[si] = 0;
-            soa_.feeding_success[si] = 1.0f;
+            soa_.feeding_success[si] = 1;
             ++n_feeds;
             record_female_feed(si, soa_, HostType::HUMAN, prow, pcol,
                                bite_ledger_, human_grid_, transmission_params_, rng_,
