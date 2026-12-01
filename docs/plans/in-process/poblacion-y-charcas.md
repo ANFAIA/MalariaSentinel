@@ -22,7 +22,7 @@
 
 *Medido:* no hay medición nueva. No se ejecutó ninguna simulación en esta sesión. La cifra de §7 (36 °C, el mínimo infla las larvas) viene del binario anterior al cambio.
 
-*Verificación:* ctest 321/321 (319 previas y 2 nuevas). Python con la configuración del repositorio (sin los dos módulos de torch): 675 passed; 1 failed, `test_prediction_pipeline::test_state_loader_fallback_and_shape`, que ya fallaba; 61 errors en `test_scenarios.py`, porque `data/accra-coastal-test/` no existe en este worktree y el fixture escribe en `data/`. La cifra previa de 736 corresponde a esos 675 más los 61 que necesitan los datos. Pool scenarios y pool engine: 31 passed. `tools/gen_concepts_values.py --check`: correcto.
+*Verificación:* ctest 321/321 (319 previas y 2 nuevas). Python con la configuración del repositorio (sin los dos módulos de torch): 675 passed; 1 failed, `test_prediction_pipeline::test_state_loader_fallback_and_shape`, que ya fallaba; 61 errors en `test_scenarios.py`, porque `data/accra-coastal-test/` no existe en este worktree. `tools/gen_concepts_values.py --check`: correcto. Comprobación posterior: el wrapper prefería una copia antigua en `abm/bin/`; tras sustituirla por el binario nuevo, y con `MAL_SYNTHETIC_SRC` apuntando a los datos del checkout principal (el fixture escribe en `runs/synthetic`, no en `data/`), las pruebas Python del motor (`abm/tests`) dan 105 passed y las puertas E20, E21, E22 y E26 pasan.
 
 ---
 
