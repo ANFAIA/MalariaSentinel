@@ -1,6 +1,6 @@
 # Rendimiento del ABM de mosquitos con miles de millones de individuos
 
-*   **Estado:** propuesta para revisión del autor. El motor del repositorio no se ha cambiado; las pruebas se hicieron en copias temporales.
+*   **Estado:** en ejecución. Hecho en el motor (2026-12-01): fase 1 completa, parte exacta de las fases 2 y 3, y un cambio exacto del sorteo binomial. Sin hacer: el resto de las fases 2 y 3, la fase 4 (salto) y la 5 (GPU, solo diseño). Ver «Ejecución».
 *   **Fecha:** 2026-12-01. **Rama:** `sim/charcas-individuales` (posterior al cierre del plan de charcas).
 *   **Máquina:** Apple M1 Pro, 8 núcleos de rendimiento y 2 de eficiencia, GPU de 16 núcleos, 32 GB.
 *   **Ámbito:** `mal-core/src/mal_core/abm`.
@@ -35,10 +35,46 @@ Y una de evidencia: **Probado** (prototipo ejecutado y comparado), **Calculado**
 
 *   **Hoy 10⁹ adultos no caben:** 77 GB solo de campos (91 B por adulto medidos en memoria residente) en una máquina de 32 GB.
 *   **Paralelizar la búsqueda sin cambiar resultados funciona** (probado con una réplica): salidas idénticas; 7,6 veces más rápida en 8 hilos en el banco sintético. Con varias réplicas hay dos fallos previos que arreglar antes (fase 1).
-*   **Saltar los bucles visuales funciona** (probado): idéntico, 1,24 veces en la búsqueda.
+*   **Saltar los bucles visuales funciona** (probado): mismo resultado salvo redondeo, 1,24 veces en la búsqueda.
 *   **Sumar los pasos olfativos en saltos es equivalente en población** (probado con 200 semillas), pero aún gana poco (1,5 veces adicional).
 *   **No existe «un solo movimiento»** que respete las reglas: la hembra se reorienta hacia la persona al acercarse. Lo posible son unos pocos saltos y pasos sueltos al final.
 *   **Empaquetar cada individuo** permitiría 10⁹ en unos 18 a 20 GB (calculado, sin probar).
+
+## Ejecución (2026-12-01)
+
+Cada cambio se comprobó con `tools/abm_regression.py` (4 casos, salidas comparadas byte a byte con 1, 4 y 8 hilos; la referencia está en `mal-core/src/mal_core/abm/tests/golden/`), con `ctest` (322 de 322) y con Accra a 180 días, con y sin transmisión (hashes `716648c4d4576965` y `7787cc20ad652cd3`, iguales antes y después). `pytest`: 756 pasan y 1 falla (`test_state_loader_fallback_and_shape`, anterior a este trabajo).
+
+| Cambio | Identidad | Resultado |
+|---|---|---|
+| 1.0 Prueba de regresión versionada; contador de transmisión propio de cada motor (con 4 réplicas en paralelo cambiaban los registros); contadores de depuración por hilo | Arregla un fallo previo | La regresión detectó el fallo antes de arreglarlo |
+| 1a Búsqueda en dos pasadas, vuelos en paralelo | Idéntica | Mismas salidas con 1, 4 y 8 hilos |
+| 1b Banda visual en forma cerrada | Salvo redondeo: 11 de 360 filas del rastro de referencia difieren en ≤3·10⁻¹¹; mismas personas picadas y mismos micro-pasos | El valor de referencia de `test_exploration.cpp` se actualizó y explica la diferencia |
+| Heading normalizado solo al leerse; límites del dominio y viento por fase calculados una vez; logaritmos enteros de la rama BINV en tabla | Idéntica | |
+| 2 Índice del registro de picaduras por (celda, huésped) | Idéntica | |
+| 3 (parte exacta) Quitar `development_progress`, `aquatic_stage`, `larval_instar`, `species_id`; `row`, `col`, `stage_age`, contadores gonotróficos y `days_searched` a 16 bits; `feeding_success` a un byte | Idéntica | 77 → 55 B de campos por adulto; una rejilla de más de 32767 celdas por lado se rechaza |
+| Sorteo binomial: con p > 0,5 se recorre la CDF desde el extremo corto, con el mismo número aleatorio | Igual salvo un u a un redondeo de un escalón: 4·10⁶ sorteos comparados sin una diferencia; salidas idénticas | El banco acuático pasó del 47 % al 5 % del día |
+| Revertido: no registrar eventos de picadura sin transmisión | — | La regresión mostró que el parquet de depuración también los lee |
+
+**Velocidad (Accra, 180 días, 10 hilos, medida con la máquina libre).**
+
+| | Antes | Ahora |
+|---|---|---|
+| Sin transmisión | 26,5 s | 6,9 s (3,8 veces) |
+| Con transmisión | 33,9 s | 14,2 s (2,4 veces; la transmisión sigue en serie) |
+
+**Año completo de Accra** (enero a diciembre de 2024, siembra uniforme, lluvia CHIRPS 2.0, GIF cada 3 días): **1 725 s (29 min)**, 13,2 GB de pico, 6,1·10⁹ adultos-día. Estimación de la corrida anterior al trabajo, por extrapolación: varias horas y no cabía en memoria. La población llega a 1,24·10⁸ adultos el día 354: el crecimiento sigue ahí (es del modelo, no del rendimiento).
+
+**Hallazgos que no son de rendimiento**
+
+*   **El viento de Accra solo cubre junio de 2024** (`manifest.json`, 120 pasos) y el motor lo indexa por día de simulación. Una corrida desde enero usa viento de junio los 30 primeros días y **viento cero el resto**. Es anterior a este trabajo, no se ha tocado y afecta a lo que mide el motor (la decisión 1 del viento a 100 m es otra cuestión). Hace falta bajar un año de ERA5 y decidir si se indexa por fecha.
+*   **Perfil con 4·10⁶ adultos** (motor actual, hilo principal): búsqueda de huésped 58 %, búsqueda de charca 12 %, mortalidad 7 %, banco acuático 5 %, resto 18 %.
+
+**No hecho y por qué**
+
+*   Fase 2: suma de huevos por charca (el orden de las sumas puede cambiar el último bit de `p` y, con él, sorteos: no se puede asegurar la igualdad), persona más cercana con salida temprana (ganancia pequeña en el perfil) e higiene del banco (no hace falta a esta escala).
+*   Fase 3: empaquetado hasta 23/13 B, almacenamiento por bloques y paralelizar el resto del día con azar por individuo (cambia los números concretos; hay que validarlo). Con 55 B, 10⁹ adultos son ≈55 GB: aún no caben en 32 GB.
+*   Fase 4: no se implementó. Es una aproximación y la puerta de utilidad (≥2 veces) no se cumple (1,5). Con los cambios exactos ya se cumple el objetivo de tiempo.
+*   Fase 5: solo diseño (arriba).
 
 ## Lo medido
 
@@ -132,7 +168,7 @@ El orden va de lo que no cambia nada a lo que aproxima. Cada fase se cierra con 
 
 **Puerta:** salidas iguales salvo redondeo y las columnas de depuración declaradas; huella de memoria **y pico** medidos con 10⁸ adultos registrados; para el azar nuevo, equivalencia dentro de ±2 % en adultos, picaduras y puestas (semillas suficientes para esa potencia) e invariancia al número de hilos.
 
-### Fase 4. Salto olfativo (aproximación validada)
+### Fase 4. Salto olfativo (prototipo; aproximación aún no validada)
 
 *Probado en prototipo. **No supera todavía la puerta de utilidad** ni está validado con datos independientes de los usados para ajustarlo.*
 
