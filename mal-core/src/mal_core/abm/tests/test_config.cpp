@@ -186,18 +186,14 @@ TEST(ConfigPaso4, PlanValuesAreParsedIntoEveryRow) {
     // Derived key: 590 m / flight_speed_ms / 3600 s/h.
     EXPECT_NEAR(c.directed_flight_budget_h,
                 c.daily_move_capacity_m / c.flight_speed_ms / 3600.0, 1e-3);
-    // Dry-season arrest differs per species; species with no evidence do not estivate.
-    EXPECT_GT(cfg.species.rows.at("gambiae_ss").gonotrophic_arrest_prob_dry,
-              cfg.species.rows.at("arabiensis").gonotrophic_arrest_prob_dry);
+    // Species with no evidence do not estivate.
     for (const char* name : {"funestus", "melas", "stephensi"}) {
         EXPECT_FALSE(cfg.species.rows.at(name).aestivation_supported) << name;
-        EXPECT_DOUBLE_EQ(cfg.species.rows.at(name).gonotrophic_arrest_prob_dry, 0.0) << name;
     }
     // Every named row carries the keys (none is left at the struct default).
     for (const auto& [name, row] : cfg.species.rows) {
         EXPECT_GT(row.flight_speed_ms, 0.0) << name;
         EXPECT_GT(row.terminal_radius_m, 0.0) << name;
-        EXPECT_GT(row.probing_success_rate, 0.0) << name;
     }
 }
 

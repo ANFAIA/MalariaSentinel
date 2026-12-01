@@ -192,14 +192,10 @@ struct SpeciesRow {
     double meal_size_min_ul = 0.0;
     /// [días] ventana postprandial tras alcanzar el objetivo [EP] (`species.<name>.blood_meal_refractory_days`).
     double blood_meal_refractory_days = 0.0;
-    /// [fracción] probabilidad de éxito del sondeo por contacto; banda 0,465–0,99, punto medio; sustituye a gonotrophic.feeding_success_rate [EP] (`species.<name>.probing_success_rate`).
-    double probing_success_rate = 0.0;
     /// [huevos/µL] huevos por µL de sangre acumulada; 0,5 µL dan ≈112 huevos (puesta medida 111,67 ± 5,36) [EP] (`species.<name>.eggs_per_ul`).
     double eggs_per_ul = 0.0;
     /// [1/día] supervivencia diaria en arresto ovárico; 212·ln(0,986) ⇒ 0,05 a los 212 días de estivación [EP] (`species.<name>.arrested_daily_survival`).
     double arrested_daily_survival = 0.0;
-    /// [fracción] probabilidad de arresto gonotrófico en estación seca (punto medio de 19,23–34,85 / 40,09–48,98 / 68,12–68,64 % coluzzii / arabiensis / gambiae s.s.); sin dato en las demás filas ⇒ 0 [P] (`species.<name>.gonotrophic_arrest_prob_dry`).
-    double gonotrophic_arrest_prob_dry = 0.0;
     /// [booleano] la especie estiva (arresto ovárico); sin evidencia en funestus, melas y stephensi [EP] (`species.<name>.aestivation_supported`).
     bool aestivation_supported = false;
     /// [fracción] fracción de machos al emerger; neutral por defecto (la evidencia apunta a sesgo macho, Vielma et al. 2026) [EP] (`species.<name>.male_ratio`).

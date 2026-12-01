@@ -140,14 +140,10 @@ int main(int argc, char** argv) {
                 row.meal_size_min_ul;
             out["species." + name + ".blood_meal_refractory_days"] =
                 row.blood_meal_refractory_days;
-            out["species." + name + ".probing_success_rate"] =
-                row.probing_success_rate;
             out["species." + name + ".eggs_per_ul"] =
                 row.eggs_per_ul;
             out["species." + name + ".arrested_daily_survival"] =
                 row.arrested_daily_survival;
-            out["species." + name + ".gonotrophic_arrest_prob_dry"] =
-                row.gonotrophic_arrest_prob_dry;
             out["species." + name + ".aestivation_supported"] =
                 row.aestivation_supported;
             out["species." + name + ".male_ratio"] =

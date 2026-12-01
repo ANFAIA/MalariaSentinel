@@ -182,10 +182,8 @@ class SpeciesRow(_StrictModel):
     blood_meal_size_ul: float
     meal_size_min_ul: float
     blood_meal_refractory_days: float
-    probing_success_rate: float
     eggs_per_ul: float
     arrested_daily_survival: float
-    gonotrophic_arrest_prob_dry: float
     aestivation_supported: bool
     male_ratio: float
     male_daily_survival: float
@@ -462,8 +460,7 @@ class ModelConfig(_StrictModel):
                 if getattr(row, key) <= 0:
                     errors.append(f"{pre}.{key} must be > 0, got {getattr(row, key)!r}")
             fractions = (
-                "casting_probability", "probing_success_rate",
-                "gonotrophic_arrest_prob_dry", "male_ratio",
+                "casting_probability", "male_ratio",
                 "male_daily_survival", "arrested_daily_survival")
             for key in fractions:
                 if not (0.0 <= getattr(row, key) <= 1.0):
@@ -513,10 +510,6 @@ class ModelConfig(_StrictModel):
             if row.meal_size_min_ul > row.blood_meal_size_ul:
                 errors.append(
                     f"{pre}.meal_size_min_ul must be <= blood_meal_size_ul")
-            if not row.aestivation_supported and row.gonotrophic_arrest_prob_dry != 0.0:
-                errors.append(
-                    f"{pre}: gonotrophic_arrest_prob_dry must be 0 when "
-                    "aestivation_supported is false")
 
         integ = self.integration
         if any(d <= 0 for d in integ.phase_duration_hours):

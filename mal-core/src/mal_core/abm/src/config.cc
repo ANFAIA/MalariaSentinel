@@ -715,18 +715,12 @@ ModelConfig parse_config_file(const std::string& path) {
         out.blood_meal_refractory_days = L.num(
             L.key(row, std::string("species.") + name, "blood_meal_refractory_days"),
             std::string("species.") + name + ".blood_meal_refractory_days");
-        out.probing_success_rate = L.num(
-            L.key(row, std::string("species.") + name, "probing_success_rate"),
-            std::string("species.") + name + ".probing_success_rate");
         out.eggs_per_ul = L.num(
             L.key(row, std::string("species.") + name, "eggs_per_ul"),
             std::string("species.") + name + ".eggs_per_ul");
         out.arrested_daily_survival = L.num(
             L.key(row, std::string("species.") + name, "arrested_daily_survival"),
             std::string("species.") + name + ".arrested_daily_survival");
-        out.gonotrophic_arrest_prob_dry = L.num(
-            L.key(row, std::string("species.") + name, "gonotrophic_arrest_prob_dry"),
-            std::string("species.") + name + ".gonotrophic_arrest_prob_dry");
         out.aestivation_supported = L.boolean(
             L.key(row, std::string("species.") + name, "aestivation_supported"),
             std::string("species.") + name + ".aestivation_supported");

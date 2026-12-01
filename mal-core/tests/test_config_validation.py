@@ -127,7 +127,6 @@ _MISSING_CASES = [
     ("mating", "p_mate_male_fraction"),
     ("mating", "rain_suppresses_swarming"),
     ("species", "coluzzii", "olfactory_radius_m"),
-    ("species", "stephensi", "probing_success_rate"),
     ("species", "arabiensis", "aestivation_supported"),
     ("wildlife", "class_suitability"),
     ("wildlife", "weights", "habitat"),
@@ -605,12 +604,16 @@ def test_first_cycle_target_must_exceed_meal_target(tmp_path):
     assert "first_cycle_target_ul must be > blood_meal_target_ul" in message
 
 
-def test_no_arrest_without_aestivation(tmp_path):
+@pytest.mark.parametrize("key", ["probing_success_rate", "gonotrophic_arrest_prob_dry"])
+def test_retired_species_keys_are_rejected(tmp_path, key):
+    # poblacion-y-charcas §7: no reader in the engine, so the keys are retired
+    # and the strict schema names them as unrecognized.
     def mutate(data):
-        data["species"]["funestus"]["gonotrophic_arrest_prob_dry"] = 0.3
+        data["species"]["funestus"][key] = 0.3
 
     message = _message(_tmp_yaml(tmp_path, mutate))
-    assert "gonotrophic_arrest_prob_dry must be 0 when aestivation_supported" in message
+    assert key in message
+    assert "unrecognized keys" in message
 
 
 def test_phase_durations_must_add_up_to_24_hours(tmp_path):
