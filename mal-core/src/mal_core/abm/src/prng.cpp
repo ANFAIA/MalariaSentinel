@@ -243,6 +243,25 @@ int Prng::binomial(int n, double p) {
     // most a few thousand. The log-space accumulation prevents
     // underflow for large n with very small p (e.g. n=1000, p=0.005).
     if (n * std::min(p, q) < 30.0) {
+        // p above one half (survival draws): the walk from 0 would add about n p
+        // terms. The same inverse CDF is walked from n downwards instead:
+        // X = n - (smallest m with F_q(m) >= 1 - u), about n q terms. Same uniform
+        // and same value, except for a u within rounding of a CDF step.
+        if (p > 0.5) {
+            const double log_a = std::log(q);
+            const double log_b = std::log(p);
+            const double log_v = std::log1p(-uniform_double());
+            double term = static_cast<double>(n) * log_b;
+            double cdf  = term;
+            if (log_v <= cdf) return n;
+            for (int m = 1; m < n; ++m) {
+                term += log_int(n - m + 1) + log_a - log_int(m) - log_b;
+                const double a = std::max(cdf, term);
+                cdf = a + std::log1p(std::exp(std::min(cdf, term) - a));
+                if (log_v <= cdf) return n - m;
+            }
+            return 0;
+        }
         const double log_q  = std::log(q);
         const double log_p  = std::log(p);
         const double u      = uniform_double();

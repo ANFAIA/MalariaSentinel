@@ -156,11 +156,47 @@ El orden va de lo que no cambia nada a lo que aproxima. Cada fase se cierra con 
 
 ### Fase 5. GPU, y más memoria o máquinas
 
-*Sin probar; estimaciones.*
+*Diseño. Sin implementar y sin medir; las ganancias son estimaciones.*
 
-*   **GPU del Mac (Metal).** Kernels por tandas cortas (la duración de los vuelos varía mucho), aleatoriedad por contador, coordenadas relativas (fp32 absoluto tiene pasos de milímetros a decenas de kilómetros) y atómicos para las picaduras. Estimación: 5 a 15 veces sobre 8 núcleos; el límite puede ser el ancho de banda. **Primer paso:** un prototipo solo del rastreo.
-*   **NVIDIA alquilada (CUDA):** mismo diseño, más memoria propia y doble precisión.
-*   **Más de 10⁹:** procesar por teselas desde SSD, una máquina con 64 a 128 GB, o varias máquinas por regiones. Las hembras no interactúan entre sí dentro del día. Para que partir no cambie nada, cada tesela debe ver las personas y charcas de un margen de al menos el recorrido diario (590 m) y el radio de activación, y el registro de picaduras y la transmisión deben juntarse en un solo orden al final del día.
+**5.0 Antes de escribir GPU: el límite está fuera de los vuelos.** Con la búsqueda ya en paralelo, el resto del día en serie pesa (ver «Ejecución»). Una GPU que hiciera los vuelos en tiempo cero no pasaría de la ganancia que marca esa fracción. Orden propuesto: primero repartir el banco acuático entre hilos (un generador por charca; cambia los números concretos una vez, no las probabilidades: *aproximación validada*), después la GPU.
+
+**5.1 Qué va a la GPU.** Solo la primera pasada de la búsqueda (`cascade_feeding_pass`, `fly`). La segunda pasada (picaduras, transmisión, registro) queda en CPU, en el orden actual. La interfaz ya existe en el código: un lote de hembras entra, un resultado por hembra sale.
+
+| Dirección | Datos | Tamaño |
+|---|---|---|
+| Fijos por corrida | posiciones de personas (2 × fp32) y rejilla de casillas de 25 m (`bin_begin`, `bin_people`) | 5,6 M de personas: ≈45 MB de posiciones, ≈23 MB de índices y los inicios de casilla |
+| Por día | viento por fase en la rejilla ERA5; parámetros de la especie | pequeño |
+| Entrada por hembra | `uid`, posición | 16 B |
+| Salida por hembra | posición final, etapa, fase de aterrizaje, persona | ≤24 B |
+
+En el M1 la memoria es unificada: los búferes se comparten sin copia.
+
+**5.2 Kernel (Metal).**
+
+*   Un hilo de GPU por hembra, como máquina de estados (`exploración`, `rastreo`, `visual`, `terminado`) que avanza un número fijo de micro-pasos por despacho (valor inicial: 256).
+*   Entre despachos se compactan las hembras que siguen volando: la duración de un vuelo va de unos pocos a ≈7 000 micro-pasos y sin compactar los grupos de hilos esperan al más largo.
+*   Azar: el mismo flujo por `(uid, día, fase)` que en CPU (splitmix64 + xoshiro256**, todo enteros de 64 bits, disponibles en Metal).
+*   Banda visual en la forma cerrada que ya está en el motor.
+*   Persona más cercana: recorrido de las casillas dentro del radio, con el mismo desempate (la última en orden de casilla entre las equidistantes).
+
+**5.3 Precisión.** Metal no tiene `double`. Las posiciones se guardan como casilla entera más desplazamiento fp32 dentro de la casilla (resolución mejor que 0,01 mm); con fp32 absoluto el paso a 60 km sería de ≈4 mm, frente a un paso visual de 13,5 mm. Las funciones trigonométricas en fp32 **no** dan los mismos bits que la CPU: la salida de GPU es una *aproximación validada*, nunca idéntica. Con CUDA y `double` tampoco sería idéntica (otra librería matemática).
+
+**5.4 Interruptor.** `--flight-backend cpu|metal`, por defecto `cpu`. El backend se escribe en los metadatos de la corrida. Archivos nuevos: `src/gpu/flight_metal.mm`, `src/gpu/flight.metal`, y una interfaz `FlightBackend` extraída de `cascade_feeding_pass`; CMake compila la parte Metal solo en macOS.
+
+**5.5 Orden de trabajo y puertas.**
+
+| Paso | Contenido | Puerta para seguir |
+|---|---|---|
+| G1 | Interfaz `FlightBackend` con la CPU actual detrás | Regresión byte a byte |
+| G2 | Prototipo del rastreo olfativo solo (persona ya fijada) | Reparto de resultados por vuelo igual al de CPU en las 55 combinaciones, dentro del ruido; ≥3 veces los 8 hilos |
+| G3 | Exploración, activación y búsqueda de personas | Mismo criterio en vuelos completos |
+| G4 | Integración y validación de población | 200 semillas, ±2 % en adultos, picaduras y puestas (apéndice B) |
+
+Si G2 no llega a 3 veces, se abandona.
+
+**5.6 Requiere decisión del autor:** que la salida de GPU sea solo estadísticamente igual (decisión 5).
+
+**Más de 10⁹:** procesar por teselas desde SSD, una máquina con 64 a 128 GB, o varias máquinas por regiones. Las hembras no interactúan entre sí dentro del día. Para que partir no cambie nada, cada tesela debe ver las personas y charcas de un margen de al menos el recorrido diario (590 m) y el radio de activación, y el registro de picaduras y la transmisión deben juntarse en un solo orden al final del día.
 
 ## Tiempo esperado con 10⁹ adultos
 
