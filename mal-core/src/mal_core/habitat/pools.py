@@ -90,6 +90,7 @@ class PoolParams:
     area_xi_correlation: float
     block_degrees: float
     water_block_min_fraction: float
+    shoreline_width_m: float
     rain_scale_mm: float
     dry_memory_days: float
     delta_days: float
@@ -105,6 +106,7 @@ class PoolParams:
             area_max_m2=float(pools["area_max_m2"]), area_xi_correlation=float(pools["area_xi_correlation"]),
             block_degrees=float(pools["block_degrees"]),
             water_block_min_fraction=float(pools["water_block_min_fraction"]),
+            shoreline_width_m=float(pools["shoreline_width_m"]),
             rain_scale_mm=float(pluvial["rain_scale_mm"]), dry_memory_days=float(pluvial["dry_memory_days"]),
             delta_days=float(pluvial["delta_days"]), cold_start_z=float(pluvial["cold_start_z"]),
         )
@@ -215,6 +217,20 @@ def _truncated_area(q: np.ndarray, p: PoolParams) -> np.ndarray:
     return np.exp(p.area_ln_mu + p.area_ln_sigma * ndtri(lo + q * (hi - lo)))
 
 
+def shoreline_m(n_wet: np.ndarray, dry_neighbours: np.ndarray, side_m: np.ndarray) -> np.ndarray:
+    """Estimated shore length (m) per block; mirrors ``pool_math::shoreline_m``."""
+    n_wet = np.asarray(n_wet)
+    mixed = np.minimum(side_m, 4.0 * (side_m / 10.0) * np.sqrt(np.maximum(np.minimum(n_wet, 100 - n_wet), 0)))
+    return np.where(n_wet <= 0, 0.0, np.where(n_wet >= 100, side_m * dry_neighbours, mixed))
+
+
+def _dry_land_neighbours(counts: np.ndarray) -> np.ndarray:
+    """Number of 4-neighbours that are land without water (all-zero blocks and the outside do not count)."""
+    dry = (counts.sum(axis=2) > 0) & (counts[:, :, _C_WATER] + counts[:, :, _C_FLOODED] == 0)
+    pad = np.pad(dry.astype(np.int64), 1)
+    return pad[:-2, 1:-1] + pad[2:, 1:-1] + pad[1:-1, :-2] + pad[1:-1, 2:]
+
+
 def xi_from_q(q: np.ndarray, eps: np.ndarray, rho_c: float) -> np.ndarray:
     """Threshold ``xi = 1 - Phi(rho_c * Phi^-1(q) + sqrt(1 - rho_c^2) * eps)`` (computed as ``Phi(-Y)``)."""
     y = rho_c * ndtri(q) + math.sqrt(max(0.0, 1.0 - rho_c * rho_c)) * eps
@@ -264,8 +280,12 @@ def generate_pools(counts: np.ndarray, ix0: int, iy0: int, *, seed: int, params:
             "lon": (ix_b[blk] + u1) * params.block_degrees, "lat": (iy_b[blk] + u2) * params.block_degrees,
             "area_m2": _truncated_area(u3, params), "xi": xi_from_q(u3, ndtri(u4), rho),
         })
+    # Permanent water: habitat is the shore strip, shared between the two classes by pixel count.
+    n_wet = (counts[:, :, _C_WATER] + counts[:, :, _C_FLOODED]).reshape(-1)
+    strip = shoreline_m(n_wet, _dry_land_neighbours(counts).reshape(-1),
+                        np.sqrt(a_b * 1.0e6)) * params.shoreline_width_m
     for ptype, cls in ((PoolType.SURFACE, _C_WATER), (PoolType.WETLAND, _C_FLOODED)):
-        sel = np.flatnonzero(c[:, cls] >= params.water_block_min_fraction - 1e-12)
+        sel = np.flatnonzero((c[:, cls] >= params.water_block_min_fraction - 1e-12) & (strip > 0))
         if sel.size == 0:
             continue
         st = mix64(seed, ix_b[sel], iy_b[sel], ptype, 0)
@@ -275,7 +295,7 @@ def generate_pools(counts: np.ndarray, ix0: int, iy0: int, *, seed: int, params:
             "ix": ix_b[sel], "iy": iy_b[sel], "type": np.full(sel.size, ptype, dtype=np.int64),
             "j": np.zeros(sel.size, dtype=np.int64),
             "lon": (ix_b[sel] + u1) * params.block_degrees, "lat": (iy_b[sel] + u2) * params.block_degrees,
-            "area_m2": c[sel, cls] * a_b[sel] * 1.0e6, "xi": np.zeros(sel.size),
+            "area_m2": strip[sel] * c[sel, cls] * 100.0 / n_wet[sel], "xi": np.zeros(sel.size),
         })
     if not parts:
         empty = np.empty(0)

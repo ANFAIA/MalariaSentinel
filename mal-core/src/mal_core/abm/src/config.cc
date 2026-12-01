@@ -981,6 +981,8 @@ ModelConfig parse_config_file(const std::string& path) {
     cfg.pools.block_degrees = L.num(L.key(pl, "pools", "block_degrees"), "pools.block_degrees");
     cfg.pools.water_block_min_fraction = L.num(
         L.key(pl, "pools", "water_block_min_fraction"), "pools.water_block_min_fraction");
+    cfg.pools.shoreline_width_m = L.num(
+        L.key(pl, "pools", "shoreline_width_m"), "pools.shoreline_width_m");
     const YNode* lv = L.section(&root, "larva");
     cfg.larva.survival_s0 = L.num(L.key(lv, "larva", "survival_s0"), "larva.survival_s0");
     cfg.larva.capacity_per_m2 = L.num(L.key(lv, "larva", "capacity_per_m2"), "larva.capacity_per_m2");

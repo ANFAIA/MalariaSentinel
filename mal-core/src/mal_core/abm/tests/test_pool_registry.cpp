@@ -30,6 +30,7 @@ PoolsCfg default_cfg(double rho_c = 0.9) {
     c.area_xi_correlation = rho_c;
     c.block_degrees = 0.0009;
     c.water_block_min_fraction = 0.01;
+    c.shoreline_width_m = 0.5;
     return c;
 }
 
@@ -371,14 +372,27 @@ TEST(PoolRegistryPermanent, WaterAndWetlandBlocks) {
     }
     EXPECT_EQ(surface, 3);  // blocks (0,0), (3,0), (2,1) have f0 >= 0.01
     EXPECT_EQ(wetland, 1);
-    const double a00 = 1.0 * pool_math::block_area_km2(6333, 0.0009) * 1e6;
-    const double a21 = 0.99 * pool_math::block_area_km2(6334, 0.0009) * 1e6;
-    const double a30 = 0.01 * pool_math::block_area_km2(6333, 0.0009) * 1e6;
+    // Habitat is the shore strip (0.5 m wide), not the water surface.
+    const double s0 = std::sqrt(pool_math::block_area_km2(6333, 0.0009) * 1e6);
+    const double s1 = std::sqrt(pool_math::block_area_km2(6334, 0.0009) * 1e6);
+    // (0,0) full water: its dry-land neighbour is (0,1) trees only; (1,0) holds wetland.
+    const double a00 = 1.0 * s0 * 0.5;
+    const double a21 = 0.4 * s1 * 0.5;  // 99 px: one dry pixel, perimeter 4 pixel sides
+    const double a30 = 0.4 * s0 * 0.5;  // 1 px: perimeter 4 pixel sides
     for (const double want : {a00, a21, a30}) {
         bool found = false;
         for (const double got : perm_areas) found = found || std::abs(got / want - 1.0) < 1e-5;
         EXPECT_TRUE(found) << "permanent area " << want << " m2 not found";
     }
+}
+
+TEST(PoolRegistryPermanent, ShorelineEstimate) {
+    EXPECT_NEAR(pool_math::shoreline_m(50, 0, 100.0), 100.0, 1e-9);  // half and half: one side
+    EXPECT_NEAR(pool_math::shoreline_m(1, 0, 100.0), 40.0, 1e-9);
+    EXPECT_NEAR(pool_math::shoreline_m(99, 0, 100.0), 40.0, 1e-9);
+    EXPECT_NEAR(pool_math::shoreline_m(100, 0, 100.0), 0.0, 1e-9);   // open water
+    EXPECT_NEAR(pool_math::shoreline_m(100, 2, 100.0), 200.0, 1e-9);
+    EXPECT_NEAR(pool_math::shoreline_m(0, 4, 100.0), 0.0, 1e-9);
 }
 
 TEST(PoolRegistryPermanent, BelowMinimumFractionAndSeaBlocksHaveNoPools) {

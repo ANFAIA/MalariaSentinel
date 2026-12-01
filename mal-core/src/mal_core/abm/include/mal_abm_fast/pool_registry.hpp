@@ -82,6 +82,11 @@ uint32_t poisson_knuth(double lambda, uint64_t& state);
 /// output of splitmix64 back as the state (the first W0 text discarded it: 256 distinct states
 /// out of 80000 keys, found by package C).
 uint64_t pool_seed(uint64_t seed, int32_t ix, int32_t iy, uint32_t type, uint32_t j);
+/// Estimated shore length (m) inside a block of side `side_m` from its count of
+/// wet 10 m pixels (0-100). Mixed block: compact patch, capped at one side.
+/// Full block: one side per dry-land 4-neighbour. Not validated against 10 m data.
+double shoreline_m(int n_wet, int dry_neighbours, double side_m);
+
 /// Area of a 100 m block in km2: (bd*111.32*cos(lat_c)) * (bd*110.574), lat_c = centre latitude.
 double block_area_km2(int64_t iy, double block_degrees);
 }  // namespace pool_math

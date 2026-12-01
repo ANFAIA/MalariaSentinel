@@ -527,6 +527,9 @@ struct PoolsCfg {
     /// Minimum water or wetland fraction of a block to create its permanent
     /// pool (`pools.water_block_min_fraction`).
     double water_block_min_fraction = 0.0;
+    /// Width of the shoreline strip that is breeding habitat in permanent water
+    /// (`pools.shoreline_width_m`).
+    double shoreline_width_m = 0.0;
 };
 
 /// Whole-phase Beverton-Holt larval competition (`larva:` section).

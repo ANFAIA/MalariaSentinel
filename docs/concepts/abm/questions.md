@@ -86,7 +86,8 @@ supply?**
   (`pools.block_degrees`) and per type, a Poisson number of random pools
   with mean `pools.n0_per_km2` times the block's area and class fraction;
   one permanent pool per block of water or wetland above
-  `pools.water_block_min_fraction`. The seed of a pool is `mix64` of the run
+  `pools.water_block_min_fraction` that has a shore: its area is the estimated
+  shore length times `pools.shoreline_width_m`. The seed of a pool is `mix64` of the run
   seed, the block index, the type and the pool index, so the registry does
   not depend on the AOI bounding box or on the thread count. Four uniform
   numbers per pool give the position, the area percentile and the residual.

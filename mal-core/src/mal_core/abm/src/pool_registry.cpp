@@ -119,6 +119,15 @@ uint64_t pool_seed(uint64_t seed, int32_t ix, int32_t iy, uint32_t type, uint32_
     return mix64(seed, ix, iy, type, j);
 }
 
+double shoreline_m(int n_wet, int dry_neighbours, double side_m) {
+    if (n_wet <= 0) return 0.0;
+    if (n_wet >= 100) return side_m * static_cast<double>(dry_neighbours);
+    // Perimeter of a compact patch of n pixels (side side_m / 10), of water in
+    // land or of land in water, capped at one straight shore across the block.
+    const int n = std::min(n_wet, 100 - n_wet);
+    return std::min(side_m, 4.0 * (side_m / 10.0) * std::sqrt(static_cast<double>(n)));
+}
+
 double block_area_km2(int64_t iy, double block_degrees) {
     const double lat_c = (static_cast<double>(iy) + 0.5) * block_degrees;
     return (block_degrees * kKmPerDegLonEq * std::cos(lat_c * kDegToRad)) *
@@ -156,6 +165,15 @@ PoolRegistry PoolRegistry::generate(const PoolArtifact& art, const PoolsCfg& cfg
         p.x = static_cast<float>(x);
         p.y = static_cast<float>(y);
         p.cell = geo.cell_of(x, y);
+    };
+
+    // A neighbour is a shore only if it is land with no water: all-zero blocks
+    // (sea, no data) and blocks outside the artefact do not count.
+    auto is_dry_land = [&](int32_t by, int32_t bx) {
+        if (by < 0 || bx < 0 || by >= art.block_y || bx >= art.block_x) return false;
+        int total = 0;
+        for (int k = 0; k < 9; ++k) total += art.count(by, bx, k);
+        return total > 0 && art.count(by, bx, kDwWater) + art.count(by, bx, kDwFlooded) == 0;
     };
 
     for (int32_t by = 0; by < art.block_y; ++by) {
@@ -202,6 +220,15 @@ PoolRegistry PoolRegistry::generate(const PoolArtifact& art, const PoolsCfg& cfg
             }
 
             // Permanent pools: Surface (water) then Wetland (flooded vegetation).
+            // Breeding habitat is the shore strip, not the whole water surface; the
+            // shore of the block is shared between the two classes by pixel count.
+            const int n_wet = art.count(by, bx, kDwWater) + art.count(by, bx, kDwFlooded);
+            const int dry = static_cast<int>(is_dry_land(by - 1, bx)) +
+                            static_cast<int>(is_dry_land(by + 1, bx)) +
+                            static_cast<int>(is_dry_land(by, bx - 1)) +
+                            static_cast<int>(is_dry_land(by, bx + 1));
+            const double strip_m2 =
+                pool_math::shoreline_m(n_wet, dry, std::sqrt(a_b * 1.0e6)) * cfg.shoreline_width_m;
             const struct {
                 PoolType type;
                 int cls;
@@ -209,13 +236,14 @@ PoolRegistry PoolRegistry::generate(const PoolArtifact& art, const PoolsCfg& cfg
             for (const auto& pm : perm) {
                 const double f = static_cast<double>(art.count(by, bx, pm.cls)) / 100.0;
                 if (f <= 0.0 || f + 1e-12 < cfg.water_block_min_fraction) continue;
+                if (strip_m2 <= 0.0) continue;  // open water: no shore in this block
                 uint64_t st = pool_math::pool_seed(seed, ix32, iy32, static_cast<uint32_t>(pm.type), 0U);
                 const double u1 = open_unit(st);
                 const double u2 = open_unit(st);
                 Pool p;
                 p.id = static_cast<uint32_t>(out.size());
                 p.type = pm.type;
-                p.area_m2 = static_cast<float>(f * a_b * 1.0e6);
+                p.area_m2 = static_cast<float>(strip_m2 * f * 100.0 / n_wet);
                 p.xi = 0.0F;
                 place(p, ix, iy, u1, u2);
                 out.push_back(p);

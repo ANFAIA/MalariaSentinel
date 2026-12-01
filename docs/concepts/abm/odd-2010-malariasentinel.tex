@@ -1170,10 +1170,17 @@ with $N_0=\mskey{pools.n0_per_km2}$ candidate sites per km$^2$ of land.
 $N_0$ counts \emph{candidate} sites: only those whose threshold lies below
 the largest $z$ the cell ever reaches ever hold water. For the \code{surface}
 and \code{wetland} types, a block whose class fraction reaches
-\mskey{pools.water_block_min_fraction} gets one permanent pool of area
-$f\,a_b$ and threshold zero, at a uniform position in the block; a large lake
-is therefore many permanent pools, one per block. Sea pixels are excluded by
-the ingest coastline mask.
+\mskey{pools.water_block_min_fraction} gets one permanent pool with
+threshold zero, at a uniform position in the block. Its area is not the water
+surface but a shore strip of width \mskey{pools.shoreline_width_m}\,m, since
+larvae concentrate at the margins. The data are class counts per block, so the
+shore length is estimated, not measured. With $S=\sqrt{a_b}$ and $n$ the
+water plus flooded-vegetation pixels of the block (of 100), a mixed block has
+$L=\min\bigl(S,\;0.4\,S\sqrt{\min(n,100-n)}\bigr)$ and a full block has $S$ for
+each of its four neighbours that is land without water; open water has no
+pool. The strip $L$ times the width is shared between the two types by pixel
+count. This estimate has not been checked against 10\,m data. Sea pixels are
+excluded by the ingest coastline mask.
 
 \textbf{Area and threshold of a random pool.} The area of a random pool
 follows a lognormal distribution truncated to
@@ -1235,6 +1242,7 @@ water state of the day.
 \code{area_xi_correlation} & $\rho_c$, size--threshold correlation & -- & \mskey{pools.area_xi_correlation} & engineering prior; swept \\
 \code{block_degrees} & side of the generation block & degrees & \mskey{pools.block_degrees} & engineering prior \\
 \code{water_block_min_fraction} & smallest water or wetland fraction that creates a permanent pool & -- & \mskey{pools.water_block_min_fraction} & engineering prior \\
+\code{shoreline_width_m} & width of the shore strip that is habitat in permanent water & m & \mskey{pools.shoreline_width_m} & engineering prior \\
 \code{cell_size_hint_m} & default AOI cell size & m & \mskey{ingest.cell_size_hint_m} & model definition \\
 \end{longtable}
 

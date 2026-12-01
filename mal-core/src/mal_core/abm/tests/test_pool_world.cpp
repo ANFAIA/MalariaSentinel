@@ -23,6 +23,7 @@ PoolsCfg default_cfg() {
     c.area_xi_correlation = 0.9;
     c.block_degrees = 0.0009;
     c.water_block_min_fraction = 0.01;
+    c.shoreline_width_m = 0.5;
     return c;
 }
 

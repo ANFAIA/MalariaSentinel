@@ -381,6 +381,7 @@ class Pools(_StrictModel):
     area_xi_correlation: float
     block_degrees: float
     water_block_min_fraction: float
+    shoreline_width_m: float
 
 
 class Larva(_StrictModel):
@@ -794,6 +795,8 @@ class ModelConfig(_StrictModel):
                 errors.append(f"pools.{key} must be > 0")
         if not (0.0 < pools.water_block_min_fraction <= 1.0):
             errors.append("pools.water_block_min_fraction must be in (0, 1]")
+        if pools.shoreline_width_m <= 0:
+            errors.append("pools.shoreline_width_m must be > 0")
         ovi = self.oviposition
         if ovi.perception_radius_m <= 0:
             errors.append("oviposition.perception_radius_m must be > 0")

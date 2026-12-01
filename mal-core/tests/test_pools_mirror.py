@@ -142,12 +142,23 @@ def test_fixture_registry_matches_scalar_reference(params):
                     y = 0.9 * float(ndtri(u3)) + math.sqrt(1 - 0.81) * float(ndtri(u4))
                     xi = 0.5 * math.erfc(y / math.sqrt(2))
                     rows.append((iy, ix, t, j, (ix + u1) * params.block_degrees, (iy + u2) * params.block_degrees, area, xi))
+            n_wet = int(counts[by, bx, 0] + counts[by, bx, 3])
+            dry = sum(
+                1 for y2, x2 in ((by - 1, bx), (by + 1, bx), (by, bx - 1), (by, bx + 1))
+                if 0 <= y2 < n_y and 0 <= x2 < n_x
+                and counts[y2, x2].sum() > 0 and counts[y2, x2, 0] + counts[y2, x2, 3] == 0
+            )
+            side = math.sqrt(a_b * 1e6)
+            if n_wet >= 100:
+                shore = side * dry
+            else:
+                shore = min(side, 0.4 * side * math.sqrt(min(n_wet, 100 - n_wet)))
             for t, cls in ((3, 0), (4, 3)):
-                if c[cls] >= 0.01:
+                if c[cls] >= 0.01 and shore > 0:
                     st = _mix64(seed, ix, iy, t, 0)
                     u1, st = _u(st); u2, st = _u(st)
                     rows.append((iy, ix, t, 0, (ix + u1) * params.block_degrees, (iy + u2) * params.block_degrees,
-                                 c[cls] * a_b * 1e6, 0.0))
+                                 shore * params.shoreline_width_m * c[cls] * 100.0 / n_wet, 0.0))
     rows.sort(key=lambda r: r[:4])
     assert len(tab) == len(rows)
     assert np.array_equal(tab.type, [r[2] for r in rows])
@@ -167,10 +178,15 @@ def test_fixture_structural_counts(params):
     water = in_block(1, 0) & (tab.type == P.PoolType.SURFACE)
     assert water.sum() == 1 and tab.xi[water][0] == 0.0
     a_b = float(P.block_area_km2(iy0, params.block_degrees))
-    assert abs(tab.area_m2[water][0] - 1.0 * a_b * 1e6) < 1e-6
+    # Full water block: the habitat is one shore strip per dry-land neighbour.
+    dry = sum(1 for bx, by in ((0, 0), (2, 0), (1, 1))
+              if counts[by, bx].sum() > 0 and counts[by, bx, 0] + counts[by, bx, 3] == 0)
+    assert abs(tab.area_m2[water][0] - dry * math.sqrt(a_b * 1e6) * params.shoreline_width_m) < 1e-6
     assert (in_block(0, 0) & (tab.type != P.PoolType.OPEN)).sum() == 0     # pure grass: open only
     wet = in_block(1, 1) & (tab.type == P.PoolType.WETLAND)
-    assert wet.sum() == 1 and abs(tab.area_m2[wet][0] - 0.01 * float(P.block_area_km2(iy0 + 1, params.block_degrees)) * 1e6) < 1e-6
+    # One wet pixel: the perimeter of a 10 m square (0.4 block sides).
+    side = math.sqrt(float(P.block_area_km2(iy0 + 1, params.block_degrees)) * 1e6)
+    assert wet.sum() == 1 and abs(tab.area_m2[wet][0] - 0.4 * side * params.shoreline_width_m) < 1e-6
     assert np.array_equal(tab.id, np.arange(len(tab)))
     order = np.lexsort((tab.j, tab.type, tab.ix, tab.iy))
     assert np.array_equal(order, np.arange(len(tab)))                      # ids ascend by (iy, ix, type, j)

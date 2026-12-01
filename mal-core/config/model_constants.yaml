@@ -427,6 +427,7 @@ pools:        # registro de charcas individuales (plan charcas-individuales, TP 
   area_xi_correlation: 0.9    # [adimensional] ρ_c: correlación gaussiana entre el percentil del área y el umbral ξ [EP]
   block_degrees: 0.0009       # [grados] lado del bloque de generación (≈100 m) [EP]
   water_block_min_fraction: 0.01   # [fracción] fracción mínima de agua o humedal del bloque para crear la charca permanente [EP]
+  shoreline_width_m: 0.5      # [m] ancho de la franja de orilla que es hábitat de cría en el agua permanente; Kibret 2019 (umbral de profundidad usado como ancho) [EP]
 
 larva:        # competencia larvaria por área (plan charcas-individuales, TP §5)
   survival_s0: 0.532          # [fracción] supervivencia basal hasta pupa de la Beverton-Holt de fase completa; ajuste a Muriu 2013 [A]
