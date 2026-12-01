@@ -9,6 +9,23 @@
 
 ---
 
+## Estado
+
+*Aplicado en `sim/charcas-individuales` (2026-12-01), sin subir a remoto:*
+
+*   **Bug del lote (§7, paso 1 de §10):** commit `04f3e30`. Un sorteo de 0 huevos queda en 0; `gonotrophic.egg_batch_min` solo se aplica a sorteos positivos. El sorteo pasa a la función libre `draw_egg_batch`, con la misma llamada al RNG. Un sorteo de 0 no añade lote ni registro de puesta. Prueba: a 36 °C, 0 en 1000 sorteos. El texto de ODD se corrige en `cf9d265`.
+*   **Claves sin uso (§7, paso 2 de §10):** commit `d11eeee`. Se retiran `probing_success_rate` y `gonotrophic_arrest_prob_dry` del YAML, del parser y del volcado C++, del esquema Python, de la lista de claves y de la regla de aestivación. Rechazo: el esquema Python (`extra=forbid`) las reporta como no reconocidas; hay prueba. `gonotrophic.feeding_success_rate` se conserva porque el motor la usa. Se regeneran `macros.tex` y `params-abm.tex`.
+
+*No aplicado:*
+
+*   **Geometría de orilla (P1, §8 y paso 3 de §10):** bloqueado por una decisión de diseño. El artefacto de 100 m guarda solo recuentos por clase (9 planos, 0 a 100 por bloque). La ruta de Earth Engine reduce los píxeles de 10 m a fracciones y no conserva el raster de 10 m, así que el pipeline no tiene adyacencia a 10 m. Opciones: (a) calcular en Earth Engine, con vecindad de 10 m, un campo de longitud de orilla por bloque (contrato `habitat` 5.0 → 5.1; no comprobable sin credenciales); (b) exportar un raster de etiquetas de 10 m y usar `class_counts_from_label_raster`. No se implementó la aproximación de un píxel por bloque mixto.
+
+*Medido:* no hay medición nueva. No se ejecutó ninguna simulación en esta sesión. La cifra de §7 (36 °C, el mínimo infla las larvas) viene del binario anterior al cambio.
+
+*Verificación:* ctest 321/321 (319 previas y 2 nuevas). Python con la configuración del repositorio (sin los dos módulos de torch): 675 passed; 1 failed, `test_prediction_pipeline::test_state_loader_fallback_and_shape`, que ya fallaba; 61 errors en `test_scenarios.py`, porque `data/accra-coastal-test/` no existe en este worktree y el fixture escribe en `data/`. La cifra previa de 736 corresponde a esos 675 más los 61 que necesitan los datos. Pool scenarios y pool engine: 31 passed. `tools/gen_concepts_values.py --check`: correcto.
+
+---
+
 ## Para decidir
 
 Lo que sigue es lo que el autor debe decidir. Cada decisión tiene una recomendación y lo que pasa si no se toma.
