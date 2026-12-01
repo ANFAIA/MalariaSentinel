@@ -160,6 +160,7 @@ Direct binary invocation (matching what the wrapper does):
 
 - **Grid/inputs**: `--aoi` | `--bbox/--crs/--resolution-m/--scale`, `--env`, `--lc-class-fractions`, `--hosts`, `--wind-field`
 - **Run shape**: `--year --month --days(1..731) --seed --n-rollouts --threads --snapshot-every --max-population`
+- **Threads**: `--threads` (0 = all) is split between rollouts and, inside each one, the host-seeking flights. Results do not depend on the number of threads; `tools/abm_regression.py check --threads 1 8` verifies it byte for byte.
 - **Mosquito dynamics**: `--disperse-prob/--disperse-sigma-m/--disperse-max-m`, `--larva-bh-alpha`, `--seeding-mode`, `--init-frac`, detection-seeding flags (`--detection-points`, `--n-adults-per-detection`, …)
 - **Transmission**: `--beta-hv`, `--beta-vh`, `--human-incubation-days`, `--human-infectious-days`, `--immunity-duration-days`, `--initial-human-prevalence`, outbreak flags (`--human-outbreak-day/--foci/--cases/--min-density`, `--human-foci-coords`, …)
 - **Outputs**: `--emit-cohort-log`, `--emit-transmission-log`, `--transmission-snapshot-every`
