@@ -110,6 +110,8 @@ public:
         cascade_ = p; cascade_set_ = true; micro_seed_ = micro_seed;
     }
     bool cascade_enabled() const;
+    // Threads of the flight pass; the results do not depend on it.
+    void set_flight_threads(int n) { flight_threads_ = n > 1 ? n : 1; }
     const CascadeParams& cascade_params() const { return cascade_; }
 
     // Read-only access to gonotrophic parameters.
@@ -215,6 +217,7 @@ private:
 
     // Transmission (M7.4 non-owning pointers).
     const HumanCompartmentGrid*  human_grid_             = nullptr;
+    int flight_threads_ = 1;
     const TransmissionParams*    transmission_params_    = nullptr;
 
     // M7.8: active species params. Default = An. coluzzii.

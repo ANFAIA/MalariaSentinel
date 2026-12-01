@@ -1015,7 +1015,13 @@ OUTPUT
     if (threads > 0) {
         omp_set_num_threads(threads);
     }
-#pragma omp parallel for schedule(dynamic, 1)
+    // Threads are shared between the rollouts and the flight pass inside each
+    // one (a second, nested level). With one rollout they all go to the flights.
+    const int total_threads = omp_get_max_threads();
+    const int rollout_threads = std::max(1, std::min(n_rollouts, total_threads));
+    const int flight_threads = std::max(1, total_threads / rollout_threads);
+    omp_set_max_active_levels(2);
+#pragma omp parallel for schedule(dynamic, 1) num_threads(rollout_threads)
     for (int i = 0; i < n_rollouts; ++i) {
         const uint64_t seed_rollout =
             static_cast<uint64_t>(seed) + static_cast<uint64_t>(i);
@@ -1046,6 +1052,7 @@ OUTPUT
         }
         auto& engine = *engine_ptr;
         engine.set_max_population(max_population);
+        engine.set_flight_threads(flight_threads);
 
         // -- debug instrumentation (M7.0 population-crash investigation)
         // When the user passes --debug-population, the submodel emits

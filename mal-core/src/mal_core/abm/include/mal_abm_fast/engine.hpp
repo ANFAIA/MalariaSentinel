@@ -137,6 +137,9 @@ public:
     // Operational population guard. 0 = disabled; positive value throws in
     // step() when the total adult count exceeds it. Set before calling step().
     void set_max_population(int64_t v) { max_population_ = v; }
+
+    // Threads of the host-seeking flight pass (does not change results).
+    void set_flight_threads(int n) { sub_->set_flight_threads(n); }
     int64_t max_population() const { return max_population_; }
 
 private:

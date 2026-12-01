@@ -60,6 +60,9 @@ void TransmissionModel::init(
     h_ = h;
     w_ = w;
     params_ = params;
+    // The copy would share the caller's counters; each model owns its own, or
+    // parallel rollouts would add into (and reset) one another's.
+    params_.daily_event_counters = std::make_shared<TransmissionDailyEventCounters>();
     rng_ = Prng(seed);
 
     history_.clear();

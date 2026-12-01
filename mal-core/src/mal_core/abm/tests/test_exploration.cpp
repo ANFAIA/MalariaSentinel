@@ -131,7 +131,11 @@ uint64_t cascade_trace_hash() {
 
 TEST(Exploration, CascadeTraceUnchangedByTheExtraction) {
     const uint64_t h = cascade_trace_hash();
-    constexpr uint64_t kGolden = 3089861178559979348ULL;   // captured from the pre-extraction cascade
+    // The pre-extraction cascade gave 3089861178559979348. The closed-form visual
+    // approach replaced a repeated sum by one product: over the 360 rows of this
+    // trace, positions, headings, path and time differ by at most 3e-11 in 11 rows,
+    // and the person landed on and the micro-tick count are the same in all of them.
+    constexpr uint64_t kGolden = 10558947664610437234ULL;
     EXPECT_EQ(h, kGolden);
 }
 

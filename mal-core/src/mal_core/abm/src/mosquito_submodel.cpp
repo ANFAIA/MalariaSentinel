@@ -65,7 +65,8 @@ struct TransmissionDebugStats {
     int64_t params_disabled  = 0;
 };
 
-TransmissionDebugStats g_tdbg;
+// Per thread: rollouts run in parallel and each one feeds on its own thread.
+thread_local TransmissionDebugStats g_tdbg;
 
 inline bool transmission_debug_enabled() {
     static const bool on = (std::getenv("MAL_ABM_TRANSMISSION_DEBUG") != nullptr);
@@ -719,27 +720,78 @@ void MosquitoSubmodel::cascade_feeding_pass(
     const int32_t W = hg.w();
     const int32_t hour0 = 6;   // the day starts at 06:00 (plan §12.2)
 
-    for (int64_t i = 0; i < soa_.n_alive; ++i) {
-        const size_t si = static_cast<size_t>(i);
-        if (soa_.stage[si] != 1 || soa_.sex[si] != 1) continue;
-        if (static_cast<GonotrophicState>(soa_.gonotrophic_state[si]) !=
-            GonotrophicState::HOST_SEEKING) continue;
-        ++n_attempts;
+    // Two passes over batches of host-seeking females (plan rendimiento-abm 1a).
+    // A flight only reads the people and the wind and draws from streams of her
+    // own (uid, day, phase), so pass 1 flies them in parallel. Pass 2 applies
+    // the meals serially in SoA order: the ledger, the transmission draws (shared
+    // rng_) and the events keep the order of a serial loop, and the result does
+    // not depend on the number of threads.
+    struct Flown {
+        int64_t i = 0;                   // SoA index
+        FlightState fs;
+        PhaseOutcome out;
+        int phase = -1;                  // phase in which she landed, -1 = did not
+        bool animal = false;             // animal day: no flight
+    };
+    constexpr size_t kBatch = 100'000;
+    std::vector<Flown> batch;
+    batch.reserve(std::min(kBatch, static_cast<size_t>(soa_.n_alive)));
 
-        const uint64_t uid = static_cast<uint64_t>(soa_.uid[si]);
-        auto stream = [&](int phase) {
-            uint64_t st = micro_seed_ ^ (uid * 0x9E3779B97F4A7C15ULL) ^
-                          (static_cast<uint64_t>(day_idx) << 20) ^
-                          (static_cast<uint64_t>(phase) + 1ULL);
-            return Prng(splitmix64(st));
-        };
+    auto stream_of = [&](size_t si, int phase) {
+        uint64_t st = micro_seed_ ^ (static_cast<uint64_t>(soa_.uid[si]) * 0x9E3779B97F4A7C15ULL) ^
+                      (static_cast<uint64_t>(day_idx) << 20) ^
+                      (static_cast<uint64_t>(phase) + 1ULL);
+        return Prng(splitmix64(st));
+    };
 
-        // Host class of the day: the preference enters the DRAW, not the
-        // gradient. Animals have no individuals yet (Paso 2c): an animal day
-        // feeds on the livestock of the current cell, with no flight.
-        Prng pick = stream(7);
+    auto fly = [&](Flown& f) {
+        const size_t si = static_cast<size_t>(f.i);
+        // Host class of the day: the preference enters the DRAW, not the gradient.
+        Prng pick = stream_of(si, 7);
         if (pick.uniform_double() >= static_cast<double>(species_params_.pref_human) &&
             host_landscape_ != nullptr) {
+            f.animal = true;
+            return;
+        }
+        FlightState& fs = f.fs;
+        fs.x = soa_.pos_x[si];
+        fs.y = soa_.pos_y[si];
+        double clock_h = static_cast<double>(hour0);
+        for (int p = 0; p < PHASE_WEIGHT_COUNT; ++p) {
+            const double dur = cascade_.phase_duration_hours[static_cast<size_t>(p)];
+            const double mid_h = clock_h + dur / 2.0;
+            clock_h += dur;
+            if (cascade_.phase_flight_seconds(p) <= 0.0) continue;
+            WindSample w;
+            if (wind_field_) {
+                const LonLat ll = xy_to_lonlat(aoi, fs.x, fs.y);
+                const WindVector wv = wind_field_->wind_at(
+                    ll.lon, ll.lat, current_day_index_,
+                    static_cast<int>(std::fmod(mid_h, 24.0)));
+                w.u = wv.u;
+                w.v = wv.v;
+            }
+            Prng rng = stream_of(si, p);
+            const PhaseOutcome out = fly_phase(
+                cascade_, hg, fs, p, w, width_m, height_m, rng);
+            if (out.landed) {
+                f.out = out;
+                f.phase = p;
+                break;                               // fed: no more flight today
+            }
+        }
+    };
+
+    auto apply = [&](const Flown& f) {
+        const int64_t i = f.i;
+        const size_t si = static_cast<size_t>(i);
+        ++n_attempts;
+
+        if (f.animal) {
+            // Animals have no individuals yet (Paso 2c): an animal day feeds on
+            // the livestock of the current cell, with no flight.
+            Prng pick = stream_of(si, 7);
+            (void)pick.uniform_double();             // the host-class draw
             const HostCell hc = host_landscape_->at(soa_.row[si], soa_.col[si]);
             const double nc = hc.cattle_present, ng = hc.goats_present, ns = hc.sheep_present;
             const double tot = nc + ng + ns;
@@ -765,36 +817,13 @@ void MosquitoSubmodel::cascade_feeding_pass(
                 ev.y = soa_.pos_y[si];
                 bite_ledger_.record_event(ev);
             }
-            continue;
+            return;
         }
 
-        FlightState fs;
-        fs.x = soa_.pos_x[si];
-        fs.y = soa_.pos_y[si];
-        double clock_h = static_cast<double>(hour0);
-        for (int p = 0; p < PHASE_WEIGHT_COUNT; ++p) {
-            const double dur = cascade_.phase_duration_hours[static_cast<size_t>(p)];
-            const double mid_h = clock_h + dur / 2.0;
-            clock_h += dur;
-            if (cascade_.phase_flight_seconds(p) <= 0.0) continue;
-            WindSample w;
-            if (wind_field_) {
-                const double lat = aoi.south + fs.y / kMetresPerDegLat();
-                const LonLat ll = xy_to_lonlat(aoi, fs.x, fs.y);
-                (void)lat;
-                const WindVector wv = wind_field_->wind_at(
-                    ll.lon, ll.lat, current_day_index_,
-                    static_cast<int>(std::fmod(mid_h, 24.0)));
-                w.u = wv.u;
-                w.v = wv.v;
-            }
-            Prng rng = stream(p);
-            const PhaseOutcome out = fly_phase(
-                cascade_, hg, fs, p, w, width_m, height_m, rng);
-            if (!out.landed) continue;
-
+        const FlightState& fs = f.fs;
+        if (f.phase >= 0) {
             // Landed on a person: the meal is on THAT person.
-            const size_t pi = static_cast<size_t>(out.person);
+            const size_t pi = static_cast<size_t>(f.out.person);
             const int32_t cell = hg.people().cell_id[pi];
             const int32_t prow = cell / W, pcol = cell % W;
             const bool was_inf = soa_.vector_state[si] ==
@@ -808,12 +837,12 @@ void MosquitoSubmodel::cascade_feeding_pass(
             ++n_feeds;
             record_female_feed(si, soa_, HostType::HUMAN, prow, pcol,
                                bite_ledger_, human_grid_, transmission_params_, rng_,
-                               out.person);
+                               f.out.person);
             BiteEvent ev;
             ev.day = static_cast<int32_t>(day_idx);
-            ev.phase = static_cast<uint8_t>(p);
+            ev.phase = static_cast<uint8_t>(f.phase);
             ev.mosquito_uid = soa_.uid[si];
-            ev.person_index = out.person;
+            ev.person_index = f.out.person;
             ev.human_id = hg.people().human_id[pi];
             ev.host = HostType::HUMAN;
             ev.row = prow;
@@ -824,7 +853,6 @@ void MosquitoSubmodel::cascade_feeding_pass(
             ev.vector_infected = was_sus && soa_.vector_state[si] ==
                 static_cast<uint8_t>(VectorTransmissionState::EXPOSED);
             bite_ledger_.record_event(ev);
-            break;                                   // fed: no more flight today
         }
 
         // Write the flight back: metric position -> derived cell and lon/lat.
@@ -838,6 +866,23 @@ void MosquitoSubmodel::cascade_feeding_pass(
         const LonLat ll = xy_to_lonlat(aoi, fs.x, fs.y);
         soa_.lon[si] = static_cast<float>(ll.lon);
         soa_.lat[si] = static_cast<float>(ll.lat);
+    };
+
+    int64_t next = 0;
+    while (next < soa_.n_alive) {
+        batch.clear();
+        for (; next < soa_.n_alive && batch.size() < kBatch; ++next) {
+            const size_t si = static_cast<size_t>(next);
+            if (soa_.stage[si] != 1 || soa_.sex[si] != 1) continue;
+            if (static_cast<GonotrophicState>(soa_.gonotrophic_state[si]) !=
+                GonotrophicState::HOST_SEEKING) continue;
+            batch.emplace_back();
+            batch.back().i = next;
+        }
+        const int64_t n = static_cast<int64_t>(batch.size());
+#pragma omp parallel for schedule(dynamic, 64) num_threads(flight_threads_) if (flight_threads_ > 1)
+        for (int64_t k = 0; k < n; ++k) fly(batch[static_cast<size_t>(k)]);
+        for (const Flown& f : batch) apply(f);
     }
 }
 

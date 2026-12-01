@@ -130,6 +130,37 @@ void explore_step(Flight& f, bool sensed) {
     f.move(dx, dy, len);
 }
 
+// Visual band: no random draw and the same heading at every micro-step (the
+// straight line to the person), so the whole approach is applied at once: the
+// full steps that fit in the distance, the time and the path left, then the
+// same partial step the step-by-step walk would take. Same result as that walk
+// up to rounding. Needs a step shorter than the terminal radius.
+void visual_approach(Flight& f, double d, double bearing) {
+    const CascadeParams& P = f.P;
+    const double v = P.flight_speed_ms, tau = P.dt_terminal_s, s = v * tau;
+    const double ux = std::cos(bearing), uy = std::sin(bearing);
+    raise_stage(f.fs, CascadeStage::VISUAL);
+    if (f.blocked(ux, uy)) {              // the wind holds her until the time runs out
+        const double lb = std::min(s, f.path_left());
+        f.out.micro_ticks += static_cast<int64_t>(std::ceil(f.t_left / (lb / v) - 1e-9));
+        f.fs.flight_used_s += f.t_left;
+        f.t_left = 0.0;
+        return;
+    }
+    const int64_t to_contact = static_cast<int64_t>(std::ceil((d - P.terminal_radius_m) / s));
+    const int64_t fit = std::min(static_cast<int64_t>(std::floor(f.t_left / tau + 1e-9)),
+                                 static_cast<int64_t>(std::floor(f.path_left() / s + 1e-9)));
+    const int64_t n = std::min(to_contact, fit);
+    if (n > 0) {
+        f.move(ux, uy, static_cast<double>(n) * s);
+        f.out.micro_ticks += n;
+    }
+    if (to_contact > fit && f.t_left > 1e-9 && f.path_left() > 1e-9) {
+        f.move(ux, uy, std::min({s, v * f.t_left, f.path_left()}));
+        f.out.micro_ticks += 1;
+    }
+}
+
 // One micro-step towards the locked person. Returns true when she lands.
 bool track_step(Flight& f) {
     const CascadeParams& P = f.P;
@@ -160,6 +191,10 @@ bool track_step(Flight& f) {
     }
 
     const double bearing = std::atan2(ddy, ddx);
+    if (d <= P.visual_radius_m && P.flight_speed_ms * P.dt_terminal_s < P.terminal_radius_m) {
+        visual_approach(f, d, bearing);
+        return false;
+    }
     double dt, len, heading;
     if (d <= P.visual_radius_m) {
         raise_stage(fs, CascadeStage::VISUAL);
