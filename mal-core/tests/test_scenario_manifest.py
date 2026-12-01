@@ -12,8 +12,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from typer.testing import CliRunner
-
 from mal_core.download.catalog import (
     SCENARIO_ARTIFACT,
     catalog_status,
@@ -23,6 +21,7 @@ from mal_core.download.catalog import (
     scenario_key,
 )
 from mal_core.download.manifest import validate_completeness
+from typer.testing import CliRunner
 
 AOI = "synth-test"
 

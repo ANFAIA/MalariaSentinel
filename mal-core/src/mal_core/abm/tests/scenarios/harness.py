@@ -124,7 +124,7 @@ def _collect(out_dir: Path, seed: int) -> dict[str, Any]:
         obs["human_bites_total"] = sum(b["human_successful"] for b in bites)
     # adult cell counts per day from the COG snapshots (band 1 = adult_cell_count, contract 5.0)
     try:
-        import rasterio  # noqa: PLC0415
+        import rasterio
 
         cells = []
         for tif in sorted(out_dir.glob(f"{stem}_day*.tif")):
@@ -442,9 +442,8 @@ def generate_pools(gen: dict[str, Any]) -> list[dict[str, Any]]:
     import math
 
     import numpy as np
-    from scipy.special import ndtr, ndtri
-
     from mal_core.habitat.config import CONFIG
+    from scipy.special import ndtr, ndtri
 
     cfg = CONFIG["pools"]
     n = int(gen["count"])

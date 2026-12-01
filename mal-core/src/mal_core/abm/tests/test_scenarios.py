@@ -41,7 +41,6 @@ import sys
 
 import pytest
 import yaml
-
 from scenarios import harness as h
 
 pytestmark = pytest.mark.skipif(
@@ -146,7 +145,7 @@ def test_seed_sensitivity_of_mortality(scenario_id):
     (a,) = runs_of(scenario_id)
     (b,) = h.run_scenario(scenario_id, out_root=h.CHECK_DIR / "_seed_b",
                           seed_override=a.spec["seed"] + 1)
-    deaths = lambda r: [d["n_deaths"] for d in cohort_days(r)]  # noqa: E731
+    deaths = lambda r: [d["n_deaths"] for d in cohort_days(r)]
     assert deaths(a) != deaths(b)
 
 

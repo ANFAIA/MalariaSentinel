@@ -11,10 +11,9 @@ from pathlib import Path
 
 import numpy as np
 import rasterio
-from rasterio.transform import from_bounds
-
 from mal_core.scoring.scorers.base import NODATA
 from mal_core.scoring.scorers.d15_persistence import LongHorizonPersistenceScorer
+from rasterio.transform import from_bounds
 
 
 def _write_cog(path: Path, grid: np.ndarray) -> None:

@@ -15,10 +15,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 import xarray as xr
-from shapely.geometry import box
-
 from mal_commonlib.data.loaders import dynamic_world as dw
 from mal_core.ingest import daily_nc
+from shapely.geometry import box
 
 B = 0.0009
 SUB = B / 10

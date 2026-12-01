@@ -17,7 +17,6 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-
 from scenarios import harness as h
 
 TESTS = Path(__file__).resolve().parent

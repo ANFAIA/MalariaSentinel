@@ -39,13 +39,16 @@ from pathlib import Path
 
 import numpy as np
 import xarray as xr
-
 from mal_commonlib.aoi import AOI
 from mal_core.download.manifest import update_dataset, validate_completeness
 from mal_core.habitat.config import CONFIG
 from mal_core.ingest.daily_nc import (
-    BLOCK_DEGREES, HABITAT_CONTRACT_VERSION, LC_100M_CLASS_NAMES,
-    LC_100M_MANIFEST_KEY, lc_class_fractions_100m_path, write_lc_class_fractions_100m,
+    BLOCK_DEGREES,
+    HABITAT_CONTRACT_VERSION,
+    LC_100M_CLASS_NAMES,
+    LC_100M_MANIFEST_KEY,
+    lc_class_fractions_100m_path,
+    write_lc_class_fractions_100m,
 )
 
 REPO = Path(__file__).resolve().parents[2]

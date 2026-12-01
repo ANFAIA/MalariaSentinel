@@ -11,7 +11,6 @@ from _habitat_fixtures import (
     write_jrc_features_nc,
     write_rainfall_nc,
 )
-
 from mal_core.ingest.daily_nc import build_daily_env_nc
 
 

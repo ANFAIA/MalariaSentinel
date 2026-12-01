@@ -13,7 +13,6 @@ import json
 
 import pytest
 import yaml
-
 from scenarios import harness as h
 
 FIXTURE = h.SCENARIOS_DIR.parent / "fixtures" / "pool_scenario_example.json"
@@ -119,7 +118,7 @@ def test_pool_scenario_prepares_an_engine_file_with_no_harness_keys(scenario_id)
         assert not (set(eng) & h.HARNESS_KEYS)
         assert set(eng) <= ENGINE_KEYS
         assert eng["variants"] == []
-        assert "pools" in eng and eng["pools"]
+        assert eng.get("pools")
         _validate_pools(eng["pools"])
 
 
@@ -178,9 +177,8 @@ def test_e22_generated_pools_are_deterministic_and_fill_to_z():
 
 
 def test_generated_areas_are_truncated_and_correlated_with_xi():
-    from scipy.stats import spearmanr
-
     from mal_core.habitat.config import CONFIG
+    from scipy.stats import spearmanr
 
     gen = h.load_spec("E25")["pools_generate"]
     pools = h.generate_pools(gen)
