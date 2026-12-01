@@ -1545,8 +1545,8 @@ m_{\text{EFD}}(T)=\frac{\text{EFD}(T)}{\text{EFD}(\mskey{thermal.efd_topt_c})},
 zero outside $[\mskey{thermal.efd_tmin_c},\mskey{thermal.efd_tmax_c}]$\,$^\circ$C and clipped to $[0,1]$. At
 \mskey{thermal.efd_topt_c}$^\circ$C the mean batch is \mskey{gonotrophic.egg_batch_mean} eggs (binomial standard deviation
 7.75). At the thermal thresholds the modifier is zero, so the binomial
-draws zero and the batch is raised to the \mskey{gonotrophic.egg_batch_min}-egg floor: the floor, not
-the thermal response, sets the minimum batch at extreme temperatures.
+draws zero and the batch is zero: no lot is laid. The \mskey{gonotrophic.egg_batch_min}-egg floor
+applies only to a positive draw, so the thermal response, not the floor, sets the batch at extreme temperatures.
 
 \begin{longtable}{@{}L{3.3cm}L{4.4cm}L{1.4cm}L{1.5cm}L{3.9cm}@{}}
 \caption{Parameters of the gonotrophic submodel.}\label{tab:gonoparams}\\
@@ -1565,7 +1565,7 @@ the thermal response, sets the minimum batch at extreme temperatures.
 \code{feeding_success_rate} & PROBING $\to$ BLOOD\_FED & -- & \mskey{gonotrophic.feeding_success_rate} & literature anchor; \emph{not consumed at run time} (Appendix~A.2) \\
 \code{egg_batch_mean} & mean of the binomial draw & eggs & \mskey{gonotrophic.egg_batch_mean} & engineering prior \\
 \code{egg_batch_n} & trials of the binomial draw & trials & \mskey{gonotrophic.egg_batch_n} & engineering prior \\
-\code{egg_batch_min} & lower clamp & eggs & \mskey{gonotrophic.egg_batch_min} & engineering prior \\
+\code{egg_batch_min} & lower clamp (positive draws only) & eggs & \mskey{gonotrophic.egg_batch_min} & engineering prior \\
 \code{egg_batch_max} & upper clamp & eggs & \mskey{gonotrophic.egg_batch_max} & engineering prior \\
 \code{resting_duration_days} & post-feed rest & d & \mskey{gonotrophic.resting_duration_days} & engineering prior; rounded down, one update \\
 \code{efd_max_eggs_per_day} & EFD scale & eggs female$^{-1}$ d$^{-1}$ & \mskey{thermal.efd_max_eggs_per_day} & calibration scale, not absolute EFD \\
@@ -1581,7 +1581,7 @@ reproductive system. The batch size is a binomial draw rather than a
 fixed mean so that individual females vary; the thermal modifier ties
 fecundity to the same per-cell temperature that drives development and
 survival. The clamp keeps a batch within a plausible range but, as noted,
-it also imposes a \mskey{gonotrophic.egg_batch_min}-egg minimum when the thermal modifier is zero.
+it imposes a \mskey{gonotrophic.egg_batch_min}-egg minimum on every positive draw, and a zero draw (thermal modifier zero) stays zero.
 
 \subsection{Seek an oviposition site and oviposit}
 
