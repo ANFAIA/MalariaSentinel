@@ -6,8 +6,10 @@
 // domain gif-h. It is a diagnostic view, never a model input: a rendering
 // failure must not abort the simulation (observe()/finish() never throw).
 //
-// Shape encodes scale (plan 04 §2.2): square = patch/cohort aggregate,
-// circle = individual adult agent.
+// Encoding (rendering only): pools are one marker each when there are few
+// and one shaded screen block each when there are many; adults are a density
+// per screen block (fixed log scale) plus one marker per adult while there
+// are few (<= 3000). No zoom inset: the whole study area is on the map.
 #pragma once
 
 #include <memory>
