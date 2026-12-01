@@ -219,3 +219,28 @@ TEST(MalAbmFastMosquitoSubmodel, PoolFieldsFollowTheAgentThroughCompaction) {
         EXPECT_EQ(soa.has_heading[i], static_cast<uint8_t>(u % 2U));
     }
 }
+
+// poblacion-y-charcas §7: a zero draw (temperature outside the EFD range) stays
+// zero; the egg_batch_min floor applies to positive draws only.
+TEST(MalAbmFastEggBatch, ZeroBatchAt36CStaysZero) {
+    using namespace mal_abm_fast;
+    const GonotrophicParams p;   // model_constants.yaml: n 240, mean 120, min 30, max 170
+    Prng rng(20260301);
+    for (int i = 0; i < 1000; ++i) {
+        EXPECT_EQ(draw_egg_batch(rng, p, 36.0F), 0) << "draw " << i;
+    }
+}
+
+TEST(MalAbmFastEggBatch, FloorAppliesToPositiveDraws) {
+    using namespace mal_abm_fast;
+    GonotrophicParams p;
+    p.egg_batch_n = 1;
+    p.egg_batch_mean = 1;               // p = 1 at the optimum (modifier 1 at 25 C)
+    p.egg_batch_min = 30;
+    p.egg_batch_max = 170;
+    Prng rng(7);
+    EXPECT_EQ(draw_egg_batch(rng, p, 25.0F), 30);   // positive draw 1 raised to the floor
+
+    p.egg_batch_mean = 0;               // p = 0: draw 0 stays 0 even with a positive floor
+    EXPECT_EQ(draw_egg_batch(rng, p, 25.0F), 0);
+}

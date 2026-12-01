@@ -44,6 +44,12 @@ class HumanCompartmentGrid;
 class PoolRuntime;
 struct TransmissionParams;
 
+/// Egg batch of one oviposition at water temperature `temp_c` (NaN: no modifier).
+/// One binomial draw, scaled by the EFD thermal modifier. The clamp to
+/// [egg_batch_min, egg_batch_max] applies only to a POSITIVE draw: a draw of 0
+/// (temperature outside the EFD range, modifier 0) stays 0 (poblacion-y-charcas §7).
+int32_t draw_egg_batch(Prng& rng, const GonotrophicParams& p, float temp_c);
+
 /// Per-day population statistics, populated by advance_day().
 struct DailyStats {
     int64_t day             = 0;

@@ -468,21 +468,29 @@ void MosquitoSubmodel::advance_day(const AOI& aoi) {
 // Shared helpers and the pool route (plan charcas-individuales, TP sections 4, 8)
 // ---------------------------------------------------------------------------
 
-int32_t MosquitoSubmodel::draw_egg_batch_(float temp_c) {
+int32_t draw_egg_batch(Prng& rng, const GonotrophicParams& p, float temp_c) {
     // Egg batch size is a stochastic binomial draw (per female, per
     // oviposition), clamped to the species' feasible range. The per-trial
     // probability is scaled by the EFD thermal modifier (birth_rate.hpp, in
     // [0,1]) of the water temperature; temperature extremes zero the batch.
     // NaN temp -> no modifier.
-    double p_batch = static_cast<double>(gonotrophic_params_.egg_batch_mean) /
-                     static_cast<double>(gonotrophic_params_.egg_batch_n);
+    double p_batch = static_cast<double>(p.egg_batch_mean) /
+                     static_cast<double>(p.egg_batch_n);
     if (!std::isnan(static_cast<double>(temp_c))) {
         p_batch *= birth_rate_modifier(static_cast<double>(temp_c));
     }
-    int32_t eggs = rng_.binomial(gonotrophic_params_.egg_batch_n, p_batch);
-    if (eggs < gonotrophic_params_.egg_batch_min) eggs = gonotrophic_params_.egg_batch_min;
-    if (eggs > gonotrophic_params_.egg_batch_max) eggs = gonotrophic_params_.egg_batch_max;
+    int32_t eggs = rng.binomial(p.egg_batch_n, p_batch);
+    // The floor applies to a positive draw only: a zero draw is a laid-nothing
+    // batch and must stay zero (poblacion-y-charcas §7).
+    if (eggs > 0) {
+        if (eggs < p.egg_batch_min) eggs = p.egg_batch_min;
+        if (eggs > p.egg_batch_max) eggs = p.egg_batch_max;
+    }
     return eggs;
+}
+
+int32_t MosquitoSubmodel::draw_egg_batch_(float temp_c) {
+    return draw_egg_batch(rng_, gonotrophic_params_, temp_c);
 }
 
 void MosquitoSubmodel::push_adult_(int64_t uid, int32_t row, int32_t col, uint8_t sex,
@@ -564,10 +572,14 @@ int64_t MosquitoSubmodel::pool_search_(size_t si, const AOI& aoi) {
     if (out.kind == GravidSearchOutcome::Kind::Oviposited) {
         const Pool& pool = pools_->world().pool(out.target_pool_id);
         const int32_t eggs = draw_egg_batch_(pools_->forcing().temp_c[pool.cell]);
-        out.lot.count = static_cast<float>(eggs);
-        pools_->context().bank->add_lot(out.lot);
         soa_.target_pool_id[si] = out.target_pool_id;
-        pools_->record_oviposition(soa_.uid[si], day);
+        // A zero batch (temperature outside the EFD range) adds no lot: an empty
+        // lot would still reach resolve_arrivals(), which resets that pool's p and n.
+        if (eggs > 0) {
+            out.lot.count = static_cast<float>(eggs);
+            pools_->context().bank->add_lot(out.lot);
+            pools_->record_oviposition(soa_.uid[si], day);
+        }
         laid = eggs;
     }
     if (out.kind != GravidSearchOutcome::Kind::Explored) {
