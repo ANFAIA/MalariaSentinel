@@ -95,6 +95,8 @@ Además de la rejilla de celdas, el ABM mantiene una capa de **parches** de háb
 *   **Resto de la puerta de W2: en verde.** E00–E19 idéntico con las charcas apagadas, E20, E22, E26 y E07 pasan, paridad C++/Python con más de 10⁴ charcas y determinismo. E24 y E25 son informes (E24 no alcanza 0,17: 0,52 / 0,62 / 0,74 con τ = 2,5 / 5 / 10 d).
 *   **Qué regula la población.** El análisis de equilibrio (W0b, DIP §3) responde si la capacidad por área acota la abundancia (estimación inicial: no; ver TP §11, fila 17). **Resultado de W0b (2026-11-29, `tools/equilibrium_check.py`):** `R0` a densidad baja ≈ 54 (233 huevos por hembra a lo largo de su vida × 0,532 × supervivencias de huevo y pupa × 0,5), así que la BH solo equilibra con `N/K` ≈ 53; con 1 219 m² de agua por km² (`K` ≈ 2,0·10⁶ larvas/km²) eso son ≈ 3·10⁷ huevos/km²/día y ≈ 2·10⁶ adultos/km², unas 6 veces el extremo alto de Costantini (3·10⁵/km²). **Rama elegida: el lado adulto regula y la abundancia absoluta no es interpretable;** el plan continúa (G3 es un objetivo propio) y toda cifra de abundancia se reporta como relativa a la corrida de referencia.
 *   **CHIRPS v3.0.** Falta confirmar los nombres de fichero de `daily/` (paquete B). El sabor queda fijado en `rnl` (desde 1981), que la serie de Mbita (1999–2000) exige.
+*   **CHIRPS v3.0 se aplaza (2026-12-01, decisión del autor: era una mejora opcional).** El servidor de CHC volvió a responder `429 Too Many Requests` tras 116 de los 426 días de Mbita, pidiendo un día cada vez. Se mantienen la serie y los datos v2.0; los CSV no se han modificado. E24 queda con el resultado v2.0 (no alcanza 0,17), la comparación v2.0/v3.0 (TP §11, fila 14) sin hacer y `ξ` sin decidir. Pendiente de decidir: el loader sigue teniendo v3.0 como valor por defecto y CHC retira v2.0 después de diciembre de 2026.
+*   **Supuestos que mueven la abundancia más del 10 % (W4, 2026-12-01; ver DIP §8).** Pérdida por lluvia (`ℓ_max`, par `(ℓ_max, Q_ref)`, cocientes por etapa y de huevo/pupa), `τ`, radio de percepción, `W_0`, peso de cultivo, y gracia de desecación de L3–L4.
 *   **Salinidad por especie.** Diferida a `m7-3-multi-species.md` (estudio de la salinidad en *Anopheles*: tolerancias por especie, oviposición graduada, eclosión y desarrollo). Aquí solo se conserva el comportamiento actual.
 *   **Referencia adicional de persistencia en Ghana.** Forson et al. 2023 (59 hábitats, estabilidad estacional) queda como contraste de E24, no como objetivo: sus hábitats son sobre todo pozos y estanques con agua subterránea.
 *   **Decisiones sujetas a revisión.** `N_0` de terreno abierto aplicado a todos los tipos; un sorteo de elección por día y hembra; posición uniforme dentro del bloque de 100 m; área de la charca de agua permanente igual a la fracción del bloque.
@@ -748,6 +750,37 @@ La lista incluye las pruebas con una aserción numérica o de comportamiento nue
     *   **`ρ_c`:** si el paso 2 de E24 no se puede ejecutar, busca estudios que relacionen el tamaño de una charca con su persistencia y devuelve la mejor cifra estimada, que se deja como `[EP]` mencionando los estudios y la Premisa 4.
     *   **CHIRPS v3.0:** lista el directorio `daily/` y confirma nombres, formato y sabor.
 *   **Documentación (`G`):** la revisión de coherencia sin diferencias (comando de `docs/concepts/coherence-review.md`) y los documentos de `ingest` y `download` actualizados.
+
+#### Resultados de W4 (2026-12-01, parcial)
+
+**Barridos.** AOI de prueba de Accra, 180 días desde enero de 2024, lluvia de los datos de prueba (CHIRPS 2.0), siembra uniforme de 10 adultos y 50 inmaduros por charca candidata (elección de esta corrida; el plan no la fija), artefacto de 100 m y P1 aplicado. Métrica: media de adultos entre los días 60 y 179. Referencia: 43 670 (semillas 42, 43 y 44: 42 362, 43 784, 44 863). Cada fila son las mismas 3 semillas; el ruido entre semillas llega a unos ±10 puntos.
+
+| Fila TP §11 | Variación | Cambio frente a la referencia |
+|---|---|---|
+| 23 | `ℓ_max` ×0,5 / ×2 | **+1 550 % / −98 %** |
+| 6 | `r_L2 = r_L3` = 0,27 / 1 | **+418 % / −76 %** |
+| 14 | `τ` = 10 / 2,5 d | **+164 % / −51 %** |
+| 25 | L3–L4 como L1–L2 | **+79 %** |
+| 8 | pares `(ℓ_max, Q_ref)` q10 / q30 / q50 / q70 / q90 | **+74 / +31 / +53 / +66 %** y +9 % |
+| 2 | `r_p` = 30 m | **−63 %** |
+| 3 | `W_0` = 0,1 / 1 | **+52 % / −56 %** |
+| 7 | `egg_ratio` = `pupa_ratio` = 0,27 | **−21 %** |
+| 19 | peso de cultivo +0,20 (quitado a abierto) | **+20 %** |
+| 25 | gracia L3–L4 0 / 3 d | **−13 % / +19 %** |
+| 25 | mortalidad diaria L3–L4 0,3 / 0,8 | +8 % / −9 % |
+| 13 | `ρ_c` 0,5 / 1 | −2 % / +8 % |
+| 28 | exploración 50 / 200 m | +8 % / −3 % (50 m incumple `exploration_range_m ≥ co2_activation_radius_m`; el motor lo acepta) |
+| 9 | `κ` ×0,5 / ×2 | −4 % / +6 % |
+| 16 | `N_0` 400 / 1 600 | −3 % / +3 % |
+| 18 | `μ₀` = 0,34 | −5 % |
+| 12 | `δ_fus` 0 / 0,1 | 0 % |
+| P1 | ancho de orilla 0,25 / 1 m | 0 % / +4 % |
+
+**Lectura.** Con estos datos y 180 días, la abundancia la gobiernan la pérdida por lluvia y la memoria de humedad. La competencia (`κ`), la densidad de sitios (`N_0`) y el agua permanente (ancho de orilla) casi no cuentan. No son cifras de abundancia validadas y no incluyen el crecimiento de la corrida anual.
+
+**No hecho.** Escala (un año de Accra, aparcada por el autor); E24 con CHIRPS v3.0; filas 1 (IMERG), 5, 11 y 20 (informes); búsqueda de `ρ_c`.
+
+**Calidad y coherencia.** `ruff` sin configuración propia en el repositorio: 16 avisos en los `.py` añadidos por la rama y 147 en los modificados (no se ha comparado con la base). Señales de coherencia: corregida la cabecera del ODD (contrato 5.0, esquema 4). Quedan menciones al contrato 4.0 y rutas de archivos borrados en los `questions.md` de ingest, scoring, training y prediction, y en `scoring.tex` y `prediction.tex` (sin revisar una a una).
 
 ### 9. Verificación y umbrales
 

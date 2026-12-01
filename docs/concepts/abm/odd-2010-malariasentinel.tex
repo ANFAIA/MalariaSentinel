@@ -9,7 +9,7 @@
 % Source of truth for this description: the repository source tree read
 % on 2026-10-28 (HEAD 5e28644 plus working-tree modifications present on
 % that date). Parameter values: mal-core/config/model_constants.yaml,
-% schema version 2. State contract 4.0; env-NC contract 3.0.
+% schema version 4. State contract 5.0; env-NC contract 3.0.
 % =====================================================================
 \documentclass[11pt,a4paper]{article}
 
@@ -86,7 +86,7 @@
 
 \title{ODD model description of the MalariaSentinel\\
 Anopheles--malaria agent-based model\\[2pt]
-\large (\code{mal_abm_fast}, state contract 4.0, env-NC contract 3.0)}
+\large (\code{mal_abm_fast}, state contract 5.0, env-NC contract 3.0)}
 \author{David Fl\'orez-Mazuera\\MalariaSentinel project}
 \date{28 October 2026}
 
@@ -105,10 +105,10 @@ as implemented in the repository \emph{MalariaSentinel} on 28 October
 modifications present on that date). It describes the model, not its
 command-line interface; the executable and its flags are documented in
 the repository. All model constants are read at run time from
-\code{mal-core/config/model_constants.yaml} (schema version 2), which is
+\code{mal-core/config/model_constants.yaml} (schema version 4), which is
 the single source for both the Python and the C++ sides. No model
 constant has a compiled default: a missing or unknown key aborts the run.
-The state output contract is version 4.0 and the environmental NetCDF
+The state output contract is version 5.0 and the environmental NetCDF
 input contract is version 3.0; the generator string is
 \code{proxy_habitat_v1}. The engine identifies itself as version 0.1.0.
 
