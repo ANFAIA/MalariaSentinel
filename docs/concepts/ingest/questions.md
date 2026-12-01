@@ -43,7 +43,7 @@ contract names and versions come from `docs/concepts/contracts.yaml` and
 **1. What question does the ingest stage exist to answer, and what would
 count as it having answered it? What is explicitly *not* its job?**
 
-- Citation: `mal-core/src/mal_core/ingest/__init__.py:1-10` (the three public
+- Citation: `mal-core/src/mal_core/ingest/__init__.py` (the three public
   builders), `mal-core/src/mal_core/ingest/daily_nc.py:1-40` (module
   docstring: "the daily env NetCDF + static habitat patches for an AOI"),
   `mal-core/src/mal_core/ingest/env.py:1-13` (module docstring:
@@ -61,7 +61,7 @@ count as it having answered it? What is explicitly *not* its job?**
 expose?**
 
 - Citation: `mal-core/src/mal_core/cli.py:196-239` (the `ingest`
-  subcommand), `mal-core/src/mal_core/ingest/__init__.py:1-10`,
+  subcommand), `mal-core/src/mal_core/ingest/__init__.py`,
   `mal-core/src/mal_core/ingest/env.py:112-118` (`build_env_tensor`),
   `mal-core/src/mal_core/ingest/hosts.py:36-48` (`build_host_dataset`),
   `mal-core/src/mal_core/ingest/daily_nc.py:150-158` (`build_daily_env_nc`).
@@ -76,7 +76,7 @@ manifest keys does it claim for them?**
 - Citation: `mal-core/src/mal_core/download/catalog.py:55-92`
   (`INGEST_ARTIFACTS`: `env`, `habitat`, `host_static`, `host_manifest`),
   `mal-core/src/mal_core/ingest/daily_nc.py:466` (env NC name),
-  `mal-core/src/mal_core/ingest/env.py:172` (gpkg name),
+  `mal-core/src/mal_core/ingest/env.py` (gpkg name),
   `mal-core/src/mal_core/ingest/hosts.py:186` (host NC name),
 - Answer: four artefact keys, of which three are marked
   `required_for_abm=True` (`env`, `habitat`, `host_static`). On-disk names:
@@ -163,9 +163,9 @@ each input, and what does the reduction cost?**
 **8. Is the cell area of the frame computed correctly, and by which
 formula?**
 
-- Citation: `mal-core/src/mal_core/habitat/capacity.py:39-46`
+- Citation: `habitat/capacity.py (retirado, en 409da7f3):39-46`
   (`cell_area_km2`: `resolution_m² · cos(lat) / 1e6`),
-  `mal-core/src/mal_core/abm/include/mal_abm_fast/habitat_availability.hpp:188-194`
+  `mal-core/src/mal_core/abm/include/mal_abm_fast/habitat_availability.hpp`
   (the C++ mirror, same formula),
   `mal-core/src/mal_core/abm/src/coordinator.cpp:130-134` (the engine uses
   the **row-centre** latitude and `aoi_.resolution_m`),
@@ -362,11 +362,11 @@ broadcast?**
 **18. [retired] Where is the static breeding-habitat potential H computed, and what
 exactly is it?**
 
-- Citation: `mal-core/src/mal_core/habitat/potential.py:50-80`
+- Citation: `habitat/potential.py (retirado, en 409da7f3):50-80`
   (`static_potential`: the six H values from the five feature planes),
-  `mal-core/src/mal_core/habitat/potential.py:18-23` (the mapping in
-  prose), `mal-core/src/mal_core/habitat/potential.py:82-90`
-  (`total_potential`), `mal-core/src/mal_core/habitat/potential.py:103-111`
+  `habitat/potential.py (retirado, en 409da7f3):18-23` (the mapping in
+  prose), `habitat/potential.py (retirado, en 409da7f3):82-90`
+  (`total_potential`), `habitat/potential.py (retirado, en 409da7f3):103-111`
   (NaN → 0, clipped to [0, 1]).
 - Answer: in Python, in one pure function of five feature planes, producing
   six per-cell values in [0, 1]:
@@ -385,7 +385,7 @@ exactly is it?**
 
 - Citation: `mal-core/config/model_constants.yaml:42-45`
   (`urban.beta_urban`, `urban.rain_pools_built_damage`),
-  `mal-core/src/mal_core/habitat/potential.py:44-49` (the two constants read
+  `habitat/potential.py (retirado, en 409da7f3):44-49` (the two constants read
   from `CONFIG`), `mal-core/src/mal_core/habitat/README.md:1-12` (the
   "single source of shared model constants" rule), `tools/check_no_constants.sh`
   (the anti-hardcode guard).
@@ -445,7 +445,7 @@ habitat types and their temporal classes?**
   (`species_accuracy`: `Σ_g w[g]·H[g]·A[g]`, clipped to [0,1]),
   `:183-185` (`k_habitat = species.k_ref · cell_area_km2 · max(0, S)`),
   `mal-core/config/model_constants.yaml:47-52` (`species.k_ref = 50.0`),
-  versus `mal-core/src/mal_core/habitat/capacity.py:30` and `:79-95`
+  versus `habitat/capacity.py (retirado, en 409da7f3):30` and `:79-95`
   (the Python diagnostic path uses `K_REF_DIAG_PER_KM2 = 0.143 · 9.3 · 1e6`,
   a different constant, explicitly documented as *not* the engine's).
 - Answer: **not in ingest.** S and K are computed by the ABM every day.
@@ -459,7 +459,7 @@ habitat types and their temporal classes?**
 **23. [retired] Do the Python and C++ habitat models compute the same H, and the same
 total?**
 
-- Citation: `mal-core/src/mal_core/habitat/potential.py:71-79` (Python's six
+- Citation: `habitat/potential.py (retirado, en 409da7f3):71-79` (Python's six
   H values, including `wetland_pluvial = lc_wetland`) versus
   `mal-core/src/mal_core/abm/include/mal_abm_fast/habitat_availability.hpp:56-85`
   (C++: `JRC_PERSISTENT`, `URBAN_PERSISTENT`, `WETLAND`, `OPEN_PLUVIAL`,
@@ -489,7 +489,7 @@ and in the engine?**
   `RuntimeError` when the census is empty) versus
   `mal-core/src/mal_core/ingest/env.py:70` (the gpkg keeps cells with
   `h_total > 0.0`), versus
-  `mal-core/src/mal_core/abm/src/habitat_engine.cpp:214-219` (the engine
+  `abm/src/habitat_engine.cpp (retirado, en 409da7f3):214-219` (the engine
   drops patches with `potential < habitat_candidate_min_engine`) and
   `mal-core/src/mal_core/abm/src/coordinator.cpp:167-175` (the engine also
   adds every cell whose own total passes `candidate_min_engine`).
@@ -530,7 +530,7 @@ and in the engine?**
 **26. [retired] Which columns of the GeoPackage does the engine actually read, and
 is the GeoPackage versioned?**
 
-- Citation: `mal-core/src/mal_core/abm/src/habitat_engine.cpp:167-176`
+- Citation: `abm/src/habitat_engine.cpp (retirado, en 409da7f3):167-176`
   (fields resolved: `hab_type`, `habitat_potential`, `dynamics`, `row`,
   `col`), `:186-226` (the read loop: `hab_type` is accepted but **not used
   as a filter**; `potential` is clamped and floored),
@@ -555,7 +555,7 @@ the engine's reader agree with it?**
 
 - Citation: `mal-core/src/mal_core/ingest/env.py:88-90` (`dynamics` is
   written as the **string** `persistent` / `pluvial`) versus
-  `mal-core/src/mal_core/abm/src/habitat_engine.cpp:220` (the engine reads
+  `abm/src/habitat_engine.cpp (retirado, en 409da7f3):220` (the engine reads
   it with `GetIntField`, an integer accessor) and `:88-100` (`GetIntField` /
   `GetDoubleField` on a string field).
 - Answer: the writer produces a string column and the reader expects an
@@ -598,13 +598,13 @@ encoding?**
 
 - Citation: `mal-core/src/mal_core/ingest/daily_nc.py:53`
   (`_ENV_NC = CONFIG["contracts"]["env_nc"]`),
-  `mal-core/config/model_constants.yaml:8-10` (`contracts.env_nc: "3.0"`,
-  `contracts.cogs_state: "4.0"`), `mal-core/src/mal_core/ingest/daily_nc.py:438`
+  `mal-core/config/model_constants.yaml` (`contracts.env_nc: "3.0"`,
+  `contracts.cogs_state: "5.0"`), `mal-core/src/mal_core/ingest/daily_nc.py:438`
   (the attribute), `:524` (the value returned in the build result),
   `mal-core/src/mal_core/config_validation.py:368-373` (contract values must
   match `mayor.menor`).
 - Answer: `contracts.env_nc = "3.0"`, generated, never typed. The state
-  contract (`4.0`) is separate and belongs to the ABM stage, not to ingest.
+  contract (`5.0`) is separate and belongs to the ABM stage, not to ingest.
   The env-NC and gpkg versions are independent of each other.
 
 **30. Is the generator version generated or hard-coded?**
@@ -714,7 +714,7 @@ in them?**
   the grid: 32.9 % of Ghana's population (10.5 M of 32.0 M) is labelled
   urban-endophilic, and 24.3 % (7.8 M, the peri-urban belt) is labelled
   rural. The consequence reaches the transmission loop:
-  `host_seeking.cpp:43-50` and `coordinator.cpp:276-280` multiply the
+  `host_seeking.cpp:43-50` and `coordinator.cpp` multiply the
   biting rate by `1 + indoor_fraction × (endophilic_ratio − 1)` and by
   `1 + urbanicity_add × urbanicity`, so the per-cell host-seeking
   multiplier is systematically wrong over most of the AOI.
@@ -743,9 +743,9 @@ declared?**
   `type`, `format`, `required_for_abm`, `files`, and the optional
   `variables`, `period`, `license`, `attribution`; `expected_files` is
   rebuilt as the union of all declared files),
-  `mal-core/src/mal_core/ingest/env.py:147-162` and `:174-187` (the two env
+  `mal-core/src/mal_core/ingest/env.py` and `:174-187` (the two env
   registrations), `mal-core/src/mal_core/ingest/hosts.py:219-236`,
-  `mal-core/src/mal_core/ingest/mobility.py:141-161`.
+  `ingest/mobility.py (retirado, en 409da7f3):141-161`.
 - Answer: eight registrations, each adding or updating one manifest entry
   with a file name, a format, the ABM-required flag, the variable list and
   a `+`-joined compound licence id with the literal attribution line.
@@ -754,7 +754,7 @@ declared?**
 **39. Under which year key are the env and habitat artefacts registered,
 and what does that imply for a multi-year NetCDF?**
 
-- Citation: `mal-core/src/mal_core/ingest/env.py:148` and `:175`
+- Citation: `mal-core/src/mal_core/ingest/env.py` and `:175`
   (both register with the `year` argument),
   `mal-core/src/mal_core/download/manifest.py:174-177` (`files[str(year)]`
   when a year is given, `files[dataset_name]` otherwise),
@@ -771,7 +771,7 @@ and what does that imply for a multi-year NetCDF?**
 **40. Does the manifest's declared variable list match what the files
 actually contain?**
 
-- Citation: `mal-core/src/mal_core/ingest/env.py:183-185` (the habitat
+- Citation: `mal-core/src/mal_core/ingest/env.py` (the habitat
   registration lists `hab_{g}` for `g` in the **five feature planes**:
   `hab_jrc_persistent`, `hab_lc_built`, …) versus
   `mal-core/src/mal_core/ingest/env.py:96-97` (the file actually carries
@@ -815,7 +815,7 @@ the manifest?**
   exist. Three separate inconsistencies follow from the defaults:
   (i) the env NetCDF is written to `runs/ingest/` while its manifest entry
   is written to `runs/ghana/manifest.json` (the parent of the output
-  directory, `cli.py:222` → `env.py:161` → `manifest.py:149-151`);
+  directory, `cli.py:222` → `env.py` → `manifest.py:149-151`);
   (ii) the host grid is written to `runs/ingest/` but registered in
   `data/ghana/manifest.json`, because `build_host_dataset` registers
   without a `data_root` and therefore uses the default `DATA_ROOT`
@@ -863,7 +863,7 @@ and the statics?**
   passes `candidate_min_engine`), `:200-224` (the per-patch state:
   `habitat_avail = species_accuracy(...)`, `activated` when it passes
   `activation_min_engine`, `k_habitat`, the salinity hard gate),
-  `mal-core/src/mal_core/abm/src/habitat_engine.cpp:208-219` (the gpkg
+  `abm/src/habitat_engine.cpp (retirado, en 409da7f3):208-219` (the gpkg
   patches are floored by `candidate_min_engine` too).
 - Answer: the engine's patch set is the **union** of the ingest GeoPackage
   and its own recomputed candidate cells, so the GeoPackage is a
@@ -914,7 +914,7 @@ consequences of that order?**
   rainfall NoData fill → coastline/open-sea → air temperature and its
   re-indexing → static planes → open-sea zeroing → coastline census →
   candidate census → optional salinity → dataset assembly → georeferencing →
-  write), `mal-core/src/mal_core/ingest/env.py:143-173` (the NC is written
+  write), `mal-core/src/mal_core/ingest/env.py` (the NC is written
   **first**, then the statics are read back out of it and the GeoPackage is
   derived from them).
 - Answer: the order matters in three places. (i) The rainfall axis is
@@ -924,7 +924,7 @@ consequences of that order?**
   so the mask must exist; without the coastline artefact the filter is
   skipped with a warning rather than failing. (iii) The GeoPackage is
   derived from the env NC **after** it is written, by re-reading the static
-  planes from it (`env.py:164-171`) — so the gpkg cannot disagree with the
+  planes from it (`env.py`) — so the gpkg cannot disagree with the
   NC's statics, but the gpkg's candidate set is computed from the NC's
   already-filtered statics.
 
@@ -938,7 +938,7 @@ which are code literals?**
   `:28-32` (pluvial), `:128-129` (capacity), versus the code literals:
   `mal-core/src/mal_core/ingest/daily_nc.py:439` (generator version),
   `mal-core/src/mal_core/ingest/hosts.py:141`/`:159`/`:182` (0.6, 0.1, 0.3),
-  `mal-core/src/mal_core/habitat/capacity.py:30`
+  `habitat/capacity.py (retirado, en 409da7f3):30`
   (`K_REF_DIAG_PER_KM2`).
 - Answer: the constants-file keys are the generated ones (the existing
   `docs/concepts/generated/params-ingest.tex` already emits them); the
@@ -985,7 +985,7 @@ or **planned**.
 
 **51. What is retired, and what does a consumer of the GeoPackage have to do?**
 
-- Citation: `mal-core/src/mal_core/ingest/env.py:143-173` (the GeoPackage
+- Citation: `mal-core/src/mal_core/ingest/env.py` (the GeoPackage
   derived from the written NC), `mal-core/src/mal_core/download/catalog.py`
   (`INGEST_ARTIFACTS`), `mal-core/src/mal_core/prediction/aoi_resolver.py`
   (a consumer that globs for the GeoPackage),
@@ -1131,7 +1131,7 @@ can check each of the following against the cited file:
    therefore always 0. The field is diagnostic only, so the simulation is
    unaffected — but the diagnostic is wrong.
 5. **The manifest's habitat variable list does not match the file**
-   (`env.py:183-185` versus `:87-97`). The names should be derived from the
+   (`env.py` versus `:87-97`). The names should be derived from the
    written columns, as the env NC's list already is
    (`daily_nc.py:498-503`).
 6. **The CLI's output and manifest locations disagree**
@@ -1146,7 +1146,7 @@ can check each of the following against the cited file:
    A completed run leaves a manifest whose declared files are not all where
    it says they are, which `validate_completeness` reports as missing.
 7. **The env NetCDF is registered under a single year key** although it
-   spans several years (`env.py:148`; `manifest.py:174-177`). The ABM
+   spans several years (`env.py`; `manifest.py:174-177`). The ABM
    resolves `env` *with* a year (`wrapper.py:137-140`), so a run for a year
    the ingest was not told about fails even though the data is present.
    Should the env artefact be registered per year, or registered with a
@@ -1215,7 +1215,7 @@ can check each of the following against the cited file:
     the engine reads the *stored* plane and treats ≤ 40 as urban
     (`host_landscape.cpp:111-122`), the indoor-fraction and urbanicity
     modifiers are inverted over almost the whole AOI, which propagates into
-    the biting rate (`host_seeking.cpp:43-50`, `coordinator.cpp:276-280`).
+    the biting rate (`host_seeking.cpp:43-50`, `coordinator.cpp`).
     The correction is a one-line remap, but it changes the urban/rural
     endophily of 32.9 % of the population and the classification of the
     peri-urban belt (24.3 %) — so it invalidates any run calibrated

@@ -799,7 +799,7 @@ error, and no virtual ecologist. The observation layer is:
   normalization by capacity.
 \item \textbf{State sidecar} (JSON): fifteen keys, written in the
   emission order of \code{write_state_sidecar}
-  (\code{output_contract.cpp:248-271}) ---
+  (\code{output_contract.cpp}) ---
   \code{crs} (the EPSG string of the AOI grid),
   \code{transform} (the six-element GDAL affine tuple),
   \code{aoi\_slug} (the AOI identifier),
@@ -2211,8 +2211,7 @@ from the generated values.
   50, a focus prevalence threshold of 0.01); the stage-allocation
   fractions of the seeded immatures (0.05, 0.15, 0.25, 0.20) and the
   0.05 density term of the cluster seeding rule; the 0.5 attraction gate of
-  the directed host flight; the phase gate
-  \code{kPhaseActivityEpsilon} $=0.001$; the 0.1\,m\,s$^{-1}$ wind-speed
+  the directed host flight; the 0.1\,m\,s$^{-1}$ wind-speed
   threshold below which a wind displacement is zero; the 80\% occurrence
   threshold of the JRC product; the accepted range of 1 to 731 daily
   steps and the 366-day delivered horizon; the 5\,km radii of the

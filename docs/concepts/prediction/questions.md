@@ -595,12 +595,12 @@ Concrete, checkable items for "the `prediction` document is done":
    trained that way mean at inference time, when the env stack is real?
 
 3. **Checkpoint compatibility with the state contract.**
-   The state bands are raw adult counts under contract 4.0
-   (`mal-core/src/mal_core/abm/include/mal_abm_fast/wire.hpp:124-133`), and
+   The state band is a raw adult count under contract 5.0
+   (`mal-core/src/mal_core/abm/include/mal_abm_fast/wire.hpp:169-175`), and
    the redesign plan states that checkpoints trained against the retired
    normalised bands are not reusable without retraining
    (`docs/plans/completed/redesign/03-retirada-k-max-y-separacion-de-escalas.md:67-70`).
-   Is there any trained checkpoint under contract 4.0, and what does the
+   Is there any trained checkpoint under contract 4.0 (two bands), and what does the
    stage do if the only available checkpoint predates it? Nothing in
    `registry.py` checks this.
 

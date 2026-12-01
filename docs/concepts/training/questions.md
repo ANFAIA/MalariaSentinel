@@ -288,7 +288,7 @@ configuration, not type them.
     denominator).
     Answer: a sigmoid-smoothed Dice over the whole batch and the whole tile,
     with temperature 0.5 and a decision threshold of 0.5 — which, under
-    contract 4.0, means "one adult or more in the cell".
+    contract 5.0, means "one adult or more in the cell".
     Note: the retired training specification stated `tau=0.1, thresh=0.01`
     (INV-4) and `eval_dice(thresh=0.01)`. The code uses `tau=0.5, thresh=0.5`
     (`mal-core/src/mal_core/training/model.py:63`) — the specification was stale
@@ -301,7 +301,7 @@ configuration, not type them.
     Answer: hard Dice on the first channel at 0.5 adults per cell, averaged
     over the validation batches.
     Note: the retired training specification claimed `thresh=0.01`, which
-    under contract 4.0 raw counts would mean a fraction of an adult; the code
+    under contract 5.0 raw counts would mean a fraction of an adult; the code
     (`mal-core/src/mal_core/training/model.py:86`) is the authority.
 
 26. **What does the metric not measure?**
@@ -601,7 +601,7 @@ configuration, not type them.
       Q22, Q27)
 - [ ] The loss is stated with its exact composition (MSE over all channels
       plus 0.5 × soft-Dice on the first channel only) and with the units of
-      the thresholds under state contract 4.0 raw adult counts. (Q23–Q25)
+      the thresholds under state contract 5.0 raw adult counts. (Q23–Q25)
 - [ ] The metric's coverage is stated honestly: Dice characterises one band of
       one output; the second state band and the four transmission bands are
       never evaluated. (Q26)

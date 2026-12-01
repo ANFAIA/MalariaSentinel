@@ -230,8 +230,8 @@ GeoPackage & yes \\ \code{host\_static} & \code{build\_host\_dataset} &
 declaration \src{mal-core/src/mal\_core/download/catalog.py:55--92}. It is worth noting that the
 \emph{manifest entry} written for the environment NetCDF and the habitat GeoPackage does
 \emph{not} carry that flag: those two registrations do not pass \code{required\_for\_abm}
-\src{mal-core/src/mal\_core/ingest/env.py:147--162},
-\src{mal-core/src/mal\_core/ingest/env.py:174--187}, and the manifest writer therefore stores
+\src{mal-core/src/mal\_core/ingest/env.py},
+\src{mal-core/src/mal\_core/ingest/env.py}, and the manifest writer therefore stores
 the default \code{False} \src{mal-core/src/mal\_core/download/manifest.py:118--189}. The
 verified manifest for Ghana shows \code{required\_for\_abm: false} on both entries while the
 host grid carries \code{true}. The completeness check the engine
@@ -561,7 +561,7 @@ precisely to stop open-ocean cells from becoming breeding candidates
 \item
 \textbf{The GeoPackage cannot disagree with the NetCDF's statics.} The GeoPackage is derived by
 re-reading the static planes out of the NetCDF that was written first
-\src{mal-core/src/mal\_core/ingest/env.py:143--173}. The consequence runs the other way too: the
+\src{mal-core/src/mal\_core/ingest/env.py}. The consequence runs the other way too: the
 GeoPackage's candidate set is computed from the already-filtered statics, so it inherits the
 ocean mask. 
 \item \textbf{Order of the two censuses.} The coastline census is printed before the
@@ -924,8 +924,8 @@ optional period, a \code{+}-joined compound licence identifier and a literal att
 declared file of every entry \src{mal-core/src/mal\_core/download/manifest.py:181--184}.
 
 There are four registrations: two from the environment builder
-\src{mal-core/src/mal\_core/ingest/env.py:147--162},
-\src{mal-core/src/mal\_core/ingest/env.py:174--187} and two from the host builder
+\src{mal-core/src/mal\_core/ingest/env.py},
+\src{mal-core/src/mal\_core/ingest/env.py} and two from the host builder
 \src{mal-core/src/mal\_core/ingest/hosts.py:219--240}.
 
 \subsection{The year key, and what it means for a multi-year file}
@@ -933,7 +933,7 @@ There are four registrations: two from the environment builder
 The environment NetCDF physically spans several years --- its name carries the first and last
 year of the rainfall axis --- but it is registered under a single year key, the year the CLI was
 given \src{mal-core/src/mal\_core/ingest/daily\_nc.py:465--466},
-\src{mal-core/src/mal\_core/ingest/env.py:148}. The manifest writer stores a year-keyed file
+\src{mal-core/src/mal\_core/ingest/env.py}. The manifest writer stores a year-keyed file
 under \code{files[str(year)]} and an unkeyed one under \code{files[dataset\_name]}
 \src{mal-core/src/mal\_core/download/manifest.py:176--179}.
 
@@ -953,7 +953,7 @@ The environment NetCDF's registered variable list is derived from the built file
 list \src{mal-core/src/mal\_core/ingest/daily\_nc.py:498--503}, and the delivered manifest
 matches the delivered file exactly. The habitat GeoPackage's registered list does not. It is
 constructed from the \emph{feature plane} names
-\src{mal-core/src/mal\_core/ingest/env.py:183--185}, while the file itself carries one
+\src{mal-core/src/mal\_core/ingest/env.py}, while the file itself carries one
 \code{hab\_<habitat type>} column per habitat type
 \src{mal-core/src/mal\_core/ingest/env.py:96--97}, plus the \code{dynamics} and \code{aoi\_slug}
 columns, which the registration omits.

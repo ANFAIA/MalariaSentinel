@@ -356,7 +356,7 @@ Adding a scorer therefore takes three steps, and all three are needed:
 \begin{enumerate}
 \item write the module under \code{mal-core/src/mal\_core/scoring/scorers/}
       with a \code{Scorer} subclass; the package's export surface is
-      \code{scorers/\_\_init\_\_.py:1-47};
+      \code{scorers/\_\_init\_\_.py};
 \item instantiate it in \code{build\_registry()} (\code{registry.py:80-100});
 \item if it is a composite dimension, give it a weight in
       \code{COMPOSITE\_WEIGHTS} (\code{registry.py:53-67}).
@@ -516,10 +516,10 @@ one means something slightly different in each of them:
 \begin{itemize}
 \item \textbf{Plateau and falloff.} The score is one inside an accepted band
       and decays as a Gaussian away from it --- for example the occupancy
-      dimension (\code{d1\_habitat\_occupancy.py:62-66}) and the incidence
+      dimension (\code{d1\_habitat\_occupancy.py}) and the incidence
       dimension (\code{d3\_eip.py:54-57}).
-\item \textbf{Plateau and falloff, averaged over two bands.} The dimension
-      computes one such quantity per band and averages the two ---
+\item \textbf{Plateau and falloff, averaged over two sub-scores.} The dimension
+      computes one such quantity for each of two sub-scores and averages the two ---
       \code{d4\_stability.py:56-68},
       \code{d11\_aquatic\_structure.py:90-105},
       \code{d21\_dispersal\_kernel.py:115-126}.
@@ -541,7 +541,7 @@ one means something slightly different in each of them:
       (\code{d15\_persistence.py:123-126}).
 \item \textbf{Weighted sum of boolean checks.} The score is the sum of the
       weights of the checks that hold --- the two contract dimensions
-      (\code{d19\_pool\_persistence.py:126-134},
+      (\code{d19\_pool\_persistence.py},
       \code{d20\_washout\_response.py:65-73}).
 \end{itemize}
 
@@ -561,7 +561,7 @@ The pattern is not universal, and two exceptions are worth naming. The
 coupling dimension (D8) is retired: since contract 5.0 it always returns a skipped
 result, so its declared minimum score is inert (\code{d8\_coupling.py}). The two contract dimensions set their
 flags from a literal of their own rather than from \code{min\_score}
-(\code{d19\_pool\_persistence.py:144},
+(\code{d19\_pool\_persistence.py},
 \code{d20\_washout\_response.py:83}); there the literal coincides with the
 declared minimum score listed in the generated table above, so the
 difference has no behavioural effect.
@@ -656,20 +656,19 @@ ones & Mean adult density over urban-class $\codeconst{scoring.gate_urban_class}
 cells divided by the mean
 over rural-class $\codeconst{scoring.gate_rural_class}$ cells of the final
 state; the gate passes at or below
-$\codeconst{scoring.gate_urban_ratio_max}$ (\code{gates.py:261-303}). The gate is \emph{manual}: it needs the
+$\codeconst{scoring.gate_urban_ratio_max}$ (\code{gates.py}). The gate is \emph{manual}: it needs the
 AOI's urban-class raster. \\
 \end{longtable}
 
 \subsection{Why the data-validity rule is finite and non-negative}
 
-Under contract \mskey{contracts.cogs_state} the two state bands are raw
-per-cell adult counts --- \code{adult\_patch\_count} and
-\code{adult\_cell\_count} (\code{mal-core/src/mal\_core/abm/src/main.cpp:386-390},
-and the contract table above) --- so a value above one is an ordinary adult
+Under contract \mskey{contracts.cogs_state} the state COG has one band, raw
+per-cell adult counts (\code{adult\_cell\_count}, \code{wire.hpp:169-175}, and the
+contract table above) --- so a value above one is an ordinary adult
 count and not by itself an error. The rule the gate enforces is therefore
 \emph{finite and $\geq 0$} (\code{gates.py:35-40}): it rejects non-finite
 values, the NoData sentinel and negative values, and passes only when
-every value of every band of every sampled state file is valid
+every value of the band of every sampled state file is valid
 (\code{gates.py:52-54}).
 
 What the code does \emph{not} record is the history of that rule. The
@@ -694,7 +693,7 @@ classification) \\
 \midrule
 \endhead
 \code{D1\_habitat\_occupancy} & Fraction of habitat cells holding at least
-one adult in the final snapshot & final state COG, bands 1 and 2 &
+one adult in the final snapshot & final state COG (retired under contract 5.0: always skipped) &
 dimensionless; band $\codeconst{scoring.d1_band_min}$--$\codeconst{scoring.d1_band_max}$; Gaussian falloff around $\codeconst{scoring.d1_center}$ of width
 $\codeconst{scoring.d1_sigma}$ & literature-anchored (Bogh 2004; Ndenga 2011) \\
 \code{D2\_survival} & Mean adult lifespan implied by the steady-state daily
@@ -760,7 +759,7 @@ coefficient; target $r \geq \codeconst{scoring.d25_r_target}$ & literature-ancho
 The table above states the band each dimension compares against. The
 mechanisms differ, and the difference is the difference between the six
 shapes listed in \S\ref{sec:composite}: a plateau-and-falloff (D1, D3, D5,
-D25), the same shape averaged over two bands (D4, D11, D21), a Gaussian
+D25), the same shape averaged over two sub-scores (D4, D11, D21), a Gaussian
 without a plateau (D2), a ratio against a target (D8, D16), a geometric
 mean of three sub-scores (D15), and a weighted sum of boolean checks
 (D19, D20).
@@ -779,46 +778,31 @@ Two behaviours change what a score means and are worth stating separately:
       \code{:145-157}).
 \end{itemize}
 
-\subsection{Where the state bands are read, and the mismatch that is there}
+\subsection{Where the state band is read, and what it measures}
 
-Three dimensions read the two bands of the state COG, and their docstrings
-describe them in the vocabulary of an \emph{earlier} contract: band 1 as
-adult density, band 2 as aquatic-capable habitat or host-seeking pressure
-(\code{d1\_habitat\_occupancy.py:3-5}, \code{d5\_morans.py:1-4},
-\code{d8\_coupling.py:1-6}). Under contract 4.0 both bands are raw
-per-cell adult counts: band 1 counts the adults associated with their patch
-after dispersal, band 2 counts the adults at their current position
-(\code{mal-core/src/mal\_core/abm/src/main.cpp:386-390}).
-
-The consequence is stated plainly rather than smoothed over: \emph{as
-implemented today, these three dimensions threshold, count or correlate
-adult counts, not habitat suitability}.
+The state COG has one band since contract 5.0 (\code{adult\_cell\_count},
+\code{wire.hpp:169-175}). Three dimensions were written for the two bands of
+contract 4.0, and their docstrings still use that vocabulary
+(\code{d1\_habitat\_occupancy.py:3-7}, \code{d8\_coupling.py:1-6}). Under the
+present contract they are handled as follows:
 
 \begin{itemize}
-\item \textbf{D1} divides the number of cells where band 1 is positive by
-      the number of cells where band 2 is positive
-      (\code{d1\_habitat\_occupancy.py:51-61}). With both bands being adult
-      counts, this is the share of adult-holding cells that also hold adults
-      under a second, differently-defined count; the scorer's own skip
-      condition fires when band 2 has no positive cell at all
-      (\code{d1\_habitat\_occupancy.py:58-59}).
-\item \textbf{D5} computes Moran's $I$ on band 1
-      (\code{d5\_morans.py:70-71}), which is the spatial autocorrelation of
-      adult presence --- a meaningful quantity, but not the habitat
-      clustering quantity the docstring names.
-\item \textbf{D8} correlates band 1 against band 2 on the cells where band 1
-      is positive (\code{d8\_coupling.py:32-47}), that is, it measures how
-      strongly the two adult-count definitions agree. Because both are
-      counts of the same population under two spatial definitions, a strong
-      positive correlation is expected by construction, and the dimension
-      cannot fail for the reason it was written to test.
+\item \textbf{D1} and \textbf{D8} are retired. Each returns a skipped result
+      (\code{d1\_habitat\_occupancy.py:39-41}, \code{d8\_coupling.py:28-30}),
+      because the habitat denominator and the density/suitability pair no
+      longer exist in the COG.
+\item \textbf{D5} computes Moran's $I$ on band 1, the only band
+      (\code{d5\_morans.py:88-95}). That is the spatial autocorrelation of
+      adult presence, not the habitat clustering quantity the docstring names.
+\item \textbf{D21} reads band 1 of the first and the last day snapshots
+      (\code{d21\_dispersal\_kernel.py:104-118}); it measures adult presence.
 \end{itemize}
 
-This is a defect in the measurement layer, not in the contract. It is
-recorded here as an open item (\S\ref{sec:absences}) rather than papered
-over. A consumer reading a D1, D5 or D8 score from a contract-4.0 run should
-read it as a statement about adult counts, and should not read it as a
-statement about habitat suitability.
+\emph{As implemented today, D5 and D21 measure adult presence, not habitat
+suitability.} Neither dimension reads a habitat band, because there is none.
+This is recorded as an open item (\S\ref{sec:absences}) rather than papered
+over. A consumer reading a D5 or D21 score should read it as a statement about
+adult presence.
 
 \subsection{Two dimensions that score the model contract instead of the run}
 \label{sec:contractdims}
@@ -1111,7 +1095,7 @@ composite as if they were measurements of the run
 (\S\ref{sec:contractdims}). Their thresholds are also written literally
 instead of being taken from the declared minimum score: both compare their
 score against a literal of their own, equal to the minimum score the
-generated table lists for them (\code{d19\_pool\_persistence.py:144},
+generated table lists for them (\code{d19\_pool\_persistence.py},
 \code{d20\_washout\_response.py:83}), which coincides with their declared
 minimum score but breaks the uniform pattern.
 
@@ -1138,10 +1122,11 @@ for a decision.
 
 \begin{enumerate}
 \item \textbf{What do the state bands mean, as the scorers read them?} The
-      engine writes two raw adult-count bands, and three dimensions read
-      them with the vocabulary of a retired contract
-      (\S\ref{sec:dimensions}). Whether those three dimensions should be
-      re-specified or retired is not decided by the code.
+      engine writes one raw adult-count band since contract 5.0. Three
+      dimensions were written for the two bands of contract 4.0; two of them
+      (D1, D8) are retired and always skip, and D5 and D21 measure adult
+      presence (\S\ref{sec:dimensions}). Whether D5 and D21 should be
+      re-specified is not decided by the code.
 \item \textbf{What is \code{hard\_floor} for?} It is declared and never read.
       Whether it is meant to be a hard rejection threshold, a reporting band,
       or residue of the deleted harness is not decided by the code.

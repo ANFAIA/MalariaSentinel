@@ -208,19 +208,17 @@ than only in the appendix.
 \subsubsection{What it is and what it carries}
 
 The stage consumes the \emph{state COG} written by the \code{abm} stage: a
-two-band GeoTIFF on the ABM's own grid, with a JSON sidecar beside it. Under
-the current state contract, version \mskey{contracts.cogs_state}, the two
-bands are:
+one-band GeoTIFF on the ABM's own grid, with a JSON sidecar beside it. Under
+the current state contract, version \mskey{contracts.cogs_state}, the band is:
 
 \input{../generated/params-prediction.tex}
 
-Both bands are \emph{raw per-cell adult counts} --- numbers of individuals.
+The band is a \emph{raw per-cell adult count} --- numbers of individuals.
 They are not densities, not normalised by any capacity constant, and not
 bounded to the unit interval. The \code{abm} stage's own header states this
-explicitly: the capacity normalisation was retired at contract 4.0, band 1
-counts the adults associated with a cell through their patch after dispersal,
-and band 2 counts the adults at their current position
-(\code{mal-core/src/mal\_core/abm/include/mal\_abm\_fast/wire.hpp:124-133}).
+explicitly: the capacity normalisation was retired at contract 4.0, and since contract
+5.0 the single band (\code{adult\_cell\_count}) counts the adults at their
+current position (\code{mal-core/src/mal\_core/abm/include/mal\_abm\_fast/wire.hpp:169-175}).
 
 The sidecar that accompanies the state COG carries a substantial amount of
 metadata: the CRS, the affine transform, the AOI slug and scale, the year,
