@@ -35,8 +35,22 @@ struct Flight {
     Prng& rng;
     double t_left;
     PhaseOutcome out;
+    // Constant during a phase: computed once instead of at every micro-step.
+    const double max_x = std::nextafter(width_m, 0.0);
+    const double max_y = std::nextafter(height_m, 0.0);
+    const double speed_of_wind = std::hypot(wind.u, wind.v);
+    // Direction of the last advance not yet written to fs.heading: tracking
+    // overwrites it at every micro-step and only exploration reads it.
+    double last_dx = 0.0, last_dy = 0.0;
+    bool heading_pending = false;
 
-    double wind_speed() const { return std::hypot(wind.u, wind.v); }
+    void settle_heading() {
+        if (!heading_pending) return;
+        fs.heading = std::atan2(last_dy, last_dx);
+        heading_pending = false;
+    }
+
+    double wind_speed() const { return speed_of_wind; }
     bool has_wind() const { return wind_speed() >= kWindMin; }
     // Direction the wind blows FROM (the way "upwind" points), rad.
     double upwind_angle() const { return std::atan2(-wind.v, -wind.u); }
@@ -60,15 +74,13 @@ struct Flight {
 
     // Move along (dx, dy) (unit vector) by len; the AOI border stops the walk.
     void move(double dx, double dy, double len_m) {
-        const double nx = std::clamp(fs.x + dx * len_m, 0.0, std::nextafter(width_m, 0.0));
-        const double ny = std::clamp(fs.y + dy * len_m, 0.0, std::nextafter(height_m, 0.0));
-        const double flown = std::hypot(nx - fs.x, ny - fs.y);
-        fs.x = nx;
-        fs.y = ny;
+        fs.x = std::clamp(fs.x + dx * len_m, 0.0, max_x);
+        fs.y = std::clamp(fs.y + dy * len_m, 0.0, max_y);
         fs.path_used_m += len_m;   // path length counts the intended flight, even at the border
-        (void)flown;
         spend(len_m);
-        fs.heading = std::atan2(dy, dx);
+        last_dx = dx;
+        last_dy = dy;
+        heading_pending = true;
         fs.has_heading = true;
     }
 
@@ -82,6 +94,7 @@ struct Flight {
 void explore_step(Flight& f, bool sensed) {
     const CascadeParams& P = f.P;
     FlightState& fs = f.fs;
+    f.settle_heading();
     const double band = sensed ? P.olfactory_radius_m : P.co2_activation_radius_m;
     double L = std::min({P.exploration_step_m, band, P.flight_speed_ms * f.t_left, f.path_left()});
     if (L <= 0.0) { f.t_left = 0.0; return; }
@@ -348,6 +361,7 @@ PhaseOutcome fly_phase(const CascadeParams& params,
         }
         explore_step(f, sensed);
     }
+    f.settle_heading();
     return f.out;
 }
 

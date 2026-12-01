@@ -211,6 +211,22 @@ double Prng::normal(double mu, double sigma) {
     return normal_from(u1, u2, mu, sigma);
 }
 
+namespace {
+
+// std::log of the small integers, computed once. The table holds exactly the
+// values the calls would return, so draws are unchanged.
+inline double log_int(int i) {
+    constexpr int kSize = 1 << 16;
+    static const std::array<double, kSize> table = [] {
+        std::array<double, kSize> t{};
+        for (int k = 1; k < kSize; ++k) t[static_cast<size_t>(k)] = std::log(static_cast<double>(k));
+        return t;
+    }();
+    return i < kSize ? table[static_cast<size_t>(i)] : std::log(static_cast<double>(i));
+}
+
+}  // namespace
+
 int Prng::binomial(int n, double p) {
     // Edge cases first — these are the test-pinned cases.
     if (n < 1)    return 0;
@@ -237,8 +253,7 @@ int Prng::binomial(int n, double p) {
         if (log_u < log_cdf) return 0;
         for (int k = 1; k < n; ++k) {
             // P(X = k) = P(X = k-1) * (n - k + 1) * p / (k * q)
-            log_term += std::log(static_cast<double>(n - k + 1)) + log_p
-                      - std::log(static_cast<double>(k)) - log_q;
+            log_term += log_int(n - k + 1) + log_p - log_int(k) - log_q;
             // logsumexp(log_cdf, log_term)
             const double a = std::max(log_cdf, log_term);
             log_cdf = a + std::log1p(std::exp(std::min(log_cdf, log_term) - a));
