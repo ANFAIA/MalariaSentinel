@@ -1,5 +1,7 @@
 # odd-fixes — ODD 2010 review notes, regrouped into pending work
 
+*   **Nota de estado (2026-12-01):** las claves y piezas que este documento cita (`k_ref`, `oviposition.scale_m`, `habitat_patches`, `candidate_min`, `habitat_potential`, `patch_id`) están sustituidas por el registro de charcas de `charcas-individuales.md`; las referencias que siguen son históricas.
+
 Source: handwritten review notes transcribed in
 `.cache/odd-latex/odd-2010-malariasentinel-notes.tex` (ODD 2010 description of
 `mal_abm_fast`, review copy, ~85 comments on pp. 1–32).

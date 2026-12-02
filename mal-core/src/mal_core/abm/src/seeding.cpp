@@ -6,12 +6,12 @@
 //   * UNIFORM: emit zero instructions. The submodel seeds the
 //              SeedingConfig explicit per-patch counts in every
 //              candidate patch (via build_uniform_seed_instructions).
-//   * RANDOM_VIABLE: pick N random patch_ids from `viable_patch_ids`,
+//   * RANDOM_VIABLE: pick N random candidate cells (cells with a pool),
 //              where each chosen patch receives
 //              `n_adults_per_detection` adults (ready to disperse)
 //              and `n_larvae_per_detection` larvae (need EIP).
 //   * EXPLICIT: for each user-supplied DetectionPoint, find the
-//              nearest viable patch within `detection_radius_km`
+//              nearest candidate cell within `detection_radius_km`
 //              (Euclidean metric on lon/lat — a proper geodesic
 //              metric is a future improvement). If no patch is
 //              within radius, the point is silently dropped.
@@ -22,13 +22,23 @@
 // geodesy metres-per-degree accessor. This is a coarse approximation
 // but adequate for "snap a village to the nearest patch".
 #include "mal_abm_fast/seeding.hpp"
+#include "mal_abm_fast/config.hpp"
+#include "mal_abm_fast/host_cascade.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <set>
 #include <stdexcept>
 #include <vector>
+
+#include <nlohmann/json.hpp>
 
 namespace mal_abm_fast {
 
@@ -59,17 +69,16 @@ inline double haversine_km(double lon1, double lat1,
     return std::sqrt(dlon_km * dlon_km + dlat_km * dlat_km);
 }
 
-// Find the index (into `viable_patch_ids`) of the nearest patch
+// Find the index (into the candidate cells) of the nearest cell
 // to (lon, lat) within `radius_km`. Returns -1 if no patch is
 // within radius. Operates on the parallel arrays directly to
 // avoid a hashmap allocation.
 inline int32_t find_nearest_patch(
     double lon, double lat, double radius_km,
-    const std::vector<int32_t>& viable_patch_ids,
     const std::vector<std::array<double, 2>>& patch_lonlat) {
     int32_t best_idx = -1;
     double  best_dist = radius_km;
-    for (size_t i = 0; i < viable_patch_ids.size(); ++i) {
+    for (size_t i = 0; i < patch_lonlat.size(); ++i) {
         const double plon = patch_lonlat[i][0];
         const double plat = patch_lonlat[i][1];
         const double d = haversine_km(lon, lat, plon, plat);
@@ -85,7 +94,6 @@ inline int32_t find_nearest_patch(
 
 std::vector<SeedInstruction> build_seed_instructions_host_weighted(
     const SeedingConfig& config,
-    const std::vector<int32_t>& viable_patch_ids,
     const std::vector<std::array<double, 2>>& patch_lonlat,
     const std::vector<std::array<int32_t, 2>>& patch_rowcol,
     const std::vector<float>& cell_host_score,
@@ -94,7 +102,7 @@ std::vector<SeedInstruction> build_seed_instructions_host_weighted(
     float cell_size_m,
     Prng& rng) {
     std::vector<SeedInstruction> out;
-    const size_t n_patches = viable_patch_ids.size();
+    const size_t n_patches = patch_lonlat.size();
     if (n_patches == 0 || cell_host_score.empty() ||
         grid_h <= 0 || grid_w <= 0 || !(cell_size_m > 0.0f)) {
         return out;
@@ -110,12 +118,12 @@ std::vector<SeedInstruction> build_seed_instructions_host_weighted(
     // Mirrors HostSeekingModel::cell_attraction's distance kernel
     // (exp(-dist/scale)) but sums host density rather than a single
     // target cell: patches surrounded by preferred hosts weigh most.
-    const double scale_m = static_cast<double>(config.host_seeking_scale_m);
+    const double scale_m = static_cast<double>(config.host_weighting_scale_m);
     if (!(scale_m > 0.0)) {
         throw std::invalid_argument(
-            "build_seed_instructions: host_seeking_scale_m not injected by "
+            "build_seed_instructions: host_weighting_scale_m not injected by "
             "the engine (no default: model_constants.yaml species.<name>."
-            "host_seeking_scale_m is the single source; review-a3 P1-4)");
+            "host_weighting_scale_m is the single source; review-a3 P1-4)");
     }
     const double radius_km = std::max(0.05, config.host_weight_radius_km);
     const int32_t search_cells = static_cast<int32_t>(
@@ -181,7 +189,6 @@ std::vector<SeedInstruction> build_seed_instructions_host_weighted(
             if (chosen == n_patches) break;
         }
         SeedInstruction inst;
-        inst.patch_id = viable_patch_ids[chosen];
         inst.row      = patch_rowcol[chosen][0];
         inst.col      = patch_rowcol[chosen][1];
         inst.lon      = patch_lonlat[chosen][0];
@@ -196,7 +203,6 @@ std::vector<SeedInstruction> build_seed_instructions_host_weighted(
 
 std::vector<SeedInstruction> build_seed_instructions_for_patches(
     const SeedingConfig& config,
-    const std::vector<int32_t>& viable_patch_ids,
     const std::vector<std::array<double, 2>>& patch_lonlat,
     const std::vector<std::array<int32_t, 2>>& patch_rowcol,
     Prng& rng) {
@@ -210,16 +216,15 @@ std::vector<SeedInstruction> build_seed_instructions_for_patches(
             return out;
 
         case SeedingMode::RANDOM_VIABLE: {
-            if (viable_patch_ids.empty()) return out;
-            if (patch_lonlat.size() != viable_patch_ids.size() ||
-                patch_rowcol.size() != viable_patch_ids.size()) {
+            if (patch_lonlat.empty()) return out;
+            if (patch_rowcol.size() != patch_lonlat.size()) {
                 throw std::runtime_error(
-                    "build_seed_instructions: viable_patch_ids / patch_lonlat / "
+                    "build_seed_instructions: patch_lonlat / "
                     "patch_rowcol size mismatch");
             }
             const int32_t n = std::min<int32_t>(
                 config.n_detections,
-                static_cast<int32_t>(viable_patch_ids.size()));
+                static_cast<int32_t>(patch_lonlat.size()));
             if (n <= 0) return out;
 
             // Sample without replacement using a Fisher-Yates
@@ -227,7 +232,7 @@ std::vector<SeedInstruction> build_seed_instructions_for_patches(
             // stream is consumed in `n + (n_patches - n)` draws so
             // two calls with the same seed produce the same
             // selection.
-            const int32_t nv = static_cast<int32_t>(viable_patch_ids.size());
+            const int32_t nv = static_cast<int32_t>(patch_lonlat.size());
             std::vector<int32_t> idx(static_cast<size_t>(nv));
             for (int32_t i = 0; i < nv; ++i) idx[static_cast<size_t>(i)] = i;
             for (int32_t i = 0; i < n; ++i) {
@@ -243,7 +248,6 @@ std::vector<SeedInstruction> build_seed_instructions_for_patches(
             for (int32_t k = 0; k < n; ++k) {
                 const int32_t i = idx[static_cast<size_t>(k)];
                 SeedInstruction inst;
-                inst.patch_id = viable_patch_ids[static_cast<size_t>(i)];
                 inst.row      = patch_rowcol[static_cast<size_t>(i)][0];
                 inst.col      = patch_rowcol[static_cast<size_t>(i)][1];
                 inst.lon      = patch_lonlat[static_cast<size_t>(i)][0];
@@ -257,21 +261,19 @@ std::vector<SeedInstruction> build_seed_instructions_for_patches(
 
         case SeedingMode::EXPLICIT: {
             if (config.detections.empty()) return out;
-            if (viable_patch_ids.empty()) return out;
-            if (patch_lonlat.size() != viable_patch_ids.size() ||
-                patch_rowcol.size() != viable_patch_ids.size()) {
+            if (patch_lonlat.empty()) return out;
+            if (patch_rowcol.size() != patch_lonlat.size()) {
                 throw std::runtime_error(
-                    "build_seed_instructions: viable_patch_ids / patch_lonlat / "
+                    "build_seed_instructions: patch_lonlat / "
                     "patch_rowcol size mismatch");
             }
             out.reserve(config.detections.size());
             for (const auto& det : config.detections) {
                 const int32_t idx = find_nearest_patch(
                     det.lon, det.lat, config.detection_radius_km,
-                    viable_patch_ids, patch_lonlat);
+                    patch_lonlat);
                 if (idx < 0) continue;  // no patch within radius
                 SeedInstruction inst;
-                inst.patch_id = viable_patch_ids[static_cast<size_t>(idx)];
                 inst.row      = patch_rowcol[static_cast<size_t>(idx)][0];
                 inst.col      = patch_rowcol[static_cast<size_t>(idx)][1];
                 inst.lon      = patch_lonlat[static_cast<size_t>(idx)][0];
@@ -288,6 +290,441 @@ std::vector<SeedInstruction> build_seed_instructions_for_patches(
         }
     }
     return out;
+}
+
+
+// ---------------------------------------------------------------------------
+// Scenario JSON loader (plan 13.2 / 13.3.1). Strict: every key is checked
+// against an allow-list, so a typo fails loudly instead of seeding nothing.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+using Json = nlohmann::json;
+
+[[noreturn]] void scenario_fail(const std::string& path,
+                                const std::string& where,
+                                const std::string& what) {
+    throw std::runtime_error("scenario '" + path + "': " + where + ": " + what);
+}
+
+void check_keys(const Json& obj, const std::set<std::string>& allowed,
+                const std::string& path, const std::string& where) {
+    if (!obj.is_object()) scenario_fail(path, where, "must be a JSON object");
+    for (auto it = obj.begin(); it != obj.end(); ++it) {
+        if (allowed.count(it.key()) == 0) {
+            scenario_fail(path, where + "." + it.key(), "unknown key");
+        }
+    }
+}
+
+double number_field(const Json& obj, const char* key, const std::string& path,
+                    const std::string& where) {
+    if (!obj.contains(key) || !obj.at(key).is_number()) {
+        scenario_fail(path, where + "." + key, "required number");
+    }
+    return obj.at(key).get<double>();
+}
+
+double optional_number(const Json& obj, const char* key, double fallback,
+                       const std::string& path, const std::string& where) {
+    if (!obj.contains(key)) return fallback;
+    if (!obj.at(key).is_number()) {
+        scenario_fail(path, where + "." + key, "must be a number");
+    }
+    return obj.at(key).get<double>();
+}
+
+GonotrophicState parse_state(const std::string& name, const std::string& path,
+                             const std::string& where) {
+    if (name == "TENERAL")  return GonotrophicState::TENERAL;
+    if (name == "HOST_SEEKING") return GonotrophicState::HOST_SEEKING;
+    if (name == "BLOOD_FED") return GonotrophicState::BLOOD_FED;
+    if (name == "RESTING")  return GonotrophicState::RESTING;
+    if (name == "GRAVID")   return GonotrophicState::GRAVID;
+    scenario_fail(path, where,
+                  "unsupported agent state '" + name +
+                  "' (expected TENERAL, HOST_SEEKING, BLOOD_FED, RESTING or GRAVID)");
+}
+
+// Stage names: EGG, L1..L4 (LARVA with instar), PUPA.
+void parse_stage(const std::string& name, const std::string& path,
+                 const std::string& where, AquaticStage& stage, uint8_t& instar) {
+    if (name == "EGG")  { stage = AquaticStage::EGG;  instar = 0; return; }
+    if (name == "PUPA") { stage = AquaticStage::PUPA; instar = 0; return; }
+    if (name.size() == 2 && name[0] == 'L' && name[1] >= '1' && name[1] <= '4') {
+        stage = AquaticStage::LARVA;
+        instar = static_cast<uint8_t>(name[1] - '0');
+        return;
+    }
+    scenario_fail(path, where,
+                  "unsupported stage '" + name + "' (expected EGG, L1..L4, PUPA)");
+}
+
+// Pool-form stage: "egg" | "larva" (needs instar 1..4) | "pupa", any case,
+// or the legacy names EGG, L1..L4, PUPA.
+void parse_pool_stage(const Json& c, const std::string& path, const std::string& where,
+                      AquaticStage& stage, uint8_t& instar) {
+    if (!c.contains("stage") || !c.at("stage").is_string()) {
+        scenario_fail(path, where + ".stage", "required string");
+    }
+    std::string name = c.at("stage").get<std::string>();
+    for (char& ch : name) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+    const int given = c.contains("instar") ? static_cast<int>(c.at("instar").get<double>()) : -1;
+    if (name == "LARVA") {
+        if (given < 1 || given > 4) {
+            scenario_fail(path, where + ".instar", "a larva needs an instar in 1..4");
+        }
+        stage = AquaticStage::LARVA;
+        instar = static_cast<uint8_t>(given);
+        return;
+    }
+    parse_stage(name, path, where + ".stage", stage, instar);
+    if (given > 0 && given != instar) {
+        scenario_fail(path, where + ".instar", "disagrees with the stage");
+    }
+}
+
+PoolType parse_pool_type(const std::string& name, const std::string& path,
+                         const std::string& where) {
+    if (name == "Open") return PoolType::Open;
+    if (name == "Crop") return PoolType::Crop;
+    if (name == "Urban") return PoolType::Urban;
+    if (name == "Surface") return PoolType::Surface;
+    if (name == "Wetland") return PoolType::Wetland;
+    scenario_fail(path, where, "must be Open, Crop, Urban, Surface or Wetland");
+}
+
+// The nightly rain depths of rain_sample source "paaijmans_nights": the
+// calibration CSV (columns doy, rain_mm, ...), taken from MAL_PAAIJMANS_NIGHTS
+// or searched upwards from the constants file in use, the scenario file, the
+// executable and the working directory.
+std::vector<double> load_paaijmans_nights(const std::string& scenario_path) {
+    namespace fs = std::filesystem;
+    constexpr const char* kName = "paaijmans2007_fig1_nightly_rain.csv";
+    std::string found;
+    std::error_code ec;
+    if (const char* env = std::getenv("MAL_PAAIJMANS_NIGHTS")) {
+        found = env;
+    } else {
+        const std::vector<fs::path> roots = {
+            fs::path(resolve_config_path()), fs::path(scenario_path),
+            fs::path(executable_dir()) / "mal_abm_fast", fs::current_path(ec)};
+        for (const auto& root : roots) {
+            fs::path dir = fs::absolute(root, ec);
+            for (int depth = 0; depth < 10 && found.empty(); ++depth) {
+                for (const fs::path& cand :
+                     {dir / "calibration" / kName, dir / "config" / "calibration" / kName,
+                      dir / "mal-core" / "config" / "calibration" / kName}) {
+                    if (fs::is_regular_file(cand, ec)) {
+                        found = cand.string();
+                        break;
+                    }
+                }
+                if (!dir.has_parent_path() || dir.parent_path() == dir) break;
+                dir = dir.parent_path();
+            }
+            if (!found.empty()) break;
+        }
+    }
+    std::ifstream in(found);
+    if (found.empty() || !in) {
+        throw std::runtime_error(std::string("rain_sample: cannot find ") + kName +
+                                 " (set MAL_PAAIJMANS_NIGHTS)");
+    }
+    std::vector<double> nights;
+    std::string line;
+    int col = -1;
+    while (std::getline(in, line)) {
+        if (line.empty() || line[0] == '#') continue;
+        std::vector<std::string> cells;
+        size_t start = 0;
+        for (;;) {
+            const size_t comma = line.find(',', start);
+            cells.push_back(line.substr(start, comma == std::string::npos ? comma : comma - start));
+            if (comma == std::string::npos) break;
+            start = comma + 1;
+        }
+        if (col < 0) {
+            for (size_t i = 0; i < cells.size(); ++i) {
+                if (cells[i].rfind("rain_mm", 0) == 0) col = static_cast<int>(i);
+            }
+            if (col < 0) throw std::runtime_error("rain_sample: no rain_mm column in " + found);
+            continue;
+        }
+        nights.push_back(std::stod(cells.at(static_cast<size_t>(col))));
+    }
+    if (nights.empty()) throw std::runtime_error("rain_sample: no nights in " + found);
+    return nights;
+}
+
+}  // namespace
+
+ScenarioSpec load_scenario_spec(const std::string& path) {
+    std::ifstream in(path);
+    if (!in) throw std::runtime_error("scenario: cannot open '" + path + "'");
+    Json root;
+    try {
+        root = Json::parse(in);
+    } catch (const std::exception& e) {
+        throw std::runtime_error("scenario '" + path + "': invalid JSON: " + e.what());
+    }
+    check_keys(root,
+               {"id", "mode", "seed", "days", "agents", "aquatic", "humans",
+                "livestock", "overrides", "variants", "expectations",
+                // pool route (plan charcas-individuales, DIP section 2)
+                "pools", "z_fixed", "rain_series_mm", "rain_sample", "salinity_psu",
+                "females", "observe_from_day"},
+               path, "$");
+
+    ScenarioSpec spec;
+    if (!root.contains("id") || !root.at("id").is_string()) {
+        scenario_fail(path, "$.id", "required string");
+    }
+    spec.id = root.at("id").get<std::string>();
+
+    spec.mode = root.contains("mode") ? root.at("mode").get<std::string>() : "report";
+    if (spec.mode != "gate" && spec.mode != "report") {
+        scenario_fail(path, "$.mode", "must be 'gate' or 'report'");
+    }
+
+    if (!root.contains("seed") || !root.at("seed").is_number_unsigned()) {
+        scenario_fail(path, "$.seed", "required non-negative integer");
+    }
+    spec.seed = root.at("seed").get<uint64_t>();
+
+    const double days = number_field(root, "days", path, "$");
+    if (days < 1.0 || days != static_cast<double>(static_cast<int32_t>(days))) {
+        scenario_fail(path, "$.days", "must be an integer >= 1");
+    }
+    spec.days = static_cast<int32_t>(days);
+
+    // `variants` are expanded by the harness into one file per variant; the
+    // engine never receives a file that still declares them.
+    if (root.contains("variants") && !root.at("variants").empty()) {
+        scenario_fail(path, "$.variants",
+                      "variants must be expanded by the harness before the engine runs");
+    }
+
+    // -- agents (required, may be empty) -----------------------------------
+    if (!root.contains("agents") || !root.at("agents").is_array()) {
+        scenario_fail(path, "$.agents", "required array");
+    }
+    for (size_t i = 0; i < root.at("agents").size(); ++i) {
+        const std::string where = "$.agents[" + std::to_string(i) + "]";
+        const Json& a = root.at("agents")[i];
+        check_keys(a, {"x", "y", "sex", "state", "age_days", "infective"}, path, where);
+        ScenarioAgent ag;
+        ag.x = number_field(a, "x", path, where);
+        ag.y = number_field(a, "y", path, where);
+        if (!a.contains("sex") || !a.at("sex").is_string()) {
+            scenario_fail(path, where + ".sex", "required 'MALE' or 'FEMALE'");
+        }
+        const std::string sex = a.at("sex").get<std::string>();
+        if (sex == "MALE") ag.sex = AdultSex::MALE;
+        else if (sex == "FEMALE") ag.sex = AdultSex::FEMALE;
+        else scenario_fail(path, where + ".sex", "must be 'MALE' or 'FEMALE'");
+        if (a.contains("state")) {
+            ag.state = parse_state(a.at("state").get<std::string>(), path, where + ".state");
+        }
+        ag.age_days = static_cast<int32_t>(
+            optional_number(a, "age_days", 0.0, path, where));
+        if (a.contains("infective")) {
+            if (!a.at("infective").is_boolean()) {
+                scenario_fail(path, where + ".infective", "must be a boolean");
+            }
+            ag.infective = a.at("infective").get<bool>();
+        }
+        spec.agents.push_back(ag);
+    }
+
+    // -- aquatic cohorts ----------------------------------------------------
+    if (root.contains("aquatic")) {
+        for (size_t i = 0; i < root.at("aquatic").size(); ++i) {
+            const std::string where = "$.aquatic[" + std::to_string(i) + "]";
+            const Json& c = root.at("aquatic")[i];
+            if (c.is_object() && c.contains("pool_id")) {
+                check_keys(c, {"pool_id", "stage", "instar", "development", "count"}, path, where);
+                ScenarioAquatic pa;
+                const double pid = number_field(c, "pool_id", path, where);
+                if (pid < 0.0 || pid != std::floor(pid)) {
+                    scenario_fail(path, where + ".pool_id", "must be a non-negative integer");
+                }
+                pa.pool_id = static_cast<int64_t>(pid);
+                parse_pool_stage(c, path, where, pa.stage, pa.instar);
+                pa.development =
+                    static_cast<float>(optional_number(c, "development", 0.0, path, where));
+                if (pa.development < 0.0f || pa.development >= 1.0f) {
+                    scenario_fail(path, where + ".development", "must lie in [0, 1)");
+                }
+                const double n = number_field(c, "count", path, where);
+                if (n < 0.0 || n != static_cast<double>(static_cast<int64_t>(n))) {
+                    scenario_fail(path, where + ".count", "must be a non-negative integer");
+                }
+                pa.count = static_cast<int64_t>(n);
+                spec.aquatic.push_back(pa);
+                continue;
+            }
+            scenario_fail(path, where,
+                          "the x/y/cell_id aquatic form is retired (charcas-individuales W3): "
+                          "declare the cohort by pool_id");
+        }
+    }
+
+    // -- humans (declared now, seeded by Paso 2) ---------------------------
+    if (root.contains("humans")) {
+        for (size_t i = 0; i < root.at("humans").size(); ++i) {
+            const std::string where = "$.humans[" + std::to_string(i) + "]";
+            const Json& h = root.at("humans")[i];
+            check_keys(h, {"x", "y", "state", "timer"}, path, where);
+            ScenarioHuman hu;
+            hu.x = number_field(h, "x", path, where);
+            hu.y = number_field(h, "y", path, where);
+            if (h.contains("state")) hu.state = h.at("state").get<std::string>();
+            if (hu.state != "SUSCEPTIBLE" && hu.state != "EXPOSED" &&
+                hu.state != "INFECTIOUS" && hu.state != "RECOVERED") {
+                scenario_fail(path, where + ".state",
+                              "must be SUSCEPTIBLE, EXPOSED, INFECTIOUS or RECOVERED");
+            }
+            hu.timer_days = optional_number(h, "timer", 0.0, path, where);
+            spec.humans.push_back(hu);
+        }
+    }
+
+    // -- livestock (declared now, seeded later) ----------------------------
+    if (root.contains("livestock")) {
+        for (size_t i = 0; i < root.at("livestock").size(); ++i) {
+            const std::string where = "$.livestock[" + std::to_string(i) + "]";
+            const Json& l = root.at("livestock")[i];
+            check_keys(l, {"x", "y", "species"}, path, where);
+            ScenarioLivestock ls;
+            ls.x = number_field(l, "x", path, where);
+            ls.y = number_field(l, "y", path, where);
+            if (l.contains("species")) ls.species = l.at("species").get<std::string>();
+            spec.livestock.push_back(ls);
+        }
+    }
+
+    // -- overrides (applied from Paso 5): numeric overrides of the cascade
+    // keys. An unknown key is an error, never a silent no-op (a sensitivity
+    // band would otherwise run with the canonical value and look like a pass).
+    if (root.contains("overrides")) {
+        const auto& ov = root.at("overrides");
+        if (!ov.is_object()) scenario_fail(path, "$.overrides", "must be an object");
+        for (auto it = ov.begin(); it != ov.end(); ++it) {
+            if (!CascadeParams::is_overridable(it.key())) {
+                scenario_fail(path, "$.overrides." + it.key(),
+                              "not an overridable cascade key");
+            }
+            if (!it.value().is_number()) {
+                scenario_fail(path, "$.overrides." + it.key(), "must be a number");
+            }
+            spec.overrides[it.key()] = it.value().get<double>();
+        }
+    }
+
+    // -- pool route (plan charcas-individuales, DIP section 2) --------------
+    if (root.contains("pools")) {
+        std::set<uint32_t> ids;
+        for (size_t i = 0; i < root.at("pools").size(); ++i) {
+            const std::string where = "$.pools[" + std::to_string(i) + "]";
+            const Json& pj = root.at("pools")[i];
+            check_keys(pj, {"id", "x", "y", "area_m2", "xi", "type"}, path, where);
+            ScenarioPool pl;
+            const double id = number_field(pj, "id", path, where);
+            if (id < 0.0 || id != std::floor(id)) {
+                scenario_fail(path, where + ".id", "must be a non-negative integer");
+            }
+            pl.id = static_cast<uint32_t>(id);
+            pl.x = number_field(pj, "x", path, where);
+            pl.y = number_field(pj, "y", path, where);
+            pl.area_m2 = number_field(pj, "area_m2", path, where);
+            pl.xi = number_field(pj, "xi", path, where);
+            if (!(pl.area_m2 > 0.0)) scenario_fail(path, where + ".area_m2", "must be > 0");
+            if (pl.xi < 0.0 || pl.xi > 1.0) scenario_fail(path, where + ".xi", "must lie in [0, 1]");
+            if (!pj.contains("type") || !pj.at("type").is_string()) {
+                scenario_fail(path, where + ".type", "required string");
+            }
+            pl.type = parse_pool_type(pj.at("type").get<std::string>(), path, where + ".type");
+            if (!ids.insert(pl.id).second) scenario_fail(path, where + ".id", "repeated id");
+            spec.pools.push_back(pl);
+        }
+        if (!ids.empty() && *ids.rbegin() != ids.size() - 1) {
+            scenario_fail(path, "$.pools", "ids must be 0..n-1");
+        }
+    }
+    for (const auto& aq : spec.aquatic) {
+        if (aq.pool_id >= 0 && aq.pool_id >= static_cast<int64_t>(spec.pools.size()) &&
+            !spec.pools.empty()) {
+            scenario_fail(path, "$.aquatic",
+                          "pool_id " + std::to_string(aq.pool_id) + " is not in $.pools");
+        }
+    }
+    if (root.contains("z_fixed")) {
+        const double z = number_field(root, "z_fixed", path, "$");
+        if (z < 0.0 || z > 1.0) scenario_fail(path, "$.z_fixed", "must lie in [0, 1]");
+        spec.z_fixed = z;
+    }
+    if (root.contains("rain_series_mm") && root.contains("rain_sample")) {
+        scenario_fail(path, "$.rain_sample", "excludes rain_series_mm");
+    }
+    if (root.contains("rain_series_mm")) {
+        for (const auto& v : root.at("rain_series_mm")) {
+            if (!v.is_number() || v.get<double>() < 0.0) {
+                scenario_fail(path, "$.rain_series_mm", "must hold numbers >= 0");
+            }
+            spec.rain_series_mm.push_back(v.get<double>());
+        }
+        if (spec.rain_series_mm.size() != static_cast<size_t>(spec.days)) {
+            scenario_fail(path, "$.rain_series_mm", "length must equal days");
+        }
+    }
+    if (root.contains("rain_sample")) {
+        const Json& rs = root.at("rain_sample");
+        check_keys(rs, {"source", "n"}, path, "$.rain_sample");
+        if (!rs.contains("source") || rs.at("source") != "paaijmans_nights") {
+            scenario_fail(path, "$.rain_sample.source", "must be 'paaijmans_nights'");
+        }
+        spec.rain_sample_nights = load_paaijmans_nights(path);
+        const double n = number_field(rs, "n", path, "$.rain_sample");
+        if (n != static_cast<double>(spec.rain_sample_nights.size())) {
+            scenario_fail(path, "$.rain_sample.n",
+                          "the calibration file holds " +
+                              std::to_string(spec.rain_sample_nights.size()) + " nights");
+        }
+    }
+    if (root.contains("salinity_psu")) {
+        const double psu = number_field(root, "salinity_psu", path, "$");
+        if (psu < 0.0) scenario_fail(path, "$.salinity_psu", "must be >= 0");
+        spec.salinity_psu = psu;
+    }
+    if (root.contains("females")) {
+        for (size_t i = 0; i < root.at("females").size(); ++i) {
+            const std::string where = "$.females[" + std::to_string(i) + "]";
+            const Json& f = root.at("females")[i];
+            check_keys(f, {"x", "y", "state"}, path, where);
+            ScenarioAgent ag;
+            ag.x = number_field(f, "x", path, where);
+            ag.y = number_field(f, "y", path, where);
+            ag.sex = AdultSex::FEMALE;
+            const std::string st = (f.contains("state") && f.at("state").is_string())
+                                       ? f.at("state").get<std::string>()
+                                       : std::string();
+            if (st == "gravid") ag.state = GonotrophicState::GRAVID;
+            else if (st == "host_seeking") ag.state = GonotrophicState::HOST_SEEKING;
+            else scenario_fail(path, where + ".state", "must be 'gravid' or 'host_seeking'");
+            spec.agents.push_back(ag);
+            ++spec.n_females;
+        }
+    }
+    if (root.contains("observe_from_day")) {
+        const double d = number_field(root, "observe_from_day", path, "$");
+        if (d < 0.0 || d >= days || d != std::floor(d)) {
+            scenario_fail(path, "$.observe_from_day", "must be an integer in [0, days)");
+        }
+        spec.observe_from_day = static_cast<int32_t>(d);
+    }
+    return spec;
 }
 
 }  // namespace mal_abm_fast

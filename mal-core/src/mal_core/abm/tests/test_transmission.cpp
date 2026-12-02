@@ -30,35 +30,74 @@ TEST(TransmissionModel, Initialization) {
     EXPECT_NEAR(tm.human_grid().prev_at(0, 0), 0.05, 1e-4);
 }
 
-TEST(TransmissionModel, ForceOfInfectionHazardFormula) {
+// Paso 2a: no per-cell force of infection. Each infectious bite exposes, with
+// probability beta_vh, ONE person of the bitten cell and nobody else.
+TEST(TransmissionModel, InfectiousBiteInfectsAtMostThePersonBitten) {
     TransmissionModel tm;
     TransmissionParams params;
     params.enabled = true;
-    params.beta_vh = 0.50f;
+    params.beta_vh = 1.0f;                       // every infectious bite is effective
     params.initial_human_prevalence = 0.0;
 
     std::vector<float> human_pop = {100.0f, 0.0f};
     tm.init(1, 2, human_pop, params, 100);
 
     BiteLedger bites;
-    // Record 10 infectious bites at (0, 0) and 5 at (0, 1) (where H=0)
-    for (int i = 0; i < 10; ++i) {
-        bites.record_infectious_success(0, 0, HostType::HUMAN);
-    }
+    bites.record_infectious_success(0, 0, HostType::HUMAN);   // 1 bite where H = 100
     for (int i = 0; i < 5; ++i) {
-        bites.record_infectious_success(0, 1, HostType::HUMAN);
+        bites.record_infectious_success(0, 1, HostType::HUMAN);  // bites where H = 0
     }
 
     AOI aoi;
     tm.advance_human_transmission(bites, aoi);
 
-    const auto& lambda = tm.last_force_of_infection();
-    // At (0, 0): lambda = 1 - exp(- 0.50 * 10 / 100) = 1 - exp(-0.05) ≈ 0.04877
-    const double expected_lambda_0 = 1.0 - std::exp(-0.50 * 10.0 / 100.0);
-    EXPECT_NEAR(lambda[0], expected_lambda_0, 1e-5);
+    const auto& hg = tm.human_grid();
+    EXPECT_DOUBLE_EQ(hg.e_at(0, 0), 1.0);        // one bite -> one person, no more
+    EXPECT_DOUBLE_EQ(hg.s_at(0, 0), 99.0);
+    EXPECT_DOUBLE_EQ(hg.inc_at(0, 0), 1.0);
+    EXPECT_DOUBLE_EQ(hg.pop_at(0, 1), 0.0);      // empty cell: nobody to infect
+    EXPECT_DOUBLE_EQ(hg.e_at(0, 1), 0.0);
+    EXPECT_TRUE(hg.validate_invariants());
+}
 
-    // At (0, 1): H=0 -> lambda must be strictly 0.0
-    EXPECT_DOUBLE_EQ(lambda[1], 0.0);
+TEST(TransmissionModel, InfectiousBitesNeverExceedTheBitesDelivered) {
+    TransmissionModel tm;
+    TransmissionParams params;
+    params.enabled = true;
+    params.beta_vh = 1.0f;
+    std::vector<float> human_pop = {1000.0f};
+    tm.init(1, 1, human_pop, params, 7);
+
+    BiteLedger bites;
+    for (int i = 0; i < 10; ++i) bites.record_infectious_success(0, 0, HostType::HUMAN);
+    AOI aoi;
+    tm.advance_human_transmission(bites, aoi);
+    EXPECT_LE(tm.human_grid().e_at(0, 0), 10.0);   // repeats on the same person collapse
+    EXPECT_GE(tm.human_grid().e_at(0, 0), 1.0);
+}
+
+TEST(TransmissionModel, ZeroBetaInfectsNobody) {
+    TransmissionModel tm;
+    TransmissionParams params;
+    params.enabled = true;
+    params.beta_vh = 0.0f;
+    tm.init(1, 1, {100.0f}, params, 3);
+    BiteLedger bites;
+    for (int i = 0; i < 20; ++i) bites.record_infectious_success(0, 0, HostType::HUMAN);
+    AOI aoi;
+    tm.advance_human_transmission(bites, aoi);
+    EXPECT_DOUBLE_EQ(tm.human_grid().e_at(0, 0), 0.0);
+}
+
+TEST(TransmissionModel, InfectiousPressureComesFromTheLedger) {
+    BiteLedger bites;
+    bites.record_infectious_success(0, 1, HostType::HUMAN);
+    bites.record_infectious_success(0, 1, HostType::HUMAN);
+    bites.record_infectious_success(0, 0, HostType::CATTLE);   // animals do not count
+    const auto grid = TransmissionModel::infectious_pressure_from_ledger(bites, 1, 2);
+    ASSERT_EQ(grid.size(), 2u);
+    EXPECT_FLOAT_EQ(grid[0], 0.0f);
+    EXPECT_FLOAT_EQ(grid[1], 2.0f);
 }
 
 TEST(TransmissionModel, VectorEipProgressionAtConstantTemp) {
@@ -72,43 +111,33 @@ TEST(TransmissionModel, VectorEipProgressionAtConstantTemp) {
     MosquitoSoA soa;
     soa.n_alive = 1;
     soa.uid.push_back(1);
-    soa.patch_id.push_back(0);
     soa.row.push_back(0);
     soa.col.push_back(0);
     soa.stage.push_back(1);  // adult
     soa.sex.push_back(1);    // female
     soa.lon.push_back(0.0f);
     soa.lat.push_back(0.0f);
-    soa.development_progress.push_back(0.0f);
     soa.parasite_eip_progress.push_back(0.0f);
-    soa.aquatic_stage.push_back(0);
-    soa.larval_instar.push_back(0);
     soa.stage_age.push_back(0);
-    soa.days_since_active.push_back(0);
     soa.gonotrophic_state.push_back(0);
     soa.gonotrophic_timer.push_back(0);
     soa.gonotrophic_cycles.push_back(0);
-    soa.feeding_success.push_back(0.0f);
-    soa.species_id.push_back(0);
+    soa.feeding_success.push_back(0);
     soa.vector_state.push_back(static_cast<uint8_t>(VectorTransmissionState::EXPOSED));
-    soa.last_patch_update_row.push_back(0);
-    soa.last_patch_update_col.push_back(0);
 
     ClimateEngine climate;
-    // We can test with dummy patch_states where temp_d is 25 deg C (daily GD = 25 - 16 = 9)
-    std::vector<PatchState> patch_states;
     AOI aoi;
 
     // At 25°C: 12 days * 9 = 108 GD (< 110 threshold) -> still EXPOSED
     for (int day = 1; day <= 12; ++day) {
-        tm.advance_vector_eip(soa, climate, patch_states, aoi);
+        tm.advance_vector_eip(soa, climate, aoi);
         EXPECT_EQ(soa.vector_state[0], static_cast<uint8_t>(VectorTransmissionState::EXPOSED))
             << "Day " << day;
     }
     EXPECT_NEAR(soa.parasite_eip_progress[0], 108.0f, 1e-4f);
 
     // Day 13: 108 + 9 = 117 GD (>= 110 threshold) -> transitions to INFECTIOUS
-    tm.advance_vector_eip(soa, climate, patch_states, aoi);
+    tm.advance_vector_eip(soa, climate, aoi);
     EXPECT_EQ(soa.vector_state[0], static_cast<uint8_t>(VectorTransmissionState::INFECTIOUS));
     EXPECT_NEAR(soa.parasite_eip_progress[0], 117.0f, 1e-4f);
 
@@ -132,27 +161,19 @@ TEST(TransmissionModel, SeedVectorInfections) {
     soa.n_alive = N;
     for (int i = 0; i < N; ++i) {
         soa.uid.push_back(i);
-        soa.patch_id.push_back(0);
         soa.row.push_back(0);
         soa.col.push_back(0);
         soa.stage.push_back(1);
         soa.sex.push_back(1);  // females
         soa.lon.push_back(0.0f);
         soa.lat.push_back(0.0f);
-        soa.development_progress.push_back(0.0f);
         soa.parasite_eip_progress.push_back(0.0f);
-        soa.aquatic_stage.push_back(0);
-        soa.larval_instar.push_back(0);
         soa.stage_age.push_back(0);
-        soa.days_since_active.push_back(0);
         soa.gonotrophic_state.push_back(0);
         soa.gonotrophic_timer.push_back(0);
         soa.gonotrophic_cycles.push_back(0);
-        soa.feeding_success.push_back(0.0f);
-        soa.species_id.push_back(0);
+        soa.feeding_success.push_back(0);
         soa.vector_state.push_back(static_cast<uint8_t>(VectorTransmissionState::SUSCEPTIBLE));
-        soa.last_patch_update_row.push_back(0);
-        soa.last_patch_update_col.push_back(0);
     }
 
     tm.seed_vector_infections(soa, 0.20);
@@ -194,24 +215,20 @@ TEST(TransmissionModel, FemaleOnlyVectorInfectionInvariant) {
     soa.n_alive = 2;
 
     // Mosquito 0: Adult Male (sex=0)
-    soa.uid.push_back(1); soa.patch_id.push_back(0); soa.row.push_back(0); soa.col.push_back(0);
+    soa.uid.push_back(1); soa.row.push_back(0); soa.col.push_back(0);
     soa.stage.push_back(1); soa.sex.push_back(0); soa.lon.push_back(0.0f); soa.lat.push_back(0.0f);
-    soa.development_progress.push_back(0.0f); soa.parasite_eip_progress.push_back(0.0f);
-    soa.aquatic_stage.push_back(0); soa.larval_instar.push_back(0); soa.stage_age.push_back(0);
-    soa.days_since_active.push_back(0); soa.gonotrophic_state.push_back(0); soa.gonotrophic_timer.push_back(0);
-    soa.gonotrophic_cycles.push_back(0); soa.feeding_success.push_back(0.0f); soa.species_id.push_back(0);
+    soa.parasite_eip_progress.push_back(0.0f);
+    soa.stage_age.push_back(0); soa.gonotrophic_state.push_back(0); soa.gonotrophic_timer.push_back(0);
+    soa.gonotrophic_cycles.push_back(0); soa.feeding_success.push_back(0);
     soa.vector_state.push_back(static_cast<uint8_t>(VectorTransmissionState::SUSCEPTIBLE));
-    soa.last_patch_update_row.push_back(0); soa.last_patch_update_col.push_back(0);
 
     // Mosquito 1: Adult Female (sex=1)
-    soa.uid.push_back(2); soa.patch_id.push_back(0); soa.row.push_back(0); soa.col.push_back(0);
+    soa.uid.push_back(2); soa.row.push_back(0); soa.col.push_back(0);
     soa.stage.push_back(1); soa.sex.push_back(1); soa.lon.push_back(0.0f); soa.lat.push_back(0.0f);
-    soa.development_progress.push_back(0.0f); soa.parasite_eip_progress.push_back(0.0f);
-    soa.aquatic_stage.push_back(0); soa.larval_instar.push_back(0); soa.stage_age.push_back(0);
-    soa.days_since_active.push_back(0); soa.gonotrophic_state.push_back(0); soa.gonotrophic_timer.push_back(0);
-    soa.gonotrophic_cycles.push_back(0); soa.feeding_success.push_back(0.0f); soa.species_id.push_back(0);
+    soa.parasite_eip_progress.push_back(0.0f);
+    soa.stage_age.push_back(0); soa.gonotrophic_state.push_back(0); soa.gonotrophic_timer.push_back(0);
+    soa.gonotrophic_cycles.push_back(0); soa.feeding_success.push_back(0);
     soa.vector_state.push_back(static_cast<uint8_t>(VectorTransmissionState::SUSCEPTIBLE));
-    soa.last_patch_update_row.push_back(0); soa.last_patch_update_col.push_back(0);
 
     // Seed 100% infection
     tm.seed_vector_infections(soa, 1.0);

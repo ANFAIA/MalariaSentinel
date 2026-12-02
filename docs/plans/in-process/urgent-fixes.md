@@ -1,5 +1,7 @@
 # Urgent fixes: eight defects the conceptual documentation layer uncovered
 
+*   **Nota de estado (2026-12-01):** las claves y piezas que este documento cita (`k_ref`, `oviposition.scale_m`, `habitat_patches`, `candidate_min`, `habitat_potential`, `patch_id`) están sustituidas por el registro de charcas de `charcas-individuales.md`; las referencias que siguen son históricas.
+
 *   **Author:** david-fm
 *   **Status:** Plan (in process) — URGENT
 *   **Date:** 2026-11-16

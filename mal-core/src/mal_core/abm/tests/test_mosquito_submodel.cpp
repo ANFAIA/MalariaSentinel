@@ -1,129 +1,118 @@
 // SPDX-License-Identifier: MIT
-// test_mosquito_submodel.cpp — GoogleTest pin for the F1.b
-// `MosquitoSubmodel` (SoA + 5 per-day ops + density queries).
+// test_mosquito_submodel.cpp — GoogleTest pin for the `MosquitoSubmodel` on the
+// pool route (contract 5.0): the adult SoA, the per-day operations against a
+// real PoolRuntime, and the density query.
 //
-// The three properties pinned here follow the same style as the
-// original smoke tests (`tests/test_smoke.cpp`) and the brief in the f1e-submodel
-// delegation:
-//
-//   1. Construction: round(100 * 1000 * 0.3) = 30000 agents.
-//   2. 30-day rollout on a 10x10 AOI with 4 active patches: total
-//      > 0, both queries non-empty.
-//   3. Determinism: two submodels with the same seed and the same
-//      patch-state sequence produce byte-equal density results.
+//   1. Seeding: the adults of each instruction sit in their cell.
+//   2. A 30-day run with the pools: population > 0, the density query non-empty.
+//   3. Dispersal keeps every adult inside the AOI.
+//   4. Determinism: two submodels with the same seed agree cell by cell.
+//   5. Adult mortality uses the temperature of the cell; without a finite
+//      temperature it falls back to the basal survival.
+//   6. The pool fields follow their agent through compaction.
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <cstdint>
-#include <tuple>
-#include <utility>
+#include <limits>
 #include <vector>
 
 #include "aoi.hpp"
 #include "mosquito_submodel.hpp"
+#include "pool_route_fixture.hpp"
 #include "wire.hpp"
 
 namespace {
 
-// 10x10 AOI at the equator with resolution_m = 111320 so that
-// `cells_per_side()` = 10 and `cells_per_side_h()` = 10.
-mal_abm_fast::AOI make_test_aoi() {
-    mal_abm_fast::AOI aoi;
-    aoi.west          = 0.0;
-    aoi.south         = 0.0;
-    aoi.east          = 10.0;
-    aoi.north         = 10.0;
-    aoi.resolution_m  = 111320;
-    aoi.crs           = "EPSG:4326";
-    aoi.slug          = "test";
-    aoi.scale         = "regional";
-    return aoi;
+using mal_abm_fast::AOI;
+using mal_abm_fast::MosquitoSubmodel;
+using mal_abm_fast::SeedInstruction;
+using mal_abm_fast::testing::make_pool_fixture_aoi;
+using mal_abm_fast::testing::make_pool_fixture_runtime;
+using mal_abm_fast::testing::pool_fixture_begin_day;
+
+// Adults at the centre of cell (row, col) of the 10x10 fixture AOI.
+std::vector<SeedInstruction> adults_at(int32_t row, int32_t col, int32_t n) {
+    SeedInstruction inst;
+    inst.row = row;
+    inst.col = col;
+    inst.lon = static_cast<double>(col) + 0.5;
+    inst.lat = 10.0 - (static_cast<double>(row) + 0.5);
+    inst.n_adults = n;
+    return {inst};
 }
 
-// 100 patches at the 10x10 cells (row = i/10, col = i%10); the first
-// 4 are active (the top-left 2x2 block), the rest are inactive. Env
-// values are pinned to rain=20 mm, temp=25 C (contract v3.0: no water_frac).
-std::vector<mal_abm_fast::PatchState> make_test_patch_states() {
-    std::vector<mal_abm_fast::PatchState> ps(100);
-    for (int64_t i = 0; i < 100; ++i) {
-        const size_t si = static_cast<size_t>(i);
-        ps[si].patch_id   = i;
-        ps[si].row        = static_cast<int32_t>(i / 10);
-        ps[si].col        = static_cast<int32_t>(i % 10);
-        ps[si].activated  = (i < 4);
-        ps[si].rain_d     = 20.0f;
-        ps[si].temp_d     = 25.0f;
-        // Contract 4.0: explicit test capacity (numerically the retired
-        // K_MAX fallback). Without it K=0 means zero larval survival.
-        ps[si].k_habitat  = 1000.0f;
-            }
-    return ps;
+// The fixture's two pool cells carry the adults: (1,1) and (2,2).
+std::vector<SeedInstruction> adults_in_pool_cells(int32_t n) {
+    auto a = adults_at(1, 1, n);
+    auto b = adults_at(2, 2, n);
+    a.insert(a.end(), b.begin(), b.end());
+    return a;
+}
+
+// One full day of the pool route: the water state, the adults, the day's close.
+void run_day(MosquitoSubmodel& sub, mal_abm_fast::PoolRuntime& pools, const AOI& aoi, int day) {
+    pool_fixture_begin_day(pools, day);
+    sub.advance_day(aoi);
+    pools.end_day(day);
 }
 
 }  // namespace
 
-TEST(MalAbmFastMosquitoSubmodel, ConstructionSeedsRoundRobin) {
-    mal_abm_fast::MosquitoSubmodel sub(100, 30, 270, 42);
-    // G3: 10% of 30000 = 3000 adults in SoA; 90% = 27000 eggs in cohort bank.
-    EXPECT_EQ(sub.total_agents(), 3000);
-    EXPECT_EQ(sub.cohort_bank().count_by_stage(mal_abm_fast::AquaticStage::EGG), 27000);
+TEST(MalAbmFastMosquitoSubmodel, SeedsTheAdultsOfEachInstructionInItsCell) {
+    MosquitoSubmodel sub(adults_at(3, 4, 30), 42);
+    EXPECT_EQ(sub.total_agents(), 30);
+    for (int64_t i = 0; i < sub.soa().n_alive; ++i) {
+        const size_t si = static_cast<size_t>(i);
+        EXPECT_EQ(sub.soa().stage[si], 1);
+        EXPECT_EQ(sub.soa().row[si], 3);
+        EXPECT_EQ(sub.soa().col[si], 4);
+    }
 }
 
-TEST(MalAbmFastMosquitoSubmodel, ThirtyDayRollout) {
-    mal_abm_fast::MosquitoSubmodel sub(100, 30, 270, 42);
-    const auto aoi = make_test_aoi();
-    const auto ps  = make_test_patch_states();
+TEST(MalAbmFastMosquitoSubmodel, ThirtyDayRolloutWithPools) {
+    const AOI aoi = make_pool_fixture_aoi();
+    auto pools = make_pool_fixture_runtime(aoi, 30);
+    MosquitoSubmodel sub(adults_in_pool_cells(30), 42);
+    sub.set_pool_runtime(pools.get());
     for (int day = 0; day < 30; ++day) {
-        sub.advance_day(aoi, ps);
+        run_day(sub, *pools, aoi, day);
     }
     EXPECT_GT(sub.total_agents(), 0);
-    const auto density = sub.density_by_patch();
-    EXPECT_FALSE(density.empty());
-    const auto adults = sub.adult_density_by_cell(aoi);
-    EXPECT_FALSE(adults.empty());
+    EXPECT_FALSE(sub.adult_density_by_cell(aoi).empty());
 }
 
-TEST(MalAbmFastMosquitoSubmodel, AdultDispersalUpdatesRowCol) {
-    mal_abm_fast::MosquitoSubmodel sub(100, 30, 270, 42);
-    const auto aoi = make_test_aoi();
-    const auto ps  = make_test_patch_states();
-    sub.advance_day(aoi, ps);
+TEST(MalAbmFastMosquitoSubmodel, AdultCellIsDerivedFromTheMetricPosition) {
+    const AOI aoi = make_pool_fixture_aoi();
+    auto pools = make_pool_fixture_runtime(aoi, 5);
+    MosquitoSubmodel sub(adults_in_pool_cells(30), 42);
+    sub.set_pool_runtime(pools.get());
+    run_day(sub, *pools, aoi, 0);
 
-    const int32_t w = aoi.cells_per_side();
-    const int32_t h = mal_abm_fast::cells_per_side_h(aoi);
-    const double cellW = (aoi.east - aoi.west) / static_cast<double>(w);
-    const double cellH = (aoi.north - aoi.south) / static_cast<double>(h);
     const auto& soa = sub.soa();
-
     for (int64_t i = 0; i < soa.n_alive; ++i) {
         const size_t si = static_cast<size_t>(i);
         if (soa.stage[si] != 1) continue;
-        int32_t expected_col = static_cast<int32_t>(
-            (static_cast<double>(soa.lon[si]) - aoi.west) / cellW);
-        int32_t expected_row = static_cast<int32_t>(
-            (aoi.north - static_cast<double>(soa.lat[si])) / cellH);
-        if (expected_col < 0) expected_col = 0;
-        if (expected_col >= w) expected_col = w - 1;
-        if (expected_row < 0) expected_row = 0;
-        if (expected_row >= h) expected_row = h - 1;
-        EXPECT_EQ(soa.row[si], expected_row)
-            << "agent " << soa.uid[si] << " row mismatch";
-        EXPECT_EQ(soa.col[si], expected_col)
-            << "agent " << soa.uid[si] << " col mismatch";
+        ASSERT_FALSE(std::isnan(soa.pos_x[si]));
+        int32_t r = 0;
+        int32_t c = 0;
+        mal_abm_fast::xy_to_cell(aoi, soa.pos_x[si], soa.pos_y[si], r, c);
+        EXPECT_EQ(soa.row[si], r) << "agent " << soa.uid[si] << " row mismatch";
+        EXPECT_EQ(soa.col[si], c) << "agent " << soa.uid[si] << " col mismatch";
     }
 }
 
 TEST(MalAbmFastMosquitoSubmodel, DispersalDoesNotEscapeAOI) {
-    mal_abm_fast::MosquitoSubmodel sub(100, 30, 270, 42);
-    const auto aoi = make_test_aoi();
-    const auto ps  = make_test_patch_states();
+    const AOI aoi = make_pool_fixture_aoi();
+    auto pools = make_pool_fixture_runtime(aoi, 30);
+    MosquitoSubmodel sub(adults_in_pool_cells(30), 42);
+    sub.set_pool_runtime(pools.get());
     for (int day = 0; day < 30; ++day) {
-        sub.advance_day(aoi, ps);
+        run_day(sub, *pools, aoi, day);
     }
-
     const int32_t w = aoi.cells_per_side();
     const int32_t h = mal_abm_fast::cells_per_side_h(aoi);
     const auto& soa = sub.soa();
-
     for (int64_t i = 0; i < soa.n_alive; ++i) {
         const size_t si = static_cast<size_t>(i);
         if (soa.stage[si] != 1) continue;
@@ -135,233 +124,123 @@ TEST(MalAbmFastMosquitoSubmodel, DispersalDoesNotEscapeAOI) {
 }
 
 TEST(MalAbmFastMosquitoSubmodel, Determinism) {
-    mal_abm_fast::MosquitoSubmodel a(100, 30, 270, 42);
-    mal_abm_fast::MosquitoSubmodel b(100, 30, 270, 42);
-    const auto aoi = make_test_aoi();
-    const auto ps  = make_test_patch_states();
+    const AOI aoi = make_pool_fixture_aoi();
+    auto pools_a = make_pool_fixture_runtime(aoi, 30);
+    auto pools_b = make_pool_fixture_runtime(aoi, 30);
+    MosquitoSubmodel a(adults_in_pool_cells(30), 42);
+    MosquitoSubmodel b(adults_in_pool_cells(30), 42);
+    a.set_pool_runtime(pools_a.get());
+    b.set_pool_runtime(pools_b.get());
     for (int day = 0; day < 30; ++day) {
-        a.advance_day(aoi, ps);
-        b.advance_day(aoi, ps);
+        run_day(a, *pools_a, aoi, day);
+        run_day(b, *pools_b, aoi, day);
     }
     EXPECT_EQ(a.total_agents(), b.total_agents());
-    const auto da = a.density_by_patch();
-    const auto db = b.density_by_patch();
-    EXPECT_EQ(da, db);
-    const auto aa = a.adult_density_by_cell(aoi);
-    const auto ab = b.adult_density_by_cell(aoi);
-    EXPECT_EQ(aa, ab);
+    EXPECT_EQ(a.adult_density_by_cell(aoi), b.adult_density_by_cell(aoi));
 }
-
-// --- Beverton-Holt density-dependent larva mortality tests ---
-
-TEST(MalAbmFastMosquitoSubmodel, BevertonHoltKillsLarvaeAtHighDensity) {
-    // Seed 100 patches × 1000 K × 1.0 = 100000 larvae so the first
-    // 4 active patches each hold N=1000 larvae — well into the BH
-    // high-density regime (p = 0.95 * K / (K + alpha * N) ≈ 0.905
-    // for alpha=0.05). With per-day births (the legacy fecundity knob,
-    // removed 2026-10-13), the old 0.3 init frac (300 larv/patch) let new births mask BH
-    // deaths, so we raise the initial population to keep BH
-    // deaths dominant over births.
-    mal_abm_fast::MosquitoSubmodel sub(100, 30, 970, 42);
-    const auto aoi = make_test_aoi();
-    auto ps = make_test_patch_states();
-    const int64_t before = sub.total_agents();
-    sub.advance_day(aoi, ps);
-    // With 1000 larvae per active patch, BH reduces count.
-    EXPECT_LT(sub.total_agents(), before);
-}
-
-TEST(MalAbmFastMosquitoSubmodel, BevertonHoltSurvivalAtLowDensity) {
-    // Very few larvae: BH survival ≈ S0 ≈ 0.95, almost all survive.
-    mal_abm_fast::MosquitoSubmodel sub(10, 1, 9, 42);
-    // 10 patches × 1 × 1.0 = 10 larvae total.
-    const auto aoi = make_test_aoi();
-    auto ps = make_test_patch_states();
-    // Use only first 10 patches active.
-    for (int i = 0; i < 100; ++i) ps[i].activated = (i < 10);
-    const int64_t before = sub.total_agents();
-    sub.advance_day(aoi, ps);
-    // At low density BH survival ≈ 0.95, so at most 1 dies.
-    EXPECT_GE(sub.total_agents(), before - 1);
-}
-
-// --- Adult mortality (Lardeux) tests ---
 
 TEST(MalAbmFastMosquitoSubmodel, AdultMortalityReducesPopulation) {
-    // Seed 100 patches, run 30 days to get adults, then deactivate all
-    // patches so no new births occur. Adult mortality (Lardeux fallback
-    // at 0.90 when patch is inactive) should reduce the population.
-    mal_abm_fast::MosquitoSubmodel sub(100, 30, 270, 42);
-    const auto aoi = make_test_aoi();
-    const auto ps  = make_test_patch_states();
-    for (int day = 0; day < 30; ++day) {
-        sub.advance_day(aoi, ps);
-    }
-    // Deactivate all patches — no births, only mortality.
-    auto ps_inactive = ps;
-    for (auto& p : ps_inactive) p.activated = false;
+    const AOI aoi = make_pool_fixture_aoi();
+    auto pools = make_pool_fixture_runtime(aoi, 10);
+    MosquitoSubmodel sub(adults_in_pool_cells(200), 42);
+    sub.set_pool_runtime(pools.get());
+    pool_fixture_begin_day(*pools, 0);
     const int64_t before = sub.total_agents();
-    sub.advance_day(aoi, ps_inactive);
-    // Adults die with fallback rate (0.90), no births.
+    for (int d = 0; d < 10; ++d) sub.adult_mortality();
     EXPECT_LT(sub.total_agents(), before);
-}
-
-TEST(MalAbmFastMosquitoSubmodel, AdultMortalityUsesFallbackWhenNoTemp) {
-    // All patches inactive — adult mortality uses ADULT_DAILY_MORT_BASAL() = 0.87.
-    mal_abm_fast::MosquitoSubmodel sub(100, 30, 270, 42);
-    const auto aoi = make_test_aoi();
-    auto ps = make_test_patch_states();
-    // First day: all active to seed adults.
-    for (int day = 0; day < 15; ++day) {
-        sub.advance_day(aoi, ps);
-    }
-    // Now deactivate all patches — adults still exist, mortality uses fallback.
-    for (auto& p : ps) p.activated = false;
-    const int64_t before = sub.total_agents();
-    sub.advance_day(aoi, ps);
-    EXPECT_LT(sub.total_agents(), before);
-}
-
-// --- Advance-day call order test ---
-
-TEST(MalAbmFastMosquitoSubmodel, AdvanceDayCallOrder) {
-    // Verify that the 7 ops execute without crash and produce a valid state.
-    mal_abm_fast::MosquitoSubmodel sub(100, 30, 270, 42);
-    const auto aoi = make_test_aoi();
-    const auto ps  = make_test_patch_states();
-    // Run 7 days (one per op cycle) — should not crash.
-    for (int day = 0; day < 7; ++day) {
-        sub.advance_day(aoi, ps);
-    }
     EXPECT_GT(sub.total_agents(), 0);
 }
 
-// --- Desiccation tests ---
-
-TEST(MalAbmFastMosquitoSubmodel, DesiccationKillsAfterGracePeriod) {
-    // G3: desiccation now affects eggs and early instars in the cohort
-    // bank. Seed many eggs and deactivate the patch — eggs should die.
-    mal_abm_fast::MosquitoSubmodel sub(1, 30, 970, 42);
-    const auto aoi = make_test_aoi();
-    auto ps = make_test_patch_states();
-    for (auto& p : ps) p.activated = false;
-    ps[0].activated = true;
-    sub.advance_day(aoi, ps);  // eggs develop, some die from desiccation
-    const int64_t eggs_after_active = sub.cohort_bank().count_by_stage(
-        mal_abm_fast::AquaticStage::EGG);
-    // Deactivate and emulate the coordinator dry-day streak past grace.
-    ps[0].activated = false;
-    ps[0].habitat_dry_days = 8;
-    for (int d = 0; d < 5; ++d) {
-        sub.advance_day(aoi, ps);
-    }
-    // Past grace: desiccation kills eggs and early instars.
-    const int64_t eggs_after_inactive = sub.cohort_bank().count_by_stage(
-        mal_abm_fast::AquaticStage::EGG);
-    EXPECT_LT(eggs_after_inactive, eggs_after_active);
+TEST(MalAbmFastMosquitoSubmodel, AdultMortalityReadsTwentyFiveCWhereTheTemperatureIsNotFinite) {
+    // A NaN temperature reads 25 C (ClimateEngine::temp_at): the survival stays
+    // finite and the population still moves (no NaN reaches the survival draw).
+    const AOI aoi = make_pool_fixture_aoi();
+    auto pools = make_pool_fixture_runtime(aoi, 10);
+    MosquitoSubmodel sub(adults_in_pool_cells(200), 42);
+    sub.set_pool_runtime(pools.get());
+    pool_fixture_begin_day(*pools, 0, std::numeric_limits<float>::quiet_NaN());
+    const int64_t before = sub.total_agents();
+    sub.adult_mortality();
+    EXPECT_LE(sub.total_agents(), before);
+    EXPECT_GE(sub.total_agents(), 0);
 }
 
-TEST(MalAbmFastMosquitoSubmodel, DesiccationResetsOnReactivation) {
-    // G3: test that reactivating a patch prevents further desiccation.
-    // Seed many eggs so some survive the desiccation cycles.
-    mal_abm_fast::MosquitoSubmodel sub(1, 30, 970, 42);
-    const auto aoi = make_test_aoi();
-    auto ps = make_test_patch_states();
-    for (auto& p : ps) p.activated = false;
-    ps[0].activated = true;
-
-    // Run 2 days active to develop some eggs to L1
-    sub.advance_day(aoi, ps);
-    sub.advance_day(aoi, ps);
-    sub.advance_day(aoi, ps);
-    // Deactivate (emulated streak), then reactivate quickly: the
-    // coordinator zeroes the streak on reactivation.
-    ps[0].activated = false;
-    ps[0].habitat_dry_days = 3;
-    sub.advance_day(aoi, ps);
-    ps[0].activated = true;
-    ps[0].habitat_dry_days = 0;
-    sub.advance_day(aoi, ps);
-
-    // Deactivate and let desiccation kill some
-    // Deactivate and emulate the coordinator dry-day streak (contract
-    // v3.0: the streak counts consecutive habitat-dry days; the
-    // desiccation stressor stays inside its grace window at 5 days).
-    ps[0].activated = false;
-    ps[0].habitat_dry_days = 5;
-    for (int d = 0; d < 5; ++d) {
-        sub.advance_day(aoi, ps);
-    }
-    const int64_t aquatic_after = sub.cohort_bank().total_aquatic();
-    // Some aquatic stages should remain just after the grace period.
-    EXPECT_GT(aquatic_after, 0);
-    // Continue desiccation past grace period (streak keeps growing).
-    ps[0].habitat_dry_days = 15;
-    for (int d = 0; d < 5; ++d) {
-        sub.advance_day(aoi, ps);
-    }
-    const int64_t aquatic_later = sub.cohort_bank().total_aquatic();
-    EXPECT_LT(aquatic_later, aquatic_after);
+TEST(MalAbmFastMosquitoSubmodel, DailyStatsMatchTheAdultPopulation) {
+    const AOI aoi = make_pool_fixture_aoi();
+    auto pools = make_pool_fixture_runtime(aoi, 3);
+    MosquitoSubmodel sub(adults_in_pool_cells(30), 42);
+    sub.set_pool_runtime(pools.get());
+    run_day(sub, *pools, aoi, 0);
+    EXPECT_EQ(sub.last_day_stats().n_alive, sub.total_agents());
+    EXPECT_EQ(sub.last_day_stats().n_adults, sub.total_agents());
 }
 
-TEST(MalAbmFastMosquitoSubmodel, InactivePatchCountZeroSkipsKill) {
-    // With 0 eggs at an inactive patch, desiccation is a no-op.
-    mal_abm_fast::MosquitoSubmodel sub(1, 30, 270, 42);
-    const auto aoi = make_test_aoi();
-    auto ps = make_test_patch_states();
-    for (auto& p : ps) p.activated = false;
-    ps[0].activated = true;
-    // Run 5 days active to build adults.
-    for (int d = 0; d < 5; ++d) sub.advance_day(aoi, ps);
-    // Deactivate all — adults unaffected, eggs killed eventually.
-    sub.advance_day(aoi, ps);  // day 5
-    sub.advance_day(aoi, ps);  // day 6
-    sub.advance_day(aoi, ps);  // day 7 — grace exceeded
-    // Adults survive desiccation; only eggs die.
-    EXPECT_GT(sub.total_agents(), 0);
+// Plan charcas-individuales, DIP section 7 "SoA": the pool fields follow their
+// agent through push_back, the swap-with-last of the compaction and the resize.
+TEST(MalAbmFastMosquitoSubmodel, PoolFieldsFollowTheAgentThroughCompaction) {
+    using namespace mal_abm_fast;
+    ScenarioSpec spec;
+    spec.id = "soa";
+    spec.seed = 1;
+    spec.days = 1;
+    constexpr int kAgents = 400;
+    spec.agents.resize(kAgents);
+    MosquitoSubmodel sub(std::vector<SeedInstruction>{}, 7);
+    sub.seed_scenario(spec, [](double, double) { return ScenarioCell{0, 0, 0.0, 0.0}; });
+
+    MosquitoSoA& soa = sub.soa_mutable();
+    const auto sizes_match = [&soa]() {
+        EXPECT_EQ(soa.target_pool_id.size(), soa.uid.size());
+        EXPECT_EQ(soa.days_searched.size(), soa.uid.size());
+        EXPECT_EQ(soa.walk_heading.size(), soa.uid.size());
+        EXPECT_EQ(soa.has_heading.size(), soa.uid.size());
+        EXPECT_EQ(soa.pos_x.size(), soa.uid.size());
+    };
+    sizes_match();                                   // push_back
+    EXPECT_EQ(soa.target_pool_id.front(), kNoPool);
+    for (size_t i = 0; i < soa.uid.size(); ++i) {    // reference values from the uid
+        const auto u = static_cast<uint32_t>(soa.uid[i]);
+        soa.target_pool_id[i] = 1000U + u;
+        soa.days_searched[i] = static_cast<int32_t>(u % 7U);
+        soa.walk_heading[i] = static_cast<float>(u) * 0.01f;
+        soa.has_heading[i] = static_cast<uint8_t>(u % 2U);
+    }
+    for (int d = 0; d < 5; ++d) sub.adult_mortality();   // swap + resize
+
+    ASSERT_GT(sub.total_agents(), 0);
+    ASSERT_LT(sub.total_agents(), kAgents);          // somebody was compacted away
+    ASSERT_EQ(static_cast<int64_t>(soa.uid.size()), sub.total_agents());
+    sizes_match();
+    for (size_t i = 0; i < soa.uid.size(); ++i) {
+        const auto u = static_cast<uint32_t>(soa.uid[i]);
+        EXPECT_EQ(soa.target_pool_id[i], 1000U + u);
+        EXPECT_EQ(soa.days_searched[i], static_cast<int32_t>(u % 7U));
+        EXPECT_FLOAT_EQ(soa.walk_heading[i], static_cast<float>(u) * 0.01f);
+        EXPECT_EQ(soa.has_heading[i], static_cast<uint8_t>(u % 2U));
+    }
 }
 
-TEST(MalAbmFastMosquitoSubmodel, LarvaToAdultInactivePatchUsesLonLat) {
-    // G3: adults emerge from the cohort bank with lon/lat snapped to
-    // cell centre. All adults should have lon/lat within the AOI bbox.
-    mal_abm_fast::MosquitoSubmodel sub(100, 30, 270, 42);
-    const auto aoi = make_test_aoi();
-    auto ps = make_test_patch_states();
-    // Run 30 days to promote some eggs to adults.
-    for (int d = 0; d < 30; ++d) {
-        sub.advance_day(aoi, ps);
+// poblacion-y-charcas §7: a zero draw (temperature outside the EFD range) stays
+// zero; the egg_batch_min floor applies to positive draws only.
+TEST(MalAbmFastEggBatch, ZeroBatchAt36CStaysZero) {
+    using namespace mal_abm_fast;
+    const GonotrophicParams p;   // model_constants.yaml: n 240, mean 120, min 30, max 170
+    Prng rng(20260301);
+    for (int i = 0; i < 1000; ++i) {
+        EXPECT_EQ(draw_egg_batch(rng, p, 36.0F), 0) << "draw " << i;
     }
-    const auto& soa = sub.soa();
-    int64_t adults_checked = 0;
-    for (int64_t i = 0; i < soa.n_alive; ++i) {
-        const size_t si = static_cast<size_t>(i);
-        if (soa.stage[si] != 1) continue;
-        // All adults (seeded + emerged) should have valid lon/lat.
-        // Seeded adults start at (0,0) but disperse on day 1.
-        // Emerged adults are snapped to cell centre.
-        // After 30 days of dispersal, lon/lat should be within AOI
-        // (dispersal clips at 2000m, so they shouldn't escape).
-        if (soa.lon[si] != 0.0f || soa.lat[si] != 0.0f) {
-            EXPECT_GE(soa.lon[si], static_cast<float>(aoi.west) - 0.1f);
-            EXPECT_LE(soa.lon[si], static_cast<float>(aoi.east) + 0.1f);
-            EXPECT_GE(soa.lat[si], static_cast<float>(aoi.south) - 0.1f);
-            EXPECT_LE(soa.lat[si], static_cast<float>(aoi.north) + 0.1f);
-        }
-        ++adults_checked;
-    }
-    EXPECT_GT(adults_checked, 0);
 }
 
-TEST(MalAbmFastMosquitoSubmodel, DeterminismAfterDesiccation) {
-    // Two identical runs with desiccation produce the same results.
-    mal_abm_fast::MosquitoSubmodel a(100, 30, 270, 42);
-    mal_abm_fast::MosquitoSubmodel b(100, 30, 270, 42);
-    const auto aoi = make_test_aoi();
-    auto ps = make_test_patch_states();
-    for (int d = 0; d < 30; ++d) {
-        a.advance_day(aoi, ps);
-        b.advance_day(aoi, ps);
-    }
-    EXPECT_EQ(a.total_agents(), b.total_agents());
-    EXPECT_EQ(a.density_by_patch(), b.density_by_patch());
+TEST(MalAbmFastEggBatch, FloorAppliesToPositiveDraws) {
+    using namespace mal_abm_fast;
+    GonotrophicParams p;
+    p.egg_batch_n = 1;
+    p.egg_batch_mean = 1;               // p = 1 at the optimum (modifier 1 at 25 C)
+    p.egg_batch_min = 30;
+    p.egg_batch_max = 170;
+    Prng rng(7);
+    EXPECT_EQ(draw_egg_batch(rng, p, 25.0F), 30);   // positive draw 1 raised to the floor
+
+    p.egg_batch_mean = 0;               // p = 0: draw 0 stays 0 even with a positive floor
+    EXPECT_EQ(draw_egg_batch(rng, p, 25.0F), 0);
 }

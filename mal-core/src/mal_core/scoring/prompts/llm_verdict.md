@@ -70,13 +70,13 @@ dispersal should be ~0.8 – 1.2 km** and the 90th percentile should be ~1.4
 
 ### Density band means (Ghana 2024-06 baseline, 30-day rollout)
 
-| Band | Plausible range | Source |
+| Band | Meaning | Source |
 |---|---|---|
-| Larval habitat (1) | saturated at 1.0 in active patches | engine contract |
-| Adult density (2) | normalised 0.0 – 0.5, mean ≈ 0.05 – 0.20 in active patches | Ghana DHS-cluster prior |
+| `adult_cell_count` (1, the only band) | raw count of adults at their current cell, not normalised; it can exceed 1 | state COG contract 5.0 (`wire.hpp`) |
 
-A 30-day Ghana rollout should not have a mean adult density > 0.5 (saturated,
-no ecology) or < 0.001 (population collapsed).
+The state COG has no larval-habitat band and no normalised adult density. No
+plausible range for the raw count is set here: judge the band by its spatial
+pattern and by the population trend, not by a density threshold.
 
 ### Spatial autocorrelation (Moran's I on adult density)
 

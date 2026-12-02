@@ -69,6 +69,38 @@ class TestUpdateDatasetV3:
         manifest = read_manifest(temp_aoi)
         assert manifest["datasets"]["era5_temp"]["variables"] == ["temperature_2m"]
 
+    def test_version_and_contract_version_stored(self, temp_aoi):
+        update_dataset(
+            temp_aoi, "chirps_rainfall_daily", None, "a.nc",
+            version="v3.0", contract_version="5.0",
+        )
+        ds = read_manifest(temp_aoi)["datasets"]["chirps_rainfall_daily"]
+        assert ds["version"] == "v3.0" and ds["contract_version"] == "5.0"
+        # None leaves the stored values untouched
+        update_dataset(temp_aoi, "chirps_rainfall_daily", None, "a.nc")
+        ds = read_manifest(temp_aoi)["datasets"]["chirps_rainfall_daily"]
+        assert ds["version"] == "v3.0" and ds["contract_version"] == "5.0"
+
+    def test_version_absent_by_default(self, temp_aoi):
+        update_dataset(temp_aoi, "chirps_rainfall", 2024, "x.tif")
+        assert "version" not in read_manifest(temp_aoi)["datasets"]["chirps_rainfall"]
+
+    def test_100m_artefact_entry_resolves_and_validates(self, temp_aoi, tmp_path):
+        update_dataset(
+            temp_aoi, "lc_class_fractions_100m", None,
+            "test-aoi_lc_class_fractions_100m.nc",
+            type="static", format="nc", variables=["class_count"],
+            contract_version="5.0",
+        )
+        (tmp_path / "test-aoi" / "test-aoi_lc_class_fractions_100m.nc").write_bytes(b"x")
+        assert validate_completeness(temp_aoi) == []
+        from mal_core.download.manifest import resolve_dataset_file
+
+        p = resolve_dataset_file(temp_aoi, "lc_class_fractions_100m")
+        assert p.name == "test-aoi_lc_class_fractions_100m.nc"
+        (tmp_path / "test-aoi" / "test-aoi_lc_class_fractions_100m.nc").unlink()
+        assert validate_completeness(temp_aoi) == ["test-aoi_lc_class_fractions_100m.nc"]
+
     def test_year_none_uses_dataset_name_as_key(self, temp_aoi):
         update_dataset(temp_aoi, "daily_nc", None, "output.nc")
         manifest = read_manifest(temp_aoi)

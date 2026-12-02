@@ -1,0 +1,4 @@
+density_per_pot,survival,pot_area_m2,source
+32,0.43,0.096,"Muriu et al. 2013 J Anim Ecol 82:166-174, Experiment 2 results text (checked against the PDF): average probability of pupating 0.43 (SE 0.38-0.49)"
+128,0.32,0.096,"same, 0.32 (SE 0.29-0.34)"
+512,0.09,0.096,"same, 0.09 (SE 0.08-0.10)"

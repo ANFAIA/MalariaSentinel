@@ -1,21 +1,13 @@
 // SPDX-License-Identifier: MIT
-// aquatic_stress.hpp — aquatic stress factors, contract v3.0.
+// aquatic_stress.hpp — reference form of the desiccation stressor.
 //
-// Preserved stressors driven by the new habitat state:
-//   desiccation_rate(int days_dry)  — grace period + exponential ramp on
-//       the consecutive days the cell was habitat-dry (consecutive days
-//       with accuracy S <= habitat.activation_min_engine; carried in
-//       PatchState.habitat_dry_days). PoolState days_dry was the old
-//       driver (dry mm days count); replaced one-to-one by the
-//       habitat-dry streak (the aquatic module contract changes only in
-//       the driver, not in the stressor semantics).
-//   washout_fraction(float rain_d)  — flush fraction on heavy rain;
-//       linear ramp preserved from the pool module.
-//   aquatic_survival_factor(float temp_d) — thermal gate on aquatic
-//       survival, unchanged.
+//   desiccation_rate(int days_dry)  — grace period + exponential ramp on the
+//       consecutive days a breeding pool has been dry. The pool code
+//       (pool_aquatic.hpp) applies the same formula per pool; this function
+//       is the reference the pool tests check it against.
 //
-// Removed with the pool model: everything else pool_hydrology.hpp carried
-// (PoolState, the mm balance, POOL_* constants, urban baseline override).
+// Retired with the legacy patch route (W3 step 2): washout_fraction (the
+// rain loss is `rain_loss.*`, see pool_aquatic.hpp).
 #pragma once
 
 #include <algorithm>
@@ -36,15 +28,6 @@ inline float desiccation_rate(const int days_dry) {
     const float ramp = 1.0f - std::exp(
         -static_cast<float>(aq.desicc_ramp_decay) * past_grace);
     return static_cast<float>(aq.desicc_base_daily) * ramp;
-}
-
-inline float washout_fraction(const float rain_d) {
-    const auto& aq = load_config().aquatic_stress;
-    const float wash_mm = static_cast<float>(aq.wash_threshold_mm);
-    const float frac_max = static_cast<float>(aq.wash_fraction_max);
-    if (rain_d < wash_mm) return 0.0f;
-    const float excess = (rain_d - wash_mm) / wash_mm;
-    return std::min(frac_max, excess * frac_max);
 }
 
 }  // namespace mal_abm_fast

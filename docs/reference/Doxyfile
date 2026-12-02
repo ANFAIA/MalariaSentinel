@@ -22,7 +22,6 @@ CREATE_SUBDIRS         = NO
 INPUT                  = mal-core/src/mal_core/abm/include/mal_abm_fast/wire.hpp \
                          mal-core/src/mal_core/abm/include/mal_abm_fast/output_contract.hpp \
                          mal-core/src/mal_core/abm/include/mal_abm_fast/habitat_availability.hpp \
-                         mal-core/src/mal_core/abm/include/mal_abm_fast/habitat_engine.hpp \
                          mal-core/src/mal_core/abm/include/mal_abm_fast/coordinator.hpp \
                          mal-core/src/mal_core/abm/include/mal_abm_fast/config.hpp
 RECURSIVE              = NO

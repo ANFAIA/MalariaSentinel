@@ -138,6 +138,33 @@ uint64_t splitmix64(uint64_t& state) {
     return splitmix64_step(state);
 }
 
+uint64_t derive_substream_seed(uint64_t master, std::string_view label) {
+    uint64_t h = 0xcbf29ce484222325ULL;  // FNV-1a 64-bit offset basis
+    for (const unsigned char c : label) {
+        h ^= static_cast<uint64_t>(c);
+        h *= 0x100000001b3ULL;           // FNV-1a 64-bit prime
+    }
+    uint64_t state = master ^ h;
+    return splitmix64_step(state);
+}
+
+uint64_t mix64(uint64_t seed, int32_t ix, int32_t iy, uint32_t type, uint32_t j) {
+    uint64_t st = seed;
+    const uint64_t parts[4] = {static_cast<uint64_t>(static_cast<uint32_t>(ix)),
+                               static_cast<uint64_t>(static_cast<uint32_t>(iy)),
+                               static_cast<uint64_t>(type),
+                               static_cast<uint64_t>(j)};
+    for (const uint64_t v : parts) {
+        st ^= v;
+        st = splitmix64_step(st);
+    }
+    return st;
+}
+
+double open_unit(uint64_t& state) {
+    return (static_cast<double>(splitmix64_step(state) >> 11) + 0.5) / 9007199254740992.0;
+}
+
 // -- F1.b canonical: Prng ----------------------------------------------------
 //
 // The `Prng` class holds its 4-word xoshiro256** state inline (s_[0..3]).
@@ -184,6 +211,22 @@ double Prng::normal(double mu, double sigma) {
     return normal_from(u1, u2, mu, sigma);
 }
 
+namespace {
+
+// std::log of the small integers, computed once. The table holds exactly the
+// values the calls would return, so draws are unchanged.
+inline double log_int(int i) {
+    constexpr int kSize = 1 << 16;
+    static const std::array<double, kSize> table = [] {
+        std::array<double, kSize> t{};
+        for (int k = 1; k < kSize; ++k) t[static_cast<size_t>(k)] = std::log(static_cast<double>(k));
+        return t;
+    }();
+    return i < kSize ? table[static_cast<size_t>(i)] : std::log(static_cast<double>(i));
+}
+
+}  // namespace
+
 int Prng::binomial(int n, double p) {
     // Edge cases first — these are the test-pinned cases.
     if (n < 1)    return 0;
@@ -200,6 +243,25 @@ int Prng::binomial(int n, double p) {
     // most a few thousand. The log-space accumulation prevents
     // underflow for large n with very small p (e.g. n=1000, p=0.005).
     if (n * std::min(p, q) < 30.0) {
+        // p above one half (survival draws): the walk from 0 would add about n p
+        // terms. The same inverse CDF is walked from n downwards instead:
+        // X = n - (smallest m with F_q(m) >= 1 - u), about n q terms. Same uniform
+        // and same value, except for a u within rounding of a CDF step.
+        if (p > 0.5) {
+            const double log_a = std::log(q);
+            const double log_b = std::log(p);
+            const double log_v = std::log1p(-uniform_double());
+            double term = static_cast<double>(n) * log_b;
+            double cdf  = term;
+            if (log_v <= cdf) return n;
+            for (int m = 1; m < n; ++m) {
+                term += log_int(n - m + 1) + log_a - log_int(m) - log_b;
+                const double a = std::max(cdf, term);
+                cdf = a + std::log1p(std::exp(std::min(cdf, term) - a));
+                if (log_v <= cdf) return n - m;
+            }
+            return 0;
+        }
         const double log_q  = std::log(q);
         const double log_p  = std::log(p);
         const double u      = uniform_double();
@@ -210,8 +272,7 @@ int Prng::binomial(int n, double p) {
         if (log_u < log_cdf) return 0;
         for (int k = 1; k < n; ++k) {
             // P(X = k) = P(X = k-1) * (n - k + 1) * p / (k * q)
-            log_term += std::log(static_cast<double>(n - k + 1)) + log_p
-                      - std::log(static_cast<double>(k)) - log_q;
+            log_term += log_int(n - k + 1) + log_p - log_int(k) - log_q;
             // logsumexp(log_cdf, log_term)
             const double a = std::max(log_cdf, log_term);
             log_cdf = a + std::log1p(std::exp(std::min(log_cdf, log_term) - a));

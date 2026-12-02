@@ -204,7 +204,7 @@ with a warning (\code{runner.py:117-119}), so a run without \code{--years}
 fetches no time-series product at all. \code{--months} selects the calendar
 months within those years: the runner passes the argument to every loader
 it calls (\code{runner.py:128}, \code{...:165}, \code{...:194}), but only
-four loaders honour it --- CHIRPS (\code{.../chirps.py:252,276-277}), both
+four loaders honour it --- CHIRPS (\code{.../chirps.py:364,393-394}), both
 ERA5 outputs (\code{.../era5.py:301,316-317}, \code{...:371,395-398}),
 MODIS (\code{.../modis.py:391,407-408}) and SMAP
 (\code{.../smap.py:289,309-310}) --- and the months are 1-indexed calendar
@@ -371,12 +371,15 @@ Those native grids are \emph{not} values from \code{model\_constants.yaml}
 Loader & Provider & Credential & Manifest key & Output \\
 \midrule
 \endhead
-\code{chirps} & UCSB Climate Hazards Center, CHIRPS v2.0 daily &
-none (public) & \code{chirps\allowbreak\_rainfall\allowbreak\_daily} &
-\code{rainfall\allowbreak\_daily} \\
-\code{era5} & Copernicus CDS, ERA5-Land daily statistics and
-ERA5 single-levels reanalysis & \code{cds} (\code{\textasciitilde/.cdsapirc}
-or \code{CDSAPI\_RC}) &
+\code{chirps} & UCSB Climate Hazards Center, CHIRPS v3.0 daily (v2.0 selectable) &
+none (public) & \code{chirps\allowbreak\_rainfall\allowbreak\_daily},
+\code{chirps\allowbreak\_rainfall\allowbreak\_daily\allowbreak\_v2} &
+\code{rainfall\allowbreak\_daily}, \code{v2\allowbreak\_rainfall\allowbreak\_daily} \\
+\code{era5} & Google Earth Engine: ERA5-Land daily aggregates and ERA5
+hourly 100 m wind (default); Copernicus CDS with
+\code{MAL\_ERA5\_BACKEND=cds} & \code{earthengine} (\code{earthengine
+authenticate}); \code{cds} (\code{\textasciitilde/.cdsapirc} or
+\code{CDSAPI\_RC}) with the CDS backend &
 \code{era5\allowbreak\_air\allowbreak\_temp\allowbreak\_daily},
 \code{wind} & \code{air\allowbreak\_temp\allowbreak\_daily},
 \code{wind\_6hourly} \\
@@ -678,11 +681,7 @@ Fields that are omitted in an update leave the stored value untouched
 (\code{.../manifest.py:162-174}): a re-registration with \code{license=None}
 does not erase an existing licence.
 
-Two details of that table need spelling out. \code{csr} is the
-compressed-sparse-row file the mobility builder writes
-(\code{.../ingest/mobility.py:99-110}): it is a derived product, not a
-downloaded one, and it appears in a manifest only because ingest registers
-it. The \emph{rule} for the \code{files} map is one sentence: a write that
+One detail of that table needs spelling out. The \emph{rule} for the \code{files} map is one sentence: a write that
 carries a year keys the entry by that year, as a string, and a write that
 carries no year keys it by the dataset's own manifest key. Which of the two
 happens is decided by the write path, not by the nature of the product: the
@@ -754,7 +753,7 @@ The suffix in the name records the \emph{write path}, not the temporal
 resolution of what is inside: the ERA5 wind output is six-hourly and the
 Dynamic World output is one frame per run year, and both are written through
 the ``daily'' path and therefore carry a \code{\_daily.nc} name
-(\code{.../era5.py:493-496}, \code{.../dynamic\_world.py:491}; see the
+(\code{.../era5.py:493-496}, \code{.../dynamic\_world.py:878}; see the
 evidence appendix). A reader who needs the resolution of a file must read
 its time axis, not its name.
 
@@ -999,7 +998,7 @@ declares no credential, so the gate passes. Its single output
 \code{rainfall\_daily} survives the filters, and because \code{--datasets}
 was named, the profile mode is off. The loader is time series, so years were
 required and were given; its declared format is \code{"daily"}
-(\code{.../chirps.py:346-348}), so the multi-year NetCDF branch is taken. The
+(\code{.../chirps.py:498-499}), so the multi-year NetCDF branch is taken. The
 loader walks the requested days, fetching one public GeoTIFF per day into its
 cache, reprojecting each onto the AOI grid, and returns one array with
 dimensions \code{(time, y, x)}. The runner derives the NetCDF variable name
@@ -1056,8 +1055,9 @@ raises \code{RuntimeError} naming the project and the one-line fix
 (\code{mal-commonlib/src/mal\_commonlib/data/loaders/dynamic\_world.py:149-159}),
 never opening an interactive browser flow; the ERA5 loader raises
 \code{RuntimeError} when the CDS client cannot be constructed, naming the
-expected configuration (\code{.../era5.py:201-208}, and again for the wind
-product at \code{...:402-409}).
+expected configuration (\code{era5.py}, \code{\_cds\_client}); with the
+default Earth Engine backend the ERA5 loader reuses the Earth Engine
+credentials check above.
 
 The Earth Engine loader also installs a shim around the OAuth module's
 application-default-credentials probe, so that an unreadable Google Cloud
@@ -1167,7 +1167,7 @@ Output & Source dataset & Variable & Unit & Temporal resolution & Spatial
 resolution \\
 \midrule
 \endhead
-\code{rainfall\allowbreak\_daily} & CHIRPS v2.0 & \code{rainfall} &
+\code{rainfall\allowbreak\_daily} & CHIRPS v3.0 & \code{rainfall} &
 millimetres per day; the band stays in millimetres & daily & source grid,
 §\ref{sec:registry} \\
 \code{air\allowbreak\_temp\allowbreak\_daily} & ERA5-Land daily statistics &
@@ -1211,7 +1211,7 @@ rescaled from the raw $[-1,1]$ & monthly & as above \\
 \normalsize
 
 The units are the loaders' own declarations, read from their docstrings:
-CHIRPS (\code{.../chirps.py:16}), ERA5 (\code{.../era5.py:29},
+CHIRPS (\code{.../chirps.py:30}), ERA5 (\code{.../era5.py:29},
 \code{.../era5.py:374-376}), JRC GSW (\code{.../jrc\_gsw.py:11,33}),
 Dynamic World (\code{.../dynamic\_world.py:18-25}), WorldPop
 (\code{.../worldpop.py:9}), GLW (\code{.../glw.py:13}), GHSL
@@ -1332,7 +1332,7 @@ destination cell takes the value of the nearest source cell that has data,
 without interpolating; the loader's comment states the reason: for small
 coastal AOIs the source window is tiny and mostly ocean NoData, and a
 bilinear blend propagates that NoData into every destination cell
-(\code{.../chirps.py:230-241}) \\
+(\code{.../chirps.py:342-354}) \\
 Categorical settlement class (GHSL) & nearest & each destination cell takes
 the value of the
 nearest source cell that has data; a categorical field must not be
@@ -1442,8 +1442,13 @@ its own, though, and each of them has a default and a failure mode:
 Parameter & Default & What breaks when it is wrong \\
 \midrule
 \endhead
+\code{MAL\_ERA5\_BACKEND} & \code{earthengine} & \code{cds} selects the CDS
+backend for ERA5 and then needs \code{CDSAPI\_RC} or
+\code{\textasciitilde/.cdsapirc}; any other value stops the ERA5 loader with
+an error (\code{era5.py}, \code{era5\_backend}) \\
 \code{CDSAPI\_RC} & unset; the probe then falls back to
-\code{\textasciitilde/.cdsapirc} & the CDS probe fails, the ERA5 loader is
+\code{\textasciitilde/.cdsapirc} & with \code{MAL\_ERA5\_BACKEND=cds} the CDS
+probe fails, the ERA5 loader is
 skipped with the status \code{auth missing}, and the run continues without
 temperature or wind --- no error, no product
 (\code{runner.py:22-33}) \\
@@ -1459,7 +1464,7 @@ AOI grid (\code{.../era5.py:120-127}, \code{...:158-186}) \\
 \code{XDG\_CACHE\_HOME} & unset, so the cache lives under
 \code{\textasciitilde/.cache} & nothing breaks, but the cache moves and the
 next run re-downloads everything
-(\code{.../chirps.py:57-61}) \\
+(\code{.../chirps.py:85-89}) \\
 \code{--years} & none & every time-series product is skipped with a warning
 and the status map still reports those loaders as \code{ok}, so a run that
 fetched no time-series product looks successful
@@ -1624,16 +1629,14 @@ convention for those products rather than an enforced contract.
 
 The ABM wrapper validates completeness first
 (\code{mal-core/src/mal\_core/abm/wrapper.py:116-121}) and then resolves
-seven paths: \code{env}, \code{habitat}, \code{host\_static}, \code{wind},
-\code{mobility\_day}, \code{mobility\_night} and \code{livestock\_mobility}
-(\code{...:141-165}). Only \code{env} and \code{habitat} are mandatory; the
+four paths: \code{env}, \code{habitat}, \code{host\_static} and \code{wind}. Only \code{env} and \code{habitat} are mandatory; the
 others are passed to the binary when present
 (\code{...:167-178}). The wind path is resolved by the literal key
 \code{"wind"} rather than through a loader declaration, and the source says
 so in a comment (\code{...:149-152}). This is the one consumer that
 hard-codes a dataset key.
 
-The mapping from those seven paths back to their producers is the reader's
+The mapping from those four paths back to their producers is the reader's
 answer to ``what do I have to download to make the model run?'':
 
 \begin{longtable}{@{}llp{0.40\textwidth}@{}}
@@ -1650,30 +1653,23 @@ GeoPackage from the JRC fraction and the Dynamic World fractions \\
 WorldPop, GLW, GHSL, Overture buildings and the wildlife proxy \\
 \code{wind} & \code{wind} & the ERA5 loader's \code{wind\_6hourly} output
 (the key is the literal string \code{"wind"}) \\
-\code{mobility\_day} & \code{mobility\_day} & the ingest stage builds the
-mobility CSR from \code{host\_static} \\
-\code{mobility\_night} & \code{mobility\_night} & the ingest stage builds the
-mobility CSR from \code{host\_static} \\
-\code{livestock\_mobility} & \code{livestock\_mobility} & the ingest stage
-builds the mobility CSR from \code{host\_static} \\
 \bottomrule
 \end{longtable}
 \label{tab:abm-paths}
 
-Only one of the seven is a download in itself: the ERA5 wind. The other six
+Only one of the four is a download in itself: the ERA5 wind. The other three
 are derived by ingest, and every one of them is built from downloads that
 are in the default profile --- \code{env} from the CHIRPS rainfall, the
 ERA5 air temperature, the JRC permanent-water fraction and the Dynamic
 World class fractions; \code{habitat} from the JRC fraction and the Dynamic
 World fractions; \code{host\_static} from WorldPop, GLW, GHSL, Overture
-buildings and the wildlife proxy; and the three mobility CSRs from
-\code{host\_static}. The set of downloads the ABM needs is therefore the
+buildings and the wildlife proxy. The set of downloads the ABM needs is therefore the
 default profile of Section~\ref{sec:profile}, less the two products no
 consumer of the current contract reads.
 
 The \code{required\_for\_abm} flag is \emph{not} the gate the ABM uses. It is
 declared only by the Dynamic World and ERA5 loaders
-(\code{.../dynamic\_world.py:500}, \code{.../era5.py:506}), copied into the
+(\code{.../dynamic\_world.py:887}, \code{.../era5.py:506}), copied into the
 manifest entry, and displayed by \code{malariasim datasets}; the gate itself
 is completeness plus the presence of \code{env} and \code{habitat}.
 
@@ -1696,7 +1692,7 @@ are registered by ingest into the same file the download stage writes
 \begin{description}
 \item[Cache] \code{\textasciitilde/.cache/mal\_commonlib/<dataset>/} (or
 \code{\$XDG\_CACHE\_HOME/mal\_commonlib/<dataset>/}), overridable per loader
-(\code{.../era5.py:69-72}, \code{.../chirps.py:57-61},
+(\code{.../era5.py:69-72}, \code{.../chirps.py:85-89},
 \code{.../worldpop.py:105-107}, \code{.../glw.py:97-99},
 \code{.../buildings.py:52-54}, \code{.../dynamic\_world.py:170-176}). It
 holds the network-fetched artefacts --- per-month NetCDFs, per-day GeoTIFFs,
@@ -1739,7 +1735,7 @@ it.
 
 Each loader declares a licence identifier and a literal attribution line
 (\code{mal-commonlib/src/mal\_commonlib/data/loaders/era5.py:481-491},
-\code{.../chirps.py:335-340}, and the equivalent in every other loader).
+\code{.../chirps.py:481-487}, and the equivalent in every other loader).
 The identifiers come from a registry of known licences with their usage
 limits (\code{mal-commonlib/src/mal\_commonlib/data/licenses.py:25-146}).
 
@@ -1770,7 +1766,7 @@ literal credit line is stamped into the manifest entry
 \item One product carries a redistribution obligation: the Overture Maps
 buildings are ODbL 1.0, and everything derived from them --- the
 \code{building\_fraction} term of \code{host\_static}, the remoteness term
-of the wildlife proxy, the mobility CSRs --- is share-alike if it is ever
+of the wildlife proxy --- is share-alike if it is ever
 published or shared.
 \item One product carries a notification duty: the GSHHG coastline data is
 LGPL v3, and its authors ask to be notified if the data is modified for
@@ -1788,6 +1784,40 @@ break over a warning. The warning therefore never fails a run and never
 blocks a product.
 
 % ---------------------------------------------------------------------------
+\section{CHIRPS versions and the 100\,m class counts} \label{sec:pooldesign}
+
+The move to individual breeding pools (plan
+\code{docs/plans/completed/charcas-individuales.md}) touches this stage in two places; each
+item below is marked as built or planned.
+
+\begin{center}
+\small
+\begin{longtable}{@{}p{3.1cm}p{6.0cm}p{5.5cm}@{}}
+\toprule
+Item & Built today & Planned \\
+\midrule
+\endhead
+Rainfall provider & The loader \code{chirps} reads CHIRPS v3.0 daily (0.05$^\circ$, no
+authentication) by default, in the flavour that starts in 1981; the other v3.0 flavour and
+v2.0 are selectable in the loader, and v2.0 is also an extra output,
+\code{v2\_rainfall\_daily}, with its own manifest key, outside the simulation's profile. The
+size of every v3.0 file downloaded is checked. The default dataset keeps its output name and
+manifest key. & No further change. \\
+Dynamic World & The download output is still the four areal fractions
+(\S\ref{sec:reduction}). A second reduction, counts per 100\,m block for the nine classes,
+exists in the loader module and is called by a builder of the ingest stage, not by
+\code{download}. & The counts become the one source of land cover. \\
+Habitat input & The GeoPackage under the \code{habitat} key is required with \code{env}
+(\S\ref{sec:consumption}). The class-count artefact is registered as not required. & The
+class-count artefact (habitat contract \mskey{contracts.habitat}) is required and the
+GeoPackage is not. \\
+\bottomrule
+\end{longtable}
+\end{center}
+
+\noindent\textbf{Choices to name.} The default flavour was chosen for its time span: it is the only
+one that covers the years before the satellite-timed flavour starts. A year before the first year of a flavour is an explicit error.
+
 \section{What this stage does not do}
 \label{sec:absences}
 
@@ -1877,7 +1907,7 @@ completeness check falls back to plain file existence
 \item \textbf{The \code{formats} map is a routing token, not a
 description.} Dynamic World is one frame per year yet takes the ``daily''
 path, because that path writes one multi-year NetCDF
-(\code{registry.py:76-82}, \code{.../dynamic\_world.py:491}).
+(\code{registry.py:76-82}, \code{.../dynamic\_world.py:878}).
 \item \textbf{The ERA5 wind output takes the ``daily'' path too}, although the
 product is six-hourly: the loader returns a six-hourly dataset and the
 runner writes it under a \code{\_daily} file name, so the stored file's
@@ -1995,7 +2025,7 @@ loader's \code{manifest\_keys} mapping, which are the output names; the
 manifest keys are the mapping's \emph{values} (Table~\ref{tab:loaders}).
 \item \code{.../wildlife.py:277-285}: the attribution still credits ESA
 WorldCover, which is no longer the source.
-\item \code{.../dynamic\_world.py:491} and \code{.../era5.py:493-496}: two
+\item \code{.../dynamic\_world.py:878} and \code{.../era5.py:493-496}: two
 products are routed through the ``daily'' write path although one is annual
 and the other six-hourly; the path chooses the container and the naming, not
 the temporal resolution.

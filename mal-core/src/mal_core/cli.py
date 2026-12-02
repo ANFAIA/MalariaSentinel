@@ -203,18 +203,18 @@ def ingest(
     month: int = typer.Option(6, "--month", help="Month"),
     output_dir: Path = typer.Option(Path("runs/ingest"), "--output-dir"),
     data_dir: Path | None = typer.Option(None, "--data-dir", help="Downloaded AOI directory"),
-    what: str = typer.Option("all", "--what", help="What to build: env, hosts, mobility, all"),
+    what: str = typer.Option("all", "--what", help="What to build: env, hosts, all"),
 ) -> None:
     """Build ABM-ready artifacts for an AOI.
 
-    Builds environmental tensors, host density grids, and mobility matrices.
+    Builds environmental tensors and host density grids.
     Use --what to build a specific component.
 
     Key parameters:
-      --what: env (daily env NC + habitat), hosts (host_static.nc),
-              mobility (CSR OD matrices), or all (default)
+      --what: env (daily env NC + 100 m land-cover artefact), hosts (host_static.nc),
+              or all (default)
     """
-    from .ingest import build_env_tensor, build_host_dataset, build_mobility_dataset
+    from .ingest import build_env_tensor, build_host_dataset
 
     results = {}
     from mal_commonlib.aoi import AOI as _AOI
@@ -226,17 +226,6 @@ def ingest(
     if what in ("hosts", "all"):
         result = build_host_dataset(aoi=aoi_obj, output_dir=output_dir)
         results["hosts"] = result
-    if what in ("mobility", "all"):
-        from pathlib import Path as P
-        hosts_path = output_dir / f"{aoi}_host_static.nc"
-        if not hosts_path.exists():
-            hosts_path = P("data") / aoi / f"{aoi}_host_static.nc"
-        if hosts_path.exists():
-            mobility_out = P("data") / aoi
-            result = build_mobility_dataset(hosts_path=hosts_path, output_dir=mobility_out, aoi_slug=aoi)
-            results["mobility"] = result
-        else:
-            typer.echo(f"Warning: host_static.nc not found, skipping mobility build", err=True)
 
     typer.echo(f"Ingest results: {list(results.keys())}")
 
@@ -255,6 +244,7 @@ def abm(
     timeout: int | None = typer.Option(None, "--timeout", help="Optional subprocess timeout in seconds (default: None)."),
     output_dir: Path = typer.Option(Path("runs/abm"), "--output-dir", help="Output directory for simulation results."),
     data_root: Path | None = typer.Option(None, "--data-root", help="Root containing AOI manifest."),
+    scenario: str | None = typer.Option(None, "--scenario", help="Scenario id (e.g. E01): runs the manifest key scenario:<id>. Must be declared in the AOI manifest."),
     bbox: str | None = typer.Option(None, "--bbox", help="Custom AOI bbox 'lon_min,lat_min,lon_max,lat_max' (required for non-catalog AOI slugs)."),
     gif: str | None = typer.Option(None, "--gif", help="Render a native in-process GIF of the run (one frame per --gif-every days). Optional path: bare --gif writes <output-dir>/<aoi>_abm_seedNNNN.gif."),
     gif_every: int = typer.Option(1, "--gif-every", help="Emit one GIF frame every N simulated days."),
@@ -278,6 +268,7 @@ def abm(
     detection_points: str = typer.Option("", "--detection-points", help="EXPLICIT mode: lat/lon points 'lat,lon;lat,lon;...' (e.g. Accra '5.6037,-0.1870')."),
     detection_radius_km: float = typer.Option(5.0, "--detection-radius-km", help="EXPLICIT mode: max snap distance (km) from each point to the nearest habitat patch."),
     enable_transmission: bool = typer.Option(False, "--enable-transmission", help="Enable spatial SEIR-SEI malaria transmission model (M7.4)."),
+    debug: bool = typer.Option(False, "--debug", help="Write the per-day debug Parquet files (_agents, _humans, _bites, _mating); independent of --scenario; the size is yours."),
     transmission_snapshot_every: int = typer.Option(0, "--transmission-snapshot-every", help="Transmission snapshot interval in days (0=final only)."),
     human_seeding_mode: str = typer.Option("random-viable", "--human-seeding-mode", help="Human infection seeding mode: 'random-viable' | 'explicit' | 'uniform-legacy' | 'none'."),
     human_outbreak_day: int = typer.Option(0, "--human-outbreak-day", help="Day of simulation to trigger human outbreak (e.g. 60 for 2-month warm-up)."),
@@ -363,6 +354,7 @@ def abm(
         output_dir=output_dir,
         data_root=data_root,
         worktree=worktree,
+        scenario=scenario,
         seeding_mode=seeding_mode,
         seed_adults_per_patch=seed_adults_per_patch,
         seed_immatures_per_patch=seed_immatures_per_patch,
@@ -373,6 +365,7 @@ def abm(
         detection_points=detection_points or None,
         detection_radius_km=detection_radius_km,
         enable_transmission=enable_transmission,
+        debug=debug,
         human_seeding_mode=human_seeding_mode,
         human_outbreak_day=human_outbreak_day,
         human_outbreak_foci=human_outbreak_foci,
@@ -645,7 +638,7 @@ def _ensure_env_stack(aoi: str, years: list[int], skip: bool = False) -> Path:
     """Ensure the env NC covering ``years`` (and ABM inputs) exist.
 
     Downloads raw datasets via the plugin registry and builds the daily
-    env NC + habitat/hosts/mobility artifacts when missing. Returns the
+    env NC + habitat/hosts artifacts when missing. Returns the
     env NC path.
     """
     from pathlib import Path as P
@@ -671,7 +664,7 @@ def _ensure_env_stack(aoi: str, years: list[int], skip: bool = False) -> Path:
     # Only what build_daily_env_nc + the engine actually consume under
     # contract v3.0: rainfall (chirps daily), air temperature (era5),
     # water/wetland/built/crop/open fractions (jrc + dynamic world),
-    # land_mask (coastline), hosts/mobility inputs
+    # land_mask (coastline), hosts inputs
     # (worldpop, glw, wildlife — ghsl/buildings retained as independent
     # host-density consumers).
     run_download(
@@ -707,7 +700,7 @@ def _ensure_env_stack(aoi: str, years: list[int], skip: bool = False) -> Path:
 
 
 def _ensure_abm_inputs(aoi: str, data_dir: Path) -> None:
-    """Ensure habitat patches, host grid and mobility matrices exist.
+    """Ensure the env NC, the 100 m land-cover artefact and the host grid exist.
 
     Presence checks go through the catalog (manifest = single source of
     truth; identity keys from INGEST_ARTIFACTS). Production keeps writing
@@ -716,16 +709,14 @@ def _ensure_abm_inputs(aoi: str, data_dir: Path) -> None:
     """
     from mal_commonlib.aoi import AOI
     from .download.catalog import INGEST_ARTIFACTS, resolve
-    from .ingest import build_host_dataset, build_mobility_dataset
+    from .ingest import build_host_dataset
 
-    habitat = resolve(
-        aoi, INGEST_ARTIFACTS["habitat"].key, data_dir=data_dir
-    )
-    if habitat is None:
-        # Not registered yet: build the env stack (registers env+habitat).
+    lc_key = INGEST_ARTIFACTS["lc_class_fractions_100m"].key
+    env = resolve(aoi, INGEST_ARTIFACTS["env"].key, data_dir=data_dir)
+    if env is None:
         from .ingest import build_env_tensor
 
-        typer.echo("Building habitat patches (env builder)...")
+        typer.echo("Building the env NC (env builder)...")
         build_env_tensor(
             aoi=aoi,
             year=2024,
@@ -733,13 +724,19 @@ def _ensure_abm_inputs(aoi: str, data_dir: Path) -> None:
             output_dir=data_dir,
             data_root=data_dir.parent,
         )
-        habitat = resolve(
-            aoi, INGEST_ARTIFACTS["habitat"].key, data_dir=data_dir
+    lc = resolve(aoi, lc_key, data_dir=data_dir)
+    if lc is None:
+        from .ingest.daily_nc import build_lc_class_fractions_100m
+
+        typer.echo("Building the 100 m land-cover artefact (Earth Engine)...")
+        build_lc_class_fractions_100m(
+            aoi, data_dir=data_dir, years=[2024], output_dir=data_dir,
         )
-        if habitat is None:
+        lc = resolve(aoi, lc_key, data_dir=data_dir)
+        if lc is None:
             raise FileNotFoundError(
-                "habitat patch gpkg build failed "
-                f"(manifest key '{INGEST_ARTIFACTS['habitat'].key}')"
+                "100 m land-cover artefact build failed "
+                f"(manifest key '{lc_key}')"
             )
 
     hosts = resolve(
@@ -756,18 +753,6 @@ def _ensure_abm_inputs(aoi: str, data_dir: Path) -> None:
                 "host grid build failed "
                 f"(manifest key '{INGEST_ARTIFACTS['host_static'].key}')"
             )
-
-    day_csr = resolve(
-        aoi, INGEST_ARTIFACTS["mobility_day"].key, data_dir=data_dir
-    )
-    night_csr = resolve(
-        aoi, INGEST_ARTIFACTS["mobility_night"].key, data_dir=data_dir
-    )
-    if day_csr is None or night_csr is None:
-        typer.echo("Building mobility matrices (this can take a while)...")
-        build_mobility_dataset(
-            hosts_path=hosts, output_dir=data_dir, aoi_slug=aoi
-        )
 
 
 @app.command()

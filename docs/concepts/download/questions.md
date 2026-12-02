@@ -106,9 +106,9 @@ registry add on top of it?**
 authentication requirement and manifest keys.**
 
 - Citation (each loader's `DOWNLOADER` dict):
-  `era5.py:478-508` (CDS, `cds`), `chirps.py:331-352` (CHIRPS v2.0, no auth),
+  `era5.py:478-508` (CDS, `cds`), `chirps.py:477-514` (CHIRPS, no auth),
   `jrc_gsw.py:345-363` (JRC GSW via Microsoft Planetary Computer, no auth),
-  `dynamic_world.py:486-501` (Google Dynamic World V1 via Earth Engine,
+  `dynamic_world.py:873-889` (Google Dynamic World V1 via Earth Engine,
   `earthengine`), `worldpop.py:459-473` (WorldPop, no auth),
   `glw.py:251-274` (FAO GLW4, five species, no auth),
   `ghsl.py:274-290` (GHS-SMOD, no auth), `buildings.py:225-240` (Overture
@@ -154,7 +154,7 @@ consistent with what the loaders themselves declare?**
 **10. Which datasets are declared `required_for_abm`, and where does that
 flag live?**
 
-- Citation: `mal-commonlib/src/mal_commonlib/data/loaders/dynamic_world.py:500`,
+- Citation: `mal-commonlib/src/mal_commonlib/data/loaders/dynamic_world.py:887`,
   `mal-commonlib/src/mal_commonlib/data/loaders/era5.py:502`,
   `mal-core/src/mal_core/download/registry.py:44` (field),
   `mal-core/src/mal_core/download/runner.py:117` (propagation into the
@@ -263,8 +263,7 @@ loader keys?**
 
 - Citation: `mal-core/src/mal_core/download/catalog.py:44-95`
   (`IngestArtifact`, `INGEST_ARTIFACTS` with `env`, `habitat`,
-  `host_static`, `host_manifest`, `mobility_day`, `mobility_night`,
-  `livestock_mobility`, `mobility_manifest`), `:270-290`
+  `host_static`, `host_manifest`), `:270-290`
   (`downloadable_datasets` derives the loader rows from the registry).
 - Answer: derived products (built by ingest, not fetched) need keys that no
   loader declares, so their identity lives in this one table, with the
@@ -453,7 +452,7 @@ is it a rule or a per-loader accident?**
 **33. Which resampling does each product use, and what are the consequences
 for categorical products?**
 
-- Citation: `mal-commonlib/src/mal_commonlib/data/loaders/chirps.py:230-241`
+- Citation: `mal-commonlib/src/mal_commonlib/data/loaders/chirps.py:342-354`
   (nearest, with an explicit comment on why), `:296-330` (daily reprojection
   to the AOI grid),
   `mal-commonlib/src/mal_commonlib/data/loaders/era5.py:148` (bilinear
@@ -558,13 +557,12 @@ resolved?**
 
 - Citation: `mal-core/src/mal_core/abm/wrapper.py:112-121`
   (`validate_completeness`, then the error message),
-  `:141-165` (resolution of `env`, `habitat`, `host_static`, `wind`,
-  `mobility_day`, `mobility_night`, `livestock_mobility`),
+  `:141-165` (resolution of `env`, `habitat`, `host_static`, `wind`),
   `:167-178` (hard error only when `env` or `habitat` is missing),
   `:212-222` (the optional flags).
 - Answer: the ABM first requires that every file *declared* in the manifest
-  exists, then resolves seven paths. Only `env` and `habitat` are
-  mandatory; hosts and the three mobility artefacts are passed to the binary
+  exists, then resolves four paths. Only `env` and `habitat` are
+  mandatory; hosts and the wind field are passed to the binary
   only when present. The `wind` key is resolved specially (see Q40).
 
 **40. Why is `wind` resolved under a different manifest key from the other
@@ -597,9 +595,10 @@ rest of the pipeline?**
   "download → ingest → abm → score → train → predict"),
   `mal-core/src/mal_core/cli.py:665-693` (the automatic download+ingest step
   in the `abm` command), `mal-core/src/mal_core/abm/wrapper.py:116-121`.
-- Answer: the env tensor and the habitat GeoPackage must exist before the
-  ABM can start; they are *ingest* products registered in the same manifest
-  under the keys `env` and `habitat`. The download stage therefore produces
+- Answer: the env tensor and the 100 m class-count artefact
+  (`lc_class_fractions_100m`) must exist before the ABM can start; they are
+  *ingest* products registered in the same manifest under the keys `env` and
+  `lc_class_fractions_100m`. The habitat GeoPackage is no longer produced. The download stage therefore produces
   raw layers, and the same manifest later carries the derived artefacts.
 
 ### Numbers and constants
@@ -634,6 +633,41 @@ rest of the pipeline?**
   validate the *scientific* content of a layer, does not skip already
   downloaded outputs, has no retry/back-off policy at the runner level, and
   has no load-or-download fast path.
+
+### The pool design (built versus planned)
+
+**45. Which CHIRPS versions does the loader serve, and which is the default?**
+
+- Citation: `mal-commonlib/src/mal_commonlib/data/loaders/chirps.py` (module
+  docstring, `version`/`flavor` parameters, `_verify_download_size`, the
+  `DOWNLOADER` dict).
+- Answer: **built:** v3.0 daily (0.05 degrees, no authentication), flavour
+  `rnl` (from 1981), by default; `sat` and `version="v2.0"` are selectable;
+  v2.0 is also the extra output `v2_rainfall_daily` (manifest key
+  `chirps_rainfall_daily_v2`), outside the ABM profile. `rainfall_daily`
+  keeps its manifest key (`chirps_rainfall_daily`). v3.0 downloads are
+  size-checked.
+
+**46. What does the Dynamic World loader add, and does the download stage run it?**
+
+- Citation: `mal-commonlib/src/mal_commonlib/data/loaders/dynamic_world.py`
+  (`load_dw_class_counts_100m`, the `DOWNLOADER` dict),
+  `mal-core/src/mal_core/ingest/daily_nc.py`
+  (`build_lc_class_fractions_100m`).
+- Answer: **built:** a per-class count of 10 m pixels on the 100 m block
+  lattice, in the loader module but not among its download outputs: the
+  download stage still produces the four areal fractions; the counts are
+  computed by the ingest builder. The sampled fallback every 100 m is
+  documented and not implemented.
+
+**47. Which manifest requirements change, and when?**
+
+- Citation: `mal-core/src/mal_core/download/catalog.py` (`INGEST_ARTIFACTS`),
+  `mal-core/src/mal_core/download/manifest.py` (completeness validation),
+  `mal-core/src/mal_core/download/registry.py` (the profile table).
+- Answer: **done at the cutover:** the class-count artefact
+  (`lc_class_fractions_100m`, `catalog.py:66`) is the only habitat input the
+  ABM requires, and the habitat GeoPackage is no longer in the catalogue.
 
 ---
 
@@ -697,6 +731,10 @@ can check each of the following against the cited file:
     not claim a load-or-download API, a `--all` flag, or a reduction
     configuration that the code does not have.
 
+19. **The pool-design change is stated apart**, item by item as built or
+    planned: CHIRPS versions, the 100 m class counts, the GeoPackage
+    requirement (Q45-Q47).
+
 ---
 
 ## (c) Open questions
@@ -736,7 +774,7 @@ can check each of the following against the cited file:
    the ingest artefacts' are hard-coded. Which is authoritative when the
    ingest builder changes a file name?
 8. **The CHIRPS loader resamples rainfall with nearest-neighbour** onto the
-   AOI grid (`chirps.py:230-241`), while ERA5 uses bilinear. Whether this
+   AOI grid (`chirps.py:342-354`), while ERA5 uses bilinear. Whether this
    asymmetry is a measured decision or a leftover is not documented in the
    code beyond a comment about the regridding helper.
 9. **The ERA5 request area is padded by half a degree**

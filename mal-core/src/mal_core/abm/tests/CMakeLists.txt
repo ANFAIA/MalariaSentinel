@@ -33,18 +33,12 @@ target_link_libraries(test_smoke
 )
 gtest_discover_tests(test_smoke DISCOVERY_TIMEOUT 30)
 
-# F1.b: IO layer tests (env_reader, climate, habitat_engine).
+# F1.b: IO layer tests (env_reader, climate).
 add_executable(test_env_reader test_env_reader.cpp)
 target_link_libraries(test_env_reader
     PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings netCDF::netcdf
 )
 gtest_discover_tests(test_env_reader DISCOVERY_TIMEOUT 30)
-
-add_executable(test_habitat_engine test_habitat_engine.cpp)
-target_link_libraries(test_habitat_engine
-    PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
-)
-gtest_discover_tests(test_habitat_engine DISCOVERY_TIMEOUT 30)
 
 add_executable(test_climate test_climate.cpp)
 target_link_libraries(test_climate
@@ -72,12 +66,6 @@ target_link_libraries(test_eip
     PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
 )
 gtest_discover_tests(test_eip DISCOVERY_TIMEOUT 30)
-
-add_executable(test_dispersal test_dispersal.cpp)
-target_link_libraries(test_dispersal
-    PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
-)
-gtest_discover_tests(test_dispersal DISCOVERY_TIMEOUT 30)
 
 # F1.b: per-day orchestrator.
 add_executable(test_coordinator test_coordinator.cpp)
@@ -142,20 +130,6 @@ target_link_libraries(test_gonotrophic
 )
 gtest_discover_tests(test_gonotrophic DISCOVERY_TIMEOUT 30)
 
-# G5: Host-seeking kernel + HostLandscape.
-add_executable(test_host_seeking test_host_seeking.cpp)
-target_link_libraries(test_host_seeking
-    PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
-)
-gtest_discover_tests(test_host_seeking DISCOVERY_TIMEOUT 30)
-
-# G6: Sparse OD mobility matrices + MobilitySchedule.
-add_executable(test_mobility test_mobility.cpp)
-target_link_libraries(test_mobility
-    PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
-)
-gtest_discover_tests(test_mobility DISCOVERY_TIMEOUT 30)
-
 # M7.8: Species identity + SpeciesParams registry.
 add_executable(test_species test_species.cpp)
 target_link_libraries(test_species
@@ -163,14 +137,13 @@ target_link_libraries(test_species
 )
 gtest_discover_tests(test_species DISCOVERY_TIMEOUT 30)
 
-# M7.8: EffectiveHostLandscape multinomial phase operator.
-add_executable(test_effective_hosts test_effective_hosts.cpp)
-target_link_libraries(test_effective_hosts
+# M7.4: Spatial SEIR Human Compartment Grid.
+add_executable(test_host_cascade test_host_cascade.cpp)
+target_link_libraries(test_host_cascade
     PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
 )
-gtest_discover_tests(test_effective_hosts DISCOVERY_TIMEOUT 30)
+gtest_discover_tests(test_host_cascade DISCOVERY_TIMEOUT 30)
 
-# M7.4: Spatial SEIR Human Compartment Grid.
 add_executable(test_human_state test_human_state.cpp)
 target_link_libraries(test_human_state
     PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
@@ -213,3 +186,85 @@ target_link_libraries(test_viz_tx
     PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
 )
 gtest_discover_tests(test_viz_tx DISCOVERY_TIMEOUT 30)
+
+# SCENARIO seeding (plan 13.2 / 13.3 / 13.4): strict scenario JSON loader,
+# derive_substream_seed, seed_scenario, seed_streams, register_scenario_cell.
+add_executable(test_scenario_seeding test_scenario_seeding.cpp)
+target_link_libraries(test_scenario_seeding
+    PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings netCDF::netcdf
+)
+gtest_discover_tests(test_scenario_seeding DISCOVERY_TIMEOUT 30)
+
+# ---------------------------------------------------------------------------
+# Individual breeding pools (plan charcas-individuales): one executable per test,
+# linked against the library of its package. `pool_all` builds all of them.
+# ---------------------------------------------------------------------------
+set(POOL_TEST_TARGETS)
+add_executable(test_pool_registry test_pool_registry.cpp)
+target_link_libraries(test_pool_registry
+    PRIVATE mal_pool_geo GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_pool_registry DISCOVERY_TIMEOUT 30)
+list(APPEND POOL_TEST_TARGETS test_pool_registry)
+add_executable(test_pool_search_index test_pool_search_index.cpp)
+target_link_libraries(test_pool_search_index
+    PRIVATE mal_pool_geo GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_pool_search_index DISCOVERY_TIMEOUT 30)
+list(APPEND POOL_TEST_TARGETS test_pool_search_index)
+add_executable(test_pool_world test_pool_world.cpp)
+target_link_libraries(test_pool_world
+    PRIVATE mal_pool_geo GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_pool_world DISCOVERY_TIMEOUT 30)
+list(APPEND POOL_TEST_TARGETS test_pool_world)
+add_executable(test_pool_artifact_reader test_pool_artifact_reader.cpp)
+target_link_libraries(test_pool_artifact_reader
+    PRIVATE mal_pool_geo GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_pool_artifact_reader DISCOVERY_TIMEOUT 30)
+list(APPEND POOL_TEST_TARGETS test_pool_artifact_reader)
+add_executable(test_competition test_competition.cpp)
+target_link_libraries(test_competition
+    PRIVATE mal_pool_aquatic GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_competition DISCOVERY_TIMEOUT 30)
+list(APPEND POOL_TEST_TARGETS test_competition)
+add_executable(test_rain_loss test_rain_loss.cpp)
+target_link_libraries(test_rain_loss
+    PRIVATE mal_pool_aquatic GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_rain_loss DISCOVERY_TIMEOUT 30)
+list(APPEND POOL_TEST_TARGETS test_rain_loss)
+add_executable(test_cohort_merge test_cohort_merge.cpp)
+target_link_libraries(test_cohort_merge
+    PRIVATE mal_pool_aquatic GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_cohort_merge DISCOVERY_TIMEOUT 30)
+list(APPEND POOL_TEST_TARGETS test_cohort_merge)
+add_executable(test_desiccation test_desiccation.cpp)
+target_link_libraries(test_desiccation
+    PRIVATE mal_pool_aquatic GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_desiccation DISCOVERY_TIMEOUT 30)
+list(APPEND POOL_TEST_TARGETS test_desiccation)
+add_executable(test_gravid_search test_gravid_search.cpp)
+target_link_libraries(test_gravid_search
+    PRIVATE mal_pool_female GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_gravid_search DISCOVERY_TIMEOUT 30)
+list(APPEND POOL_TEST_TARGETS test_gravid_search)
+add_executable(test_exploration test_exploration.cpp)
+target_link_libraries(test_exploration
+    PRIVATE mal_pool_female GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_exploration DISCOVERY_TIMEOUT 30)
+list(APPEND POOL_TEST_TARGETS test_exploration)
+add_custom_target(pool_all DEPENDS ${POOL_TEST_TARGETS} pools_dump)
+
+# The wind file is read by calendar date (valid_time), not by file position.
+add_executable(test_wind_field test_wind_field.cpp)
+target_link_libraries(test_wind_field
+    PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings netCDF::netcdf
+)
+gtest_discover_tests(test_wind_field DISCOVERY_TIMEOUT 30)

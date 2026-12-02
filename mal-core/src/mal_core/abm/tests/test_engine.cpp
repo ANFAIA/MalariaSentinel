@@ -147,53 +147,34 @@ void write_synthetic_env_nc(const std::string& path) {
 
 // Write a tiny habitat patches gpkg with one Point feature at the
 // centre of the AOI (contract v3.0 fields: habitat_potential, row, col).
-void write_synthetic_habitat_gpkg(const std::string& path) {
-    GDALDriver* drv = GetGDALDriverManager()->GetDriverByName("GPKG");
-    if (drv == nullptr) {
-        throw std::runtime_error("write_synthetic_habitat_gpkg: no GPKG driver");
+// Explicit breeding pools for the 2x2 synthetic AOI of these tests: one wet
+// pool in cell (0,0) and one in cell (1,1). UNIFORM seeding puts 30 adults in
+// each candidate cell (the cells that hold a pool). The explicit pools win over
+// a 100 m artefact, so none is needed.
+mal_abm_fast::SeedingConfig pool_seeding(const mal_abm_fast::AOI& aoi) {
+    auto spec = std::make_shared<mal_abm_fast::ScenarioSpec>();
+    spec->id = "engine-tests";
+    spec->mode = "report";
+    spec->days = 10;
+    spec->z_fixed = 1.0;
+    const double res = static_cast<double>(aoi.resolution_m);
+    const int32_t H = mal_abm_fast::cells_per_side_h(aoi);
+    for (const auto rc : {std::pair<int32_t, int32_t>{0, 0}, {1, 1}}) {
+        mal_abm_fast::ScenarioPool p;
+        p.id = static_cast<uint32_t>(spec->pools.size());
+        p.x = (static_cast<double>(rc.second) + 0.5) * res;
+        p.y = (static_cast<double>(H - 1 - rc.first) + 0.5) * res;
+        p.area_m2 = 100.0;
+        p.xi = 0.0;
+        p.type = mal_abm_fast::PoolType::Open;
+        spec->pools.push_back(p);
     }
-    // Remove the file if it exists; GPKG Create does not overwrite.
-    std::error_code ec;
-    std::filesystem::remove(path, ec);
-
-    GDALDataset* ds = drv->Create(
-        path.c_str(), 0, 0, 0, GDT_Unknown, nullptr);
-    if (ds == nullptr) {
-        throw std::runtime_error("write_synthetic_habitat_gpkg: Create failed");
-    }
-    OGRSpatialReference srs;
-    srs.SetFromUserInput("EPSG:4326");
-
-    char** layer_opts = nullptr;
-    OGRLayer* layer = ds->CreateLayer(
-        "patches", &srs, wkbPoint, layer_opts);
-    if (layer == nullptr) {
-        GDALClose(ds);
-        throw std::runtime_error("write_synthetic_habitat_gpkg: CreateLayer failed");
-    }
-
-    OGRFieldDefn pot_f("habitat_potential", OFTReal);
-    (void)layer->CreateField(&pot_f);
-    OGRFieldDefn row_f("row", OFTInteger);
-    (void)layer->CreateField(&row_f);
-    OGRFieldDefn col_f("col", OFTInteger);
-    (void)layer->CreateField(&col_f);
-
-    OGRFeature* feat = OGRFeature::CreateFeature(layer->GetLayerDefn());
-    feat->SetField("habitat_potential", 0.9);
-    feat->SetField("row", 0);
-    feat->SetField("col", 0);
-
-    OGRPoint pt(0.5, 0.5);  // centre of the [0, 2] x [0, 2] AOI
-    feat->SetGeometry(&pt);
-
-    if (layer->CreateFeature(feat) != OGRERR_NONE) {
-        OGRFeature::DestroyFeature(feat);
-        GDALClose(ds);
-        throw std::runtime_error("write_synthetic_habitat_gpkg: CreateFeature failed");
-    }
-    OGRFeature::DestroyFeature(feat);
-    GDALClose(ds);
+    mal_abm_fast::SeedingConfig cfg;
+    cfg.mode = mal_abm_fast::SeedingMode::UNIFORM;
+    cfg.n_adults_per_patch = 30;
+    cfg.n_immatures_per_patch = 270;
+    cfg.scenario = spec;
+    return cfg;
 }
 
 }  // namespace
@@ -205,11 +186,9 @@ TEST(MalAbmFastEngine, EndToEndSnapshotWritesStateCogAndSidecar) {
 
     TmpDir tmp;
     const std::string env_path     = tmp.join("env.nc");
-    const std::string habitat_path = tmp.join("habitat.gpkg");
     const std::string output_path  = tmp.join("state.tif");
 
     write_synthetic_env_nc(env_path);
-    write_synthetic_habitat_gpkg(habitat_path);
 
     // 2x2 AOI matching the synthetic env NC. Resolution is 112000m
     // (just above 1 deg) so that cells_per_side() = 2 with the WGS84
@@ -236,7 +215,7 @@ TEST(MalAbmFastEngine, EndToEndSnapshotWritesStateCogAndSidecar) {
     std::unique_ptr<mal_abm_fast::Engine> engine;
     try {
         engine = std::make_unique<mal_abm_fast::Engine>(
-            aoi, env_path, habitat_path, rng, start_date);
+            aoi, env_path, rng, start_date, 0, pool_seeding(aoi), "", "", mal_abm_fast::TransmissionParams{}, mal_abm_fast::PoolRunOptions{});
     } catch (const std::exception& e) {
         // In the F1.b worktree the climate and habitat modules are
         // stubs that throw runtime_error from load_*. The link
@@ -255,11 +234,11 @@ TEST(MalAbmFastEngine, EndToEndSnapshotWritesStateCogAndSidecar) {
     }
     engine->snapshot(output_path, 2024, 6, 1);
 
-    // Verify the COG exists and has 2 bands.
+    // Verify the COG exists and has 1 band.
     GDALDataset* ds = static_cast<GDALDataset*>(
         GDALOpen(output_path.c_str(), GA_ReadOnly));
     ASSERT_NE(ds, nullptr) << "snapshot COG not found at " << output_path;
-    EXPECT_EQ(ds->GetRasterCount(), 2);
+    EXPECT_EQ(ds->GetRasterCount(), 1);
     EXPECT_EQ(ds->GetRasterXSize(), aoi.cells_per_side());
     GDALClose(ds);
 
@@ -313,11 +292,9 @@ TEST(MalAbmFastEngine, NRolloutsWritesPerRolloutOutputsAndSidecars) {
 
     TmpDir tmp;
     const std::string env_path     = tmp.join("env.nc");
-    const std::string habitat_path = tmp.join("habitat.gpkg");
     const std::string base_output  = tmp.join("state.tif");
 
     write_synthetic_env_nc(env_path);
-    write_synthetic_habitat_gpkg(habitat_path);
 
     mal_abm_fast::AOI aoi;
     aoi.west = 0.0;
@@ -340,7 +317,7 @@ TEST(MalAbmFastEngine, NRolloutsWritesPerRolloutOutputsAndSidecars) {
         mal_abm_fast::Prng probe_rng(/*seed=*/1u);
         try {
             mal_abm_fast::Engine probe(
-                aoi, env_path, habitat_path, probe_rng, start_date);
+                aoi, env_path, probe_rng, start_date, 0, pool_seeding(aoi), "", "", mal_abm_fast::TransmissionParams{}, mal_abm_fast::PoolRunOptions{});
             (void)probe;
         } catch (const std::exception& e) {
             GTEST_SKIP() << "Engine constructor threw (F1.b worktree "
@@ -367,7 +344,7 @@ TEST(MalAbmFastEngine, NRolloutsWritesPerRolloutOutputsAndSidecars) {
         mal_abm_fast::Prng rng(seed_rollout);
 
         mal_abm_fast::Engine engine(
-            aoi, env_path, habitat_path, rng, start_date);
+            aoi, env_path, rng, start_date, 0, pool_seeding(aoi), "", "", mal_abm_fast::TransmissionParams{}, mal_abm_fast::PoolRunOptions{});
         for (int d = 0; d < kDays; ++d) engine.step();
 
         // F1.c per-rollout path: <stem>_seed{NNNN}.tif
@@ -435,10 +412,8 @@ TEST(MalAbmFastEngine, TwoRolloutsWithDifferentSeedsProduceDifferentCogs) {
 
     TmpDir tmp;
     const std::string env_path     = tmp.join("env.nc");
-    const std::string habitat_path = tmp.join("habitat.gpkg");
 
     write_synthetic_env_nc(env_path);
-    write_synthetic_habitat_gpkg(habitat_path);
 
     mal_abm_fast::AOI aoi;
     aoi.west = 0.0;
@@ -457,7 +432,7 @@ TEST(MalAbmFastEngine, TwoRolloutsWithDifferentSeedsProduceDifferentCogs) {
         mal_abm_fast::Prng rng(seed_value);
         try {
             mal_abm_fast::Engine engine(
-                aoi, env_path, habitat_path, rng, start_date);
+                aoi, env_path, rng, start_date, 0, pool_seeding(aoi), "", "", mal_abm_fast::TransmissionParams{}, mal_abm_fast::PoolRunOptions{});
             for (int d = 0; d < 30; ++d) engine.step();
             engine.snapshot(out_tif, 2024, 6,
                             static_cast<int32_t>(seed_value),
@@ -527,10 +502,8 @@ TEST(MalAbmFastEngine, TwoRolloutsWithSameSeedProduceIdenticalCogs) {
 
     TmpDir tmp;
     const std::string env_path     = tmp.join("env.nc");
-    const std::string habitat_path = tmp.join("habitat.gpkg");
 
     write_synthetic_env_nc(env_path);
-    write_synthetic_habitat_gpkg(habitat_path);
 
     mal_abm_fast::AOI aoi;
     aoi.west = 0.0;
@@ -549,7 +522,7 @@ TEST(MalAbmFastEngine, TwoRolloutsWithSameSeedProduceIdenticalCogs) {
         mal_abm_fast::Prng rng(seed_value);
         try {
             mal_abm_fast::Engine engine(
-                aoi, env_path, habitat_path, rng, start_date);
+                aoi, env_path, rng, start_date, 0, pool_seeding(aoi), "", "", mal_abm_fast::TransmissionParams{}, mal_abm_fast::PoolRunOptions{});
             for (int d = 0; d < 30; ++d) engine.step();
             engine.snapshot(out_tif, 2024, 6,
                             static_cast<int32_t>(seed_value),

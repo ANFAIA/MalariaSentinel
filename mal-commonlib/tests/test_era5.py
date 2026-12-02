@@ -29,6 +29,12 @@ from mal_commonlib.data.loaders.era5 import (
 GHANA_W, GHANA_S, GHANA_E, GHANA_N = -1.0, 6.0, 0.0, 7.0
 
 
+@pytest.fixture(autouse=True)
+def _cds_backend(monkeypatch):
+    # These tests mock the CDS client; the default backend is Earth Engine.
+    monkeypatch.setenv("MAL_ERA5_BACKEND", "cds")
+
+
 @pytest.fixture
 def ghana_aoi() -> AOI:
     return AOI.from_bbox(

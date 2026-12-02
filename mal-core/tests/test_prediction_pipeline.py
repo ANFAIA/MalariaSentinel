@@ -41,7 +41,9 @@ def test_state_loader_fallback_and_shape():
     # Should align with AOI dimensions
     assert state.shape[-2] == h
     assert state.shape[-1] == w
-    assert state.shape[0] in (2, 6)
+    # One adult band (adult_cell_count, contract 5.0) plus the four transmission
+    # bands when the transmission raster is found; one band otherwise.
+    assert state.shape[0] in (1, 5)
 
 
 def test_env_loader_shape():

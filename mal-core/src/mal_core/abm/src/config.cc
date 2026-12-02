@@ -432,6 +432,18 @@ struct Loader {
         }
     }
 
+    bool boolean(const YNode* v, const std::string& dotted) {
+        if (v == nullptr || v->kind != YNode::Kind::Scalar || v->quoted) {
+            bad_type.push_back(dotted + " (expected true|false)");
+            return false;
+        }
+        const std::string s = trim(v->scalar);
+        if (s == "true") return true;
+        if (s == "false") return false;
+        bad_type.push_back(dotted + " (expected true|false)");
+        return false;
+    }
+
     std::string str(const YNode* v, const std::string& dotted) {
         if (v == nullptr || v->kind != YNode::Kind::Scalar) {
             bad_type.push_back(dotted + " (expected string)");
@@ -490,6 +502,26 @@ ModelConfig parse_config_file(const std::string& path) {
     L.root = &root;
     L.path = path;
 
+    // Forbidden keys (plan charcas-individuales, TP §12): soil moisture and
+    // groundwater are excluded from the model, not deferred.
+    {
+        static const char* const kForbidden[] = {"humidity", "soil", "lambda_h", "s_c", "s_w"};
+        auto is_forbidden = [](const std::string& k) {
+            for (const char* f : kForbidden) if (k == f) return true;
+            return false;
+        };
+        for (const auto& [name, node] : root.map) {
+            if (is_forbidden(name)) {
+                L.bad_type.push_back(name + " (forbidden key: soil moisture and groundwater are excluded, plan TP section 12)");
+            }
+            for (const auto& [inner, _unused] : node.map) {
+                if (is_forbidden(inner)) {
+                    L.bad_type.push_back(name + "." + inner + " (forbidden key: soil moisture and groundwater are excluded, plan TP section 12)");
+                }
+            }
+        }
+    }
+
     ModelConfig cfg;
     cfg.version = L.integer(L.key(&root, "", "version"), "version");
     const YNode* contracts = L.section(&root, "contracts");
@@ -497,6 +529,8 @@ ModelConfig parse_config_file(const std::string& path) {
                                  "contracts.env_nc");
     cfg.contracts.cogs_state = L.str(
         L.key(contracts, "contracts", "cogs_state"), "contracts.cogs_state");
+    cfg.contracts.habitat = L.str(
+        L.key(contracts, "contracts", "habitat"), "contracts.habitat");
 
     // -- habitat_types -------------------------------------------------------
     const YNode* ht = L.section(&root, "habitat_types");
@@ -509,15 +543,6 @@ ModelConfig parse_config_file(const std::string& path) {
                 trim(kv.second.scalar);
         }
     }
-
-    // -- habitat thresholds --------------------------------------------------
-    const YNode* hab = L.section(&root, "habitat");
-    cfg.habitat.activation_min_engine = L.num(
-        L.key(hab, "habitat", "activation_min_engine"),
-        "habitat.activation_min_engine");
-    cfg.habitat.candidate_min_engine = L.num(
-        L.key(hab, "habitat", "candidate_min_engine"),
-        "habitat.candidate_min_engine");
 
     // -- pluvial -------------------------------------------------------------
     const YNode* pluv = L.section(&root, "pluvial");
@@ -542,15 +567,15 @@ ModelConfig parse_config_file(const std::string& path) {
     cfg.aquatic_stress.desicc_ramp_decay = L.num(
         L.key(aq, "aquatic_stress", "desicc_ramp_decay"),
         "aquatic_stress.desicc_ramp_decay");
-    cfg.aquatic_stress.wash_threshold_mm = L.num(
-        L.key(aq, "aquatic_stress", "wash_threshold_mm"),
-        "aquatic_stress.wash_threshold_mm");
-    cfg.aquatic_stress.wash_fraction_max = L.num(
-        L.key(aq, "aquatic_stress", "wash_fraction_max"),
-        "aquatic_stress.wash_fraction_max");
     cfg.aquatic_stress.vulnerable_instar_max = L.integer(
         L.key(aq, "aquatic_stress", "vulnerable_instar_max"),
         "aquatic_stress.vulnerable_instar_max");
+    cfg.aquatic_stress.desicc_late_grace_days = L.num(
+        L.key(aq, "aquatic_stress", "desicc_late_grace_days"),
+        "aquatic_stress.desicc_late_grace_days");
+    cfg.aquatic_stress.desicc_late_daily = L.num(
+        L.key(aq, "aquatic_stress", "desicc_late_daily"),
+        "aquatic_stress.desicc_late_daily");
 
     // -- urban ---------------------------------------------------------------
     const YNode* urb = L.section(&root, "urban");
@@ -564,7 +589,6 @@ ModelConfig parse_config_file(const std::string& path) {
     const YNode* sp = L.section(&root, "species");
     cfg.species.default_species = L.str(
         L.key(sp, "species", "default_species"), "species.default_species");
-    cfg.species.k_ref = L.num(L.key(sp, "species", "k_ref"), "species.k_ref");
     for (const char* name : kNamedSpecies) {
         const YNode* row = L.key(sp, "species", name);
         if (row == nullptr) continue;
@@ -625,14 +649,87 @@ ModelConfig parse_config_file(const std::string& path) {
                 }
             }
         }
-        out.host_seeking_scale_m = L.num(
-            L.key(row, std::string("species.") + name,
-                  "host_seeking_scale_m"),
-            std::string("species.") + name + ".host_seeking_scale_m");
-        out.host_seeking_radius_m = L.num(
-            L.key(row, std::string("species.") + name,
-                  "host_seeking_radius_m"),
-            std::string("species.") + name + ".host_seeking_radius_m");
+        out.co2_activation_radius_m = L.num(
+            L.key(row, std::string("species.") + name, "co2_activation_radius_m"),
+            std::string("species.") + name + ".co2_activation_radius_m");
+        out.olfactory_radius_m = L.num(
+            L.key(row, std::string("species.") + name, "olfactory_radius_m"),
+            std::string("species.") + name + ".olfactory_radius_m");
+        out.visual_radius_m = L.num(
+            L.key(row, std::string("species.") + name, "visual_radius_m"),
+            std::string("species.") + name + ".visual_radius_m");
+        out.terminal_radius_m = L.num(
+            L.key(row, std::string("species.") + name, "terminal_radius_m"),
+            std::string("species.") + name + ".terminal_radius_m");
+        out.flight_speed_ms = L.num(
+            L.key(row, std::string("species.") + name, "flight_speed_ms"),
+            std::string("species.") + name + ".flight_speed_ms");
+        out.exploration_range_m = L.num(
+            L.key(row, std::string("species.") + name, "exploration_range_m"),
+            std::string("species.") + name + ".exploration_range_m");
+        out.exploration_step_m = L.num(
+            L.key(row, std::string("species.") + name, "exploration_step_m"),
+            std::string("species.") + name + ".exploration_step_m");
+        out.exploration_step_correlation = L.num(
+            L.key(row, std::string("species.") + name, "exploration_step_correlation"),
+            std::string("species.") + name + ".exploration_step_correlation");
+        out.casting_probability = L.num(
+            L.key(row, std::string("species.") + name, "casting_probability"),
+            std::string("species.") + name + ".casting_probability");
+        out.casting_angle_deg = L.num(
+            L.key(row, std::string("species.") + name, "casting_angle_deg"),
+            std::string("species.") + name + ".casting_angle_deg");
+        out.plume_memory_s = L.num(
+            L.key(row, std::string("species.") + name, "plume_memory_s"),
+            std::string("species.") + name + ".plume_memory_s");
+        out.anemotaxis_rule = L.str(
+            L.key(row, std::string("species.") + name, "anemotaxis_rule"),
+            std::string("species.") + name + ".anemotaxis_rule");
+        out.anemotaxis_deviation_deg = L.num(
+            L.key(row, std::string("species.") + name, "anemotaxis_deviation_deg"),
+            std::string("species.") + name + ".anemotaxis_deviation_deg");
+        out.wind_reference = L.str(
+            L.key(row, std::string("species.") + name, "wind_reference"),
+            std::string("species.") + name + ".wind_reference");
+        out.wind_block_threshold_ms = L.num(
+            L.key(row, std::string("species.") + name, "wind_block_threshold_ms"),
+            std::string("species.") + name + ".wind_block_threshold_ms");
+        out.daily_move_capacity_m = L.num(
+            L.key(row, std::string("species.") + name, "daily_move_capacity_m"),
+            std::string("species.") + name + ".daily_move_capacity_m");
+        out.directed_flight_budget_h = L.num(
+            L.key(row, std::string("species.") + name, "directed_flight_budget_h"),
+            std::string("species.") + name + ".directed_flight_budget_h");
+        out.blood_meal_target_ul = L.num(
+            L.key(row, std::string("species.") + name, "blood_meal_target_ul"),
+            std::string("species.") + name + ".blood_meal_target_ul");
+        out.first_cycle_target_ul = L.num(
+            L.key(row, std::string("species.") + name, "first_cycle_target_ul"),
+            std::string("species.") + name + ".first_cycle_target_ul");
+        out.blood_meal_size_ul = L.num(
+            L.key(row, std::string("species.") + name, "blood_meal_size_ul"),
+            std::string("species.") + name + ".blood_meal_size_ul");
+        out.meal_size_min_ul = L.num(
+            L.key(row, std::string("species.") + name, "meal_size_min_ul"),
+            std::string("species.") + name + ".meal_size_min_ul");
+        out.blood_meal_refractory_days = L.num(
+            L.key(row, std::string("species.") + name, "blood_meal_refractory_days"),
+            std::string("species.") + name + ".blood_meal_refractory_days");
+        out.eggs_per_ul = L.num(
+            L.key(row, std::string("species.") + name, "eggs_per_ul"),
+            std::string("species.") + name + ".eggs_per_ul");
+        out.arrested_daily_survival = L.num(
+            L.key(row, std::string("species.") + name, "arrested_daily_survival"),
+            std::string("species.") + name + ".arrested_daily_survival");
+        out.aestivation_supported = L.boolean(
+            L.key(row, std::string("species.") + name, "aestivation_supported"),
+            std::string("species.") + name + ".aestivation_supported");
+        out.male_ratio = L.num(
+            L.key(row, std::string("species.") + name, "male_ratio"),
+            std::string("species.") + name + ".male_ratio");
+        out.male_daily_survival = L.num(
+            L.key(row, std::string("species.") + name, "male_daily_survival"),
+            std::string("species.") + name + ".male_daily_survival");
         cfg.species.rows[name] = out;
     }
     const YNode* neutral = L.key(sp, "species", "neutral");
@@ -653,11 +750,65 @@ ModelConfig parse_config_file(const std::string& path) {
         }
     }
 
-    // -- capacity ------------------------------------------------------------
-    const YNode* cap = L.section(&root, "capacity");
-    cfg.capacity.persistent_availability = L.num(
-        L.key(cap, "capacity", "persistent_availability"),
-        "capacity.persistent_availability");
+    // -- integration ---------------------------------------------------------
+    const YNode* integ = L.section(&root, "integration");
+    if (const YNode* pd = L.key(integ, "integration", "phase_duration_hours");
+        pd != nullptr && pd->kind == YNode::Kind::List) {
+        if (pd->list.size() != 4) {
+            L.bad_type.push_back(
+                "integration.phase_duration_hours (expected 4 items)");
+        }
+        for (size_t i = 0; i < pd->list.size() && i < 4; ++i) {
+            cfg.integration.phase_duration_hours[i] = L.num(
+                &pd->list[i], "integration.phase_duration_hours[" +
+                                  std::to_string(i) + "]");
+        }
+    } else if (pd != nullptr) {
+        L.bad_type.push_back("integration.phase_duration_hours (expected list)");
+    }
+    cfg.integration.directed_flight_budget_h = L.num(
+        L.key(integ, "integration", "directed_flight_budget_h"), "integration.directed_flight_budget_h");
+    cfg.integration.dt_terminal_s = L.num(
+        L.key(integ, "integration", "dt_terminal_s"), "integration.dt_terminal_s");
+    cfg.integration.dt_olfactory_s = L.num(
+        L.key(integ, "integration", "dt_olfactory_s"), "integration.dt_olfactory_s");
+    cfg.integration.plume_memory_s = L.num(
+        L.key(integ, "integration", "plume_memory_s"), "integration.plume_memory_s");
+    cfg.integration.landing_speed_mm_s = L.num(
+        L.key(integ, "integration", "landing_speed_mm_s"), "integration.landing_speed_mm_s");
+    cfg.integration.landing_speed_hold_s = L.num(
+        L.key(integ, "integration", "landing_speed_hold_s"), "integration.landing_speed_hold_s");
+
+    // -- mating --------------------------------------------------------------
+    const YNode* mat = L.section(&root, "mating");
+    cfg.mating.p_mate_male_fraction = L.num(
+        L.key(mat, "mating", "p_mate_male_fraction"), "mating.p_mate_male_fraction");
+    cfg.mating.p_mate_pairs_per_individual = L.num(
+        L.key(mat, "mating", "p_mate_pairs_per_individual"), "mating.p_mate_pairs_per_individual");
+    cfg.mating.p_mate_size_exponent = L.num(
+        L.key(mat, "mating", "p_mate_size_exponent"), "mating.p_mate_size_exponent");
+    cfg.mating.male_swarm_reference_size = L.num(
+        L.key(mat, "mating", "male_swarm_reference_size"), "mating.male_swarm_reference_size");
+    cfg.mating.female_attendance_rate = L.num(
+        L.key(mat, "mating", "female_attendance_rate"), "mating.female_attendance_rate");
+    cfg.mating.local_swarm_male_offer_factor = L.num(
+        L.key(mat, "mating", "local_swarm_male_offer_factor"), "mating.local_swarm_male_offer_factor");
+    cfg.mating.male_move_capacity_m = L.num(
+        L.key(mat, "mating", "male_move_capacity_m"), "mating.male_move_capacity_m");
+    cfg.mating.male_females_per_night_max = L.integer(
+        L.key(mat, "mating", "male_females_per_night_max"), "mating.male_females_per_night_max");
+    cfg.mating.swarm_duration_min = L.num(
+        L.key(mat, "mating", "swarm_duration_min"), "mating.swarm_duration_min");
+    cfg.mating.swarm_start_min_after_sunset = L.num(
+        L.key(mat, "mating", "swarm_start_min_after_sunset"), "mating.swarm_start_min_after_sunset");
+    cfg.mating.swarm_height_m = L.num(
+        L.key(mat, "mating", "swarm_height_m"), "mating.swarm_height_m");
+    cfg.mating.swarm_markers_per_km2 = L.num(
+        L.key(mat, "mating", "swarm_markers_per_km2"), "mating.swarm_markers_per_km2");
+    cfg.mating.swarm_markers_source = L.str(
+        L.key(mat, "mating", "swarm_markers_source"), "mating.swarm_markers_source");
+    cfg.mating.rain_suppresses_swarming = L.boolean(
+        L.key(mat, "mating", "rain_suppresses_swarming"), "mating.rain_suppresses_swarming");
 
     // -- geodesy -------------------------------------------------------------
     const YNode* geo = L.section(&root, "geodesy");
@@ -688,9 +839,6 @@ ModelConfig parse_config_file(const std::string& path) {
         "ingest.sea_water_floor");
     cfg.ingest.cell_size_hint_m = L.num(
         L.key(ing, "ingest", "cell_size_hint_m"), "ingest.cell_size_hint_m");
-    cfg.ingest.candidate_min_ingest = L.num(
-        L.key(ing, "ingest", "candidate_min_ingest"),
-        "ingest.candidate_min_ingest");
     cfg.ingest.min_dilation_radius_cells = L.integer(
         L.key(ing, "ingest", "min_dilation_radius_cells"),
         "ingest.min_dilation_radius_cells");
@@ -755,12 +903,6 @@ ModelConfig parse_config_file(const std::string& path) {
 
     // -- dispersal -----------------------------------------------------------
     const YNode* dsp = L.section(&root, "dispersal");
-    cfg.dispersal.adult_prob_day = L.num(
-        L.key(dsp, "dispersal", "adult_prob_day"), "dispersal.adult_prob_day");
-    cfg.dispersal.adult_sigma_m = L.num(
-        L.key(dsp, "dispersal", "adult_sigma_m"), "dispersal.adult_sigma_m");
-    cfg.dispersal.adult_max_m = L.num(
-        L.key(dsp, "dispersal", "adult_max_m"), "dispersal.adult_max_m");
     cfg.dispersal.wind_migration_prob = L.num(
         L.key(dsp, "dispersal", "wind_migration_prob"),
         "dispersal.wind_migration_prob");
@@ -774,11 +916,6 @@ ModelConfig parse_config_file(const std::string& path) {
         "dispersal.wind_self_speed_ms");
     cfg.dispersal.flight_hour = L.integer(
         L.key(dsp, "dispersal", "flight_hour"), "dispersal.flight_hour");
-    cfg.dispersal.host_flight_step_m = L.num(
-        L.key(dsp, "dispersal", "host_flight_step_m"),
-        "dispersal.host_flight_step_m");
-    cfg.dispersal.snap_radius_m = L.num(
-        L.key(dsp, "dispersal", "snap_radius_m"), "dispersal.snap_radius_m");
     cfg.dispersal.night_start_hour = L.integer(
         L.key(dsp, "dispersal", "night_start_hour"),
         "dispersal.night_start_hour");
@@ -803,28 +940,19 @@ ModelConfig parse_config_file(const std::string& path) {
     cfg.host_seeking.indoor_fraction_rural = L.num(
         L.key(hs, "host_seeking", "indoor_fraction_rural"),
         "host_seeking.indoor_fraction_rural");
-    cfg.host_seeking.detect_range_m = L.num(
-        L.key(hs, "host_seeking", "detect_range_m"),
-        "host_seeking.detect_range_m");
-    cfg.host_seeking.approach_step_m = L.num(
-        L.key(hs, "host_seeking", "approach_step_m"),
-        "host_seeking.approach_step_m");
 
     // -- oviposition ---------------------------------------------------------
     const YNode* ov = L.section(&root, "oviposition");
-    cfg.oviposition.scale_m = L.num(L.key(ov, "oviposition", "scale_m"),
-                                    "oviposition.scale_m");
-    cfg.oviposition.detect_range_m = L.num(
-        L.key(ov, "oviposition", "detect_range_m"),
-        "oviposition.detect_range_m");
-    cfg.oviposition.step_m = L.num(L.key(ov, "oviposition", "step_m"),
-                                   "oviposition.step_m");
-    cfg.oviposition.min_attraction = L.num(
-        L.key(ov, "oviposition", "min_attraction"),
-        "oviposition.min_attraction");
     cfg.oviposition.timeout_days = L.integer(
         L.key(ov, "oviposition", "timeout_days"),
         "oviposition.timeout_days");
+    cfg.oviposition.perception_radius_m = L.num(
+        L.key(ov, "oviposition", "perception_radius_m"),
+        "oviposition.perception_radius_m");
+    cfg.oviposition.edge_weight = L.num(
+        L.key(ov, "oviposition", "edge_weight"), "oviposition.edge_weight");
+    cfg.oviposition.none_weight = L.num(
+        L.key(ov, "oviposition", "none_weight"), "oviposition.none_weight");
 
     // -- aquatic_stages ------------------------------------------------------
     const YNode* stg = L.section(&root, "aquatic_stages");
@@ -834,18 +962,43 @@ ModelConfig parse_config_file(const std::string& path) {
     cfg.aquatic_stages.pupa_daily_mort = L.num(
         L.key(stg, "aquatic_stages", "pupa_daily_mort"),
         "aquatic_stages.pupa_daily_mort");
-    cfg.aquatic_stages.larva_bh_s0 = L.num(
-        L.key(stg, "aquatic_stages", "larva_bh_s0"),
-        "aquatic_stages.larva_bh_s0");
-    cfg.aquatic_stages.larva_bh_alpha = L.num(
-        L.key(stg, "aquatic_stages", "larva_bh_alpha"),
-        "aquatic_stages.larva_bh_alpha");
     cfg.aquatic_stages.last_larval_instar = L.integer(
         L.key(stg, "aquatic_stages", "last_larval_instar"),
         "aquatic_stages.last_larval_instar");
     cfg.aquatic_stages.salinity_missing_psu = L.num(
         L.key(stg, "aquatic_stages", "salinity_missing_psu"),
         "aquatic_stages.salinity_missing_psu");
+
+    // -- pools / larva / rain_loss / cohort (plan charcas-individuales) -------
+    const YNode* pl = L.section(&root, "pools");
+    cfg.pools.n0_per_km2 = L.num(L.key(pl, "pools", "n0_per_km2"), "pools.n0_per_km2");
+    cfg.pools.area_ln_mu = L.num(L.key(pl, "pools", "area_ln_mu"), "pools.area_ln_mu");
+    cfg.pools.area_ln_sigma = L.num(L.key(pl, "pools", "area_ln_sigma"), "pools.area_ln_sigma");
+    cfg.pools.area_min_m2 = L.num(L.key(pl, "pools", "area_min_m2"), "pools.area_min_m2");
+    cfg.pools.area_max_m2 = L.num(L.key(pl, "pools", "area_max_m2"), "pools.area_max_m2");
+    cfg.pools.area_xi_correlation = L.num(
+        L.key(pl, "pools", "area_xi_correlation"), "pools.area_xi_correlation");
+    cfg.pools.block_degrees = L.num(L.key(pl, "pools", "block_degrees"), "pools.block_degrees");
+    cfg.pools.water_block_min_fraction = L.num(
+        L.key(pl, "pools", "water_block_min_fraction"), "pools.water_block_min_fraction");
+    cfg.pools.shoreline_width_m = L.num(
+        L.key(pl, "pools", "shoreline_width_m"), "pools.shoreline_width_m");
+    const YNode* lv = L.section(&root, "larva");
+    cfg.larva.survival_s0 = L.num(L.key(lv, "larva", "survival_s0"), "larva.survival_s0");
+    cfg.larva.capacity_per_m2 = L.num(L.key(lv, "larva", "capacity_per_m2"), "larva.capacity_per_m2");
+    const YNode* rl = L.section(&root, "rain_loss");
+    cfg.rain_loss.l_max = L.num(L.key(rl, "rain_loss", "l_max"), "rain_loss.l_max");
+    cfg.rain_loss.q_ref = L.num(L.key(rl, "rain_loss", "q_ref"), "rain_loss.q_ref");
+    cfg.rain_loss.stage_ratio_l1 = L.num(L.key(rl, "rain_loss", "stage_ratio_l1"), "rain_loss.stage_ratio_l1");
+    cfg.rain_loss.stage_ratio_l2 = L.num(L.key(rl, "rain_loss", "stage_ratio_l2"), "rain_loss.stage_ratio_l2");
+    cfg.rain_loss.stage_ratio_l3 = L.num(L.key(rl, "rain_loss", "stage_ratio_l3"), "rain_loss.stage_ratio_l3");
+    cfg.rain_loss.stage_ratio_l4 = L.num(L.key(rl, "rain_loss", "stage_ratio_l4"), "rain_loss.stage_ratio_l4");
+    cfg.rain_loss.egg_ratio = L.num(L.key(rl, "rain_loss", "egg_ratio"), "rain_loss.egg_ratio");
+    cfg.rain_loss.pupa_ratio = L.num(L.key(rl, "rain_loss", "pupa_ratio"), "rain_loss.pupa_ratio");
+    const YNode* co = L.section(&root, "cohort");
+    cfg.cohort.merge_tolerance = L.num(L.key(co, "cohort", "merge_tolerance"), "cohort.merge_tolerance");
+    cfg.cohort.merge_lnp_tolerance = L.num(
+        L.key(co, "cohort", "merge_lnp_tolerance"), "cohort.merge_lnp_tolerance");
 
     // -- thermal -------------------------------------------------------------
     const YNode* thm = L.section(&root, "thermal");
@@ -913,18 +1066,6 @@ ModelConfig parse_config_file(const std::string& path) {
         L.key(gon, "gonotrophic", "resting_duration_days"),
         "gonotrophic.resting_duration_days");
 
-    // -- rng -----------------------------------------------------------------
-    const YNode* rng = L.section(&root, "rng");
-    cfg.rng.aquatic_seed_washout = L.integer(
-        L.key(rng, "rng", "aquatic_seed_washout"),
-        "rng.aquatic_seed_washout");
-    cfg.rng.aquatic_seed_stage_mortality = L.integer(
-        L.key(rng, "rng", "aquatic_seed_stage_mortality"),
-        "rng.aquatic_seed_stage_mortality");
-    cfg.rng.aquatic_seed_larva_mortality = L.integer(
-        L.key(rng, "rng", "aquatic_seed_larva_mortality"),
-        "rng.aquatic_seed_larva_mortality");
-
     L.raise();
 
     // -- derived values (plan §9.5: never stored in the YAML) ---------------
@@ -971,6 +1112,8 @@ static std::string exe_dir() {
     return slash == std::string::npos ? "." : full.substr(0, slash);
 #endif
 }
+
+std::string executable_dir() { return exe_dir(); }
 
 std::string resolve_config_path() {
     if (const char* env = std::getenv("MAL_MODEL_CONSTANTS")) {

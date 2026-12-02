@@ -1,0 +1,27 @@
+{
+  "id": "E18",
+  "mode": "gate",
+  "seed": 20261117,
+  "days": 10,
+  "agents": [
+    {
+      "x": 5000,
+      "y": 5000,
+      "sex": "FEMALE",
+      "state": "HOST_SEEKING",
+      "age_days": 0
+    }
+  ],
+  "aquatic": [],
+  "humans": [
+    {
+      "x": 4972,
+      "y": 4972,
+      "state": "SUSCEPTIBLE",
+      "timer": 0
+    }
+  ],
+  "livestock": [],
+  "overrides": {},
+  "expectations": []
+}

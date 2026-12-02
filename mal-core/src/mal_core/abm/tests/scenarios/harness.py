@@ -1,0 +1,805 @@
+"""Scenario harness (plan 13.3.1): runs one scenario through the manifest route.
+
+Route (identical to production): ``validate_completeness`` -> ``resolve`` ->
+binary, via ``run_abm_from_manifest(..., scenario=<id>)``.
+
+Step 0/1 scope: load and expand a scenario, run it, collect the observables
+the current chain exposes (daily cohort log, adult-cell COG bands, transmission
+debug JSONL) and write
+
+* ``runs/_check_current/<id>.baseline.json`` - what today's chain does (Paso 1;
+  a regression reference, NOT an expectation);
+* ``runs/_check_current/<id>.observed.json`` - observed vs. expected (empty
+  expectations until the step that implements the behaviour writes them).
+
+``mode == "gate"`` fails (non-zero) only when an expectation is violated; with
+no expectations a gate cannot fail, which is the Paso 0/1 state.
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import shutil
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+REPO_ROOT = Path(__file__).resolve().parents[6]
+SCENARIOS_DIR = Path(__file__).resolve().parent
+AOI_SLUG = "accra-synth-10x10"
+AOI_BBOX = "-0.2,5.7,-0.10971147034573944,5.789842104336081"
+DATA_ROOT = REPO_ROOT / "runs" / "synthetic"
+CHECK_DIR = REPO_ROOT / "runs" / "_check_current"
+ALL_IDS = [f"E{i:02d}" for i in range(20)]      # E00-E19: run on the default route (pools on)
+POOL_IDS = ["E20", "E21", "E22", "E24", "E25", "E26"]   # E23 is retired (plan charcas-individuales)
+
+# Non-spec keys the harness itself reads from a variant element.
+_VARIANT_ONLY = {"label"}
+
+# Keys the harness consumes and never sends to the engine (DIP section 2 plus
+# the harness-side conveniences of package F):
+#   replicas, seeds, tolerances  one engine run per seed; tolerances feed the checks
+#   pools_generate               expanded into the frozen ``pools`` list (see generate_pools)
+#   rain_series_source           a CSV resolved into ``rain_series_mm``
+#   config_overrides             dotted model_constants keys applied to a temp copy of the YAML
+#   legacy_overrides            keys that replace the spec's keys on the LEGACY route only
+#                                (value null removes the key); temporary, removed with the legacy code
+HARNESS_KEYS = frozenset({
+    "replicas", "seeds", "tolerances", "pools_generate", "rain_series_source",
+    "config_overrides", "legacy_overrides",
+})
+
+
+@dataclass
+class ScenarioRun:
+    scenario_id: str
+    variant: str | None
+    out_dir: Path
+    spec: dict[str, Any]
+    observed: dict[str, Any] = field(default_factory=dict)
+
+
+def load_spec(scenario_id: str, scenarios_dir: Path = SCENARIOS_DIR) -> dict[str, Any]:
+    spec = json.loads((scenarios_dir / f"{scenario_id}.json").read_text())
+    if spec.get("id") != scenario_id:
+        raise ValueError(f"{scenario_id}.json declares id {spec.get('id')!r}")
+    return spec
+
+
+def expand_variants(spec: dict[str, Any]) -> list[tuple[str | None, dict[str, Any]]]:
+    """One (label, engine-ready spec) per variant; ``[(None, spec)]`` if none.
+
+    The engine parser rejects non-empty ``variants`` (seeding.cpp), so the
+    harness writes one expanded JSON per variant, with the same seed.
+    """
+    variants = spec.get("variants") or []
+    if not variants:
+        return [(None, spec)]
+    out = []
+    for i, v in enumerate(variants):
+        merged = copy.deepcopy(spec)
+        merged["variants"] = []
+        for k, val in v.items():
+            if k in _VARIANT_ONLY:
+                continue
+            merged[k] = val
+        merged["id"] = spec["id"]
+        out.append((v.get("label", f"v{i}"), merged))
+    return out
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _collect(out_dir: Path, seed: int) -> dict[str, Any]:
+    stem = f"{AOI_SLUG}_abm_seed{seed:04d}"
+    cohort = json.loads((out_dir / f"{stem}_cohort.json").read_text())
+    daily = cohort["daily"]
+    obs: dict[str, Any] = {
+        "adults_by_day": [d["n_adults"] for d in daily],
+        "alive_by_day": [d["n_alive"] for d in daily],
+        "births_by_day": [d["n_births"] for d in daily],
+        "deaths_by_day": [d["n_deaths"] for d in daily],
+    }
+    dbg = out_dir / f"{stem}_transmission_debug.jsonl"
+    if dbg.exists():
+        bites = []
+        for line in dbg.read_text().splitlines():
+            rec = json.loads(line)
+            if rec.get("record_type") == "daily":
+                h = rec["bites"]["human"]
+                bites.append({
+                    "day": rec["day"],
+                    "human_attempts": h["attempts"],
+                    "human_successful": h["successful"],
+                    "human_infectious": h["infectious"],
+                    "events_by_cell": rec["bites"]["events_by_cell"],
+                })
+        obs["bites_by_day"] = bites
+        obs["human_bites_total"] = sum(b["human_successful"] for b in bites)
+    # adult cell counts per day from the COG snapshots (band 1 = adult_cell_count, contract 5.0)
+    try:
+        import rasterio
+
+        cells = []
+        for tif in sorted(out_dir.glob(f"{stem}_day*.tif")):
+            with rasterio.open(tif) as ds:
+                a = ds.read(1)
+            nz = [[int(r), int(c), float(a[r, c])] for r, c in zip(*a.nonzero())]
+            cells.append({"snapshot": tif.stem[-6:], "occupied_cells": nz})
+        obs["adult_cells_by_snapshot"] = cells
+    except ImportError:  # pragma: no cover
+        pass
+    return obs
+
+
+def run_scenario(
+    scenario_id: str,
+    out_root: Path = CHECK_DIR,
+    data_root: Path = DATA_ROOT,
+    enable_transmission: bool = True,
+    month: int = 6,
+    seed_override: int | None = None,
+    debug: bool = False,
+    legacy: bool = False,
+) -> list[ScenarioRun]:
+    """Run every variant of ``scenario_id`` through the manifest route.
+
+    The pool route is the only route: the engine's own constants; the wrapper
+    passes the 100 m class-fraction artefact from the manifest. ``legacy=True``
+    (the removed patch route) raises. Pool scenarios go through
+    ``run_pool_scenario``.
+    """
+    spec = load_spec(scenario_id)
+    runs: list[ScenarioRun] = []
+    with _constants_for(legacy, out_root / "_constants"):
+        for label, eng_spec in expand_variants(spec):
+            if seed_override is not None:
+                eng_spec = {**eng_spec, "seed": seed_override}
+            sub = scenario_id if label is None else f"{scenario_id}_{label}"
+            out_dir = out_root / sub
+            if out_dir.exists():
+                shutil.rmtree(out_dir)
+            out_dir.mkdir(parents=True)
+            _run_engine_once(
+                scenario_id, label, eng_spec, _engine_spec(eng_spec, legacy=legacy),
+                out_dir, data_root, enable_transmission, month, debug)
+            run = ScenarioRun(scenario_id, label, out_dir, eng_spec)
+            run.observed = _collect(out_dir, int(eng_spec["seed"]))
+            runs.append(run)
+    return runs
+
+
+@contextmanager
+def _constants_for(legacy: bool, dest_dir: Path) -> Iterator[None]:
+    """Point the engine at the legacy constants copy for the duration of the
+    block (``legacy=True``); a no-op on the default route. The previous value
+    of ``MAL_MODEL_CONSTANTS`` is restored on exit."""
+    if not legacy:
+        yield
+        return
+    raise RuntimeError("the legacy patch route was removed (charcas-individuales W3 step 2)")
+    import os
+
+    consts = write_legacy_constants(dest_dir / "model_constants.yaml")
+    previous = os.environ.get("MAL_MODEL_CONSTANTS")
+    os.environ["MAL_MODEL_CONSTANTS"] = str(consts)
+    try:
+        yield
+    finally:
+        if previous is None:
+            os.environ.pop("MAL_MODEL_CONSTANTS", None)
+        else:
+            os.environ["MAL_MODEL_CONSTANTS"] = previous
+
+
+def _run_engine_once(
+    scenario_id: str,
+    label: str | None,
+    eng_spec: dict[str, Any],
+    run_spec: dict[str, Any],
+    out_dir: Path,
+    data_root: Path,
+    enable_transmission: bool,
+    month: int,
+    debug: bool,
+) -> None:
+    """One binary run through the manifest route with ``run_spec`` as the
+    scenario file the engine reads (``eng_spec`` supplies days and seed)."""
+    from mal_core.abm.wrapper import run_abm_from_manifest
+
+    # Regenerate the AOI scenario copy with the (possibly expanded) spec.
+    aoi_dir = data_root / AOI_SLUG
+    target = aoi_dir / "scenarios" / f"{scenario_id}.json"
+    original = target.read_text() if target.exists() else None
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(run_spec, indent=2))
+    _declare(aoi_dir, scenario_id, data_root)
+    try:
+        result = run_abm_from_manifest(
+            aoi=AOI_SLUG,
+            data_root=data_root,
+            scenario=scenario_id,
+            bbox=AOI_BBOX,
+            year=2024,
+            month=month,
+            days=int(eng_spec["days"]),
+            seed=int(eng_spec["seed"]),
+            output_dir=out_dir,
+            enable_transmission=enable_transmission,
+            debug=debug,
+        )
+    finally:
+        if original is not None:
+            target.write_text(original)
+    if result.get("returncode", 0) != 0:
+        raise RuntimeError(
+            f"{scenario_id}{'/' + label if label else ''}: binary exited "
+            f"{result['returncode']}: {result.get('stderr', '')[-800:]}")
+
+
+WIND_SCENARIOS = ("E18", "E19")
+WEAK_WIND_MAX_MS = 0.2   # below wind_block_threshold_ms (= flight_speed_ms, 0.3375)
+
+
+def _weak_wind_file(aoi_dir: Path, strong_name: str) -> Path:
+    """A copy of the synthetic wind field scaled so its speed never exceeds
+    WEAK_WIND_MAX_MS: a breeze, below the blocking threshold of the cascade."""
+    import numpy as np
+    import xarray as xr
+
+    out = aoi_dir / strong_name.replace(".nc", "_weak.nc")
+    if out.exists():
+        return out
+    with xr.open_dataset(aoi_dir / strong_name) as ds:
+        ds = ds.load()
+    speed = np.hypot(ds["u100"], ds["v100"])
+    scale = WEAK_WIND_MAX_MS / float(speed.max())
+    ds["u100"] = ds["u100"] * scale
+    ds["v100"] = ds["v100"] * scale
+    ds.attrs["title"] = str(ds.attrs.get("title", "")) + f" (scaled x{scale:.4f}: weak wind for E19)"
+    ds.to_netcdf(out)
+    return out
+
+
+def _declare(aoi_dir: Path, scenario_id: str, data_root: Path) -> None:
+    """Declare exactly one scenario key in the manifest (plan 13.5)."""
+    from mal_core.download.manifest import read_manifest, update_dataset
+
+    manifest = read_manifest(AOI_SLUG, data_root=data_root)
+    for key in [k for k in manifest["datasets"] if k.startswith("scenario:")]:
+        if key != f"scenario:{scenario_id}":
+            manifest["datasets"].pop(key)
+    # The wind field is loaded ONLY by the wind scenarios (plan 13.1/13.6): with
+    # it declared, every scenario would fly under a 2-5 m/s wind that blocks
+    # the advance of the cascade (headwind >= flight speed). Stash the entry the
+    # AOI builder wrote and put it back for them: E18 uses the field as built
+    # (strong: it blocks), E19 a weak copy (below the blocking threshold).
+    stash = aoi_dir / "wind_entry.json"
+    current = manifest["datasets"].get("wind")
+    if current is not None and "_weak" not in current["files"]["wind"]:
+        stash.write_text(json.dumps(current))      # always the STRONG entry
+    if scenario_id in WIND_SCENARIOS:
+        if stash.exists():
+            entry = json.loads(stash.read_text())
+            if scenario_id == "E19":
+                entry = dict(entry)
+                entry["files"] = {"wind": _weak_wind_file(aoi_dir, entry["files"]["wind"]).name}
+            manifest["datasets"]["wind"] = entry
+    else:
+        manifest["datasets"].pop("wind", None)
+    path = aoi_dir / "manifest.json"
+    path.write_text(json.dumps(manifest, indent=2))
+    update_dataset(
+        AOI_SLUG, f"scenario:{scenario_id}", scenario_id,
+        f"scenarios/{scenario_id}.json", type="static", data_root=data_root,
+    )
+
+
+def evaluate(
+    spec: dict[str, Any],
+    observed: dict[str, Any],
+    *,
+    variant: str | None = None,
+    pools_enabled: bool = True,
+    aggregates: dict[str, dict[str, dict[str, Any]]] | None = None,
+) -> dict[str, Any]:
+    """Compare observed vs. expectations. No expectations -> nothing to fail.
+
+    An expectation without ``kind`` (the Paso 0/1 form) stays ``pending``. One
+    with ``applies_when: "pools_enabled"`` is ``skipped`` when ``pools_enabled``
+    is false (the legacy route, where the behaviour does not exist). The default
+    is the default route (pools on). One that names
+    a ``variant`` is evaluated only for that variant. ``aggregates`` maps
+    variant label -> metric -> {mean, se, n, values} (``aggregate_replicas``).
+    """
+    results = []
+    for exp in spec.get("expectations", []):
+        if exp.get("variant") not in (None, variant):
+            continue
+        if exp.get("applies_when") == "pools_enabled" and not pools_enabled:
+            results.append({"expectation": exp, "status": "skipped"})
+        elif "kind" not in exp:
+            results.append({"expectation": exp, "status": "pending"})
+        else:
+            status, detail = _check(exp, spec, observed, aggregates or {}, variant)
+            results.append({"expectation": exp, "status": status, "detail": detail})
+    failed = [r for r in results if r["status"] == "fail"]
+    return {
+        "id": spec["id"],
+        "mode": spec["mode"],
+        "expectations": results,
+        "passed": not failed,
+        "observed": observed,
+    }
+
+
+def write_reports(runs: list[ScenarioRun], out_root: Path = CHECK_DIR) -> dict[str, Any]:
+    scenario_id = runs[0].scenario_id
+    baseline = {
+        "id": scenario_id,
+        "note": "Paso 1 baseline: what the current chain does. Regression "
+                "reference, not an expectation.",
+        "variants": {(r.variant or "base"): r.observed for r in runs},
+    }
+    (out_root / f"{scenario_id}.baseline.json").write_text(
+        json.dumps(baseline, indent=2, sort_keys=True))
+    report = {
+        (r.variant or "base"): evaluate(r.spec, r.observed) for r in runs
+    }
+    (out_root / f"{scenario_id}.observed.json").write_text(
+        json.dumps(report, indent=2, sort_keys=True))
+    return report
+
+
+def exit_code(report: dict[str, Any]) -> int:
+    """gate -> non-zero when an expectation fails; report -> always 0."""
+    for ev in report.values():
+        if ev["mode"] == "gate" and not ev["passed"]:
+            return 1
+    return 0
+
+
+# ----------------------------------------------------------------------------
+# Pool route (plan charcas-individuales, package F)
+#
+# A pool scenario runs on the pool route, the only route of the engine.
+# ``POOLS_ENGINE_READY = False`` makes ``run_pool_scenario`` refuse to run
+# unless the caller passes ``force=True``. Everything
+# else in this block (loading, expanding, preparing the engine file, the
+# constants copy, aggregation and the expectation checks) is engine-free and
+# unit-tested.
+# ----------------------------------------------------------------------------
+
+POOLS_ENGINE_READY = True
+CONSTANTS_YAML = REPO_ROOT / "mal-core" / "config" / "model_constants.yaml"
+
+
+def _yaml_scalar(value: Any) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return repr(value)
+    return f'"{value}"'
+
+
+def set_constants_keys(text: str, overrides: dict[str, Any]) -> str:
+    """Set dotted scalar keys (``species.coluzzii.x``, ``pools.n0_per_km2``) in the
+    flat ``model_constants.yaml`` text, keeping every comment. A key that does
+    not exist is an error, never a silent no-op."""
+    import re
+
+    lines = text.split("\n")
+    for dotted, value in overrides.items():
+        want = dotted.split(".")
+        stack: list[tuple[int, str]] = []
+        hit = False
+        for i, line in enumerate(lines):
+            m = re.match(r"^(\s*)([A-Za-z_]\w*):(.*)$", line)
+            if m is None:
+                continue
+            indent, key, rest = len(m.group(1)), m.group(2), m.group(3)
+            while stack and stack[-1][0] >= indent:
+                stack.pop()
+            if [k for _, k in stack] + [key] == want:
+                comment = re.search(r"\s+#.*$", rest)
+                lines[i] = f"{m.group(1)}{key}: {_yaml_scalar(value)}" + (
+                    comment.group(0) if comment else "")
+                hit = True
+                break
+            stack.append((indent, key))
+        if not hit:
+            raise KeyError(f"model_constants.yaml has no key {dotted!r}")
+    return "\n".join(lines)
+
+
+def write_pool_constants(dest: Path, config_overrides: dict[str, Any] | None = None) -> Path:
+    """A copy of ``model_constants.yaml`` with the scenario's ``config_overrides``. The binary reads it through the
+    ``MAL_MODEL_CONSTANTS`` environment variable (``config.cc``)."""
+    text = set_constants_keys(
+        CONSTANTS_YAML.read_text(), {**(config_overrides or {})})
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(text)
+    return dest
+
+
+def generate_pools(gen: dict[str, Any]) -> list[dict[str, Any]]:
+    """Expand a ``pools_generate`` block into the frozen ``pools`` list.
+
+    ``{count, seed, type, xi: "uniform"|"correlated", layout: {x0, y0,
+    width_m, height_m}}``. Areas follow the truncated lognormal of TP section 3
+    (constants from ``CONFIG['pools']``); ``xi = 1 - Phi(rho_c*Z_A +
+    sqrt(1-rho_c^2)*eps)`` ("correlated") or a uniform ("uniform"). This is a
+    deterministic scenario FIXTURE with its own numpy stream, not the engine's
+    registry (which uses ``mix64`` per block): the engine receives explicit
+    pools, as the frozen schema says.
+    """
+    import math
+
+    import numpy as np
+    from mal_core.habitat.config import CONFIG
+    from scipy.special import ndtr, ndtri
+
+    cfg = CONFIG["pools"]
+    n = int(gen["count"])
+    rng = np.random.default_rng(int(gen["seed"]))
+    mu, sg = float(cfg["area_ln_mu"]), float(cfg["area_ln_sigma"])
+    lo = ndtr((math.log(float(cfg["area_min_m2"])) - mu) / sg)
+    hi = ndtr((math.log(float(cfg["area_max_m2"])) - mu) / sg)
+    eps_open = 1e-12
+    q = np.clip(rng.random(n), eps_open, 1 - eps_open)
+    area = np.exp(mu + sg * ndtri(lo + q * (hi - lo)))
+    if gen.get("xi", "correlated") == "uniform":
+        xi = rng.random(n)
+    else:
+        rho = float(cfg["area_xi_correlation"])
+        y = rho * ndtri(q) + math.sqrt(1.0 - rho * rho) * rng.standard_normal(n)
+        xi = 1.0 - ndtr(y)
+    lay = gen["layout"]
+    xs = float(lay["x0"]) + rng.random(n) * float(lay["width_m"])
+    ys = float(lay["y0"]) + rng.random(n) * float(lay["height_m"])
+    return [
+        {"id": i, "x": round(float(xs[i]), 3), "y": round(float(ys[i]), 3),
+         "area_m2": round(float(area[i]), 6), "xi": round(float(xi[i]), 6),
+         "type": gen.get("type", "Open")}
+        for i in range(n)
+    ]
+
+
+def resolve_rain_series(src: dict[str, Any], repo_root: Path = REPO_ROOT) -> list[float]:
+    """Daily rain from ``rain_series_source``: the ``column`` of ``file`` (a CSV
+    with a header), preceded by the last ``warmup_days`` rows of ``warmup_file``
+    when both are given. A missing file is an explicit error."""
+    import csv
+
+    def read(rel: str) -> list[float]:
+        path = repo_root / rel
+        if not path.exists():
+            raise FileNotFoundError(f"rain series {rel} not found (produced by package A)")
+        with path.open(newline="") as fh:
+            rows = [r for r in csv.DictReader(r for r in fh if not r.startswith("#"))]
+        return [float(r[src.get("column", "rain_mm")]) for r in rows]
+
+    series = read(src["file"])
+    warm = int(src.get("warmup_days", 0))
+    if warm and src.get("warmup_file"):
+        series = read(src["warmup_file"])[-warm:] + series
+    return series
+
+
+def write_legacy_constants(dest: Path, config_overrides: dict[str, Any] | None = None) -> Path:
+    """Removed with the legacy patch route (W3 step 2): there is no route switch."""
+    raise RuntimeError("the legacy patch route was removed (charcas-individuales W3 step 2)")
+
+def _engine_spec(spec: dict[str, Any], legacy: bool) -> dict[str, Any]:
+    """What the engine reads: harness-only keys removed. On the legacy route
+    ``legacy_overrides`` is applied first (a null value removes the key), so
+    E07 is the same file for the legacy engine as before the cutover."""
+    out = copy.deepcopy(spec)
+    if legacy:
+        for k, v in (out.get("legacy_overrides") or {}).items():
+            if v is None:
+                out.pop(k, None)
+            else:
+                out[k] = copy.deepcopy(v)
+    for k in HARNESS_KEYS:
+        out.pop(k, None)
+    return out
+
+
+def prepare_pool_spec(spec: dict[str, Any], repo_root: Path = REPO_ROOT) -> dict[str, Any]:
+    """Engine-ready spec of one variant on the default route (pools on):
+    ``pools_generate`` and ``rain_series_source`` expanded, harness keys
+    removed. ``days`` follows the rain series when the series is a file."""
+    work = copy.deepcopy(spec)
+    if "pools_generate" in work:
+        work["pools"] = generate_pools(work["pools_generate"])
+    if "rain_series_source" in work:
+        series = resolve_rain_series(work["rain_series_source"], repo_root)
+        work["rain_series_mm"] = series
+        work["days"] = len(series)
+    out = _engine_spec(work, legacy=False)
+    out["variants"] = []
+    return out
+
+
+def salinity_suitability(psu: float, row: dict[str, Any]) -> float:
+    """Python twin of ``salinity_suitability`` (species_params.cpp), used only to
+    state the E26 reference value."""
+    import math
+
+    hi, opt = float(row["salinity_hi_tol_ppt"]), float(row["salinity_opt_ppt"])
+    if psu >= hi:
+        return 0.0
+    above = psu - opt
+    if above <= 0.0:
+        return 1.0
+    if hi - opt <= 0.0:
+        return 0.0
+    s = (1.0 - above / (hi - opt)) * math.exp(-float(row["salinity_slope"]) * above)
+    return min(1.0, max(0.0, s))
+
+
+def aggregate_replicas(per_run: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """metric -> {mean, se, n, values} over the replicas that all report it."""
+    import statistics
+
+    if not per_run:
+        return {}
+    keys = set.intersection(*(set(m) for m in per_run))
+    out: dict[str, dict[str, Any]] = {}
+    for k in sorted(keys):
+        vals = [m[k] for m in per_run]
+        if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in vals):
+            continue
+        vals = [float(v) for v in vals]
+        n = len(vals)
+        se = statistics.stdev(vals) / n ** 0.5 if n > 1 else 0.0
+        out[k] = {"mean": statistics.fmean(vals), "se": se, "n": n, "values": vals}
+    return out
+
+
+def _target_of(exp: dict[str, Any]) -> float:
+    if "target" in exp:
+        return float(exp["target"])
+    ref = exp["target_ref"]
+    if "salinity_suitability" in ref:
+        from mal_core.habitat.config import CONFIG
+
+        r = ref["salinity_suitability"]
+        sp = CONFIG["species"]
+        name = sp["default_species"] if r.get("species", "default") == "default" else r["species"]
+        return salinity_suitability(float(r["psu"]), sp[name])
+    raise ValueError(f"unknown target_ref {ref!r}")
+
+
+def _check(
+    exp: dict[str, Any],
+    spec: dict[str, Any],
+    observed: dict[str, Any],
+    aggregates: dict[str, dict[str, dict[str, Any]]],
+    variant: str | None,
+) -> tuple[str, dict[str, Any]]:
+    """One expectation -> (status, detail). ``pending`` = the observable is not
+    there yet (a gate cannot fail on it); ``reported`` = report_only."""
+    kind = exp["kind"]
+    mine = aggregates.get(variant or "base", {})
+
+    def mean(label: str | None, metric: str) -> float | None:
+        a = aggregates.get(label or variant or "base", {}).get(metric)
+        return None if a is None else float(a["mean"])
+
+    if kind == "report_only":
+        return "reported", {m: mine.get(m, {}).get("mean") for m in exp.get("metrics", [])}
+
+    if kind == "emergence_at_pool":
+        pos = observed.get("emergence_positions")
+        if pos is None:
+            return "pending", {"reason": "no emergence positions (run with debug=True)"}
+        pools = {p["id"]: p for p in spec.get("pools", [])}
+        pool = pools.get(exp["pool_id"])
+        if pool is None:
+            return "pending", {"reason": f"pool {exp['pool_id']} is not in the spec"}
+        tol = float(exp.get("tolerance_m", 1.0))
+        dists = [((x - pool["x"]) ** 2 + (y - pool["y"]) ** 2) ** 0.5 for x, y in pos]
+        ok = bool(dists) and max(dists) <= tol
+        return ("pass" if ok else "fail"), {"n_emerged": len(dists),
+                                            "max_distance_m": max(dists, default=None)}
+
+    metric = exp.get("metric")
+    if kind == "spearman_positive":
+        xs, ys = mine.get(exp["x"], {}).get("values"), mine.get(exp["y"], {}).get("values")
+        if not xs or not ys or len(xs) != len(ys) or len(xs) < 3:
+            return "pending", {"reason": "per-replica values missing"}
+        from scipy.stats import spearmanr
+
+        rho = float(spearmanr(xs, ys).statistic)
+        return ("pass" if rho > 0 else "fail"), {"spearman": rho, "n": len(xs)}
+
+    val = mean(None, metric)
+    if val is None:
+        return "pending", {"reason": f"metric {metric!r} not observed"}
+
+    if kind == "metric_target":
+        target = _target_of(exp)
+        tol = float(exp["tol"])
+        ok = abs(val - target) <= tol + 1e-12
+        detail = {"value": val, "target": target, "tol": tol}
+        if "reported_vs" in exp:
+            dev = abs(val - float(exp["reported_vs"]))
+            detail["deviation_vs_reported"] = dev
+            ok = ok and dev <= float(exp["reported_dev_max"]) + 1e-12
+        return ("pass" if ok else "fail"), detail
+
+    if kind == "metric_bound":
+        ok = ("gt" not in exp or val > float(exp["gt"])) and (
+            "lt" not in exp or val < float(exp["lt"]))
+        return ("pass" if ok else "fail"), {"value": val}
+
+    control = mean(exp.get("control"), metric)
+    if control is None:
+        return "pending", {"reason": f"control {exp.get('control')!r} not observed"}
+
+    if kind == "excess_vs_control":
+        excess = val - control
+        half = float(exp.get("n_se", 1.0)) * float(exp["se"])
+        ok = abs(excess - float(exp["target"])) <= half + 1e-12
+        return ("pass" if ok else "fail"), {"excess": excess, "target": exp["target"],
+                                            "half_width": half}
+
+    if kind == "ratio_to_control":
+        if control == 0.0:
+            return "pending", {"reason": "control is zero"}
+        ratio = val / control
+        target = _target_of(exp)
+        ok = abs(ratio - target) <= float(exp["tol"]) + 1e-12
+        return ("pass" if ok else "fail"), {"ratio": ratio, "target": target,
+                                            "provisional": bool(exp.get("provisional"))}
+
+    raise ValueError(f"unknown expectation kind {kind!r}")
+
+
+def _emergence_positions(out_dir: Path, stem: str, n_seeded: int) -> list[list[float]] | None:
+    """(x, y) of the first appearance of every adult that was not seeded, from
+    the ``--debug`` agents Parquet (the seeded adults hold the ``n_seeded``
+    smallest uids). On the pool route the file has ``pool_id``; an emerged adult
+    must carry its natal pool on that first day, else it is left out."""
+    path = out_dir / f"{stem}_agents.parquet"
+    if not path.exists():
+        return None
+    import pyarrow.parquet as pq
+
+    t = pq.read_table(path).to_pandas().sort_values(["day", "uid"])
+    first = t.groupby("uid", sort=True).first()
+    seeded = set(first.index[:n_seeded])
+    return [[float(r.x_m), float(r.y_m)] for uid, r in first.iterrows()
+            if uid not in seeded and ("pool_id" not in first.columns or r.pool_id >= 0)]
+
+
+def _collect_pool_observables(out_dir: Path, seed: int, spec: dict[str, Any]) -> dict[str, Any]:
+    """Legacy observables plus the pool ones. ``<stem>_pool_metrics.json`` is the
+    W2 output (package F): a flat ``{metric: number}`` object per run."""
+    obs = _collect(out_dir, seed)
+    stem = f"{AOI_SLUG}_abm_seed{seed:04d}"
+    metrics = out_dir / f"{stem}_pool_metrics.json"
+    obs["metrics"] = json.loads(metrics.read_text()) if metrics.exists() else {}
+    pos = _emergence_positions(out_dir, stem, len(spec.get("agents", [])) + len(spec.get("females", [])))
+    if pos is not None:
+        obs["emergence_positions"] = pos
+    return obs
+
+
+@dataclass
+class PoolVariantRun:
+    scenario_id: str
+    variant: str | None
+    spec: dict[str, Any]
+    runs: list[ScenarioRun] = field(default_factory=list)
+    aggregate: dict[str, dict[str, Any]] = field(default_factory=dict)
+
+
+def run_pool_scenario(
+    scenario_id: str,
+    out_root: Path = CHECK_DIR / "_pools",
+    data_root: Path = DATA_ROOT,
+    *,
+    max_replicas: int | None = None,
+    month: int = 6,
+    debug: bool = False,
+    enable_transmission: bool = False,
+    force: bool = False,
+) -> list[PoolVariantRun]:
+    """Run every variant of a scenario through the manifest route with
+    the pool route: one engine run per seed of the variant, a temp copy of the
+    constants (``MAL_MODEL_CONSTANTS``) carrying the scenario's
+    ``config_overrides``, and the replicas aggregated.
+
+    Raises unless ``POOLS_ENGINE_READY`` or ``force`` is true. ``max_replicas`` truncates the
+    seeds for smoke runs.
+    """
+    import os
+
+    if not (POOLS_ENGINE_READY or force):
+        raise RuntimeError(
+            "pool scenarios need the pool engine; set harness.POOLS_ENGINE_READY = True")
+    spec = load_spec(scenario_id)
+    out: list[PoolVariantRun] = []
+    for label, vspec in expand_variants(spec):
+        prepared = prepare_pool_spec(vspec)
+        seeds = [int(s) for s in (vspec.get("seeds") or [vspec["seed"]])]
+        if max_replicas is not None:
+            seeds = seeds[:max_replicas]
+        sub = scenario_id if label is None else f"{scenario_id}_{label}"
+        consts = write_pool_constants(out_root / sub / "model_constants.yaml",
+                                      vspec.get("config_overrides"))
+        pv = PoolVariantRun(scenario_id, label, prepared)
+        previous = os.environ.get("MAL_MODEL_CONSTANTS")
+        os.environ["MAL_MODEL_CONSTANTS"] = str(consts)
+        try:
+            for seed in seeds:
+                out_dir = out_root / sub / f"seed{seed}"
+                if out_dir.exists():
+                    shutil.rmtree(out_dir)
+                out_dir.mkdir(parents=True)
+                eng = {**prepared, "seed": seed}
+                _run_engine_once(scenario_id, label, eng, eng, out_dir, data_root,
+                                 enable_transmission, month, debug)
+                run = ScenarioRun(scenario_id, label, out_dir, eng)
+                run.observed = _collect_pool_observables(out_dir, seed, eng)
+                pv.runs.append(run)
+        finally:
+            if previous is None:
+                os.environ.pop("MAL_MODEL_CONSTANTS", None)
+            else:
+                os.environ["MAL_MODEL_CONSTANTS"] = previous
+        pv.aggregate = aggregate_replicas([r.observed["metrics"] for r in pv.runs])
+        out.append(pv)
+    return out
+
+
+def write_pool_reports(pvs: list[PoolVariantRun], out_root: Path = CHECK_DIR / "_pools") -> dict[str, Any]:
+    """Evaluate the expectations of the scenario against the aggregates of all
+    its variants (cross-variant checks need them) and write
+    ``<id>.pools.observed.json``."""
+    aggregates = {(pv.variant or "base"): pv.aggregate for pv in pvs}
+    report = {}
+    for pv in pvs:
+        merged_obs = pv.runs[0].observed if pv.runs else {}
+        report[pv.variant or "base"] = evaluate(
+            pv.spec, merged_obs, variant=pv.variant, pools_enabled=True, aggregates=aggregates)
+        report[pv.variant or "base"]["observed"] = {
+            k: {kk: vv for kk, vv in v.items() if kk != "values"} for k, v in pv.aggregate.items()}
+    out_root.mkdir(parents=True, exist_ok=True)
+    (out_root / f"{pvs[0].scenario_id}.pools.observed.json").write_text(
+        json.dumps(report, indent=2, sort_keys=True))
+    return report
+
+
+def artifact_digests(out_dir: Path) -> dict[str, str]:
+    """Byte-level digests of the deterministic artifacts (plan Nivel 5).
+
+    GeoPackages are excluded (gpkg stamps last_change).
+    """
+    keep = (".tif", ".json", ".jsonl", ".parquet")
+    return {
+        p.name: _sha256(p)
+        for p in sorted(out_dir.iterdir())
+        if p.suffix in keep
+    }
+
+
+if __name__ == "__main__":  # pragma: no cover
+    import sys
+
+    ids = sys.argv[1:] or ["E00", "E01", "E02"]
+    rc = 0
+    for sid in ids:
+        rep = write_reports(run_scenario(sid))
+        rc = max(rc, exit_code(rep))
+        print(sid, "ok" if exit_code(rep) == 0 else "FAIL")
+    sys.exit(rc)

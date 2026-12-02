@@ -31,8 +31,15 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
 #include <vector>
 
+#include "aquatic_stages.hpp"
+#include "gonotrophic_cycle.hpp"
+#include "pool_interfaces.hpp"
 #include "prng.hpp"
 
 namespace mal_abm_fast {
@@ -41,12 +48,112 @@ enum class SeedingMode {
     UNIFORM,        // explicit per-patch adult/immature counts (SeedingConfig)
     RANDOM_VIABLE,  // N random points from viable patches
     EXPLICIT,       // user-provided lat/lon
-    HOST_WEIGHTED   // N viable patches sampled ∝ nearby host abundance
+    HOST_WEIGHTED,  // N viable patches sampled ∝ nearby host abundance
                     // weighted by species host preferences (mirrors
-                    // HostSeekingModel::cell_attraction, no decay cap).
+                    // the cell attraction of the coordinator, no decay cap).
                     // Places the initial population where blood meals
                     // actually are; subsequent dispersal/oviposition
                     // behaviour is the model's own (M7.4.1 iteration).
+    SCENARIO        // individuals with metric positions, read from a
+                    // scenario JSON (plan 13.3). Requires `scenario`.
+};
+
+// ---------------------------------------------------------------------------
+// Scenario specification (plan 13.2 / 13.3.1). One JSON file per scenario,
+// loaded by `load_scenario_spec`. Every position is in metres of the AOI,
+// origin = south-west corner of the bbox (plan 1). Strict parsing: unknown
+// keys are an error, so a misspelt key cannot silently seed nothing.
+// ---------------------------------------------------------------------------
+
+// Mosquito individual. `x`/`y` are required; the rest default.
+struct ScenarioAgent {
+    double x = 0.0;
+    double y = 0.0;
+    AdultSex sex = AdultSex::FEMALE;
+    GonotrophicState state = GonotrophicState::TENERAL;
+    int32_t age_days = 0;
+    bool infective = false;
+};
+
+// Aquatic cohort of a scenario pool. `stage` is EGG, L1..L4 or PUPA.
+struct ScenarioAquatic {
+    AquaticStage stage = AquaticStage::EGG;
+    uint8_t instar = 0;
+    float development = 0.0f;
+    int64_t count = 0;
+    // The cohort is declared by the id of a scenario pool (the only form).
+    int64_t pool_id = -1;
+};
+
+// Explicit breeding pool of a scenario (pool route only).
+struct ScenarioPool {
+    uint32_t id = 0;
+    double x = 0.0;
+    double y = 0.0;
+    double area_m2 = 0.0;
+    double xi = 0.0;
+    PoolType type = PoolType::Open;
+};
+
+// Human individual. Declared and validated here; seeded by Paso 2.
+struct ScenarioHuman {
+    double x = 0.0;
+    double y = 0.0;
+    std::string state = "SUSCEPTIBLE";
+    double timer_days = 0.0;
+};
+
+// Livestock individual. Declared and validated here; seeded by a later step.
+struct ScenarioLivestock {
+    double x = 0.0;
+    double y = 0.0;
+    std::string species = "cattle";
+};
+
+struct ScenarioSpec {
+    std::string id;
+    std::string mode = "report";      // "gate" | "report"
+    uint64_t seed = 0;                // master seed; must equal --seed
+    int32_t days = 0;
+    std::vector<ScenarioAgent> agents;
+    std::vector<ScenarioAquatic> aquatic;
+    std::vector<ScenarioHuman> humans;
+    std::vector<ScenarioLivestock> livestock;
+    std::map<std::string, double> overrides;   // cascade keys, applied by the engine (Paso 5)
+
+    // -- Pool route (plan charcas-individuales, DIP section 2). All optional;
+    // any of them requires the pool route. `females` are appended to
+    // `agents` (the last `n_females` entries).
+    std::vector<ScenarioPool> pools;           // explicit pools (no artefact is read)
+    std::optional<double> z_fixed;             // constant moisture index of every cell
+    std::vector<double> rain_series_mm;        // daily rain of every cell (length = days)
+    std::vector<double> rain_sample_nights;    // rain_sample: the nightly depths to draw from
+    std::optional<double> salinity_psu;        // salinity of every cell
+    int32_t n_females = 0;
+    int32_t observe_from_day = 0;              // first day of the pool water metrics
+
+    bool has_pool_keys() const {
+        bool pool_aquatic = false;
+        for (const auto& a : aquatic) pool_aquatic = pool_aquatic || a.pool_id >= 0;
+        return !pools.empty() || z_fixed.has_value() || !rain_series_mm.empty() ||
+               !rain_sample_nights.empty() || salinity_psu.has_value() || n_females > 0 ||
+               observe_from_day > 0 || pool_aquatic;
+    }
+};
+
+// Parse and validate one scenario JSON. Throws std::runtime_error with the
+// offending key path on any violation.
+ScenarioSpec load_scenario_spec(const std::string& path);
+
+// A scenario position resolved against the grid: the candidate-cell patch
+// id (registered by the coordinator), the grid cell, and the EPSG:4326
+// coordinates stored in the SoA (interim until Paso 5 moves the SoA to
+// metric positions).
+struct ScenarioCell {
+    int32_t row = 0;
+    int32_t col = 0;
+    double  lon = 0.0;
+    double  lat = 0.0;
 };
 
 // A user-supplied detection point. In EXPLICIT mode the (lat, lon)
@@ -105,11 +212,15 @@ struct SeedingConfig {
     double host_weight_radius_km = 5.0;  // search radius around each patch
     // Review-a3 P1-4: the seeding-local scale mirror is GONE. This is an
     // engine-injected slot: engine.cpp always overwrites it with
-    // SpeciesParams::host_seeking_scale_m (model_constants.yaml
-    // species.<name>.host_seeking_scale_m) before the coordinator builds
+    // the species daily_move_capacity_m (model_constants.yaml
+    // species.<name>.daily_move_capacity_m) before the coordinator builds
     // instructions. No compiled default is allowed here.
-    float host_seeking_scale_m = -1.0f;
+    float host_weighting_scale_m = -1.0f;
     HostPrefWeights host_prefs;          // species host preferences
+
+    // For SCENARIO: the parsed scenario; the engine rejects a mode of
+    // SCENARIO without it. Shared so the config stays copyable.
+    std::shared_ptr<const ScenarioSpec> scenario;
 };
 
 // Per-patch seeding instruction. Built by the coordinator and
@@ -117,7 +228,6 @@ struct SeedingConfig {
 // counts are seeded verbatim (the M17.4 urban_capacity_factor and the
 // K_MAX cap retired with plan 03-retirada-k-max).
 struct SeedInstruction {
-    int32_t patch_id = 0;
     int32_t row      = 0;
     int32_t col      = 0;
     double  lon      = 0.0;
@@ -131,11 +241,10 @@ struct SeedInstruction {
 
 // Build a list of SeedInstructions from a SeedingConfig + habitat info.
 //
-//   `viable_patch_ids` — patch_ids that pass the viability filter
-//                         (water_frac > min_water_frac AND twi > min_twi).
-//                         Pass the full set in UNIFORM mode (it is unused).
-//   `patch_lonlat`     — per-patch [lon, lat] (parallel to viable_patch_ids).
-//   `patch_rowcol`     — per-patch [row, col] (parallel to viable_patch_ids).
+//   (the candidate cells are the cells that hold a breeding pool; the
+//   planners work on their arrays and emit no ids)
+//   `patch_lonlat`     — per-candidate-cell [lon, lat].
+//   `patch_rowcol`     — per-candidate-cell [row, col] (same order).
 //   `rng`              — used for random selection in RANDOM_VIABLE mode.
 //
 // Returns an empty vector for UNIFORM mode (the submodel uses the
@@ -147,7 +256,6 @@ struct SeedInstruction {
 // first and then calls this free function.
 std::vector<SeedInstruction> build_seed_instructions_for_patches(
     const SeedingConfig& config,
-    const std::vector<int32_t>& viable_patch_ids,
     const std::vector<std::array<double, 2>>& patch_lonlat,
     const std::vector<std::array<int32_t, 2>>& patch_rowcol,
     Prng& rng);
@@ -166,7 +274,6 @@ std::vector<SeedInstruction> build_seed_instructions_for_patches(
 // Patches with zero weight (no hosts within radius) are never sampled.
 std::vector<SeedInstruction> build_seed_instructions_host_weighted(
     const SeedingConfig& config,
-    const std::vector<int32_t>& viable_patch_ids,
     const std::vector<std::array<double, 2>>& patch_lonlat,
     const std::vector<std::array<int32_t, 2>>& patch_rowcol,
     const std::vector<float>& cell_host_score,

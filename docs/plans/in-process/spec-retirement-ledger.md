@@ -1,5 +1,7 @@
 # Spec retirement ledger — the nine `docs/specs/*/spec.md` documents
 
+*   **Nota de estado (2026-12-01):** las claves y piezas que este documento cita (`k_ref`, `oviposition.scale_m`, `habitat_patches`, `candidate_min`, `habitat_potential`, `patch_id`) están sustituidas por el registro de charcas de `charcas-individuales.md`; las referencias que siguen son históricas.
+
 **Status**: in-process (the audit trail of the spec retirement).
 **Scope**: the nine per-domain specifications under `docs/specs/` — `abm`,
 `data`, `download`, `ingest`, `scoring`, `training`, `prediction`,

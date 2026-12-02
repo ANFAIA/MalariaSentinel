@@ -1,0 +1,71 @@
+{
+  "id": "E24",
+  "mode": "report",
+  "seed": 20262024,
+  "days": 366,
+  "replicas": 1,
+  "seeds": [
+    20262024
+  ],
+  "agents": [],
+  "aquatic": [],
+  "humans": [],
+  "livestock": [],
+  "overrides": {},
+  "pools_generate": {
+    "count": 32,
+    "seed": 20262024,
+    "type": "Open",
+    "xi": "correlated",
+    "layout": {
+      "x0": 400.0,
+      "y0": 400.0,
+      "width_m": 200.0,
+      "height_m": 200.0
+    }
+  },
+  "rain_series_source": {
+    "file": "mal-core/config/calibration/mbita_chirps3_1999-03_2000-02.csv",
+    "column": "rain_mm",
+    "warmup_days": 60,
+    "warmup_file": "mal-core/config/calibration/mbita_chirps3_warmup_1999-01_1999-02.csv"
+  },
+  "observe_from_day": 60,
+  "salinity_psu": 0.0,
+  "variants": [
+    {
+      "label": "tau2_5",
+      "config_overrides": {
+        "pluvial.dry_memory_days": 2.5
+      }
+    },
+    {
+      "label": "tau5",
+      "config_overrides": {
+        "pluvial.dry_memory_days": 5.0
+      }
+    },
+    {
+      "label": "tau10",
+      "config_overrides": {
+        "pluvial.dry_memory_days": 10.0
+      }
+    }
+  ],
+  "tolerances": {
+    "water_fraction_lo": 0.11,
+    "water_fraction_hi": 0.22
+  },
+  "expectations": [
+    {
+      "kind": "report_only",
+      "applies_when": "pools_enabled",
+      "metrics": [
+        "water_fraction_formed_pools",
+        "n_formed_pools",
+        "six_day_runs"
+      ],
+      "note": "target water fraction 0.17 (band 0.11-0.22), 6-day occasions 8.0 +- 1.7; rho is refitted by tools/calibrate_persistence.py, not by this scenario; report only, outside every gate"
+    }
+  ]
+}

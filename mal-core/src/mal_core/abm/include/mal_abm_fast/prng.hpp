@@ -27,6 +27,7 @@
 
 #include <array>
 #include <cstdint>
+#include <string_view>
 
 namespace mal_abm_fast {
 
@@ -52,6 +53,24 @@ struct xoshiro256pp {
 
 // splitmix64 — 64-bit avalanche mixer used to derive sub-seeds.
 uint64_t splitmix64(uint64_t& state);
+
+// Derive an independent sub-stream seed from a master seed and a label
+// (FNV-1a over the label, mixed with the master through splitmix64).
+// Deterministic and order-independent: the result depends only on
+// (master, label), never on how many draws the master has made, so every
+// subsystem gets its own stream from the single `--seed` (plan 13.4).
+uint64_t derive_substream_seed(uint64_t master, std::string_view label);
+
+// mix64 — stream state of one breeding pool (plan charcas-individuales, DIP §2).
+// st = seed; for v in (uint32_t(ix), uint32_t(iy), type, j) in that order:
+// st ^= v; st = splitmix64(st) (the MIXED output becomes the new state; keeping
+// only the advanced state gives few distinct streams). The result is the stream state; draw the
+// uniforms with `open_unit(st)`. Deterministic and independent of the AOI bbox.
+uint64_t mix64(uint64_t seed, int32_t ix, int32_t iy, uint32_t type, uint32_t j);
+
+// Next uniform in the OPEN interval (0, 1) from a stream state:
+// ((splitmix64(st) >> 11) + 0.5) / 2^53.
+double open_unit(uint64_t& state);
 
 // ---------------------------------------------------------------------------
 // F1.b canonical PRNG — the type the 4 implementation subagents use.

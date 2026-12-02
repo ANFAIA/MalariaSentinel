@@ -19,14 +19,12 @@
 //   mal_abm_fast run \
 //     --aoi ghana --year 2024 --month 6 --seed 1 --days 30 \
 //     --env    data/runs/ghana/ghana_regional_2024_06_env.tif \
-//     --habitat data/runs/ghana/ghana_regional_2024_06_habitat_patches.gpkg \
 //     --output data/runs/ghana/ghana_regional_2024_06_seed0001.tif
 //
 // F1.c multi-rollout:
 //   mal_abm_fast run --n-rollouts 3 \
 //     --aoi ghana --year 2024 --month 6 --seed 1 --days 30 \
 //     --env    data/runs/ghana/ghana_regional_2024_06_env.tif \
-//     --habitat data/runs/ghana/ghana_regional_2024_06_habitat_patches.gpkg \
 //     --output /tmp/rollout/state.tif
 //   -> /tmp/rollout/state_seed0000.tif
 //      /tmp/rollout/state_seed0001.tif
@@ -58,6 +56,7 @@
 #include "transmission.hpp"
 #include "transmission_output.hpp"
 #include "transmission_debug_log.hpp"
+#include "debug_parquet_writer.hpp"
 
 namespace {
 
@@ -353,14 +352,13 @@ OpenMP parallelism for multi-rollout execution.
 ARCHITECTURE
   Engine
     ├── ClimateEngine      — daily temperature + rainfall, habitat statics
-    ├── HabitatEngine      — candidate habitat patches (gpkg) with potential
+    ├── PoolWorld         — breeding pools from the 100 m artefact (registry, search index)
     ├── HostLandscape       — human/livestock density grids (optional)
-    ├── MobilitySchedule   — OD matrices for human/livestock movement
-    ├── CoordinatorModel   — patch activation, state aggregation
+    ├── CoordinatorModel   — pool water state, state aggregation
     └── MosquitoSubmodel   — population lifecycle
           ├── AquaticCohortBank  — egg → larva → pupa development
           ├── GonotrophicCycle   — female biting/oviposition state machine
-          ├── HostSeekingModel   — spatial host attraction (optional)
+          ├── host_cascade       — perception cascade and flight of the female
           └── MosquitoSoA       — 17 parallel vectors (SoA layout)
 
 DAILY SIMULATION LOOP (Engine::step)
@@ -377,16 +375,15 @@ DAILY SIMULATION LOOP (Engine::step)
        b. collect_emergence()          — pupa → new adults (TENERAL)
        c. Gonotrophic cycle (females)
           — TENERAL → HOST_SEEKING → BLOOD_FEED → GRAVID → OVIPOSITING
-          — host-seeking via HostSeekingModel (if --hosts provided)
-       d. adult_dispersal()            — clipped Gaussian kernel
+          — host-seeking: perception cascade towards individual people
+       d. adult_dispersal()            — windborne migration only
        e. adult_mortality()            — Lardeux thermo-dependent model
   5. divergence check                  — population bounds
   6. advance date by 1 day
 
 OUTPUT
-  State COG (.tif): 2 bands (contract 4.0 — raw adult counts per cell)
-    Band 1 — adult_patch_count (adults associated via their patch, post-dispersal)
-    Band 2 — adult_cell_count (adults at their current position)
+  State COG (.tif): 1 band (contract 5.0 — raw adult counts per cell)
+    Band 1 — adult_cell_count (adults at their current position)
   Sidecar JSON: metadata, rollout info, contract version
 )mal");
     app.set_version_flag("--version", "0.1.0");
@@ -403,6 +400,7 @@ OUTPUT
     int         year        = 2024;
     int         month       = 6;
     int         seed        = 1;
+    std::string scenario_path;   // --scenario <file.json> (plan 13.2)
     int         days        = 30;
     int         warmup_bands = 0;
     int         n_rollouts  = 1;
@@ -410,8 +408,8 @@ OUTPUT
     int64_t     max_population = 0;
     int         threads = 0;
     std::string env_path;
-    std::string habitat_path;
     std::string output_path;
+    std::string lc_artifact_path;   // pool route
 
     std::string seeding_mode = "random-viable";
     double      detection_radius_km = 5.0;
@@ -425,18 +423,9 @@ OUTPUT
 
     // Host data (optional; if not provided, no host-seeking).
     std::string hosts_path;
-    std::string human_mobility_day_path;
-    std::string human_mobility_night_path;
-    std::string livestock_mobility_path;
 
     // Wind field (optional; M7.6 windborne migration).
     std::string wind_field_path;
-
-    // Runtime overrides for dispersal and larval parameters.
-    float disperse_prob    = mal_abm_fast::ADULT_DISPERSE_PROB();
-    float disperse_sigma_m = mal_abm_fast::ADULT_DISPERSE_SIGMA_M();
-    float disperse_max_m   = mal_abm_fast::ADULT_DISPERSE_MAX_M();
-    float larva_bh_alpha   = mal_abm_fast::LARVA_BH_ALPHA();
 
     bool debug_population = false;
     std::string cohort_log_path;
@@ -452,6 +441,7 @@ OUTPUT
     const mal_abm_fast::TransmissionCfg& transmission_cfg =
         mal_abm_fast::load_config().transmission;
     bool   enable_transmission          = false;
+    bool   debug_files                  = false;   // --debug (Paso 2b)
     float  beta_hv = static_cast<float>(transmission_cfg.beta_hv);
     float  beta_vh = static_cast<float>(transmission_cfg.beta_vh);
     int    human_incubation_days = transmission_cfg.human_incubation_days;
@@ -538,10 +528,10 @@ OUTPUT
                     "lc_crop) per contract v3.0.")
         ->required()
         ->group("Input Data");
-    run->add_option("--habitat", habitat_path,
-                    "Candidate habitat GeoPackage (.gpkg). Each feature: "
-                    "row, col, habitat_potential, dynamics.")
-        ->required()
+    run->add_option("--lc-class-fractions", lc_artifact_path,
+                    "100 m land-cover class-count artefact (contract habitat 5.0). "
+                    "Read only with the pool route: the pool registry is "
+                    "generated from it (a scenario with explicit pools needs none).")
         ->check(CLI::ExistingFile)
         ->group("Input Data");
     run->add_option("--output", output_path,
@@ -553,21 +543,18 @@ OUTPUT
                     "Host density grid (.nc). Enables host-seeking model "
                     "with human/cattle/goat/sheep/wildlife density per cell.")
         ->group("Input Data");
-    run->add_option("--human-mobility-day", human_mobility_day_path,
-                    "Human mobility OD matrix — daytime (.csr). "
-                    "Sparse OD: P(origin→dest) × host_density.")
-        ->group("Input Data");
-    run->add_option("--human-mobility-night", human_mobility_night_path,
-                    "Human mobility OD matrix — nighttime (.csr).")
-        ->group("Input Data");
-    run->add_option("--livestock-mobility", livestock_mobility_path,
-                    "Livestock mobility OD matrix — seasonal (.csr).")
-        ->group("Input Data");
     run->add_option("--wind-field", wind_field_path,
                     "ERA5 6-hourly wind field NetCDF (u100, v100). Enables "
                     "windborne long-range migration with night-only flight "
                     "(18-06h) during monsoon/Harmattan season (M7.6).")
         ->group("Input Data");
+
+    // ─── Scenario (plan 13.2) ────────────────────────────────────────────
+    run->add_option("--scenario", scenario_path,
+                    "Scenario JSON: individuals at metric AOI positions. "
+                    "Forces SCENARIO seeding, human seeding 'none' and "
+                    "initial human prevalence 0. Its seed and days must equal "
+                    "--seed and --days; requires --n-rollouts 1.");
 
     // ─── Seeding ─────────────────────────────────────────────────────────
     run->add_option("--seeding-mode", seeding_mode,
@@ -636,30 +623,6 @@ OUTPUT
                     "Example: '5.6,-0.2;9.4,-0.8'. EXPLICIT mode only.")
         ->group("Seeding");
 
-    // ─── Population Dynamics ─────────────────────────────────────────────
-    run->add_option("--disperse-prob", disperse_prob,
-                    "Adult dispersal probability per day (default 0.05). "
-                    "Fraction of adults that attempt to move each day.")
-        ->default_val(mal_abm_fast::ADULT_DISPERSE_PROB())
-        ->group("Population Dynamics");
-    run->add_option("--disperse-sigma-m", disperse_sigma_m,
-                    "Dispersal kernel sigma in metres (default 450). "
-                    "Gaussian width; controls neighbourhood movement.")
-        ->default_val(mal_abm_fast::ADULT_DISPERSE_SIGMA_M())
-        ->group("Population Dynamics");
-    run->add_option("--disperse-max-m", disperse_max_m,
-                    "Max dispersal distance in metres (default 2000). "
-                    "Hard cap on kernel; rare long-distance colonisation.")
-        ->default_val(mal_abm_fast::ADULT_DISPERSE_MAX_M())
-        ->group("Population Dynamics");
-    run->add_option("--larva-bh-alpha", larva_bh_alpha,
-                    "Beverton-Holt competition coefficient (default 0.05). "
-                    "Controls density-dependent larval mortality: "
-                    "survival = S0 / (1 + alpha * N_larvae / K). "
-                    "Higher = stronger competition at high density.")
-        ->default_val(mal_abm_fast::LARVA_BH_ALPHA())
-        ->group("Population Dynamics");
-
     // ─── Output & Debug ──────────────────────────────────────────────────
     run->add_option("--snapshot-every", snapshot_every,
                     "Intermediate snapshot interval in days (0 = final "
@@ -710,6 +673,11 @@ OUTPUT
         ->group("Output & Debug");
 
     // ─── Transmission (SEIR-SEI) ─────────────────────────────────────────
+    run->add_flag("--debug", debug_files,
+                  "Write the per-day debug Parquet files next to the output "
+                  "(<stem>_agents, _humans [E/I/R only], _bites, _mating). "
+                  "Independent of --scenario and of the GIF; the size is yours.")
+        ->group("Output & Debug");
     run->add_flag("--enable-transmission", enable_transmission,
                   "Enable spatial SEIR-SEI malaria transmission model.")
         ->group("Transmission (SEIR-SEI)");
@@ -857,12 +825,40 @@ OUTPUT
     seeding_config.n_immatures_per_patch = seed_immatures_per_patch;
     seeding_config.host_weight_radius_km = host_seeding_radius_km;
 
-    // -- Runtime overrides for dispersal / larval parameters -----------
-    mal_abm_fast::RuntimeOverrides overrides;
-    overrides.disperse_prob    = disperse_prob;
-    overrides.disperse_sigma_m = disperse_sigma_m;
-    overrides.disperse_max_m   = disperse_max_m;
-    overrides.larva_bh_alpha   = larva_bh_alpha;
+    // -- Scenario: the file fixes the population; the CLI must agree -------
+    if (!scenario_path.empty()) {
+        std::shared_ptr<const mal_abm_fast::ScenarioSpec> spec;
+        try {
+            spec = std::make_shared<const mal_abm_fast::ScenarioSpec>(
+                mal_abm_fast::load_scenario_spec(scenario_path));
+        } catch (const std::exception& e) {
+            std::cerr << "abm_run: " << e.what() << "\n";
+            return EXIT_FAILURE;
+        }
+        if (spec->seed != static_cast<uint64_t>(seed)) {
+            std::cerr << "abm_run: scenario seed " << spec->seed
+                      << " differs from --seed " << seed
+                      << " (the scenario file is the single source)\n";
+            return EXIT_FAILURE;
+        }
+        if (spec->days != days) {
+            std::cerr << "abm_run: scenario days " << spec->days
+                      << " differ from --days " << days << "\n";
+            return EXIT_FAILURE;
+        }
+        if (n_rollouts != 1) {
+            std::cerr << "abm_run: --scenario requires --n-rollouts 1\n";
+            return EXIT_FAILURE;
+        }
+        seeding_config.mode = mal_abm_fast::SeedingMode::SCENARIO;
+        seeding_config.scenario = spec;
+        // The scenario is the whole population: no human seeding, no
+        // prevalence seeded from the human grid.
+        human_seeding_mode = "none";
+        // Semantic zero (no seeded prevalence in a scenario run), not a model value.
+        constexpr double kNoSeededPrevalence = 0.0;
+        initial_human_prevalence = kNoSeededPrevalence;
+    }
 
     // -- AOI resolution ------------------------------------------------
     mal_abm_fast::AOI aoi;
@@ -901,8 +897,14 @@ OUTPUT
                                              warmup_bands > 0
                                                  ? warmup_bands + days
                                                  : days);
-            const int32_t required =
+            int32_t required =
                 (warmup_bands > 0) ? (warmup_bands + days) : days;
+            // A pool scenario with its own rain series may outlast the env NC:
+            // only temperature comes from it, and the last band repeats.
+            if (seeding_config.scenario &&
+                !seeding_config.scenario->rain_series_mm.empty() && warmup_bands == 0) {
+                required = std::min(required, shared_climate->n_days());
+            }
             if (required > 0 && shared_climate->n_days() < required) {
                 throw std::runtime_error(
                     "env NC file has " + std::to_string(shared_climate->n_days())
@@ -1013,7 +1015,13 @@ OUTPUT
     if (threads > 0) {
         omp_set_num_threads(threads);
     }
-#pragma omp parallel for schedule(dynamic, 1)
+    // Threads are shared between the rollouts and the flight pass inside each
+    // one (a second, nested level). With one rollout they all go to the flights.
+    const int total_threads = omp_get_max_threads();
+    const int rollout_threads = std::max(1, std::min(n_rollouts, total_threads));
+    const int flight_threads = std::max(1, total_threads / rollout_threads);
+    omp_set_max_active_levels(2);
+#pragma omp parallel for schedule(dynamic, 1) num_threads(rollout_threads)
     for (int i = 0; i < n_rollouts; ++i) {
         const uint64_t seed_rollout =
             static_cast<uint64_t>(seed) + static_cast<uint64_t>(i);
@@ -1024,31 +1032,27 @@ OUTPUT
         auto thread_climate = shared_climate->clone_for_thread();
 
         // -- Build the engine -----------------------------------------
-        // Derive mobility directory from the individual file paths (if any).
-        std::string mobility_dir;
-        if (!human_mobility_day_path.empty()) {
-            mobility_dir = std::filesystem::path(human_mobility_day_path)
-                .parent_path().string();
-        } else if (!human_mobility_night_path.empty()) {
-            mobility_dir = std::filesystem::path(human_mobility_night_path)
-                .parent_path().string();
-        } else if (!livestock_mobility_path.empty()) {
-            mobility_dir = std::filesystem::path(livestock_mobility_path)
-                .parent_path().string();
-        }
+        // The rollouts build their engines one at a time: the host landscape and
+        // the pool artefact are read with netCDF, which is not thread-safe. The
+        // daily loop of each rollout stays parallel.
         std::unique_ptr<mal_abm_fast::Engine> engine_ptr;
-        try {
-            engine_ptr = std::make_unique<mal_abm_fast::Engine>(
-                aoi, thread_climate, habitat_path, rng, start_date,
-                seeding_config, overrides, hosts_path, mobility_dir,
-                wind_field_path, transmission_params, warmup_bands);
-        } catch (const std::exception& e) {
-            std::cerr << "abm_run: rollout " << i
-                      << " failed to build engine: " << e.what() << "\n";
-            std::exit(EXIT_FAILURE);
+#pragma omp critical(mal_abm_engine_build)
+        {
+            try {
+                engine_ptr = std::make_unique<mal_abm_fast::Engine>(
+                    aoi, thread_climate, rng, start_date,
+                    seeding_config, hosts_path,
+                    wind_field_path, transmission_params, warmup_bands,
+                    mal_abm_fast::PoolRunOptions{seed_rollout, lc_artifact_path});
+            } catch (const std::exception& e) {
+                std::cerr << "abm_run: rollout " << i
+                          << " failed to build engine: " << e.what() << "\n";
+                std::exit(EXIT_FAILURE);
+            }
         }
         auto& engine = *engine_ptr;
         engine.set_max_population(max_population);
+        engine.set_flight_threads(flight_threads);
 
         // -- debug instrumentation (M7.0 population-crash investigation)
         // When the user passes --debug-population, the submodel emits
@@ -1058,10 +1062,6 @@ OUTPUT
         // for the first 10 days, then every 5 days.
         if (debug_population) {
             engine.set_debug_population(true);
-            const auto sp = engine.seeding_patch();
-            if (sp.patch_id >= 0) {
-                engine.set_debug_seeding_patch(sp.patch_id, sp.row, sp.col);
-            }
         }
 
         // -- Rollout output path --------------------------------------
@@ -1170,6 +1170,14 @@ OUTPUT
             }
         }
 
+        // -- Debug Parquet files (--debug, Paso 2b) --------------------
+        std::unique_ptr<mal_abm_fast::DebugParquetWriter> debug_writer;
+        if (debug_files) {
+            std::filesystem::path stem_path(rollout_path);
+            stem_path.replace_extension("");
+            debug_writer = std::make_unique<mal_abm_fast::DebugParquetWriter>(stem_path.string());
+        }
+
         // -- Step ----------------------------------------------------
         try {
             for (int d = 0; d < days; ++d) {
@@ -1189,6 +1197,7 @@ OUTPUT
                         engine.submodel().bite_ledger());
                 }
 
+                if (debug_writer) debug_writer->record_day(engine, d + 1);
                 if (collect_stats) {
                     stats_history.push_back(engine.last_day_stats());
                 }
@@ -1336,6 +1345,19 @@ OUTPUT
                       << " transmission log -> " << rollout_trans_log << std::endl;
         }
 
+        if (debug_writer) {
+            try {
+                for (const auto& path : debug_writer->finish()) {
+                    std::cout << "abm_run: rollout " << i << "/" << n_rollouts
+                              << " debug -> " << path << std::endl;
+                }
+            } catch (const std::exception& e) {
+                std::cerr << "abm_run: rollout " << i
+                          << " debug Parquet failed: " << e.what() << "\n";
+                std::exit(EXIT_FAILURE);
+            }
+        }
+
         // -- Snapshot ------------------------------------------------
         try {
             // Ensure the output parent directory exists.
@@ -1348,6 +1370,11 @@ OUTPUT
             engine.snapshot(rollout_path, year, month,
                             static_cast<int32_t>(seed_rollout),
                             n_rollouts, i);
+            if (engine.pools() != nullptr) {
+                std::filesystem::path metrics(rollout_path);
+                metrics.replace_extension("");
+                engine.write_pool_metrics(metrics.string() + "_pool_metrics.json");
+            }
 
             // Final transmission snapshot (M7.4)
             if (enable_transmission) {

@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -29,7 +30,7 @@
 #include "aoi.hpp"
 #include "climate.hpp"
 #include "coordinator.hpp"
-#include "habitat_engine.hpp"
+#include "pool_runtime.hpp"
 #include "habitat_availability.hpp"
 #include "mosquito_submodel.hpp"
 #include "output_contract.hpp"
@@ -157,37 +158,6 @@ void WriteSyntheticEnvNC(const std::filesystem::path& path, int n_days,
 }
 
 // Write a single candidate habitat patch (gpkg) at (row, col).
-std::string write_hab_gpkg(const std::string& tag, const mal_abm_fast::AOI& aoi,
-                           int row, int col, double potential = 0.9) {
-    const std::string hab_path = temp_dir(tag) + "/hab.gpkg";
-    std::filesystem::create_directories(
-        std::filesystem::path(hab_path).parent_path());
-    GDALAllRegister();
-    GDALDriver* drv = GetGDALDriverManager()->GetDriverByName("GPKG");
-    EXPECT_NE(drv, nullptr);
-    GDALDataset* ds = drv->Create(hab_path.c_str(), 0, 0, 0, GDT_Unknown, nullptr);
-    if (ds == nullptr) return hab_path;
-    OGRLayer* lyr = ds->CreateLayer("habitat", ds->GetSpatialRef(), wkbPoint, nullptr);
-    if (lyr == nullptr) { GDALClose(ds); return hab_path; }
-    OGRFieldDefn fpot("habitat_potential", OFTReal);
-    lyr->CreateField(&fpot);
-    OGRFieldDefn frow("row", OFTInteger);
-    lyr->CreateField(&frow);
-    OGRFieldDefn fcol("col", OFTInteger);
-    lyr->CreateField(&fcol);
-    OGRFeature* f = OGRFeature::CreateFeature(lyr->GetLayerDefn());
-    f->SetField("habitat_potential", potential);
-    f->SetField("row", row);
-    f->SetField("col", col);
-    OGRPoint pt(aoi.west + (col + 0.5) * (aoi.east - aoi.west) / 4,
-                aoi.north - (row + 0.5) * (aoi.north - aoi.south) / 4);
-    f->SetGeometry(&pt);
-    lyr->CreateFeature(f);
-    OGRFeature::DestroyFeature(f);
-    GDALClose(ds);
-    return hab_path;
-}
-
 }  // namespace
 
 TEST(MalAbmFastCoordinator, Aoi4x4) {
@@ -209,53 +179,59 @@ TEST(MalAbmFastCoordinator, FullDayOrchestrator) {
     const auto nc_path = MakeTmpEnvNC();
     if (std::filesystem::exists(nc_path)) std::filesystem::remove(nc_path);
     WriteSyntheticEnvNC(nc_path, 1);
-    const std::string env_path = nc_path.string();
     auto climate = std::make_shared<ClimateEngine>();
-    climate->load_from_env_nc(env_path, aoi);
+    climate->load_from_env_nc(nc_path.string(), aoi);
 
-    const std::string hab_path = write_hab_gpkg("coordinator_hab", aoi, 2, 2);
-    HabitatEngine habitat;
-    habitat.load_from_gpkg(hab_path, aoi);
-    ASSERT_EQ(habitat.patches().size(), 1u);
+    // One pool in cell (0, 0): the adults are seeded there and oviposit into it.
+    const int32_t H = climate->h();
+    const int32_t W = climate->w();
+    auto spec = std::make_shared<ScenarioSpec>();
+    spec->id = "coordinator";
+    spec->mode = "report";
+    spec->days = 1;
+    spec->z_fixed = 1.0;
+    ScenarioPool pool;
+    pool.id = 0;
+    pool.x = 0.5 * static_cast<double>(aoi.resolution_m);
+    pool.y = (static_cast<double>(H) - 0.5) * static_cast<double>(aoi.resolution_m);
+    pool.area_m2 = 100.0;
+    pool.xi = 0.0;
+    pool.type = PoolType::Open;
+    spec->pools = {pool};
+    PoolRuntime pools(aoi, H, W, spec, PoolRunOptions{});
 
-    MosquitoSubmodel sub(
-        /*n_patches=*/1,
-        std::vector<SeedInstruction>{
-            SeedInstruction{/*patch_id=*/0, /*row=*/0, /*col=*/0,
-                            /*lon=*/0.0, /*lat=*/0.0,
-                            /*n_adults=*/30, /*n_larvae=*/270}},
-        /*seed=*/uint64_t{42});
+    CoordinatorModel coord(aoi, climate, /*seed=*/int32_t{1}, make_date(2024, 1, 1));
+    SeedInstruction inst;
+    inst.row = 0;
+    inst.col = 0;
+    inst.lon = aoi.west + 0.5 * (aoi.east - aoi.west) / W;
+    inst.lat = aoi.north - 0.5 * (aoi.north - aoi.south) / H;
+    inst.n_adults = 30;
+    MosquitoSubmodel sub({inst}, /*seed=*/uint64_t{42});
     ASSERT_EQ(sub.total_agents(), 30);
-
-    CoordinatorModel coord(
-        std::move(aoi), climate, std::move(habitat),
-        /*seed=*/int32_t{1}, make_date(2024, 1, 1));
+    sub.set_pool_runtime(&pools);
 
     coord.update_habitat_day();
-    auto states = coord.to_dataframe();
-    EXPECT_FALSE(states.empty());
+    EXPECT_EQ(coord.z().size(), static_cast<size_t>(H) * static_cast<size_t>(W));
+    const std::vector<float> zeros(static_cast<size_t>(H) * static_cast<size_t>(W), 0.0f);
+    const std::vector<float> temp(zeros.size(), 25.0f);
+    const std::vector<float> wet(zeros.size(), 1.0f);
+    pools.day_rain(0, zeros);
+    pools.begin_day(0, temp, {}, wet);
+    sub.advance_day(aoi);
+    pools.end_day(0);
 
-    sub.advance_day(coord.aoi(), states);
-
-    auto density = coord.aggregate_density(sub);
-    EXPECT_GT(density.h, 0);
-    EXPECT_GT(density.w, 0);
-    EXPECT_EQ(density.data.size(),
-              static_cast<size_t>(density.h) * static_cast<size_t>(density.w));
-
-    auto suit = coord.suitability_grid(sub);
-    EXPECT_GT(suit.h, 0);
-    EXPECT_GT(suit.w, 0);
-    EXPECT_EQ(suit.data.size(),
-              static_cast<size_t>(suit.h) * static_cast<size_t>(suit.w));
+    const DensityGrid grid = coord.adult_cell_grid(sub);
+    EXPECT_EQ(grid.h, H);
+    EXPECT_EQ(grid.w, W);
+    EXPECT_EQ(grid.data.size(), static_cast<size_t>(H) * static_cast<size_t>(W));
 
     const std::string out_dir = temp_dir("coordinator_full_day");
     const std::string tif_path = out_dir + "/state.tif";
     const std::string sidecar = sidecar_path_for(tif_path);
 
     const std::string returned = coord.write_state_cog(
-        tif_path, density, suit,
-        /*year=*/2024, /*month=*/6, /*seed=*/1);
+        tif_path, grid, /*year=*/2024, /*month=*/6, /*seed=*/1);
     EXPECT_EQ(returned, tif_path);
     EXPECT_TRUE(std::filesystem::exists(tif_path));
     EXPECT_TRUE(std::filesystem::exists(sidecar));
@@ -273,28 +249,19 @@ TEST(MalAbmFastCoordinator, WriteStateCogReturnsPathAndCreatesSidecar) {
 
     AOI aoi = make_aoi_4x4();
     auto climate = std::make_shared<ClimateEngine>();
-    HabitatEngine habitat;
-    CoordinatorModel coord(
-        std::move(aoi), climate, std::move(habitat),
-        /*seed=*/int32_t{7}, make_date(2024, 1, 1));
+    CoordinatorModel coord(aoi, climate, /*seed=*/int32_t{7}, make_date(2024, 1, 1));
 
-    DensityGrid density;
-    density.h = 5;
-    density.w = 5;
-    density.data.assign(static_cast<size_t>(25), 0.0f);
-
-    SuitabilityGrid suit;
-    suit.h = 5;
-    suit.w = 5;
-    suit.data.assign(static_cast<size_t>(25), 0.0f);
+    DensityGrid grid;
+    grid.h = 5;
+    grid.w = 5;
+    grid.data.assign(static_cast<size_t>(25), 0.0f);
 
     const std::string out_dir = temp_dir("write_state");
     const std::string tif_path = out_dir + "/state.tif";
     const std::string sidecar = sidecar_path_for(tif_path);
 
     const std::string returned = coord.write_state_cog(
-        tif_path, density, suit,
-        /*year=*/2024, /*month=*/6, /*seed=*/7);
+        tif_path, grid, /*year=*/2024, /*month=*/6, /*seed=*/7);
     EXPECT_EQ(returned, tif_path);
     EXPECT_TRUE(std::filesystem::exists(tif_path));
     EXPECT_TRUE(std::filesystem::exists(sidecar));
@@ -306,156 +273,27 @@ TEST(MalAbmFastCoordinator, WriteStateCogReturnsPathAndCreatesSidecar) {
     std::filesystem::remove_all(out_dir);
 }
 
-TEST(CoordinatorModel, CandidateFloorDropsEmptyCells) {
+TEST(CoordinatorModel, RainOverrideDrivesTheMoistureIndex) {
     using namespace mal_abm_fast;
     GDALAllRegister();
 
-    //_zero-feature gpkg: candidates must come from the static planes.
+    AOI aoi = make_aoi_4x4();
     const auto nc_path = MakeTmpEnvNC();
     if (std::filesystem::exists(nc_path)) std::filesystem::remove(nc_path);
     WriteSyntheticEnvNC(nc_path, 1);
-
-    AOI aoi = make_aoi_4x4();
     auto climate = std::make_shared<ClimateEngine>();
     climate->load_from_env_nc(nc_path.string(), aoi);
 
-    HabitatEngine habitat;  // empty gpkg — the union comes from statics
-    CoordinatorModel coord(
-        std::move(aoi), climate, std::move(habitat),
-        /*seed=*/int32_t{1}, make_date(2024, 1, 1));
-
-    coord.update_habitat_day();
-    auto states = coord.to_dataframe();
-    // Static planes sum: 0.8 >= candidate floor → every grid cell
-    // (4x4 = 16) is a candidate.
-    EXPECT_EQ(states.size(), 16u);
-    for (const auto& s : states) {
-        EXPECT_GT(s.habitat_avail, 0.0f);
-        EXPECT_GT(s.k_habitat, 0.0f);
-        EXPECT_STREQ(species_name(SpeciesId::COLUZZII), "coluzzii");
+    CoordinatorModel coord(aoi, climate, /*seed=*/int32_t{3}, make_date(2024, 1, 1));
+    const size_t n = static_cast<size_t>(climate->h()) * static_cast<size_t>(climate->w());
+    const std::vector<float> rain(n, 20.0f);
+    coord.update_habitat_day(0.0f, &rain);
+    // From z = 0 one step with 20 mm of rain gives update_z_step(0, 20, delta_days).
+    const float expected = update_z_step(0.0f, 20.0f,
+                                         static_cast<float>(load_config().pluvial.delta_days));
+    ASSERT_GT(n, 0u);
+    for (const float z : coord.z()) {
+        EXPECT_FLOAT_EQ(z, expected);
     }
     std::filesystem::remove(nc_path);
-}
-
-TEST(CoordinatorModel, PatchAccuracyTogglesWithRain) {
-    using namespace mal_abm_fast;
-    GDALAllRegister();
-
-    const auto nc_path = MakeTmpEnvNC();
-    if (std::filesystem::exists(nc_path)) std::filesystem::remove(nc_path);
-    WriteSyntheticEnvNC(nc_path, 2);
-
-    AOI aoi = make_aoi_4x4();
-    auto climate = std::make_shared<ClimateEngine>();
-    climate->load_from_env_nc(nc_path.string(), aoi);
-    ASSERT_EQ(climate->n_days(), 2);
-
-    const std::string hab_path = write_hab_gpkg("coordinator_daily_hab",
-                                                aoi, 2, 2);
-    HabitatEngine habitat;
-    habitat.load_from_gpkg(hab_path, aoi);
-    ASSERT_EQ(habitat.patches().size(), 1u);
-
-    CoordinatorModel coord0(
-        std::move(aoi), climate, std::move(habitat),
-        /*seed=*/int32_t{1}, make_date(2024, 1, 1));
-
-    // Day 0: heavy rain raises z; both days remain biologically active
-    // via the static persistent planes.
-    climate->set_day(0);
-    coord0.update_habitat_day();
-    auto states0 = coord0.to_dataframe();
-    bool saw_patch = false;
-    for (const auto& s : states0) {
-        if (s.patch_id == 0) {
-            saw_patch = true;
-            EXPECT_FLOAT_EQ(s.rain_d, 60.0f);
-            EXPECT_TRUE(s.activated);
-            EXPECT_EQ(s.habitat_dry_days, 0);
-        }
-    }
-    EXPECT_TRUE(saw_patch);
-
-    // Day 1: rain 40 mm — the pluvial z keeps decaying; dry streak off
-    // (static persistent weighting keeps S above the activation min).
-    climate->set_day(1);
-    coord0.update_habitat_day();
-    auto states1 = coord0.to_dataframe();
-    for (const auto& s : states1) {
-        if (s.patch_id == 0) {
-            EXPECT_FLOAT_EQ(s.rain_d, 40.0f);
-            EXPECT_TRUE(s.activated);
-        }
-    }
-
-    std::filesystem::remove(nc_path);
-    std::filesystem::remove_all(temp_dir("coordinator_daily_hab"));
-}
-
-TEST(CoordinatorModel, SalinityAboveHiTolDeactivatesPatch) {
-    using namespace mal_abm_fast;
-    GDALAllRegister();
-
-    // Salinity per day: 35 psu (brackish, > coluzzii 30.0 default hi_tol)
-    // then 5 psu (<= hi_tol, breeding allowed).
-    const auto nc_path = MakeTmpEnvNC();
-    if (std::filesystem::exists(nc_path)) std::filesystem::remove(nc_path);
-    WriteSyntheticEnvNC(nc_path, 2, /*h=*/4, /*w=*/4, {35.0f, 5.0f});
-
-    AOI aoi = make_aoi_4x4();
-    auto climate = std::make_shared<ClimateEngine>();
-    climate->load_from_env_nc(nc_path.string(), aoi);
-    ASSERT_EQ(climate->n_days(), 2);
-
-    const std::string hab_path = write_hab_gpkg("coordinator_salinity_hab",
-                                                aoi, 2, 2);
-    HabitatEngine habitat;
-    habitat.load_from_gpkg(hab_path, aoi);
-    ASSERT_EQ(habitat.patches().size(), 1u);
-
-    // Day 0: salinity 35 psu > default hi_tol 30 -> patch cannot breed.
-    climate->set_day(0);
-    CoordinatorModel coord0(
-        std::move(aoi), climate, std::move(habitat),
-        /*seed=*/int32_t{1}, make_date(2024, 1, 1));
-    coord0.update_habitat_day();
-    auto states0 = coord0.to_dataframe();
-    ASSERT_EQ(states0.size(), 16u);
-    for (const auto& s : states0) {
-        EXPECT_FLOAT_EQ(s.salinity_ppt, 35.0f);
-        EXPECT_FALSE(s.activated)
-            << "patch above salinity_hi_tol_ppt must be deactivated";
-    }
-
-    // Day 1: salinity 5 psu <= hi_tol -> activated through the static
-    // persistent planes (S > ACTIVATION_MIN, no pool rule involved).
-    climate->set_day(1);
-    coord0.update_habitat_day();
-    auto states1 = coord0.to_dataframe();
-    ASSERT_EQ(states1.size(), 16u);
-    for (const auto& s : states1) {
-        EXPECT_FLOAT_EQ(s.salinity_ppt, 5.0f);
-        EXPECT_TRUE(s.activated);
-    }
-
-    // Raising the species' hi_tol re-enables the brackish patch.
-    climate->set_day(0);
-    HabitatEngine habitat_high;
-    habitat_high.load_from_gpkg(hab_path, make_aoi_4x4());
-    CoordinatorModel coord_high(
-        make_aoi_4x4(), climate, std::move(habitat_high),
-        /*seed=*/int32_t{1}, make_date(2024, 1, 1));
-    coord_high.set_salinity_hi_tol_ppt(40.0f);
-    coord_high.update_habitat_day();
-    auto states_high = coord_high.to_dataframe();
-    bool saw_patch = false;
-    for (const auto& s : states_high) {
-        if (s.patch_id == 0) saw_patch = true;
-        EXPECT_FLOAT_EQ(s.salinity_ppt, 35.0f);
-        EXPECT_TRUE(s.activated);
-    }
-    EXPECT_TRUE(saw_patch);
-
-    std::filesystem::remove(nc_path);
-    std::filesystem::remove_all(temp_dir("coordinator_salinity_hab"));
 }

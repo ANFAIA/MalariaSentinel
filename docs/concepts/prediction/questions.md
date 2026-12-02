@@ -87,13 +87,12 @@ described*, not only in an appendix.
 
 **Q7. Which bands does the consumed state COG carry, and what do they mean
 numerically?**
-Citation: `mal-core/src/mal_core/abm/include/mal_abm_fast/wire.hpp:124-133`
-(`STATE_BAND_NAMES[2] = {"adult_patch_count", "adult_cell_count"}`; comment:
-both are **raw per-cell adult counts**, band 1 = adults associated with the
-cell via their patch, band 2 = adults at their current position);
+Citation: `mal-core/src/mal_core/abm/include/mal_abm_fast/wire.hpp:175`
+(`STATE_BAND_NAMES[1] = {"adult_cell_count"}`, contract 5.0; comment: the
+band is **raw per-cell adult counts**, band 1 = adults at their current cell);
 `mal-core/src/mal_core/abm/include/mal_abm_fast/output_contract.hpp:36-56`
 (`StateCogMetadata`, `band_names`, `contract_version`, `nodata`, `h`, `w`).
-Answer: two bands, both raw counts of individuals (contract 4.0). Not
+Answer: one band, raw counts of individuals (contract 5.0; the two-band layout of contract 4.0 is retired). Not
 densities, not normalised, not bounded to [0, 1].
 
 **Q8. How are the state bands read — positionally or by name — and is the
@@ -325,14 +324,13 @@ Answer: as listed.
 
 **Q29. What are the output band names, and what do they mean?**
 Citation: `mal-core/src/mal_core/prediction/predictor.py:30-41`
-(`BAND_NAMES_MAP`: 1 → `predicted_risk`; 2 → `predicted_adult_patch_count`,
-`predicted_adult_cell_count`; 6 → the two adult-count bands plus
-`predicted_human_prevalence`, `predicted_human_incidence`,
+(`BAND_NAMES_MAP`: 1 → `predicted_risk`; 5 (`STATE_CHANNELS`) → the adult-count
+band `predicted_adult_cell_count` plus `predicted_human_prevalence`, `predicted_human_incidence`,
 `predicted_infectious_pressure`, `predicted_transmission_focus`);
 `mal-core/src/mal_core/prediction/predictor.py:129` (fallback `band_1…band_n`
 when the band count is not in the map).
 Answer: names are chosen by **band count**, and they mirror the surrogate's
-*training target* order (2 adult-count bands then the 4 transmission bands),
+*training target* order (1 adult-count band then the 4 transmission bands),
 not the ABM's own band names.
 
 **Q30. What are the output's units, and is it bounded?**
@@ -341,7 +339,7 @@ is a bare convolution — no sigmoid on the output);
 `mal-core/src/mal_core/training/model.py:63-73` (the sigmoid appears only
 inside the Dice loss, as a soft thresholding device).
 Answer: the written values are raw network outputs, in the units of the
-training target (adult counts for the first two bands, and the
+training target (the adult count for the first band, and the
 transmission quantities for the rest), **not** a [0, 1] probability and not
 clamped. The `nodata` value written into the profile is the ingest sentinel
 `ingest.nodata_sentinel = -9999.0`
@@ -509,10 +507,9 @@ Concrete, checkable items for "the `prediction` document is done":
 
 **Inputs and the seam with `abm`**
 1. The consumed bands are named where the consumption is first described:
-   `adult_patch_count` and `adult_cell_count` (raw per-cell adult counts,
-   state contract 4.0), plus the four transmission bands when a transmission
+   `adult_cell_count` (raw per-cell adult counts, state contract 5.0), plus the four transmission bands when a transmission
    raster is found.
-2. The state contract version (4.0) and the prediction output's own contract
+2. The state contract version (5.0) and the prediction output's own contract
    version are stated as two separate things, with the statement that the
    prediction does not gate on the state version.
 3. The sidecar's role in the upstream contract is described, and the fact
@@ -598,12 +595,12 @@ Concrete, checkable items for "the `prediction` document is done":
    trained that way mean at inference time, when the env stack is real?
 
 3. **Checkpoint compatibility with the state contract.**
-   The state bands are raw adult counts under contract 4.0
-   (`mal-core/src/mal_core/abm/include/mal_abm_fast/wire.hpp:124-133`), and
+   The state band is a raw adult count under contract 5.0
+   (`mal-core/src/mal_core/abm/include/mal_abm_fast/wire.hpp:169-175`), and
    the redesign plan states that checkpoints trained against the retired
    normalised bands are not reusable without retraining
    (`docs/plans/completed/redesign/03-retirada-k-max-y-separacion-de-escalas.md:67-70`).
-   Is there any trained checkpoint under contract 4.0, and what does the
+   Is there any trained checkpoint under contract 4.0 (two bands), and what does the
    stage do if the only available checkpoint predates it? Nothing in
    `registry.py` checks this.
 

@@ -52,11 +52,8 @@ class AOIFiles:
         args: dict[str, str] = {}
         mapping = {
             "env": "--env",
-            "habitat": "--habitat",
+            "lc_class_fractions_100m": "--lc-class-fractions",
             "host_static": "--hosts",
-            "mobility_day": "--human-mobility-day",
-            "mobility_night": "--human-mobility-night",
-            "livestock_mobility": "--livestock-mobility",
         }
         for ds_name, flag in mapping.items():
             files = self.get_files(ds_name)
@@ -109,11 +106,11 @@ def _fallback_resolve(aoi_slug: str, aoi_dir: Path) -> AOIFiles:
         }
         break
 
-    for candidate in sorted(aoi_dir.glob("*habitat*.gpkg")):
-        datasets["habitat"] = {
+    for candidate in sorted(aoi_dir.glob("*lc_class_fractions_100m*.nc")):
+        datasets["lc_class_fractions_100m"] = {
             "type": "static",
-            "format": "gpkg",
-            "files": {"habitat": candidate.name},
+            "format": "nc",
+            "files": {"lc_class_fractions_100m": candidate.name},
         }
         break
 

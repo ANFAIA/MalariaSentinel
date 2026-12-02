@@ -1,12 +1,11 @@
 /**
  * SPDX-License-Identifier: MIT
- * output_contract.hpp — 2-band state COG writer + sidecar JSON writer.
+ * output_contract.hpp — one-band state COG writer + sidecar JSON writer.
  *
- * The state COG is a 2-band GeoTIFF (band 1 = adult_patch_count, band 2 =
- * adult_cell_count), tiled, deflate-compressed, 128x128 blocks, with
- * `nodata = NODATA_SENTINEL()`. The band names are the single source of
- * truth in wire.hpp (STATE_BAND_NAMES); the values are raw per-cell adult
- * counts — no capacity normalisation. The sidecar JSON is a small
+ * The state COG is a one-band GeoTIFF (band 1 = adult_cell_count), tiled,
+ * deflate-compressed, 128x128 blocks, with `nodata = NODATA_SENTINEL()`. The
+ * band name is the single source of truth in wire.hpp (STATE_BAND_NAMES); the
+ * values are raw per-cell adult counts — no capacity normalisation. The sidecar JSON is a small
  * metadata file written next to the .tif (e.g.
  * `ghana_regional_2024_06_seed0001.json` for the COG
  * `ghana_regional_2024_06_seed0001.tif`).
@@ -62,10 +61,10 @@ struct StateCogMetadata {
     /// `contract_version`), from the configuration file (key:
     /// `contracts.cogs_state`); consumers must version-gate on it.
     std::string                 contract_version  = CONTRACT_VERSION();
-    /// Names of the two COG bands (GDAL band descriptions and sidecar key
-    /// `band_names`), in band order: adult_patch_count, adult_cell_count.
-    std::array<std::string, 2>  band_names         = {
-        STATE_BAND_NAMES[0], STATE_BAND_NAMES[1]
+    /// Names of the COG bands (GDAL band descriptions and sidecar key
+    /// `band_names`), in band order: adult_cell_count.
+    std::array<std::string, 1>  band_names         = {
+        STATE_BAND_NAMES[0]
     };
     /// The no-data sentinel stamped on both bands and written as the sidecar
     /// key `nodata`, from the configuration file (key: `ingest.nodata_sentinel`).
@@ -76,19 +75,17 @@ struct StateCogMetadata {
     int32_t                     w = 0;
 };
 
-/// Write the 2-band state COG. The implementation subagent uses GDAL
-/// (GTiff driver) with:
+/// Write the one-band state COG. The writer uses GDAL (GTiff driver) with:
 ///   * tiled = true
 ///   * compress = deflate
 ///   * blockxsize = blockysize = 128
 ///   * nodata = NODATA_SENTINEL()
-///   * band descriptions = band_names[0], band_names[1]
+///   * band description = band_names[0]
 ///
 /// Returns the .tif path on success. Throws std::runtime_error on
 /// GDAL failure.
 void write_state_cog(const std::string& path,
-                     const DensityGrid& density,
-                     const SuitabilityGrid& suit,
+                     const DensityGrid& grid,
                      const StateCogMetadata& meta);
 
 /// Write the sidecar JSON (e.g. `<tif_path>.json` for a `.tif` path).

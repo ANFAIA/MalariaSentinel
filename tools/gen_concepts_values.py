@@ -52,7 +52,6 @@ STAGE_SECTIONS: dict[str, tuple[str, ...]] = {
         "wildlife",
         "geodesy",
         "urban",
-        "capacity",
         "pluvial",
         "habitat_types",
     ),
@@ -61,17 +60,18 @@ STAGE_SECTIONS: dict[str, tuple[str, ...]] = {
         "adults",
         "aquatic_stages",
         "aquatic_stress",
-        "capacity",
+        "cohort",
         "dispersal",
         "eip",
         "geodesy",
         "gonotrophic",
-        "habitat",
         "habitat_types",
         "host_seeking",
+        "larva",
         "oviposition",
         "pluvial",
-        "rng",
+        "pools",
+        "rain_loss",
         "species",
         "thermal",
         "transmission",
@@ -367,7 +367,7 @@ def _readers_of(key: str) -> list[str]:
 # C++ cross-checks: the contract the C++ engine implements.
 # ---------------------------------------------------------------------------
 
-BAND_RE = re.compile(r'STATE_BAND_NAMES\[2\]\s*=\s*\{([^}]*)\}')
+BAND_RE = re.compile(r'STATE_BAND_NAMES\[1\]\s*=\s*\{([^}]*)\}')
 
 
 def cpp_band_names() -> list[str]:
@@ -720,8 +720,7 @@ def emit_prediction_params() -> str:
         "\\endhead",
     ]
     meanings = {
-        "adult_patch_count": "adults associated with their patch, post-dispersal",
-        "adult_cell_count": "adults at their current cell",
+        "adult_cell_count": "adults at their current cell (raw count, the only band)",
     }
     for band in cpp_band_names():
         out.append(
@@ -1357,25 +1356,6 @@ CODE_SPECS: tuple[dict[str, Any], ...] = (
         "kind": "line",
         "args": {"pattern": r"score = max\(0\.0, math\.exp\(-\(\(i_value - ", "index": 2},
     },
-    # --- scoring: D8 ----------------------------------------------------
-    {
-        "name": "scoring.d8_min_score",
-        "path": f"{SCORING_DIR}/scorers/d8_coupling.py",
-        "kind": "class",
-        "args": {"cls": "CouplingScorer", "attr": "min_score"},
-    },
-    {
-        "name": "scoring.d8_score_divisor",
-        "path": f"{SCORING_DIR}/scorers/d8_coupling.py",
-        "kind": "line",
-        "args": {"pattern": r"score = max\(0\.0, min\(1\.0, r / ", "index": 2},
-    },
-    {
-        "name": "scoring.d8_pass_threshold",
-        "path": f"{SCORING_DIR}/scorers/d8_coupling.py",
-        "kind": "line",
-        "args": {"pattern": r"passed=r >= ", "index": 0},
-    },
     # --- scoring: D11 ---------------------------------------------------
     {
         "name": "scoring.d11_larva_band_min",
@@ -1450,116 +1430,6 @@ CODE_SPECS: tuple[dict[str, Any], ...] = (
         "path": f"{SCORING_DIR}/scorers/d16_detection_coverage.py",
         "kind": "tuple",
         "args": {"const": "SENSITIVITY_RADII_KM", "path": (2,)},
-    },
-    # --- scoring: D19 ---------------------------------------------------
-    {
-        "name": "scoring.d19_activation_floor",
-        "path": f"{SCORING_DIR}/scorers/d19_pool_persistence.py",
-        "kind": "line",
-        "args": {"pattern": r"if z >= ", "index": 0},
-    },
-    {
-        "name": "scoring.d19_rain_pulse_mm",
-        "path": f"{SCORING_DIR}/scorers/d19_pool_persistence.py",
-        "kind": "line",
-        "args": {"pattern": r"z = step\(z, ", "index": 0},
-    },
-    {
-        "name": "scoring.d19_pulse_days",
-        "path": f"{SCORING_DIR}/scorers/d19_pool_persistence.py",
-        "kind": "line",
-        "args": {"pattern": r"for _ in range\(", "index": 0},
-    },
-    {
-        "name": "scoring.d19_dry_days",
-        "path": f"{SCORING_DIR}/scorers/d19_pool_persistence.py",
-        "kind": "line",
-        "args": {"pattern": r"for d in range\(", "index": 0},
-    },
-    {
-        "name": "scoring.d19_check_persistence_weight",
-        "path": f"{SCORING_DIR}/scorers/d19_pool_persistence.py",
-        "kind": "after",
-        "args": {"pattern": r"if persistence_ok:", "index": 0},
-    },
-    {
-        "name": "scoring.d19_check_drying_weight",
-        "path": f"{SCORING_DIR}/scorers/d19_pool_persistence.py",
-        "kind": "after",
-        "args": {"pattern": r"if dries_out:", "index": 0},
-    },
-    {
-        "name": "scoring.d19_check_monotone_weight",
-        "path": f"{SCORING_DIR}/scorers/d19_pool_persistence.py",
-        "kind": "after",
-        "args": {"pattern": r"if monotone:", "index": 0},
-    },
-    {
-        "name": "scoring.d19_check_floor_weight",
-        "path": f"{SCORING_DIR}/scorers/d19_pool_persistence.py",
-        "kind": "after",
-        "args": {"pattern": r"if floor_ok:", "index": 0},
-    },
-    # --- scoring: D20 ---------------------------------------------------
-    {
-        "name": "scoring.d20_no_washout_probe_mm",
-        "path": f"{SCORING_DIR}/scorers/d20_washout_response.py",
-        "kind": "line",
-        "args": {"pattern": r"frac_30 = washout_fraction\(", "index": 0},
-    },
-    {
-        "name": "scoring.d20_threshold_probe_mm",
-        "path": f"{SCORING_DIR}/scorers/d20_washout_response.py",
-        "kind": "line",
-        "args": {"pattern": r"frac_40 = washout_fraction\(", "index": 0},
-    },
-    {
-        "name": "scoring.d20_washout_probe_mm",
-        "path": f"{SCORING_DIR}/scorers/d20_washout_response.py",
-        "kind": "line",
-        "args": {"pattern": r"frac_50 = washout_fraction\(", "index": 0},
-    },
-    {
-        "name": "scoring.d20_cap_probe_mm",
-        "path": f"{SCORING_DIR}/scorers/d20_washout_response.py",
-        "kind": "line",
-        "args": {"pattern": r"frac_80 = washout_fraction\(", "index": 0},
-    },
-    {
-        "name": "scoring.d20_min_washout_fraction",
-        "path": f"{SCORING_DIR}/scorers/d20_washout_response.py",
-        "kind": "line",
-        "args": {"pattern": r"test1_ok = frac_50 >= ", "index": 0},
-    },
-    {
-        "name": "scoring.d20_threshold_max_fraction",
-        "path": f"{SCORING_DIR}/scorers/d20_washout_response.py",
-        "kind": "line",
-        "args": {"pattern": r"test4_ok = frac_40 <= ", "index": 0},
-    },
-    {
-        "name": "scoring.d20_check_washout_weight",
-        "path": f"{SCORING_DIR}/scorers/d20_washout_response.py",
-        "kind": "after",
-        "args": {"pattern": r"if test1_ok:", "index": 0},
-    },
-    {
-        "name": "scoring.d20_check_no_washout_weight",
-        "path": f"{SCORING_DIR}/scorers/d20_washout_response.py",
-        "kind": "after",
-        "args": {"pattern": r"if test2_ok:", "index": 0},
-    },
-    {
-        "name": "scoring.d20_check_cap_weight",
-        "path": f"{SCORING_DIR}/scorers/d20_washout_response.py",
-        "kind": "after",
-        "args": {"pattern": r"if test3_ok:", "index": 0},
-    },
-    {
-        "name": "scoring.d20_check_threshold_weight",
-        "path": f"{SCORING_DIR}/scorers/d20_washout_response.py",
-        "kind": "after",
-        "args": {"pattern": r"if test4_ok:", "index": 0},
     },
     # --- scoring: D21 ---------------------------------------------------
     {
@@ -1653,18 +1523,6 @@ CODE_SPECS: tuple[dict[str, Any], ...] = (
         "path": f"{SCORING_DIR}/scorers/gates.py",
         "kind": "line",
         "args": {"pattern": r"passed=0\.\d+ <= ratio <= ", "index": 1},
-    },
-    {
-        "name": "scoring.gate_row_sum_tolerance",
-        "path": f"{SCORING_DIR}/scorers/gates.py",
-        "kind": "line",
-        "args": {"pattern": r"\(np\.abs\(sums - 1\.0\) < ", "index": 1},
-    },
-    {
-        "name": "scoring.gate_row_sum_threshold",
-        "path": f"{SCORING_DIR}/scorers/gates.py",
-        "kind": "line",
-        "args": {"pattern": r"passed=min_fraction >= ", "index": 0},
     },
     {
         "name": "scoring.gate_urban_class",
@@ -1768,48 +1626,6 @@ CODE_SPECS: tuple[dict[str, Any], ...] = (
         "path": f"{INGEST_DIR}/hosts.py",
         "kind": "line",
         "args": {"pattern": r"\(urban_class < 20\), 20, 50\)", "index": 1},
-    },
-    {
-        "name": "ingest.mobility_cell_size_km",
-        "path": f"{INGEST_DIR}/mobility.py",
-        "kind": "default",
-        "args": {"qualname": "build_mobility_dataset", "arg": "cell_size_km"},
-    },
-    {
-        "name": "ingest.mobility_beta_day",
-        "path": f"{INGEST_DIR}/mobility.py",
-        "kind": "default",
-        "args": {"qualname": "build_mobility_dataset", "arg": "beta_day"},
-    },
-    {
-        "name": "ingest.mobility_beta_night",
-        "path": f"{INGEST_DIR}/mobility.py",
-        "kind": "default",
-        "args": {"qualname": "build_mobility_dataset", "arg": "beta_night"},
-    },
-    {
-        "name": "ingest.mobility_beta_livestock",
-        "path": f"{INGEST_DIR}/mobility.py",
-        "kind": "default",
-        "args": {"qualname": "build_mobility_dataset", "arg": "beta_livestock"},
-    },
-    {
-        "name": "ingest.mobility_max_distance_km",
-        "path": f"{INGEST_DIR}/mobility.py",
-        "kind": "default",
-        "args": {"qualname": "build_mobility_dataset", "arg": "max_distance_km"},
-    },
-    {
-        "name": "ingest.mobility_sparsity_threshold",
-        "path": f"{INGEST_DIR}/mobility.py",
-        "kind": "default",
-        "args": {"qualname": "build_mobility_dataset", "arg": "sparsity_threshold"},
-    },
-    {
-        "name": "ingest.k_ref_diag_per_km2",
-        "path": f"{HABITAT_DIR}/capacity.py",
-        "kind": "module",
-        "args": {"const": "K_REF_DIAG_PER_KM2"},
     },
     # --- download --------------------------------------------------------
     {
@@ -2102,7 +1918,7 @@ LOADER_GRID_SPECS: tuple[dict[str, Any], ...] = (
             {
                 "kind": "regex",
                 "where": "docstring",
-                "pattern": r"CHIRPS (v2\.0) daily precipitation loader",
+                "pattern": r"CHIRPS (v\d\.\d) daily precipitation loader",
                 "group": 1,
             },
             {
@@ -2351,6 +2167,126 @@ def emit_loader_grid_table() -> str:
     return "\n".join(out)
 
 
+# --- scenario harness catalogue ---------------------------------------------
+
+SCENARIO_DIR = (
+    REPO / "mal-core" / "src" / "mal_core" / "abm" / "tests" / "scenarios"
+)
+_SCENARIO_FIELDS = (
+    "title", "purpose", "setup", "implies", "expected", "closes",
+    "executable_today", "today", "verified_now", "gif",
+)
+
+
+def _scenario_facts(spec: dict[str, Any]) -> list[tuple[str, str]]:
+    """Facts that are read from the scenario JSON, never typed in prose."""
+    import math
+
+    agents = spec.get("agents", [])
+    n_f = sum(1 for a in agents if a.get("sex") == "FEMALE")
+    n_m = sum(1 for a in agents if a.get("sex") == "MALE")
+    facts = [
+        ("Mode", spec["mode"]),
+        ("Seed / days", f"{spec['seed']} / {spec['days']}"),
+        ("Mosquitoes seeded", f"{n_f} female, {n_m} male"),
+    ]
+    if spec.get("aquatic"):
+        facts.append((
+            "Aquatic cohorts",
+            "; ".join(
+                f"{c['count']} {c['stage']} in pool {c['pool_id']}"
+                if "pool_id" in c else
+                f"{c['count']} {c['stage']} at ({c['x']:g}, {c['y']:g}) m"
+                for c in spec["aquatic"]),
+        ))
+    humans = spec.get("humans", [])
+    if humans and agents:
+        a0 = agents[0]
+        dist = ", ".join(
+            f"{math.hypot(h['x'] - a0['x'], h['y'] - a0['y']):.0f} m"
+            for h in humans[:6]
+        )
+        more = "" if len(humans) <= 6 else f" (+{len(humans) - 6} more)"
+        facts.append((
+            "People",
+            f"{len(humans)}; distance from the first mosquito: {dist}{more}",
+        ))
+    if spec.get("livestock"):
+        facts.append(("Livestock", str(len(spec["livestock"]))))
+    variants = spec.get("variants") or []
+    if variants:
+        facts.append(("Variants", ", ".join(v.get("label", "?") for v in variants)))
+    keys = sorted(
+        {k for v in [spec] + list(variants) for k in (v.get("overrides") or {})}
+    )
+    if keys:
+        facts.append(("Overrides", ", ".join(keys)))
+    return facts
+
+
+def emit_scenarios() -> str:
+    """The scenario catalogue as an appendix fragment of the ABM document.
+
+    Prose comes from ``catalog.yaml`` (hand-written semantics); every number
+    the scenario fixes comes from its JSON, so the two cannot drift apart:
+    a scenario without a catalogue entry (or the reverse) fails the build.
+    """
+    import json
+
+    import yaml
+
+    catalog = yaml.safe_load((SCENARIO_DIR / "catalog.yaml").read_text())
+    ids = sorted(p.stem for p in SCENARIO_DIR.glob("E[0-9][0-9].json"))
+    if sorted(catalog) != ids:
+        _fail(
+            "scenario catalogue and scenario files disagree: "
+            f"only in catalog {sorted(set(catalog) - set(ids))}, "
+            f"only in files {sorted(set(ids) - set(catalog))}"
+        )
+    esc = latex_escape
+    out = ["% Generated by tools/gen_concepts_values.py -- do not edit."]
+    for sid in ids:
+        entry = catalog[sid]
+        missing = [f for f in _SCENARIO_FIELDS if not str(entry.get(f, "")).strip()]
+        if missing:
+            _fail(f"scenario catalogue {sid}: empty or missing fields {missing}")
+        spec = json.loads((SCENARIO_DIR / f"{sid}.json").read_text())
+        out.append(f"\\subsection*{{{sid} --- {esc(str(entry['title']))}}}")
+        out.append("\\begin{tabular}{@{}ll@{}}")
+        for k, v in _scenario_facts(spec):
+            out.append(f"\\textit{{{esc(k)}}} & {esc(v)} \\\\")
+        out.append(
+            f"\\textit{{Closes}} & {esc(str(entry['closes']))} \\\\"
+        )
+        out.append(
+            f"\\textit{{Runs a behaviour test today}} & "
+            f"{esc(str(entry['executable_today']))} \\\\"
+        )
+        out.append("\\end{tabular}")
+        out.append("")
+        for label, key in (
+            ("Purpose.", "purpose"),
+            ("Setup.", "setup"),
+            ("What passing or failing implies.", "implies"),
+            ("Expected behaviour.", "expected"),
+            ("What the current chain does.", "today"),
+        ):
+            out.append(f"\\par\\smallskip\\noindent\\textbf{{{label}}} "
+                       f"{esc(' '.join(str(entry[key]).split()))}")
+        out.append("\\par\\smallskip\\noindent\\textbf{Checked today by the test suite.}")
+        out.append("\\begin{itemize}")
+        items = entry["verified_now"]
+        if isinstance(items, str):
+            items = [items]
+        for item in items:
+            out.append(f"\\item {esc(' '.join(str(item).split()))}")
+        out.append("\\end{itemize}")
+        out.append(f"\\par\\noindent\\textbf{{What to look for in the GIF.}} "
+                   f"{esc(' '.join(str(entry['gif']).split()))}")
+        out.append("")
+    return "\n".join(out)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -2404,6 +2340,7 @@ def main() -> int:
     emit("params-training.tex", emit_training_params())
     emit("params-prediction.tex", emit_prediction_params())
     emit("contracts.tex", emit_contracts(contracts, cfg, values))
+    emit("scenarios-abm.tex", emit_scenarios())
 
     if args.check:
         # Byte-identical to what the tree holds: the generated files are

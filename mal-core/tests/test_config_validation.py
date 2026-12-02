@@ -46,7 +46,7 @@ def _message(path: pathlib.Path) -> str:
 def test_canonical_yaml_validates_and_is_typed():
     cfg = validate_model_config()
     assert isinstance(cfg, ModelConfig)
-    assert cfg.version == 2
+    assert cfg.version == 4
     assert isinstance(cfg.pluvial.rain_scale_mm, float)
     assert cfg.pluvial.rain_scale_mm == 2.5
     assert cfg.num_persistent == 3
@@ -102,8 +102,8 @@ def test_every_model_forbids_extra_and_is_frozen():
 _MISSING_CASES = [
     ("version",),
     ("contracts", "env_nc"),
+    ("contracts", "habitat"),
     ("habitat_types", "types"),
-    ("habitat", "activation_min_engine"),
     ("pluvial", "rain_scale_mm"),
     ("aquatic_stress", "desicc_grace_days"),
     ("urban", "beta_urban"),
@@ -111,7 +111,6 @@ _MISSING_CASES = [
     ("species", "coluzzii", "weights"),
     ("species", "funestus", "pref"),
     ("species", "neutral", "weights"),
-    ("capacity", "persistent_availability"),
     ("geodesy", "earth_radius_m"),
     ("ingest", "nodata_sentinel"),
     ("adults", "daily_mort_basal"),
@@ -119,11 +118,16 @@ _MISSING_CASES = [
     ("transmission", "beta_hv"),
     ("thermal", "efd_topt_c"),
     ("gonotrophic", "egg_batch_n"),
-    ("dispersal", "adult_prob_day"),
+    ("dispersal", "wind_migration_prob"),
     ("host_seeking", "starvation_days"),
-    ("oviposition", "scale_m"),
+    ("oviposition", "timeout_days"),
     ("aquatic_stages", "egg_daily_mort"),
-    ("rng", "aquatic_seed_washout"),
+    ("integration", "phase_duration_hours"),
+    ("integration", "dt_terminal_s"),
+    ("mating", "p_mate_male_fraction"),
+    ("mating", "rain_suppresses_swarming"),
+    ("species", "coluzzii", "olfactory_radius_m"),
+    ("species", "arabiensis", "aestivation_supported"),
     ("wildlife", "class_suitability"),
     ("wildlife", "weights", "habitat"),
 ]
@@ -147,11 +151,11 @@ def test_missing_key_is_named(tmp_path, path):
 def test_all_missing_keys_listed_together(tmp_path):
     def mutate(data):
         del data["pluvial"]["rain_scale_mm"]
-        del data["rng"]["aquatic_seed_washout"]
+        del data["pools"]["n0_per_km2"]
         del data["adults"]["opt_c"]
 
     message = _message(_tmp_yaml(tmp_path, mutate))
-    for dotted in ("pluvial.rain_scale_mm", "rng.aquatic_seed_washout",
+    for dotted in ("pluvial.rain_scale_mm", "pools.n0_per_km2",
                    "adults.opt_c"):
         assert dotted in message
 
@@ -340,14 +344,6 @@ def test_nodata_must_be_negative(tmp_path, key):
     assert f"ingest.{key}" in message
 
 
-def test_k_ref_must_be_positive(tmp_path):
-    def mutate(data):
-        data["species"]["k_ref"] = 0.0
-
-    message = _message(_tmp_yaml(tmp_path, mutate))
-    assert "k_ref" in message
-
-
 # -- full YAML coverage (key-by-key) ---------------------------------------
 
 def _yaml_section_keys(data):
@@ -500,7 +496,6 @@ def test_no_duplicate_validation_in_cpp_or_thin_loader():
     (("transmission", "beta_vh"), -0.1),
     (("transmission", "initial_human_prevalence"), 2.0),
     (("gonotrophic", "feeding_success_rate"), 1.2),
-    (("oviposition", "min_attraction"), 2.0),
     (("ingest", "residential_from_indoor_frac"), 1.5),
 ])
 def test_probability_must_be_a_fraction(tmp_path, path, value):
@@ -557,6 +552,100 @@ def test_egg_batch_ordering_invariant(tmp_path):
     message = _message(_tmp_yaml(tmp_path, mutate))
     assert "gonotrophic egg batch" in message
     assert "min <= mean <= max" in message
+
+
+# -- Paso 4: movement / blood / dry season / male / mating keys ------------------
+
+def test_paso4_keys_validate_with_plan_values():
+    cfg = validate_model_config()
+    row = cfg.species.coluzzii
+    assert row.co2_activation_radius_m == 100.0
+    assert row.daily_move_capacity_m == 590.0
+    assert row.eggs_per_ul == 223.0
+    assert row.aestivation_supported is True
+    assert cfg.species.funestus.aestivation_supported is False
+    assert cfg.integration.phase_duration_hours == [12.0, 4.0, 6.0, 2.0]
+    assert cfg.mating.p_mate_male_fraction == 0.072
+    assert cfg.mating.male_females_per_night_max == 3
+    assert cfg.mating.rain_suppresses_swarming is True
+    assert cfg.contracts.habitat == "5.0"
+    assert cfg.contracts.cogs_state == "5.0"   # one band (adult_cell_count), W3 step 2
+
+
+def test_directed_flight_budget_is_derived(tmp_path):
+    def mutate(data):
+        data["species"]["coluzzii"]["directed_flight_budget_h"] = 1.0
+
+    message = _message(_tmp_yaml(tmp_path, mutate))
+    assert "species.coluzzii.directed_flight_budget_h is derived" in message
+
+
+def test_cascade_radii_must_nest(tmp_path):
+    def mutate(data):
+        data["species"]["coluzzii"]["visual_radius_m"] = 60.0   # > olfactory
+
+    message = _message(_tmp_yaml(tmp_path, mutate))
+    assert "terminal < visual < olfactory < co2_activation" in message
+
+
+def test_exploration_range_must_reach_activation_radius(tmp_path):
+    def mutate(data):
+        data["species"]["coluzzii"]["exploration_range_m"] = 50.0
+
+    message = _message(_tmp_yaml(tmp_path, mutate))
+    assert "exploration_range_m must be >= co2_activation_radius_m" in message
+
+
+def test_first_cycle_target_must_exceed_meal_target(tmp_path):
+    def mutate(data):
+        data["species"]["coluzzii"]["first_cycle_target_ul"] = 0.4
+
+    message = _message(_tmp_yaml(tmp_path, mutate))
+    assert "first_cycle_target_ul must be > blood_meal_target_ul" in message
+
+
+@pytest.mark.parametrize("key", ["probing_success_rate", "gonotrophic_arrest_prob_dry"])
+def test_retired_species_keys_are_rejected(tmp_path, key):
+    # poblacion-y-charcas §7: no reader in the engine, so the keys are retired
+    # and the strict schema names them as unrecognized.
+    def mutate(data):
+        data["species"]["funestus"][key] = 0.3
+
+    message = _message(_tmp_yaml(tmp_path, mutate))
+    assert key in message
+    assert "unrecognized keys" in message
+
+
+def test_phase_durations_must_add_up_to_24_hours(tmp_path):
+    def mutate(data):
+        data["integration"]["phase_duration_hours"] = [12.0, 4.0, 6.0, 3.0]
+
+    message = _message(_tmp_yaml(tmp_path, mutate))
+    assert "integration.phase_duration_hours must add up to 24 h" in message
+
+
+def test_terminal_step_is_finer_than_olfactory(tmp_path):
+    def mutate(data):
+        data["integration"]["dt_terminal_s"] = 0.5
+
+    message = _message(_tmp_yaml(tmp_path, mutate))
+    assert "dt_terminal_s must be < dt_olfactory_s" in message
+
+
+@pytest.mark.parametrize("key", ["p_mate_male_fraction", "female_attendance_rate"])
+def test_mating_fractions_in_unit_interval(tmp_path, key):
+    def mutate(data):
+        data["mating"][key] = 1.5
+
+    message = _message(_tmp_yaml(tmp_path, mutate))
+    assert f"mating.{key} must be in [0, 1]" in message
+
+
+def test_habitat_contract_format(tmp_path):
+    def mutate(data):
+        data["contracts"]["habitat"] = "four"
+
+    assert "contracts.habitat" in _message(_tmp_yaml(tmp_path, mutate))
 
 
 @pytest.mark.parametrize("hour", [-1, 24])

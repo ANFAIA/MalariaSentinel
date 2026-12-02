@@ -77,11 +77,11 @@ configuration, not type them.
 
 6. **Is the surrogate's output the same quantity the ABM emits?**
    Citation: `mal-core/src/mal_core/abm/include/mal_abm_fast/wire.hpp:129`
-   (state band names `adult_patch_count`, `adult_cell_count`);
-   `mal-core/src/mal_core/abm/src/output_contract.cpp:273` (contract 4.0:
-   the `k_max` key was removed; bands carry raw counts).
+   (state band name `adult_cell_count`, the only band since contract 5.0);
+   `mal-core/src/mal_core/abm/src/output_contract.cpp` (contract 4.0 removed
+   the `k_max` key; bands carry raw counts).
    Answer: yes — the training targets are the ABM's own raw per-cell adult
-   counts under state-output contract 4.0, *not* normalised densities. The
+   counts under state-output contract 5.0, *not* normalised densities. The
    retired `K_MAX` normalisation is absent from the training path.
 
 ### B. Training data: how it is found, assembled and split
@@ -288,7 +288,7 @@ configuration, not type them.
     denominator).
     Answer: a sigmoid-smoothed Dice over the whole batch and the whole tile,
     with temperature 0.5 and a decision threshold of 0.5 — which, under
-    contract 4.0, means "one adult or more in the cell".
+    contract 5.0, means "one adult or more in the cell".
     Note: the retired training specification stated `tau=0.1, thresh=0.01`
     (INV-4) and `eval_dice(thresh=0.01)`. The code uses `tau=0.5, thresh=0.5`
     (`mal-core/src/mal_core/training/model.py:63`) — the specification was stale
@@ -301,15 +301,16 @@ configuration, not type them.
     Answer: hard Dice on the first channel at 0.5 adults per cell, averaged
     over the validation batches.
     Note: the retired training specification claimed `thresh=0.01`, which
-    under contract 4.0 raw counts would mean a fraction of an adult; the code
+    under contract 5.0 raw counts would mean a fraction of an adult; the code
     (`mal-core/src/mal_core/training/model.py:86`) is the authority.
 
 26. **What does the metric not measure?**
     Citation: `mal-core/src/mal_core/training/model.py:80` and
     `mal-core/src/mal_core/training/model.py:91` (both operate on channel 0
     only).
-    Answer: the Dice score says nothing about the second state band
-    (`adult_cell_count`) nor about the four transmission bands; those are
+    Answer: the Dice score acts on channel 0, the adult-count band
+    (`adult_cell_count`, the only state band since contract 5.0), and says
+    nothing about the four transmission bands; those are
     trained only through the MSE term, and their accuracy is never measured.
     The document must say that the reported "best val_dice" characterises one
     band of one output, not the surrogate.
@@ -480,8 +481,9 @@ configuration, not type them.
 43. **Is the prediction-stage input channel count the one the model was
     trained with?**
     Citation: `mal-core/src/mal_core/prediction/predictor.py:54-66`
-    (the state stack is loaded with `include_transmission=True`, giving 6
-    channels, and falls back to zeros of 6 channels on failure);
+    (the state stack is loaded with `include_transmission=True`, giving 5
+    channels: the one adult band plus the four transmission bands; it falls
+    back to zeros of 5 channels on failure);
     `mal-core/src/mal_core/prediction/registry.py:112-118` (the wrapper is
     built with the manifest's channel counts).
     Answer: only if the checkpoint was trained with transmission enabled and
@@ -599,7 +601,7 @@ configuration, not type them.
       Q22, Q27)
 - [ ] The loss is stated with its exact composition (MSE over all channels
       plus 0.5 × soft-Dice on the first channel only) and with the units of
-      the thresholds under state contract 4.0 raw adult counts. (Q23–Q25)
+      the thresholds under state contract 5.0 raw adult counts. (Q23–Q25)
 - [ ] The metric's coverage is stated honestly: Dice characterises one band of
       one output; the second state band and the four transmission bands are
       never evaluated. (Q26)

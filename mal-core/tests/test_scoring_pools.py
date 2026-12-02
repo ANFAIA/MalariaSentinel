@@ -12,16 +12,16 @@ import math
 
 from mal_core.habitat.aquatic_stress import (
     desiccation_rate,
-    washout_fraction,
+    rain_loss,
+    rain_loss_probability,
+    stage_ratio,
 )
 from mal_core.habitat.config import CONFIG
 
 _AQ = CONFIG["aquatic_stress"]
 DESICC_BASE_DAILY = float(_AQ["desicc_base_daily"])
 DESICCATION_GRACE_DAYS = int(_AQ["desicc_grace_days"])
-RAIN_WASH_FRACTION_MAX = float(_AQ["wash_fraction_max"])
-RAIN_WASH_MM = float(_AQ["wash_threshold_mm"])
-from mal_core.habitat import HABITAT_TYPES
+RAIN_LOSS_L_MAX = float(CONFIG["rain_loss"]["l_max"])
 from mal_core.habitat.availability import update_pluvial_state
 from mal_core.scoring.scorers.d19_pool_persistence import PoolPersistenceScorer
 from mal_core.scoring.scorers.d20_washout_response import WashoutResponseScorer
@@ -103,26 +103,29 @@ class TestDesiccationRate:
         assert rate > DESICC_BASE_DAILY * 0.9
 
 
-class TestWashoutFraction:
-    def test_below_threshold(self) -> None:
-        assert washout_fraction(30.0) == 0.0
-        assert washout_fraction(39.0) == 0.0
+class TestRainLoss:
+    def test_dry_day_adds_no_loss(self) -> None:
+        assert rain_loss_probability(0.0) == 0.0
+        assert rain_loss(0.0, "L4") == 0.0
 
-    def test_at_threshold(self) -> None:
-        frac = washout_fraction(RAIN_WASH_MM)
-        assert frac <= 0.01
+    def test_monotone_and_saturating(self) -> None:
+        grid = [float(r) for r in range(0, 201, 5)]
+        values = [rain_loss_probability(r) for r in grid]
+        assert all(b >= a for a, b in zip(values, values[1:]))
+        assert 0.99 * RAIN_LOSS_L_MAX <= values[-1] <= RAIN_LOSS_L_MAX
 
-    def test_at_50mm(self) -> None:
-        frac = washout_fraction(50.0)
-        assert 0.0 < frac < RAIN_WASH_FRACTION_MAX
+    def test_reference_cases_are_ordered(self) -> None:
+        assert 0.0 < rain_loss_probability(10.0) < rain_loss_probability(40.0)
 
-    def test_at_80mm(self) -> None:
-        frac = washout_fraction(80.0)
-        assert abs(frac - RAIN_WASH_FRACTION_MAX) < 0.001
+    def test_no_40mm_threshold(self) -> None:
+        """There is no washout threshold: 39 mm and 41 mm differ smoothly."""
+        assert rain_loss_probability(39.0) < rain_loss_probability(41.0)
 
-    def test_above_80mm(self) -> None:
-        frac = washout_fraction(100.0)
-        assert abs(frac - RAIN_WASH_FRACTION_MAX) < 0.001
+    def test_stage_ratio_scales_the_loss(self) -> None:
+        assert stage_ratio("L1") == 1.0
+        assert math.isclose(stage_ratio("L4"), 0.27)
+        assert math.isclose(rain_loss(40.0, "L4"),
+                            stage_ratio("L4") * rain_loss_probability(40.0))
 
 
 # ---------------------------------------------------------------------------
@@ -145,22 +148,8 @@ class TestPoolPersistenceScorer:
         assert result.score >= 0.70
         assert result.value >= 4.0  # active days
         assert result.diagnostics["active_days"] >= 4
-        # persistent floor strictly inside (0, 1]
-        from mal_core.habitat.capacity import species_accuracy
-        h_map = {
-            g: float(v)
-            for g, v in zip(
-                HABITAT_TYPES, (0.20, 0.075, 0.30, 0.40, 0.10, 0.0)
-            )
-        }
-        w_map = {
-            g: float(v)
-            for g, v in zip(
-                HABITAT_TYPES, (0.25, 0.15, 0.15, 0.40, 0.05, 0.0)
-            )
-        }
-        floor = float(species_accuracy(h_map, 0.0, w_map))
-        assert 0.0 < floor <= 1.0
+        # the wet fraction of the pool population tracks z (0.5 at z = 0.5)
+        assert abs(result.diagnostics["wet_fraction_at_z05"] - 0.5) <= 0.05
 
     def test_name_and_kind(self, tmp_path) -> None:
         scorer = PoolPersistenceScorer()
@@ -174,7 +163,9 @@ class TestWashoutResponseScorer:
         result = scorer.score(tmp_path, {})
         assert result.passed is True
         assert result.score >= 0.70
-        assert result.diagnostics["frac_30mm"] == 0.0
+        assert result.diagnostics["l_0mm"] == 0.0
+        assert abs(result.diagnostics["mean_excess_L1"] - 0.175) <= 0.012
+        assert abs(result.diagnostics["mean_excess_L4"] - 0.048) <= 0.005
 
     def test_name_and_kind(self, tmp_path) -> None:
         scorer = WashoutResponseScorer()

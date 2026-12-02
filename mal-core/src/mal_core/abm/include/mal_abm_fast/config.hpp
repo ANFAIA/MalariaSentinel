@@ -50,6 +50,9 @@ struct ContractsCfg {
     /// runtime by wire.hpp CONTRACT_VERSION() and written into the state
     /// sidecar (`contracts.cogs_state`).
     std::string cogs_state;
+    /// Version string of the per-cell habitat registry contract; declared
+    /// by Paso 4 and consumed from Paso 7 (`contracts.habitat`).
+    std::string habitat;
 };
 
 /// Habitat configuration. The loader fills two instances of it: the
@@ -61,16 +64,6 @@ struct HabitatCfg {
     std::map<std::string, std::string> dynamics;    ///< persistent | pluvial
     size_t num_persistent = 0;                      ///< DERIVED at load
     std::array<bool, kNumZoneId> persistent_zone{}; ///< ZoneId→dynamics==persistent
-    /// Habitat-accuracy index S above which a cell counts as a live
-    /// (activated) patch; below it the cell counts as habitat-dry and its
-    /// aquatic cohorts desiccate (`habitat.activation_min_engine`).
-    double activation_min_engine = 0.0;
-    /// Minimum habitat potential S a cell must reach to become a candidate
-    /// patch at all — the union of the coordinator's candidate filter and the
-    /// habitat engine's feature floor (`habitat.candidate_min_engine`).
-    /// Distinct from ingest.candidate_min_ingest, which the ingest census
-    /// applies instead.
-    double candidate_min_engine = 0.0;
 };
 
 /// Rain-driven state of the pluvial (seasonal) habitats: the shared
@@ -108,17 +101,16 @@ struct AquaticStressCfg {
     /// Rate (1/day) at which the desiccation ramp grows with each day past
     /// the grace period (`aquatic_stress.desicc_ramp_decay`).
     double desicc_ramp_decay = 0.0;
-    /// Daily rainfall (mm) at or above which heavy rain washes aquatic
-    /// cohorts out of their patches (`aquatic_stress.wash_threshold_mm`).
-    double wash_threshold_mm = 0.0;
-    /// Maximum fraction (in [0,1]) of a patch's aquatic cohorts that a
-    /// single heavy-rain event can wash out
-    /// (`aquatic_stress.wash_fraction_max`).
-    double wash_fraction_max = 0.0;
     /// Highest larval instar (index) still vulnerable to desiccation;
     /// instars above it are not affected by the desiccation stressor
     /// (`aquatic_stress.vulnerable_instar_max`).
     int vulnerable_instar_max = 0;
+    /// Dry days of grace (d) before L3-L4 and pupae start to die in a dry pool
+    /// (`aquatic_stress.desicc_late_grace_days`).
+    double desicc_late_grace_days = 0.0;
+    /// Daily mortality (1/d) of L3-L4 and pupae in a dry pool after the grace
+    /// (`aquatic_stress.desicc_late_daily`).
+    double desicc_late_daily = 0.0;
 };
 
 /// Corrections the built surface applies to the habitat potential
@@ -156,15 +148,60 @@ struct SpeciesRow {
     /// the salinity rises above the optimum
     /// (`species.<name>.salinity_slope`).
     double salinity_slope = 0.0;
-    /// Decay length (m) of the host-seeking attraction plume, i.e. how fast
-    /// the attraction of a host falls off with distance
-    /// (`species.<name>.host_seeking_scale_m`).
-    double host_seeking_scale_m = 0.0;
-    /// Radius (m) of the host-seeking attraction field: beyond it a host
-    /// exerts no attraction at all (`species.&lt;name&gt;.host_seeking_radius_m`).
-    /// A different concept from host_seeking.detect_range_m, the engine's
-    /// kernel detection radius.
-    double host_seeking_radius_m = 0.0;
+    /// [m] radio de activación por CO₂ (tramo ACTIVACIÓN de la cascada) [P] (`species.<name>.co2_activation_radius_m`).
+    double co2_activation_radius_m = 0.0;
+    /// [m] radio de rastreo olfativo de la pluma; banda 30–70 m, punto medio [P] (`species.<name>.olfactory_radius_m`).
+    double olfactory_radius_m = 0.0;
+    /// [m] radio de la banda de aproximación visual; banda 0,25–0,72 m, punto medio [P] (`species.<name>.visual_radius_m`).
+    double visual_radius_m = 0.0;
+    /// [m] radio terminal (contacto); banda 0,10–0,20 m, punto medio [P] (`species.<name>.terminal_radius_m`).
+    double terminal_radius_m = 0.0;
+    /// [m/s] velocidad propia de vuelo en busca; banda 0,225–0,45 m/s, punto medio [P] (`species.<name>.flight_speed_ms`).
+    double flight_speed_ms = 0.0;
+    /// [m] radio del disco de exploración (>= co2_activation_radius_m); banda 100–200 m [EP] (`species.<name>.exploration_range_m`).
+    double exploration_range_m = 0.0;
+    /// [m] longitud nominal del paso del paseo de exploración [EP] (`species.<name>.exploration_step_m`).
+    double exploration_step_m = 0.0;
+    /// [adimensional] correlación paso–paso del paseo de exploración [EP] (`species.<name>.exploration_step_correlation`).
+    double exploration_step_correlation = 0.0;
+    /// [1/paso de rastreo] probabilidad de perder la pluma y pasar a casting [EP] (`species.<name>.casting_probability`).
+    double casting_probability = 0.0;
+    /// [°] transversalidad del casting respecto al viento (90 ± 30) [EP] (`species.<name>.casting_angle_deg`).
+    double casting_angle_deg = 0.0;
+    /// [s] memoria de la pluma (segmentos de cast, Cummins 2012); banda 0,5–0,9 s, punto medio; la fila manda sobre integration.plume_memory_s [P] (`species.<name>.plume_memory_s`).
+    double plume_memory_s = 0.0;
+    /// [categórico] regla de orientación respecto al viento (contra el viento) [EP] (`species.<name>.anemotaxis_rule`).
+    std::string anemotaxis_rule;
+    /// [°] desviación máxima respecto a la dirección contra el viento (± grados) [EP] (`species.<name>.anemotaxis_deviation_deg`).
+    double anemotaxis_deviation_deg = 0.0;
+    /// [string] variables del campo de viento (100 m AGL, ERA5 6-horario); único nivel disponible [M] (`species.<name>.wind_reference`).
+    std::string wind_reference;
+    /// [m/s] umbral de bloqueo del avance contra el viento; por defecto = flight_speed_ms [EP] (`species.<name>.wind_block_threshold_ms`).
+    double wind_block_threshold_ms = 0.0;
+    /// [m] longitud máxima de trayectoria diaria (MDTpD), no desplazamiento neto; media de 486–695 m/día [P] (`species.<name>.daily_move_capacity_m`).
+    double daily_move_capacity_m = 0.0;
+    /// [h] DERIVADO: daily_move_capacity_m / flight_speed_ms / 3600; consumible por día; la fila manda sobre integration.directed_flight_budget_h [EP] (`species.<name>.directed_flight_budget_h`).
+    double directed_flight_budget_h = 0.0;
+    /// [µL] objetivo de una comida completa [EP] (`species.<name>.blood_meal_target_ul`).
+    double blood_meal_target_ul = 0.0;
+    /// [µL] objetivo de la primera comida (> blood_meal_target_ul: hacen falta dos comidas) [EP] (`species.<name>.first_cycle_target_ul`).
+    double first_cycle_target_ul = 0.0;
+    /// [µL] media del volumen tomado por comida [EP] (`species.<name>.blood_meal_size_ul`).
+    double blood_meal_size_ul = 0.0;
+    /// [µL] volumen mínimo de una comida válida [EP] (`species.<name>.meal_size_min_ul`).
+    double meal_size_min_ul = 0.0;
+    /// [días] ventana postprandial tras alcanzar el objetivo [EP] (`species.<name>.blood_meal_refractory_days`).
+    double blood_meal_refractory_days = 0.0;
+    /// [huevos/µL] huevos por µL de sangre acumulada; 0,5 µL dan ≈112 huevos (puesta medida 111,67 ± 5,36) [EP] (`species.<name>.eggs_per_ul`).
+    double eggs_per_ul = 0.0;
+    /// [1/día] supervivencia diaria en arresto ovárico; 212·ln(0,986) ⇒ 0,05 a los 212 días de estivación [EP] (`species.<name>.arrested_daily_survival`).
+    double arrested_daily_survival = 0.0;
+    /// [booleano] la especie estiva (arresto ovárico); sin evidencia en funestus, melas y stephensi [EP] (`species.<name>.aestivation_supported`).
+    bool aestivation_supported = false;
+    /// [fracción] fracción de machos al emerger; neutral por defecto (la evidencia apunta a sesgo macho, Vielma et al. 2026) [EP] (`species.<name>.male_ratio`).
+    double male_ratio = 0.0;
+    /// [1/día] supervivencia diaria del macho (0,773 ± 0,094, Epopa et al. 2017); separada de la hembra [M] (`species.<name>.male_daily_survival`).
+    double male_daily_survival = 0.0;
 };
 
 /// Species section of the configuration: the active species, the single
@@ -174,21 +211,11 @@ struct SpeciesCfg {
     /// (species_params.hpp, coordinator) and as the fallback of the species
     /// registry (`species.default_species`).
     std::string default_species;
-    double k_ref = 0.0;                         ///< [ind·km⁻²·d⁻¹]
     std::map<std::string, SpeciesRow> rows;     ///< named rows, by NAME
     /// Habitat affinities (fraction per habitat type, Σ=1) of the
     /// species-neutral row, used by runs that select no explicit species
     /// (`species.neutral.weights`).
     std::array<double, kNumZoneId> neutral_weights{};
-};
-
-/// Availability of the persistent habitats (`capacity:` section of
-/// model_constants.yaml).
-struct CapacityCfg {
-    /// Availability factor A (dimensionless, in [0,1]) applied to every
-    /// persistent habitat whose potential is positive
-    /// (`capacity.persistent_availability`).
-    double persistent_availability = 0.0;
 };
 
 /// Geodesic constants used to convert between metric distances and
@@ -230,11 +257,6 @@ struct IngestCfg {
     /// Default cell size (m) of the simulation grid when the run does not
     /// override the AOI resolution (`ingest.cell_size_hint_m`).
     double cell_size_hint_m = 0.0;
-    /// Habitat-potential floor (index) applied by the ingest census when it
-    /// marks candidate patches — a deliberately different role from
-    /// habitat.candidate_min_engine, which the engine applies afterwards
-    /// (`ingest.candidate_min_ingest`).
-    double candidate_min_ingest = 0.0;
     /// Minimum radius (in cells) of the morphological dilation applied to
     /// the land/ocean masks (`ingest.min_dilation_radius_cells`). Loaded
     /// into this struct but read by no engine code.
@@ -406,15 +428,6 @@ struct GonotrophicCfg {
 /// the night window during which they occur (`dispersal:` section of
 /// model_constants.yaml).
 struct DispersalCfg {
-    /// Probability (per day) that an adult disperses
-    /// (`dispersal.adult_prob_day`).
-    double adult_prob_day = 0.0;
-    /// Standard deviation (m) of the Gaussian kernel of adult dispersal
-    /// (`dispersal.adult_sigma_m`).
-    double adult_sigma_m = 0.0;
-    /// Maximum distance (m) an adult may cover in one dispersal event
-    /// (`dispersal.adult_max_m`).
-    double adult_max_m = 0.0;
     /// Probability (per day) that an adult migrates with the wind
     /// (`dispersal.wind_migration_prob`).
     double wind_migration_prob = 0.0;
@@ -429,12 +442,6 @@ struct DispersalCfg {
     /// Hour of the day (0-23) at which the wind flight is triggered
     /// (`dispersal.flight_hour`).
     int flight_hour = 0;
-    /// Length (m) of the step taken by a mosquito flying towards a detected
-    /// host (`dispersal.host_flight_step_m`).
-    double host_flight_step_m = 0.0;
-    /// Radius (m) within which an adult is snapped to the nearest activated
-    /// patch (`dispersal.snap_radius_m`).
-    double snap_radius_m = 0.0;
     /// First hour (0-23) of the night window in which wind migration and
     /// the multirate schedule apply (`dispersal.night_start_hour`).
     int night_start_hour = 0;
@@ -464,34 +471,22 @@ struct HostSeekingCfg {
     /// Indoor fraction (in [0,1]) assigned to rural cells of the host
     /// landscape (`host_seeking.indoor_fraction_rural`).
     double indoor_fraction_rural = 0.0;
-    /// Detection radius (m) within which the engine's host-seeking kernel
-    /// can see a host cell (`host_seeking.detect_range_m`). A different
-    /// concept from the per-species attraction-field radius
-    /// species.&lt;name&gt;.host_seeking_radius_m.
-    double detect_range_m = 0.0;
-    /// Length (m) of the step taken while approaching a detected host
-    /// (`host_seeking.approach_step_m`).
-    double approach_step_m = 0.0;
 };
 
 /// Search for a breeding site: the attraction plume and the geometry of
 /// the search (`oviposition:` section of model_constants.yaml).
 struct OvipositionCfg {
-    /// Decay length (m) of the oviposition attraction plume around a
-    /// breeding site (`oviposition.scale_m`).
-    double scale_m = 0.0;
-    /// Detection radius (m) within which a breeding site is visible to the
-    /// oviposition kernel (`oviposition.detect_range_m`).
-    double detect_range_m = 0.0;
-    /// Length (m) of the step taken while moving towards a breeding site
-    /// (`oviposition.step_m`).
-    double step_m = 0.0;
-    /// Minimum attraction (dimensionless) a breeding site must have for it
-    /// to be accepted (`oviposition.min_attraction`).
-    double min_attraction = 0.0;
     /// Maximum number of days a female keeps searching for a breeding site
     /// before giving up (`oviposition.timeout_days`).
     int timeout_days = 0;
+    /// Perception radius r_p (m) of a gravid female for breeding pools
+    /// (`oviposition.perception_radius_m`).
+    double perception_radius_m = 0.0;
+    /// Weight (in (0,1]) of a pool at distance r_p relative to one at distance 0;
+    /// fixes the decay scale s = r_p/ln(1/edge_weight) (`oviposition.edge_weight`).
+    double edge_weight = 0.0;
+    /// Weight W_0 of the "none" option in the choice (`oviposition.none_weight`).
+    double none_weight = 0.0;
 };
 
 /// Mortality and density dependence of the aquatic stages
@@ -503,13 +498,6 @@ struct AquaticStagesCfg {
     /// Daily mortality rate (1/day) applied to the pupae of every patch
     /// (`aquatic_stages.pupa_daily_mort`).
     double pupa_daily_mort = 0.0;
-    /// Low-density survival fraction (in [0,1]) of the larval stage in the
-    /// Beverton-Holt density response (`aquatic_stages.larva_bh_s0`).
-    double larva_bh_s0 = 0.0;
-    /// Competition coefficient alpha (dimensionless) of the Beverton-Holt
-    /// larval density response p = S0 * K / (K + alpha * N)
-    /// (`aquatic_stages.larva_bh_alpha`).
-    double larva_bh_alpha = 0.0;
     /// Index of the last (most advanced) larval instar the engine tracks,
     /// e.g. L4 (`aquatic_stages.last_larval_instar`).
     int last_larval_instar = 0;
@@ -519,21 +507,117 @@ struct AquaticStagesCfg {
     double salinity_missing_psu = 0.0;
 };
 
-/// Seeds of the engine's production random sub-streams; they make a run
-/// reproducible and test fixtures do not belong here (`rng:` section of
-/// model_constants.yaml).
-struct RngCfg {
-    /// Seed of the sub-stream that draws the rain washout of aquatic
-    /// cohorts (`rng.aquatic_seed_washout`).
-    int aquatic_seed_washout = 0;
-    /// Seed of the sub-stream that draws egg and pupa stage mortality
-    /// (`rng.aquatic_seed_stage_mortality`).
-    int aquatic_seed_stage_mortality = 0;
-    /// Seed of the sub-stream that draws larval density-dependent mortality
-    /// (`rng.aquatic_seed_larva_mortality`).
-    int aquatic_seed_larva_mortality = 0;
+/// Individual breeding-pool registry (`pools:` section).
+struct PoolsCfg {
+    /// Candidate-site density (sites/km2) (`pools.n0_per_km2`).
+    double n0_per_km2 = 0.0;
+    /// Mean of ln(area in m2) (`pools.area_ln_mu`).
+    double area_ln_mu = 0.0;
+    /// Standard deviation of ln(area) (`pools.area_ln_sigma`).
+    double area_ln_sigma = 0.0;
+    /// Lower truncation of the area (m2) (`pools.area_min_m2`).
+    double area_min_m2 = 0.0;
+    /// Upper truncation of the area (m2) (`pools.area_max_m2`).
+    double area_max_m2 = 0.0;
+    /// Gaussian correlation rho_c between the area percentile and the
+    /// persistence threshold (`pools.area_xi_correlation`).
+    double area_xi_correlation = 0.0;
+    /// Side of the generation block in degrees (`pools.block_degrees`).
+    double block_degrees = 0.0;
+    /// Minimum water or wetland fraction of a block to create its permanent
+    /// pool (`pools.water_block_min_fraction`).
+    double water_block_min_fraction = 0.0;
+    /// Width of the shoreline strip that is breeding habitat in permanent water
+    /// (`pools.shoreline_width_m`).
+    double shoreline_width_m = 0.0;
 };
 
+/// Whole-phase Beverton-Holt larval competition (`larva:` section).
+struct LarvaCfg {
+    /// Basal survival to pupation s0 (`larva.survival_s0`).
+    double survival_s0 = 0.0;
+    /// Capacity per square metre kappa (larvae/m2) (`larva.capacity_per_m2`).
+    double capacity_per_m2 = 0.0;
+};
+
+/// Larval loss by rainfall (`rain_loss:` section).
+struct RainLossCfg {
+    /// Maximum excess loss l_max (`rain_loss.l_max`).
+    double l_max = 0.0;
+    /// Rain scale Q_ref (mm) (`rain_loss.q_ref`).
+    double q_ref = 0.0;
+    /// Relative loss of L1 (`rain_loss.stage_ratio_l1`).
+    double stage_ratio_l1 = 0.0;
+    /// Relative loss of L2 (`rain_loss.stage_ratio_l2`).
+    double stage_ratio_l2 = 0.0;
+    /// Relative loss of L3 (`rain_loss.stage_ratio_l3`).
+    double stage_ratio_l3 = 0.0;
+    /// Relative loss of L4 (`rain_loss.stage_ratio_l4`).
+    double stage_ratio_l4 = 0.0;
+    /// Relative loss of eggs (`rain_loss.egg_ratio`).
+    double egg_ratio = 0.0;
+    /// Relative loss of pupae (`rain_loss.pupa_ratio`).
+    double pupa_ratio = 0.0;
+};
+
+/// Merge tolerances of the per-pool sub-cohorts (`cohort:` section).
+struct CohortCfg {
+    /// Maximum difference of development fraction to merge (`cohort.merge_tolerance`).
+    double merge_tolerance = 0.0;
+    /// Maximum difference of ln p to merge (`cohort.merge_lnp_tolerance`).
+    double merge_lnp_tolerance = 0.0;
+};
+
+/// Time integration of the movement cascade (`integration:` section).
+struct IntegrationCfg {
+    /// [h] Duration of the phases [DAY, EVENING, NIGHT, DAWN]; they add up
+    /// to 24 h (`integration.phase_duration_hours`).
+    std::array<double, 4> phase_duration_hours{};
+    /// [h] DERIVADO: 590 m / flight_speed_ms / 3600; valor por defecto, la fila de especie manda [EP] (`integration.directed_flight_budget_h`).
+    double directed_flight_budget_h = 0.0;
+    /// [s] paso del micro-integrador terminal (25 Hz, Nyquist sobre el giro de 0,08 s) [EP] (`integration.dt_terminal_s`).
+    double dt_terminal_s = 0.0;
+    /// [s] paso del micro-integrador en la banda olfativa [EP] (`integration.dt_olfactory_s`).
+    double dt_olfactory_s = 0.0;
+    /// [s] memoria de la pluma por defecto (Cummins 2012); la fila de especie manda [P] (`integration.plume_memory_s`).
+    double plume_memory_s = 0.0;
+    /// [mm/s] velocidad máxima del gate de aterrizaje (Hinze 2021) [P] (`integration.landing_speed_mm_s`).
+    double landing_speed_mm_s = 0.0;
+    /// [s] tiempo que se mantiene el gate de aterrizaje (Hinze 2021) [P] (`integration.landing_speed_hold_s`).
+    double landing_speed_hold_s = 0.0;
+};
+
+/// Male layer and mating (`mating:` section).
+struct MatingCfg {
+    /// [fracción] fracción de machos del enjambre que se aparean por noche (0,072 ± 0,0095, Diabaté 2011) [P] (`mating.p_mate_male_fraction`).
+    double p_mate_male_fraction = 0.0;
+    /// [pares/individuo] pares por individuo de ambos sexos y enjambre; cota de sensibilidad 0,084–0,25 (Ouédraogo 2025), no comparable con p_mate_male_fraction [M] (`mating.p_mate_pairs_per_individual`).
+    double p_mate_pairs_per_individual = 0.0;
+    /// [adimensional] exponente de la ley de eficiencia por tamaño de enjambre; banda 0–1 [EP] (`mating.p_mate_size_exponent`).
+    double p_mate_size_exponent = 0.0;
+    /// [machos/enjambre] tamaño de referencia de la ley de eficiencia [EP] (`mating.male_swarm_reference_size`).
+    double male_swarm_reference_size = 0.0;
+    /// [fracción] probabilidad de que una hembra presente esté en posición de cópula (47/455, Diabaté 2009) [P] (`mating.female_attendance_rate`).
+    double female_attendance_rate = 0.0;
+    /// [fracción] factor de oferta masculina de un enjambre local sin marcador (Kaiser 2021) [EP] (`mating.local_swarm_male_offer_factor`).
+    double local_swarm_male_offer_factor = 0.0;
+    /// [m/día] alcance diario del macho hacia un sitio de enjambre; banda 40–100 [EP] (`mating.male_move_capacity_m`).
+    double male_move_capacity_m = 0.0;
+    /// [hembras/macho/noche] máximo de hembras por macho y noche (citado, no medido: Ekechukwu & Tripet 2019) [M] (`mating.male_females_per_night_max`).
+    int male_females_per_night_max = 0;
+    /// [min] duración del enjambre; banda 19–39 (Bimbilé Somda 2018) [P] (`mating.swarm_duration_min`).
+    double swarm_duration_min = 0.0;
+    /// [min] inicio del enjambre tras la puesta de sol (Bimbilé Somda 2018) [P] (`mating.swarm_start_min_after_sunset`).
+    double swarm_start_min_after_sunset = 0.0;
+    /// [m] altura del enjambre (2,87 ± 0,20, Ouédraogo 2025) [M] (`mating.swarm_height_m`).
+    double swarm_height_m = 0.0;
+    /// [marcadores/km²] densidad del campo de sitios; sin medición publicada, la fija el escenario [EP] (`mating.swarm_markers_per_km2`).
+    double swarm_markers_per_km2 = 0.0;
+    /// [string] procedencia del campo de sitios; la fija el escenario [EP] (`mating.swarm_markers_source`).
+    std::string swarm_markers_source;
+    /// [booleano] la lluvia suprime el enjambre (0 parejas por enjambre en el pico de lluvias) [P] (`mating.rain_suppresses_swarming`).
+    bool rain_suppresses_swarming = false;
+};
 /// The whole parsed and validated model configuration: one member per
 /// top-level section of model_constants.yaml.
 struct ModelConfig {
@@ -546,7 +630,6 @@ struct ModelConfig {
     /// persistent/pluvial dynamics of each type and the zone masks derived
     /// from them.
     HabitatCfg habitat_types;
-    HabitatCfg habitat;   ///< activation/candidate thresholds
     /// The `pluvial:` section — the rain-driven wetness state of the
     /// seasonal habitats.
     PluvialCfg pluvial;
@@ -558,9 +641,6 @@ struct ModelConfig {
     /// The `species:` section — the species rows, the active species and
     /// the capacity constant.
     SpeciesCfg species;
-    /// The `capacity:` section — the availability of the persistent
-    /// habitats.
-    CapacityCfg capacity;
     /// The `geodesy:` section — Earth radius and the degrees-to-metres
     /// conversion.
     GeodesyCfg geodesy;
@@ -576,19 +656,29 @@ struct ModelConfig {
     DispersalCfg dispersal;
     /// The `host_seeking:` section — host-seeking behaviour.
     HostSeekingCfg host_seeking;
+    /// The `integration:` section — phase clock and micro-integrator steps.
+    IntegrationCfg integration;
+    /// The `mating:` section — the male layer.
+    MatingCfg mating;
     /// The `oviposition:` section — the breeding-site search.
     OvipositionCfg oviposition;
     /// The `aquatic_stages:` section — aquatic mortality and density
     /// dependence.
     AquaticStagesCfg aquatic_stages;
+    /// The `pools:` section — the individual breeding-pool registry.
+    PoolsCfg pools;
+    /// The `larva:` section — whole-phase larval competition.
+    LarvaCfg larva;
+    /// The `rain_loss:` section — larval loss by rainfall.
+    RainLossCfg rain_loss;
+    /// The `cohort:` section — sub-cohort merge tolerances.
+    CohortCfg cohort;
     /// The `thermal:` section — thermal development and egg-production
     /// curves.
     ThermalCfg thermal;
     /// The `gonotrophic:` section — blood-feeding and egg-batch
     /// parameters.
     GonotrophicCfg gonotrophic;
-    /// The `rng:` section — the production random seeds.
-    RngCfg rng;
 };
 
 /// Parse + validate the model constants YAML (singleton; loads once).
@@ -603,21 +693,11 @@ ModelConfig parse_config_file(const std::string& path);
 /// ../config/, ../../config/, mal-core/config/). Throws when nothing found.
 std::string resolve_config_path();
 
+/// Directory of the running executable ("." when it cannot be determined).
+std::string executable_dir();
+
 /// Habitat-type name → ZoneId (static mapping table; throws ConfigError
 /// on an unknown name). wetland_pluvial has NO ZoneId — nullopt.
 std::optional<ZoneId> zone_id_of_habitat(const std::string& name);
-
-/// Habitat-accuracy threshold S above which a cell counts as a live
-/// (activated) patch; reads habitat.activation_min_engine from the
-/// configuration singleton.
-inline float habitat_activation_min() {
-    return static_cast<float>(load_config().habitat.activation_min_engine);
-}
-
-/// Habitat-potential floor a cell must clear to become a candidate patch;
-/// reads habitat.candidate_min_engine from the configuration singleton.
-inline float habitat_candidate_min_engine() {
-    return static_cast<float>(load_config().habitat.candidate_min_engine);
-}
 
 }  // namespace mal_abm_fast

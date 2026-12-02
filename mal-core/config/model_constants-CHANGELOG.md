@@ -66,3 +66,21 @@ Fecha: 2026-10-20 · agente 3.
   ClimateEngine.StaticBandsReachAccessor compartían un filename fixed
   en tmp entre PROCESOS ctest -j (nc_create 13/race) — filename único
   por pid (test_coordinator/test_climate/test_env_reader/test_habitat_engine).
+
+## v4 — charcas individuales (plan `docs/plans/completed/charcas-individuales.md`)
+
+- `version` 3 → 4; `contracts.habitat` "4.0" → "5.0" (artefacto de fracciones a 100 m y registro de charcas).
+- Claves nuevas, **aditivas** (ninguna retirada en W0; la retirada va en W3): `pools.*`, `larva.*`, `rain_loss.*`, `cohort.*`,
+  `oviposition.perception_radius_m`, `oviposition.edge_weight`, `oviposition.none_weight`,
+  `aquatic_stress.desicc_late_grace_days`, `aquatic_stress.desicc_late_daily`.
+- `pools.enabled = false`: el camino de parches sigue siendo el valor por defecto hasta W3.
+- `rain_loss.l_max` 0,6 → **0,922** y `rain_loss.q_ref` 23,7 → **31,3** mm (W2): mejor ajuste de `tools/calibrate_rain_loss.py`
+  (`config/calibration/rain_loss_region.json`); la región compatible es [A], el valor por defecto [EP]. Los valores 0,6 / 23,7 de TP §6 eran ilustrativos.
+- Rechazo al cargar de `humidity.*`, `soil.*`, `lambda_h`, `s_c`, `s_w` (TP §12).
+- Decisión del autor (2026-11-30): `rain_loss.l_max` = 0,49 y `q_ref` = 13,88 mm (par mediano de la región, estable entre semillas) en lugar del mejor ajuste (0,922; 31,3).
+- W3 (paso 1 del corte): `pools.enabled = true` por defecto. El camino de parches queda accesible solo con `pools.enabled: false` en una copia de las constantes (`MAL_MODEL_CONSTANTS`) hasta que se retire su código.
+- Corrección (2026-11-30, decisión del autor): `rain_loss.q_ref` = 11,98 mm. El par (0,49; 13,88) daba un exceso esperado de 0,161, fuera del objetivo de 0,175; las medianas de cada parámetro dan 0,175 / 0,047.
+- Corte W3 (limpieza, 2026-11-30): se retiran las claves sin lector en Python ni en C++: `habitat.activation_min_engine` y `habitat.candidate_min_engine` (sección `habitat`, que desaparece), `aquatic_stress.wash_threshold_mm` y `aquatic_stress.wash_fraction_max`, `species.k_ref`, `capacity.persistent_availability` (sección `capacity`, que desaparece), `ingest.candidate_min_ingest`, `oviposition.scale_m` y `oviposition.step_m`. Se conservan `urban.beta_urban`, `urban.rain_pools_built_damage` y `habitat_types.dynamics`, que aún lee la vista del motor (máscara pluvial de `viz.cpp`). La clave `pools.enabled` deja de existir: la ruta de charcas es la única.
+- Retiro (2026-12-01, poblacion-y-charcas §7): se retiran `species.<fila>.probing_success_rate` y `species.<fila>.gonotrophic_arrest_prob_dry`, sin lector en la simulación (solo se leían, volcaban y validaban). `gonotrophic.feeding_success_rate` sí se usa y se conserva. El validador Python las rechaza como claves no reconocidas (`extra=forbid`); el parser C++ no rechaza claves de fila desconocidas (el validador Python es el que las rechaza, R2).
+- P1 (2026-12-01, poblacion-y-charcas §8): se añade `pools.shoreline_width_m` = 0,5 m. El área de las charcas permanentes (agua y humedal inundado) pasa de fracción × área del bloque a longitud de orilla × ancho. La orilla se estima con los recuentos de 100 m (no se miden píxeles de 10 m): bloque mixto `L = min(S, 4·(S/10)·√min(n, 100−n))`; bloque lleno, `S` por cada vecino de tierra sin agua. Aproximación no validada.
+- Corrección (2026-12-01, poblacion-y-charcas §7): un sorteo de lote de 0 huevos (temperatura fuera del rango EFD) queda en 0; `gonotrophic.egg_batch_min` solo se aplica a sorteos positivos. Dentro de 24–28 °C la probabilidad de un sorteo de 0 es despreciable (p ≈ 0,5 con n = 240), así que la ventana probada no cambia.

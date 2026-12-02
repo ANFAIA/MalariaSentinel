@@ -86,24 +86,31 @@ class TestMoransI:
 
 class TestCoupling:
     def test_coupling_correlated(self, tmp_path: Path) -> None:
+        # Contract 5.0: the state COG has one band (adult_cell_count), so the
+        # density/suitability pair d8 used to correlate does not exist. Even
+        # identical bands (the old r = 1.0 fixture) must now give a skip.
         b0 = np.array([[0.1, 0.5, 0.8], [0.3, 0.6, 0.9]], dtype=np.float32)
         b1 = b0.copy()
         create_test_cog(tmp_path / "state_seed0001.tif", b0, b1)
         scorer = CouplingScorer()
         result = scorer.score(tmp_path, {})
-        assert result.value == pytest.approx(1.0, abs=1e-4)
-        assert result.score == pytest.approx(1.0, abs=1e-4)
-        assert result.passed
+        assert result.status == "skipped"
+        assert not result.passed
+        assert "one band" in result.diagnostics["skipped_reason"]
 
     def test_coupling_uncorrelated(self, tmp_path: Path) -> None:
+        # Uncorrelated bands used to score low. With one band in the state COG
+        # the scorer must skip, not compute a value: the status is asserted so
+        # the test cannot pass vacuously on a missing ``value``.
         rng = np.random.default_rng(42)
         b0 = rng.random((50, 50), dtype=np.float32)
         b1 = rng.random((50, 50), dtype=np.float32)
         create_test_cog(tmp_path / "state_seed0001.tif", b0, b1)
         scorer = CouplingScorer()
         result = scorer.score(tmp_path, {})
-        assert result.value < 0.30
-        assert result.score < 0.60
+        assert result.status == "skipped"
+        assert not result.passed
+        assert "one band" in result.diagnostics["skipped_reason"]
 
     def test_coupling_no_file(self, tmp_path: Path) -> None:
         scorer = CouplingScorer()

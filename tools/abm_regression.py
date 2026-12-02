@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Byte-level regression of the ABM binary (plan rendimiento-abm, phase 1.0).
+
+Runs fixed cases and hashes every output file. Cases are built from the committed
+test fixtures plus a synthetic wind file written here, so they need no data
+outside the repository.
+
+    uv run --project mal-core python tools/abm_regression.py record
+    uv run --project mal-core python tools/abm_regression.py check --threads 1 4 8
+
+``record`` stores the hashes of the current binary; ``check`` runs again, with
+each thread count, and fails on the first file that differs. The hashes depend on
+the compiler and the maths library, so the file is keyed by platform.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import platform
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+import xarray as xr
+
+REPO = Path(__file__).resolve().parents[1]
+ABM = REPO / "mal-core/src/mal_core/abm"
+FIXTURES = ABM / "tests/fixtures"
+CONSTANTS = REPO / "mal-core/config/model_constants.yaml"
+GOLDEN = ABM / f"tests/golden/abm_regression_{platform.system()}_{platform.machine()}.json".lower()
+BBOX = "0.0,5.7,0.07223082372340844,5.771873683468865"
+
+
+def write_wind(path: Path, speed: float, days: int = 70) -> Path:
+    """Six-hourly u100/v100 whose direction turns through the day and the run."""
+    n = days * 4
+    t = np.arange(n)
+    lat = np.arange(6.0, 5.49, -0.1)
+    lon = np.arange(-0.2, 0.31, 0.1)
+    angle = 0.7 * t
+    shape = (n, lat.size, lon.size)
+    factor = (0.5 + 0.5 * (t % 5) / 4.0)[:, None, None]
+    u = (speed * np.cos(angle))[:, None, None] * factor * np.ones(shape)
+    v = (speed * np.sin(angle))[:, None, None] * factor * np.ones(shape)
+    ds = xr.Dataset(
+        {"u100": (("valid_time", "latitude", "longitude"), u.astype("float32")),
+         "v100": (("valid_time", "latitude", "longitude"), v.astype("float32"))},
+        coords={"valid_time": np.datetime64("2024-01-01T00", "ns") + t * np.timedelta64(6, "h"),
+                "latitude": lat, "longitude": lon},
+    )
+    ds.to_netcdf(path, format="NETCDF4")
+    return path
+
+
+# name -> (wind speed in m/s, extra flags). Light wind lets females land; strong
+# wind exercises the blocked micro-steps.
+CASES: dict[str, tuple[float, list[str]]] = {
+    "plain": (0.25, []),
+    "transmission": (0.25, ["--enable-transmission", "--human-seeding-mode", "uniform-legacy", "--initial-human-prevalence", "0.3",
+                            "--initial-vector-infected-frac", "0.1", "--gif", "{out}/run.gif",
+                            "--gif-every", "5", "--emit-transmission-log", "{out}/tx.json"]),
+    "windy": (3.0, ["--enable-transmission", "--human-seeding-mode", "uniform-legacy", "--initial-human-prevalence", "0.3",
+                    "--initial-vector-infected-frac", "0.1"]),
+    "rollouts": (0.6, ["--n-rollouts", "4", "--enable-transmission",
+                       "--human-seeding-mode", "uniform-legacy", "--initial-human-prevalence", "0.3",
+                       "--initial-vector-infected-frac", "0.1"]),
+}
+
+
+def run_case(binary: Path, name: str, out: Path, threads: int) -> None:
+    speed, extra = CASES[name]
+    out.mkdir(parents=True, exist_ok=True)
+    wind = write_wind(out.parent / f"wind_{name}.nc", speed)
+    cmd = [
+        str(binary), "run", "--bbox", BBOX, "--crs", "EPSG:4326", "--resolution-m", "1000",
+        "--year", "2024", "--month", "1", "--seed", "42", "--days", "60",
+        "--seeding-mode", "uniform", "--seed-adults-per-patch", "2000",
+        "--seed-immatures-per-patch", "3000",
+        "--env", str(FIXTURES / "tiny_env.nc"),
+        "--lc-class-fractions", str(FIXTURES / "tiny_lc_class_fractions_100m.nc"),
+        "--hosts", str(FIXTURES / "tiny_hosts.nc"), "--wind-field", str(wind),
+        "--emit-cohort-log", str(out / "cohort.json"), "--debug",
+        "--output", str(out / "state.tif"), "--threads", str(threads),
+        *[e.replace("{out}", str(out)) for e in extra],
+    ]
+    env = {**os.environ, "MAL_MODEL_CONSTANTS": str(CONSTANTS), "OMP_NUM_THREADS": str(threads)}
+    res = subprocess.run(cmd, capture_output=True, text=True, env=env, check=False)
+    if res.returncode:
+        sys.exit(f"{name}: binary failed ({res.returncode})\n{res.stderr[-2000:]}")
+
+
+def digests(out: Path) -> dict[str, str]:
+    # The transmission debug log records the path of the run, so paths are
+    # replaced before hashing.
+    result = {}
+    for p in sorted(out.rglob("*")):
+        if p.is_file():
+            data = p.read_bytes().replace(str(out).encode(), b"<out>")
+            result[str(p.relative_to(out))] = hashlib.sha256(data).hexdigest()
+    return result
+
+
+def summary(out: Path) -> str:
+    """What the case exercised, so a case that does nothing is visible."""
+    parts = []
+    for p in sorted(out.glob("cohort*.json")):
+        daily = json.loads(p.read_text())["daily"]
+        parts.append(f"births {sum(d.get('n_births', 0) for d in daily)}, adults at end "
+                     f"{daily[-1].get('n_adults')}")
+    for p in sorted(out.glob("*_debug.jsonl"))[:1]:
+        records = [json.loads(x) for x in p.read_text().splitlines() if x.strip()]
+        days = [r for r in records if "bites" in r]
+        parts.append(f"human bites {sum(r['bites']['human']['successful'] for r in days)}, "
+                     f"vector exposures {sum(r['vectors']['new_exposures'] for r in days)}, "
+                     f"EIP completions {sum(r['vectors']['eip_completions'] for r in days)}")
+    return "; ".join(parts)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("mode", choices=["record", "check"])
+    ap.add_argument("--binary", type=Path, default=ABM / "build/src/mal_abm_fast")
+    ap.add_argument("--threads", type=int, nargs="+", default=[1])
+    ap.add_argument("--case", nargs="+", choices=list(CASES), default=list(CASES))
+    ap.add_argument("--keep", type=Path, help="write the outputs here instead of a temporary dir")
+    args = ap.parse_args()
+    golden = json.loads(GOLDEN.read_text()) if GOLDEN.exists() else {}
+    failures = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        root = args.keep or Path(tmp)
+        for name in args.case:
+            for n in (args.threads if args.mode == "check" else [1]):
+                out = root / f"{name}_t{n}"
+                run_case(args.binary.resolve(), name, out, n)
+                got = digests(out)
+                if args.mode == "record":
+                    golden[name] = got
+                    print(f"{name}: {len(got)} files recorded ({summary(out)})")
+                    continue
+                want = golden.get(name)
+                if want is None:
+                    sys.exit(f"{name}: no recorded hashes in {GOLDEN}")
+                diff = sorted(k for k in set(want) | set(got) if want.get(k) != got.get(k))
+                failures += bool(diff)
+                print(f"{name} threads={n}: " + (f"DIFFERS in {len(diff)} files: {diff[:5]}" if diff
+                                                 else f"identical ({len(got)} files)"))
+    if args.mode == "record":
+        GOLDEN.write_text(json.dumps(golden, indent=1, sort_keys=True) + "\n")
+        print(f"wrote {GOLDEN}")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

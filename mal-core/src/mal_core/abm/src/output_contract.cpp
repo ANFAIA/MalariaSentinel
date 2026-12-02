@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: MIT
-// output_contract.cpp — 2-band state COG writer + sidecar JSON writer.
+// output_contract.cpp — one-band state COG writer + sidecar JSON writer.
 //
 // `write_state_cog` produces a tiled, deflate-compressed, 128x128
-// block GeoTIFF with two float32 bands: band 1 = adult_patch_count
-// (total adult mosquitoes in the cell, associated via their patch,
-// post-dispersal), band 2 = adult_cell_count (all adults counted at
-// their current position). Contract 4.0: raw per-cell counts, no
-// capacity normalization. The nodata sentinel is `NODATA_SENTINEL()`.
+// block GeoTIFF with one float32 band: band 1 = adult_cell_count (all
+// adults counted at their current position). Contract 5.0: raw per-cell
+// counts, no capacity normalization. The nodata sentinel is `NODATA_SENTINEL()`.
 // The COG profile is fixed by the writer below (tiled, deflate,
 // 128x128 blocks, band descriptions = the state band names).
 //
@@ -96,49 +94,27 @@ std::vector<std::string> state_reserved_sidecars(const std::string& tif_path) {
 }
 
 void write_state_cog(const std::string& path,
-                     const DensityGrid& density,
-                     const SuitabilityGrid& suit,
+                     const DensityGrid& grid,
                      const StateCogMetadata& meta) {
-    if (density.h != suit.h || density.w != suit.w) {
-        throw std::runtime_error(
-            "write_state_cog: density/suitability shape mismatch "
-            "(density=" + std::to_string(density.h) + "x" +
-            std::to_string(density.w) + ", suit=" +
-            std::to_string(suit.h) + "x" + std::to_string(suit.w) + ")");
-    }
-    if (density.h <= 0 || density.w <= 0) {
+    if (grid.h <= 0 || grid.w <= 0) {
         throw std::runtime_error(
             "write_state_cog: zero-sized grid");
     }
-    if (static_cast<int64_t>(density.data.size()) !=
-        static_cast<int64_t>(density.h) * static_cast<int64_t>(density.w)) {
+    if (static_cast<int64_t>(grid.data.size()) !=
+        static_cast<int64_t>(grid.h) * static_cast<int64_t>(grid.w)) {
         throw std::runtime_error(
-            "write_state_cog: density.data size does not match h*w");
+            "write_state_cog: grid.data size does not match h*w");
     }
-    if (static_cast<int64_t>(suit.data.size()) !=
-        static_cast<int64_t>(suit.h) * static_cast<int64_t>(suit.w)) {
-        throw std::runtime_error(
-            "write_state_cog: suit.data size does not match h*w");
-    }
-
-    // NaN guards
-    for (size_t i = 0; i < density.data.size(); ++i) {
-        if (std::isnan(density.data[i])) {
+    for (size_t i = 0; i < grid.data.size(); ++i) {
+        if (std::isnan(grid.data[i])) {
             throw std::runtime_error(
-                "write_state_cog: NaN detected in density grid at index " +
-                std::to_string(i));
-        }
-    }
-    for (size_t i = 0; i < suit.data.size(); ++i) {
-        if (std::isnan(suit.data[i])) {
-            throw std::runtime_error(
-                "write_state_cog: NaN detected in suitability grid at index " +
+                "write_state_cog: NaN detected in the adult grid at index " +
                 std::to_string(i));
         }
     }
 
-    const int h = static_cast<int>(density.h);
-    const int w = static_cast<int>(density.w);
+    const int h = static_cast<int>(grid.h);
+    const int w = static_cast<int>(grid.w);
 
     GDALDriver* drv = GetGDALDriverManager()->GetDriverByName("GTiff");
     if (drv == nullptr) {
@@ -153,7 +129,7 @@ void write_state_cog(const std::string& path,
     opts = CSLSetNameValue(opts, "COMPRESS", "DEFLATE");
     opts = CSLSetNameValue(opts, "COPY_SRC_OVERVIEWS", "YES");
 
-    GDALDataset* ds = drv->Create(path.c_str(), w, h, 2, GDT_Float32, opts);
+    GDALDataset* ds = drv->Create(path.c_str(), w, h, 1, GDT_Float32, opts);
     CSLDestroy(opts);
     if (ds == nullptr) {
         throw std::runtime_error(
@@ -178,12 +154,8 @@ void write_state_cog(const std::string& path,
             throw std::runtime_error(
                 "write_state_cog: cannot parse CRS '" + meta.crs + "'");
         }
-        // SetSpatialRef takes ownership of a reference to srs; we
-        // pass a non-const pointer. The dataset copies the SRS
-        // internally, so we do not call srs.release().
-        char* opts2 = nullptr;
+        // The dataset copies the SRS internally.
         OGRErr err = ds->SetSpatialRef(&srs);
-        (void)opts2;
         if (err != OGRERR_NONE) {
             GDALClose(ds);
             throw std::runtime_error(
@@ -191,46 +163,22 @@ void write_state_cog(const std::string& path,
         }
     }
 
-    // Band 1 = density. Write the row-major float32 buffer.
-    {
-        GDALRasterBand* band = ds->GetRasterBand(1);
-        if (band == nullptr) {
-            GDALClose(ds);
-            throw std::runtime_error(
-                "write_state_cog: cannot get band 1");
-        }
-        band->SetDescription(STATE_BAND_NAMES[STATE_BAND_DENSITY - 1]);
-        band->SetNoDataValue(static_cast<double>(NODATA_SENTINEL()));
-        CPLErr err = band->RasterIO(
-            GF_Write, 0, 0, w, h,
-            const_cast<float*>(density.data.data()), w, h,
-            GDT_Float32, 0, 0);
-        if (err != CE_None) {
-            GDALClose(ds);
-            throw std::runtime_error(
-                "write_state_cog: band 1 RasterIO failed");
-        }
+    GDALRasterBand* band = ds->GetRasterBand(1);
+    if (band == nullptr) {
+        GDALClose(ds);
+        throw std::runtime_error(
+            "write_state_cog: cannot get band 1");
     }
-
-    // Band 2 = suitability.
-    {
-        GDALRasterBand* band = ds->GetRasterBand(2);
-        if (band == nullptr) {
-            GDALClose(ds);
-            throw std::runtime_error(
-                "write_state_cog: cannot get band 2");
-        }
-        band->SetDescription(STATE_BAND_NAMES[STATE_BAND_SUITABILITY - 1]);
-        band->SetNoDataValue(static_cast<double>(NODATA_SENTINEL()));
-        CPLErr err = band->RasterIO(
-            GF_Write, 0, 0, w, h,
-            const_cast<float*>(suit.data.data()), w, h,
-            GDT_Float32, 0, 0);
-        if (err != CE_None) {
-            GDALClose(ds);
-            throw std::runtime_error(
-                "write_state_cog: band 2 RasterIO failed");
-        }
+    band->SetDescription(STATE_BAND_NAMES[STATE_BAND_ADULT_CELL_COUNT - 1]);
+    band->SetNoDataValue(static_cast<double>(NODATA_SENTINEL()));
+    CPLErr err = band->RasterIO(
+        GF_Write, 0, 0, w, h,
+        const_cast<float*>(grid.data.data()), w, h,
+        GDT_Float32, 0, 0);
+    if (err != CE_None) {
+        GDALClose(ds);
+        throw std::runtime_error(
+            "write_state_cog: band 1 RasterIO failed");
     }
 
     GDALClose(ds);
@@ -261,12 +209,12 @@ void write_state_sidecar(const std::string& tif_path,
     j["abm_params_hash"]   = meta.abm_params_hash;
     j["contract_version"]  = meta.contract_version;
     j["band_names"]        = nlohmann::json::array();
-    for (int i = 0; i < 2; ++i) {
+    for (size_t i = 0; i < meta.band_names.size(); ++i) {
         j["band_names"].push_back(meta.band_names[i]);
     }
     j["nodata"]            = static_cast<double>(meta.nodata);
     j["shape"]             = nlohmann::json::array();
-    j["shape"].push_back(2);
+    j["shape"].push_back(static_cast<int>(meta.band_names.size()));
     j["shape"].push_back(meta.h);
     j["shape"].push_back(meta.w);
     // Contract 4.0: the `k_max` key removed — bands carry raw counts.

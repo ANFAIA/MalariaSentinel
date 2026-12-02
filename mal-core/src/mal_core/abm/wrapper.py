@@ -131,12 +131,25 @@ def run_abm_from_manifest(
     data_root: str | Path | None = None,
     timeout: int | None = None,
     worktree: str | Path | None = None,
+    scenario: str | None = None,
+    use_lc_artifact: bool | None = None,
     **kwargs,
 ) -> dict[str, Any]:
     """Run ABM using manifest to resolve data paths.
 
     Reads manifest, validates completeness, resolves paths,
     then calls the C++ binary via CppAbmWrapper.
+
+    ``scenario`` selects one declared scenario definition (manifest key
+    ``scenario:<id>``) and is forwarded to the binary as ``--scenario``. It is
+    looked up by id only; an undeclared id is an explicit error.
+
+    ``use_lc_artifact`` forwards the 100 m land-cover class-count artefact
+    (manifest key ``lc_class_fractions_100m``, contract ``habitat`` 5.0) as
+    ``--lc-class-fractions``, after validating that it exists and carries the
+    expected contract version. The default (None) passes the artefact, except
+    for a scenario run on an AOI without one (a pool scenario declares its pools explicitly; the
+    engine fails if it does not). True forces it, False never passes it.
 
     When ``enable_transmission`` is true, the binary also writes a versioned
     per-run JSONL debug artifact beside its automatic transmission GIF:
@@ -146,7 +159,7 @@ def run_abm_from_manifest(
     and vector seeding/exposure/EIP event counts. This is distinct from the
     legacy ``emit_transmission_log`` daily summary JSON.
     """
-    from mal_core.download.catalog import INGEST_ARTIFACTS, resolve
+    from mal_core.download.catalog import INGEST_ARTIFACTS, resolve, resolve_scenario
     from mal_core.download.manifest import validate_completeness
 
     data_root = Path(data_root) if data_root else None
@@ -175,10 +188,6 @@ def run_abm_from_manifest(
         aoi, INGEST_ARTIFACTS["env"].key, year=year,
         data_dir=data_dir, data_root=data_root,
     )
-    habitat_path = resolve(
-        aoi, INGEST_ARTIFACTS["habitat"].key, data_dir=data_dir,
-        data_root=data_root,
-    )
     hosts_path = resolve(
         aoi, INGEST_ARTIFACTS["host_static"].key, data_dir=data_dir,
         data_root=data_root,
@@ -186,29 +195,17 @@ def run_abm_from_manifest(
     wind_path = resolve(
         aoi, "wind", year=year, data_dir=data_dir, data_root=data_root
     )  # era5 manifest key ("wind" = wind_6hourly output)
-    mobility_day_path = resolve(
-        aoi, INGEST_ARTIFACTS["mobility_day"].key, data_dir=data_dir,
-        data_root=data_root,
-    )
-    mobility_night_path = resolve(
-        aoi, INGEST_ARTIFACTS["mobility_night"].key, data_dir=data_dir,
-        data_root=data_root,
-    )
-    livestock_mobility_path = resolve(
-        aoi, INGEST_ARTIFACTS["livestock_mobility"].key, data_dir=data_dir,
-        data_root=data_root,
-    )
 
     if not env_path:
         raise FileNotFoundError(
             f"No env data found for AOI '{aoi}', year {year} "
             f"(manifest key '{INGEST_ARTIFACTS['env'].key}')"
         )
-    if not habitat_path:
-        raise FileNotFoundError(
-            f"No habitat data found for AOI '{aoi}' "
-            f"(manifest key '{INGEST_ARTIFACTS['habitat'].key}')"
-        )
+    # Scenario: exactly the declared scenario:<id> key; no fallback to another.
+    scenario_path = (
+        resolve_scenario(aoi, scenario, data_dir=data_dir, data_root=data_root)
+        if scenario is not None else None
+    )
 
     if output_dir is None:
         output_dir = Path("runs") / aoi
@@ -219,7 +216,6 @@ def run_abm_from_manifest(
     flags: dict[str, Any] = {
         "aoi": aoi,
         "env": env_path,
-        "habitat": habitat_path,
         "year": year,
         "month": month,
         "days": days,
@@ -244,16 +240,32 @@ def run_abm_from_manifest(
             trans_log = output_dir / f"{aoi}_abm_seed{seed:04d}_transmission_daily.json"
         flags["emit_transmission_log"] = str(trans_log)
 
+    pass_artifact = True if use_lc_artifact is None else use_lc_artifact
+    if pass_artifact:
+        from mal_core.ingest.daily_nc import validate_lc_class_fractions_100m
+
+        lc_path = resolve(
+            aoi, INGEST_ARTIFACTS["lc_class_fractions_100m"].key,
+            data_dir=data_dir, data_root=data_root,
+        )
+        if not lc_path and use_lc_artifact is None and scenario is not None:
+            pass_artifact = False
+        elif not lc_path:
+            raise FileNotFoundError(
+                f"No 100 m land-cover artefact for AOI '{aoi}' (manifest key "
+                f"'{INGEST_ARTIFACTS['lc_class_fractions_100m'].key}'). Build it "
+                f"with mal_core.ingest.daily_nc.build_lc_class_fractions_100m."
+            )
+        if pass_artifact:
+            validate_lc_class_fractions_100m(lc_path)
+            flags["lc_class_fractions"] = lc_path
+
     if hosts_path:
         flags["hosts"] = hosts_path
-    if mobility_day_path:
-        flags["human_mobility_day"] = mobility_day_path
-    if mobility_night_path:
-        flags["human_mobility_night"] = mobility_night_path
-    if livestock_mobility_path:
-        flags["livestock_mobility"] = livestock_mobility_path
     if wind_path:
         flags["wind_field"] = wind_path
+    if scenario_path is not None:
+        flags["scenario"] = str(scenario_path)
 
     # Native in-process GIF (plan 04). `gif` arrives in three shapes:
     #   None/False   -> no GIF
@@ -263,7 +275,7 @@ def run_abm_from_manifest(
     #
     # TRANSMISSION GIF (plan 05): when the run has enable_transmission, the
     # C++ binary ALSO emits a second, automatic GIF named
-    # `<stem>_transmission.gif` (sibling of the habitat GIF, or of `--output`
+    # `<stem>_transmission.gif` (sibling of the plain GIF, or of `--output`
     # when `--gif` is absent). It shares --gif-every/--gif-fps/--gif-max-width
     # and needs NO new kwarg here — its path is computed inside the binary.
     # The binary writes the structured sibling `<stem>_transmission_debug.jsonl`

@@ -50,6 +50,7 @@ class DownloaderSpec:
     reductions: dict[str, str] | None = None
     license: str | None = None
     attribution: str | None = None
+    versions: dict[str, str] | None = None  # output -> source version (e.g. CHIRPS "v3.0")
 
 
 def discover_downloaders() -> dict[str, DownloaderSpec]:
@@ -76,7 +77,7 @@ def discover_downloaders() -> dict[str, DownloaderSpec]:
                 "era5": ["air_temp_daily", "wind_6hourly"],
                 "jrc_gsw": ["habitat_features"],
                 "dynamic_world": ["class_fractions"],
-                # --- static habitat gpkg (ingest/env.py) ---
+                # --- 100 m land-cover artefact (ingest/daily_nc.py) ---
                 # dem/modis retired: no terrain or NDVI consumer in the
                 # redesign's contract (plan 01 §6-§7).
                 # --- host density (ingest/hosts.py) ---
@@ -114,6 +115,7 @@ def discover_downloaders() -> dict[str, DownloaderSpec]:
                 reductions=raw.get("reductions", None),
                 license=raw.get("license", None),
                 attribution=raw.get("attribution", None),
+                versions=raw.get("versions", None),
             )
             registry[spec.name] = spec
             log.debug(

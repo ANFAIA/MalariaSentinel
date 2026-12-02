@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# prepare_data.sh — build env COGs + habitat patches for ABM months
+# prepare_data.sh — build env COGs + the 100 m land-cover artefact for ABM months
 # Run on a login node (data loaders hit Planetary Computer / GCS).
 #
 # On CESGA, data already exists at $DATA_DIR (repo is on LUSTRE).
@@ -18,7 +18,7 @@ usage() {
   cat <<EOF
 Usage: $(basename "$0") [OPTIONS]
 
-Prepare env COGs + habitat patches for the ABM on CESGA.
+Prepare env COGs + the 100 m land-cover artefact for the ABM on CESGA.
 Data already exists in the repo on LUSTRE — this script validates
 and optionally rebuilds.
 
@@ -78,15 +78,15 @@ for (( i=0; i<NUM; i++ )); do
 
   TOTAL=$((TOTAL + 1))
   ENV_TIF="${DATA_DIR}/${ABM_AOI}_regional_$(printf '%04d_%02d' "$Y" "$M")_env.tif"
-  HAB_GPKG="${DATA_DIR}/${ABM_AOI}_regional_$(printf '%04d_%02d' "$Y" "$M")_habitat_patches.gpkg"
+  LC_NC="${DATA_DIR}/${ABM_AOI}_lc_class_fractions_100m.nc"
 
-  if [[ "$FORCE" -eq 0 && -f "$ENV_TIF" && -f "$HAB_GPKG" ]]; then
+  if [[ "$FORCE" -eq 0 && -f "$ENV_TIF" && -f "$LC_NC" ]]; then
     log "[SKIP] $Y-$(printf '%02d' "$M") — files exist"
     SKIPPED=$((SKIPPED + 1))
     continue
   fi
 
-  if [[ "$FORCE" -eq 1 && -f "$ENV_TIF" && -f "$HAB_GPKG" ]]; then
+  if [[ "$FORCE" -eq 1 && -f "$ENV_TIF" && -f "$LC_NC" ]]; then
     log "[REBUILD] $Y-$(printf '%02d' "$M") — --force set, rebuilding"
   else
     log "[BUILD] $Y-$(printf '%02d' "$M") — missing files, building …"
@@ -107,7 +107,7 @@ for (( i=0; i<NUM; i++ )); do
   fi
 
   if "${CMD[@]}" 2>&1 | tee -a "$LOGS_DIR/ingest_${Y}_${M}.log"; then
-    if [[ -f "$ENV_TIF" && -f "$HAB_GPKG" ]]; then
+    if [[ -f "$ENV_TIF" && -f "$LC_NC" ]]; then
       log "[OK]   $Y-$(printf '%02d' "$M")"
       BUILT=$((BUILT + 1))
     else

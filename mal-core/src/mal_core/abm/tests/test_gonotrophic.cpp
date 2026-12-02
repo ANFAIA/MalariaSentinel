@@ -27,6 +27,7 @@
 #include "multirate_scheduler.hpp"
 #include "mosquito_state.hpp"
 #include "mosquito_submodel.hpp"
+#include "pool_route_fixture.hpp"
 
 namespace {
 
@@ -44,22 +45,27 @@ mal_abm_fast::AOI make_test_aoi() {
     return aoi;
 }
 
-// Helper: create patch_states with all patches active at a given temp.
-std::vector<mal_abm_fast::PatchState> make_patch_states(
-    float temp_c = 25.0f, bool all_active = true) {
-    std::vector<mal_abm_fast::PatchState> ps(100);
-    for (int64_t i = 0; i < 100; ++i) {
-        ps[static_cast<size_t>(i)].patch_id   = i;
-        ps[static_cast<size_t>(i)].row        = static_cast<int32_t>(i / 10);
-        ps[static_cast<size_t>(i)].col        = static_cast<int32_t>(i % 10);
-        ps[static_cast<size_t>(i)].activated  = all_active;
-        ps[static_cast<size_t>(i)].rain_d     = 20.0f;
-        ps[static_cast<size_t>(i)].temp_d     = temp_c;
-        // Contract 4.0: explicit test capacity (numerically the retired
-        // K_MAX fallback). Without it K=0 means zero larval survival.
-        ps[static_cast<size_t>(i)].k_habitat  = 1000.0f;
+// Adults of the pool fixture: n in each of its two pool cells, (1,1) and (2,2).
+std::vector<mal_abm_fast::SeedInstruction> g4_adults(int32_t n) {
+    std::vector<mal_abm_fast::SeedInstruction> out;
+    for (const auto [row, col] : {std::pair<int32_t, int32_t>{1, 1}, {2, 2}}) {
+        mal_abm_fast::SeedInstruction inst;
+        inst.row = row;
+        inst.col = col;
+        inst.lon = static_cast<double>(col) + 0.5;
+        inst.lat = 10.0 - (static_cast<double>(row) + 0.5);
+        inst.n_adults = n;
+        out.push_back(inst);
     }
-    return ps;
+    return out;
+}
+
+// One day of the pool route for a submodel driven by `pools`.
+void g4_day(mal_abm_fast::MosquitoSubmodel& sub, mal_abm_fast::PoolRuntime& pools,
+            const mal_abm_fast::AOI& aoi, int day) {
+    mal_abm_fast::testing::pool_fixture_begin_day(pools, day, 25.0f);
+    sub.advance_day(aoi);
+    pools.end_day(day);
 }
 
 }  // namespace
@@ -361,7 +367,7 @@ TEST(MultirateScheduler, DayStateReset) {
 // ---------------------------------------------------------------------------
 
 TEST(MosquitoSoA, GonotrophicFieldsAfterConstruction) {
-    mal_abm_fast::MosquitoSubmodel sub(10, 3, 27, 42);
+    mal_abm_fast::MosquitoSubmodel sub(g4_adults(3), 42);
     const auto& soa = sub.soa();
     EXPECT_EQ(static_cast<int64_t>(soa.gonotrophic_state.size()), soa.n_alive);
     EXPECT_EQ(static_cast<int64_t>(soa.gonotrophic_timer.size()), soa.n_alive);
@@ -378,29 +384,29 @@ TEST(MosquitoSoA, GonotrophicFieldsAfterConstruction) {
 }
 
 // ---------------------------------------------------------------------------
-// MosquitoSubmodel with gonotrophic cycle
+// MosquitoSubmodel with gonotrophic cycle (pool route)
 // ---------------------------------------------------------------------------
 
 TEST(MosquitoSubmodelG4, AdvanceDayPopulatesGonotrophicStats) {
-    mal_abm_fast::MosquitoSubmodel sub(10, 3, 27, 42);
     const auto aoi = make_test_aoi();
-    const auto ps  = make_patch_states(25.0f);
-    sub.advance_day(aoi, ps);
+    auto pools = mal_abm_fast::testing::make_pool_fixture_runtime(aoi, 5);
+    mal_abm_fast::MosquitoSubmodel sub(g4_adults(3), 42);
+    sub.set_pool_runtime(pools.get());
+    g4_day(sub, *pools, aoi, 0);
     const auto& stats = sub.last_day_stats();
-    // After day 1, teneral females should have transitioned to HOST_SEEKING.
-    // Some may have fed (success rate 0.825).
+    // Some females may have fed (success rate 0.825).
     EXPECT_GE(stats.n_feeding_attempts, 0);
     EXPECT_GE(stats.n_successful_feeds, 0);
 }
 
 TEST(MosquitoSubmodelG4, TeneralToHostSeekingAfterOneDay) {
-    mal_abm_fast::MosquitoSubmodel sub(10, 3, 27, 42);
     const auto aoi = make_test_aoi();
-    const auto ps  = make_patch_states(25.0f);
-    sub.advance_day(aoi, ps);
+    auto pools = mal_abm_fast::testing::make_pool_fixture_runtime(aoi, 5);
+    mal_abm_fast::MosquitoSubmodel sub(g4_adults(3), 42);
+    sub.set_pool_runtime(pools.get());
+    g4_day(sub, *pools, aoi, 0);
 
-    // After one day, no females should remain TENERAL — they should
-    // all be HOST_SEEKING or BLOOD_FED (if they fed).
+    // After one day, no females should remain TENERAL.
     const auto& soa = sub.soa();
     for (int64_t i = 0; i < soa.n_alive; ++i) {
         if (soa.stage[static_cast<size_t>(i)] != 1) continue;
@@ -412,15 +418,14 @@ TEST(MosquitoSubmodelG4, TeneralToHostSeekingAfterOneDay) {
 
 TEST(MosquitoSubmodelG4, DeterministicFeedingAllFemalesFeed) {
     // In G4, feeding is deterministic (all HOST_SEEKING females feed).
-    // Stochastic version comes in a later gate.
-    mal_abm_fast::MosquitoSubmodel sub(10, 3, 27, 42);
     const auto aoi = make_test_aoi();
-    const auto ps  = make_patch_states(25.0f);
-
+    auto pools = mal_abm_fast::testing::make_pool_fixture_runtime(aoi, 10);
+    mal_abm_fast::MosquitoSubmodel sub(g4_adults(3), 42);
+    sub.set_pool_runtime(pools.get());
     int64_t total_attempts = 0;
     int64_t total_feeds = 0;
     for (int day = 0; day < 10; ++day) {
-        sub.advance_day(aoi, ps);
+        g4_day(sub, *pools, aoi, day);
         total_attempts += sub.last_day_stats().n_feeding_attempts;
         total_feeds += sub.last_day_stats().n_successful_feeds;
     }
@@ -431,24 +436,26 @@ TEST(MosquitoSubmodelG4, DeterministicFeedingAllFemalesFeed) {
 }
 
 TEST(MosquitoSubmodelG4, BiteLedgerRecordedDaily) {
-    mal_abm_fast::MosquitoSubmodel sub(10, 3, 27, 42);
     const auto aoi = make_test_aoi();
-    const auto ps  = make_patch_states(25.0f);
-    sub.advance_day(aoi, ps);
-    // BiteLedger should have some entries after one day.
-    // (Some females will have attempted feeding.)
+    auto pools = mal_abm_fast::testing::make_pool_fixture_runtime(aoi, 2);
+    mal_abm_fast::MosquitoSubmodel sub(g4_adults(3), 42);
+    sub.set_pool_runtime(pools.get());
+    g4_day(sub, *pools, aoi, 0);
     // The ledger is reset each day, so we check the current day's data.
     EXPECT_GE(sub.bite_ledger().total_attempts(), 0);
 }
 
 TEST(MosquitoSubmodelG4, DeterminismWithGonotrophic) {
-    mal_abm_fast::MosquitoSubmodel a(10, 3, 27, 42);
-    mal_abm_fast::MosquitoSubmodel b(10, 3, 27, 42);
     const auto aoi = make_test_aoi();
-    const auto ps  = make_patch_states(25.0f);
+    auto pools_a = mal_abm_fast::testing::make_pool_fixture_runtime(aoi, 30);
+    auto pools_b = mal_abm_fast::testing::make_pool_fixture_runtime(aoi, 30);
+    mal_abm_fast::MosquitoSubmodel a(g4_adults(3), 42);
+    mal_abm_fast::MosquitoSubmodel b(g4_adults(3), 42);
+    a.set_pool_runtime(pools_a.get());
+    b.set_pool_runtime(pools_b.get());
     for (int day = 0; day < 30; ++day) {
-        a.advance_day(aoi, ps);
-        b.advance_day(aoi, ps);
+        g4_day(a, *pools_a, aoi, day);
+        g4_day(b, *pools_b, aoi, day);
     }
     EXPECT_EQ(a.total_agents(), b.total_agents());
     EXPECT_EQ(a.last_day_stats().n_feeding_attempts,
@@ -458,18 +465,19 @@ TEST(MosquitoSubmodelG4, DeterminismWithGonotrophic) {
 }
 
 TEST(MosquitoSubmodelG4, ThirtyDayPopulationStable) {
-    mal_abm_fast::MosquitoSubmodel sub(100, 30, 270, 42);
     const auto aoi = make_test_aoi();
-    const auto ps  = make_patch_states(25.0f);
+    auto pools = mal_abm_fast::testing::make_pool_fixture_runtime(aoi, 30);
+    mal_abm_fast::MosquitoSubmodel sub(g4_adults(30), 42);
+    sub.set_pool_runtime(pools.get());
     for (int day = 0; day < 30; ++day) {
-        sub.advance_day(aoi, ps);
+        g4_day(sub, *pools, aoi, day);
     }
     // Population should still be alive after 30 days.
     EXPECT_GT(sub.total_agents(), 0);
 }
 
 TEST(MosquitoSubmodelG4, GonotrophicParamsAccessible) {
-    mal_abm_fast::MosquitoSubmodel sub(10, 3, 27, 42);
+    mal_abm_fast::MosquitoSubmodel sub(g4_adults(3), 42);
     const auto& p = sub.gonotrophic_params();
     EXPECT_FLOAT_EQ(p.feeding_success_rate, 0.825f);
     // Mutable access works.
@@ -478,10 +486,11 @@ TEST(MosquitoSubmodelG4, GonotrophicParamsAccessible) {
 }
 
 TEST(MosquitoSubmodelG4, GonotrophicStatsInDailyStats) {
-    mal_abm_fast::MosquitoSubmodel sub(10, 3, 27, 42);
     const auto aoi = make_test_aoi();
-    const auto ps  = make_patch_states(25.0f);
-    sub.advance_day(aoi, ps);
+    auto pools = mal_abm_fast::testing::make_pool_fixture_runtime(aoi, 2);
+    mal_abm_fast::MosquitoSubmodel sub(g4_adults(3), 42);
+    sub.set_pool_runtime(pools.get());
+    g4_day(sub, *pools, aoi, 0);
     const auto& stats = sub.last_day_stats();
     // Stats should be populated (non-negative).
     EXPECT_GE(stats.n_feeding_attempts, 0);

@@ -51,30 +51,29 @@ artefacts:
       A reader that finds a different env_nc contract version must refuse the
       file rather than reinterpret the planes.
 
-  - key: habitat
-    producer: mal_core.ingest.env.build_env_tensor
+  - key: lc_class_fractions_100m
+    producer: mal_core.ingest.daily_nc.build_lc_class_fractions_100m
     consumers: [abm]
+    version_from: contracts.habitat
     variables:
-      - hab_type
-      - habitat_potential
-      - row
-      - col
-    # The file carries NO no-data marker: a cell without habitat
-    # potential is ABSENT from the file, not marked in it. The sentinel
-    # belongs to the rasters the file is built from.
+      - class_count
+    # class_count is uint8 (block_y, block_x, class = 9): the number of 10 m
+    # Dynamic World pixels of each class in each 100 m block of the fixed
+    # geographic grid (block_degrees). A block that is completely covered
+    # sums to exactly 100; sea and no-data pixels are excluded. This file is
+    # the only habitat input of the engine (individual breeding pools); the
+    # candidate-patch GeoPackage it replaces is retired.
     sentinel: none
     compatibility: >-
-      The candidate patches are an INDEX, not a measurement of pools; a
-      reader must not read habitat_potential as a count, depth or volume.
-      A cell that is missing is a cell with no potential, not a cell whose
-      value is unknown.
+      The counts are pixel COUNTS of a land-cover product, not pool areas or
+      water volumes. A reader that finds a different contract version must
+      refuse the file.
 
   - key: state_cog
     producer: mal_abm_fast::write_state_cog
     consumers: [scoring, prediction, training]
     version_from: contracts.cogs_state
     bands:
-      - adult_patch_count
       - adult_cell_count
     sentinel: -9999.0
     compatibility: >-
@@ -103,7 +102,6 @@ artefacts:
       - nodata
       - shape
     band_names:
-      - adult_patch_count
       - adult_cell_count
     nodata: -9999.0
     compatibility: >-
@@ -125,10 +123,3 @@ artefacts:
     compatibility: >-
       The static host grid is read by the ABM engine as the human side of the
       transmission model; it is a raster on the spatial frame of the env NC.
-
-  - key: mobility_day
-    producer: mal_core.ingest.mobility.build_mobility_dataset
-    consumers: [abm]
-    compatibility: >-
-      The daytime mobility CSR is a sparse operator on the same grid; it is
-      applied to the human counts, not to the vector counts.

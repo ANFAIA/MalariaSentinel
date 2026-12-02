@@ -28,11 +28,10 @@ loader tests):
 * ``species.default_species`` is one of the named species rows.
 * ``geodesy.metres_per_deg_lat == π · earth_radius_m / 180`` (±1e-9).
 * ``contracts.*`` match ``mayor.menor``; ``ingest.nodata_*`` are negative;
-  ``species.k_ref > 0``; ``version > 0``.
+  ``version > 0``.
 * ``transmission.*`` probabilities/fractions in ``[0, 1]`` and durations
   positive; ``thermal.*`` thresholds ordered (tmin < topt < tmax) with
   positive scales; ``gonotrophic`` egg batch ``0 < min <= mean <= max <= n``;
-  movement kernels positive, ``oviposition.min_attraction`` in ``[0, 1]``
   and ``dispersal.night_*_hour`` in ``[0, 24)`` with a non-empty window.
 * ``wildlife.class_suitability`` keys are exactly the nine Dynamic World
   classes with values in ``[0, 1]``; ``Σ wildlife.weights == 1`` (±1e-9)
@@ -115,21 +114,16 @@ class _StrictModel(BaseModel):
 # ---------------------------------------------------------------------------
 
 class Contracts(_StrictModel):
-    """The version strings of the two data contracts: the environment NetCDF and the state COG."""
+    """The version strings of the data contracts: the environment NetCDF, the state COG and the per-cell habitat registry."""
     env_nc: str
     cogs_state: str
+    habitat: str
 
 
 class HabitatTypes(_StrictModel):
     """The habitat taxonomy: the ordered habitat type names and each one's dynamic class, persistent or pluvial."""
     types: list[str]
     dynamics: dict[str, Literal["persistent", "pluvial"]]
-
-
-class Habitat(_StrictModel):
-    """The engine's habitat thresholds: when a patch is activated and when a habitat candidate is admitted."""
-    activation_min_engine: float
-    candidate_min_engine: float
 
 
 class Pluvial(_StrictModel):
@@ -141,13 +135,13 @@ class Pluvial(_StrictModel):
 
 
 class AquaticStress(_StrictModel):
-    """The desiccation and washout stress applied to the aquatic stages."""
+    """The desiccation stress applied to the aquatic stages."""
     desicc_grace_days: float
     desicc_base_daily: float
     desicc_ramp_decay: float
-    wash_threshold_mm: float
-    wash_fraction_max: float
     vulnerable_instar_max: int
+    desicc_late_grace_days: float
+    desicc_late_daily: float
 
 
 class Urban(_StrictModel):
@@ -166,8 +160,33 @@ class SpeciesRow(_StrictModel):
     salinity_opt_ppt: float
     salinity_hi_tol_ppt: float
     salinity_slope: float
-    host_seeking_scale_m: float
-    host_seeking_radius_m: float
+    co2_activation_radius_m: float
+    olfactory_radius_m: float
+    visual_radius_m: float
+    terminal_radius_m: float
+    flight_speed_ms: float
+    exploration_range_m: float
+    exploration_step_m: float
+    exploration_step_correlation: float
+    casting_probability: float
+    casting_angle_deg: float
+    plume_memory_s: float
+    anemotaxis_rule: str
+    anemotaxis_deviation_deg: float
+    wind_reference: str
+    wind_block_threshold_ms: float
+    daily_move_capacity_m: float
+    directed_flight_budget_h: float
+    blood_meal_target_ul: float
+    first_cycle_target_ul: float
+    blood_meal_size_ul: float
+    meal_size_min_ul: float
+    blood_meal_refractory_days: float
+    eggs_per_ul: float
+    arrested_daily_survival: float
+    aestivation_supported: bool
+    male_ratio: float
+    male_daily_survival: float
 
 
 class NeutralRow(_StrictModel):
@@ -177,9 +196,8 @@ class NeutralRow(_StrictModel):
 
 
 class Species(_StrictModel):
-    """The species section: the default species, the reference capacity and one parameter row per species."""
+    """The species section: the default species and one parameter row per species."""
     default_species: str
-    k_ref: float
     coluzzii: SpeciesRow
     gambiae_ss: SpeciesRow
     funestus: SpeciesRow
@@ -191,11 +209,6 @@ class Species(_StrictModel):
     def named_rows(self) -> dict[str, SpeciesRow]:
         """The six named species parameter rows, keyed by species name."""
         return {name: getattr(self, name) for name in NAMED_SPECIES}
-
-
-class Capacity(_StrictModel):
-    """The scaling of the habitat capacity relative to the reference value."""
-    persistent_availability: float
 
 
 class Geodesy(_StrictModel):
@@ -215,7 +228,6 @@ class Ingest(_StrictModel):
     coastline_resolution: str
     sea_water_floor: float
     cell_size_hint_m: float
-    candidate_min_ingest: float
     min_dilation_radius_cells: int
     fill_frac_valid_max: float
     ocean_mask_threshold: float
@@ -295,16 +307,11 @@ class Gonotrophic(_StrictModel):
 
 class Dispersal(_StrictModel):
     """The dispersal and migration parameters: daily adult movement, wind-driven migration and the night flight window."""
-    adult_prob_day: float
-    adult_sigma_m: float
-    adult_max_m: float
     wind_migration_prob: float
     wind_flight_hours: float
     wind_survival: float
     wind_self_speed_ms: float
     flight_hour: int
-    host_flight_step_m: float
-    snap_radius_m: float
     night_start_hour: int
     night_end_hour: int
 
@@ -316,34 +323,89 @@ class HostSeeking(_StrictModel):
     urbanicity_add: float
     indoor_fraction_urban: float
     indoor_fraction_rural: float
-    detect_range_m: float
-    approach_step_m: float
 
 
 class Oviposition(_StrictModel):
-    """The oviposition site-search parameters: the attraction kernel scale and the search geometry."""
-    scale_m: float
-    detect_range_m: float
-    step_m: float
-    min_attraction: float
+    """The oviposition site-search parameters: the search timeout and the perception geometry."""
     timeout_days: int
+    perception_radius_m: float
+    edge_weight: float
+    none_weight: float
+
+
+class Integration(_StrictModel):
+    """The time integration of the movement cascade: phase durations and the two micro-integrator steps."""
+    phase_duration_hours: list[float] = Field(
+        min_length=ACTIVITY_PHASES, max_length=ACTIVITY_PHASES)
+    directed_flight_budget_h: float
+    dt_terminal_s: float
+    dt_olfactory_s: float
+    plume_memory_s: float
+    landing_speed_mm_s: float
+    landing_speed_hold_s: float
+
+
+class Mating(_StrictModel):
+    """The male layer: swarm offer, attendance and the swarm-site field."""
+    p_mate_male_fraction: float
+    p_mate_pairs_per_individual: float
+    p_mate_size_exponent: float
+    male_swarm_reference_size: float
+    female_attendance_rate: float
+    local_swarm_male_offer_factor: float
+    male_move_capacity_m: float
+    male_females_per_night_max: int
+    swarm_duration_min: float
+    swarm_start_min_after_sunset: float
+    swarm_height_m: float
+    swarm_markers_per_km2: float
+    swarm_markers_source: str
+    rain_suppresses_swarming: bool
 
 
 class AquaticStages(_StrictModel):
     """The mortality and density-dependence parameters of the aquatic stages: eggs, larvae and pupae."""
     egg_daily_mort: float
     pupa_daily_mort: float
-    larva_bh_s0: float
-    larva_bh_alpha: float
     last_larval_instar: int
     salinity_missing_psu: float
 
 
-class Rng(_StrictModel):
-    """The seeds of the random number generators used by the aquatic submodel."""
-    aquatic_seed_washout: int
-    aquatic_seed_stage_mortality: int
-    aquatic_seed_larva_mortality: int
+class Pools(_StrictModel):
+    """The individual breeding-pool registry: site density, area law, threshold correlation and block geometry."""
+    n0_per_km2: float
+    area_ln_mu: float
+    area_ln_sigma: float
+    area_min_m2: float
+    area_max_m2: float
+    area_xi_correlation: float
+    block_degrees: float
+    water_block_min_fraction: float
+    shoreline_width_m: float
+
+
+class Larva(_StrictModel):
+    """The whole-phase Beverton-Holt larval competition: basal survival and capacity per square metre."""
+    survival_s0: float
+    capacity_per_m2: float
+
+
+class RainLoss(_StrictModel):
+    """The rainfall larval loss: saturating excess loss and the per-stage relative loss."""
+    l_max: float
+    q_ref: float
+    stage_ratio_l1: float
+    stage_ratio_l2: float
+    stage_ratio_l3: float
+    stage_ratio_l4: float
+    egg_ratio: float
+    pupa_ratio: float
+
+
+class Cohort(_StrictModel):
+    """The merge tolerances of the per-pool, per-arrival-day sub-cohorts."""
+    merge_tolerance: float
+    merge_lnp_tolerance: float
 
 
 class ModelConfig(_StrictModel):
@@ -352,12 +414,10 @@ class ModelConfig(_StrictModel):
     version: int
     contracts: Contracts
     habitat_types: HabitatTypes
-    habitat: Habitat
     pluvial: Pluvial
     aquatic_stress: AquaticStress
     urban: Urban
     species: Species
-    capacity: Capacity
     geodesy: Geodesy
     ingest: Ingest
     wildlife: Wildlife
@@ -366,11 +426,16 @@ class ModelConfig(_StrictModel):
     transmission: Transmission
     dispersal: Dispersal
     host_seeking: HostSeeking
+    integration: Integration
+    mating: Mating
     oviposition: Oviposition
     aquatic_stages: AquaticStages
+    pools: Pools
+    larva: Larva
+    rain_loss: RainLoss
+    cohort: Cohort
     thermal: Thermal
     gonotrophic: Gonotrophic
-    rng: Rng
 
     _source_path: pathlib.Path | None = PrivateAttr(default=None)
 
@@ -378,6 +443,112 @@ class ModelConfig(_StrictModel):
     def source_path(self) -> pathlib.Path | None:
         """Path the config was loaded from (set by ``validate_model_config``)."""
         return self._source_path
+
+    def _check_movement_blood_male_keys(self, errors: list[str]) -> None:
+        """Invariants of the keys of the movement cascade, blood, dry season, males and mating."""
+        for name, row in self.species.named_rows().items():
+            pre = f"species.{name}"
+            positive = (
+                "co2_activation_radius_m", "olfactory_radius_m",
+                "visual_radius_m", "terminal_radius_m", "flight_speed_ms",
+                "exploration_range_m", "exploration_step_m",
+                "wind_block_threshold_ms", "daily_move_capacity_m",
+                "directed_flight_budget_h", "blood_meal_target_ul",
+                "first_cycle_target_ul", "blood_meal_size_ul",
+                "meal_size_min_ul", "blood_meal_refractory_days",
+                "eggs_per_ul", "plume_memory_s")
+            for key in positive:
+                if getattr(row, key) <= 0:
+                    errors.append(f"{pre}.{key} must be > 0, got {getattr(row, key)!r}")
+            fractions = (
+                "casting_probability", "male_ratio",
+                "male_daily_survival", "arrested_daily_survival")
+            for key in fractions:
+                if not (0.0 <= getattr(row, key) <= 1.0):
+                    errors.append(
+                        f"{pre}.{key} must be in [0, 1], got {getattr(row, key)!r}")
+            if not (0.0 <= row.exploration_step_correlation < 1.0):
+                errors.append(
+                    f"{pre}.exploration_step_correlation must be in [0, 1), got "
+                    f"{row.exploration_step_correlation!r}")
+            if not (0.0 <= row.casting_angle_deg <= 180.0):
+                errors.append(
+                    f"{pre}.casting_angle_deg must be in [0, 180], got "
+                    f"{row.casting_angle_deg!r}")
+            if not (0.0 <= row.anemotaxis_deviation_deg <= 90.0):
+                errors.append(
+                    f"{pre}.anemotaxis_deviation_deg must be in [0, 90], got "
+                    f"{row.anemotaxis_deviation_deg!r}")
+            if row.anemotaxis_rule != "upwind":
+                errors.append(
+                    f"{pre}.anemotaxis_rule must be 'upwind', got "
+                    f"{row.anemotaxis_rule!r}")
+            if row.wind_reference != "u100/v100":
+                errors.append(
+                    f"{pre}.wind_reference must be 'u100/v100' (the only wind "
+                    f"level available), got {row.wind_reference!r}")
+            # Cascade radii nest: terminal < visual < olfactory < CO2 activation.
+            if not (row.terminal_radius_m < row.visual_radius_m
+                    < row.olfactory_radius_m < row.co2_activation_radius_m):
+                errors.append(
+                    f"{pre}: radii must satisfy terminal < visual < olfactory "
+                    "< co2_activation")
+            if row.exploration_range_m < row.co2_activation_radius_m:
+                errors.append(
+                    f"{pre}.exploration_range_m must be >= "
+                    "co2_activation_radius_m (the activation stage must be "
+                    "reachable)")
+            derived_h = row.daily_move_capacity_m / row.flight_speed_ms / 3600.0
+            if not math.isclose(row.directed_flight_budget_h, derived_h,
+                                rel_tol=0.0, abs_tol=1e-3):
+                errors.append(
+                    f"{pre}.directed_flight_budget_h is derived: "
+                    "daily_move_capacity_m / flight_speed_ms / 3600 = "
+                    f"{derived_h!r}, got {row.directed_flight_budget_h!r}")
+            if row.first_cycle_target_ul <= row.blood_meal_target_ul:
+                errors.append(
+                    f"{pre}.first_cycle_target_ul must be > blood_meal_target_ul")
+            if row.meal_size_min_ul > row.blood_meal_size_ul:
+                errors.append(
+                    f"{pre}.meal_size_min_ul must be <= blood_meal_size_ul")
+
+        integ = self.integration
+        if any(d <= 0 for d in integ.phase_duration_hours):
+            errors.append("integration.phase_duration_hours must all be > 0")
+        if not math.isclose(sum(integ.phase_duration_hours), 24.0,
+                            rel_tol=0.0, abs_tol=_TOL):
+            errors.append(
+                "integration.phase_duration_hours must add up to 24 h, got "
+                f"{sum(integ.phase_duration_hours)!r}")
+        for key in ("directed_flight_budget_h", "dt_terminal_s",
+                    "dt_olfactory_s", "plume_memory_s", "landing_speed_mm_s",
+                    "landing_speed_hold_s"):
+            if getattr(integ, key) <= 0:
+                errors.append(
+                    f"integration.{key} must be > 0, got {getattr(integ, key)!r}")
+        if integ.dt_terminal_s >= integ.dt_olfactory_s:
+            errors.append(
+                "integration.dt_terminal_s must be < dt_olfactory_s (the "
+                "terminal band is the finer one)")
+
+        mating = self.mating
+        for key in ("p_mate_male_fraction", "p_mate_pairs_per_individual",
+                    "female_attendance_rate", "local_swarm_male_offer_factor"):
+            if not (0.0 <= getattr(mating, key) <= 1.0):
+                errors.append(
+                    f"mating.{key} must be in [0, 1], got {getattr(mating, key)!r}")
+        for key in ("male_swarm_reference_size", "male_move_capacity_m",
+                    "swarm_duration_min", "swarm_height_m"):
+            if getattr(mating, key) <= 0:
+                errors.append(
+                    f"mating.{key} must be > 0, got {getattr(mating, key)!r}")
+        for key in ("p_mate_size_exponent", "swarm_start_min_after_sunset",
+                    "swarm_markers_per_km2"):
+            if getattr(mating, key) < 0:
+                errors.append(
+                    f"mating.{key} must be >= 0, got {getattr(mating, key)!r}")
+        if mating.male_females_per_night_max < 1:
+            errors.append("mating.male_females_per_night_max must be >= 1")
 
     @pydantic.model_validator(mode="after")
     def _check_invariants(self) -> "ModelConfig":
@@ -391,7 +562,8 @@ class ModelConfig(_StrictModel):
 
         for name, value in (
                 ("contracts.env_nc", self.contracts.env_nc),
-                ("contracts.cogs_state", self.contracts.cogs_state)):
+                ("contracts.cogs_state", self.contracts.cogs_state),
+                ("contracts.habitat", self.contracts.habitat)):
             if not _CONTRACT_RE.match(value):
                 errors.append(
                     f"{name}: expected 'mayor.menor' string, got {value!r}")
@@ -473,9 +645,7 @@ class ModelConfig(_StrictModel):
                         f"species.{name}.activity_weights sum {act_total!r} "
                         "!= 1.0 (±1e-9)")
 
-        if self.species.k_ref <= 0:
-            errors.append(
-                f"species.k_ref must be > 0, got {self.species.k_ref!r}")
+        self._check_movement_blood_male_keys(errors)
 
         expected_mpd = math.pi * self.geodesy.earth_radius_m / 180.0
         if not math.isclose(
@@ -550,8 +720,6 @@ class ModelConfig(_StrictModel):
                  self.transmission.initial_vector_infected_frac),
                 ("gonotrophic.feeding_success_rate",
                  self.gonotrophic.feeding_success_rate),
-                ("oviposition.min_attraction",
-                 self.oviposition.min_attraction),
                 ("ingest.residential_from_indoor_frac",
                  self.ingest.residential_from_indoor_frac)):
             if not (0.0 <= value <= 1.0):
@@ -607,23 +775,6 @@ class ModelConfig(_StrictModel):
                 f"<= n, got {gono.egg_batch_min!r}/{gono.egg_batch_mean!r}/"
                 f"{gono.egg_batch_max!r}/{gono.egg_batch_n!r}")
 
-        if self.host_seeking.detect_range_m <= 0:
-            errors.append(
-                "host_seeking.detect_range_m must be > 0, got "
-                f"{self.host_seeking.detect_range_m!r}")
-        if self.host_seeking.approach_step_m <= 0:
-            errors.append(
-                "host_seeking.approach_step_m must be > 0, got "
-                f"{self.host_seeking.approach_step_m!r}")
-        if self.oviposition.detect_range_m <= 0:
-            errors.append(
-                "oviposition.detect_range_m must be > 0, got "
-                f"{self.oviposition.detect_range_m!r}")
-        if self.oviposition.step_m <= 0:
-            errors.append(
-                f"oviposition.step_m must be > 0, got "
-                f"{self.oviposition.step_m!r}")
-
         for name, hour in (("dispersal.night_start_hour",
                             self.dispersal.night_start_hour),
                            ("dispersal.night_end_hour",
@@ -633,6 +784,44 @@ class ModelConfig(_StrictModel):
         if self.dispersal.night_start_hour == self.dispersal.night_end_hour:
             errors.append(
                 "dispersal.night_start_hour must differ from night_end_hour")
+
+        pools = self.pools
+        if not (0.0 <= pools.area_xi_correlation <= 1.0):
+            errors.append("pools.area_xi_correlation must be in [0, 1]")
+        if not (0.0 < pools.area_min_m2 < pools.area_max_m2):
+            errors.append("pools: require 0 < area_min_m2 < area_max_m2")
+        for key in ("n0_per_km2", "area_ln_sigma", "block_degrees"):
+            if getattr(pools, key) <= 0:
+                errors.append(f"pools.{key} must be > 0")
+        if not (0.0 < pools.water_block_min_fraction <= 1.0):
+            errors.append("pools.water_block_min_fraction must be in (0, 1]")
+        if pools.shoreline_width_m <= 0:
+            errors.append("pools.shoreline_width_m must be > 0")
+        ovi = self.oviposition
+        if ovi.perception_radius_m <= 0:
+            errors.append("oviposition.perception_radius_m must be > 0")
+        for key in ("edge_weight", "none_weight"):
+            if not (0.0 < getattr(ovi, key) <= 1.0):
+                errors.append(f"oviposition.{key} must be in (0, 1]")
+        if self.larva.survival_s0 <= 0 or self.larva.survival_s0 > 1:
+            errors.append("larva.survival_s0 must be in (0, 1]")
+        if self.larva.capacity_per_m2 <= 0:
+            errors.append("larva.capacity_per_m2 must be > 0")
+        rl = self.rain_loss
+        if not (0.0 < rl.l_max <= 1.0):
+            errors.append("rain_loss.l_max must be in (0, 1]")
+        if rl.q_ref <= 0:
+            errors.append("rain_loss.q_ref must be > 0")
+        for key in ("stage_ratio_l1", "stage_ratio_l2", "stage_ratio_l3",
+                    "stage_ratio_l4", "egg_ratio", "pupa_ratio"):
+            if not (0.0 <= getattr(rl, key) <= 1.0):
+                errors.append(f"rain_loss.{key} must be in [0, 1]")
+        for key in ("merge_tolerance", "merge_lnp_tolerance"):
+            if getattr(self.cohort, key) <= 0:
+                errors.append(f"cohort.{key} must be > 0")
+        for key in ("desicc_late_grace_days", "desicc_late_daily"):
+            if getattr(self.aquatic_stress, key) < 0:
+                errors.append(f"aquatic_stress.{key} must be >= 0")
 
         if errors:
             raise ValueError(

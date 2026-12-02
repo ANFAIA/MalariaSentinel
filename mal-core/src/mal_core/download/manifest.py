@@ -51,7 +51,7 @@ def resolve_dataset_file(
 
     Selection inside the entry's ``files`` dict:
       1. ``files[str(year)]`` when ``year`` is given and present (per-year
-         datasets: era5_wind, mobility, seasonals...);
+         datasets: era5_wind, seasonals...);
       2. ``files[dataset_name]`` (single-file datasets where the key repeats
          the dataset name: chirps_rainfall_daily, host_static...);
       3. first declared file, otherwise.
@@ -129,6 +129,8 @@ def update_dataset(
     period: dict[str, str] | None = None,
     license: str | None = None,
     attribution: str | None = None,
+    version: str | None = None,
+    contract_version: str | None = None,
     data_root: Path | None = None,
 ) -> Path:
     """Update a specific dataset entry in the manifest.
@@ -147,6 +149,11 @@ def update_dataset(
             ``mal_commonlib.data.licenses.KNOWN_LICENSES`` ('+'-joined for
             derived products). None leaves the existing value untouched.
         attribution: literal credit line (docs/licenses.md). None leaves
+            the existing value untouched.
+        version: upstream product version of the file (e.g. CHIRPS
+            ``"v3.0"``); None leaves the existing value untouched.
+        contract_version: contract version the file was written under
+            (e.g. the 100 m artefact, ``contracts.habitat``); None leaves
             the existing value untouched.
     """
     root = data_root or DATA_ROOT
@@ -173,6 +180,10 @@ def update_dataset(
         ds["license"] = license
     if attribution:
         ds["attribution"] = attribution
+    if version:
+        ds["version"] = version
+    if contract_version:
+        ds["contract_version"] = contract_version
 
     if year:
         ds.setdefault("files", {})[str(year)] = filename

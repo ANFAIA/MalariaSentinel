@@ -1,0 +1,33 @@
+# Paaijmans et al. 2007 PLoS ONE 2:e1146, Figure 1: total rainfall per night (mm), digitised by
+# tools/digitize_paaijmans_fig1.py from the raster figure (bar tops; 12.85 px/mm). doy = night that
+# starts on that day of year 2005. Tallest bars: 39.81 and 30.39 mm (paper: 39.8 and 30.4).
+# digitization_sd_mm = 0.08 (about one pixel). The figure shows 28 bars, the
+# paper reports 26 rainy nights in Experiment I; the two 0.2 mm bars of DOY 129 and 136 are left out
+# (indistinguishable from the other 0.2 mm bars; effect on the fit is negligible).
+doy,rain_mm,digitization_sd_mm
+101,27.20,0.08
+102,6.03,0.08
+103,4.24,0.08
+106,2.22,0.08
+113,2.61,0.08
+117,5.37,0.08
+118,39.81,0.08
+120,3.54,0.08
+123,12.10,0.08
+125,30.39,0.08
+126,1.48,0.08
+137,13.04,0.08
+169,0.19,0.08
+170,10.86,0.08
+173,9.57,0.08
+174,0.82,0.08
+178,0.97,0.08
+182,1.21,0.08
+187,0.19,0.08
+188,2.22,0.08
+191,0.43,0.08
+200,12.88,0.08
+204,5.76,0.08
+205,11.87,0.08
+206,1.21,0.08
+208,0.19,0.08

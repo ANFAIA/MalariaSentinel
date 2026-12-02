@@ -6,7 +6,7 @@ artifacts of a finished agent-based-model execution into a *scorecard* — a
 single composite number, a set of binary gates, and a list of what could not be
 evaluated. It was written after reading the stage's material: the whole of
 `mal-core/src/mal_core/scoring/` (registry, config, runner, feedback, the
-`Scorer` base class, the thirteen composite scorers, the six gates, the LLM
+`Scorer` base class, the thirteen composite scorers, the five gates, the LLM
 judge and its prompt), the `score` / `validate-detections` / `validate-cases` /
 `feedback` CLI commands, the state-COG writer in the C++ engine, the
 `docs/concepts/README.md` stance note, and the (retired, non-authoritative)
@@ -64,7 +64,7 @@ dict `name -> ScorerSpec(cls=..., kind=...)`, where `kind` is either
 always in sync with the code — there is no registry file to drift.
 
 **Q5. How is a scorer written — what must a new scorer provide?**
-Citation: `mal-core/src/mal_core/scoring/scorers/base.py:56-79`; `mal-core/src/mal_core/scoring/scorers/__init__.py:1-46`.
+Citation: `mal-core/src/mal_core/scoring/scorers/base.py:56-79`; `mal-core/src/mal_core/scoring/scorers/__init__.py`.
 Answer: subclass `Scorer` and implement `score(run_dir, ctx) -> ScorerResult`;
 declare class attributes `name`, `kind`, `description`, and optionally
 `min_score`, `hard_floor`, `manual`. The file is then exported in
@@ -83,9 +83,9 @@ Answer: thirteen composite dimensions — D1 habitat occupancy, D2 adult
 survival, D3 EIP completion, D4 population stability, D5 Moran's I, D8
 density–suitability coupling, D11 aquatic stage structure, D15 long-horizon
 persistence, D16 detection coverage, D19 pluvial habitat persistence, D20
-washout response, D21 dispersal kernel, D25 reported cases (Ghana) — and six
+washout response, D21 dispersal kernel, D25 reported cases (Ghana) — and five
 gates — G6 data validity, G7 determinism, G10 performance, G12 host input,
-G14 mobility, G24 urban/rural ratio (`registry.py:69-76`).
+G24 urban/rural ratio (`registry.py:69-76`).
 
 **Q7. What are the weights, and where do they come from?**
 Citation: `mal-core/src/mal_core/scoring/registry.py:53-67`; `mal-core/src/mal_core/scoring/config.py:30-31`.
@@ -203,14 +203,13 @@ composite number (`gates.py:3-5`). Gates also carry `weight = 0.0`
 (`gates.py:44`, `:85`, `:121`, `:150`, `:201`, `:257`).
 
 **Q19. What does each gate check?**
-Citation: `mal-core/src/mal_core/scoring/scorers/gates.py:35-303`.
+Citation: `mal-core/src/mal_core/scoring/scorers/gates.py`.
 Answer: G6 — every state-COG band value finite and ≥ 0 (sampled to 48 files
 if more than 48 exist, `gates.py:52-54`); G7 — per-seed state files
 byte-identical by MD5 (`gates.py:89-113`); G10 — wall time ≤ 30 s from
 `run_metadata.json` (`gates.py:116-144`); G12 — the input human grid total
-within ±20 % of a census reference (`gates.py:147-194`); G14 — mobility OD
-matrix rows sum to 1.0 for ≥ 99 % of rows (`gates.py:197-245`); G24 — urban
-mean adult density ≤ 0.7 × rural mean (`gates.py:248-303`).
+within ±20 % of a census reference (`gates.py:147-194`); G24 — urban
+mean adult density ≤ 0.7 × rural mean (`gates.py`).
 
 **Q20. How does a gate treat missing data — fail or skip?**
 Citation: `mal-core/src/mal_core/scoring/scorers/gates.py:5-6`, `:50-51`,
@@ -223,8 +222,9 @@ recorded in the `skipped` map, not in `gates`.
 Citation: `mal-core/src/mal_core/scoring/scorers/gates.py:35-40`, `:65-66`;
 `mal-core/src/mal_core/abm/src/main.cpp:387-390`;
 `mal-core/src/mal_core/abm/src/output_contract.cpp:5-9`.
-Answer: because the state COG changed contract: under contract 4.0 the bands
-are **raw per-cell adult counts** (`adult_patch_count`, `adult_cell_count`),
+Answer: because the state COG changed contract: under contract 5.0 the single band
+is a **raw per-cell adult count** (`adult_cell_count`; the two-band layout of
+contract 4.0 is retired),
 not normalised fractions, so values above 1 are expected and the old [0, 1]
 envelope no longer applies (`gates.py:36-40`).
 
@@ -242,24 +242,22 @@ among `*.json` files that carry `contract_version` or `aoi_slug`
 
 **Q23. What is the state-COG band layout the scorers read, and does it match
 what the engine writes?**
-Citation: `mal-core/src/mal_core/scoring/scorers/d1_habitat_occupancy.py:51-53`;
+Citation: `mal-core/src/mal_core/scoring/scorers/d1_habitat_occupancy.py`;
 `mal-core/src/mal_core/scoring/scorers/d5_morans.py:70-71`;
-`mal-core/src/mal_core/scoring/scorers/d8_coupling.py:32-34`;
+`mal-core/src/mal_core/scoring/scorers/d8_coupling.py`;
 `mal-core/src/mal_core/abm/src/main.cpp:387-390`.
-Answer: **open and important.** The engine writes band 1 =
-`adult_patch_count` (adults associated via their patch, post-dispersal) and
-band 2 = `adult_cell_count` (adults at their current position) — both raw
-counts (`main.cpp:387-390`). But D1 reads band 2 as "habitat cells the engine
-treats as aquatic-capable habitat" (`d1_habitat_occupancy.py:3-5`, `:53`),
-D5's docstring calls band 2 "host-seeking pressure" while computing on band 1
-(`d5_morans.py:1-4`, `:71`), and D8 correlates band 1 against band 2 as
-"density vs host-seeking pressure" (`d8_coupling.py:1-6`). Under contract 4.0
-both bands are adult counts, so the habitat/suitability reading no longer
-matches the artifact. The document must state what is actually measured today
-and flag the mismatch.
+Answer: **resolved (contract 5.0).** The engine writes one band, band 1 =
+`adult_cell_count` (raw adults at their current cell; `main.cpp:386-390`,
+`wire.hpp:175`). The habitat/suitability reading of the earlier two-band
+layout is gone with the second band. The scorers now match it as follows:
+D5 computes Moran's I on band 1 and its docstring says so (`d5_morans.py:1-10`);
+D1 and D8 read a habitat denominator or a second band that the COG no longer
+carries, so both always return a skipped result with a contract-5.0 reason
+(`d1_habitat_occupancy.py`, `d8_coupling.py`); D15 counts occupied cells in
+band 1 (`d15_persistence.py`).
 
 **Q24. How does each composite dimension turn a measurement into a score?**
-Citation: the per-scorer modules; representative: `d1_habitat_occupancy.py:62-66`
+Citation: the per-scorer modules; representative: `d1_habitat_occupancy.py`
 (band plateau + Gaussian falloff), `d2_survival.py:53-55` (Gaussian on mean
 lifespan), `d4_stability.py:56-68` (mean of two sub-scores),
 `d11_aquatic_structure.py:88-105` (mean of two sub-scores),
@@ -271,9 +269,9 @@ band or a weighted sum of boolean checks. The pattern differs per scorer and
 must be stated per dimension, not generalised.
 
 **Q25. Which dimensions are measured from which artifact?**
-Citation: `d1_habitat_occupancy.py:48-53` (state COG), `d2_survival.py:29-43`
+Citation: `d1_habitat_occupancy.py` (state COG), `d2_survival.py:29-43`
 (cohort log), `d3_eip.py:31-52` (cohort log), `d4_stability.py:29-48` (cohort
-log), `d5_morans.py:67-71` (state COG), `d8_coupling.py:29-34` (state COG),
+log), `d5_morans.py:67-71` (state COG), `d8_coupling.py` (state COG),
 `d11_aquatic_structure.py:59-68` (aquatic JSONs), `d15_persistence.py:71-106`
 (aquatic JSONs + state COGs), `d16_detection_coverage.py:76-87` (state COG +
 occurrence table), `d21_dispersal_kernel.py:68-90` (state COGs), `d25_cases_ghana.py:135-145`
@@ -422,7 +420,7 @@ Citation: `mal-core/src/mal_core/scoring/scorers/base.py:66-76`;
 `mal-core/src/mal_core/scoring/llm_scorer.py:257-285`.
 Answer: three declarations are inert — the base `weight` attribute (never
 read by the runner, see Q8), `hard_floor` (declared by eleven scorers, never
-read), and `aoi_generalizable` (declared by all six gates, never read
+read), and `aoi_generalizable` (declared by all five gates, never read
 anywhere). Also, the `score_with_llm` docstring still describes a
 `langchain_openai` call with `with_structured_output` (`llm_scorer.py:266-269`,
 `:277`) while the implementation posts directly with `requests` and parses
@@ -496,6 +494,31 @@ dimensions — D16 uses radius coverage instead of an AUC
 (`d16_detection_coverage.py:119-143`). They are leftovers from the retired
 occurrence-AUC scorers. **Open** (part c).
 
+**Q46. (Planned, tied to the cutover of the individual-pool design.) What do D19 and D20 check once the habitat contract is the pool registry?**
+Citation: `mal-core/src/mal_core/scoring/scorers/d19_pool_persistence.py:51-71`;
+`mal-core/src/mal_core/scoring/scorers/d20_washout_response.py:41-63`;
+`docs/plans/completed/charcas-individuales.md` (DIP section 4, package F).
+Answer: **planned, not current.** D19 checks that, with the rain state of a
+cell held fixed, the fraction of random pools that hold water equals that
+state within a tolerance (the pool thresholds are uniform on the unit
+interval); D20 is rewritten for a smooth, saturating loss of larvae to rain
+with no threshold (`rain_loss.*`), checking its shape and its mean against
+the experiment that anchors it. Both still score the contract and not the
+run unless the scorer is changed to read the run's pool dump. The document
+must state the current washout-threshold behaviour as current and this one as
+planned, and must leave a marker where the cutover completes it.
+
+**Q47. (Done in W3.) What changes in D15, and what does not?**
+Citation: `mal-core/src/mal_core/scoring/scorers/d15_persistence.py:71-126`
+(reads the per-day aquatic JSONs and the state COGs);
+`docs/plans/completed/charcas-individuales.md` (DIP section 4, package F).
+Answer: **done:** the scorer reads the cell counts of the single-band state COG
+(band 1), and the aquatic JSON lists pools (`top_pools`). The legacy
+`top_patches` fallback is removed: `top_pools` is capped at ten entries, so it
+cannot stand for an occupancy count, and the expansion sub-score is 0 when no
+COG can be read. The three sub-scores and their geometric mean do not change.
+D1 is retired (always skipped) because the COG holds no habitat denominator.
+
 ---
 
 ## (b) Done-checklist
@@ -511,7 +534,7 @@ The `scoring` conceptual document is done when:
       steps to add a scorer (module, registration, weight) are stated (Q5, Q6).
 - [ ] A table states every scorer's identity, what it measures, which artifact
       it reads, its units, its target band, its `min_score`, and its weight —
-      all thirteen composite dimensions and all six gates (Q6, Q19, Q24, Q25).
+      all thirteen composite dimensions and all five gates (Q6, Q19, Q24, Q25).
 - [ ] The composite and the gates are distinguished **where the composite is
       first used**: the composite is a weighted geometric mean over `ok`
       composite dimensions; gates are binary, reported apart, and never enter
@@ -548,14 +571,18 @@ The `scoring` conceptual document is done when:
 - [ ] Every claim about behaviour resolves to a `path:line` a reviewer can
       open, and the document states where the code does not answer the
       question (the stance note's S10).
+- [ ] The planned pool-design changes to D15, D19 and D20 are stated apart
+      from the current behaviour, with a marker where the cutover completes
+      them (Q46, Q47).
 
 ---
 
 ## (c) Open questions
 
-1. **Band semantics (Q23).** D1, D5 and D8 describe bands as
-   habitat/suitability and adult density, but the engine now writes raw adult
-   counts on both bands (contract 4.0). Are these three dimensions measuring
+1. **Band semantics (Q23).** D1, D5 and D8 were written for habitat/suitability
+   and adult density bands. The engine now writes one raw adult-count band
+   (contract 5.0): D1 and D8 are retired and skip, and D5 reads that band as
+   adult presence. Are D5 and D21 measuring
    something the document can honestly describe today, or are they measuring
    a retired contract? A reviewer needs to know what each of them actually
    computes on a current run.

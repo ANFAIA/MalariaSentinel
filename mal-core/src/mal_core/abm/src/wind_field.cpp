@@ -6,12 +6,17 @@
 //   1. Spatial: nearest-neighbor (floor rounding to grid cell)
 //   2. Temporal: linear interpolation between 6-hourly slots within the day
 //
-// day_index is 0-based relative to the first time step in the NetCDF.
+// day_index is the simulation day; set_simulation_start() maps it to the
+// calendar day of the file's valid_time axis (without one, day 0 is the file's
+// first day).
 // Returns {0,0} if out of spatial or temporal bounds.
 #include "mal_abm_fast/wind_field.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -33,6 +38,7 @@ void read_band(GDALRasterBand* band, float* buf, int nlon, int nlat) {
 }  // namespace
 
 void WindField::load_from_nc(const std::string& path) {
+    if (GDALGetDriverCount() == 0) GDALAllRegister();
     GDALDatasetUniquePtr poDS(GDALDataset::FromHandle(GDALOpen(path.c_str(), GA_ReadOnly)));
     if (!poDS) {
         throw std::runtime_error("WindField: cannot open '" + path + "'");
@@ -68,6 +74,36 @@ void WindField::load_from_nc(const std::string& path) {
     nlon_ = poU->GetRasterXSize();
     nlat_ = poU->GetRasterYSize();
     n_times_ = poU->GetRasterCount();
+
+    // First valid_time of the file (seconds since 1970-01-01), if the NetCDF has one.
+    has_calendar_ = false;
+    // The values come in the file's own units ("seconds since 1970-01-01",
+    // "hours since 2024-01-01 00:00:00", ...), so read the units too.
+    const char* vals = poU->GetMetadataItem("NETCDF_DIM_valid_time_VALUES");
+    const char* units = poU->GetMetadataItem("valid_time#units");
+    if (vals && units) {
+        const char* p = vals;
+        while (*p == '{' || *p == ' ') ++p;
+        char* end = nullptr;
+        const double first = std::strtod(p, &end);
+        char unit[16] = {0};
+        int y = 0, m = 0, d = 0, hh = 0, mi = 0;
+        double ss = 0.0;
+        const int n = std::sscanf(units, "%15s since %d-%d-%d %d:%d:%lf", unit, &y, &m, &d, &hh, &mi, &ss);
+        double per_day = 0.0;
+        const std::string u(unit);
+        if (u == "seconds") per_day = 86400.0;
+        else if (u == "hours") per_day = 24.0;
+        else if (u == "days") per_day = 1.0;
+        if (end != p && n >= 4 && per_day > 0.0) {
+            const auto ref = std::chrono::sys_days{std::chrono::year{y} / m / d};
+            const double ref_s = hh * 3600.0 + mi * 60.0 + ss;
+            const double days = static_cast<double>(ref.time_since_epoch().count()) +
+                                (ref_s + first / per_day * 86400.0) / 86400.0;
+            first_day_epoch_ = static_cast<int64_t>(std::floor(days));
+            has_calendar_ = true;
+        }
+    }
 
     if (n_times_ < 1 || n_times_ % 4 != 0) {
         throw std::runtime_error(
@@ -140,6 +176,7 @@ void WindField::load_from_tif(const std::string& path) {
 WindVector WindField::wind_at(double lon, double lat,
                               int day_index, int hour_of_day) const {
     if (nlat_ == 0 || n_times_ == 0) return {0.0f, 0.0f};
+    day_index += day_offset_;
     if (day_index < 0) return {0.0f, 0.0f};
 
     const int n_days = n_times_ / kSlotsPerDay;

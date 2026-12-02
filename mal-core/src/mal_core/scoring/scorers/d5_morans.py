@@ -1,7 +1,8 @@
-"""D5: Moran's I spatial autocorrelation of active habitat.
+"""D5: Moran's I spatial autocorrelation of adult occupancy.
 
-Moran's I computed on ACTIVE pixels only (band 2, host-seeking
-pressure) — including the ~99% empty background biases I toward 0.
+Moran's I computed on ACTIVE pixels only (band 1 of the one-band state
+COG, ``adult_cell_count`` > 0; contract 5.0) — including the ~99% empty
+background biases I toward 0.
 
 Target band (applied in ``score()``): larval habitats cluster strongly
 in heterogeneous landscapes (Tokarz & Novak 2018; Bissett 2026). The
@@ -84,7 +85,7 @@ class MoransScorer(Scorer):
         if final is None:
             return ScorerResult.skipped("no state files", target="0.20-0.85")
         with rasterio.open(final) as ds:
-            band = ds.read(1)  # adult_occupancy density
+            band = ds.read(1)  # adult_cell_count (the only band)
         active = np.isfinite(band) & (band != NODATA) & (band > 0)
         if int(active.sum()) < 9:
             return ScorerResult.skipped(

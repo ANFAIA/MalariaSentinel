@@ -5,8 +5,9 @@ Three figures:
         a) JRC GSW water occurrence raw (before filter)
         b) GSHHG coastline land mask (5 km buffer)
         c) Final water_frac after saltwater filter + permanent_water_mask
-  2. ``m12_habitat_patches.png`` — habitat patches coloured by hab_type
-  3. ``m12_water_frac_histogram.png`` — distribution of water_frac over cells
+  2. ``m12_water_frac_histogram.png`` — distribution of water_frac over cells
+
+The habitat-patch figure was removed with the GeoPackage (charcas-individuales).
 """
 from __future__ import annotations
 
@@ -21,7 +22,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 import rasterio
 import xarray as xr
-import geopandas as gpd
 
 DATA = pathlib.Path("../data/ghana")
 OUT = pathlib.Path("../runs/visualisations/m12_water")
@@ -148,49 +148,6 @@ def plot_pipeline():
     print(f"  -> {out}")
 
 
-# ---------------------------------------------------------------------------
-# 2. Habitat patches by hab_type
-# ---------------------------------------------------------------------------
-
-def plot_habitat_patches():
-    gdf = gpd.read_file(DATA / "ghana_habitat_patches.gpkg")
-    gdf_web = gdf.to_crs("EPSG:4326")
-    counts = gdf_web["hab_type"].value_counts().to_dict()
-
-    fig, ax = plt.subplots(
-        1, 1, figsize=(11, 9),
-        subplot_kw={"projection": ccrs.PlateCarree()},
-    )
-    _overlay_cartopy(ax, GHANA_EXTENT)
-
-    colors = {"permanent_water": "#1f6f9c", "pluvial_pool": "#a8324a"}
-    sizes = {"permanent_water": 18, "pluvial_pool": 10}
-    for ht in ["permanent_water", "pluvial_pool"]:
-        sub = gdf_web[gdf_web["hab_type"] == ht]
-        if sub.empty:
-            continue
-        ax.scatter(
-            sub.geometry.x, sub.geometry.y,
-            c=colors.get(ht, "#888"), s=sizes.get(ht, 8),
-            alpha=0.7, edgecolor="white", linewidth=0.2,
-            label=f"{ht} (n={len(sub):,})",
-            transform=ccrs.PlateCarree(),
-        )
-
-    ax.legend(loc="lower left", fontsize=10, framealpha=0.9)
-    ax.set_title(
-        "Ghana habitat patches (TWI>8 AND water_frac>0.05)\n"
-        f"total = {len(gdf_web):,} patches "
-        f"({counts.get('permanent_water', 0):,} permanent, "
-        f"{counts.get('pluvial_pool', 0):,} pluvial)",
-        fontsize=11, loc="left",
-    )
-
-    out = OUT / "m12_habitat_patches.png"
-    plt.savefig(out, dpi=120, bbox_inches="tight")
-    plt.close()
-    print(f"  -> {out}")
-
 
 # ---------------------------------------------------------------------------
 # 3. water_frac distribution histogram
@@ -245,6 +202,5 @@ def plot_water_frac_histogram():
 if __name__ == "__main__":
     print("Generating M12-fix water visualisations...")
     plot_pipeline()
-    plot_habitat_patches()
     plot_water_frac_histogram()
     print("done.")

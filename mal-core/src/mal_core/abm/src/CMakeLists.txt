@@ -3,25 +3,19 @@
 add_library(mal_abm_fast_core STATIC
     env_reader.cpp
     prng.cpp
-    dispersal.cpp
     eip.cpp
     climate.cpp
-    habitat_engine.cpp
     mosquito_state.cpp
-    aquatic_cohort_bank.cpp
     mosquito_submodel.cpp
     coordinator.cpp
     output_contract.cpp
     engine.cpp
     seeding.cpp
     host_landscape.cpp
-    host_seeking.cpp
-    oviposition_seeking.cpp
-    mobility_schedule.cpp
+    host_cascade.cpp
     wind_field.cpp
     species_params.cpp
     config.cc
-    effective_host_landscape.cpp
     human_state.cpp
     transmission.cpp
     transmission_output.cpp
@@ -29,6 +23,8 @@ add_library(mal_abm_fast_core STATIC
     viz.cpp
     viz_common.cpp
     viz_tx.cpp
+    debug_parquet_writer.cpp
+    pool_runtime.cpp
 )
 target_include_directories(mal_abm_fast_core
     PUBLIC
@@ -44,6 +40,8 @@ target_link_libraries(mal_abm_fast_core
 target_link_libraries(mal_abm_fast_core
     PUBLIC GDAL::GDAL netCDF::netcdf nlohmann_json::nlohmann_json Eigen3::Eigen
 )
+# Paso 2b: the --debug Parquet files are written with Apache Arrow C++.
+target_link_libraries(mal_abm_fast_core PUBLIC Arrow::arrow_shared Parquet::parquet_shared)
 if(OpenMP_CXX_FOUND)
     target_link_libraries(mal_abm_fast_core PUBLIC OpenMP::OpenMP_CXX)
 endif()
@@ -59,3 +57,34 @@ add_executable(config_dump config_dump.cpp)
 target_link_libraries(config_dump
     PRIVATE mal_abm_fast_core mal_abm_fast::warnings nlohmann_json::nlohmann_json
 )
+
+# ---------------------------------------------------------------------------
+# Individual breeding pools (plan charcas-individuales). One static library per
+# package so that a half-written file of another package never breaks a build.
+# ---------------------------------------------------------------------------
+add_library(mal_pool_geo STATIC
+    pool_registry.cpp
+    pool_search_index.cpp
+    pool_world.cpp
+    pool_artifact_reader.cpp
+)
+target_link_libraries(mal_pool_geo PUBLIC mal_abm_fast_core)
+
+add_executable(pools_dump pools_dump.cpp)
+target_link_libraries(pools_dump PRIVATE mal_pool_geo mal_abm_fast::warnings)
+
+add_library(mal_pool_aquatic STATIC
+    pool_cohort_bank.cpp
+    pool_aquatic.cpp
+)
+target_link_libraries(mal_pool_aquatic PUBLIC mal_abm_fast_core)
+
+add_library(mal_pool_female STATIC
+    pool_oviposition.cpp
+    exploration.cpp
+)
+target_link_libraries(mal_pool_female PUBLIC mal_abm_fast_core)
+
+# The engine (core) drives the three packages when the pool route; they use
+# the core in turn (CMake allows the cycle between static libraries).
+target_link_libraries(mal_abm_fast_core PUBLIC mal_pool_geo mal_pool_aquatic mal_pool_female)

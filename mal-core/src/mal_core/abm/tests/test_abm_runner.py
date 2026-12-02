@@ -152,12 +152,12 @@ class TestManifestWrapper:
                     data_dir = Path(tmp) / "data" / "ghana"
                     data_dir.mkdir(parents=True)
                     (data_dir / "env.tif").touch()
-                    (data_dir / "hab.gpkg").touch()
+                    (data_dir / "lc.nc").touch()
                     (data_dir / "manifest.json").write_text(
                         json.dumps({
                             "datasets": {
                                 "env": {"files": {"2024": "env.tif"}},
-                                "habitat": {"files": {"habitat": "hab.gpkg"}},
+                                "lc_class_fractions_100m": {"files": {"lc_class_fractions_100m": "lc.nc"}},
                             }
                         })
                     )
@@ -182,6 +182,7 @@ class TestManifestWrapper:
                         result = run_abm_from_manifest(
                             aoi="ghana", year=2024, month=1,
                             days=7, output_dir=out_dir,
+                            use_lc_artifact=False,   # snapshot plumbing; the tmp data dir has no artefact
                         )
                         # Check snapshot_every was in the call
                         call_kwargs = mock_instance.run.call_args[1]

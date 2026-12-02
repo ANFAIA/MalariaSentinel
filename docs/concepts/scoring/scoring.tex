@@ -356,7 +356,7 @@ Adding a scorer therefore takes three steps, and all three are needed:
 \begin{enumerate}
 \item write the module under \code{mal-core/src/mal\_core/scoring/scorers/}
       with a \code{Scorer} subclass; the package's export surface is
-      \code{scorers/\_\_init\_\_.py:1-47};
+      \code{scorers/\_\_init\_\_.py};
 \item instantiate it in \code{build\_registry()} (\code{registry.py:80-100});
 \item if it is a composite dimension, give it a weight in
       \code{COMPOSITE\_WEIGHTS} (\code{registry.py:53-67}).
@@ -516,10 +516,10 @@ one means something slightly different in each of them:
 \begin{itemize}
 \item \textbf{Plateau and falloff.} The score is one inside an accepted band
       and decays as a Gaussian away from it --- for example the occupancy
-      dimension (\code{d1\_habitat\_occupancy.py:62-66}) and the incidence
+      dimension (\code{d1\_habitat\_occupancy.py}) and the incidence
       dimension (\code{d3\_eip.py:54-57}).
-\item \textbf{Plateau and falloff, averaged over two bands.} The dimension
-      computes one such quantity per band and averages the two ---
+\item \textbf{Plateau and falloff, averaged over two sub-scores.} The dimension
+      computes one such quantity for each of two sub-scores and averages the two ---
       \code{d4\_stability.py:56-68},
       \code{d11\_aquatic\_structure.py:90-105},
       \code{d21\_dispersal\_kernel.py:115-126}.
@@ -533,9 +533,7 @@ one means something slightly different in each of them:
       day window do not score one.
 \item \textbf{Ratio against a target.} The score is the measured quantity
       divided by its target, and is one when the target is met --- the
-      coupling dimension divides the correlation by
-      $\codeconst{scoring.d8_score_divisor}$ and caps at one
-      (\code{d8\_coupling.py:54}), the detection-coverage dimension divides
+      detection-coverage dimension divides
       the coverage by its target (\code{d16\_detection\_coverage.py:128}).
 \item \textbf{Geometric mean of three sub-scores.} The persistence
       dimension combines its survival, no-extinction and expansion
@@ -543,7 +541,7 @@ one means something slightly different in each of them:
       (\code{d15\_persistence.py:123-126}).
 \item \textbf{Weighted sum of boolean checks.} The score is the sum of the
       weights of the checks that hold --- the two contract dimensions
-      (\code{d19\_pool\_persistence.py:126-134},
+      (\code{d19\_pool\_persistence.py},
       \code{d20\_washout\_response.py:65-73}).
 \end{itemize}
 
@@ -560,14 +558,10 @@ example \code{d2\_survival.py:64}). The generated table above lists, for
 each dimension, its weight, its minimum score and its hard floor.
 
 The pattern is not universal, and two exceptions are worth naming. The
-coupling dimension never compares its score against its declared minimum
-score at all: it declares \code{min\_score = }\codeconst{scoring.d8_min_score}
-(\code{d8\_coupling.py:25}) but sets its flag from the raw correlation
-instead, \code{passed = r >= }\codeconst{scoring.d8_pass_threshold}
-(\code{d8\_coupling.py:60}), so its
-declared minimum score is inert. The two contract dimensions set their
+coupling dimension (D8) is retired: since contract 5.0 it always returns a skipped
+result, so its declared minimum score is inert (\code{d8\_coupling.py}). The two contract dimensions set their
 flags from a literal of their own rather than from \code{min\_score}
-(\code{d19\_pool\_persistence.py:144},
+(\code{d19\_pool\_persistence.py},
 \code{d20\_washout\_response.py:83}); there the literal coincides with the
 declared minimum score listed in the generated table above, so the
 difference has no behavioural effect.
@@ -627,7 +621,7 @@ them from composite dimensions, and each is visible in the code:
       \code{gates}.
 \end{itemize}
 
-\subsection{The six gates}
+\subsection{The five gates}
 
 \begin{longtable}{@{}p{2.4cm}p{5.2cm}p{6.4cm}@{}}
 \toprule
@@ -657,32 +651,24 @@ and can be overridden
 through the context; the gate passes when the ratio lies in
 $[\codeconst{scoring.gate_ratio_band_min}, \codeconst{scoring.gate_ratio_band_max}]$
 (\code{gates.py:156-194}). \\
-\code{G14\_mobility} & Mobility origin--destination matrices are
-row-stochastic & Each \code{.csr} file next to the run directory (or in its
-parent, or in a sibling \code{hosts} directory) is read as a sparse matrix;
-the fraction of rows whose values sum to one within a tolerance of
-$\codeconst{scoring.gate_row_sum_tolerance}$ is
-computed per file, the minimum over files is the score, and the gate passes
-at or above $\codeconst{scoring.gate_row_sum_threshold}$ (\code{gates.py:206-245}). \\
 \code{G24\_urban\_ratio} & Urban cells carry less adult density than rural
 ones & Mean adult density over urban-class $\codeconst{scoring.gate_urban_class}$
 cells divided by the mean
 over rural-class $\codeconst{scoring.gate_rural_class}$ cells of the final
 state; the gate passes at or below
-$\codeconst{scoring.gate_urban_ratio_max}$ (\code{gates.py:261-303}). The gate is \emph{manual}: it needs the
+$\codeconst{scoring.gate_urban_ratio_max}$ (\code{gates.py}). The gate is \emph{manual}: it needs the
 AOI's urban-class raster. \\
 \end{longtable}
 
 \subsection{Why the data-validity rule is finite and non-negative}
 
-Under contract \mskey{contracts.cogs_state} the two state bands are raw
-per-cell adult counts --- \code{adult\_patch\_count} and
-\code{adult\_cell\_count} (\code{mal-core/src/mal\_core/abm/src/main.cpp:386-390},
-and the contract table above) --- so a value above one is an ordinary adult
+Under contract \mskey{contracts.cogs_state} the state COG has one band, raw
+per-cell adult counts (\code{adult\_cell\_count}, \code{wire.hpp:169-175}, and the
+contract table above) --- so a value above one is an ordinary adult
 count and not by itself an error. The rule the gate enforces is therefore
 \emph{finite and $\geq 0$} (\code{gates.py:35-40}): it rejects non-finite
 values, the NoData sentinel and negative values, and passes only when
-every value of every band of every sampled state file is valid
+every value of the band of every sampled state file is valid
 (\code{gates.py:52-54}).
 
 What the code does \emph{not} record is the history of that rule. The
@@ -707,7 +693,7 @@ classification) \\
 \midrule
 \endhead
 \code{D1\_habitat\_occupancy} & Fraction of habitat cells holding at least
-one adult in the final snapshot & final state COG, bands 1 and 2 &
+one adult in the final snapshot & final state COG (retired under contract 5.0: always skipped) &
 dimensionless; band $\codeconst{scoring.d1_band_min}$--$\codeconst{scoring.d1_band_max}$; Gaussian falloff around $\codeconst{scoring.d1_center}$ of width
 $\codeconst{scoring.d1_sigma}$ & literature-anchored (Bogh 2004; Ndenga 2011) \\
 \code{D2\_survival} & Mean adult lifespan implied by the steady-state daily
@@ -726,10 +712,8 @@ the two sub-scores & engineering prior \\
 queen contiguity, on active pixels only & final state COG, band 1 &
 dimensionless; band $\codeconst{scoring.d5_band_min}$--$\codeconst{scoring.d5_band_max}$; Gaussian around $\codeconst{scoring.d5_center}$ of width $\codeconst{scoring.d5_sigma}$ &
 literature-anchored (spatial clustering of larval habitats) \\
-\code{D8\_coupling} & Pearson correlation between the two state bands over
-the cells where band 1 is positive & final state COG, bands 1 and 2 &
-correlation coefficient; target $r \geq \codeconst{scoring.d8_pass_threshold}$; the score is $r/\codeconst{scoring.d8_score_divisor}$ capped
-at one & engineering prior \\
+\code{D8\_coupling} & Retired: the density--habitat correlation needs two state bands, and the
+state COG has one since contract 5.0 & none; the scorer always skips & -- \\
 \code{D11\_aquatic\_structure} & Mean larval share and mean pupal share of
 the aquatic population over the last 30 aquatic files & per-day aquatic
 JSONs & dimensionless; larva band $\codeconst{scoring.d11_larva_band_min}$--$\codeconst{scoring.d11_larva_band_max}$, pupa band $\codeconst{scoring.d11_pupa_band_min}$--$\codeconst{scoring.d11_pupa_band_max}$;
@@ -750,18 +734,13 @@ diagnostics & scenario default (launch-and-measure) \\
 \code{D19\_pool\_persistence} & Whether the proxy-habitat model keeps
 pluvial availability alive after a rain pulse and keeps a positive dry-season
 floor & \emph{nothing from the run} (\S\ref{sec:contractdims}) &
-dimensionless; four checks worth $\codeconst{scoring.d19_check_persistence_weight}$,
-$\codeconst{scoring.d19_check_drying_weight}$,
-$\codeconst{scoring.d19_check_monotone_weight}$ and
-$\codeconst{scoring.d19_check_floor_weight}$ & model
+dimensionless; four checks worth 0.3 (persistence), 0.2 (drying), 0.2 (monotone decay) and
+0.3 (wet fraction of pools equal to $z$) & model
 definition \\
 \code{D20\_washout\_response} & Whether heavy rain produces a washout of
 aquatic cohorts with the expected shape & \emph{nothing from the run}
-(\S\ref{sec:contractdims}) & dimensionless flush fraction; four checks worth
-$\codeconst{scoring.d20_check_washout_weight}$,
-$\codeconst{scoring.d20_check_no_washout_weight}$,
-$\codeconst{scoring.d20_check_cap_weight}$ and
-$\codeconst{scoring.d20_check_threshold_weight}$ & model definition \\
+(\S\ref{sec:contractdims}) & dimensionless; four checks worth 0.2 (no loss at 0\,mm), 0.2 (monotone and saturating),
+0.2 (reference cases) and 0.4 (the 26-night means within one standard error) & model definition \\
 \code{D21\_dispersal\_kernel} & Median and 90th percentile of the
 displacement of the adult population from the seeding centroid & state COGs
 at the first snapshot and at the latest snapshot at or before day
@@ -780,7 +759,7 @@ coefficient; target $r \geq \codeconst{scoring.d25_r_target}$ & literature-ancho
 The table above states the band each dimension compares against. The
 mechanisms differ, and the difference is the difference between the six
 shapes listed in \S\ref{sec:composite}: a plateau-and-falloff (D1, D3, D5,
-D25), the same shape averaged over two bands (D4, D11, D21), a Gaussian
+D25), the same shape averaged over two sub-scores (D4, D11, D21), a Gaussian
 without a plateau (D2), a ratio against a target (D8, D16), a geometric
 mean of three sub-scores (D15), and a weighted sum of boolean checks
 (D19, D20).
@@ -799,46 +778,31 @@ Two behaviours change what a score means and are worth stating separately:
       \code{:145-157}).
 \end{itemize}
 
-\subsection{Where the state bands are read, and the mismatch that is there}
+\subsection{Where the state band is read, and what it measures}
 
-Three dimensions read the two bands of the state COG, and their docstrings
-describe them in the vocabulary of an \emph{earlier} contract: band 1 as
-adult density, band 2 as aquatic-capable habitat or host-seeking pressure
-(\code{d1\_habitat\_occupancy.py:3-5}, \code{d5\_morans.py:1-4},
-\code{d8\_coupling.py:1-6}). Under contract 4.0 both bands are raw
-per-cell adult counts: band 1 counts the adults associated with their patch
-after dispersal, band 2 counts the adults at their current position
-(\code{mal-core/src/mal\_core/abm/src/main.cpp:386-390}).
-
-The consequence is stated plainly rather than smoothed over: \emph{as
-implemented today, these three dimensions threshold, count or correlate
-adult counts, not habitat suitability}.
+The state COG has one band since contract 5.0 (\code{adult\_cell\_count},
+\code{wire.hpp:169-175}). Three dimensions were written for the two bands of
+contract 4.0, and their docstrings still use that vocabulary
+(\code{d1\_habitat\_occupancy.py:3-7}, \code{d8\_coupling.py:1-6}). Under the
+present contract they are handled as follows:
 
 \begin{itemize}
-\item \textbf{D1} divides the number of cells where band 1 is positive by
-      the number of cells where band 2 is positive
-      (\code{d1\_habitat\_occupancy.py:51-61}). With both bands being adult
-      counts, this is the share of adult-holding cells that also hold adults
-      under a second, differently-defined count; the scorer's own skip
-      condition fires when band 2 has no positive cell at all
-      (\code{d1\_habitat\_occupancy.py:58-59}).
-\item \textbf{D5} computes Moran's $I$ on band 1
-      (\code{d5\_morans.py:70-71}), which is the spatial autocorrelation of
-      adult presence --- a meaningful quantity, but not the habitat
-      clustering quantity the docstring names.
-\item \textbf{D8} correlates band 1 against band 2 on the cells where band 1
-      is positive (\code{d8\_coupling.py:32-47}), that is, it measures how
-      strongly the two adult-count definitions agree. Because both are
-      counts of the same population under two spatial definitions, a strong
-      positive correlation is expected by construction, and the dimension
-      cannot fail for the reason it was written to test.
+\item \textbf{D1} and \textbf{D8} are retired. Each returns a skipped result
+      (\code{d1\_habitat\_occupancy.py:39-41}, \code{d8\_coupling.py:28-30}),
+      because the habitat denominator and the density/suitability pair no
+      longer exist in the COG.
+\item \textbf{D5} computes Moran's $I$ on band 1, the only band
+      (\code{d5\_morans.py:88-95}). That is the spatial autocorrelation of
+      adult presence, not the habitat clustering quantity the docstring names.
+\item \textbf{D21} reads band 1 of the first and the last day snapshots
+      (\code{d21\_dispersal\_kernel.py:104-118}); it measures adult presence.
 \end{itemize}
 
-This is a defect in the measurement layer, not in the contract. It is
-recorded here as an open item (\S\ref{sec:absences}) rather than papered
-over. A consumer reading a D1, D5 or D8 score from a contract-4.0 run should
-read it as a statement about adult counts, and should not read it as a
-statement about habitat suitability.
+\emph{As implemented today, D5 and D21 measure adult presence, not habitat
+suitability.} Neither dimension reads a habitat band, because there is none.
+This is recorded as an open item (\S\ref{sec:absences}) rather than papered
+over. A consumer reading a D5 or D21 score should read it as a statement about
+adult presence.
 
 \subsection{Two dimensions that score the model contract instead of the run}
 \label{sec:contractdims}
@@ -847,38 +811,64 @@ D19 and D20 accept a run directory and a context and then ignore both
 (\code{d19\_pool\_persistence.py:51-71},
 \code{d20\_washout\_response.py:41-63}). They exercise the habitat
 contract's own rules and check them against thresholds. The two differ in
-how they do it: D19 writes the pluvial availability recursion out inline,
-as a scalar step on a single cell (\code{d19\_pool\_persistence.py:65-71}),
-whereas D20 imports and calls the shared washout-fraction function
-(\code{d20\_washout\_response.py:20}, \code{:46}, \code{:51}, \code{:56},
-\code{:61}) --- so D20 exercises the shipped implementation, while D19
-exercises a transcription of the recursion written inside the scorer. The
-constants they
-use are the shared model constants: the pluvial rain scale is
-\mskey{pluvial.rain_scale_mm} and the drying memory is
-\mskey{pluvial.dry_memory_days}, the washout threshold is
-\mskey{aquatic_stress.wash_threshold_mm} and the washout cap is
-\mskey{aquatic_stress.wash_fraction_max}
-(\code{d19\_pool\_persistence.py:28-29},
-\code{d20\_washout\_response.py:24-25}).
+how they do it: D19 and D20 both call the shared functions of the pool model,
+D19 the pool recursion and the wet-state test of \code{habitat/pools.py}
+(\code{simulate\_z}, \code{wet\_state}) and D20 the rain-loss curve of
+\code{habitat/aquatic\_stress.py} (\code{rain\_loss}), so both exercise the
+shipped implementation. The constants they use are the shared model constants:
+the pluvial rain scale is \mskey{pluvial.rain_scale_mm}, the drying memory is
+\mskey{pluvial.dry_memory_days}, and the rain-loss ceiling and scale are
+\mskey{rain_loss.l_max} and \mskey{rain_loss.q_ref}.
 
-Their scenarios are fixed. D19 applies a
-$\codeconst{scoring.d19_rain_pulse_mm}$ mm pulse on
-\codeconst{scoring.d19_pulse_days} consecutive
-days and then \codeconst{scoring.d19_dry_days} dry days, with an activation
-floor of $\codeconst{scoring.d19_activation_floor}$
-(\code{d19\_pool\_persistence.py:78-90}); D20 evaluates the washout rule at
-$\codeconst{scoring.d20_no_washout_probe_mm}$,
-$\mskey{aquatic_stress.wash_threshold_mm}$,
-$\codeconst{scoring.d20_washout_probe_mm}$ and
-$\codeconst{scoring.d20_cap_probe_mm}$ mm
-(\code{d20\_washout\_response.py:45-63}).
+Their scenarios are fixed. D19 applies a 30\,mm pulse on three consecutive days
+and then ten dry days, with an activation floor of 0.05
+(\code{d19\_pool\_persistence.py}). D20 evaluates the rain loss at 0, 10 and
+40\,mm (\code{d20\_washout\_response.py}) and compares the mean over the 26
+rainy nights of the anchoring experiment with the measured excess loss of the
+first and the last instar.
 
 Their provenance is therefore \emph{model definition}: they assert that the
 contract's own rules still behave as the contract says. Their practical
 effect on the composite is that two of the thirteen dimensions are
 insensitive to the run being scored --- they can only contribute their full
 weight or collapse it, and they contribute the same value to every run.
+
+\subsection{Planned: D15, D19 and D20 in the pool design}
+\label{sec:poolscorers}
+
+\noindent\textbf{Status.} D19 and D20 are the pool-design scorers described below; they are
+built (\code{d19\_pool\_persistence.py}, \code{d20\_washout\_response.py}). D15 still reads the
+state-COG bands of the previous contract and is not yet rewritten for the pool design. The
+thirteen dimensions, their weights and the composite rule do not change; only what D15, D19 and
+D20 read and check changes.
+
+\begin{description}
+\item[D19, pool persistence.] It replays the pluvial recursion on one cell and checks the shape of
+the moisture curve, and it checks the property the registry guarantees by construction: with the rain state of a cell held at a fixed value $z$, the
+fraction of random pools that hold water equals $z$ within a tolerance, whatever the
+correlation between pool size and threshold (the thresholds are uniform on the unit interval).
+It still scores the contract and not the run, so the remark on \S\ref{sec:contractdims}
+(a dimension that contributes the same value to every run) applies to it unchanged, unless the
+scorer is changed to read the pool dump of the run.
+\item[D20, response to rain.] It checks the rain-loss curve at reference rainfalls. The loss of
+larvae to rain is a smooth, saturating function of the daily rainfall, zero without rain, with
+a ceiling \mskey{rain_loss.l_max} and a scale \mskey{rain_loss.q_ref}\,mm, scaled by the relative
+loss of each larval instar. The scorer is rewritten to check the shape (zero at no rain,
+monotone, saturating) and that its mean over the rainy nights of the experiment that anchors it
+reproduces the measured excess loss of the first and of the last instar within one standard
+error. Like D19, it scores the contract and not the run.
+\item[D15, persistence.] Today it reads the top patches of the per-day aquatic JSONs and the
+state COGs. It changes with the state contract: when the state COG publishes a single band of
+adult counts per cell, the scorer reads the counts of the cells and the aquatic JSON
+lists pools instead of patches, so the spatial-expansion sub-score is computed on cells. The three
+sub-scores and their geometric mean do not change.
+\end{description}
+
+\noindent\textbf{What does not change.} D1, which does not read a habitat potential, and the
+other ten composite dimensions, the gates, the registry rule and the scorecard contract. The
+thresholds of the scorers that are rewritten are written as constants of the scorer, so the
+generated parameter table is where a reader finds their values; this document does not type
+them.
 
 \section{The AOI convention: explicit in, resolved by convention}
 
@@ -1083,9 +1073,9 @@ nothing is wrong now, but there are two sources of truth and no rule about
 which wins when they disagree. \\
 \code{hard\_floor} & eleven composite dimensions & Never read anywhere in
 the package. Its intended role is not settled by the code. \\
-\code{aoi\_generalizable} & five of the six gates (\code{gates.py:46},
-\code{:87}, \code{:123}, \code{:154}, \code{:204}) & Never read
-anywhere in the package. The sixth gate, the urban-ratio gate, declares no
+\code{aoi\_generalizable} & four of the five gates (\code{gates.py:46},
+\code{:87}, \code{:123}, \code{:154}) & Never read
+anywhere in the package. The fifth gate, the urban-ratio gate, declares no
 such attribute at all; it carries \code{manual = True}
 (\code{gates.py:259}) instead. \\
 \end{longtable}
@@ -1105,7 +1095,7 @@ composite as if they were measurements of the run
 (\S\ref{sec:contractdims}). Their thresholds are also written literally
 instead of being taken from the declared minimum score: both compare their
 score against a literal of their own, equal to the minimum score the
-generated table lists for them (\code{d19\_pool\_persistence.py:144},
+generated table lists for them (\code{d19\_pool\_persistence.py},
 \code{d20\_washout\_response.py:83}), which coincides with their declared
 minimum score but breaks the uniform pattern.
 
@@ -1132,10 +1122,11 @@ for a decision.
 
 \begin{enumerate}
 \item \textbf{What do the state bands mean, as the scorers read them?} The
-      engine writes two raw adult-count bands, and three dimensions read
-      them with the vocabulary of a retired contract
-      (\S\ref{sec:dimensions}). Whether those three dimensions should be
-      re-specified or retired is not decided by the code.
+      engine writes one raw adult-count band since contract 5.0. Three
+      dimensions were written for the two bands of contract 4.0; two of them
+      (D1, D8) are retired and always skip, and D5 and D21 measure adult
+      presence (\S\ref{sec:dimensions}). Whether D5 and D21 should be
+      re-specified is not decided by the code.
 \item \textbf{What is \code{hard\_floor} for?} It is declared and never read.
       Whether it is meant to be a hard rejection threshold, a reporting band,
       or residue of the deleted harness is not decided by the code.
@@ -1206,7 +1197,7 @@ for a decision.
 \item \textbf{Engineering prior.} Numbers with no literature behind them,
       written straight into the scorer: the activation floor and pulse of
       D19, the sampling cap of G6, the wall-time target of G10, the
-      reference population of G12, the tolerance and pass fraction of G14,
+      reference population of G12,
       the urban-ratio limit of G24, the coverage radii of D16.
 \item \textbf{Scenario default.} The choices the two campaigns make: the
       detection campaign's run length, the number of simulated years and
