@@ -62,11 +62,13 @@ Cada cambio se comprobó con `tools/abm_regression.py` (4 casos, salidas compara
 | Sin transmisión | 26,5 s | 6,9 s (3,8 veces) |
 | Con transmisión | 33,9 s | 14,2 s (2,4 veces; la transmisión sigue en serie) |
 
-**Año completo de Accra** (enero a diciembre de 2024, siembra uniforme, lluvia CHIRPS 2.0, GIF cada 3 días): **1 725 s (29 min)**, 13,2 GB de pico, 6,1·10⁹ adultos-día. Estimación de la corrida anterior al trabajo, por extrapolación: varias horas y no cabía en memoria. La población llega a 1,24·10⁸ adultos el día 354: el crecimiento sigue ahí (es del modelo, no del rendimiento).
+**Año completo de Accra** (enero a diciembre de 2024, siembra uniforme, lluvia CHIRPS 2.0, GIF cada 3 días): **1 725 s (29 min)**, 13,2 GB de pico, 6,1·10⁹ adultos-día. Estimación de la corrida anterior al trabajo, por extrapolación: varias horas y no cabía en memoria. La población llegó a 1,24·10⁸ adultos el día 354, pero con un viento erróneo (ver abajo).
+
+**Año completo de Accra con el viento de todo 2024** (ERA5 100 m, 1 464 pasos, bajado con el backend de Earth Engine y alineado por fecha): **1 260 s (21 min)**, 1,5 GB de pico, 3,8·10⁸ adultos-día. La población llega a un máximo de 8,1·10⁶ adultos el día 357, quince veces menos que con viento cero: el viento real saca mosquitos del área. El GIF está en `runs/charcas_gifs/accra_2024_anual_viento_real.gif` (no versionado).
 
 **Hallazgos que no son de rendimiento**
 
-*   **El viento de Accra solo cubre junio de 2024** (`manifest.json`, 120 pasos) y el motor lo indexa por día de simulación. Una corrida desde enero usa viento de junio los 30 primeros días y **viento cero el resto**. Es anterior a este trabajo, no se ha tocado y afecta a lo que mide el motor (la decisión 1 del viento a 100 m es otra cuestión). Hace falta bajar un año de ERA5 y decidir si se indexa por fecha.
+*   **Viento de Accra (resuelto).** El archivo cubría solo junio de 2024 y el motor lo indexaba por día de simulación: una corrida desde enero usaba viento de junio 30 días y viento cero el resto. Ahora el motor lee `valid_time` y alinea por fecha (`wind_field.cpp`, prueba `test_wind_field`); fuera del rango del archivo avisa y usa cero. Con un año de ERA5 la población máxima de Accra baja de 1,24·10⁸ a 8,1·10⁶: el crecimiento descontrolado de la corrida anterior era en buena parte un artefacto del viento cero. El archivo de `data/` sigue siendo el de junio; la copia de un año está solo en la carpeta de pruebas.
 *   **Perfil con 4·10⁶ adultos** (motor actual, hilo principal): búsqueda de huésped 58 %, búsqueda de charca 12 %, mortalidad 7 %, banco acuático 5 %, resto 18 %.
 
 **No hecho y por qué**
