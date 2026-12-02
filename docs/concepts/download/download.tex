@@ -375,9 +375,11 @@ Loader & Provider & Credential & Manifest key & Output \\
 none (public) & \code{chirps\allowbreak\_rainfall\allowbreak\_daily},
 \code{chirps\allowbreak\_rainfall\allowbreak\_daily\allowbreak\_v2} &
 \code{rainfall\allowbreak\_daily}, \code{v2\allowbreak\_rainfall\allowbreak\_daily} \\
-\code{era5} & Copernicus CDS, ERA5-Land daily statistics and
-ERA5 single-levels reanalysis & \code{cds} (\code{\textasciitilde/.cdsapirc}
-or \code{CDSAPI\_RC}) &
+\code{era5} & Google Earth Engine: ERA5-Land daily aggregates and ERA5
+hourly 100 m wind (default); Copernicus CDS with
+\code{MAL\_ERA5\_BACKEND=cds} & \code{earthengine} (\code{earthengine
+authenticate}); \code{cds} (\code{\textasciitilde/.cdsapirc} or
+\code{CDSAPI\_RC}) with the CDS backend &
 \code{era5\allowbreak\_air\allowbreak\_temp\allowbreak\_daily},
 \code{wind} & \code{air\allowbreak\_temp\allowbreak\_daily},
 \code{wind\_6hourly} \\
@@ -1053,8 +1055,9 @@ raises \code{RuntimeError} naming the project and the one-line fix
 (\code{mal-commonlib/src/mal\_commonlib/data/loaders/dynamic\_world.py:149-159}),
 never opening an interactive browser flow; the ERA5 loader raises
 \code{RuntimeError} when the CDS client cannot be constructed, naming the
-expected configuration (\code{.../era5.py:201-208}, and again for the wind
-product at \code{...:402-409}).
+expected configuration (\code{era5.py}, \code{\_cds\_client}); with the
+default Earth Engine backend the ERA5 loader reuses the Earth Engine
+credentials check above.
 
 The Earth Engine loader also installs a shim around the OAuth module's
 application-default-credentials probe, so that an unreadable Google Cloud
@@ -1439,8 +1442,13 @@ its own, though, and each of them has a default and a failure mode:
 Parameter & Default & What breaks when it is wrong \\
 \midrule
 \endhead
+\code{MAL\_ERA5\_BACKEND} & \code{earthengine} & \code{cds} selects the CDS
+backend for ERA5 and then needs \code{CDSAPI\_RC} or
+\code{\textasciitilde/.cdsapirc}; any other value stops the ERA5 loader with
+an error (\code{era5.py}, \code{era5\_backend}) \\
 \code{CDSAPI\_RC} & unset; the probe then falls back to
-\code{\textasciitilde/.cdsapirc} & the CDS probe fails, the ERA5 loader is
+\code{\textasciitilde/.cdsapirc} & with \code{MAL\_ERA5\_BACKEND=cds} the CDS
+probe fails, the ERA5 loader is
 skipped with the status \code{auth missing}, and the run continues without
 temperature or wind --- no error, no product
 (\code{runner.py:22-33}) \\

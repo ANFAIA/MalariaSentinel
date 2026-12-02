@@ -4,15 +4,19 @@ Public surface:
     load_era5_air_temp_daily(aoi, *, years, months=None, cache_dir=None) -> xr.DataArray
     load_era5_wind_6hourly(aoi, *, years, months=None, cache_dir=None) -> xr.Dataset
 
-Source: Copernicus CDS — ``derived-era5-land-daily-statistics`` dataset.
+Source: by default Google Earth Engine (``ECMWF/ERA5_LAND/DAILY_AGGR`` for
+air temperature, ``ECMWF/ERA5/HOURLY`` for 100 m wind; see
+``mal_commonlib/data/era5_earthengine.py``). The same products come from Copernicus CDS when
+``MAL_ERA5_BACKEND=cds`` is set: the ``derived-era5-land-daily-statistics`` dataset
+(air temperature) and ``reanalysis-era5-single-levels`` (wind).
 Variable: ``2m_temperature`` (daily mean, K -> daily °C).
 
 Auth:
-    ERA5-Land requires CDS API credentials (``~/.cdsapirc`` or
-    ``CDSAPI_URL``/``CDSAPI_KEY`` env vars). In an env without those, the
-    loader raises ``RuntimeError`` with a clear message. See
-    ``op-m1-3a-data-layer-auth`` runbook for the
-    data-layer auth runbook.
+    Default (``MAL_ERA5_BACKEND=earthengine``): the Earth Engine OAuth
+    credentials used by the Dynamic World loader (``earthengine authenticate``
+    once). ``MAL_ERA5_BACKEND=cds``: CDS API credentials (``~/.cdsapirc`` or
+    ``CDSAPI_URL``/``CDSAPI_KEY`` env vars). A missing credential raises
+    ``RuntimeError`` with the fix.
 
 Notes:
     * Contract v3.0 names the channel after what it actually measures:
@@ -45,6 +49,7 @@ import rioxarray  # noqa: F401 — registers the .rio accessor
 import xarray as xr
 
 from mal_commonlib.aoi import AOI
+from mal_commonlib.data import era5_earthengine as _ee_backend
 from mal_commonlib.model_constants import model_constant
 
 
@@ -64,6 +69,43 @@ ERA5_VARIABLE_NETCDF_ALIAS: dict[str, str] = {
 
 
 # -- helpers ----------------------------------------------------------------
+
+# Where the ERA5 files come from. ``earthengine`` (default): Google Earth
+# Engine, validated against CDS downloads and about 100x faster; no CDS
+# account needed. ``cds``: the Copernicus CDS API (needs ~/.cdsapirc).
+ERA5_BACKEND_ENV: str = "MAL_ERA5_BACKEND"
+ERA5_BACKENDS: tuple[str, ...] = ("earthengine", "cds")
+
+
+def era5_backend() -> str:
+    """The ERA5 source selected by ``MAL_ERA5_BACKEND`` (default ``earthengine``)."""
+    name = os.environ.get(ERA5_BACKEND_ENV, "earthengine").strip().lower()
+    if name not in ERA5_BACKENDS:
+        raise ValueError(
+            f"{ERA5_BACKEND_ENV}={name!r} is not one of {ERA5_BACKENDS}"
+        )
+    return name
+
+
+def _cds_client(label: str):
+    """A ``cdsapi.Client``; raises RuntimeError with the setup hint when auth is missing."""
+    import cdsapi
+
+    try:
+        return cdsapi.Client()
+    except Exception as e:
+        raise RuntimeError(
+            f"{label} requires CDS auth. Configure ~/.cdsapirc or "
+            "CDSAPI_URL/KEY env vars, or use the Earth Engine backend "
+            f"(MAL_ERA5_BACKEND=earthengine, the default). (cdsapi raised: {e})"
+        ) from e
+
+
+def _padded_wsen(bbox_wsen: tuple[float, float, float, float]) -> tuple[float, float, float, float]:
+    """AOI bbox (W, S, E, N) padded by the same margin the CDS request uses."""
+    w, s, e, n = bbox_wsen
+    pad = float(os.environ.get("ERA5_AREA_PAD_DEG", ERA5_AREA_PAD_DEG))
+    return w - pad, s - pad, e + pad, n + pad
 
 
 def _default_cache_dir() -> pathlib.Path:
@@ -198,24 +240,21 @@ def _load_era5_air_temp_single(
     cache_dir: pathlib.Path,
 ) -> xr.DataArray:
     """Load a single (year, month) of ERA5 daily 2 m air temperature for the AOI."""
-    import cdsapi
-
-    try:
-        client = cdsapi.Client()
-    except Exception as e:
-        raise RuntimeError(
-            "ERA5-Land requires CDS auth. Configure ~/.cdsapirc or "
-            "CDSAPI_URL/KEY env vars. See op-m1-3a-data-layer-auth for "
-            f"details. (cdsapi raised: {e})"
-        ) from e
-
     target = cache_dir / f"era5_{ERA5_VARIABLE}_{year:04d}_{month:02d}.nc"
+    # CDS auth is checked up front, as before the Earth Engine backend existed.
+    client = None if era5_backend() == "earthengine" else _cds_client("ERA5-Land")
 
     if not target.exists():
-        request = _cds_request(year, month, aoi.bbox)
-        result = client.retrieve(ERA5_DATASET, request, target=str(target))
-        if not target.exists():
-            result.download(str(target))
+        if client is None:
+            w, s, e, n = _padded_wsen(aoi.bbox)
+            _ee_backend.export_air_temp_month(
+                target, north=n, west=w, south=s, east=e, year=year, month=month
+            )
+        else:
+            request = _cds_request(year, month, aoi.bbox)
+            result = client.retrieve(ERA5_DATASET, request, target=str(target))
+            if not target.exists():
+                result.download(str(target))
 
     ds = xr.open_dataset(str(target))
     if ERA5_VARIABLE in ds.data_vars or ERA5_VARIABLE in ds:
@@ -399,19 +438,10 @@ def _download_era5_wind(
     else:
         months_int = list(months)
 
-    import cdsapi
-
-    try:
-        client = cdsapi.Client()
-    except Exception as e:
-        raise RuntimeError(
-            "ERA5 wind requires CDS auth. Configure ~/.cdsapirc or "
-            "CDSAPI_URL/KEY env vars. See op-m1-3a-data-layer-auth for "
-            f"details. (cdsapi raised: {e})"
-        ) from e
-
     cdir = cache_dir if cache_dir is not None else _default_cache_dir()
     cdir.mkdir(parents=True, exist_ok=True)
+    use_ee = era5_backend() == "earthengine"
+    client = None if use_ee else _cds_client("ERA5 wind")
 
     monthly_files: list[str] = []
     for year in sorted(years):
@@ -422,20 +452,27 @@ def _download_era5_wind(
 
             target = cdir / f"era5_wind_6h_{year}_{month_str}.nc"
             if not target.exists():
-                client.retrieve(
-                    ERA5_WIND_DATASET,
-                    {
-                        "product_type": "reanalysis",
-                        "variable": ERA5_WIND_VARIABLES,
-                        "year": str(year),
-                        "month": [month_str],
-                        "day": days,
-                        "time": ERA5_WIND_TIMES,
-                        "area": ERA5_WIND_GHANA_AOI,
-                        "format": "netcdf",
-                    },
-                    str(target),
-                )
+                if use_ee:
+                    # ERA5_WIND_GHANA_AOI is CDS-ordered [N, W, S, E].
+                    n, w, s, e = ERA5_WIND_GHANA_AOI
+                    _ee_backend.export_wind_month(
+                        target, north=n, west=w, south=s, east=e, year=year, month=m_int
+                    )
+                else:
+                    client.retrieve(
+                        ERA5_WIND_DATASET,
+                        {
+                            "product_type": "reanalysis",
+                            "variable": ERA5_WIND_VARIABLES,
+                            "year": str(year),
+                            "month": [month_str],
+                            "day": days,
+                            "time": ERA5_WIND_TIMES,
+                            "area": ERA5_WIND_GHANA_AOI,
+                            "format": "netcdf",
+                        },
+                        str(target),
+                    )
             monthly_files.append(str(target))
 
     datasets = [xr.open_dataset(f) for f in monthly_files]
@@ -444,6 +481,15 @@ def _download_era5_wind(
         ds.close()
 
     return merged
+
+
+def _wind_covers(path: pathlib.Path, years: Sequence[int], months: Sequence[int]) -> bool:
+    """True when the merged wind file holds a time step for every (year, month) requested."""
+    with xr.open_dataset(path) as ds:
+        t = np.asarray(ds.valid_time.values).astype("datetime64[M]")
+    have = {(int(str(m)[:4]), int(str(m)[5:7])) for m in np.unique(t)}
+    want = {(y, m) for y in years for m in months}
+    return want <= have
 
 
 def load_era5_wind_6hourly(
@@ -472,7 +518,13 @@ def load_era5_wind_6hourly(
     year_str = "_".join(str(y) for y in sorted(years))
     merged_path = cdir / f"wind_6hourly_{year_str}.nc"
 
-    if merged_path.exists() and merged_path.stat().st_size > 0:
+    months_int = list(range(1, 13)) if months is None else list(months)
+    # The merged file is named by year only, so a file written for a subset
+    # of months (e.g. June alone) would otherwise be served for any request
+    # on those years. Reuse it only if it covers every requested (year, month).
+    if merged_path.exists() and merged_path.stat().st_size > 0 and _wind_covers(
+        merged_path, years, months_int
+    ):
         return xr.open_dataset(merged_path)
 
     ds = _download_era5_wind(years, months=months, cache_dir=cache_dir)
@@ -483,7 +535,9 @@ def load_era5_wind_6hourly(
 DOWNLOADER = {
     "name": "era5",
     "description": "ERA5 reanalysis: daily air temperature, wind",
-    "requires_auth": ["cds"],
+    # Default backend is Earth Engine (see ERA5_BACKEND_ENV). With
+    # MAL_ERA5_BACKEND=cds the loaders need ~/.cdsapirc instead.
+    "requires_auth": ["earthengine"],
     "license": "Copernicus-Cite",
     "attribution": (
         "Contains modified Copernicus Climate Change Service information "
