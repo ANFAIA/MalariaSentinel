@@ -98,6 +98,7 @@ class PoolParams:
 
     @classmethod
     def from_yaml(cls, path: Path | str | None = None) -> PoolParams:
+        """Read the `pools` and `pluvial` sections of the model constants (default file if no path)."""
         cfg = yaml.safe_load(Path(path or DEFAULT_YAML).read_text())
         pools, pluvial = cfg["pools"], cfg["pluvial"]
         return cls(

@@ -546,10 +546,13 @@ struct RainLossCfg {
     double l_max = 0.0;
     /// Rain scale Q_ref (mm) (`rain_loss.q_ref`).
     double q_ref = 0.0;
-    /// Relative loss of L1..L4 (`rain_loss.stage_ratio_l1` .. `_l4`).
+    /// Relative loss of L1 (`rain_loss.stage_ratio_l1`).
     double stage_ratio_l1 = 0.0;
+    /// Relative loss of L2 (`rain_loss.stage_ratio_l2`).
     double stage_ratio_l2 = 0.0;
+    /// Relative loss of L3 (`rain_loss.stage_ratio_l3`).
     double stage_ratio_l3 = 0.0;
+    /// Relative loss of L4 (`rain_loss.stage_ratio_l4`).
     double stage_ratio_l4 = 0.0;
     /// Relative loss of eggs (`rain_loss.egg_ratio`).
     double egg_ratio = 0.0;

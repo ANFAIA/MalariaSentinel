@@ -54,6 +54,7 @@ def grid_centres(
     Centres snap to the ``res`` lattice, which is where ERA5 places its points.
     """
     def snap(x: float) -> float:
+        """Round a coordinate to the nearest point of the ``res`` lattice."""
         return float(np.round(x / res) * res)
 
     lat0, lat1 = snap(north), snap(south)
