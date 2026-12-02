@@ -107,12 +107,15 @@ jobs:
       BASE_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.base || github.base_ref }}
     steps:
       - name: Check out the merge result
+        # (`pull_request.merge_ref` is not a payload field: it expanded to
+        # nothing and the checkout fell back to the base branch, so base
+        # and head were the same commit and every diff was empty.)
         # The merge ref is the base branch with the pull request merged
         # into it: the content to review, with the base's history, so
         # the diff is computable.
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || github.event.pull_request.merge_ref }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || format('refs/pull/{0}/merge', github.event.pull_request.number) }}
           fetch-depth: 0
           persist-credentials: false
 
