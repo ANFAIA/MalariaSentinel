@@ -95,6 +95,7 @@ def build_host_static_nc(
     chickens: np.ndarray | None = None,
     building_fraction: np.ndarray | None = None,
     wildlife_host_proxy: np.ndarray | None = None,
+    human_male_fraction: np.ndarray | None = None,
 ) -> pathlib.Path:
     """Write the static host density NetCDF for the ABM engine.
 
@@ -108,6 +109,9 @@ def build_host_static_nc(
         * ``chickens``            — chickens per ABM cell (float32, optional)
         * ``building_fraction``   — building footprint fraction [0,1] (float32, optional)
         * ``wildlife_host_proxy`` — wildlife host suitability [0,1] (float32, optional)
+        * ``human_male_fraction`` — men / people per cell [0,1] (float32, optional;
+          WorldPop age-sex structure, plan individualization-paso-2d D-13 A). A
+          file without it makes the engine use ``mobility.male_fraction_default``.
 
     Global attributes include CRS WKT, grid transform, and nodata sentinel.
 
@@ -215,6 +219,14 @@ def build_host_static_nc(
             attrs={"long_name": "Wildlife host proxy suitability", "units": "suitability [0,1]", "nodata": nodata},
         )
         all_vars.append("wildlife_host_proxy")
+    if human_male_fraction is not None:
+        assert human_male_fraction.shape == (H, W), f"human_male_fraction shape {human_male_fraction.shape} != ({H}, {W})"
+        ds["human_male_fraction"] = xr.DataArray(
+            human_male_fraction.astype(np.float32), dims=("y", "x"),
+            attrs={"long_name": "Fraction of men per cell (WorldPop age-sex structure)",
+                   "units": "fraction [0,1]", "nodata": nodata},
+        )
+        all_vars.append("human_male_fraction")
 
     # Write CRS as a coordinate variable (CF convention)
     crs_var = xr.DataArray(
@@ -245,6 +257,7 @@ def write_manifest(
     chickens: np.ndarray | None = None,
     building_fraction: np.ndarray | None = None,
     wildlife_host_proxy: np.ndarray | None = None,
+    human_male_fraction: np.ndarray | None = None,
 ) -> pathlib.Path:
     """Write a JSON manifest describing the host static NetCDF.
 
@@ -292,6 +305,8 @@ def write_manifest(
         manifest["variables"].append(_stats(building_fraction, "building_fraction"))
     if wildlife_host_proxy is not None:
         manifest["variables"].append(_stats(wildlife_host_proxy, "wildlife_host_proxy"))
+    if human_male_fraction is not None:
+        manifest["variables"].append(_stats(human_male_fraction, "human_male_fraction"))
 
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(manifest, indent=2))

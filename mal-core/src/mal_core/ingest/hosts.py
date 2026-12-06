@@ -28,6 +28,7 @@ from mal_commonlib.data.host_utils import (
 from mal_commonlib.data.loaders.ghsl import load_ghsl_urban_class
 from mal_commonlib.data.loaders.glw import load_glw_livestock
 from mal_commonlib.data.loaders.worldpop import load_worldpop_population
+from mal_commonlib.data.loaders.worldpop_agesex import load_worldpop_male_fraction
 
 from ._shared import register_dataset
 
@@ -42,6 +43,7 @@ def build_host_dataset(
     cache_dir: pathlib.Path | None = None,
     skip_buildings: bool = False,
     skip_wildlife: bool = False,
+    skip_sex: bool = False,
 ) -> dict:
     """Build static host density NetCDF for the ABM engine.
 
@@ -53,6 +55,9 @@ def build_host_dataset(
         skip_buildings: skip Overture buildings (use urban_class heuristic).
         skip_wildlife: skip wildlife host proxy (use the neutral constant
             applied in this module).
+        skip_sex: skip the WorldPop age-sex structure (~1.3 GB of source
+            rasters); ``host_static.nc`` then has no ``human_male_fraction``
+            and the engine uses ``mobility.male_fraction_default``.
 
     Returns:
         dict with 'nc_path', 'manifest_path', and stats.
@@ -182,6 +187,29 @@ def build_host_dataset(
             print("  Using constant 0.3.", file=sys.stderr)
             wildlife_proxy = np.full((h, w), 0.3, dtype=np.float32)
 
+    # 5b. Fraction of men per cell (WorldPop age-sex structure, R2024B). Optional:
+    # a failure leaves the variable out and the engine fills the default
+    # (mobility.male_fraction_default), as for a host_static.nc that predates it.
+    male_fraction = None
+    if not skip_sex:
+        try:
+            sex_da = load_worldpop_male_fraction(aoi, cache_dir=cache_dir)
+            male_fraction = sex_da.values.astype(np.float32)
+            default = float(CONFIG["mobility"]["male_fraction_default"])
+            no_data = (male_fraction == _NODATA) | ~np.isfinite(male_fraction)
+            results["male_fraction_filled_cells"] = int(no_data.sum())
+            male_fraction = np.where(no_data, np.float32(default), male_fraction)
+            valid = ~no_data
+            if valid.any():
+                results["male_fraction_mean"] = float(male_fraction[valid].mean())
+                q1, q3 = np.percentile(male_fraction[valid], [25, 75])
+                # Measurement S of the plan: dispersion between cells.
+                results["male_fraction_iqr"] = float(q3 - q1)
+        except Exception as exc:
+            print(f"  WARNING: WorldPop age-sex loader failed: {exc}", file=sys.stderr)
+            print("  Omitting human_male_fraction (default fraction applies).", file=sys.stderr)
+            male_fraction = None
+
     # 6. Write NetCDF + manifest
     output_dir.mkdir(parents=True, exist_ok=True)
     nc_path = output_dir / f"{aoi.slug}_host_static.nc"
@@ -197,6 +225,7 @@ def build_host_dataset(
         chickens=livestock_totals.get("chickens"),
         building_fraction=building_frac,
         wildlife_host_proxy=wildlife_proxy,
+        human_male_fraction=male_fraction,
     )
     manifest_path = write_manifest(
         output_path=nc_path,
@@ -210,6 +239,7 @@ def build_host_dataset(
         chickens=livestock_totals.get("chickens"),
         building_fraction=building_frac,
         wildlife_host_proxy=wildlife_proxy,
+        human_male_fraction=male_fraction,
     )
 
     results["nc_path"] = str(nc_path)
@@ -223,11 +253,13 @@ def build_host_dataset(
         required_for_abm=True,
         variables=["human", "cattle", "goats", "sheep", "pigs",
                     "chickens", "urban_class", "building_fraction",
-                    "wildlife_host_proxy"],
+                    "wildlife_host_proxy"]
+                  + (["human_male_fraction"] if male_fraction is not None else []),
         format="nc",
         license="CC-BY-4.0+ODbL-1.0+NASA-Cite",
         attribution=(
-            "Derived from WorldPop (CC BY 4.0), FAO GLW4 (CC BY 4.0), "
+            "Derived from WorldPop (CC BY 4.0; population and, for the "
+            "fraction of men, the R2024B age and sex structures), FAO GLW4 (CC BY 4.0), "
             "GHS-SMOD (© EU/JRC, CC BY 4.0), Overture buildings "
             "(© OpenStreetMap contributors, Overture Maps Foundation, "
             "ODbL 1.0) and ESA WorldCover (© ESA WorldCover project [2021] "
