@@ -2,8 +2,8 @@
 // test_human_routines.cpp — daily mobility of people (plan
 // individualization-paso-2d, F1): sex, fixed displacement, who is away per
 // phase and day, and the indoor mask. Cases of section 7.2 of the plan:
-// B, C, D, E, F, G, H, L, M, Q, R and S. (A, I, J, K, N and P belong to F2:
-// they need `set_phase` and the phase-major flight loop.)
+// B, C, D, E, F, G, H, L, M, Q, R and S (F1), and A, I, J, K, N and P (F2:
+// `set_phase`, the phase-major flight loop and the bite event position).
 //
 // The proportions are compared with the table of the plan at +-3 sigma of a
 // binomial; the hash is deterministic, so a failure is a defect, not noise.
@@ -25,11 +25,17 @@
 #include <utility>
 #include <vector>
 
+#include "mal_abm_fast/aoi.hpp"
+#include "mal_abm_fast/bite_ledger.hpp"
 #include "mal_abm_fast/config.hpp"
+#include "mal_abm_fast/host_cascade.hpp"
 #include "mal_abm_fast/host_landscape.hpp"
 #include "mal_abm_fast/human_state.hpp"
 #include "mal_abm_fast/mobility_hash.hpp"
+#include "mal_abm_fast/mosquito_submodel.hpp"
 #include "mal_abm_fast/prng.hpp"
+#include "mal_abm_fast/round_model.hpp"
+#include "mal_abm_fast/species_params.hpp"
 #include "mal_abm_fast/wire.hpp"
 
 namespace mal_abm_fast {
@@ -722,6 +728,426 @@ TEST(HumanRoutines, S_TheMaskIsAPureFunctionOfIdPhaseAndDay) {
     // Nobody counted indoors with the default (off) configuration's zero fractions.
     HumanCompartmentGrid off = make_grid(3, 3, 10.0f, MobilityConfig{});
     for (uint8_t b : off.people().indoor_mask) EXPECT_EQ(b, 0);
+}
+
+
+// ===========================================================================
+// F2: set_phase, the phase-major flight loop and the bite event position
+// ===========================================================================
+
+// Everybody away in the phases listed (fraction 1), nobody in the others.
+MobilityConfig away_in(std::initializer_list<int> phases, float radius = 1000.0f) {
+    MobilityConfig c;
+    c.out_radius_person_m = radius;
+    for (const int p : phases) c.out_fraction[p][0] = c.out_fraction[p][1] = 1.0f;
+    return c;
+}
+
+HumanCompartmentGrid people_at(const std::vector<std::pair<double, double>>& xy, const MobilityConfig& cfg,
+                               uint64_t seed = kSeed) {
+    HumanCompartmentGrid g;
+    g.init(10, 10, std::vector<float>(100, 0.0f), 12, 20, 180, false, 0.0, kCellM, seed);
+    g.set_mobility(cfg);
+    std::vector<HumanSeed> seeds;
+    for (const auto& [x, y] : xy) {
+        HumanSeed p;
+        p.x = x;
+        p.y = y;
+        seeds.push_back(p);
+    }
+    g.set_individuals(seeds);
+    g.build_spatial_index(25.0);
+    return g;
+}
+
+bool at_home(const HumanCompartmentGrid& g) {
+    const auto& p = g.people();
+    return p.cur_x == p.home_x && p.cur_y == p.home_y;
+}
+
+TEST(HumanRoutines, I_TheIndexOfAPhaseHoldsThePeopleWhereThePhasePutsThem) {
+    std::vector<std::pair<double, double>> xy;       // 9 people, 3 km apart: no overlap at R = 1 km
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j) xy.push_back({1500.0 + 3000.0 * i, 1500.0 + 3000.0 * j});
+    HumanCompartmentGrid g = people_at(xy, away_in({1}));    // away in EVENING only
+    ASSERT_TRUE(g.mobility().enabled());
+    const int64_t builds0 = g.index_builds();
+    g.set_phase(1, 3);
+    EXPECT_EQ(g.index_builds(), builds0 + 1);
+    EXPECT_EQ(g.index_phase(), 1);
+    EXPECT_FALSE(g.index_stale());
+    for (size_t i = 0; i < g.people().size(); ++i) {
+        const auto pos = g.position(i, 1, 3);
+        ASSERT_EQ(g.people().cur_x[i], pos.first);
+        ASSERT_EQ(g.people().cur_y[i], pos.second);
+        const double dist = std::hypot(pos.first - g.people().home_x[i], pos.second - g.people().home_y[i]);
+        ASSERT_GT(dist, 5.0) << "person " << i << " must be away in EVENING";
+        HumanCompartmentGrid::SegmentHit hit;
+        ASSERT_TRUE(g.nearest_to_segment(pos.first, pos.second, pos.first, pos.second, 1.0, hit));
+        EXPECT_EQ(hit.person, static_cast<int64_t>(i));
+        EXPECT_DOUBLE_EQ(hit.d_min, 0.0);
+        // Her home is empty in this phase.
+        EXPECT_FALSE(g.nearest_to_segment(g.people().home_x[i], g.people().home_y[i],
+                                          g.people().home_x[i], g.people().home_y[i], 1.0, hit));
+    }
+    // The same (phase, day) again is free; another day or phase rebuilds.
+    g.set_phase(1, 3);
+    EXPECT_EQ(g.index_builds(), builds0 + 1);
+    g.set_phase(1, 4);
+    EXPECT_EQ(g.index_builds(), builds0 + 2);
+    // Nobody is away in DAY: the index holds the people at home.
+    g.set_phase(0, 4);
+    EXPECT_TRUE(at_home(g));
+    for (size_t i = 0; i < g.people().size(); ++i) {
+        HumanCompartmentGrid::SegmentHit hit;
+        ASSERT_TRUE(g.nearest_to_segment(g.people().home_x[i], g.people().home_y[i],
+                                         g.people().home_x[i], g.people().home_y[i], 1.0, hit));
+        EXPECT_EQ(hit.person, static_cast<int64_t>(i));
+    }
+}
+
+TEST(HumanRoutines, I_SetPhaseHomeRestoresThePositionsAndMarksTheIndexStale) {
+    HumanCompartmentGrid g = people_at({{2000.0, 2000.0}, {6000.0, 6000.0}}, away_in({1, 2}));
+    g.set_phase(1, 0);
+    ASSERT_FALSE(at_home(g));
+    const int64_t builds = g.index_builds();
+    g.set_phase(HumanCompartmentGrid::kPhaseHome, 0);
+    EXPECT_TRUE(at_home(g));                         // the debug dump, the viz and the tests see the house
+    EXPECT_TRUE(g.index_stale());                    // ... but the index is not rebuilt for it
+    EXPECT_EQ(g.index_phase(), HumanCompartmentGrid::kPhaseHome);
+    EXPECT_EQ(g.index_builds(), builds);
+    g.set_phase(0, 1);                               // the next day's DAY rebuilds it
+    EXPECT_FALSE(g.index_stale());
+    EXPECT_EQ(g.index_builds(), builds + 1);
+}
+
+TEST(HumanRoutines, I_SetPhaseWithTheMechanismOffNeverMovesNorRebuilds) {
+    HumanCompartmentGrid g = people_at({{2000.0, 2000.0}, {6000.0, 6000.0}}, MobilityConfig{});
+    const int64_t builds = g.index_builds();
+    for (int p = 0; p < kMobilityPhases; ++p) g.set_phase(p, 2);
+    g.set_phase(HumanCompartmentGrid::kPhaseHome, 2);
+    EXPECT_EQ(g.index_builds(), builds);
+    EXPECT_TRUE(at_home(g));
+    EXPECT_FALSE(g.index_stale());
+    EXPECT_THROW(people_at({{1.0, 1.0}}, away_in({1})).set_phase(4, 0), std::invalid_argument);
+}
+
+TEST(HumanRoutines, J_TheIndexOfAPhaseIsInvalidatedWhenThePeopleChange) {
+    HumanCompartmentGrid g = people_at({{2000.0, 2000.0}, {6000.0, 6000.0}}, away_in({1}));
+    g.set_phase(1, 0);
+    ASSERT_TRUE(g.has_spatial_index());
+    // set_individuals replaces the population: the index of the phase goes (R-9).
+    g.set_individuals({HumanSeed{3000.0, 3000.0}});
+    EXPECT_FALSE(g.has_spatial_index());
+    EXPECT_EQ(g.index_phase(), HumanCompartmentGrid::kPhaseHome);
+    EXPECT_FALSE(g.index_stale());
+    HumanCompartmentGrid::SegmentHit hit;
+    EXPECT_FALSE(g.nearest_to_segment(3000.0, 3000.0, 3000.0, 3000.0, 50.0, hit));
+    EXPECT_TRUE(at_home(g));
+}
+
+TEST(HumanRoutines, J_AStaleIndexIsRefusedInDebugBuilds) {
+    HumanCompartmentGrid g = people_at({{2000.0, 2000.0}}, away_in({1}));
+    g.set_phase(1, 0);
+    g.set_phase(HumanCompartmentGrid::kPhaseHome, 0);
+    ASSERT_TRUE(g.index_stale());
+    HumanCompartmentGrid::SegmentHit hit;
+#ifndef NDEBUG
+    EXPECT_DEATH(g.nearest_to_segment(2000.0, 2000.0, 2000.0, 2000.0, 50.0, hit), "stale");
+#else
+    GTEST_LOG_(INFO) << "release build: the stale-index assertion is compiled out; index_stale() is the observable";
+#endif
+    g.set_phase(1, 1);                               // a phase makes it usable again
+    EXPECT_FALSE(g.index_stale());
+}
+
+TEST(HumanRoutines, K_ALockedPersonWhoMovedFarAwayIsLostAtTheFirstTrackStep) {
+    const CascadeParams cp = CascadeParams::for_species(MosquitoSpeciesId::ANOPHELES_COLUZZII);
+    // EVENING: at home; NIGHT: away (a displacement well beyond the olfactory band).
+    MobilityConfig cfg = away_in({2});
+    uint64_t seed = 1;
+    HumanCompartmentGrid g = people_at({{5000.0, 5000.0}}, cfg, seed);
+    while (std::hypot(g.displacement(0).first, g.displacement(0).second) < 3.0 * cp.olfactory_radius_m) {
+        ASSERT_LT(++seed, 500u);
+        g = people_at({{5000.0, 5000.0}}, cfg, seed);
+    }
+    const double budget_s = cp.directed_flight_budget_h * 3600.0;
+    auto locked_female = [&]() {
+        FlightState fs;
+        fs.x = 5010.0;
+        fs.y = 5000.0;
+        fs.locked_person = 0;                        // locked in the previous phase
+        fs.stage = CascadeStage::PLUME;
+        fs.flight_used_s = budget_s - 0.01;          // 10 ms left: one decision, no more
+        return fs;
+    };
+    Prng r1(5), r2(5);
+    // Control: the person is where she was (EVENING) -> the lock holds.
+    g.set_phase(1, 0);
+    FlightState control = locked_female();
+    const PhaseOutcome o1 = fly_phase(cp, g, control, 1, WindSample{}, 10000.0, 10000.0, r1);
+    EXPECT_EQ(control.locked_person, 0);
+    EXPECT_FALSE(o1.landed);
+    // NIGHT: the person is > 3 * olfactory_radius_m away -> back to activation.
+    g.set_phase(2, 0);
+    FlightState moved = locked_female();
+    const PhaseOutcome o2 = fly_phase(cp, g, moved, 2, WindSample{}, 10000.0, 10000.0, r2);
+    EXPECT_EQ(moved.locked_person, -1);
+    EXPECT_FALSE(o2.landed);
+}
+
+TEST(HumanRoutines, N_TwoPeopleAtTheSameExactPositionTheGreaterIndexWins) {
+    HumanCompartmentGrid g = people_at({{4000.0, 4000.0}, {4000.0, 4000.0}, {4000.0, 4000.0}}, MobilityConfig{});
+    HumanCompartmentGrid::SegmentHit hit;
+    ASSERT_TRUE(g.nearest_to_segment(4010.0, 4000.0, 4010.0, 4000.0, 50.0, hit));
+    EXPECT_EQ(hit.person, 2);                         // `d2 <= best_d2`: the last one visited
+    EXPECT_DOUBLE_EQ(hit.d_min, 10.0);
+    // The order of the visit is the order of the bin, i.e. of the index: stable.
+    HumanCompartmentGrid::SegmentHit again;
+    ASSERT_TRUE(g.nearest_to_segment(4010.0, 4000.0, 4010.0, 4000.0, 50.0, again));
+    EXPECT_EQ(again.person, hit.person);
+}
+
+// -- The day pass on a small rig ---------------------------------------------
+
+AOI rig_aoi() {
+    AOI aoi;
+    aoi.west = 0.0;
+    aoi.east = 0.045;     // 5 cells of 1 km
+    aoi.south = 0.0;
+    aoi.north = 0.045;
+    aoi.crs = "EPSG:4326";
+    aoi.slug = "mobility-rig";
+    aoi.resolution_m = 1000;
+    aoi.scale = "regional";
+    return aoi;
+}
+
+class StubQ : public RoundModel {
+public:
+    double q(const RoundContext&) const override { return 0.7; }
+    std::string version() const override { return "stub-q-0.7"; }
+};
+
+struct Rig {
+    AOI aoi = rig_aoi();
+    std::unique_ptr<MosquitoSubmodel> sub;
+    std::unique_ptr<HumanCompartmentGrid> grid;
+    HostLandscape hosts;
+
+    // `n_fem` females at the centre of the middle cell, `n_people` people spread
+    // over a 600 m square around them, animals in every cell (the whole decision
+    // tree of the day is exercised: person, animal jump, D-F).
+    Rig(const MobilityConfig& cfg, HeuristicMode mode, int threads, int n_fem = 400, int n_people = 120,
+        uint64_t seed = 77) {
+        const int32_t H = cells_per_side_h(aoi), W = aoi.cells_per_side();
+        std::vector<HostCell> cells(static_cast<size_t>(H) * static_cast<size_t>(W));
+        for (auto& c : cells) {
+            c.humans_present = 300.0f;
+            c.chickens_present = 150.0f;
+        }
+        hosts = HostLandscape::from_cells(H, W, cells);
+        ScenarioSpec spec;
+        spec.id = "mobility-rig";
+        spec.seed = seed;
+        spec.days = 1;
+        for (int i = 0; i < n_fem; ++i) {
+            ScenarioAgent a;
+            a.x = 2500.0;
+            a.y = 2500.0;
+            a.sex = AdultSex::FEMALE;
+            a.state = GonotrophicState::HOST_SEEKING;
+            spec.agents.push_back(a);
+        }
+        const AOI aoi_copy = aoi;
+        auto locate = [aoi_copy](double x, double y) {
+            ScenarioCell c;
+            xy_to_cell(aoi_copy, x, y, c.row, c.col);
+            const LonLat ll = xy_to_lonlat(aoi_copy, x, y);
+            c.lon = ll.lon;
+            c.lat = ll.lat;
+            return c;
+        };
+        sub = std::make_unique<MosquitoSubmodel>(std::vector<SeedInstruction>{}, seed);
+        sub->seed_scenario(spec, locate);
+        sub->init_positions(aoi);
+        grid = std::make_unique<HumanCompartmentGrid>();
+        grid->init(H, W, std::vector<float>(static_cast<size_t>(H) * static_cast<size_t>(W), 0.0f), 12, 20, 180,
+                   false, 0.0, 1000.0, 5);
+        grid->set_mobility(cfg);
+        std::vector<HumanSeed> people;
+        Prng pr(99);
+        for (int i = 0; i < n_people; ++i) {
+            HumanSeed p;
+            p.x = 2200.0 + 600.0 * pr.uniform_double();
+            p.y = 2200.0 + 600.0 * pr.uniform_double();
+            people.push_back(p);
+        }
+        grid->set_individuals(people);
+        const CascadeParams cp = CascadeParams::for_species(MosquitoSpeciesId::ANOPHELES_COLUZZII);
+        grid->build_spatial_index(cp.co2_activation_radius_m / 4.0);
+        sub->set_human_compartment_grid(grid.get());     // the writable form: the mechanism moves the people
+        sub->set_cascade(cp, 424242);
+        sub->set_host_landscape(&hosts);
+        SpeciesParams sp = species_params_for(MosquitoSpeciesId::ANOPHELES_COLUZZII);
+        sp.p_animal = 0.3f;
+        sub->set_species(sp);
+        sub->set_flight_threads(threads);
+        sub->set_heuristic_mode(mode);
+        if (mode == HeuristicMode::APPROX) sub->set_round_model(std::make_shared<StubQ>());
+    }
+
+    void run_day(int day = 0) {
+        int64_t att = 0, feeds = 0;
+        sub->bite_ledger_mutable().reset_day();
+        sub->cascade_feeding_pass(aoi, day, att, feeds);
+    }
+    std::vector<BiteEvent> events() const { return sub->bite_ledger().events_today(); }
+};
+
+bool same_event(const BiteEvent& a, const BiteEvent& b) {
+    return a.day == b.day && a.phase == b.phase && a.mosquito_uid == b.mosquito_uid &&
+           a.human_id == b.human_id && a.person_index == b.person_index && a.host == b.host &&
+           a.row == b.row && a.col == b.col && a.x == b.x && a.y == b.y &&
+           a.infectious_vector == b.infectious_vector && a.vector_infected == b.vector_infected;
+}
+
+void expect_same_events(const std::vector<BiteEvent>& a, const std::vector<BiteEvent>& b, const char* what) {
+    ASSERT_EQ(a.size(), b.size()) << what;
+    for (size_t k = 0; k < a.size(); ++k) EXPECT_TRUE(same_event(a[k], b[k])) << what << " event " << k;
+}
+
+void expect_same_stats(const RoundStats& a, const RoundStats& b) {
+    EXPECT_EQ(a.female_days, b.female_days);
+    EXPECT_EQ(a.human_rounds, b.human_rounds);
+    EXPECT_EQ(a.no_human_rounds, b.no_human_rounds);
+    EXPECT_EQ(a.split_person, b.split_person);
+    EXPECT_EQ(a.split_animal, b.split_animal);
+    EXPECT_EQ(a.df_encounters, b.df_encounters);
+    EXPECT_EQ(a.df_misses, b.df_misses);
+    EXPECT_EQ(a.human_meals, b.human_meals);
+}
+
+TEST(HumanRoutines, A_SwitchedOffRunsTheClassicPathWithoutSetPhase) {
+    MobilityConfig radius_zero = yaml_mobility();
+    radius_zero.out_radius_person_m = 0.0f;
+    MobilityConfig fractions_zero = yaml_mobility();
+    for (int p = 0; p < kMobilityPhases; ++p) fractions_zero.out_fraction[p][0] = fractions_zero.out_fraction[p][1] = 0.0f;
+    for (const HeuristicMode mode : {HeuristicMode::ORACLE, HeuristicMode::APPROX}) {
+        Rig base(MobilityConfig{}, mode, 1);
+        base.run_day();
+        ASSERT_GT(base.events().size(), 20u);
+        for (const MobilityConfig& cfg : {radius_zero, fractions_zero}) {
+            Rig off(cfg, mode, 1);
+            off.run_day();
+            expect_same_events(base.events(), off.events(), "off configurations");
+            expect_same_stats(base.sub->round_stats(), off.sub->round_stats());
+        }
+        // No set_phase at all: the one index of the start is the only one ever built.
+        EXPECT_EQ(base.grid->index_builds(), 1);
+        EXPECT_EQ(base.grid->index_phase(), HumanCompartmentGrid::kPhaseHome);
+        EXPECT_FALSE(base.grid->index_stale());
+        EXPECT_TRUE(at_home(*base.grid));
+    }
+}
+
+TEST(HumanRoutines, P_PhaseMajorLoopEqualsTheClassicLoopWhenNobodyMoves) {
+    // The mechanism is "on" (R > 0, a fraction > 0) but the fraction is so small that
+    // nobody is ever away: the phase-major loop must give exactly the classic day.
+    MobilityConfig still = away_in({0, 1, 2, 3});
+    for (int p = 0; p < kMobilityPhases; ++p) still.out_fraction[p][0] = still.out_fraction[p][1] = 1e-12f;
+    ASSERT_TRUE(still.enabled());
+    for (const HeuristicMode mode : {HeuristicMode::ORACLE, HeuristicMode::APPROX}) {
+        Rig classic(MobilityConfig{}, mode, 1);
+        classic.run_day();
+        Rig major(still, mode, 1);
+        major.run_day();
+        ASSERT_GT(classic.events().size(), 20u);
+        expect_same_events(classic.events(), major.events(), heuristic_mode_name(mode));
+        expect_same_stats(classic.sub->round_stats(), major.sub->round_stats());
+        for (int64_t i = 0; i < classic.sub->soa().n_alive; ++i) {
+            const size_t si = static_cast<size_t>(i);
+            ASSERT_EQ(classic.sub->soa().pos_x[si], major.sub->soa().pos_x[si]) << si;
+            ASSERT_EQ(classic.sub->soa().pos_y[si], major.sub->soa().pos_y[si]) << si;
+            ASSERT_EQ(classic.sub->soa().cascade_stage[si], major.sub->soa().cascade_stage[si]) << si;
+        }
+    }
+}
+
+TEST(HumanRoutines, P_TheOrderOfTheFemalesInTheParallelLoopDoesNotMatter) {
+    // PLAN-DEVIATION: the plan asks for "two orders of the females"; the stream of
+    // a female is keyed by her uid, which the SoA position assigns, so a permuted
+    // SoA is a different population. What can change is the ORDER IN WHICH the flights
+    // run: 1, 4 and 8 threads with dynamic scheduling give different orders, and
+    // the apply pass is serial in SoA order.
+    const MobilityConfig on = yaml_mobility();
+    for (const HeuristicMode mode : {HeuristicMode::ORACLE, HeuristicMode::APPROX}) {
+        Rig one(on, mode, 1);
+        one.run_day();
+        ASSERT_GT(one.events().size(), 20u);
+        for (const int threads : {4, 8}) {
+            Rig many(on, mode, threads);
+            many.run_day();
+            expect_same_events(one.events(), many.events(), "threads");
+            expect_same_stats(one.sub->round_stats(), many.sub->round_stats());
+        }
+    }
+}
+
+TEST(HumanRoutines, A_OnTheEventCarriesThePositionOfThePhaseAndTheDayEndsAtHome) {
+    MobilityConfig cfg = away_in({0, 1, 2, 3});
+    for (int p = 0; p < kMobilityPhases; ++p) cfg.out_fraction[p][0] = cfg.out_fraction[p][1] = 0.5f;
+    Rig r(cfg, HeuristicMode::ORACLE, 1);
+    const int64_t builds0 = r.grid->index_builds();
+    const int day = 6;
+    r.run_day(day);
+    // DAY (for q), then one per phase with flight; the idempotent set_phase absorbs a DAY with flight.
+    const CascadeParams cp = CascadeParams::for_species(MosquitoSpeciesId::ANOPHELES_COLUZZII);
+    int expected = 1;
+    for (int p = 1; p < kMobilityPhases; ++p) expected += cp.phase_flight_seconds(p) > 0.0 ? 1 : 0;
+    EXPECT_EQ(r.grid->index_builds() - builds0, expected);
+    EXPECT_TRUE(at_home(*r.grid));                   // set_phase(HOME) at the end of the flight
+    EXPECT_TRUE(r.grid->index_stale());
+    int away = 0, human = 0;
+    for (const BiteEvent& e : r.events()) {
+        if (e.host != HostType::HUMAN) continue;
+        ++human;
+        const size_t pi = static_cast<size_t>(e.person_index);
+        const auto pos = r.grid->position(pi, e.phase, day);
+        EXPECT_EQ(e.x, pos.first);
+        EXPECT_EQ(e.y, pos.second);
+        // The cell of the event is the home cell (§4.5).
+        const int32_t cell = r.grid->people().cell_id[pi];
+        EXPECT_EQ(e.row, cell / r.grid->w());
+        EXPECT_EQ(e.col, cell % r.grid->w());
+        if (r.grid->is_out(pi, e.phase, day)) {
+            ++away;
+            EXPECT_TRUE(e.x != r.grid->people().home_x[pi] || e.y != r.grid->people().home_y[pi]);
+        } else {
+            EXPECT_EQ(e.x, r.grid->people().home_x[pi]);
+            EXPECT_EQ(e.y, r.grid->people().home_y[pi]);
+        }
+    }
+    EXPECT_GT(human, 20);
+    EXPECT_GT(away, 0) << "no bite on a person who was away: the test does not exercise the mechanism";
+    // The indoor mask is the one of the day.
+    EXPECT_EQ(r.grid->indoor_mask_day(), day);
+}
+
+TEST(HumanRoutines, A_TwoDaysGiveTwoDifferentMasksAndTheSameDestination) {
+    MobilityConfig cfg = away_in({0, 1, 2, 3});
+    for (int p = 0; p < kMobilityPhases; ++p) {
+        cfg.out_fraction[p][0] = cfg.out_fraction[p][1] = 0.5f;
+        cfg.indoor_fraction[p] = 0.5f;
+    }
+    Rig r(cfg, HeuristicMode::ORACLE, 1);
+    r.run_day(0);
+    const std::vector<uint8_t> mask0 = r.grid->people().indoor_mask;
+    const auto o0 = r.grid->displacement(3);
+    r.run_day(1);
+    EXPECT_EQ(r.grid->indoor_mask_day(), 1);
+    EXPECT_NE(mask0, r.grid->people().indoor_mask);
+    EXPECT_EQ(o0, r.grid->displacement(3));          // who is away changes; the destination does not
 }
 
 }  // namespace

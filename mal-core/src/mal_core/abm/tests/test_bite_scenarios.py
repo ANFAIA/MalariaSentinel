@@ -30,10 +30,11 @@ FIELD_H = {"coluzzii": 0.40, "gambiae_ss": 0.42, "funestus": 0.89, "arabiensis":
 
 # --- engine-free -------------------------------------------------------------
 
-def test_bite_ids_are_e28_and_e_df_and_e27_is_reserved():
+def test_bite_ids_are_e28_and_e_df_and_e27_belongs_to_the_mobility_plan():
     assert h.BITE_IDS == ["E28", "E-DF"]
-    assert "E27" not in h.ALL_IDS + h.POOL_IDS + h.BITE_IDS       # E27 belongs to the mobility plan
-    for sid in h.BITE_IDS:
+    assert h.MOBILITY_IDS == ["E27"]
+    assert "E27" not in h.ALL_IDS + h.POOL_IDS + h.BITE_IDS       # E27 is the mobility plan's own id
+    for sid in h.BITE_IDS + h.MOBILITY_IDS:
         assert (h.SCENARIOS_DIR / f"{sid}.json").exists()
 
 
@@ -174,3 +175,77 @@ def test_approx_mode_is_refused_until_the_model_q_exists(synthetic_aoi):
         with pytest.raises(RuntimeError, match="trained model q"):
             h._run_engine_once("E00", None, spec, h._engine_spec(spec, legacy=False),
                                out, h.DATA_ROOT, True, 6, False)
+
+
+# --- E27 (plan individualization-paso-2d, section 7.3): mobility, informative ----
+
+def test_e27_spec_has_two_arms_ten_replicas_and_per_replica_people():
+    spec = h.load_spec("E27")
+    assert spec["mode"] == "report"                              # informative: it never fails a run
+    assert spec["seeds"] == list(range(20261202, 20261212)) and spec["replicas"] == 10
+    assert spec["humans_generate"]["count"] == 100_000 and spec["humans_generate"]["per_replica"]
+    arms = {lab: v for lab, v in h.expand_variants(spec)}
+    assert list(arms) == ["control", "treatment"]
+    # the control arm is the mechanism off; the treatment keeps the shipped constants
+    assert spec["variants"][0]["config_overrides"] == {"mobility.out_radius_person_m": 0.0}
+    assert spec["variants"][1]["config_overrides"] == {}
+    for v in arms.values():
+        assert v["humans"] == []                                 # drawn per replica, not at expansion
+        assert len(v["agents"]) == 1000
+        assert "humans_generate" not in h._engine_spec(v, legacy=False)
+    people = h.generate_humans({**spec["humans_generate"], "seed": 7})
+    assert len(people) == 100_000
+    assert people == h.generate_humans({**spec["humans_generate"], "seed": 7})   # deterministic
+    assert people != h.generate_humans({**spec["humans_generate"], "seed": 8})
+
+
+def test_e27_a_fixed_layout_expands_once():
+    spec = {**h.load_spec("E27"), "humans_generate": {"count": 5, "seed": 1, "width_m": 10.0, "height_m": 10.0}}
+    (_, once), (_, _) = h.expand_variants(spec)
+    assert len(once["humans"]) == 5
+    assert h.expand_human_generators(once) is once               # expanding twice must not double
+
+
+def test_e27_concentration_metrics():
+    import pandas as pd
+
+    bites = pd.DataFrame({
+        "host": ["HUMAN"] * 6 + ["OTHER"],
+        "human_id": [1, 1, 1, 2, 2, 3, -1],
+        "row": [9, 9, 9, 9, 9, 9, 9], "col": [0, 0, 0, 0, 0, 0, 0],
+        "x_m": [10.0, 10.0, 10.0, 20.0, 1500.0, 30.0, 0.0],      # one bite is in the next cell east
+        "y_m": [10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 0.0],
+    })
+    m = h.concentration_metrics(bites)
+    assert m["human_bites"] == 6 and m["people_bitten"] == 3
+    assert m["s_top10"] == pytest.approx(1.0)                    # three people: all inside the top ten
+    assert m["bites_outside_home_cell_fraction"] == pytest.approx(1 / 6)
+    assert h.concentration_metrics(bites.iloc[:0]) == {"human_bites": 0.0}
+
+
+def test_e27_study_reads_the_pre_registered_predictions():
+    def pv(label, values):
+        return h.PoolVariantRun("E27", label, {}, aggregate={
+            "s_top10": {"mean": sum(values) / len(values), "values": values}})
+
+    study = h.mobility_study([pv("control", [0.9, 0.92, 0.88]), pv("treatment", [0.80, 0.82, 0.78])])
+    assert study["valid_s_control_ge_0.50"] and study["plan_7_3_reading"] == "descent"
+    assert study["treatment_ge_0.9_control"] is False
+    flat = h.mobility_study([pv("control", [0.9, 0.92, 0.88]), pv("treatment", [0.9, 0.91, 0.89])])
+    assert flat["plan_7_3_reading"] == "no_descent" and flat["treatment_ge_0.9_control"] is True
+    assert h.mobility_study([pv("control", [0.5])])["status"] == "pending"
+
+
+@needs_binary
+def test_e27_runs_both_arms_and_reports_s(synthetic_aoi):
+    pvs = h.run_pool_scenario("E27", enable_transmission=True, debug=True, max_replicas=3)
+    report = h.write_pool_reports(pvs)
+    assert h.exit_code(report) == 0                              # report mode: it cannot fail
+    study = h.mobility_study(pvs)
+    assert study["status"] == "ok"
+    assert study["valid_s_control_ge_0.50"], study               # the precondition of the plan
+    by = {pv.variant: pv.aggregate for pv in pvs}
+    assert by["control"]["bites_outside_home_cell_fraction"]["mean"] == 0.0     # nobody moves
+    assert by["treatment"]["bites_outside_home_cell_fraction"]["mean"] > 0.0    # somebody was bitten away from home
+    # nothing in this arm may be a gate: the pre-registered readings are informative
+    assert (h.CHECK_DIR / "_pools" / "E27.study.json").exists()

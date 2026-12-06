@@ -294,7 +294,8 @@ each?**
 - Answer: no soil moisture, no water table, no per-pool water balance in
   millimetres, no depth, no conspecific-larva signal in the choice, no
   splitting of a batch among pools, no death in flight before arrival, no
-  vector control, no human movement, no demography.
+  vector control, no trips or paths of people (only the two-state daily mobility of
+  Q29), no demography.
 
 ### Non-human bites
 
@@ -351,6 +352,31 @@ limitation must the document state?**
   stimulus of the cascade is the next step), insemination does not gate oviposition or
   biting, and the rain suppression and the window times are declared but unused. The
   accumulation of males in few sites is measured (study E43), not corrected.
+
+**29. How do people move, and what does the cascade see of it?**
+
+- Citation: `docs/concepts/abm/odd-2010-malariasentinel.tex` (Submodels, "Sex and
+  daily mobility of people"; the host-seeking submodel), `include/mal_abm_fast/mobility_hash.hpp`,
+  `human_state.cpp` (`set_phase`), `mosquito_submodel.cpp` (`cascade_feeding_pass`),
+  `mal-core/config/model_constants.yaml` (`mobility`).
+- Answer: each person has a sex and a fixed displacement inside a disc of
+  `mobility.out_radius_person_m` [A/EP, prior to calibrate: Hast 2019 and
+  Vazquez-Prokopec 2013 give the order of magnitude]; in each of the four phases a
+  fraction of the people, drawn again every day, is at home plus the displacement and
+  the rest at home. The fractions are by phase and, in DAY and EVENING, by sex
+  (EVENING, NIGHT, DAWN from figure 2 of Odero 2024 [P, read from the figure]; DAY an
+  inference from Hast 2019 and Searle 2017 [I]). With the mechanism on the day is
+  flown phase by phase: the people are moved and the index of the cascade is
+  rebuilt in each phase (four times a day), the state of every flight is kept
+  between phases, and a bite is recorded at the position of the person in the phase of
+  the landing and in the cell of her home. A lock on a person who has gone farther than
+  the olfactory radius is lost. With the mechanism off nothing of this runs and the
+  output is byte-identical to the run without mobility. E27 measures how the
+  concentration of the bites on the ten most bitten people changes; it is informative.
+- Not in the model: paths, trips between days, memory of places, a different radius
+  by sex or phase, modulation by urban class, age or season, protection by dwelling
+  (the `indoor_mask` byte holds data and nobody reads it yet). The values come from Kenya
+  and Zambia, not Ghana.
 
 ---
 

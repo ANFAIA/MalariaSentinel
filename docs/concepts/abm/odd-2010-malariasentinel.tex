@@ -226,8 +226,9 @@ indoor residual spraying, larviciding), drugs or vaccination, mosquito
 genetics or insecticide resistance, evolution or learning, human
 demography (births, deaths, migration of the SEIR population), water
 balance or depth-resolved hydrology, or sub-daily mosquito flight.
-People do not move in this version: each person stays at a fixed position, and
-the mosquito flies to the person.
+People move in a minimal way: each person is, in each phase of the day, at home or
+at a fixed displacement from it (the daily mobility, with no paths and no trips between days),
+and the mosquito flies to where the person is in that phase.
 A single mosquito species is active per run (the default is
 \emph{An.\ coluzzii}); parameter rows for six species exist, of which
 two (\emph{An.\ melas}, \emph{An.\ stephensi}) are dormant.
@@ -729,8 +730,8 @@ The model has three kinds of interaction:
 There is no direct mosquito--mosquito interaction, no communication, and
 no human behavioural response. The only coupling between mosquitoes is the
 mating quota of a swarm site: the males of a site offer a number of pairs per
-night and the females present in its disc share it (Section~\ref{sec:swarm}). People do not move, so the interaction surface is the fixed layout of
-the people and the flight of the mosquito.
+night and the females present in its disc share it (Section~\ref{sec:swarm}). People move only between two states per phase (at home, at home plus a fixed displacement), so the interaction surface is the layout of the
+people of each phase and the flight of the mosquito.
 
 \subsection{Stochasticity}
 
@@ -991,9 +992,26 @@ in NIGHT and \mskey{mobility.out_fraction.DAWN.female} in DAWN [P, read from fig
 radius or all the fractions are zero. The \code{indoor_mask} byte records, per phase, whether the person is at home and inside the dwelling: someone
 away counts as not indoors, and someone at home is indoors with probability \mskey{mobility.indoor_fraction.DAY} (DAY, [I]),
 \mskey{mobility.indoor_fraction.EVENING} (EVENING), \mskey{mobility.indoor_fraction.NIGHT} (NIGHT) and \mskey{mobility.indoor_fraction.DAWN} (DAWN) [P, figure 5 of Odero 2024].
-\emph{In this version the position of the people used by the perception cascade and the bite events is still their home}: the functions
-exist and are tested, and no process reads the positions, the away mask or the indoor mask yet (the phase-major flight loop that would consume them
-is a later step). The values come from Kenya and Zambia, not from Ghana, and are priors to calibrate.
+\emph{What reads these functions} (with the mechanism on: \mskey{mobility.out_radius_person_m} and at least one away fraction above zero).
+The flight of the day runs \emph{phase by phase}: at the start of the day the people are put where phase DAY places them and
+the index of the people (the bin grid of the cascade, 25\,m) is rebuilt over those positions; the round model $q$ of an
+approximate round and the full cascade of an oracle round read that index; then, for each phase with flight time (EVENING, NIGHT, DAWN, and
+DAY if its weight is positive), the people are moved to the positions of the phase, the index is rebuilt (four rebuilds a day in
+all) and every female still searching flies that phase, in parallel; the state of each flight (position, heading, locked person) is kept between
+phases, so the day is not split in batches of females. A female who landed stops flying for the day. When the flights end the people go
+home (\code{set_phase(HOME)}: the positions return to the house and the index is only marked stale, and a debug build refuses to query a stale
+index), the bites are applied in one serial pass and the \code{indoor_mask} of the day is refilled. A bite event records the
+\emph{position of the person in the phase of the landing} but the \emph{cell of her home} (infection, incidence and the transmission
+bookkeeping stay in the home cell), so the position of an event can lie outside its cell. A female locked on a person who in the next
+phase is farther than the olfactory radius loses the lock at her first step of that phase and goes back to activation (the current rule of the
+cascade; nothing was added for it). The result does not depend on the order or on the number of threads: each female draws from a stream keyed by
+her identifier, the day and the phase, and the people of a phase are a pure function of the seed. With the mechanism off no person is ever
+moved, the index is built once and the run is byte-identical to the run without mobility (scenario regression of \code{tools/abm_regression.py}
+and the E00 hashes). The cost measured on 5.8 million people (62 by 57 cells) and 34\,756 females that all fly every day: 0.8\,s of wall time per day on
+one thread above the run without mobility, 0.3\,s per day on eight, with no additional peak memory (the positions are written over
+\code{cur_x/cur_y} and the index is rebuilt in place). The version of the cascade written in the run manifest gains the suffix
+\code{+mobility-2d} when the mechanism is on, because the same cascade over moving people gives another result and a model $q$ trained with fixed people is
+not valid for it. Scenario E27 measures the concentration of the human bites with and without the mechanism and is informative, not a gate. The values come from Kenya and Zambia, not from Ghana, and are priors to calibrate.
 
 \textbf{Outbreak seeding.} If transmission is enabled and the human
 seeding mode is \code{random-viable} (the default), the model waits until
@@ -1867,7 +1885,8 @@ over a clock of \mskey{integration.phase_duration_hours}\,h per phase starting a
 \mskey{species.coluzzii.wind_block_threshold_ms}\,m\,s$^{-1}$; without a wind field the rule is inactive. The random stream of each female and phase is derived from her
 \code{uid}, the day and the phase, so the order of the traversal does not
 change the result. A female who lands is skipped for the rest of the day; one who does not remains
-in HOST\_SEEKING.
+in HOST\_SEEKING. With the daily mobility of people on, the four phases are flown for all the females one phase after the other, over the
+index of the people of that phase (see the daily mobility paragraph above).
 
 \textbf{People are found by distance.} The person is identified: the bite is
 recorded as an event (mosquito, person, phase, position, whether the vector was
