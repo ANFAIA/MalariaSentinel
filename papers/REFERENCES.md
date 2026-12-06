@@ -198,6 +198,10 @@ Papers sobre biología, ecología y dinámica poblacional de los vectores *Anoph
 - **Saarman 2019** — Self-marking unit MRR Tanzania (CC-BY 4.0) [Paper 16]
 - **Thomas 2013** — Dispersión rural Gambia (CC-BY 4.0) [Paper 17]
 - **Agyekum 2022** — Datos Ghana temperatura inmaduros (© Wiley — fair use) [Paper 18]
+- **Mozūraitis 2020** — Feromona de agregación del enjambre, atracción de hembras (© Springer Nature — fair use) → `mozuraitis-2020-…md`
+- **Nambunga 2021** — Apareamiento dentro y fuera de las viviendas (CC-BY 4.0) → `nambunga-2021-…md`
+- **Baeshen 2022** — Revisión del comportamiento de enjambre (licencia no verificada; resumen propio) → `baeshen-2022-…md`
+- **Stone 2011** — Compromiso supervivencia/reproducción en hembras vírgenes (© Elsevier — fair use) → `stone-2011-…md`
 - **Ouédraogo 2024** — Desarrollo acuático Burkina Faso (CC-BY 4.0) [Paper 19]
 - **Diallo 2026** — Continuous MRR Mali (CC-BY 4.0 — preprint) [Paper 20]
 - **biting-rate-eip-gonotrophic-parameters-reference.md** — Nota interna: tasa de picadura (a), EIP (Detinova 111/(T−16)), ciclo gonotrófico, supervivencia y valores usados por ABMs (Eckhoff 2011, Griffin 2010, Bomblies 2008, Smith & McKenzie 2004). Fuentes web compiladas (Malar J, PLoS, Nat Comms, WRR).

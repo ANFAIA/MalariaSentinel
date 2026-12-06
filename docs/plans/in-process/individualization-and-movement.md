@@ -30,7 +30,7 @@ alternativas, se dice.
 | D5 | ¿Cómo se asigna la capacidad de apareamiento (los cupos) en un sitio de enjambre? | (a) "cupos + carrera" exponencial; (b) saturación por disponibilidad de machos; (c) reparto determinista | **(a)** | §8; A12, A13 |
 | W | ¿Qué papel tiene el viento en el movimiento? | (a) evento aparte, a escala de 100 km; (b) término del vector diario | **(a)** | N6; A4, A17 |
 | M | ¿Cómo se modela la capa macho? | (A) machos agregados (el enjambre como colectivo); (B) machos como individuos | **(A)** en el sentido de §8: el macho **es** un individuo con sitio de enjambre asignado al nacer, y el enjambre es el **agregado por sitio** | §8; N1; A14, A18 |
-| F | ¿La hembra asiste al enjambre con un sitio propio? | (a) la hembra **recibe sitio de enjambre al nacer**, igual que el macho, y asiste al sitio con probabilidad `female_attendance_rate`; (b) la hembra busca cada noche el sitio más próximo; (c) la hembra no tiene sitio y asiste por proximidad | **(a)** | §3; §8.1; E13 |
+| F | ¿La hembra asiste al enjambre con un sitio propio? | (a) la hembra recibe sitio de enjambre al nacer, igual que el macho, con probabilidad `female_attendance_rate`; (b) la hembra busca cada noche el sitio más próximo; (c) la hembra no tiene sitio y llega al enjambre por atracción, con el mismo sistema de movimiento que usa para las personas | **(c) — revisada 2026-12-06.** Revierte la opción (a): la hembra es un agente autónomo, nace en su charca y el enjambre es una fuente de estímulo más de la cascada de §4. Se retira `female_attendance_rate` | §3; §4.1; §8; K-6 a K-9 |
 | C | ¿Con qué base entran las cifras nuevas de configuración? | (a) sólo cifras medidas o publicadas; (b) engineering prior declarado | **(a)** | §0 (regla 2); A15, A16 |
 | E | ¿Cuál es el reloj maestro del estado fisiológico de la hembra? | (d) híbrido: el ciclo gonotrófico es el reloj maestro y `age_days` queda como campo de diagnóstico; las opciones (a)–(c) no se nombran en el documento | **(d)** | §3, §7; A15 |
 | P | ¿Cómo se organizan las claves de configuración nuevas? | por especie (`species.<fila>`) o por bloque global | **por especie** (`species.<fila>`) | §12 |
@@ -47,7 +47,10 @@ Estas decisiones son vinculantes y sustituyen a cualquier formulación anterior.
 | K-3 | Duraciones de fase | DAY 12 / EVENING 4 / NIGHT 6 / DAWN 2 h, en `model_constants.yaml`, con el día empezando a las 06:00. Correspondencia uno a uno con los bins de recolección medidos (EE → EVENING, LE → NIGHT, EM → DAWN) y con la ventana DAY 06–18 del motor. Sustituyen a la tabla compilada. Las duraciones 8/4/10/2 se descartan: ninguna hora de inicio alinea sus fases con los bins. | §12.1–12.2 |
 | K-4 | Asignación de sitio de enjambre | No se eligen puntos a mano. El campo se genera con `swarm_markers_per_km2`. Regla **estocástica con acumulación**: cada macho elige entre los sitios alcanzables con peso ∝ hembras alcanzables × (1 + machos ya asignados al sitio); una opción de peso `w_suelto` = 1 [EP] lo deja **suelto** (sin sitio). Asignación en orden de `id`. Se retira `male_swarm_site_range_m`. | §8.1, §8.2, §8.5, §8.6, Paso 8, §12, E13 |
 | K-5 | Artefacto `swarm_sites.json` | Artefacto nuevo generado por el Paso 8 (recomendación aceptada). | Paso 8; Apéndice A |
-| K-6 | **Pendiente de revisión** | (a) Ausencia de separación mínima entre marcadores: se deja así y **se revisará** si E13/E15 lo muestran. (b) Simetría de la regla de la hembra: se revisará. | §8.2; §8.6 |
+| K-6 | Separación entre marcadores y simetría de la hembra | **Cerrada (2026-12-06).** (a) Separación mínima entre marcadores de **11 m** (Ouédraogo 2025: 11,32 m del mismo compuesto) **[M]**; el campo se genera de forma determinista (disco de Poisson, semilla explícita). (b) **Se elimina**: la hembra no recibe sitio, así que no hay simetría que revisar (decisión F revisada). | §8.2; §8.6 |
+| K-7 | Atracción de la hembra al enjambre | **Un único sistema de movimiento y atracción** para humanos y mosquitos (la cascada de §4). El enjambre es una fuente de estímulo con **dos tramos [EP]** (olfativo 30 m, visual 10 m). La atracción **no decae con la edad**: sólo con la distancia. Competencia entre fuentes por **profundidad de tramo** y, en empate, ruleta con `pref` (persona) frente a `w_enjambre` (opción A, §4.1). | §4.1; §8.1 |
+| K-8 | Búsqueda de hospedero y apareamiento | **Fusionadas** en la misma cascada: no hay estado `MATE_SEEKING`. Una hembra no inseminada **puede seguir picando sin tope adicional**; la inseminada pasa a oviposición, que bloquea la picadura (el bloqueo detallado queda en el Paso 3, diferido). El Paso 8 no modela ese bloqueo. | §4.1; §8.1; Paso 3 |
+| K-9 | Acumulación de machos en sitios | **No se planifica ahora.** Queda como estudio de implementación (§8.7): medir cuántos sitios están ocupados y cuán grandes son a lo largo del tiempo. Si crece de forma monótona, se rehace la regla. | §8.7; Paso 8 |
 
 ## Tiers de las magnitudes
 
@@ -218,7 +221,7 @@ paso.
 *   **G5 — La estación seca aplaza, no mata.** La hembra gravídica sin criadero entra en
     `ARRESTED` con supervivencia propia, y la parada ovárica es **por especie**.
 *   **G6 — El apareamiento tiene oferta, demanda y alarma.** Capacidad de enjambre
-    espacial con cupos, la hembra asiste al enjambre, respaldo local, reintento sin
+    espacial con cupos, la hembra llega al enjambre por la cascada de §4.1, respaldo local, reintento sin
     caducidad, y un diagnóstico que emite **hembras adultas sin inseminar** cuando el
     campo de enjambres no da abasto. El campo de marcadores es **estático y
     persistente**, calibrado a valores publicados, y no un número libre por corrida.
@@ -413,34 +416,21 @@ implementación o se declaran como tales en el documento final.
 
 ### CUJ 4 — El apareamiento está limitado por la literatura, no por la demanda
 
-*   **Given**: aldea de 1 km² con 100 hembras y 100 machos recién-emergidos;
-    campo de marcadores de enjambre explícito en el escenario (marcadores estáticos y
-    persistentes, con la separación y el número de enjambres por compuesto publicados).
+*   **Given**: aldea de 1 km² con 100 hembras y 100 machos recién emergidos, un único
+    sitio de enjambre alcanzable por los machos y marcadores generados con la separación
+    mínima de 11 m. Las hembras nacen en la posición de su charca: **no** tienen sitio.
 *   **When**: pasan tres noches con ventana de enjambre.
-*   **Then**: la aserción **no** es "0 hembras sin inseminar" —con 100 machos y las
-    tasas medidas eso es falso— sino la **tasa de inseminación que produce la fórmula
-    de §8.1**, con su banda **derivada** de los valores por defecto. Con
-    `p_mate_male_fraction` = 0,072 [P] (Diabaté, *gambiae* s.s.; fracción de machos del
-    enjambre que se aparea por noche), `female_attendance_rate` = 0,1033 [P]
-    (Diabaté 2009), 100 hembras y 100 machos en la aldea de 1 km² y un único sitio de
-    enjambre alcanzable: `cupos(s)` = 100 × 0,072 = **7,2 cupos por noche**;
-    `hembras_presentes(s)` = 100 × 0,1033 = **10,33 hembras presentes**; la
-    probabilidad por noche de una hembra presente es `1 − exp(−7,2/10,33)` = **0,502**,
-    y la probabilidad **incondicional** por hembra del alcance (asistencia aplicada
-    **una sola vez**, en el término de presencia, §8.1) es 0,1033 × 0,502 =
-    **0,0519** ⇒ a las tres noches `1 − (1 − 0,0519)^3` = **0,852**, es decir
-    **≈85 % de hembras siguen sin inseminar** [EP; banda derivada de los valores por
-    defecto, con el desarrollo aritmético en §8.1]. La oferta (7,2 cupos) **no cubre**
-    la demanda (10,33 hembras presentes): el modelo queda limitado por la oferta, y
-    ese es el resultado correcto de la fórmula, no un fallo. El diagnóstico de alarma
-    compara el valor simulado contra esta banda derivada y **emite** cuando lo supera,
-    no cuando llega a cero.
-*   **Por qué esto importa**: el enunciado original de este CUJ ("la oferta cubre la
-    demanda, 0 sin inseminar") era una expectativa sin base publicada, y la banda
-    22,3–52,8 % que se citaba antes viene de otra unidad (pares por individuo de
-    **ambos sexos** por enjambre, *coluzzii*) que la fórmula de §8.1 no consume. La
-    forma correcta de expresarlo es contra la banda que deriva de la fórmula y de los
-    valores por defecto (§8.1), con la cifra publicada como cota de sensibilidad
+*   **Then**: la aserción **no** es "0 hembras sin inseminar" ni una cifra analítica. La
+    oferta sí es calculable: `cupos(s)` = 100 × 0,072 = **7,2 cupos por noche**. La
+    demanda **no**: `hembras_presentes(s)` es **emergente** (cuántas hembras entran en el
+    disco del sitio durante la ventana, §8.1) porque se retiró `female_attendance_rate`.
+    El escenario **mide** la fracción de hembras sin inseminar por noche y la publica
+    como curva de referencia; la alarma compara contra esa curva medida, no contra una
+    banda publicada. Orientación, no criterio: Nambunga et al. 2021 miden en cabañas
+    experimentales ≈60 % → ≈90 % de hembras inseminadas durante la noche.
+*   **Por qué esto importa**: la banda 22,3–52,8 % que se citaba antes viene de otra
+    unidad (pares por individuo de **ambos sexos** por enjambre, *coluzzii*) que la
+    fórmula de §8.1 no consume; queda sólo como cota de sensibilidad
     (`p_mate_pairs_per_individual`).
 
 ### CUJ 5 — La cadena de transmisión individual se puede reconstruir
@@ -636,7 +626,7 @@ escenarios sintéticos usan poblaciones de 10×10 a 100×100 celdas.
 | `inseminated` | uint8 | 1 = inseminada (monandría); en el macho, marca el cupo consumido (§8) |
 | `nights_uninseminated` | int32 | diagnóstico de la alarma de enjambre |
 | `age_days` | int32 | **sólo diagnóstico** (opción d de la revisión 2 = decisión E = (d), tabla de decisiones) |
-| `swarm_site_id` | int32 | **sitio de enjambre asignado al nacer, en ambos sexos** (decisión F, §8.1): el macho es el que ocupa el sitio y ofrece cupos; la hembra es la que asiste a él. −1 = **sin sitio alcanzable**: el macho **no se reproduce** y no ofrece cupos; la hembra no asiste a ningún enjambre. **No hay enjambre local de respaldo** (§8.2) |
+| `swarm_site_id` | int32 | **sitio de enjambre asignado al nacer, sólo en el macho** (§8.1): el macho ocupa el sitio y ofrece cupos. −1 = **sin sitio alcanzable**: el macho **no se reproduce** y no ofrece cupos. **La hembra no tiene sitio** (decisión F revisada): el campo vale −1 y no se lee; llega al enjambre por la cascada (§4.1). **No hay enjambre local de respaldo** (§8.2) |
 
 *   **Estados del ciclo gonotrófico**: `gonotrophic_cycle.hpp:28-40` define el enum
     `GonotrophicState` con la cadena `TENERAL → MATE_SEEKING → HOST_SEEKING → …`, y
@@ -647,12 +637,10 @@ escenarios sintéticos usan poblaciones de 10×10 a 100×100 celdas.
     `gonotrophic_cycle.hpp` se toca en el **Paso 3** (retirar `MATE_SEEKING`, añadir
     `ARRESTED`) y **también en el Paso 8** (asignación de sitio al nacer y contabilidad
     de la inseminación), no sólo en el Paso 3.
-*   **La hembra recibe sitio de enjambre al nacer**, igual que el macho (decisión F,
-    §8.1): el sitio se le asigna con la misma regla de asignación que el macho (§8.2)
-    y queda registrado en `swarm_site_id`.
-    `female_attendance_rate` = **probabilidad de que una hembra presente en el sitio
-    esté en posición de cópula**; se aplica **una sola vez**, en el término de
-    presencia (`hembras_presentes(s)` de §8.1), y en ningún otro punto de la fórmula.
+*   **La hembra no recibe sitio de enjambre** (decisión F revisada, 2026-12-06): nace en
+    la posición de su charca, con `inseminated` = 0, y es un agente autónomo. Llega a un
+    enjambre sólo si la cascada de §4.1 la lleva allí. `female_attendance_rate` **se
+    retira**; la presencia en el sitio es emergente (`hembras_presentes(s)`, §8.1).
 
 **No hay campo `home_x`/`home_y` en el SoA del mosquito.** La revisión de filopatria
 natal (ver §16) **no encontró ninguna medición publicada** de retorno al sitio natal
@@ -729,6 +717,103 @@ radios **por especie** tomados de `species.<fila>`:
 del extremo del paso (regla de barrido, más abajo). Nomenclatura: la banda de
 **radio 0,72 m** es la *banda de aproximación visual* (ahí corre el integrador fino);
 el *radio terminal* es la distancia de contacto, 0,10–0,20 m. No se confunden.
+
+#### 4.1 — El enjambre como fuente de estímulo (un solo sistema para personas y machos)
+
+**Decisión (2026-12-06).** No hay un sistema de movimiento para la hembra que busca pareja
+y otro para la que busca sangre: hay **uno**, la cascada de arriba. El enjambre de machos
+es **una fuente de estímulo más**, junto a las personas. La hembra no tiene sitio de
+enjambre ni estado `MATE_SEEKING`; se mueve al azar y es atraída por lo que detecta.
+
+**Para qué sirve la cascada.** Los tramos **no** aumentan la potencia de atracción al
+acercarse: cada tramo **cambia el mecanismo** de movimiento (paseo aleatorio → orientación
+al viento → seguimiento de pluma → aproximación visual → contacto) y fija el tamaño máximo
+del paso para no saltarse una detección. La "fuerza" de una fuente no es continua: es el
+**tramo** al que ha llegado el mosquito.
+
+**Tramos del enjambre** (por especie, `species.<fila>`):
+
+| Tramo | Clave | Valor por defecto | Banda | Tier | Base |
+|---|---|---|---|---|---|
+| Olfativo (feromona de agregación del macho) | `swarm_olfactory_radius_m` | 30 m | 10–70 m | **[EP]** | la atracción olfativa está demostrada sólo a escala de laboratorio (abajo); el valor copia el radio olfativo humano en campo |
+| Visual (marcador y enjambre) | `swarm_visual_radius_m` | 10 m | 1–20 m | **[EP]** | sin medida de distancia máxima; orden de magnitud de las detecciones visuales de objetos de decenas de cm |
+| Acústico | — | no entra | — | [P] | la hembra no responde al sonido del enjambre hasta 48 dB; el 0,8 m es una cota calculada y cae dentro del tramo visual |
+| Captura (insemina) | `swarm_capture_radius_m` | 5 m | 2–5,5 m | **[EP]** | media separación mínima entre marcadores (11 m): los discos no se solapan |
+
+No hay tramo de CO₂ para el enjambre: el macho no es una fuente de CO₂ relevante.
+
+**Competencia entre fuentes (opción A).**
+
+1.  **Profundidad.** Para cada candidato dentro del radio de percepción se evalúa el
+    tramo alcanzado con `d_min`. Orden: contacto > visual > olfativo > CO₂ > nada.
+2.  **Filtro entre tipos de fuente.** Entre persona y enjambre sólo cuenta el tipo cuyo
+    tramo alcanzado es **más profundo**. Entre personas rige la regla vigente (E08:
+    ruleta ponderada, la distancia es criterio de tramo), sin cambios.
+3.  **Ruleta entre tipos.** Si ambos tipos están en el mismo tramo, se sortea el tipo con
+    probabilidad `w_i / Σ w`; dentro del tipo persona se elige según E08. Para una persona,
+    `w = pref.human` (la tirada humano/no humano se hace al aterrizaje, Paso 2c). Para un
+    enjambre, `w = w_enjambre` = `swarm_attraction_weight` (1,0 **[EP]**, banda 0,1–3),
+    opcionalmente × `(M(s)/male_swarm_reference_size)^β` con `swarm_attraction_size_exponent`
+    β = 0 **[EP]** (banda 0–1; Diabaté 2011 respalda que los enjambres grandes atraen más).
+4.  **Compromiso.** El objetivo se mantiene hasta perder el tramo, caducar la memoria
+    olfativa, un evento (comida o inseminación) o agotar el presupuesto del día; sólo se
+    vuelve a sortear si aparece un tramo más profundo.
+
+**Condiciones de actividad del enjambre como fuente.** Es candidato **sólo** si la hembra
+**no está inseminada** y la hora está dentro de la **ventana de enjambre** (5–33 min tras la
+puesta de sol, §8.1). Fuera de ella, o inseminada, `w_enjambre` = 0. La hembra no
+inseminada **sigue pudiendo picar sin tope adicional** (K-8).
+
+**Qué NO se modela.** No hay decaimiento de la atracción con la edad (ningún estudio lo
+mide: **[EP]** sin dato) ni tope de picaduras para la hembra virgen (no hay estudio). La
+cola de hembras no inseminadas **emerge** de la geometría y de la ventana; no hay regla de
+cola.
+
+**Límites de la evidencia (leída en texto completo, 2026-12-06).**
+
+*   **Ninguna fuente mide una distancia máxima de detección del enjambre por la hembra.**
+    Por eso los radios son [EP] y se calibran con los escenarios.
+*   Mozūraitis et al. 2020 demuestran que la mezcla de cinco olores del enjambre atrae a
+    hembras y machos vírgenes y **aumenta el apareamiento**, pero con un olfatómetro en Y
+    (brazos de 15 cm) y jaulas semi-campo de **2,9 m de diámetro**: la distancia máxima
+    ensayada es de metros, **no** respalda 30 m.
+*   La revisión de *J Med Entomol* 2021 (doi 10.1093/jme/tjab157) dice que las hembras son
+    atraídas a los enjambres "presumiblemente por feromonas de largo alcance, aunque esto
+    todavía no se ha demostrado", y que no hay feromonas sexuales volátiles conocidas en el
+    complejo *gambiae*: matiza a Mozūraitis.
+*   Feugère et al. 2021 (doi 10.1098/rsif.2021.0121): el 0,8 m es una cota **sólo para el
+    oído**; los autores proponen investigar visión y olfato como pistas de largo alcance y
+    admiten que quizá no hagan falta.
+*   Poda et al. 2024 miden la cinemática de **machos**; que las hembras usen el marcador
+    visual es una **suposición** de los autores, no un resultado. (Corrige una afirmación
+    anterior de este plan.)
+*   Nambunga et al. 2021: en cabañas la fracción de inseminadas pasa de ≈60 % a ≈90 %
+    durante la noche y en casas del pueblo de ≈78 % a ≈93 %; **también hay apareamiento
+    dentro de las casas**, aunque la mayor parte ocurre antes de entrar.
+*   Stone et al. 2011 (mesocosmos, con azúcar): el apareamiento rara vez ocurrió antes de
+    una comida; la vía más común fue azúcar → apareamiento → sangre, y una comida de
+    sangre el día anterior aumentó la inseminación. Es el contrapunto de la hipótesis
+    "nace y va al enjambre": el modelo **no** tiene azúcar, y `w_enjambre` queda como
+    palanca de calibración. Charlwood 2003 da 49 % apareadas antes de la primera comida y
+    51 % después (*gambiae* s.s.): es el objetivo de calibración de `w_enjambre`.
+
+**Situaciones que la regla resuelve** (se convierten en escenarios, Apéndice A E40–E43):
+
+*   Recién nacida con un enjambre a 20 m y una casa a 80 m: el enjambre está en tramo
+    olfativo y la casa sólo en CO₂ ⇒ gana el enjambre.
+*   Recién nacida a 25 m de una casa y de un enjambre, al atardecer: ambos en tramo
+    olfativo ⇒ empate ⇒ ruleta `pref.human` frente a `w_enjambre` ⇒ unas pican primero y
+    otras se aparean primero (el reparto calibra `w_enjambre` contra 49/51).
+*   Hembra a 8 m de un enjambre (visual) y a 40 m de una persona (olfativo): gana el
+    enjambre aunque `pref` favorezca a la persona; `pref` sólo desempata dentro del tramo.
+*   Hembra alimentada que digiere (si el ciclo bloquea la búsqueda de hospedero): el
+    enjambre es su único estímulo ⇒ el caso "pica y luego se inseminó en otro enjambre".
+*   Hembra que pierde la ventana de enjambre: vuelve a la cascada de hospedero, sigue
+    picando y repite al día siguiente ⇒ **cola** de no inseminadas.
+*   Charca sin ningún enjambre a menos de `swarm_olfactory_radius_m`: la hembra nunca lo
+    detecta salvo por azar del paseo ⇒ cola más larga.
+
+#### 4.2 — Reglas de la ley de movimiento
 
 Reglas de la ley:
 
@@ -1191,11 +1276,12 @@ Los machos son **individuos en el SoA** — el SoA ya los guarda (`mosquito_stat
 (`adult_dispersal`, `mosquito_submodel.cpp:1010`, sin filtro de sexo) y mueren con su
 tasa (0,87, hoy compartida).
 
-Esta sección define esa conducta: **cada macho y cada hembra llevan un sitio de
-enjambre asignado al nacer** (decisión F: la hembra recibe sitio igual que el macho), y
-el enjambre es el agregado de los machos asignados a ese sitio durante la ventana
-nocturna**. La granularidad individual está justificada por la literatura; la
-granularidad *subcelular* del enjambre no (ver §8.3).
+Esta sección define esa conducta: **cada macho lleva un sitio de enjambre asignado al
+nacer**, y el enjambre es el agregado de los machos asignados a ese sitio durante la
+ventana nocturna. **La hembra no tiene sitio** (decisión F revisada, K-7): es un agente
+autónomo que nace en su charca y llega al enjambre por la cascada de §4.1. La
+granularidad individual del macho está justificada por la literatura; la granularidad
+*subcelular* del enjambre no (ver §8.3).
 
 #### 8.1 — El ciclo del macho, de la eclosión al apareamiento
 
@@ -1212,14 +1298,14 @@ granularidad *subcelular* del enjambre no (ver §8.3).
 | Fidelidad | el macho **conserva su sitio** durante su vida; el campo de sitios es estático, luego la permanencia es automática | un macho liberado seguía en un sitio de enjambre **8 días** después | Kaiser et al. 2021 **[P]** |
 | Apareamiento | **azar**, no selección sexual; cupos por sitio y noche | **0,072 ± 0,0095** = fracción de machos del enjambre que se aparea por noche (*gambiae* s.s.) **[P]**; **0,084–0,25** = pares por individuo de **ambos sexos** por enjambre (*coluzzii*) **[M]**, magnitud **no comparable** con la anterior | Diabaté 2011; Ouédraogo 2025 |
 | Reintento | si no se insemina, reintenta cada noche; el esperma dura de por vida | — | — |
-| La hembra asiste | la hembra va al **sitio** (asignado al nacer, igual que el macho), con tasa baja | **10,33 %** (47/455 hembras *tethered* inseminadas en enjambres M-form) = probabilidad de que una hembra **presente en el sitio** esté en posición de cópula; se aplica **una sola vez**, en el término de presencia (§8.1) | Diabaté 2009 **[P]** |
+| La hembra llega | la hembra **no** asiste a un sitio asignado: llega por la cascada de §4.1 (paseo aleatorio + estímulo olfativo y visual del enjambre). Presencia en el sitio = posición dentro del disco `swarm_capture_radius_m` durante la ventana; es **emergente** | — | decisión F revisada; `female_attendance_rate` (0,1033, Diabaté 2009) **retirado** |
 **El pseudo-algoritmo** tiene dos piezas: una asignación **al nacer** (discreta, sin
-vuelo simulado) y una asistencia **por noche** (agregada por sitio).
+vuelo simulado) y una presencia **por noche** (los machos del sitio y las hembras que llegan a su disco).
 
 ```
 # elegir(C, H, n): s ∈ C con peso ∝ H[s] × (1 + n[s]); peso w_suelto = 1 para «suelto» (-1).
-#   H[s] = hembras alcanzables de s (para el macho); n[s] = machos ya asignados a s (acumulación).
-#   Para la hembra: M[s] = machos alcanzables de s; n_f[s] = hembras ya asignadas a s.
+#   H[s] = hembras adultas no inseminadas a ≤ male_move_capacity_m de s en el instante del
+#          nacimiento del macho [EP]; n[s] = machos ya asignados a s (acumulación, §8.7).
 # Los sitios no se eligen a mano: son el campo generado (Paso 8). Asignación en orden de id.
 al emerger el macho m (posición de la madre, x_m, y_m):
     candidatos = { s ∈ sitios : dist((x_m,y_m), s) ≤ male_move_capacity_m }   # 50 m/día
@@ -1231,94 +1317,58 @@ al emerger el macho m (posición de la madre, x_m, y_m):
                                  # el macho no se reproduce: no ofrece cupos (§8.6)
 
 al emerger la hembra f (posición de la madre, x_f, y_f):
-    # la hembra RECIBE SITIO AL NACER, igual que el macho (decisión F, §3)
-    # mismo criterio de alcance que el macho: `male_move_capacity_m` (50 m/día)
-    candidatos_f = { s ∈ sitios : dist((x_f,y_f), s) ≤ male_move_capacity_m }
-    if candidatos_f ≠ ∅:
-        f.swarm_site_id  = elegir(candidatos_f, M, n_f)    # simétrica: pesa por machos alcanzables (§8.6)
-    else:
-        f.swarm_site_id  = -1     # SIN SITIO: no asiste a ningún enjambre
+    f.inseminated = 0 ; f.nights_uninseminated = 0
+    # SIN sitio: es un agente autónomo. Su movimiento y la elección de fuente (persona o
+    # enjambre) son los de la cascada de §4.1: paseo aleatorio + estímulos.
 
 cada noche, dentro de la ventana de enjambre:
-    for cada macho adulto m con swarm_site_id ≥ 0:   # los machos SIN SITIO no se reproducen
-        destino = m.swarm_site_id
     for cada sitio s del campo:
-        M(s)          = Σ { m : destino(m) = s y m está vivo }        # tamaño del enjambre
-        M_disp(s)     = Σ { m : destino(m) = s y m está vivo y NO está inseminado }
+        M(s)          = Σ { m : m.swarm_site_id = s y m está vivo }        # tamaño del enjambre
+        M_disp(s)     = Σ { m : m.swarm_site_id = s y m está vivo y NO está inseminado }
                        # los machos ya inseminados siguen en el enjambre (forman parte
                        # de M(s)) pero no vuelven a aparearse: el esperma dura de por vida
         male_offer_factor(s) = (s es un sitio del campo) ? 1 : local_swarm_male_offer_factor
-                       # valor por defecto 0: no hay medición de asistencia de hembras
-                       # a enjambres sin marcador (Kaiser et al. 2021) ⇒ [EP]
-                       # actúa sobre el lado MASCULINO: reduce la oferta de cupos.
-                       # En el diseño vigente todo s es un sitio del campo: el enjambre
-                       # local no se crea (no hay machos sin sitio asignables, §8.6), de
-                       # modo que el factor no llega a cambiar la oferta.
+                       # valor por defecto 0 (Kaiser et al. 2021) ⇒ [EP]; en el diseño
+                       # vigente todo s es un sitio del campo y el factor no cambia la oferta.
         cupos(s)      = M_disp(s) × p_mate_male_fraction
                        × (M(s) / male_swarm_reference_size)^(−p_mate_size_exponent)
-                       # p_mate_male_fraction = 0,072 ± 0,0095 (fracción de machos del
-                       # enjambre que se aparea por noche) [P]
-                       # p_mate_size_exponent = 0 ⇒ eficiencia por macho constante
-                       # (Diabaté 2011); > 0 ⇒ eficiencia decreciente con el tamaño
-        hembras_alcance(s)   = hembras no inseminadas con swarm_site_id = s
-        hembras_presentes(s) = hembras_alcance(s) × female_attendance_rate
-                       # female_attendance_rate = 0,1033 [P] (Diabaté 2009): probabilidad de
-                       # que una hembra presente en el sitio esté en posición de cópula.
-                       # LA ASISTENCIA SE APLICA UNA SOLA VEZ, AQUÍ (término de presencia).
-        p(inseminada | hembra presente) = 1 − exp( − cupos(s) / max(1, hembras_presentes(s)) )
-        p(inseminada | hembra del alcance) = (hembras_presentes(s) / hembras_alcance(s))
-                                              × p(inseminada | hembra presente)
-                       # el cociente es la asistencia (0,1033), NO una segunda aplicación
-                       # de ella; esta es la probabilidad incondicional por hembra del
-                       # alcance, la que consume el diagnóstico de alarma (§8.6)
-        sortear las parejas; los machos emparejados quedan inseminados;
-        los que no, incrementan nights_uninseminated
+                       # p_mate_male_fraction = 0,072 ± 0,0095 [P]
+                       # p_mate_size_exponent = 0 ⇒ eficiencia por macho constante (Diabaté 2011)
+        hembras_presentes(s) = { f no inseminada : posición(f) ∈ disco(s, swarm_capture_radius_m) }
+                       # EMERGENTE: sale de la cascada (§4.1). No hay tasa de asistencia.
+        p(inseminada | hembra presente) = 1 − exp( − cupos(s) / max(1, |hembras_presentes(s)|) )
+        sortear las parejas; los machos emparejados y las hembras emparejadas quedan
+        inseminados; las hembras presentes que no lo logran siguen en la cascada (pueden
+        picar o buscar otro sitio); los machos no emparejados incrementan nights_uninseminated
 ```
 
 **El apareamiento ya no es un estado.** El valor `MATE_SEEKING` del enum
 `GonotrophicState` (`gonotrophic_cycle.hpp:28-40`) **se retira** (§3, §15, Paso 3): el
-apareamiento se resuelve **por sitio y por noche**, con la hembra asistiendo al sitio
-que se le asignó al nacer (decisión F) y `female_attendance_rate` aplicada **una sola
-vez**, en el término de presencia. La máquina de estados se toca **también en el
-Paso 8** (§15).
+apareamiento es un **evento de la cascada** (la hembra llega al disco del sitio durante
+la ventana) que se resuelve **por sitio y por noche** con los cupos. La búsqueda de
+hospedero y el apareamiento están **fusionados** (K-8): una hembra no inseminada puede
+seguir picando sin tope adicional; la inseminada pasa a oviposición, que bloquea la
+picadura (el bloqueo detallado queda en el Paso 3, diferido). La máquina de estados se
+toca **también en el Paso 8** (§15).
 
-**Banda derivada de la fórmula de arriba (valores por defecto).** La aritmética que
-sigue es la que produce el modelo con `p_mate_male_fraction` = 0,072 [P]
-(`model_constants.yaml`, bloque `mating:`) y `female_attendance_rate` = 0,1033 [P],
-con **100 hembras y 100 machos** recién-emergidos en una aldea de 1 km² y **un único
-sitio de enjambre** alcanzable; la banda resultante es [EP], derivada de la fórmula y
-de esos valores por defecto:
-
-| Magnitud | Cálculo | Valor |
-|---|---|---|
-| `M(s)` / `M_disp(s)` (machos con sitio, sin inseminar) | 100 machos recién-emergidos, todos con sitio asignado | 100 / 100 |
-| `cupos(s)` | `M_disp(s) × p_mate_male_fraction × (M(s)/100)^0` = 100 × 0,072 × 1 | **7,2 cupos/noche** |
-| `hembras_presentes(s)` | 100 hembras × `female_attendance_rate` = 100 × 0,1033 | **10,33 hembras presentes** |
-| `p(inseminada \| hembra presente)` | `1 − exp(−7,2/10,33)` = 1 − exp(−0,6970) = 1 − 0,4981 | **0,5019** |
-| `p(inseminada \| hembra del alcance)` | asistencia (0,1033, aplicada **una sola vez**) × 0,5019 | **0,05185** (5,19 %/noche) |
-| sin inseminar tras **1 noche** | 1 − 0,05185 | **94,81 %** |
-| sin inseminar tras **3 noches** | (1 − 0,05185)^3 = 0,94815^3 | **85,24 %** (14,76 % inseminadas) |
-
-Dos consecuencias que el implementer no debe reinterpretar: (a) la **oferta no cubre la
-demanda** (7,2 cupos frente a 10,33 hembras presentes ⇒ razón 0,697 < 1), de modo que
-el modelo queda limitado por la oferta masculina; (b) la banda publicada de *coluzzii*
-(22,3–52,8 % a tres noches) viene de **otra unidad** (pares por individuo de ambos sexos
-por enjambre) y **no** es la salida de esta fórmula: queda como cota de sensibilidad
-de `p_mate_pairs_per_individual` (§8.5), no como criterio. Por eso **E13 pasa a
-`report`** (Apéndice A): la banda que el modelo puede sostener con estos valores por
-defecto es la derivada arriba.
+**Qué se puede calcular y qué se mide.** Con `p_mate_male_fraction` = 0,072 [P] y 100
+machos con sitio, la **oferta** es calculable: `cupos(s)` = 100 × 0,072 × (100/100)^0 =
+**7,2 cupos por noche**. La **demanda** (`hembras_presentes(s)`) ya **no** es calculable
+a mano, porque se retiró la tasa de asistencia (0,1033): depende de cuántas hembras
+detecten el sitio y lleguen a su disco durante la ventana. Por eso **E13 es `report`**:
+mide la curva de hembras sin inseminar por noche y la deja como referencia. Dos
+consecuencias que el implementer no debe reinterpretar: (a) con pocas hembras presentes
+(`hembras_presentes` < `cupos`) casi todas se inseminan esa noche; (b) la banda publicada
+de *coluzzii* (22,3–52,8 % a tres noches) viene de **otra unidad** (pares por individuo
+de ambos sexos por enjambre) y no es criterio del modelo (§8.5).
 
 #### 8.2 — La geometría espacial: el sitio, no la celda
 
 La unidad de la capa macho **no es la celda de 1 km**, sino el **sitio de enjambre**:
 
-*   **La hembra también recibe sitio, al nacer** (decisión F): el sitio se le asigna con
-    la misma regla que al macho (§8.6) —un sitio **alcanzable**
-    (`dist ≤ male_move_capacity_m`), con peso de acumulación o suelto (§8.6)—;
-    si no hay ninguno alcanzable, `swarm_site_id = -1` y la hembra **no asiste a
-    ningún enjambre**. El sitio de la hembra **no genera cupos**: la
-    `female_attendance_rate` es la probabilidad de que una hembra **presente** en el
-    sitio esté en posición de cópula (§8.1), y se aplica **una sola vez**.
+*   **La hembra no recibe sitio** (decisión F revisada): llega por la cascada (§4.1) y su
+    presencia en el sitio es emergente. El sitio no genera cupos por la hembra: sólo los
+    machos ofrecen cupos.
 
 *   El sitio explica el **47,6 %** de la varianza del tamaño del enjambre; el *tipo*
     de marcador no explica nada (F = 0,40, P = 0,26) ⇒ lo que importa es **dónde**,
@@ -1340,7 +1390,7 @@ La unidad de la capa macho **no es la celda de 1 km**, sino el **sitio de enjamb
     de 1 km ⇒ un agregado anclado a la celda mezclaría machos que no pueden estar en el
     mismo sitio.
 
-**Regla de asignación (estocástica con acumulación).** Los sitios son el campo generado en el Paso 8 (densidad `swarm_markers_per_km2`, semilla explícita). **No se eligen a mano** y no hay separación mínima entre ellos. Al nacer, el macho considera los sitios **alcanzables** (distancia ≤ `male_move_capacity_m` = 50 m/día) y sortea uno con peso **∝ hembras alcanzables × (1 + machos ya asignados)**: se orienta hacia donde hay hembras, y el término `(1 + n)` hace que un sitio con machos atraiga más machos (acumulación). Una opción de peso `w_suelto` = 1 [EP] deja al macho **suelto**, sin sitio; así no todos los machos se asignan. Las asignaciones se hacen en orden de `id` y con RNG sembrado, para que el resultado sea reproducible. La hembra usa la misma forma con el papel invertido (peso ∝ machos alcanzables × (1 + hembras asignadas)); **esta simetría es una simplificación pendiente de revisión** (K-6). Un macho que emerge a más de 50 m de cualquier marcador queda **sin sitio** (`swarm_site_id = -1`) y **no se reproduce** (§8.6).
+**Regla de asignación (estocástica con acumulación).** Los sitios son el campo generado en el Paso 8 (densidad `swarm_markers_per_km2`, semilla explícita). **No se eligen a mano** y entre dos marcadores hay una **separación mínima de 11 m** (K-6a; Ouédraogo 2025: 11,32 m **[M]**), con el campo generado de forma determinista (disco de Poisson, semilla explícita). Al nacer, el macho considera los sitios **alcanzables** (distancia ≤ `male_move_capacity_m` = 50 m/día) y sortea uno con peso **∝ hembras alcanzables × (1 + machos ya asignados)**: se orienta hacia donde hay hembras, y el término `(1 + n)` hace que un sitio con machos atraiga más machos (acumulación). Una opción de peso `w_suelto` = 1 [EP] deja al macho **suelto**, sin sitio; así no todos los machos se asignan. Las asignaciones se hacen en orden de `id` y con RNG sembrado, para que el resultado sea reproducible. La hembra **no** se asigna a ningún sitio (decisión F revisada, K-6b cerrada). Un macho que emerge a más de 50 m de cualquier marcador queda **sin sitio** (`swarm_site_id = -1`) y **no se reproduce** (§8.6).
 
 **Campo de marcadores: estático y persistente, no un número libre por corrida.** Los
 enjambres se forman en **los mismos sitios, a las mismas horas, durante años**
@@ -1396,14 +1446,14 @@ longitudes corporales** (Cribellier et al. 2026), a velocidad **0,50 ± 0,00 m/s
 | Coste | recuento por sitio y noche: una pasada sobre los machos | además de la pasada nocturna, una **simulación de vuelo por macho y por noche** sobre rejilla subcelular |
 | Coste a escala de AOI | — | el mismo orden de población (10⁵–10⁶ machos/noche) con un coste por macho muy superior ⇒ rompe NFR-3 (≈2 min en Accra) |
 | Refactor | ninguno | ninguno adicional: **la ventana nocturna es una fase del día en ambas opciones**, así que el argumento del "reloj diel" no discrimina entre ellas |
-| Lo que aporta a la transmisión | la disponibilidad de cupos por sitio | **nada adicional**: la salida que el modelo necesita —la oferta de cupos por sitio y noche— es **idéntica**; la hembra responde al **sitio**, no a la estructura interna del enjambre (Charlwood 2023, sólo abstract), y asiste con tasa baja (10,33 %, cota inferior) |
+| Lo que aporta a la transmisión | la disponibilidad de cupos por sitio | **nada adicional**: la salida que el modelo necesita —la oferta de cupos por sitio y noche— es **idéntica**; la hembra responde al **sitio**, no a la estructura interna del enjambre (Charlwood 2023, sólo abstract); su presencia en el sitio es emergente de la cascada (§4.1) |
 | Riesgo de resultado | bajo: los parámetros proceden de medidas | alto: **no hay dato publicado** que parametrice la atracción ni la fidelidad ⇒ el resultado dependería de parámetros inventados |
 | Intervenciones | *swarm killing* (matar los machos asignados a un marcador) y **efecto de SIT/IIT sobre los cupos por sitio** (machos estériles asignados a los mismos sitios, compitiendo por los mismos cupos; **no** se simula la competencia intra-enjambre entre machos estériles individuales) | ninguna: sin marcadores discretos que eliminar y **sin sitio al que asignar** los machos estériles ⇒ ni *swarm killing* ni el efecto de SIT/IIT sobre los cupos |
 
 **Por qué la diferencia importa.** La granularidad del enjambre **no** es el mecanismo
 que limita la transmisión: el mecanismo es la **oferta de cupos por sitio y noche**
-(publicado: 7,2 % de los machos del enjambre) y la asistencia de las hembras (10,33 %,
-cota inferior). Simular la dinámica interna del enjambre para obtener esa misma oferta
+(publicado: 7,2 % de los machos del enjambre) y la presencia de las hembras en el sitio,
+emergente de la cascada (§4.1). Simular la dinámica interna del enjambre para obtener esa misma oferta
 es pagar precisión geométrica donde la biología no discrimina. *Si* el modelo llegara a
 necesitar el comportamiento intra-enjambre (por ejemplo, para cuantificar la
 **segregación de enjambres entre especies**, χ² = 56,92 — Diabaté et al. 2009, hoy
@@ -1484,20 +1534,19 @@ espacial), y la generalización laboratorio→campo sigue abierta. La razón par
 descartar la opción 3 **no** es que estos resultados sean erróneos, sino que el
 objetivo del plan no los necesita: §8.3.
 
-**La banda que el modelo puede sostener.** Con la fórmula de §8.1 y los valores por
-defecto (`p_mate_male_fraction` = 0,072 [P], `female_attendance_rate` = 0,1033 [P], 100
-hembras y 100 machos), la fracción de hembras sin inseminar a las tres noches es
-**85,24 %** [EP; banda derivada de la fórmula, con el desarrollo aritmético en §8.1].
-La banda publicada de *coluzzii* (**22,3–52,8 %**) sale de otra unidad (pares por
-individuo de ambos sexos por enjambre) y **no** es un criterio del modelo: queda como
-cota de sensibilidad de `p_mate_pairs_per_individual`, nunca como banda de aceptación.
+**La banda que el modelo puede sostener.** Sin `female_attendance_rate`, la fracción de
+hembras sin inseminar **no tiene fórmula cerrada**: es una salida que mide E13. La banda
+publicada de *coluzzii* (**22,3–52,8 %**) sale de otra unidad (pares por individuo de
+ambos sexos por enjambre) y **no** es un criterio del modelo: queda como cota de
+sensibilidad de `p_mate_pairs_per_individual`, nunca como banda de aceptación.
 
 #### 8.6 — El resto de las decisiones de la capa macho
 
 *   **Reintento sin caducidad**: si no se insemina, se reintenta cada noche; el esperma
     ya adquirido dura de por vida (monandría + tapón espermático).
 *   **Alarma**: el motor emite, por celda y noche, el número de **hembras adultas sin
-    inseminar por más de N noches**. Si crece, el campo de enjambres está roto.
+    inseminar por más de N noches**. Una cola pequeña es **esperada** (K-7, E42); la alarma
+    compara contra la curva medida en E13 y emite si la supera, no por existir la cola.
 *   **Asignación de sitio al nacer, y su consecuencia sobre `M(s)` y los cupos**:
     el sitio se **asigna al nacer** entre los **alcanzables** con `male_move_capacity_m` = 50 m/día, sorteado con peso de acumulación, o el macho queda suelto (§8.6). Un macho sin sitio
     alcanzable conserva `swarm_site_id = -1` y **no se reproduce**: no entra en
@@ -1535,8 +1584,9 @@ cota de sensibilidad de `p_mate_pairs_per_individual`, nunca como banda de acept
     **[P]**), compatible con los ≈**27 min** (18:05–18:45) de Ouédraogo et al. 2025
     **[M]**, y
     `rain_suppresses_swarming` (0 parejas por enjambre en el pico de lluvias).
-*   **Preferencia de apareamiento antes/después de la primera comida**: el motor
-    permite ambas ventanas (noches 2 y 3), porque *arabiensis* aparea antes (98,47 % de
+*   **Preferencia de apareamiento antes/después de la primera comida**: **emerge** de la
+    cascada (§4.1) y de `swarm_attraction_weight`, sin regla propia; el reparto es la
+    calibración de E41. El motor permite ambas ventanas (noches 2 y 3), porque *arabiensis* aparea antes (98,47 % de
     las hembras que copulan aún no habían comido) y *gambiae* s.s. se reparte 49/51.
 *   **Aislamiento de enjambres entre especies**: publicado (χ² = 56,92, segregación por
     marcador; Diabaté et al. 2009) pero medido en Malí entre formas M y S ⇒ el modelo
@@ -1549,6 +1599,21 @@ cota de sensibilidad de `p_mate_pairs_per_individual`, nunca como banda de acept
     compitiendo por los mismos cupos; el lado femenino requiere la capa de individuos
     humanos del paso 2). **No** se simula la competencia *intra-enjambre* entre machos
     estériles individuales: la granularidad del enjambre queda excluida (§8.3, A18).
+
+#### 8.7 — Estudio de acumulación de machos (tarea de implementación, no de diseño)
+
+**Riesgo.** La regla de asignación (§8.2) pondera por `H[s] × (1 + n[s])`: un sitio con
+machos atrae más machos (realimentación positiva). Con `w_suelto` = 1 frente a pesos
+típicamente mucho mayores, quedar suelto casi nunca ocurre. A largo plazo podrían
+formarse pocos núcleos densos que crecen sin límite.
+
+**Decisión (K-9).** **No se diseña ahora**: se implementa la regla tal cual y se **mide**
+en el Paso 8. Medidas: número de sitios con `M(s)` por encima de un umbral, por semana;
+distribución del tamaño de los sitios; índice de Gini; rotación (sitios que aparecen y
+desaparecen). **Sano** = estable o rotando; **no sano** = el número de sitios ocupados o
+el índice de concentración crecen de forma monótona. Si falla, se rehace la regla
+(por ejemplo quitar `(1 + n)` o acotar la acumulación). Escenario E43.
+
 
 ### 9. Capa acuática: `PatchState` → registro por celda (decisión D4 = b)
 
@@ -2030,7 +2095,12 @@ tampoco existe como clave configurable: su semántica es fija, §12.3).
 | `p_mate_pairs_per_individual` | 0,084–0,25 | [pares por individuo de ambos sexos, por enjambre] | [M] / [NR] | Ouédraogo et al. 2025 (*coluzzii*): **cota de sensibilidad, no comparable** con la anterior; con `ρ_macho` = 0,5 equivale a 0,168–0,50 como cota superior |
 | `p_mate_size_exponent` | 0 (banda 0–1) | [adimensional] | [EP] | **entra en la ecuación**: `cupos(s) = M_disp(s) × p_mate_male_fraction × (M(s)/male_swarm_reference_size)^(−p_mate_size_exponent)` (§8.5) |
 | `male_swarm_reference_size` | 100 | [machos por enjambre] | [EP] | tamaño de referencia de la ley de eficiencia; escala del exponente anterior |
-| `female_attendance_rate` | 0,1033 | [fracción] | [P] | Diabaté 2009 (47/455 hembras *tethered* inseminadas): probabilidad de que una hembra presente en el sitio esté en posición de cópula; **se aplica una sola vez**, en el término de presencia (`hembras_presentes(s)`, §8.1) |
+| `swarm_min_separation_m` | 11 | m | [M] | Ouédraogo et al. 2025 (11,32 m); separación mínima del disco de Poisson del campo de marcadores |
+| `swarm_capture_radius_m` | 5 (banda 2–5,5) | m | [EP] | disco alrededor del marcador donde una hembra cuenta como presente; media separación mínima |
+| `swarm_olfactory_radius_m` | 30 (banda 10–70) | m | [EP] | tramo olfativo del enjambre (§4.1); **no hay medida de distancia máxima** (Mozūraitis 2020 ensaya hasta 2,9 m) |
+| `swarm_visual_radius_m` | 10 (banda 1–20) | m | [EP] | tramo visual del enjambre (§4.1) |
+| `swarm_attraction_weight` | 1,0 (banda 0,1–3) | [adimensional] | [EP] | `w_enjambre` de la ruleta frente a `pref.human`; se calibra con el 49/51 de Charlwood 2003 |
+| `swarm_attraction_size_exponent` | 0 (banda 0–1) | [adimensional] | [EP] | β de `(M/male_swarm_reference_size)^β` sobre `w_enjambre`; Diabaté 2011 |
 | `local_swarm_male_offer_factor` | 0 | [fracción] | [EP] | enjambre local sin marcador: no hay medición de asistencia de hembras (Kaiser et al. 2021); actúa sobre la **oferta masculina** (`male_offer_factor`), no sobre la demanda |
 | `male_move_capacity_m` | 50 (banda 40–100) | m/día | [EP] | estimación propia; orden de magnitud de la permanencia post-emergencia (< 60 % de los adultos a más de 50 m del sitio larvario) [P] y de la dispersión media 85,7 m (Kaiser et al. 2021) [P]; el escenario puede sobrescribirlo |
 | `male_females_per_night_max` | 3 | [hembras por macho por noche] | [M]/[NR] | Ekechukwu & Tripet 2019: límite **citado, no medido** en ese artículo |
@@ -2190,11 +2260,10 @@ se crean**, con nombres nuevos y sin alias.
     hace sobre `p_mate_male_fraction` (o sobre `p_mate_pairs_per_individual`, que es
     cota, no valor por defecto). Los nombres `p_mate` e `insemination_prob` **no** se
     crean: no hay dos nombres para lo mismo.
-*   **La asistencia de hembras al enjambre tiene un solo nombre**:
-    `female_attendance_rate` (0,1033, [P]), aplicada **una sola vez**, en el término de
-    presencia (§8.1). `local_swarm_attendance_factor` no se crea; el factor que sí
-    existe es `local_swarm_male_offer_factor` = 0 [EP], que actúa sobre la **oferta
-    masculina** (§8.1).
+*   **`female_attendance_rate` se retira** (2026-12-06): la presencia de la hembra en el
+    sitio es emergente (§4.1, §8.1). Si un escenario lo necesitara, se reconsidera
+    entonces. `local_swarm_attendance_factor` no se crea; el factor que sí existe es
+    `local_swarm_male_offer_factor` = 0 [EP], sobre la **oferta masculina** (§8.1).
 *   **`sperm_store_days` recibe el mismo tratamiento**: **no existe como clave
     configurable** (tampoco hoy) y su semántica es fija —monandría con tapón
     espermático, el esperma no caduca (§8.6)—, sin ninguna magnitud que el
@@ -2231,7 +2300,7 @@ implementación es **0 (arnés) → 1 (línea base) → 4 (esquema) → 2, 3, 5,
 | Paso 5 — cascada y movimiento | `species.<fila>.co2_activation_radius_m`, `olfactory_radius_m`, `visual_radius_m`, `terminal_radius_m`, `flight_speed_ms`, `exploration_range_m`, `exploration_step_m`, `exploration_step_correlation`, `casting_probability`, `casting_angle_deg`, `plume_memory_s`, `anemotaxis_rule`, `wind_reference`, `wind_block_threshold_ms`, `daily_move_capacity_m`, `directed_flight_budget_h`; `integration.phase_duration_hours`, `integration.dt_terminal_s`, `integration.dt_olfactory_s`, `integration.landing_speed_mm_s`, `integration.landing_speed_hold_s` |
 | Paso 6 — estado fisiológico y seca | `arrested_daily_survival`, `gonotrophic_arrest_prob_dry`, `species.<fila>.aestivation_supported` |
 | Paso 7 — acuático por celda | `contracts.habitat` ("4.0") |
-| Paso 8 — machos y cupos | bloque `mating:` completo (`p_mate_male_fraction`, `p_mate_pairs_per_individual`, `p_mate_size_exponent`, `male_swarm_reference_size`, `female_attendance_rate`, `local_swarm_male_offer_factor`, `male_move_capacity_m`, `male_females_per_night_max`, `swarm_duration_min`, `swarm_start_min_after_sunset`, `swarm_height_m`, `swarm_markers_per_km2`, `swarm_markers_source`, `rain_suppresses_swarming`) y `species.<fila>.male_ratio`, `male_daily_survival` |
+| Paso 8 — machos y cupos | bloque `mating:` completo (`p_mate_male_fraction`, `p_mate_pairs_per_individual`, `p_mate_size_exponent`, `male_swarm_reference_size`, `swarm_min_separation_m`, `swarm_capture_radius_m`, `swarm_olfactory_radius_m`, `swarm_visual_radius_m`, `swarm_attraction_weight`, `swarm_attraction_size_exponent`, `local_swarm_male_offer_factor`, `male_move_capacity_m`, `male_females_per_night_max`, `swarm_duration_min`, `swarm_start_min_after_sunset`, `swarm_height_m`, `swarm_markers_per_km2`, `swarm_markers_source`, `rain_suppresses_swarming`) y `species.<fila>.male_ratio`, `male_daily_survival` |
 | Paso 9 — sitio de oviposición | ninguna clave nueva; retira `oviposition.scale_m` |
 | Paso 10 — escenarios | sólo overrides de escenario de las claves anteriores |
 | Paso 11 — contratos y consumidores | `contracts.cogs_state` ("5.0") |
@@ -3129,8 +3198,7 @@ el motivo del rechazo, para que el implementador no las reabra sin evidencia nue
     (χ² = 56,92; Diabaté et al. 2009), hoy ausente del modelo.
 *   **Inconvenientes**: (i) el enjambre **no discrimina la transmisión**: la hembra
     responde al **sitio**, no a la estructura interna (Charlwood 2023, sólo abstract), y
-    asiste con tasa baja (10,33 %, cota inferior de la probabilidad de inseminación por
-    hembra); la oferta de cupos por sitio es lo que limita la
+    su presencia en el sitio es emergente de la cascada (§4.1); la oferta de cupos por sitio es lo que limita la
     reproducción, y se obtiene sin simular la dinámica interna. (ii) **No hay dato
     publicado** que parametrice la atracción ni la fidelidad al sitio ⇒ el resultado
     dependería de parámetros inventados, contra la regla del proyecto (todo número con
@@ -3613,7 +3681,9 @@ se publica en el documento ABM, apéndice «Scenario harness», generada por
         `landing_speed_mm_s`, `landing_speed_hold_s`);
     *   bloque `mating:` completo (tabla de §12: `p_mate_male_fraction`,
         `p_mate_pairs_per_individual`, `p_mate_size_exponent`,
-        `male_swarm_reference_size`, `female_attendance_rate`,
+        `male_swarm_reference_size`, `swarm_min_separation_m`,
+        `swarm_capture_radius_m`, `swarm_olfactory_radius_m`, `swarm_visual_radius_m`,
+        `swarm_attraction_weight`, `swarm_attraction_size_exponent`,
         `local_swarm_male_offer_factor`, `male_move_capacity_m`,
         `male_females_per_night_max`, `swarm_duration_min`,
         `swarm_start_min_after_sunset`, `swarm_height_m`, `swarm_markers_per_km2`,
@@ -3782,10 +3852,20 @@ se publica en el documento ABM, apéndice «Scenario harness», generada por
 ### Paso 8 — Machos: sitio asignado, enjambre por sitio, cupos
 
 *   **`mal-core/src/mal_core/abm/include/mal_abm_fast/gonotrophic_cycle.hpp`** (modifica)
-    — **también en este paso**: la asignación de sitio al nacer (macho **y** hembra,
-    decisión F) y la contabilidad de la inseminación tocan la misma máquina de estados;
+    — **también en este paso**: la asignación de sitio al nacer (sólo el **macho**;
+    la hembra no recibe sitio, decisión F revisada) y la contabilidad de la inseminación tocan la misma máquina de estados;
     el valor `MATE_SEEKING`, **retirado en el Paso 3**, no se reintroduce.
 
+*   **Módulo de la cascada del Paso 4** (modifica) — **estímulo de enjambre** (§4.1): el
+    enjambre se añade como fuente con dos tramos (`swarm_olfactory_radius_m`,
+    `swarm_visual_radius_m`), activa sólo para hembras no inseminadas dentro de la ventana
+    de enjambre; la competencia con las personas es por **profundidad de tramo** y, en
+    empate, ruleta `pref.human` frente a `swarm_attraction_weight`. **No** se crea un
+    segundo sistema de movimiento. La hembra no recibe `swarm_site_id`.
+*   **Campo de marcadores** (`swarm_site_field.hpp/.cpp`): generado con **separación
+    mínima de 11 m** (disco de Poisson, semilla explícita), no por muestreo libre.
+*   **Estudio de acumulación (§8.7, E43)**: al terminar el Paso 8 se mide la ocupación de
+    sitios en el tiempo; si crece de forma monótona, se rehace la regla de asignación.
 *   **`mal-core/src/mal_core/abm/include/mal_abm_fast/mosquito_state.hpp`** (modifica) —
     `swarm_site_id` (int32, −1 = **sin sitio alcanzable**; no hay enjambre local de
     respaldo, §8.2), `inseminated` y
@@ -3798,15 +3878,15 @@ se publica en el documento ABM, apéndice «Scenario harness», generada por
     (`mother_x`/`mother_y` de la cohorte acuática, §9) y sortea uno de los sitios **alcanzables** con peso de acumulación, o queda **suelto** (distancia ≤ `male_move_capacity_m`
     = 50 m/día). Si no hay ningún sitio
     alcanzable, `swarm_site_id = -1` ⇒ **sin sitio: no se reproduce** y no genera
-    cupos (§8.6). La hembra recibe sitio al nacer con el **mismo** criterio
-    (decisión F).
+    cupos (§8.6). La hembra **no** recibe sitio (decisión F revisada).
     (b) **asistencia nocturna**: en la ventana de enjambre, cada macho asiste a su
     sitio; el recuento por sitio se reconstruye sumando los machos asignados.
     (c) **cupos**: `cupos(s) = M_disp(s) × p_mate_male_fraction ×
     (M(s) / male_swarm_reference_size)^(−p_mate_size_exponent)`, con
     `p_mate_male_fraction` = 0,072 ± 0,0095 [P], `p_mate_size_exponent` = 0 (banda 0–1)
     [EP] y `male_swarm_reference_size` = 100 [EP] (§8.5); el sorteo empareja machos y
-    hembras no inseminadas dentro del alcance de vuelo;
+    hembras no inseminadas **dentro del disco `swarm_capture_radius_m`** del sitio
+    durante la ventana (presencia emergente de la cascada, §4.1);
     los machos emparejados quedan `inseminated`, los demás incrementan
     `nights_uninseminated`.
     (d) **reintento sin caducidad** y **supervivencia del macho separada de la
@@ -4135,7 +4215,7 @@ el **arnés de escenarios (Paso 0)**, que no toca el núcleo del motor.
 
 *Drafted with EGM*
 
-## Apéndice A — Mapa de escenarios E00–E18
+## Apéndice A — Mapa de escenarios E00–E18 (y E40–E43 del enjambre)
 
 Cada escenario es un fichero `scenarios/E00.json … E18.json` (**19** ficheros; E10 lleva
 sus tres variantes **dentro** del mismo JSON, en `variants`), referenciado por la clave
@@ -4157,15 +4237,19 @@ AOI** (§13.3).
 | E07 | `gate` | El criadero gana al hospedero | 1 hembra, 1 criadero a 300 m, 1 persona a 2 000 m | **dos aserciones**: **(A)** la emergencia ocurre en la **posición de la madre**, no en el centro de la celda (cierra el **Paso 7**); **(B)** la hembra va al **hábitat**, no al hospedero (cierra el **Paso 9**; la oviposición natal no está modelada: §16.1) |
 | E08 | `gate` | Dos hembras, dos personas | 2 hembras en celdas distintas, 2 personas | cada una pica a la persona que le corresponde por **ruleta ponderada por `pref`** entre las que hay dentro de su radio de percepción, con la **distancia como criterio de tramo** (no de puntuación de atracción); **no** hay "celda ganadora"; `human_id` distintos y estables |
 | E09 | `gate` | Vector infeccioso | 1 hembra `infective=true`, ≥3 personas | varias picaduras infecciosas; P(>1 persona infectada) > 0; una picadura infecciosa infecta **como máximo** a la persona picada |
-| E10 | `report` | Sensibilidad a los radios | tres variantes en el mismo JSON (`variants`) | activación 50/100/200 m; olfativa 10/30/70 m; visual 0,25/0,72 m — cuantifica el peso de cada tramo de la cascada; los valores por defecto son los **verificados** |
+| E10 | `report` | Sensibilidad a los radios | tres variantes en el mismo JSON (`variants`) | activación 50/100/200 m; olfativa 10/30/70 m; visual 0,25/0,72 m; enjambre: olfativo 10/30/70 m y visual 1/10/20 m — cuantifica el peso de cada tramo de la cascada; los valores por defecto son los **verificados** |
 | E11 | `gate` | Ventana postprandial | 1 hembra alimentada el día 0 | **primer** intento de comida tras alcanzar el objetivo **no antes de 12 h** (`blood_meal_refractory_days` = 0,5 d), banda [12 h, 12 h + 1 fase]; la **reapertura progresiva** (7 % @40 h, 27 % @48 h, 68 % @72 h) se publica con banda declarada y tier **[EP]** —"estimación propia, sin respaldo directo"— y **no** es criterio de fallo |
 | E12 | `gate` | Arresto ovárico en seca | ráfaga de lluvia y después seca (`env.nc`) | fracción de hembras alimentadas sin pasar de estadio 2 ∈ **19,23–34,85 %** (*coluzzii*) **[P]**: la banda es el **dato publicado**, no un parámetro del escenario; el escenario congela la racha de secas y **mide** la fracción, que se compara contra la banda |
-| E13 | `report` | Machos y oferta de apareamiento | 100 hembras + 100 machos recién emergidos en **una celda de 1 km²** y **un único sitio de enjambre alcanzable por todos ellos** (con `w_suelto` = 1, una fracción de machos puede quedar suelta: el escenario lo mide) (`dist ≤ male_move_capacity_m` = 50 m para los 200 agentes, de modo que todos comparten `swarm_site_id`); `swarm_markers_per_km2` **fijado en el escenario** | los machos se **asignan** a los sitios dentro de su alcance; la oferta se calcula con la fórmula de §8.1 y los valores por defecto (`p_mate_male_fraction` = 0,072 [P]; `female_attendance_rate` = 0,1033 [P]): con 100 hembras y 100 machos, `cupos(s)` = 100 × 0,072 = **7,2 parejas/noche** frente a 100 × 0,1033 = **10,33 hembras presentes** ⇒ `p(inseminada \| hembra)` = 0,1033 × (1 − exp(−7,2/10,33)) = **0,0518** ⇒ **≈ 85,2 % de hembras sin inseminar tras 3 noches** [EP] (derivado de la aritmética de §8.1; la banda de tolerancia la calcula y escribe el implementer a partir de esta aritmética). El 85,2 % es una **cota inferior** de la fracción sin inseminar: `M_disp` decrece con los machos ya inseminados. La banda publicada 22,3–52,8 % **se retira**: no es derivable de la fórmula |
-| E14 | `gate` | Machos presentes, enjambre todavía no | 1 hembra en celda con machos recién emergidos (antes de su primera ventana de enjambre) | **no** queda inseminada (los machos asignados a un sitio no entran al enjambre antes de la ventana); se emite la alarma `hembras_sin_inseminar`; la hembra asiste al sitio si está dentro de su alcance |
+| E13 | `report` | Machos y oferta de apareamiento | 100 hembras + 100 machos recién emergidos en **una celda de 1 km²** y **un único sitio de enjambre alcanzable por los machos**; `swarm_markers_per_km2` **fijado en el escenario**; las hembras **no** tienen sitio | la oferta es calculable (`cupos(s)` = 100 × 0,072 = **7,2 cupos/noche**); la demanda es **emergente** (hembras que entran en el disco del sitio en la ventana). El escenario **mide** la curva de hembras sin inseminar por noche y la publica como referencia de la alarma; no hay cifra analítica porque se retiró `female_attendance_rate`. Orientación: Nambunga 2021 ≈60 % → ≈90 % inseminadas en una noche. La banda publicada 22,3–52,8 % **se retira** |
+| E14 | `gate` | Machos presentes, enjambre todavía no | 1 hembra en celda con machos recién emergidos (antes de su primera ventana de enjambre) | **no** queda inseminada (los machos asignados a un sitio no entran al enjambre antes de la ventana); se emite la alarma `hembras_sin_inseminar`; la hembra sólo llega al sitio si lo detecta por la cascada (§4.1) |
 | E15 | `gate` | *Swarm killing* | campo de marcadores + 1 enjambre en la aldea | matar los machos **asignados** al marcador deja el sitio sin oferta ⇒ la fracción de hembras sin inseminar sube; **es la prueba de que el campo de sitios es una capa estática y no un número por corrida** |
 | E16 | `report` | Contrascenario **ITN al 60 %** | el mismo campo, con ITN al 60 % | el ITN **no** compensa la pérdida de cupos del enjambre; deja por escrito un límite del modelo, no un resultado del modelo |
 | E17 | `gate` | **SIT/IIT sobre los cupos por sitio** | machos estériles asignados a los mismos sitios, compitiendo por los mismos cupos | `cupos(s)` baja de forma proporcional al número de machos estériles asignados; la fracción de hembras sin inseminar sube. El modelo **sí** representa este efecto y **no** simula la competencia *intra-enjambre* entre machos estériles individuales (N11, §8.6) |
 | E18 | `gate` | Rama de viento: desvío *upwind* y bloqueo nocturno | AOI sintético **con campo de viento** (`u100`/`v100`, cargado por `--wind-field`; §13.1) | el vuelo se **desvía contra el viento** (desvío ±30°, `anemotaxis_rule`, [EP]) y el avance queda **bloqueado** cuando la componente de cola del viento, proyectada sobre la dirección de avance, alcanza la velocidad propia de vuelo (`flight_speed_ms` = 0,225–0,45 m/s, §4) |
+| E40 | `gate` | Empate persona–enjambre, y profundidad | 1 persona y 1 enjambre a la misma distancia dentro de la banda olfativa; N = 10 000 hembras no inseminadas; variante: enjambre en tramo visual y persona en olfativo; variante: fuera de la ventana de enjambre | empate: la fracción que va al enjambre es `w/(w + pref.human)` con `w` = `swarm_attraction_weight` (tolerancia binomial); profundidad: **todas** van al enjambre; fuera de ventana: **todas** a la persona. Verifica la opción A (§4.1) |
+| E41 | `report` | Pica antes o se aparea antes | hembras recién nacidas a 25 m de una casa y de un enjambre, al atardecer | reparto de «primera acción» (picar / aparearse). Calibra `swarm_attraction_weight` contra Charlwood 2003 (49 % aparea antes de comer, 51 % después, *gambiae* s.s.); Stone 2011 (aparearse rara vez antes de una comida, en laboratorio) queda como cota contraria |
+| E42 | `report` | Cola de hembras no inseminadas | aldea con campo de marcadores; hembras seguidas durante k noches | casi todas se inseminan en las primeras noches; una **cola pequeña** queda sin inseminar y **pica varias veces**; algunas pican y **se inseminan después en otro enjambre**; las que pierden la ventana repiten al día siguiente. Es **comportamiento emergente**, no regla: el escenario lo visualiza y mide la fracción por noche. Variante: charca sin enjambre a menos de `swarm_olfactory_radius_m` |
+| E43 | `report` | Estudio de acumulación de machos (§8.7) | campo de marcadores, simulación larga con nacimientos y muertes de machos | número de sitios con `M(s)` sobre un umbral por semana, tamaño de los sitios, índice de Gini y rotación. **Sano** = estable o rotando; **no sano** = crecimiento monótono ⇒ se rehace la regla de asignación (K-9) |
 
 ## Apéndice B — Cadena de semillas y trampas del catálogo
 
