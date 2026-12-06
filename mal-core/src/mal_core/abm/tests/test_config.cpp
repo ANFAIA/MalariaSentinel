@@ -43,7 +43,7 @@ static std::string canonical_yaml() {
 
 TEST(ConfigParser, ParsesCanonicalModelConstants) {
     const auto cfg = mal_abm_fast::parse_config_file(canonical_yaml());
-    EXPECT_EQ(cfg.version, 4);
+    EXPECT_EQ(cfg.version, 5);
     EXPECT_EQ(cfg.contracts.env_nc, "3.0");
     EXPECT_EQ(cfg.contracts.cogs_state, "5.0");
     EXPECT_EQ(cfg.contracts.habitat, "5.0");
@@ -250,7 +250,7 @@ TEST(ConfigPaso4, BooleanMustBeTrueOrFalse) {
 
 TEST(ConfigParser, LoadConfigSingletonResolved) {
     const auto& cfg = mal_abm_fast::load_config();
-    EXPECT_EQ(cfg.version, 4);
+    EXPECT_EQ(cfg.version, 5);
 }
 
 // -- task-07: struct defaults are YAML-bound (no compiled model values) -------
@@ -359,5 +359,41 @@ TEST(ConfigPools, ForbiddenSoilAndHumidityKeysAreRejected) {
                               "\naquatic_stress_extra:\n  lambda_h: 0.5\n"}) {
         const std::string path = write_temp("forbidden.yaml", base + extra);
         EXPECT_THROW(mal_abm_fast::parse_config_file(path), mal_abm_fast::ConfigError) << extra;
+    }
+}
+
+// -- plan individualization-paso-2d: the `mobility:` section ------------------
+TEST(ConfigMobility, KeysLoadWithPlanValues) {
+    const auto cfg = mal_abm_fast::parse_config_file(canonical_yaml());
+    const auto& m = cfg.mobility;
+    EXPECT_DOUBLE_EQ(m.out_radius_person_m, 1000.0);
+    EXPECT_DOUBLE_EQ(m.male_fraction_default, 0.50);
+    // [phase][sex]: DAY, EVENING, NIGHT, DAWN x female, male.
+    EXPECT_DOUBLE_EQ(m.out_fraction[0][0], 0.17);
+    EXPECT_DOUBLE_EQ(m.out_fraction[0][1], 0.23);
+    EXPECT_DOUBLE_EQ(m.out_fraction[1][0], 0.23);
+    EXPECT_DOUBLE_EQ(m.out_fraction[1][1], 0.31);
+    EXPECT_DOUBLE_EQ(m.out_fraction[2][0], 0.06);
+    EXPECT_DOUBLE_EQ(m.out_fraction[2][1], 0.06);
+    EXPECT_DOUBLE_EQ(m.out_fraction[3][0], 0.07);
+    EXPECT_DOUBLE_EQ(m.out_fraction[3][1], 0.07);
+    EXPECT_DOUBLE_EQ(m.indoor_fraction[0], 0.53);
+    EXPECT_DOUBLE_EQ(m.indoor_fraction[1], 0.76);
+    EXPECT_DOUBLE_EQ(m.indoor_fraction[2], 0.99);
+    EXPECT_DOUBLE_EQ(m.indoor_fraction[3], 0.97);
+}
+
+TEST(ConfigMobility, MissingKeysAreReportedByName) {
+    const std::string path = write_temp(
+        "mobility_miss.yaml",
+        "version: 5\nmobility:\n  out_radius_person_m: 1000.0\n");
+    try {
+        mal_abm_fast::parse_config_file(path);
+        FAIL() << "expected a ConfigError";
+    } catch (const mal_abm_fast::ConfigError& e) {
+        const std::string msg = e.what();
+        EXPECT_NE(msg.find("mobility.male_fraction_default"), std::string::npos);
+        EXPECT_NE(msg.find("mobility.out_fraction"), std::string::npos);
+        EXPECT_NE(msg.find("mobility.indoor_fraction"), std::string::npos);
     }
 }

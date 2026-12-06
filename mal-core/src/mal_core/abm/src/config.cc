@@ -1066,6 +1066,33 @@ ModelConfig parse_config_file(const std::string& path) {
         L.key(gon, "gonotrophic", "resting_duration_days"),
         "gonotrophic.resting_duration_days");
 
+    // -- mobility (plan individualization-paso-2d, section 4.4) --------------
+    // Phase order DAY, EVENING, NIGHT, DAWN; sex order female, male.
+    const YNode* mob = L.section(&root, "mobility");
+    cfg.mobility.out_radius_person_m = L.num(
+        L.key(mob, "mobility", "out_radius_person_m"), "mobility.out_radius_person_m");
+    cfg.mobility.male_fraction_default = L.num(
+        L.key(mob, "mobility", "male_fraction_default"), "mobility.male_fraction_default");
+    {
+        static const char* const kPhases[4] = {"DAY", "EVENING", "NIGHT", "DAWN"};
+        static const char* const kSexes[2] = {"female", "male"};
+        const YNode* outf = L.key(mob, "mobility", "out_fraction");
+        const YNode* indf = L.key(mob, "mobility", "indoor_fraction");
+        for (size_t p = 0; p < 4; ++p) {
+            const std::string pname = kPhases[p];
+            const YNode* row = L.key(outf, "mobility.out_fraction", kPhases[p]);
+            for (size_t x = 0; x < 2; ++x) {
+                const std::string dotted =
+                    "mobility.out_fraction." + pname + "." + kSexes[x];
+                cfg.mobility.out_fraction[p][x] =
+                    L.num(L.key(row, "mobility.out_fraction." + pname, kSexes[x]), dotted);
+            }
+            cfg.mobility.indoor_fraction[p] = L.num(
+                L.key(indf, "mobility.indoor_fraction", kPhases[p]),
+                "mobility.indoor_fraction." + pname);
+        }
+    }
+
     L.raise();
 
     // -- derived values (plan §9.5: never stored in the YAML) ---------------

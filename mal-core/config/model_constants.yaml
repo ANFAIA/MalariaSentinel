@@ -3,7 +3,7 @@
 # Toda clave es OBLIGATORIA; loaders fallan listando faltantes. Unidades entre [ ].
 # 'frozen' = contrato; cambiar requiere version-bump + PR de contratos.
 
-version: 4                                # [int] versión del esquema; bump obligatorio en cambio frozen (4: charcas individuales, competencia por área, pérdida por lluvia; 3: individuos humanos, cascada de movimiento, sangre, seca, machos)
+version: 5                                # [int] versión del esquema; bump obligatorio en cambio frozen (5: movilidad cotidiana por fase y sexo, bloque `mobility`; 4: charcas individuales, competencia por área, pérdida por lluvia; 3: individuos humanos, cascada de movimiento, sangre, seca, machos)
 
 contracts:              # contratos congelados de entrada/salida (plan §9.3)
   env_nc: "3.0"         # [string] contrato del env NC (entrada habitat; daily_nc.py)
@@ -446,3 +446,28 @@ rain_loss:    # pérdida de larvas por lluvia (plan charcas-individuales, TP §6
 cohort:       # subcohortes por charca y día de llegada (plan charcas-individuales, TP §5)
   merge_tolerance: 0.02       # [fracción de etapa] δ_fus: diferencia máxima de desarrollo para fusionar subcohortes [EP]
   merge_lnp_tolerance: 0.05   # [adimensional] diferencia máxima de ln p para fusionar subcohortes [EP]
+
+mobility:     # movilidad cotidiana de las personas por fase y sexo (plan individualization-paso-2d, § 4.4): dos estados por persona y fase (en casa / en casa + desplazamiento fijo); apagado con out_radius_person_m = 0 o con las ocho out_fraction en 0
+  out_radius_person_m: 1000.0   # [m] radio R del disco uniforme del desplazamiento fijo de cada persona (D-3 A, desplazamiento medio 2R/3 = 667 m); orden de magnitud respaldado por Hast 2019, Tabla 3 (1,4–2,4 km recorridos por noche, 0,7–1,2 km de desplazamiento si es ida y vuelta) y Vazquez-Prokopec 2013 (81 % de los movimientos a < 1 km) [A]/[EP], prior a calibrar (D-2)
+  male_fraction_default: 0.50   # [fracción] fracción de hombres si la celda no tiene dato de WorldPop (host_static.nc sin human_male_fraction) [EP]
+  # Fracción de personas fuera de casa por fase y sexo: out_fraction.<FASE>.<sexo> (plan § 4.4 y § 5.1). Las fases son DAY 06-18 h, EVENING 18-22 h, NIGHT 22-04 h, DAWN 04-06 h.
+  # EVENING, NIGHT y DAWN: lectura de píxeles (± 1 punto) de la figura 2 de Odero 2024 (Malar J 23:66, Busia, Kenia, 328 personas), media de las franjas horarias de la fase [P]; DAY: inferencia de Hast 2019 (Int J Health Geogr 18:19, Nchelenge, Zambia) y Searle 2017 (R Soc Open Sci 4:170046, Choma, Zambia) [I]. Todos son priors a calibrar (Kenia y Zambia, no Ghana).
+  out_fraction:
+    DAY:
+      female: 0.17      # [fracción de mujeres] punto medio 0,20 entre Searle (0,15) y Hast (0,25), repartido por sexo con el cociente 3,5 h / 2,5 h de Hast [I]
+      male: 0.23        # [fracción de hombres] ídem [I]
+    EVENING:
+      female: 0.23      # [fracción de mujeres] Odero 2024, fig. 2: (48,1 + 21,9 + 13,8 + 7,0)/4 = 22,7 % [P]
+      male: 0.31        # [fracción de hombres] Odero 2024, fig. 2: (63,5 + 31,7 + 21,1 + 9,5)/4 = 31,4 % [P]
+    NIGHT:
+      female: 0.06      # [fracción de mujeres] Odero 2024, fig. 2, media de 22-04 h, ambos sexos 5,7 %; sin separar por sexo (diferencia dentro del error de lectura) [P]
+      male: 0.06        # [fracción de hombres] ídem [P]
+    DAWN:
+      female: 0.07      # [fracción de mujeres] Odero 2024, fig. 2, media de 04-05 y 05-06 h, ambos sexos 7,2 % [P]
+      male: 0.07        # [fracción de hombres] ídem [P]
+  # Fracción de las personas en casa que están dentro de la vivienda (indoor_mask, D-14 A): Odero 2024, figura 5 (proporción fuera de la vivienda por hora, lectura de píxeles ± 0,02), media por fase; quien está fuera de casa cuenta 0.
+  indoor_fraction:
+    DAY: 0.53           # [fracción] sólo se observaron 06-07 h (0,24 fuera) y 17-18 h (0,70 fuera): media 0,47 fuera [I, débil]
+    EVENING: 0.76       # [fracción] 0,24 fuera de la vivienda (media de 18-22 h) [P]
+    NIGHT: 0.99         # [fracción] 0,005 fuera de la vivienda (media de 22-04 h) [P]
+    DAWN: 0.97          # [fracción] 0,03 fuera de la vivienda (media de 04-06 h) [P]
