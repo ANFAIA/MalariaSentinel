@@ -347,10 +347,34 @@ limitation must the document state?**
   (females in reach) x (1 + males already there) against a "loose" option, and stays at
   it; he has his own survival (0.773 [M, Epopa 2017]). Each night a site offers
   `M_disp x 0.072 x (M/100)^-exponent` pairs [P, Diabaté 2011] shared by the females
-  inside its 5 m disc. Not yet: the female does not reach a site by attraction (the swarm
-  stimulus of the cascade is the next step), insemination does not gate oviposition or
-  biting, and the rain suppression and the window times are declared but unused. The
-  accumulation of males in few sites is measured (study E43), not corrected.
+  that reached its 5 m disc in the swarm window (the swarm stimulus of the cascade, Q29).
+  Not yet: insemination does not gate oviposition or biting, a female that digests or is
+  gravid does not fly to a site, and the rain suppression and the window times are
+  declared but unused. The accumulation of males in few sites is measured (study E43),
+  not corrected.
+
+**29. How does a female find a swarm, and who wins between a person and a swarm?**
+
+- Citation: `docs/concepts/abm/odd-2010-malariasentinel.tex` (Submodels, "Seek hosts and
+  feed", paragraph "The swarm is a second source of stimulus"),
+  `mal-core/src/mal_core/abm/src/host_cascade.cpp` (`fly_phase`, `track_swarm_step`),
+  `mosquito_submodel.cpp` (`cascade_feeding_pass`, `swarm_night_pass`).
+- Answer: the swarm is a second source of the same cascade, with an olfactory band of 30 m,
+  a visual band of 10 m and a capture disc of 5 m, all [EP]: no study measures the distance
+  from which a female detects a swarm (Mozūraitis 2020 tested up to 2.9 m; the 2021 review
+  says long-range pheromones are only presumed; Feugère 2021 give 0.8 m for sound only;
+  Poda 2024 measured males, and the use of the marker by females is their assumption).
+  A person and a swarm compete by the DEPTH of the band reached (contact > visual >
+  olfactory > CO2 > nothing); on a tie a roulette `pref.human` against
+  `swarm_attraction_weight x (M/100)^beta` (1.0 and 0, [EP]) decides, and she keeps her
+  target until she loses the band or a deeper one appears. Only a female that is not
+  inseminated has the swarm among her candidates, and only in the swarm window; with no
+  clock inside a phase the window is the EVENING phase (a deviation, documented), and the
+  keys `swarm_start_min_after_sunset` and `swarm_duration_min` are unused. Reaching the
+  disc is the presence the night reads. How many mate before their first bite is not set:
+  E41 reports it against Charlwood 2003 (49 % before, 51 % after; Stone 2011, in a
+  mesocosm with sugar, is the contrary bound), E40 gates the competition rule and E42
+  reports the queue of the not inseminated.
 
 ---
 

@@ -113,8 +113,21 @@ not validated), L12 (the oracle is expensive: calibration only).
 `--swarm-sites <file>` (wrapper: manifest key `swarm_sites`, optional) pins the field of the
 AOI; without it the binary generates one per run and writes `swarm_sites.json` beside
 `--output`. `register_swarm_sites(aoi, file)` (`mal_core.download.catalog`) declares it in the
-manifest. Tests: `test_swarm_site_field`, `test_mating`; scenario E13 (report). The females
-reach a site by the swarm stimulus of the perception cascade (next step, not here).
+manifest. Tests: `test_swarm_site_field`, `test_mating`, `test_swarm_stimulus`; scenarios E13
+(report), E40 (gate), E41 and E42 (reports).
+
+### The swarm as a source of stimulus (Paso 8c)
+
+| File | Role |
+|---|---|
+| `include/mal_abm_fast/host_cascade.hpp`, `src/host_cascade.cpp` | `SwarmStimulus` (the site field and the keys `mating.swarm_*`) and its use in `fly_phase`: the swarm is a second source next to the people, with an olfactory band (`swarm_olfactory_radius_m`), a visual band (`swarm_visual_radius_m`) and the capture disc (`swarm_capture_radius_m`), all [EP]. Person and swarm compete by DEPTH of band; on a tie, a roulette `pref.human` against `swarm_attraction_weight x (M/ref)^beta`; the target is kept until the band is lost or something deeper appears. Reaching the capture disc ends the phase (`PhaseOutcome::swarm_site`). |
+| `src/mosquito_submodel.cpp` | `cascade_feeding_pass` builds the stimulus once per day and gives it to the females that are not inseminated; the window is the EVENING phase (PLAN-DEVIATION: there is no clock inside a phase). `swarm_night_pass` reads the presence from those arrivals (`swarm_presence_today_`) and counts them in `n_swarm_arrivals` of the cohort log. In `approx` mode a female without a human round flies the window towards the swarm alone. |
+
+`kCascadeVersion` is `cascade-paso8c-v1`: the swarm changes who lands, so a trained model q has
+to be run again. Runs with no swarm field, or whose females are all inseminated, fly exactly as
+before (the regression golden changed only by the new `n_swarm_arrivals` key and the version
+string). Not done here: a female that digests a meal or is gravid does not fly to a site;
+`MATE_SEEKING` and the gating of oviposition and biting by insemination are untouched.
 
 ### Building one package (`build/<pkg>`)
 

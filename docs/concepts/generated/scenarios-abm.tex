@@ -306,14 +306,15 @@
 \par\smallskip\noindent\textbf{Purpose.} Reports the mating supply one swarm site can offer and the curve of females that remain uninseminated, night by night. It is a report, not a gate: since the attendance rate of the females was retired (decision F revised), the demand is emergent (the females that enter the capture disc of the site during the swarm window) and the plan states no analytic figure for it.
 \par\smallskip\noindent\textbf{Setup.} Equal numbers of freshly emerged females and males in a single 1 square km cell and ONE swarm site (declared in the scenario as '\$.swarm\_sites', id 0) within reach of the males. The males choose the site with weight (females in reach) x (1 + males already assigned) against the loose option of weight 1, so a few may stay loose. The females have no site (decision F revised).
 \par\smallskip\noindent\textbf{What passing or failing implies.} If the supply is far from the formula, the mating model is inconsistent with the published rates and the uninseminated share is wrong, which matters for population growth after a dry spell. The report lets the team check the number before accepting the swarm model. Because the male count sets the number of pairs, a mismatch appears here first.
-\par\smallskip\noindent\textbf{Expected behaviour.} The supply is computable: M\_disp(s) x 'p\_mate\_male\_fraction' = 100 x 0.072 = 7.2 pairs per night [P]. The demand is NOT: the females present are those inside the disc of 'swarm\_capture\_radius\_m' (5 m) during the window, which comes out of the perception cascade (step 8c). The scenario therefore MEASURES the curve of uninseminated females per night (`females\_uninseminated\_by\_day` in the cohort log, written to runs/\_check\_current/E13\_mating\_report.json) and publishes it as the reference of the alarm; Nambunga 2021 (about 60 percent to about 90 percent inseminated in one night) is only an orientation. The earlier published band of 22.3 to 52.8 percent is withdrawn (another unit).
-\par\smallskip\noindent\textbf{What the current chain does.} Runs through the male layer of step 8b. Until step 8c adds the swarm stimulus to the cascade no female arrives by attraction: only females that lie inside the 5 m disc can mate, so the curve falls with deaths and the pairs are few or none. The mechanism is exercised by ctest (test\_mating) with females placed in the disc.
+\par\smallskip\noindent\textbf{Expected behaviour.} The supply is computable: M\_disp(s) x 'p\_mate\_male\_fraction' = 100 x 0.072 = 7.2 pairs per night [P]. The demand is NOT: the females present are those inside the disc of 'swarm\_capture\_radius\_m' (5 m) during the window, which comes out of the perception cascade (the swarm as a source of stimulus, step 8c). The scenario therefore MEASURES the curve of uninseminated females per night (`females\_uninseminated\_by\_day` in the cohort log, written to runs/\_check\_current/E13\_mating\_report.json) and publishes it as the reference of the alarm; Nambunga 2021 (about 60 percent to about 90 percent inseminated in one night) is only an orientation. The earlier published band of 22.3 to 52.8 percent is withdrawn (another unit).
+\par\smallskip\noindent\textbf{What the current chain does.} Runs through the male layer (step 8b) and the swarm stimulus of the cascade (step 8c): the females that sense the site within the 30 m olfactory band of the swarm fly to its 5 m capture disc in the swarm window, so there are pairs on the first night (the females that started within about 30 m of the site). Later nights have few arrivals because the females leave the site area with their daily flight; the curve is the reference, not a result to tune. The mechanism is also exercised by ctest (test\_mating with females placed in the disc, test\_swarm\_stimulus with arrival by attraction).
 \par\smallskip\noindent\textbf{Checked today by the test suite.}
 \begin{itemize}
 \item Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults
 \item The run completes through the manifest route ('validate\_completeness', resolve, binary) with exit code 0
 \item Seed sensitivity: two master seeds give different mortality among the 200 seeded adults, so the sub-streams really derive from the single seed
 \item Male layer: at least 90 percent of the males choose the site (the rest stay loose), the females keep swarm\_site\_id = -1, the uninseminated curve never rises by more than the births (none here) and the pairs of the debug mating file equal the sum of the nightly pairs
+\item Swarm stimulus (step 8c): females arrive at the capture disc by attraction on the first night (arrivals greater than zero) and the pairs of that night are formed from the females present
 \end{itemize}
 \par\noindent\textbf{What to look for in the GIF.} The standard transmission GIF: one frame per simulated day, cells in neutral grey, a one-cell scale bar, people as 1-pixel dots coloured by SEIR state, mosquitoes as circles (female filled, male hollow) with a polyline of their daily positions, bites as point events, and a red ring on infected agents. For E13 look for the swarm site as a point marker, with males (hollow circles) and females near it. The inseminated count per night and the unmated females are in the debug mating file and in `inseminated` of the agents file.
 
@@ -601,6 +602,75 @@
 \item Conversion rule (C++ test): in the rounds that the oracle calls human, the fraction that goes to an animal is P\_animal times the multiplier of the cell
 \end{itemize}
 \par\noindent\textbf{What to look for in the GIF.} No transmission GIF is the object of this scenario.
+
+\subsection*{E40 --- Person against swarm: depth of band, tie roulette and swarm window}
+\begin{tabular}{@{}ll@{}}
+\textit{Mode} & gate \\
+\textit{Seed / days} & 20262040 / 1 \\
+\textit{Mosquitoes seeded} & 10000 female, 0 male \\
+\textit{People} & 1; distance from the first mosquito: 25 m \\
+\textit{Variants} & tie, tie\_w3, depth\_swarm\_visual, depth\_person\_visual, outside\_window, inseminated \\
+\textit{Closes} & Step 8c (swarm as a source of stimulus) \\
+\textit{Runs a behaviour test today} & full \\
+\end{tabular}
+
+\par\smallskip\noindent\textbf{Purpose.} Checks the rule of competition of the two types of source of stimulus of the perception cascade (plan individualization-and-movement section 4.1, option A): a person and a male swarm. The source whose band is DEEPER wins (contact, visual, olfactory, CO2); on a tie of band a roulette with weights pref.human for the person and swarm\_attraction\_weight for the swarm decides; the swarm is a candidate only for a female that is not inseminated and only in the swarm window. It verifies the rule, not the value of the weight, which is an engineering prior [EP] calibrated in E41.
+\par\smallskip\noindent\textbf{Setup.} Ten thousand host-seeking, not inseminated females at one point of the synthetic AOI, one person and one swarm site (no males: the stimulus does not depend on them), one day, three seeds, species.coluzzii.p\_animal = 0 so that no landing is split to an animal. The whole daily flight budget is placed in the EVENING phase (activity weights 0, 1, 0, 0), the phase that holds the swarm window, so that every female completes her approach. Variants: tie (person and swarm 25 m away on opposite sides, both in the olfactory band, weight 1); tie\_w3 (the same with swarm\_attraction\_weight 3); depth\_swarm\_visual (swarm 8 m away in the visual band, person 40 m away in the olfactory band); depth\_person\_visual (person 0.3 m away in the visual band, swarm 20 m away in the olfactory band); outside\_window (all the flight in the NIGHT phase); inseminated (the females are already inseminated).
+\par\smallskip\noindent\textbf{What passing or failing implies.} A pass means the cascade chooses its target by the depth of the band and, on a tie, with the stated probabilities, and that the swarm is not a candidate outside the window or for an inseminated female. It says nothing about the realism of the distances: no study measures the distance from which a female detects a swarm (olfactory 30 m and visual 10 m are [EP]).
+\par\smallskip\noindent\textbf{Expected behaviour.} Gate. The fraction of females that go to the swarm, arrivals / (arrivals + landings on a person in the EVENING phase), is w / (w + pref.human) on a tie (0.5025 with w = 1 and pref.human = 0.99; 0.7519 with w = 3), within 0.015 of the mean of three seeds (the binomial standard error of 30 000 draws is 0.003); 1 when the swarm is in a deeper band; 0 when the person is in a deeper band; no arrival at all outside the window; 0 for an inseminated female.
+\par\smallskip\noindent\textbf{What the current chain does.} Tie 0.504 (target 0.503) and 0.753 (target 0.752); every other variant at its exact value
+\par\smallskip\noindent\textbf{Checked today by the test suite.}
+\begin{itemize}
+\item The scenario expands into six variants and its configuration overrides name existing keys
+\item GATE: the tie fraction, the two depth variants, the window variant and the inseminated variant meet their targets
+\end{itemize}
+\par\noindent\textbf{What to look for in the GIF.} No transmission GIF is the object of this scenario.
+
+\subsection*{E41 --- Bite first or mate first (Charlwood 2003, 49 / 51)}
+\begin{tabular}{@{}ll@{}}
+\textit{Mode} & report \\
+\textit{Seed / days} & 20262041 / 10 \\
+\textit{Mosquitoes seeded} & 100 female, 300 male \\
+\textit{People} & 3; distance from the first mosquito: 25 m, 25 m, 28 m \\
+\textit{Variants} & default, quota\_free, quota\_free\_w0\_25, quota\_free\_w4 \\
+\textit{Closes} & none \\
+\textit{Runs a behaviour test today} & full \\
+\end{tabular}
+
+\par\smallskip\noindent\textbf{Purpose.} Reports, for freshly emerged females between a house and a swarm, which comes first: the bite or the mating. It is the observable against which swarm\_attraction\_weight is calibrated: Charlwood et al. 2003 found 49 percent of Anopheles gambiae s.s. females mated before the first blood meal and 51 percent after; Stone et al. 2011 (mesocosm with sugar) found mating rarely before a meal, which stays as the contrary bound. It is a report, not a gate: the number depends on a weight that is an engineering prior [EP].
+\par\smallskip\noindent\textbf{Setup.} One hundred host-seeking females at one point, a house of three people 25 m to the west and one swarm site 25 m to the east with 300 males assigned to it, ten days, three seeds, species.coluzzii.p\_animal = 0. Variants: default (the real quota, 300 x 0.072 = 21.6 pairs per night); quota\_free (p\_mate\_male\_fraction = 1, so that every female that arrives mates and the result reads the attraction and not the quota); quota\_free\_w0\_25 and quota\_free\_w4 (swarm\_attraction\_weight 0.25 and 4).
+\par\smallskip\noindent\textbf{What passing or failing implies.} With the quota of the plan the number of pairs, not the attraction, limits the mating, and the bite comes first for most females; with a free quota the split reads the weight. A weight that reproduces 49 / 51 is a calibration of an engineering prior, not a measurement of the attraction of the swarm.
+\par\smallskip\noindent\textbf{Expected behaviour.} Report. For each female the first of her first landing on a person and her mating, with the mating of a night placed in the EVENING phase. The fraction that mates first is reported next to the 0.49 of Charlwood 2003. No threshold.
+\par\smallskip\noindent\textbf{What the current chain does.} The fraction that mates first is 0.15 with the real quota and 0.53 with a free quota and weight 1 (0.20 with weight 0.25, 0.81 with weight 4)
+\par\smallskip\noindent\textbf{Checked today by the test suite.}
+\begin{itemize}
+\item The scenario expands into four variants and its configuration overrides name existing keys
+\item REPORT: the first action of every female is classified and the fraction that mates first grows with swarm\_attraction\_weight
+\end{itemize}
+\par\noindent\textbf{What to look for in the GIF.} The standard transmission GIF. For E41 look for the females leaving the common point towards the house or the swarm marker.
+
+\subsection*{E42 --- Queue of not inseminated females}
+\begin{tabular}{@{}ll@{}}
+\textit{Mode} & report \\
+\textit{Seed / days} & 20262042 / 14 \\
+\textit{Mosquitoes seeded} & 150 female, 300 male \\
+\textit{People} & 20; distance from the first mosquito: 16 m, 27 m, 35 m, 42 m, 47 m, 52 m (+14 more) \\
+\textit{Variants} & village, isolated\_pool \\
+\textit{Closes} & none \\
+\textit{Runs a behaviour test today} & full \\
+\end{tabular}
+
+\par\smallskip\noindent\textbf{Purpose.} Reports the queue of females that remain not inseminated in a village with a field of swarm markers: how many are left each night, how many bites they make while waiting and whether some bite first and mate later. The queue is emergent (plan section 4.1): it comes out of the geometry and of the window, there is no rule of queue. It is a report.
+\par\smallskip\noindent\textbf{Setup.} A village: 150 host-seeking females over a disc of 120 m radius, 300 males over a disc of 60 m, six swarm sites on a grid (40 m apart), twenty people over a disc of 100 m, fourteen days, three seeds, species.coluzzii.p\_animal = 0. Variant isolated\_pool: the females and the people are 350 m east of the sites, beyond swarm\_olfactory\_radius\_m.
+\par\smallskip\noindent\textbf{What passing or failing implies.} The queue measures how much of the mating the model leaves to chance: with the swarm 30 m olfactory band most females never sense a site and queue; a pool with no site in range gives the longest queue. A queue that grows with the weight or that contradicts the almost-all inseminated of Nambunga 2021 is a reason to review the radii [EP].
+\par\smallskip\noindent\textbf{Expected behaviour.} Report. The not inseminated fraction of the females at nights 1, 3, 7 and 14, the mean number of bites before the mating, the fraction of mated females that bit first, the mean bites of the females still not inseminated at the end and the arrivals. The plan expects a small queue in a village; the report states what the model gives.
+\par\smallskip\noindent\textbf{What the current chain does.} In the village 93 percent of the females are not inseminated after the first night and 83 percent after fourteen, with 13 pairs and a queue that bites 2.7 times; with the pool 350 m from the sites nobody mates. The queue is larger than the plan expects: the daily flight takes the females away from the sites and the quota (300 x 0.072 = 21.6 pairs per night) is small
+\par\smallskip\noindent\textbf{Checked today by the test suite.}
+\begin{itemize}
+\item The scenario expands into two variants and its configuration overrides name existing keys
+\item REPORT: the queue metrics are written for both variants
+\end{itemize}
+\par\noindent\textbf{What to look for in the GIF.} The standard transmission GIF. For E42 look for the females that stay far from the markers and for the bites they make.
 
 \subsection*{E-DF --- Smoke gate of the cycle with animals and no people (D-F)}
 \begin{tabular}{@{}ll@{}}
