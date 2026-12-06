@@ -346,12 +346,18 @@ class Integration(_StrictModel):
 
 
 class Mating(_StrictModel):
-    """The male layer: swarm offer, attendance and the swarm-site field."""
+    """The male layer: swarm offer, swarm-site field and the swarm stimulus of the cascade."""
     p_mate_male_fraction: float
     p_mate_pairs_per_individual: float
     p_mate_size_exponent: float
     male_swarm_reference_size: float
-    female_attendance_rate: float
+    swarm_min_separation_m: float
+    swarm_capture_radius_m: float
+    swarm_olfactory_radius_m: float
+    swarm_visual_radius_m: float
+    swarm_attraction_weight: float
+    swarm_attraction_size_exponent: float
+    swarm_loose_weight: float
     local_swarm_male_offer_factor: float
     male_move_capacity_m: float
     male_females_per_night_max: int
@@ -533,22 +539,36 @@ class ModelConfig(_StrictModel):
 
         mating = self.mating
         for key in ("p_mate_male_fraction", "p_mate_pairs_per_individual",
-                    "female_attendance_rate", "local_swarm_male_offer_factor"):
+                    "local_swarm_male_offer_factor"):
             if not (0.0 <= getattr(mating, key) <= 1.0):
                 errors.append(
                     f"mating.{key} must be in [0, 1], got {getattr(mating, key)!r}")
         for key in ("male_swarm_reference_size", "male_move_capacity_m",
-                    "swarm_duration_min", "swarm_height_m"):
+                    "swarm_duration_min", "swarm_height_m", "swarm_min_separation_m",
+                    "swarm_capture_radius_m", "swarm_olfactory_radius_m",
+                    "swarm_visual_radius_m"):
             if getattr(mating, key) <= 0:
                 errors.append(
                     f"mating.{key} must be > 0, got {getattr(mating, key)!r}")
         for key in ("p_mate_size_exponent", "swarm_start_min_after_sunset",
-                    "swarm_markers_per_km2"):
+                    "swarm_markers_per_km2", "swarm_attraction_weight",
+                    "swarm_attraction_size_exponent", "swarm_loose_weight"):
             if getattr(mating, key) < 0:
                 errors.append(
                     f"mating.{key} must be >= 0, got {getattr(mating, key)!r}")
         if mating.male_females_per_night_max < 1:
             errors.append("mating.male_females_per_night_max must be >= 1")
+        # A female must fall in at most one site disc: two discs of radius r
+        # around markers at least `swarm_min_separation_m` apart are disjoint
+        # when r <= separation / 2.
+        if mating.swarm_capture_radius_m > mating.swarm_min_separation_m / 2.0:
+            errors.append(
+                "mating.swarm_capture_radius_m must be <= swarm_min_separation_m / 2 "
+                "(a female cannot be present at two sites)")
+        if mating.swarm_visual_radius_m >= mating.swarm_olfactory_radius_m:
+            errors.append(
+                "mating.swarm_visual_radius_m must be < swarm_olfactory_radius_m "
+                "(the visual leg is the inner one)")
 
     @pydantic.model_validator(mode="after")
     def _check_invariants(self) -> "ModelConfig":

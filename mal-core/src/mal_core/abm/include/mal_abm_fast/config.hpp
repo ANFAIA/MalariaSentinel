@@ -597,8 +597,20 @@ struct MatingCfg {
     double p_mate_size_exponent = 0.0;
     /// [machos/enjambre] tamaño de referencia de la ley de eficiencia [EP] (`mating.male_swarm_reference_size`).
     double male_swarm_reference_size = 0.0;
-    /// [fracción] probabilidad de que una hembra presente esté en posición de cópula (47/455, Diabaté 2009) [P] (`mating.female_attendance_rate`).
-    double female_attendance_rate = 0.0;
+    /// [m] separación mínima entre marcadores del campo de sitios (disco de Poisson); 11,32 m del mismo compuesto (Ouédraogo 2025) [M] (`mating.swarm_min_separation_m`).
+    double swarm_min_separation_m = 0.0;
+    /// [m] disco alrededor del marcador donde una hembra cuenta como presente; banda 2–5,5 [EP] (`mating.swarm_capture_radius_m`).
+    double swarm_capture_radius_m = 0.0;
+    /// [m] tramo olfativo del enjambre en la cascada (§4.1, etapa 8c); banda 10–70 [EP] (`mating.swarm_olfactory_radius_m`).
+    double swarm_olfactory_radius_m = 0.0;
+    /// [m] tramo visual del enjambre en la cascada (§4.1, etapa 8c); banda 1–20 [EP] (`mating.swarm_visual_radius_m`).
+    double swarm_visual_radius_m = 0.0;
+    /// [adimensional] w_enjambre de la ruleta frente a pref.human en empate (etapa 8c); banda 0,1–3 [EP] (`mating.swarm_attraction_weight`).
+    double swarm_attraction_weight = 0.0;
+    /// [adimensional] β de (M/male_swarm_reference_size)^β sobre w_enjambre (etapa 8c); banda 0–1 [EP] (`mating.swarm_attraction_size_exponent`).
+    double swarm_attraction_size_exponent = 0.0;
+    /// [adimensional] w_suelto: peso de la opción «suelto» en la asignación de sitio (§8.2) [EP] (`mating.swarm_loose_weight`).
+    double swarm_loose_weight = 0.0;
     /// [fracción] factor de oferta masculina de un enjambre local sin marcador (Kaiser 2021) [EP] (`mating.local_swarm_male_offer_factor`).
     double local_swarm_male_offer_factor = 0.0;
     /// [m/día] alcance diario del macho hacia un sitio de enjambre; banda 40–100 [EP] (`mating.male_move_capacity_m`).

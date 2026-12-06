@@ -789,8 +789,20 @@ ModelConfig parse_config_file(const std::string& path) {
         L.key(mat, "mating", "p_mate_size_exponent"), "mating.p_mate_size_exponent");
     cfg.mating.male_swarm_reference_size = L.num(
         L.key(mat, "mating", "male_swarm_reference_size"), "mating.male_swarm_reference_size");
-    cfg.mating.female_attendance_rate = L.num(
-        L.key(mat, "mating", "female_attendance_rate"), "mating.female_attendance_rate");
+    cfg.mating.swarm_min_separation_m = L.num(
+        L.key(mat, "mating", "swarm_min_separation_m"), "mating.swarm_min_separation_m");
+    cfg.mating.swarm_capture_radius_m = L.num(
+        L.key(mat, "mating", "swarm_capture_radius_m"), "mating.swarm_capture_radius_m");
+    cfg.mating.swarm_olfactory_radius_m = L.num(
+        L.key(mat, "mating", "swarm_olfactory_radius_m"), "mating.swarm_olfactory_radius_m");
+    cfg.mating.swarm_visual_radius_m = L.num(
+        L.key(mat, "mating", "swarm_visual_radius_m"), "mating.swarm_visual_radius_m");
+    cfg.mating.swarm_attraction_weight = L.num(
+        L.key(mat, "mating", "swarm_attraction_weight"), "mating.swarm_attraction_weight");
+    cfg.mating.swarm_attraction_size_exponent = L.num(
+        L.key(mat, "mating", "swarm_attraction_size_exponent"), "mating.swarm_attraction_size_exponent");
+    cfg.mating.swarm_loose_weight = L.num(
+        L.key(mat, "mating", "swarm_loose_weight"), "mating.swarm_loose_weight");
     cfg.mating.local_swarm_male_offer_factor = L.num(
         L.key(mat, "mating", "local_swarm_male_offer_factor"), "mating.local_swarm_male_offer_factor");
     cfg.mating.male_move_capacity_m = L.num(

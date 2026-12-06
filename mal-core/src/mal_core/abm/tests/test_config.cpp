@@ -207,7 +207,13 @@ TEST(ConfigPaso4, IntegrationAndMatingBlocks) {
     EXPECT_DOUBLE_EQ(cfg.integration.dt_olfactory_s, 0.25);
     EXPECT_DOUBLE_EQ(cfg.integration.landing_speed_mm_s, 50.0);
     EXPECT_DOUBLE_EQ(cfg.mating.p_mate_male_fraction, 0.072);
-    EXPECT_DOUBLE_EQ(cfg.mating.female_attendance_rate, 0.1033);
+    EXPECT_DOUBLE_EQ(cfg.mating.swarm_min_separation_m, 11.0);
+    EXPECT_DOUBLE_EQ(cfg.mating.swarm_capture_radius_m, 5.0);
+    EXPECT_DOUBLE_EQ(cfg.mating.swarm_olfactory_radius_m, 30.0);
+    EXPECT_DOUBLE_EQ(cfg.mating.swarm_visual_radius_m, 10.0);
+    EXPECT_DOUBLE_EQ(cfg.mating.swarm_attraction_weight, 1.0);
+    EXPECT_DOUBLE_EQ(cfg.mating.swarm_attraction_size_exponent, 0.0);
+    EXPECT_DOUBLE_EQ(cfg.mating.swarm_loose_weight, 1.0);
     EXPECT_DOUBLE_EQ(cfg.mating.male_move_capacity_m, 50.0);
     EXPECT_EQ(cfg.mating.male_females_per_night_max, 3);
     EXPECT_TRUE(cfg.mating.rain_suppresses_swarming);

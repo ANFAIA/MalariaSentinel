@@ -568,6 +568,16 @@ def test_paso4_keys_validate_with_plan_values():
     assert cfg.mating.p_mate_male_fraction == 0.072
     assert cfg.mating.male_females_per_night_max == 3
     assert cfg.mating.rain_suppresses_swarming is True
+    # Paso 8a: the swarm-site field and the swarm stimulus keys (plan §12 mating block)
+    assert cfg.mating.swarm_min_separation_m == 11.0
+    assert cfg.mating.swarm_capture_radius_m == 5.0
+    assert cfg.mating.swarm_olfactory_radius_m == 30.0
+    assert cfg.mating.swarm_visual_radius_m == 10.0
+    assert cfg.mating.swarm_attraction_weight == 1.0
+    assert cfg.mating.swarm_attraction_size_exponent == 0.0
+    assert cfg.mating.swarm_loose_weight == 1.0
+    assert not hasattr(cfg.mating, "female_attendance_rate")   # retired 2026-12-06 (decision F revised)
+    assert row.male_daily_survival == 0.773
     assert cfg.contracts.habitat == "5.0"
     assert cfg.contracts.cogs_state == "5.0"   # one band (adult_cell_count), W3 step 2
 
@@ -632,13 +642,36 @@ def test_terminal_step_is_finer_than_olfactory(tmp_path):
     assert "dt_terminal_s must be < dt_olfactory_s" in message
 
 
-@pytest.mark.parametrize("key", ["p_mate_male_fraction", "female_attendance_rate"])
+@pytest.mark.parametrize("key", ["p_mate_male_fraction", "p_mate_pairs_per_individual"])
 def test_mating_fractions_in_unit_interval(tmp_path, key):
     def mutate(data):
         data["mating"][key] = 1.5
 
     message = _message(_tmp_yaml(tmp_path, mutate))
     assert f"mating.{key} must be in [0, 1]" in message
+
+
+def test_swarm_capture_discs_cannot_overlap(tmp_path):
+    def mutate(data):
+        data["mating"]["swarm_capture_radius_m"] = 6.0   # > 11 / 2
+
+    assert "swarm_capture_radius_m must be <= swarm_min_separation_m / 2" in _message(
+        _tmp_yaml(tmp_path, mutate))
+
+
+def test_swarm_visual_leg_is_inside_the_olfactory_leg(tmp_path):
+    def mutate(data):
+        data["mating"]["swarm_visual_radius_m"] = 40.0
+
+    assert "swarm_visual_radius_m must be < swarm_olfactory_radius_m" in _message(
+        _tmp_yaml(tmp_path, mutate))
+
+
+def test_retired_female_attendance_rate_is_rejected(tmp_path):
+    def mutate(data):
+        data["mating"]["female_attendance_rate"] = 0.1033
+
+    assert "female_attendance_rate" in _message(_tmp_yaml(tmp_path, mutate))
 
 
 def test_habitat_contract_format(tmp_path):
