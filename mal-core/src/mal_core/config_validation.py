@@ -413,6 +413,36 @@ class Cohort(_StrictModel):
     merge_lnp_tolerance: float
 
 
+class MobilityPhases(_StrictModel):
+    """One float per phase of the day: DAY, EVENING, NIGHT, DAWN."""
+    DAY: float
+    EVENING: float
+    NIGHT: float
+    DAWN: float
+
+
+class MobilitySexes(_StrictModel):
+    """One float per sex: female and male."""
+    female: float
+    male: float
+
+
+class MobilityOutFraction(_StrictModel):
+    """The fraction of people away from home, per phase of the day and per sex."""
+    DAY: MobilitySexes
+    EVENING: MobilitySexes
+    NIGHT: MobilitySexes
+    DAWN: MobilitySexes
+
+
+class Mobility(_StrictModel):
+    """The daily mobility of people: displacement radius, away fractions per phase and sex, indoor fractions per phase and the fallback male fraction."""
+    out_radius_person_m: float
+    male_fraction_default: float
+    out_fraction: MobilityOutFraction
+    indoor_fraction: MobilityPhases
+
+
 class ModelConfig(_StrictModel):
     """Whole-file schema + cross-section invariants."""
 
@@ -441,6 +471,7 @@ class ModelConfig(_StrictModel):
     cohort: Cohort
     thermal: Thermal
     gonotrophic: Gonotrophic
+    mobility: Mobility
 
     _source_path: pathlib.Path | None = PrivateAttr(default=None)
 
@@ -448,6 +479,28 @@ class ModelConfig(_StrictModel):
     def source_path(self) -> pathlib.Path | None:
         """Path the config was loaded from (set by ``validate_model_config``)."""
         return self._source_path
+
+    def _check_mobility(self, errors: list[str]) -> None:
+        """Ranges of the `mobility` keys (plan individualization-paso-2d, section 4.4)."""
+        mob = self.mobility
+        if mob.out_radius_person_m < 0:
+            errors.append(
+                f"mobility.out_radius_person_m must be >= 0, got {mob.out_radius_person_m!r}")
+        if not (0.0 <= mob.male_fraction_default <= 1.0):
+            errors.append(
+                "mobility.male_fraction_default must be in [0, 1], "
+                f"got {mob.male_fraction_default!r}")
+        for phase in ("DAY", "EVENING", "NIGHT", "DAWN"):
+            value = getattr(mob.indoor_fraction, phase)
+            if not (0.0 <= value <= 1.0):
+                errors.append(
+                    f"mobility.indoor_fraction.{phase} must be in [0, 1], got {value!r}")
+            for sex in ("female", "male"):
+                value = getattr(getattr(mob.out_fraction, phase), sex)
+                if not (0.0 <= value <= 1.0):
+                    errors.append(
+                        f"mobility.out_fraction.{phase}.{sex} must be in [0, 1], "
+                        f"got {value!r}")
 
     def _check_movement_blood_male_keys(self, errors: list[str]) -> None:
         """Invariants of the keys of the movement cascade, blood, dry season, males and mating."""
@@ -662,6 +715,7 @@ class ModelConfig(_StrictModel):
                         "!= 1.0 (±1e-9)")
 
         self._check_movement_blood_male_keys(errors)
+        self._check_mobility(errors)
 
         expected_mpd = math.pi * self.geodesy.earth_radius_m / 180.0
         if not math.isclose(

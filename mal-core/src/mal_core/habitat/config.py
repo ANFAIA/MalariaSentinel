@@ -140,6 +140,17 @@ def dump_raw(path: str | os.PathLike[str] | None = None) -> dict[str, Any]:
                 "gonotrophic"):
         for k, v in data[sec].items():
             out[f"{sec}.{k}"] = v
+    # ``mobility`` (plan individualization-paso-2d, section 4.4): the nested
+    # maps are flattened to the dotted keys the C++ dump writes, with the
+    # sex as the last component of out_fraction.<PHASE>.<sex>.
+    mob = data["mobility"]
+    out["mobility.out_radius_person_m"] = mob["out_radius_person_m"]
+    out["mobility.male_fraction_default"] = mob["male_fraction_default"]
+    for phase, row in mob["out_fraction"].items():
+        for sex, value in row.items():
+            out[f"mobility.out_fraction.{phase}.{sex}"] = value
+    for phase, value in mob["indoor_fraction"].items():
+        out[f"mobility.indoor_fraction.{phase}"] = value
     return out
 
 

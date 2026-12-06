@@ -19,6 +19,7 @@ from .coastline import (
     sea_mask,
 )
 from .worldpop import load_worldpop_population
+from .worldpop_agesex import load_worldpop_male_fraction
 from .glw import load_glw_livestock
 from .ghsl import load_ghsl_urban_class
 from .buildings import load_buildings_fraction
@@ -36,6 +37,7 @@ __all__ = [
     "sea_mask",
     "distance_to_land_m",
     "load_worldpop_population",
+    "load_worldpop_male_fraction",
     "load_glw_livestock",
     "load_ghsl_urban_class",
     "load_buildings_fraction",

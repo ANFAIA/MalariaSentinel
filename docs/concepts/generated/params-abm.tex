@@ -62,6 +62,20 @@ Key & Value & Unit & Read by \\
 \code{host\_seeking.urbanicity\_add} & 0.2 & adimensional & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/coordinator.cpp \\
 \code{larva.capacity\_per\_m2} & 1605.0 & larvas/m² & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/pool\_aquatic.cpp \\
 \code{larva.survival\_s0} & 0.532 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/pool\_aquatic.cpp \\
+\code{mobility.indoor\_fraction.DAWN} & 0.97 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_landscape.hpp … (+3 more) \\
+\code{mobility.indoor\_fraction.DAY} & 0.53 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_landscape.hpp … (+3 more) \\
+\code{mobility.indoor\_fraction.EVENING} & 0.76 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_landscape.hpp … (+3 more) \\
+\code{mobility.indoor\_fraction.NIGHT} & 0.99 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_landscape.hpp … (+3 more) \\
+\code{mobility.male\_fraction\_default} & 0.5 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_landscape.hpp … (+3 more) \\
+\code{mobility.out\_fraction.DAWN.female} & 0.07 & fracción de mujeres & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/mobility\_hash.hpp \\
+\code{mobility.out\_fraction.DAWN.male} & 0.07 & fracción de hombres & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/mobility\_hash.hpp \\
+\code{mobility.out\_fraction.DAY.female} & 0.17 & fracción de mujeres & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/mobility\_hash.hpp \\
+\code{mobility.out\_fraction.DAY.male} & 0.23 & fracción de hombres & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/mobility\_hash.hpp \\
+\code{mobility.out\_fraction.EVENING.female} & 0.23 & fracción de mujeres & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/mobility\_hash.hpp \\
+\code{mobility.out\_fraction.EVENING.male} & 0.31 & fracción de hombres & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/mobility\_hash.hpp \\
+\code{mobility.out\_fraction.NIGHT.female} & 0.06 & fracción de mujeres & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/mobility\_hash.hpp \\
+\code{mobility.out\_fraction.NIGHT.male} & 0.06 & fracción de hombres & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/mobility\_hash.hpp \\
+\code{mobility.out\_radius\_person\_m} & 1000.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/mobility\_hash.hpp, mal-core/src/mal\_core/abm/src/human\_state.cpp \\
 \code{oviposition.edge\_weight} & 0.3 & adimensional & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_oviposition.hpp, mal-core/src/mal\_core/abm/src/pool\_oviposition.cpp \\
 \code{oviposition.none\_weight} & 0.3 & adimensional & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_oviposition.hpp, mal-core/src/mal\_core/abm/src/pool\_oviposition.cpp \\
 \code{oviposition.perception\_radius\_m} & 70.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_oviposition.hpp … (+3 more) \\
@@ -87,7 +101,7 @@ Key & Value & Unit & Read by \\
 \code{rain\_loss.stage\_ratio\_l2} & 0.76 & adimensional & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/pool\_aquatic.cpp \\
 \code{rain\_loss.stage\_ratio\_l3} & 0.51 & adimensional & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/pool\_aquatic.cpp \\
 \code{rain\_loss.stage\_ratio\_l4} & 0.27 & adimensional & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/pool\_aquatic.cpp \\
-\code{species.arabiensis.activity\_weights} & "0.02, 0.1, 0.8, 0.08" & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp … (+3 more) \\
+\code{species.arabiensis.activity\_weights} & "0.02, 0.1, 0.8, 0.08" & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp … (+4 more) \\
 \code{species.arabiensis.aestivation\_supported} & true & booleano & (loaded, never used) \\
 \code{species.arabiensis.anemotaxis\_deviation\_deg} & 30.0 & ° & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.arabiensis.anemotaxis\_rule} & "upwind" & categórico & (loaded, never used) \\
@@ -130,7 +144,7 @@ Key & Value & Unit & Read by \\
 \code{species.arabiensis.weights.wetland\_pluvial} & 0.0 & fracción & (loaded, never used) \\
 \code{species.arabiensis.wind\_block\_threshold\_ms} & 0.3375 & m/s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.arabiensis.wind\_reference} & "u100/v100" & string & (loaded, never used) \\
-\code{species.coluzzii.activity\_weights} & "0.0, 0.255, 0.48, 0.265" & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp … (+3 more) \\
+\code{species.coluzzii.activity\_weights} & "0.0, 0.255, 0.48, 0.265" & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp … (+4 more) \\
 \code{species.coluzzii.aestivation\_supported} & true & booleano & (loaded, never used) \\
 \code{species.coluzzii.anemotaxis\_deviation\_deg} & 30.0 & ° & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.coluzzii.anemotaxis\_rule} & "upwind" & categórico & (loaded, never used) \\
@@ -174,7 +188,7 @@ Key & Value & Unit & Read by \\
 \code{species.coluzzii.wind\_block\_threshold\_ms} & 0.3375 & m/s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.coluzzii.wind\_reference} & "u100/v100" & string & (loaded, never used) \\
 \code{species.default\_species} & "coluzzii" & string & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/engine.hpp … (+5 more) \\
-\code{species.funestus.activity\_weights} & "0.02, 0.1, 0.8, 0.08" & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp … (+3 more) \\
+\code{species.funestus.activity\_weights} & "0.02, 0.1, 0.8, 0.08" & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp … (+4 more) \\
 \code{species.funestus.aestivation\_supported} & false & booleano & (loaded, never used) \\
 \code{species.funestus.anemotaxis\_deviation\_deg} & 30.0 & ° & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.funestus.anemotaxis\_rule} & "upwind" & categórico & (loaded, never used) \\
@@ -217,7 +231,7 @@ Key & Value & Unit & Read by \\
 \code{species.funestus.weights.wetland\_pluvial} & 0.0 & fracción & (loaded, never used) \\
 \code{species.funestus.wind\_block\_threshold\_ms} & 0.3375 & m/s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.funestus.wind\_reference} & "u100/v100" & string & (loaded, never used) \\
-\code{species.gambiae\_ss.activity\_weights} & "0.02, 0.1, 0.8, 0.08" & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp … (+3 more) \\
+\code{species.gambiae\_ss.activity\_weights} & "0.02, 0.1, 0.8, 0.08" & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp … (+4 more) \\
 \code{species.gambiae\_ss.aestivation\_supported} & true & booleano & (loaded, never used) \\
 \code{species.gambiae\_ss.anemotaxis\_deviation\_deg} & 30.0 & ° & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.gambiae\_ss.anemotaxis\_rule} & "upwind" & categórico & (loaded, never used) \\
@@ -260,7 +274,7 @@ Key & Value & Unit & Read by \\
 \code{species.gambiae\_ss.weights.wetland\_pluvial} & 0.0 & fracción & (loaded, never used) \\
 \code{species.gambiae\_ss.wind\_block\_threshold\_ms} & 0.3375 & m/s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.gambiae\_ss.wind\_reference} & "u100/v100" & string & (loaded, never used) \\
-\code{species.melas.activity\_weights} & "0.02, 0.1, 0.8, 0.08" & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp … (+3 more) \\
+\code{species.melas.activity\_weights} & "0.02, 0.1, 0.8, 0.08" & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp … (+4 more) \\
 \code{species.melas.aestivation\_supported} & false & booleano & (loaded, never used) \\
 \code{species.melas.anemotaxis\_deviation\_deg} & 30.0 & ° & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.melas.anemotaxis\_rule} & "upwind" & categórico & (loaded, never used) \\
@@ -309,7 +323,7 @@ Key & Value & Unit & Read by \\
 \code{species.neutral.weights.urban\_persistent} & 0.15 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp, mal-core/src/mal\_core/abm/src/pool\_oviposition.cpp \\
 \code{species.neutral.weights.wetland\_persistent} & 0.15 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp, mal-core/src/mal\_core/abm/src/pool\_oviposition.cpp \\
 \code{species.neutral.weights.wetland\_pluvial} & 0.0 & fracción & (loaded, never used) \\
-\code{species.stephensi.activity\_weights} & "0.02, 0.1, 0.8, 0.08" & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp … (+3 more) \\
+\code{species.stephensi.activity\_weights} & "0.02, 0.1, 0.8, 0.08" & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp … (+4 more) \\
 \code{species.stephensi.aestivation\_supported} & false & booleano & (loaded, never used) \\
 \code{species.stephensi.anemotaxis\_deviation\_deg} & 30.0 & ° & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.stephensi.anemotaxis\_rule} & "upwind" & categórico & (loaded, never used) \\

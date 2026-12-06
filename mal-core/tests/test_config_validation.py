@@ -46,7 +46,7 @@ def _message(path: pathlib.Path) -> str:
 def test_canonical_yaml_validates_and_is_typed():
     cfg = validate_model_config()
     assert isinstance(cfg, ModelConfig)
-    assert cfg.version == 4
+    assert cfg.version == 5
     assert isinstance(cfg.pluvial.rain_scale_mm, float)
     assert cfg.pluvial.rain_scale_mm == 2.5
     assert cfg.num_persistent == 3
@@ -130,6 +130,9 @@ _MISSING_CASES = [
     ("species", "arabiensis", "aestivation_supported"),
     ("wildlife", "class_suitability"),
     ("wildlife", "weights", "habitat"),
+    ("mobility", "out_radius_person_m"),
+    ("mobility", "out_fraction", "EVENING", "male"),
+    ("mobility", "indoor_fraction", "NIGHT"),
 ]
 
 
@@ -724,3 +727,62 @@ def test_wildlife_unknown_weight_key_rejected(tmp_path):
     message = _message(_tmp_yaml(tmp_path, mutate))
     assert "wildlife.weights.built" in message
     assert "unrecognized keys" in message
+
+
+# -- Paso 2d: mobility keys (case L of plan individualization-paso-2d) -------
+
+def test_mobility_values_are_the_published_table():
+    cfg = validate_model_config()
+    mob = cfg.mobility
+    assert mob.out_radius_person_m == 1000.0
+    assert mob.male_fraction_default == 0.5
+    assert (mob.out_fraction.DAY.female, mob.out_fraction.DAY.male) == (0.17, 0.23)
+    assert (mob.out_fraction.EVENING.female, mob.out_fraction.EVENING.male) == (0.23, 0.31)
+    assert (mob.out_fraction.NIGHT.female, mob.out_fraction.NIGHT.male) == (0.06, 0.06)
+    assert (mob.out_fraction.DAWN.female, mob.out_fraction.DAWN.male) == (0.07, 0.07)
+    assert (mob.indoor_fraction.DAY, mob.indoor_fraction.EVENING,
+            mob.indoor_fraction.NIGHT, mob.indoor_fraction.DAWN) == (
+                0.53, 0.76, 0.99, 0.97)
+
+
+@pytest.mark.parametrize("path,value,fragment", [
+    (("mobility", "out_radius_person_m"), -1.0, "mobility.out_radius_person_m must be >= 0"),
+    (("mobility", "male_fraction_default"), 1.2, "mobility.male_fraction_default must be in [0, 1]"),
+    (("mobility", "male_fraction_default"), -0.1, "mobility.male_fraction_default must be in [0, 1]"),
+    (("mobility", "out_fraction", "DAY", "female"), 1.5, "mobility.out_fraction.DAY.female must be in [0, 1]"),
+    (("mobility", "out_fraction", "DAWN", "male"), -0.01, "mobility.out_fraction.DAWN.male must be in [0, 1]"),
+    (("mobility", "indoor_fraction", "EVENING"), 1.01, "mobility.indoor_fraction.EVENING must be in [0, 1]"),
+    (("mobility", "indoor_fraction", "DAY"), -0.5, "mobility.indoor_fraction.DAY must be in [0, 1]"),
+])
+def test_mobility_ranges_are_rejected(tmp_path, path, value, fragment):
+    def mutate(data):
+        node = data
+        for key in path[:-1]:
+            node = node[key]
+        node[path[-1]] = value
+
+    assert fragment in _message(_tmp_yaml(tmp_path, mutate))
+
+
+def test_mobility_can_be_switched_off(tmp_path):
+    def mutate(data):
+        data["mobility"]["out_radius_person_m"] = 0.0
+
+    cfg = validate_model_config(_tmp_yaml(tmp_path, mutate))
+    assert cfg.mobility.out_radius_person_m == 0.0
+
+
+def test_mobility_dump_raw_is_flat_and_complete():
+    from mal_core.habitat.config import dump_raw
+
+    raw = dump_raw()
+    keys = {k for k in raw if k.startswith("mobility.")}
+    assert keys == {
+        "mobility.out_radius_person_m", "mobility.male_fraction_default",
+        *{f"mobility.out_fraction.{p}.{s}"
+          for p in ("DAY", "EVENING", "NIGHT", "DAWN")
+          for s in ("female", "male")},
+        *{f"mobility.indoor_fraction.{p}"
+          for p in ("DAY", "EVENING", "NIGHT", "DAWN")},
+    }
+    assert raw["mobility.out_fraction.EVENING.male"] == 0.31

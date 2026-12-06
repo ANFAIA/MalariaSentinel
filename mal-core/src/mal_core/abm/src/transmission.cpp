@@ -55,7 +55,8 @@ void TransmissionModel::init(
     const std::vector<float>& human_density,
     const TransmissionParams& params,
     uint64_t seed,
-    double cell_m)
+    double cell_m,
+    const std::vector<float>& male_fraction)
 {
     h_ = h;
     w_ = w;
@@ -82,7 +83,8 @@ void TransmissionModel::init(
         params_.immunity_enabled,
         init_prev,
         cell_m,
-        derive_substream_seed(seed, "human_positions"));
+        derive_substream_seed(seed, "human_positions"),
+        male_fraction);
 
 }
 

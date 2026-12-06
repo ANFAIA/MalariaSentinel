@@ -193,7 +193,8 @@ public:
               const std::vector<float>& human_density,
               const TransmissionParams& params,
               uint64_t seed,
-              double cell_m = 1000.0);
+              double cell_m = 1000.0,
+              const std::vector<float>& male_fraction = {});
 
     /// Seed initial vector infections in adult females (fraction of females become I_V).
     void seed_vector_infections(MosquitoSoA& soa, double fraction);

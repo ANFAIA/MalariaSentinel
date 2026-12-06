@@ -158,6 +158,16 @@ target_link_libraries(test_human_state
 )
 gtest_discover_tests(test_human_state DISCOVERY_TIMEOUT 30)
 
+# Paso 2d (F1): daily mobility of people (sex, displacement, who is away, indoor mask).
+add_executable(test_human_routines test_human_routines.cpp)
+target_compile_definitions(test_human_routines PRIVATE
+    MAL_ABM_TEST_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+)
+target_link_libraries(test_human_routines
+    PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings netCDF::netcdf
+)
+gtest_discover_tests(test_human_routines DISCOVERY_TIMEOUT 30)
+
 # M7.4: Transmission Model (SEIR-SEI).
 add_executable(test_transmission test_transmission.cpp)
 target_link_libraries(test_transmission

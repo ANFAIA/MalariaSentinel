@@ -68,6 +68,7 @@ STAGE_SECTIONS: dict[str, tuple[str, ...]] = {
         "habitat_types",
         "host_seeking",
         "larva",
+        "mobility",
         "oviposition",
         "pluvial",
         "pools",
@@ -348,6 +349,10 @@ def _readers_of(key: str) -> list[str]:
         used_elsewhere.add(reader)
     if readers & _LOADER_ONLY_FILES:
         field = parts[-1]
+        if parts[0] == "mobility" and len(parts) > 2:
+            # mobility.out_fraction.<PHASE>.<sex>: the C++ field is the map's
+            # name, not the generic "male" / "female" of its last component.
+            field = parts[1]
         for name in _FIELD_USE_INDEX.get(field, set()):
             if name not in _LOADER_ONLY_FILES:
                 used_elsewhere.add(name)

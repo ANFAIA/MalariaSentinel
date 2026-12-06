@@ -171,6 +171,9 @@ private:
     // Extract per-cell residential human grid from the loaded HostLandscape
     // (row-major, length h*w). Empty when no landscape is loaded.
     std::vector<float> residential_human_grid() const;
+    // Same for the fraction of men per cell (`human_male_fraction`); empty when
+    // no landscape is loaded (the people grid then uses the default fraction).
+    std::vector<float> residential_male_fraction_grid() const;
 
     std::unique_ptr<HumanCompartmentGrid>   people_only_;   // people when transmission is off
     AOI                                     aoi_;

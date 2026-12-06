@@ -637,6 +637,21 @@ struct MatingCfg {
     /// [booleano] la lluvia suprime el enjambre (0 parejas por enjambre en el pico de lluvias) [P] (`mating.rain_suppresses_swarming`).
     bool rain_suppresses_swarming = false;
 };
+/// Daily mobility of people by phase and sex (`mobility:` section; plan
+/// individualization-paso-2d, section 4.4). Phase order DAY, EVENING, NIGHT,
+/// DAWN (the order of `activity_weights`); sex order 0 = female, 1 = male.
+/// Ranges are validated in Python only (config_validation.py).
+struct MobilityCfg {
+    /// [m] radius R of the uniform-disc displacement (`mobility.out_radius_person_m`).
+    double out_radius_person_m = 0.0;
+    /// [fraction] male fraction when a cell has no WorldPop value (`mobility.male_fraction_default`).
+    double male_fraction_default = 0.0;
+    /// [fraction] people away from home, `[phase][sex]` (`mobility.out_fraction.<PHASE>.<sex>`).
+    std::array<std::array<double, 2>, 4> out_fraction{};
+    /// [fraction] people at home that are inside the dwelling, per phase (`mobility.indoor_fraction.<PHASE>`).
+    std::array<double, 4> indoor_fraction{};
+};
+
 /// The whole parsed and validated model configuration: one member per
 /// top-level section of model_constants.yaml.
 struct ModelConfig {
@@ -698,6 +713,8 @@ struct ModelConfig {
     /// The `gonotrophic:` section — blood-feeding and egg-batch
     /// parameters.
     GonotrophicCfg gonotrophic;
+    /// The `mobility:` section — daily mobility of people by phase and sex.
+    MobilityCfg mobility;
 };
 
 /// Parse + validate the model constants YAML (singleton; loads once).

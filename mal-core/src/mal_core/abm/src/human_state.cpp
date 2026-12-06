@@ -58,12 +58,14 @@ void HumanSoA::clear() {
     human_id.clear(); cell_id.clear();
     home_x.clear(); home_y.clear(); cur_x.clear(); cur_y.clear();
     state.clear(); timer.clear(); susceptible.clear();
+    male.clear(); indoor_mask.clear();
 }
 
 void HumanSoA::reserve(size_t n) {
     human_id.reserve(n); cell_id.reserve(n);
     home_x.reserve(n); home_y.reserve(n); cur_x.reserve(n); cur_y.reserve(n);
     state.reserve(n); timer.reserve(n); susceptible.reserve(n);
+    male.reserve(n); indoor_mask.reserve(n);
 }
 
 void HumanCompartmentGrid::init(
@@ -75,7 +77,8 @@ void HumanCompartmentGrid::init(
     bool immunity_enabled,
     double initial_prevalence,
     double cell_m,
-    uint64_t seed)
+    uint64_t seed,
+    const std::vector<float>& male_fraction)
 {
     if (h <= 0 || w <= 0) {
         throw std::invalid_argument("HumanCompartmentGrid: invalid grid dimensions");
@@ -93,6 +96,16 @@ void HumanCompartmentGrid::init(
             std::to_string(human_density.size()) + ") does not match h*w (" +
             std::to_string(n_cells) + ")");
     }
+
+    if (!male_fraction.empty() && static_cast<int64_t>(male_fraction.size()) != n_cells) {
+        throw std::invalid_argument(
+            "HumanCompartmentGrid: male_fraction size (" +
+            std::to_string(male_fraction.size()) + ") does not match h*w (" +
+            std::to_string(n_cells) + ")");
+    }
+    seed_ = seed;
+    male_fraction_ = male_fraction;
+    male_declared_.clear();
 
     incubation_days_ = std::max(1, incubation_days);
     infectious_days_ = std::max(1, infectious_days);
@@ -145,6 +158,7 @@ void HumanCompartmentGrid::init(
         }
     }
     rebuild_cell_index_();
+    refresh_mobility_fields_();
 }
 
 void HumanCompartmentGrid::set_individuals(const std::vector<HumanSeed>& people) {
@@ -175,6 +189,7 @@ void HumanCompartmentGrid::set_individuals(const std::vector<HumanSeed>& people)
 
     soa_.clear();
     soa_.reserve(people.size());
+    male_declared_.assign(people.size(), 0);
     int64_t prev_cell = -1;
     int64_t slot = 0;
     for (const Placed& pl : placed) {
@@ -200,8 +215,72 @@ void HumanCompartmentGrid::set_individuals(const std::vector<HumanSeed>& people)
                     : full;
         }
         soa_.timer.push_back(t);
+        // A declared sex is kept; otherwise the pure function assigns it.
+        const size_t k = soa_.size() - 1;
+        if (p.male >= 0) male_declared_[k] = 1;
+        soa_.male.push_back(p.male >= 0 ? static_cast<uint8_t>(p.male ? 1 : 0) : uint8_t{0});
     }
     rebuild_cell_index_();
+    refresh_mobility_fields_();
+}
+
+// -- Daily mobility (plan individualization-paso-2d, F1) ----------------------
+
+void HumanCompartmentGrid::refresh_sex_() {
+    const size_t n = soa_.size();
+    soa_.male.resize(n, 0);
+    const bool declared = male_declared_.size() == n;
+    for (size_t i = 0; i < n; ++i) {
+        if (declared && male_declared_[i]) continue;
+        const double frac = male_fraction_.empty()
+            ? static_cast<double>(mobility_.male_fraction_default)
+            : static_cast<double>(male_fraction_[static_cast<size_t>(soa_.cell_id[i])]);
+        soa_.male[i] = male_of(seed_, soa_.human_id[i], frac);
+    }
+}
+
+void HumanCompartmentGrid::refresh_mobility_fields_() {
+    refresh_sex_();
+    fill_indoor_mask(indoor_day_);
+}
+
+void HumanCompartmentGrid::set_mobility(const MobilityConfig& cfg) {
+    mobility_ = cfg;
+    refresh_mobility_fields_();
+}
+
+void HumanCompartmentGrid::fill_indoor_mask(int64_t day) {
+    indoor_day_ = day;
+    const size_t n = soa_.size();
+    soa_.indoor_mask.assign(n, 0);
+    for (size_t i = 0; i < n; ++i) {
+        uint8_t bits = 0;
+        for (int p = 0; p < kMobilityPhases; ++p) {
+            if (is_indoor(i, p, day)) bits = static_cast<uint8_t>(bits | (1u << p));
+        }
+        soa_.indoor_mask[i] = bits;
+    }
+}
+
+bool HumanCompartmentGrid::is_out(size_t i, int phase, int64_t day) const {
+    return is_out_of(seed_, soa_.human_id[i], soa_.male[i] != 0, phase, day, mobility_);
+}
+
+std::pair<double, double> HumanCompartmentGrid::displacement(size_t i) const {
+    if (!(mobility_.out_radius_person_m > 0.0f)) return {0.0, 0.0};
+    return displacement_of(seed_, soa_.human_id[i],
+                           static_cast<double>(mobility_.out_radius_person_m));
+}
+
+std::pair<float, float> HumanCompartmentGrid::position(size_t i, int phase, int64_t day) const {
+    return position_of(seed_, soa_.human_id[i], soa_.male[i] != 0,
+                       soa_.home_x[i], soa_.home_y[i],
+                       static_cast<double>(w_) * cell_m_, static_cast<double>(h_) * cell_m_,
+                       phase, day, mobility_);
+}
+
+bool HumanCompartmentGrid::is_indoor(size_t i, int phase, int64_t day) const {
+    return is_indoor_of(seed_, soa_.human_id[i], soa_.male[i] != 0, phase, day, mobility_);
 }
 
 void HumanCompartmentGrid::build_spatial_index(double target_bin_m) {
@@ -586,6 +665,12 @@ bool HumanCompartmentGrid::validate_invariants(bool strict) const {
               soa_.home_y[i] >= 0.0f && soa_.home_y[i] < height_m) ||
             static_cast<int64_t>(prow) * w_ + pcol != cell) {
             return fail("person " + std::to_string(i) + " is not inside its home cell");
+        }
+        if (soa_.male.size() != soa_.size() || soa_.indoor_mask.size() != soa_.size()) {
+            return fail("male / indoor_mask do not cover the population");
+        }
+        if (soa_.male[i] > 1) {
+            return fail("person " + std::to_string(i) + " has a sex other than 0 or 1");
         }
         const auto st = static_cast<HumanState>(soa_.state[i]);
         if (st == HumanState::SUSCEPTIBLE) {

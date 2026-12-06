@@ -330,6 +330,20 @@ int main(int argc, char** argv) {
         out["gonotrophic.egg_batch_max"] = cfg.gonotrophic.egg_batch_max;
         out["gonotrophic.resting_duration_days"] =
             cfg.gonotrophic.resting_duration_days;
+        out["mobility.out_radius_person_m"] = cfg.mobility.out_radius_person_m;
+        out["mobility.male_fraction_default"] = cfg.mobility.male_fraction_default;
+        {
+            static const char* const kPhases[4] = {"DAY", "EVENING", "NIGHT", "DAWN"};
+            static const char* const kSexes[2] = {"female", "male"};
+            for (size_t p = 0; p < 4; ++p) {
+                for (size_t x = 0; x < 2; ++x) {
+                    out[std::string("mobility.out_fraction.") + kPhases[p] + "." + kSexes[x]] =
+                        cfg.mobility.out_fraction[p][x];
+                }
+                out[std::string("mobility.indoor_fraction.") + kPhases[p]] =
+                    cfg.mobility.indoor_fraction[p];
+            }
+        }
         std::cout << out.dump() << "\n";
         return 0;
     } catch (const std::exception& e) {

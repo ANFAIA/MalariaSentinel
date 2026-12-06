@@ -356,6 +356,9 @@ Pool & $A_j$, $\xi_j$, type, position & static: fixed by the registry seed; area
 Grid cell & $z$ & state: $[0,1]$; pluvial state \\
  & class counts of the 100\,m blocks & static input: nine counts per block (Section~6) \\
  & rainfall, air temperature, salinity & forcing: mm\,d$^{-1}$, $^\circ$C, psu; daily \\
+Human individual & \code{human_id}, home position & static: identifier $(\text{cell}\ll 32)\,|\,\text{slot}$ and metres from the south-west corner; the position in the engine stays the home until the phase loop moves people \\
+ & \code{male} & static: 1 = male, 0 = female (a mosquito's \code{sex} 1 is female); drawn from the fraction of men of the home cell, or declared by a scenario person \\
+ & \code{indoor_mask} & derived: one byte, bit $p$ set when the person is at home and inside the dwelling in phase $p$ (DAY, EVENING, NIGHT, DAWN) of the day in progress; filled for day 0 when the population is built, read by nobody yet \\
 Human grid & $S_H,E_H,I_H,R_H$ & persons per cell; $R_H$ is zero when immunity is disabled \\
  & population & static input: persons per cell; constant \\
  & incidence & daily output: new $E_H$ per day, persons \\
@@ -366,6 +369,7 @@ Human grid & $S_H,E_H,I_H,R_H$ & persons per cell; $R_H$ is zero when immunity i
 Host cell & humans, cattle, goats, sheep, pigs, chickens & animals or persons per cell \\
  & wildlife proxy & index in $[0,1]$; 0 when no data \\
  & building fraction, indoor fraction, residential fraction & $[0,1]$ \\
+ & fraction of men & $[0,1]$; WorldPop age and sex structure, per cell; \mskey{mobility.male_fraction_default} when the host file has none \\
  & urbanicity, urban class & 1 = urban / 0 = rural; GHS-SMOD class code \\
 \end{longtable}
 
@@ -960,6 +964,27 @@ evenly over the \mskey{transmission.human_infectious_days} days of the infectiou
 declared humans replace the host-grid population: only they exist, at
 their declared positions. The human population does not change during
 the run.
+
+\textbf{Sex and daily mobility of people.} Every person has a sex and a fixed displacement, both
+pure functions of the seed and the identifier (one hash, \code{mobility_hash.hpp}; there is no
+random stream, so neither depends on insertion order or on the number of threads). The person is a man
+with probability equal to the fraction of men of the home cell (WorldPop age and sex structures, release R2024B
+[P]); a cell without that datum uses \mskey{mobility.male_fraction_default} [EP]. The displacement is a point uniform in a disc of radius
+\mskey{mobility.out_radius_person_m}\,m around the home (mean displacement two thirds of the radius) [A]; the radius is an order of
+magnitude supported by Hast 2019 (1.4--2.4\,km walked per night, so $0.7$--$1.2$\,km if the trip is out and back [I]) and Vazquez-Prokopec 2013
+(81\,\% of movements under 1\,km) [P], and the destination is a prior to calibrate: it is the same in every phase and day. In each
+of the four phases of the day (DAY, EVENING, NIGHT, DAWN) a fraction of the people is away, at home plus the displacement reflected at the AOI
+border; the others are at home. Which people are away is redrawn every day (the fraction of the table is met every day, the destination does not
+change) and phases are independent [EP]. The fractions depend on the phase and, in DAY and EVENING only, on the sex:
+\mskey{mobility.out_fraction.DAY.female} and \mskey{mobility.out_fraction.DAY.male} in DAY [I, from Hast 2019 and Searle 2017, Zambia];
+\mskey{mobility.out_fraction.EVENING.female} and \mskey{mobility.out_fraction.EVENING.male} in EVENING, \mskey{mobility.out_fraction.NIGHT.female}
+in NIGHT and \mskey{mobility.out_fraction.DAWN.female} in DAWN [P, read from figure 2 of Odero 2024, Kenya, to one percentage point]. Mobility is off when the
+radius or all the fractions are zero. The \code{indoor_mask} byte records, per phase, whether the person is at home and inside the dwelling: someone
+away counts as not indoors, and someone at home is indoors with probability \mskey{mobility.indoor_fraction.DAY} (DAY, [I]),
+\mskey{mobility.indoor_fraction.EVENING} (EVENING), \mskey{mobility.indoor_fraction.NIGHT} (NIGHT) and \mskey{mobility.indoor_fraction.DAWN} (DAWN) [P, figure 5 of Odero 2024].
+\emph{In this version the position of the people used by the perception cascade and the bite events is still their home}: the functions
+exist and are tested, and no process reads the positions, the away mask or the indoor mask yet (the phase-major flight loop that would consume them
+is a later step). The values come from Kenya and Zambia, not from Ghana, and are priors to calibrate.
 
 \textbf{Outbreak seeding.} If transmission is enabled and the human
 seeding mode is \code{random-viable} (the default), the model waits until
