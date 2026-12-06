@@ -46,6 +46,29 @@ CoordinatorModel::CoordinatorModel(AOI aoi, std::shared_ptr<ClimateEngine> clima
     z_.assign(hw, 0.0f);
 }
 
+void CoordinatorModel::load_swarm_field(const std::string& sites_path,
+                                        const std::vector<SwarmSite>& explicit_sites) {
+    const double width_m  = static_cast<double>(aoi_.cells_per_side()) * aoi_.resolution_m;
+    const double height_m = static_cast<double>(cells_per_side_h(aoi_)) * aoi_.resolution_m;
+    std::vector<SwarmSite> sites;
+    if (!explicit_sites.empty()) {
+        sites = explicit_sites;
+        for (const SwarmSite& s : sites) {
+            if (!(s.x_m >= 0.0 && s.x_m < width_m && s.y_m >= 0.0 && s.y_m < height_m)) {
+                throw std::runtime_error(
+                    "swarm site " + std::to_string(s.id) + " lies outside the AOI");
+            }
+        }
+    } else if (!sites_path.empty()) {
+        sites = load_swarm_sites_json(sites_path, width_m, height_m);
+    }
+    swarm_field_ = std::make_shared<const SwarmSiteField>(std::move(sites));
+    std::cout << "Coordinator: swarm-site field of " << swarm_field_->size() << " sites"
+              << (explicit_sites.empty() ? (sites_path.empty() ? " (none)" : " from " + sites_path)
+                                         : " (scenario)")
+              << "\n";
+}
+
 void CoordinatorModel::warm_up_pluvial(int32_t n_warmup_bands) {
     if (n_warmup_bands <= 0) return;
     if (!climate_) return;

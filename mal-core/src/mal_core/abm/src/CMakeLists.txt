@@ -25,6 +25,7 @@ add_library(mal_abm_fast_core STATIC
     viz_tx.cpp
     debug_parquet_writer.cpp
     pool_runtime.cpp
+    swarm_site_field.cpp
 )
 target_include_directories(mal_abm_fast_core
     PUBLIC

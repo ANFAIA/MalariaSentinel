@@ -540,16 +540,17 @@ E12:
 E13:
   title: "Males and mating supply at one swarm site"
   purpose: >-
-    Reports the mating supply one swarm site can offer and how many females remain
-    uninseminated after three nights. It is a report, not a gate, because the
-    plan derives its band by hand from the supply formula before the code is
-    written.
+    Reports the mating supply one swarm site can offer and the curve of females that
+    remain uninseminated, night by night. It is a report, not a gate: since the
+    attendance rate of the females was retired (decision F revised), the demand is
+    emergent (the females that enter the capture disc of the site during the swarm
+    window) and the plan states no analytic figure for it.
   setup: >-
     Equal numbers of freshly emerged females and males in a single 1 square km
-    cell, all of whom can reach one swarm site, so every male and female is
-    assigned to it. Some males may stay loose, and the scenario measures how many.
-    The swarm marker density is meant to be fixed in the scenario; the JSON does
-    not yet carry it, and the value enters with Step 8.
+    cell and ONE swarm site (declared in the scenario as '$.swarm_sites', id 0) within
+    reach of the males. The males choose the site with weight (females in reach) x
+    (1 + males already assigned) against the loose option of weight 1, so a few may
+    stay loose. The females have no site (decision F revised).
   implies: >-
     If the supply is far from the formula, the mating model is inconsistent with
     the published rates and the uninseminated share is wrong, which matters for
@@ -557,24 +558,27 @@ E13:
     before accepting the swarm model. Because the male count sets the number of
     pairs, a mismatch appears here first.
   expected: >-
-    Report band from the formula in section 8.1. Supply per site per night equals
-    the male count times 'p_mate_male_fraction' = 0.072 [P]; for 100 males that is
-    7.2 pairs. Females present equal the female count times
-    'female_attendance_rate' = 0.1033 [P]; for 100 females that is 10.33. The
-    probability that a female is inseminated is 0.1033 x (1 - exp(-7.2/10.33)) =
-    0.0518, so about 85.2 percent of females remain uninseminated after three
-    nights [EP]. That figure is a lower bound, because available males decrease as
-    they mate. The earlier published band of 22.3 to 52.8 percent is withdrawn
-    because it cannot be derived from the formula; the implementer computes the
-    report tolerance from this arithmetic.
+    The supply is computable: M_disp(s) x 'p_mate_male_fraction' = 100 x 0.072 = 7.2
+    pairs per night [P]. The demand is NOT: the females present are those inside the
+    disc of 'swarm_capture_radius_m' (5 m) during the window, which comes out of the
+    perception cascade (step 8c). The scenario therefore MEASURES the curve of
+    uninseminated females per night (`females_uninseminated_by_day` in the cohort
+    log, written to runs/_check_current/E13_mating_report.json) and publishes it as
+    the reference of the alarm; Nambunga 2021 (about 60 percent to about 90 percent
+    inseminated in one night) is only an orientation. The earlier published band of
+    22.3 to 52.8 percent is withdrawn (another unit).
   closes: 'none'
   executable_today: 'seeding-only'
   today: >-
-    Not meaningful yet: depends on Step 8 (male site assignment and swarm supply).
+    Runs through the male layer of step 8b. Until step 8c adds the swarm stimulus to the
+    cascade no female arrives by attraction: only females that lie inside the 5 m disc
+    can mate, so the curve falls with deaths and the pairs are few or none. The
+    mechanism is exercised by ctest (test_mating) with females placed in the disc.
   verified_now:
     - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
     - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
     - "Seed sensitivity: two master seeds give different mortality among the 200 seeded adults, so the sub-streams really derive from the single seed"
+    - "Male layer: at least 90 percent of the males choose the site (the rest stay loose), the females keep swarm_site_id = -1, the uninseminated curve never rises by more than the births (none here) and the pairs of the debug mating file equal the sum of the nightly pairs"
   gif: >-
     The standard transmission GIF: one frame per simulated day, cells in
     neutral grey, a one-cell scale bar, people as 1-pixel dots coloured by

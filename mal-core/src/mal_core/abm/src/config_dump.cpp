@@ -176,8 +176,20 @@ int main(int argc, char** argv) {
             cfg.mating.p_mate_size_exponent;
         out["mating.male_swarm_reference_size"] =
             cfg.mating.male_swarm_reference_size;
-        out["mating.female_attendance_rate"] =
-            cfg.mating.female_attendance_rate;
+        out["mating.swarm_min_separation_m"] =
+            cfg.mating.swarm_min_separation_m;
+        out["mating.swarm_capture_radius_m"] =
+            cfg.mating.swarm_capture_radius_m;
+        out["mating.swarm_olfactory_radius_m"] =
+            cfg.mating.swarm_olfactory_radius_m;
+        out["mating.swarm_visual_radius_m"] =
+            cfg.mating.swarm_visual_radius_m;
+        out["mating.swarm_attraction_weight"] =
+            cfg.mating.swarm_attraction_weight;
+        out["mating.swarm_attraction_size_exponent"] =
+            cfg.mating.swarm_attraction_size_exponent;
+        out["mating.swarm_loose_weight"] =
+            cfg.mating.swarm_loose_weight;
         out["mating.local_swarm_male_offer_factor"] =
             cfg.mating.local_swarm_male_offer_factor;
         out["mating.male_move_capacity_m"] =

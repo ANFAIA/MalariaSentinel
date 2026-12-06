@@ -295,6 +295,13 @@ void Engine::init_(uint64_t coord_seed, uint64_t sub_seed, int32_t warmup_bands,
     const uint64_t micro_seed = rng.peek_state()[0];
     (void)rng.uniform_double();
     micro_rng_.seed(micro_seed);
+    // Paso 8: the static swarm-site field, resolved once and cached by the coordinator.
+    coord_->load_swarm_field(
+        seeding_config.swarm_sites_path,
+        seeding_config.scenario ? seeding_config.scenario->swarm_sites
+                                : std::vector<SwarmSite>{});
+    sub_->set_swarm_field(coord_->swarm_field(),
+                          derive_substream_seed(micro_seed, "swarm_mating"));
     finish_individuals_(seeding_config, micro_seed);
 }
 

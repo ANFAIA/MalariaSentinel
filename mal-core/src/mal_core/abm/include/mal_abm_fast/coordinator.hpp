@@ -32,6 +32,7 @@
 #include "host_landscape.hpp"
 #include "prng.hpp"
 #include "seeding.hpp"
+#include "swarm_site_field.hpp"
 #include "wire.hpp"
 
 namespace mal_abm_fast {
@@ -110,6 +111,16 @@ public:
     /// `adult_cell_count`, raw counts; every adult, whatever her sex or state).
     DensityGrid adult_cell_grid(const MosquitoSubmodel& sub) const;
 
+    /// Swarm-site field of the run (plan §8.2, Paso 8): resolved ONCE and cached,
+    /// never recomputed per night. Precedence: the sites a scenario declares
+    /// (`explicit_sites`), else the artefact `sites_path`; with neither the field
+    /// is empty (the males have no site). Sites outside the AOI are an error.
+    /// Throws std::runtime_error on a bad artefact.
+    void load_swarm_field(const std::string& sites_path,
+                          const std::vector<SwarmSite>& explicit_sites);
+    /// The cached field (an empty field until load_swarm_field is called).
+    const std::shared_ptr<const SwarmSiteField>& swarm_field() const { return swarm_field_; }
+
     /// Writes the one-band state COG and its sidecar.
     std::string write_state_cog(const std::string& path,
                                 const DensityGrid& grid,
@@ -124,6 +135,7 @@ private:
     Prng                                      rng_;
     std::chrono::sys_days                     current_date_;
     const HostLandscape*                      host_landscape_ = nullptr;
+    std::shared_ptr<const SwarmSiteField>     swarm_field_ = std::make_shared<SwarmSiteField>();
     int32_t                                   H_ = 0;
     int32_t                                   W_ = 0;
     std::vector<float>                        z_;   ///< pluvial state per cell [0,1]
