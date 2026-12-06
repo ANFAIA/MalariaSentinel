@@ -3,7 +3,7 @@
 # Toda clave es OBLIGATORIA; loaders fallan listando faltantes. Unidades entre [ ].
 # 'frozen' = contrato; cambiar requiere version-bump + PR de contratos.
 
-version: 5                                # [int] versión del esquema; bump obligatorio en cambio frozen (5: movilidad cotidiana por fase y sexo, bloque `mobility`; 4: charcas individuales, competencia por área, pérdida por lluvia; 3: individuos humanos, cascada de movimiento, sangre, seca, machos)
+version: 6                                # [int] versión del esquema; bump obligatorio en cambio frozen (6: calibración de picaduras (`p_animal`, `heuristic_mode`, radios de animal) y capa de machos con enjambres (Paso 8); 5: movilidad cotidiana por fase y sexo, bloque `mobility`; 4: charcas individuales, competencia por área, pérdida por lluvia; 3: individuos humanos, cascada de movimiento, sangre, seca, machos)
 
 contracts:              # contratos congelados de entrada/salida (plan §9.3)
   env_nc: "3.0"         # [string] contrato del env NC (entrada habitat; daily_nc.py)
@@ -129,7 +129,7 @@ species:
               wetland_pluvial: 0.00, open_pluvial: 0.10, crop_pluvial: 0.05}   # [fracción] afinidad por tipo de hábitat (Σ=1.00)
     activity_weights: [0.02, 0.10, 0.80, 0.08]          # [fracción] actividad por fase DAY/EVENING/NIGHT/DAWN (Σ=1.00); forma nocturna de Akuoko 2024, pesos = engineering prior
     pref: {human: 0.99, cattle: 0.005, goat: 0.003, sheep: 0.001, wildlife: 0.001}  # [fracción] preferencia por tipo de hospedador (Σ=1.00)
-    p_animal: 0.11   # [fracción] P_animal (fase 2); h = 1 − P_animal = 0,89; fuente de h no verificada en el repo (Osae 2015: exclusivamente antropofágico); ajuste en E28 [EP]
+    p_animal: 0.11   # [fracción] P_animal (fase 2); h = 1 − P_animal = 0,89; EP (parámetro estimado): la fuente de h no está verificada en el repo (Osae 2015 solo dice exclusivamente antropofágico); se mantiene provisional hasta tener fuente, ajuste en E28 [EP]
     salinity_opt_ppt: 0.0                               # [psu] salinidad óptima (factor = 1)
     salinity_hi_tol_ppt: 15.0                           # [psu] tolerancia máxima; por encima no cría
     salinity_slope: 0.15                                # [psu⁻¹] decaimiento del factor de salinidad
