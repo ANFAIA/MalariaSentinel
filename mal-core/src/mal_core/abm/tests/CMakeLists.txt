@@ -268,3 +268,17 @@ target_link_libraries(test_wind_field
     PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings netCDF::netcdf
 )
 gtest_discover_tests(test_wind_field DISCOVERY_TIMEOUT 30)
+
+# Paso 8a: the static swarm-site field (Poisson disk, artefact swarm_sites.json).
+add_executable(test_swarm_site_field test_swarm_site_field.cpp)
+target_link_libraries(test_swarm_site_field
+    PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_swarm_site_field DISCOVERY_TIMEOUT 30)
+
+# Paso 8b: the male layer (site assignment, swarm nights, quotas, own survival).
+add_executable(test_mating test_mating.cpp)
+target_link_libraries(test_mating
+    PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_mating DISCOVERY_TIMEOUT 30)

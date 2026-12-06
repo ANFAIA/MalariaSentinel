@@ -19,6 +19,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -33,6 +34,7 @@
 #include "gonotrophic_cycle.hpp"
 #include "host_landscape.hpp"
 #include "multirate_scheduler.hpp"
+#include "swarm_site_field.hpp"
 #include "mal_abm_fast/host_landscape.hpp"
 #include "mal_abm_fast/wind_field.hpp"
 #include "mal_abm_fast/species_params.hpp"
@@ -70,6 +72,24 @@ struct DailyStats {
     int64_t n_feeding_attempts = 0;
     int64_t n_successful_feeds = 0;
     int64_t n_ovipositions     = 0;  // eggs deposited via gonotrophic cycle
+    // Paso 8: male layer, measured at the night pass of the day (before mortality).
+    int64_t n_males_no_site         = 0;  // live males with no site (loose or none within reach)
+    int64_t n_females_uninseminated = 0;  // live adult females not inseminated yet
+    int64_t n_matings               = 0;  // pairs formed tonight (inseminated females)
+    int64_t n_males_assigned        = 0;  // males assigned to a site today (births + day-1 seeds)
+    int64_t n_sites_occupied        = 0;  // sites with M(s) > 0
+    int64_t n_sites_above_reference = 0;  // sites with M(s) >= male_swarm_reference_size
+    int64_t swarm_size_max          = 0;  // largest M(s)
+    double  swarm_gini              = 0.0;  // Gini index of M(s) over ALL sites (0 = even)
+    int64_t n_sites_turnover        = 0;  // sites whose occupied/empty status changed since yesterday
+};
+
+/// One pair formed at a swarm site (the rows of the debug `_mating.parquet`).
+struct MatingEvent {
+    int32_t day = 0;            // 1-based simulated day
+    int64_t male_uid = 0;
+    int64_t female_uid = 0;
+    int32_t swarm_site_id = 0;
 };
 
 class MosquitoSubmodel {
@@ -113,6 +133,17 @@ public:
     // Threads of the flight pass; the results do not depend on it.
     void set_flight_threads(int n) { flight_threads_ = n > 1 ? n : 1; }
     const CascadeParams& cascade_params() const { return cascade_; }
+
+    // Paso 8: the static swarm-site field (non-owning share; the coordinator
+    // caches it) and the seed of the assignment / pairing streams. Without a
+    // field every male is "without site" (-1): he does not reproduce.
+    void set_swarm_field(std::shared_ptr<const SwarmSiteField> field, uint64_t seed) {
+        swarm_field_ = std::move(field);
+        swarm_seed_ = seed;
+    }
+    const SwarmSiteField* swarm_field() const { return swarm_field_.get(); }
+    // Pairs formed in the night pass of the last advance_day().
+    const std::vector<MatingEvent>& mating_events_today() const { return mating_events_today_; }
 
     // Read-only access to gonotrophic parameters.
     const GonotrophicParams& gonotrophic_params() const { return gonotrophic_params_; }
@@ -173,6 +204,19 @@ public:
     // Derive the metric position of adults seeded without one.
     void init_positions(const AOI& aoi);
 
+    // Paso 8 (plan §8.2): assigns every male born or seeded today (swarm_site_id
+    // = kSwarmSitePending) to a swarm site, in id order, with his own stream. The
+    // site is drawn among those within `male_move_capacity_m` of the male (the
+    // position of the mother), with weight (females within reach, not inseminated)
+    // x (1 + males already assigned); the option "loose" has weight w_suelto. The
+    // male flies to the site: his displacement never exceeds `male_move_capacity_m`.
+    void assign_pending_males(const AOI& aoi);
+
+    // Paso 8 (plan §8.1): the night of the swarm window. Rebuilds M(s) and M_disp(s)
+    // from the males, takes the females inside each site disc, draws the pairs and
+    // records the day's diagnostics. Called once per day by advance_day().
+    void swarm_night_pass(int64_t day_idx);
+
     // -- queries used by the coordinator -----------------------------------
 
     // adult_density_by_cell: vector of (row, col, n_adults) where row/col are
@@ -196,6 +240,12 @@ private:
     int64_t pool_search_(size_t si, const AOI& aoi);
 
     PoolRuntime* pools_ = nullptr;
+
+    // Paso 8: swarm-site field, its seed and the day's mating events.
+    std::shared_ptr<const SwarmSiteField> swarm_field_ = std::make_shared<SwarmSiteField>();
+    uint64_t swarm_seed_ = 0;
+    std::vector<MatingEvent> mating_events_today_;
+    std::vector<uint8_t> prev_site_occupied_;   // occupancy of yesterday, by site index
 
     MosquitoSoA  soa_;
     Prng         rng_;

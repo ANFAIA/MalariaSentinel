@@ -67,6 +67,20 @@ New unit tests: `test_pool_registry`, `test_pool_search_index`,
 `test_gravid_search`, `test_exploration` (female). Scenarios E20-E22 and E24-E26 (there is no E23) live in
 `tests/scenarios/` and are described in the plan (TP section 10).
 
+### The male layer (swarm sites, Paso 8)
+
+| File | Role |
+|---|---|
+| `include/mal_abm_fast/swarm_site_field.hpp`, `src/swarm_site_field.cpp` | The static swarm-site field: hard-core Poisson-disk generator (seed from `--seed`, minimum separation `mating.swarm_min_separation_m` = 11 m, density `mating.swarm_markers_per_km2`), the spatial index, and the artefact `swarm_sites.json` (a JSON list of `{id, x_m, y_m, marker_type}` in projected metres of the AOI). |
+| `src/coordinator.cpp` | `load_swarm_field`: resolves the field once per run (scenario sites, else `--swarm-sites`, else none) and caches it. |
+| `src/mosquito_submodel.cpp` | `assign_pending_males` (site chosen at birth, weight females in reach x (1 + males assigned), loose option), `swarm_night_pass` (M(s), M_disp(s), quotas, pairing draw, retry without expiry, E43 diagnostics) and the male's own survival (`species.<row>.male_daily_survival`). |
+
+`--swarm-sites <file>` (wrapper: manifest key `swarm_sites`, optional) pins the field of the
+AOI; without it the binary generates one per run and writes `swarm_sites.json` beside
+`--output`. `register_swarm_sites(aoi, file)` (`mal_core.download.catalog`) declares it in the
+manifest. Tests: `test_swarm_site_field`, `test_mating`; scenario E13 (report). The females
+reach a site by the swarm stimulus of the perception cascade (next step, not here).
+
 ### Building one package (`build/<pkg>`)
 
 Packages are built in parallel by different agents, so each one has its own

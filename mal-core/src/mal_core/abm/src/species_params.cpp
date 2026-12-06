@@ -63,6 +63,8 @@ SpeciesParams species_params_for(MosquitoSpeciesId id) {
     sp.salinity_opt_ppt    = static_cast<float>(row.salinity_opt_ppt);
     sp.salinity_hi_tol_ppt = static_cast<float>(row.salinity_hi_tol_ppt);
     sp.salinity_slope      = static_cast<float>(row.salinity_slope);
+    sp.male_ratio          = row.male_ratio;
+    sp.male_daily_survival = row.male_daily_survival;
     // gonotrophic_days: legacy mirror, no runtime consumer. The live
     // cycle reads gonotrophic.* from the YAML via GonotrophicParams'
     // constructor; tests assert this mirror tracks the same key (B8).

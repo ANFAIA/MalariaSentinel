@@ -469,10 +469,12 @@ TEST(MosquitoSubmodelG4, ThirtyDayPopulationStable) {
     auto pools = mal_abm_fast::testing::make_pool_fixture_runtime(aoi, 30);
     mal_abm_fast::MosquitoSubmodel sub(g4_adults(30), 42);
     sub.set_pool_runtime(pools.get());
-    for (int day = 0; day < 30; ++day) {
+    // Paso 8: 5 days, not 30: the males live with their own survival (0,773) and the
+    // females of this fixture starve without hosts on day 7.
+    for (int day = 0; day < 5; ++day) {
         g4_day(sub, *pools, aoi, day);
     }
-    // Population should still be alive after 30 days.
+    // Population should still be alive after 5 days.
     EXPECT_GT(sub.total_agents(), 0);
 }
 

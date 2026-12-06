@@ -41,6 +41,7 @@
 #include "gonotrophic_cycle.hpp"
 #include "pool_interfaces.hpp"
 #include "prng.hpp"
+#include "swarm_site_field.hpp"
 
 namespace mal_abm_fast {
 
@@ -73,6 +74,12 @@ struct ScenarioAgent {
     GonotrophicState state = GonotrophicState::TENERAL;
     int32_t age_days = 0;
     bool infective = false;
+    // Male layer (plan §8, Paso 8). `swarm_site_id`: a site id of `$.swarm_sites`
+    // (or of the generated field), -1 = no site, kSwarmSitePending (default) =
+    // the assignment rule of §8.2 draws it on day 1. `inseminated`: 1 = already
+    // inseminated (a seeded individual; default 0).
+    int32_t swarm_site_id = kSwarmSitePending;
+    bool inseminated = false;
 };
 
 // Aquatic cohort of a scenario pool. `stage` is EGG, L1..L4 or PUPA.
@@ -120,6 +127,13 @@ struct ScenarioSpec {
     std::vector<ScenarioHuman> humans;
     std::vector<ScenarioLivestock> livestock;
     std::map<std::string, double> overrides;   // cascade keys, applied by the engine (Paso 5)
+
+    // -- Male layer (plan §8, Paso 8). `swarm_sites`: the explicit swarm sites of
+    // the scenario (they replace any generated field). `swarm_markers_per_km2`:
+    // density of a field generated for the scenario (seed derived from the
+    // scenario seed); absent = no field (the scenarios are the whole population).
+    std::vector<SwarmSite> swarm_sites;
+    std::optional<double> swarm_markers_per_km2;
 
     // -- Pool route (plan charcas-individuales, DIP section 2). All optional;
     // any of them requires the pool route. `females` are appended to
@@ -185,6 +199,10 @@ struct HostPrefWeights {
 // Configuration for the detection-based seeding subsystem.
 struct SeedingConfig {
     SeedingMode mode = SeedingMode::UNIFORM;
+
+    // Paso 8: swarm_sites.json of the run (empty = no field unless the scenario
+    // declares its own sites). The CLI generates and writes it when absent.
+    std::string swarm_sites_path;
 
     // For RANDOM_VIABLE:
     int32_t n_detections         = 1;

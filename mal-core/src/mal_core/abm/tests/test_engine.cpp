@@ -328,7 +328,9 @@ TEST(MalAbmFastEngine, NRolloutsWritesPerRolloutOutputsAndSidecars) {
 
     // -- Run 3 rollouts, each with a fresh Prng + Engine --------------
     constexpr int kNRollouts = 3;
-    constexpr int kDays      = 30;
+    // Paso 8: the males live with their own survival (0,773) and the females of this fixture
+    // starve without hosts (day 7), so the population is checked over 5 days, not 30.
+    constexpr int kDays      = 5;
     constexpr int kBaseSeed  = 100;
 
     // Per-rollout COG byte sizes. We compare them to verify the
@@ -433,7 +435,7 @@ TEST(MalAbmFastEngine, TwoRolloutsWithDifferentSeedsProduceDifferentCogs) {
         try {
             mal_abm_fast::Engine engine(
                 aoi, env_path, rng, start_date, 0, pool_seeding(aoi), "", "", mal_abm_fast::TransmissionParams{}, mal_abm_fast::PoolRunOptions{});
-            for (int d = 0; d < 30; ++d) engine.step();
+            for (int d = 0; d < 5; ++d) engine.step();   // Paso 8: 5 days (see NRollouts test)
             engine.snapshot(out_tif, 2024, 6,
                             static_cast<int32_t>(seed_value),
                             /*n_rollouts=*/1, /*rollout_index=*/0);
@@ -523,7 +525,7 @@ TEST(MalAbmFastEngine, TwoRolloutsWithSameSeedProduceIdenticalCogs) {
         try {
             mal_abm_fast::Engine engine(
                 aoi, env_path, rng, start_date, 0, pool_seeding(aoi), "", "", mal_abm_fast::TransmissionParams{}, mal_abm_fast::PoolRunOptions{});
-            for (int d = 0; d < 30; ++d) engine.step();
+            for (int d = 0; d < 5; ++d) engine.step();   // Paso 8: 5 days (see NRollouts test)
             engine.snapshot(out_tif, 2024, 6,
                             static_cast<int32_t>(seed_value),
                             /*n_rollouts=*/1, /*rollout_index=*/0);

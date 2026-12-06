@@ -66,6 +66,13 @@ struct SpeciesParams {
     float salinity_slope =
         static_cast<float>(detail::default_species_row().salinity_slope);
 
+    // Male layer (Paso 8): fraction of males at emergence and the male's own daily
+    // survival (0,773 ± 0,094, Epopa 2017 [M]), separate from the female's.
+    double male_ratio =
+        detail::default_species_row().male_ratio;
+    double male_daily_survival =
+        detail::default_species_row().male_daily_survival;
+
     // Legacy API mirror of gonotrophic.cycle_duration_days (no runtime
     // consumer; B8 closed in task-01). Kept for compatibility; removal
     // is an API break for a later version bump.

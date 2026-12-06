@@ -401,6 +401,7 @@ OUTPUT
     int         month       = 6;
     int         seed        = 1;
     std::string scenario_path;   // --scenario <file.json> (plan 13.2)
+    std::string swarm_sites_path;   // --swarm-sites <swarm_sites.json> (plan §8.2, Paso 8)
     int         days        = 30;
     int         warmup_bands = 0;
     int         n_rollouts  = 1;
@@ -555,6 +556,13 @@ OUTPUT
                     "Forces SCENARIO seeding, human seeding 'none' and "
                     "initial human prevalence 0. Its seed and days must equal "
                     "--seed and --days; requires --n-rollouts 1.");
+
+    run->add_option("--swarm-sites", swarm_sites_path,
+                    "swarm_sites.json: the static swarm-site field (a JSON list of "
+                    "{id, x_m, y_m, marker_type} in projected metres of the AOI; "
+                    "manifest key 'swarm_sites'). Without it the field is generated "
+                    "from mating.swarm_markers_per_km2 with a seed derived from --seed "
+                    "and written to swarm_sites.json beside --output.");
 
     // ─── Seeding ─────────────────────────────────────────────────────────
     run->add_option("--seeding-mode", seeding_mode,
@@ -867,6 +875,46 @@ OUTPUT
     } catch (const CLI::ValidationError& e) {
         std::cerr << "abm_run: " << e.what() << "\n";
         return EXIT_FAILURE;
+    }
+
+    // -- Swarm-site field (plan §8.2, Paso 8): resolved ONCE per run, shared by every
+    // rollout. A file given with --swarm-sites wins; a scenario that declares its
+    // own sites carries them; otherwise the field is generated (hard-core Poisson
+    // disk, explicit seed derived from the master seed) and written beside the output.
+    seeding_config.swarm_sites_path = swarm_sites_path;
+    if (swarm_sites_path.empty() &&
+        !(seeding_config.scenario && !seeding_config.scenario->swarm_sites.empty())) {
+        const auto& mating = mal_abm_fast::load_config().mating;
+        // A scenario is the whole population: it gets a field only when it asks for one.
+        const double density = seeding_config.scenario
+            ? seeding_config.scenario->swarm_markers_per_km2.value_or(0.0)
+            : mating.swarm_markers_per_km2;
+        if (density > 0.0) {
+            const double width_m  = static_cast<double>(aoi.cells_per_side()) * aoi.resolution_m;
+            const double height_m = static_cast<double>(mal_abm_fast::cells_per_side_h(aoi)) * aoi.resolution_m;
+            const uint64_t field_seed = mal_abm_fast::derive_substream_seed(
+                static_cast<uint64_t>(seed), "swarm_sites");
+            const auto gen = mal_abm_fast::generate_swarm_sites(
+                width_m, height_m, density, mating.swarm_min_separation_m, field_seed);
+            std::filesystem::path out_dir = std::filesystem::path(output_path).parent_path();
+            if (out_dir.empty()) out_dir = ".";
+            const std::string file = (out_dir / "swarm_sites.json").string();
+            try {
+                mal_abm_fast::write_swarm_sites_json(file, gen.sites);
+            } catch (const std::exception& e) {
+                std::cerr << "abm_run: " << e.what() << "\n";
+                return EXIT_FAILURE;
+            }
+            seeding_config.swarm_sites_path = file;
+            std::cout << "abm_run: generated " << gen.sites.size() << " swarm sites ("
+                      << density << " per km2, min separation "
+                      << mating.swarm_min_separation_m << " m, source '"
+                      << mating.swarm_markers_source << "') -> " << file << "\n";
+            if (gen.saturated) {
+                std::cerr << "abm_run: WARNING the separation left no room for the "
+                          << gen.target << " sites asked for; the field is saturated\n";
+            }
+        }
     }
 
     // -- start_date: 1st of (year, month) ------------------------------
@@ -1324,6 +1372,15 @@ OUTPUT
                     << ", \"n_births\": " << s.n_births
                     << ", \"n_deaths\": " << s.n_deaths
                     << ", \"n_maturation\": " << s.n_maturation
+                    << ", \"n_males_no_site\": " << s.n_males_no_site
+                    << ", \"n_females_uninseminated\": " << s.n_females_uninseminated
+                    << ", \"n_matings\": " << s.n_matings
+                    << ", \"n_males_assigned\": " << s.n_males_assigned
+                    << ", \"n_sites_occupied\": " << s.n_sites_occupied
+                    << ", \"n_sites_above_reference\": " << s.n_sites_above_reference
+                    << ", \"swarm_size_max\": " << s.swarm_size_max
+                    << ", \"swarm_gini\": " << std::fixed << std::setprecision(4) << s.swarm_gini
+                    << ", \"n_sites_turnover\": " << s.n_sites_turnover
                     << ", \"eip_frac\": " << std::fixed << std::setprecision(4) << s.eip_frac
                     << "}";
                 if (di + 1 < stats_history.size()) ofs << ",";

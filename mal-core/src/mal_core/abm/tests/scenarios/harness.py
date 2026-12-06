@@ -105,6 +105,12 @@ def _collect(out_dir: Path, seed: int) -> dict[str, Any]:
         "alive_by_day": [d["n_alive"] for d in daily],
         "births_by_day": [d["n_births"] for d in daily],
         "deaths_by_day": [d["n_deaths"] for d in daily],
+        # Male layer (Paso 8): per-night diagnostics of the cohort log (plan §8.6, §8.7).
+        "males_no_site_by_day": [d.get("n_males_no_site", 0) for d in daily],
+        "females_uninseminated_by_day": [d.get("n_females_uninseminated", 0) for d in daily],
+        "matings_by_day": [d.get("n_matings", 0) for d in daily],
+        "swarm_sites_occupied_by_day": [d.get("n_sites_occupied", 0) for d in daily],
+        "swarm_gini_by_day": [d.get("swarm_gini", 0.0) for d in daily],
     }
     dbg = out_dir / f"{stem}_transmission_debug.jsonl"
     if dbg.exists():
@@ -136,6 +142,38 @@ def _collect(out_dir: Path, seed: int) -> dict[str, Any]:
     except ImportError:  # pragma: no cover
         pass
     return obs
+
+
+def swarm_accumulation_study(daily: list[dict[str, Any]], week: int = 7) -> dict[str, Any]:
+    """E43 (plan §8.7, K-9): MEASURE whether the males pile up in few sites.
+
+    ``daily`` is the ``daily`` list of a cohort log. Per week (mean of its days) it
+    reports the occupied sites, the sites at or above ``male_swarm_reference_size``,
+    the largest swarm, the Gini index of M(s) over all sites and the turnover (sites
+    whose occupied/empty status changed). Verdict: ``healthy`` = stable or rotating;
+    ``unhealthy`` = the number of occupied sites AND the Gini index grow weekly without
+    a single decrease (monotonic), which is the signal to rebuild the assignment rule.
+    A study, not a gate: nothing here fails a run.
+    """
+    weeks: list[dict[str, float]] = []
+    for w0 in range(0, len(daily) - week + 1, week):
+        chunk = daily[w0:w0 + week]
+        mean = lambda key: sum(d.get(key, 0) for d in chunk) / len(chunk)
+        weeks.append({
+            "first_day": chunk[0]["day"],
+            "sites_occupied": mean("n_sites_occupied"),
+            "sites_above_reference": mean("n_sites_above_reference"),
+            "swarm_size_max": mean("swarm_size_max"),
+            "gini": mean("swarm_gini"),
+            "turnover": mean("n_sites_turnover"),
+        })
+
+    def monotone_up(key: str) -> bool:
+        series = [w[key] for w in weeks]
+        return len(series) >= 3 and all(b > a for a, b in zip(series, series[1:]))
+
+    unhealthy = monotone_up("sites_occupied") and monotone_up("gini")
+    return {"weeks": weeks, "verdict": "unhealthy" if unhealthy else "healthy"}
 
 
 def run_scenario(
