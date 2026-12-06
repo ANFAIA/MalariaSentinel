@@ -395,6 +395,10 @@ Water \code{occurrence} asset & none &
 \code{worldpop} & WorldPop constrained population rasters fetched over plain
 HTTPS from \code{data.worldpop.org} & none & \code{worldpop} &
 \code{population} \\
+\code{worldpop\_agesex} & WorldPop age and sex structures (release R2024B, 100\,m,
+constrained), one raster per sex and age group, fetched over plain HTTPS from
+\code{data.worldpop.org}; a path distinct from the population product above & none &
+\code{worldpop\_male\_fraction} & \code{male\_fraction} \\
 \code{glw} & FAO Gridded Livestock of the World v4 & none &
 \code{glw\_cattle}, \code{glw\_goats}, \code{glw\_sheep}, \code{glw\_pigs},
 \code{glw\_chickens} & \code{cattle}, \code{goats}, \code{sheep}, \code{pigs},
@@ -496,6 +500,7 @@ Loader & In the default profile? & Outputs kept \\
 \code{jrc\_gsw} & yes & \code{habitat\_features} (static) \\
 \code{dynamic\_world} & yes & \code{class\_fractions} (time series: needs \code{--years}; one frame per run year) \\
 \code{worldpop} & yes & \code{population} (static) \\
+\code{worldpop\_agesex} & yes, but not required by the ABM & \code{male\_fraction} (static); the engine runs without it \\
 \code{glw} & yes & \code{cattle}, \code{goats}, \code{sheep}, \code{pigs}, \code{chickens} (static) \\
 \code{ghsl} & yes & \code{urban\_class} (static) \\
 \code{buildings} & yes & \code{building\_fraction} (static) \\
@@ -1186,6 +1191,12 @@ area that is permanently wet & static (one year) & as above \\
 cell, $[0,1]$ & one frame per run year & as above \\
 \code{population} & WorldPop constrained population & \code{population} &
 persons per cell --- a count, not a density & static & as above \\
+\code{male\_fraction} & WorldPop age and sex structures, R2024B & \code{male\_fraction} &
+men over people in the cell, $[0,1]$: the per-cell sum of the male rasters over all age groups
+divided by the sum of both sexes; only the fraction is kept, never the totals, so the population
+total keeps coming from the product above & static & as above; \code{required\_for\_abm} is
+false. The source rasters are processed once and are not read by the engine (Odero 2024 and
+Hast 2019 motivate the sex split; \S\ref{sec:hostdownloads} of the ingest document) \\
 \code{cattle}, \code{goats}, \code{sheep}, \code{pigs}, \code{chickens} & FAO
 GLW4 & one band per species & heads per square kilometre; density, not a
 count & static & as above \\
