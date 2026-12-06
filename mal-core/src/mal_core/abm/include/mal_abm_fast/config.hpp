@@ -137,6 +137,11 @@ struct SpeciesRow {
     std::array<double, 4> activity_weights{};   ///< [DAY, EVENING, NIGHT, DAWN] Σ=1
     std::array<double, 5> pref{};               ///< HostType order (human, cattle,
                                                 //  goat, sheep, wildlife→OTHER)
+    /// [fracción] P_animal: probability that a human round is split to an
+    /// animal in phase 2 of the two-phase mechanism (plan
+    /// individualization-calibracion-picaduras §3); h = 1 − P_animal. It is
+    /// ADJUSTED in E28 against the field h, not validated (`species.<name>.p_animal`).
+    double p_animal = 0.0;
     /// Salinity (psu) at which the species' breeding-suitability multiplier
     /// equals 1 (`species.<name>.salinity_opt_ppt`).
     double salinity_opt_ppt = 0.0;
@@ -471,6 +476,20 @@ struct HostSeekingCfg {
     /// Indoor fraction (in [0,1]) assigned to rural cells of the host
     /// landscape (`host_seeking.indoor_fraction_rural`).
     double indoor_fraction_rural = 0.0;
+    /// Phase-1 heuristic of the two-phase non-human biting mechanism:
+    /// "oracle" (the full cascade decides the human round) or "approx" (the
+    /// trained model q; needs the calibration package, stage C2). Recorded in
+    /// the run manifest (`host_seeking.heuristic_mode`).
+    std::string heuristic_mode;
+    /// [m] R_a, search radius of a female without people (D-F:
+    /// lambda = rho_cell * pi * R_a^2; assumption S2) (`host_seeking.animal_search_radius_m`).
+    double animal_search_radius_m = 0.0;
+    /// [m] Radius of the uniform-disc jump towards the animal in phase 2
+    /// (`host_seeking.animal_jump_radius_m`).
+    double animal_jump_radius_m = 0.0;
+    /// [dimensionless] r-bar, reference animals/people ratio of the density
+    /// multiplier m = r_c / r-bar (`host_seeking.animal_ratio_reference`).
+    double animal_ratio_reference = 0.0;
 };
 
 /// Search for a breeding site: the attraction plume and the geometry of

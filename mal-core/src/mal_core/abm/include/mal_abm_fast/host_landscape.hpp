@@ -57,6 +57,11 @@ public:
     /// `aoi` provides spatial metadata; `h`/`w` are derived from it.
     void load_from_nc(const std::string& path, const AOI& aoi);
 
+    /// A landscape from explicit cells (row-major, length h*w), for tests and
+    /// synthetic runs: the same object `load_from_nc` fills, with no file.
+    /// Throws std::runtime_error when `cells` does not match h*w.
+    static HostLandscape from_cells(int32_t h, int32_t w, std::vector<HostCell> cells);
+
     /// Row-major accessor.  Returns defaults if (row, col) is out of bounds.
     HostCell at(int32_t row, int32_t col) const;
 

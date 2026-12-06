@@ -17,6 +17,10 @@
 #include <utility>
 #include <vector>
 
+#include <fstream>
+
+#include <nlohmann/json.hpp>
+
 #include "prng.hpp"
 #include "seeding.hpp"
 #include "wire.hpp"
@@ -220,6 +224,9 @@ void Engine::init_(uint64_t coord_seed, uint64_t sub_seed, int32_t warmup_bands,
     }
 
     sub_->set_species(species_params_);
+    // Phase 1 of the non-human bites: the mode of the YAML (the CLI may override
+    // it afterwards). An invalid value is already refused by the config loader.
+    sub_->set_heuristic_mode(parse_heuristic_mode(load_config().host_seeking.heuristic_mode));
 
     // -- Optional wind field (M7.6) -----------------------------------------
     if (!wind_field_path.empty()) {
@@ -511,6 +518,55 @@ std::vector<float> Engine::residential_human_grid() const {
         }
     }
     return out;
+}
+
+void Engine::write_run_manifest(const std::string& path, uint64_t seed) const {
+    // The run manifest of the non-human biting mechanism (plan section 9): what a
+    // trained q needs to be valid for ONE run (the mode, the model, the cascade
+    // version, the seeds) and the counters the E28 gate reads.
+    const auto& hs = load_config().host_seeking;
+    const MosquitoSubmodel& s = *sub_;
+    const RoundStats& r = s.round_stats();
+    nlohmann::json j;
+    j["schema"] = "malaria-sentinel.abm-run-manifest";
+    j["schema_version"] = 1;
+    j["heuristic_mode"] = heuristic_mode_name(s.heuristic_mode());
+    j["heuristic_model"] = s.round_model() ? nlohmann::json(s.round_model()->version())
+                                           : nlohmann::json(nullptr);
+    j["cascade_version"] = kCascadeVersion;
+    j["seed"] = seed;
+    j["micro_seed"] = s.micro_seed();
+    j["species"] = species_row_name(species_params_.id);
+    j["non_human_bites"] = {
+        {"p_animal", species_params_.p_animal},
+        {"animal_search_radius_m", hs.animal_search_radius_m},
+        {"animal_jump_radius_m", hs.animal_jump_radius_m},
+        {"animal_ratio_reference", hs.animal_ratio_reference},
+    };
+    j["rounds"] = {
+        {"female_days", r.female_days},
+        {"human_rounds", r.human_rounds},
+        {"no_human_rounds", r.no_human_rounds},
+        {"split_animal", r.split_animal},
+        {"split_person", r.split_person},
+        {"human_meals", r.human_meals},
+        {"df_encounters", r.df_encounters},
+        {"df_misses", r.df_misses},
+        {"oracle_human_rounds", r.oracle_human_rounds},
+    };
+    std::ofstream f(path, std::ios::out | std::ios::trunc);
+    if (!f.is_open()) throw std::runtime_error("cannot write run manifest to " + path);
+    f << j.dump(2) << "\n";
+}
+
+void Engine::write_reference_log(const std::string& path) const {
+    std::ofstream f(path, std::ios::out | std::ios::trunc);
+    if (!f.is_open()) throw std::runtime_error("cannot write reference log to " + path);
+    for (const RoundRecord& rec : sub_->reference_records()) {
+        nlohmann::json j = {{"uid", rec.uid}, {"day", rec.day}, {"x", rec.x},
+                            {"y", rec.y}, {"truth", rec.truth}, {"q", rec.q}};
+        f << j.dump() << "\n";
+    }
 }
 
 }  // namespace mal_abm_fast

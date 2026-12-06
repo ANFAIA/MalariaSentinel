@@ -57,6 +57,7 @@ species:
               wetland_pluvial: 0.00, open_pluvial: 0.25, crop_pluvial: 0.05}   # [fracción] afinidad por tipo de hábitat (Σ=1.00)
     activity_weights: [0.0, 0.255, 0.48, 0.265]         # [fracción] perfil horario por fase DAY/EVENING/NIGHT/DAWN (Σ=1.00); Akuoko 2024 (coluzzii, n=935): EE 18-22 h 25,5 %, LE 22-04 h 48,0 %, EM 04-06 h 26,5 %; DAY = 0 por falta de dato [P]
     pref: {human: 0.99, cattle: 0.005, goat: 0.003, sheep: 0.001, wildlife: 0.001}  # [fracción] preferencia por tipo de hospedador (Σ=1.00)
+    p_animal: 0.60   # [fracción] P_animal: probabilidad de que una ronda humana se reparta a un animal (fase 2, plan calibracion-picaduras §3); h = 1 − P_animal = 0,40 (Abdulai 2026, suma de celdas de coluzzii: 59 de 147); ajuste en E28, no validación [EP]
     salinity_opt_ppt: 0.0                               # [psu] salinidad óptima (factor = 1)
     salinity_hi_tol_ppt: 30.0                           # [psu] tolerancia máxima; por encima no cría
     salinity_slope: 0.08                                # [psu⁻¹] decaimiento del factor de salinidad
@@ -92,6 +93,7 @@ species:
               wetland_pluvial: 0.00, open_pluvial: 0.65, crop_pluvial: 0.10}   # [fracción] afinidad por tipo de hábitat (Σ=1.00)
     activity_weights: [0.02, 0.10, 0.80, 0.08]          # [fracción] actividad por fase DAY/EVENING/NIGHT/DAWN (Σ=1.00); forma nocturna de Akuoko 2024, pesos = engineering prior
     pref: {human: 0.99, cattle: 0.005, goat: 0.003, sheep: 0.001, wildlife: 0.001}  # [fracción] preferencia por tipo de hospedador (Σ=1.00)
+    p_animal: 0.58   # [fracción] P_animal (fase 2); h = 1 − P_animal = 0,42 (Abdulai 2026, gambiae s.s. sabana: 11 de 26, n pequeño); ajuste en E28, no validación [EP]
     salinity_opt_ppt: 0.0                               # [psu] salinidad óptima (factor = 1)
     salinity_hi_tol_ppt: 20.0                           # [psu] tolerancia máxima; por encima no cría
     salinity_slope: 0.12     # [psu⁻¹] decaimiento del factor de salinidad (más abrupto que coluzzii)
@@ -127,6 +129,7 @@ species:
               wetland_pluvial: 0.00, open_pluvial: 0.10, crop_pluvial: 0.05}   # [fracción] afinidad por tipo de hábitat (Σ=1.00)
     activity_weights: [0.02, 0.10, 0.80, 0.08]          # [fracción] actividad por fase DAY/EVENING/NIGHT/DAWN (Σ=1.00); forma nocturna de Akuoko 2024, pesos = engineering prior
     pref: {human: 0.99, cattle: 0.005, goat: 0.003, sheep: 0.001, wildlife: 0.001}  # [fracción] preferencia por tipo de hospedador (Σ=1.00)
+    p_animal: 0.11   # [fracción] P_animal (fase 2); h = 1 − P_animal = 0,89; fuente de h no verificada en el repo (Osae 2015: exclusivamente antropofágico); ajuste en E28 [EP]
     salinity_opt_ppt: 0.0                               # [psu] salinidad óptima (factor = 1)
     salinity_hi_tol_ppt: 15.0                           # [psu] tolerancia máxima; por encima no cría
     salinity_slope: 0.15                                # [psu⁻¹] decaimiento del factor de salinidad
@@ -162,6 +165,7 @@ species:
               wetland_pluvial: 0.00, open_pluvial: 0.55, crop_pluvial: 0.10}   # [fracción] afinidad por tipo de hábitat (Σ=1.00)
     activity_weights: [0.02, 0.10, 0.80, 0.08]          # [fracción] actividad por fase DAY/EVENING/NIGHT/DAWN (Σ=1.00); forma nocturna de Akuoko 2024, pesos = engineering prior
     pref: {human: 0.50, cattle: 0.20, goat: 0.15, sheep: 0.10, wildlife: 0.05}  # [fracción] preferencia por tipo de hospedador (Σ=1.00)
+    p_animal: 0.68   # [fracción] P_animal (fase 2); h = 1 − P_animal = 0,32 (Ashine 2024: mediana de HBI en interiores 32,0, Etiopía, no Ghana); ajuste en E28 [EP]
     salinity_opt_ppt: 0.0                               # [psu] salinidad óptima (factor = 1)
     salinity_hi_tol_ppt: 15.0                           # [psu] tolerancia máxima; por encima no cría
     salinity_slope: 0.15                                # [psu⁻¹] decaimiento del factor de salinidad
@@ -198,6 +202,7 @@ species:
               wetland_pluvial: 0.00, open_pluvial: 0.40, crop_pluvial: 0.05}   # [fracción] afinidad por tipo de hábitat (= neutral)
     activity_weights: [0.02, 0.10, 0.80, 0.08]          # [fracción] actividad por fase DAY/EVENING/NIGHT/DAWN (Σ=1.00); fila dormant, pesos copiados de gambiae_ss = engineering prior (sin datos propios)
     pref: {human: 0.99, cattle: 0.005, goat: 0.003, sheep: 0.001, wildlife: 0.001}  # [fracción] preferencia por tipo de hospedador (Σ=1.00)
+    p_animal: 0.01   # [fracción] P_animal (fase 2); sin h de campo: = 1 − pref.human de la fila, no calibrado [EP]
     salinity_opt_ppt: 0.0                               # [psu] salinidad óptima (factor = 1)
     salinity_hi_tol_ppt: 38.0   # [psu] tolerancia máxima (sobre marine PSD)
     salinity_slope: 0.02        # [psu⁻¹] decaimiento más suave de todas las filas
@@ -233,6 +238,7 @@ species:
               wetland_pluvial: 0.00, open_pluvial: 0.40, crop_pluvial: 0.05}   # [fracción] afinidad por tipo de hábitat (= neutral)
     activity_weights: [0.02, 0.10, 0.80, 0.08]          # [fracción] actividad por fase DAY/EVENING/NIGHT/DAWN (Σ=1.00); fila dormant, pesos copiados de gambiae_ss = engineering prior (sin datos propios)
     pref: {human: 0.70, cattle: 0.15, goat: 0.05, sheep: 0.05, wildlife: 0.05}  # [fracción] preferencia por tipo de hospedador (Σ=1.00)
+    p_animal: 0.30   # [fracción] P_animal (fase 2); sin h de campo: = 1 − pref.human de la fila, no calibrado [EP]
     salinity_opt_ppt: 0.0                               # [psu] salinidad óptima (factor = 1)
     salinity_hi_tol_ppt: 20.0                           # [psu] tolerancia máxima; por encima no cría
     salinity_slope: 0.15                                # [psu⁻¹] decaimiento del factor de salinidad
@@ -380,6 +386,14 @@ host_seeking:   # inanición y modificadores de atracción; la cascada de percep
   # literales replicados en C++)
   indoor_fraction_urban: 0.72     # [fracción] endofilia urbana (An. gambiae)
   indoor_fraction_rural: 0.30     # [fracción] endofilia rural
+  # Picaduras no humanas (plan individualization-calibracion-picaduras, mecanismo de dos fases).
+  # PROVISIONAL (etapa C1): "oracle" decide la ronda humana con la cascada completa; "approx"
+  # exige el modelo q del paquete de calibración (etapa C2, aún no existe) y falla sin él. La
+  # restauración de "approx" como valor por defecto (decisión 19) es trabajo de C2.
+  heuristic_mode: "oracle"        # [categórico] modo de la heurística de la fase 1: "oracle" (cascada completa) o "approx" (modelo q); queda registrado en el manifiesto de la corrida [EP]
+  animal_search_radius_m: 50.0    # [m] R_a: radio de búsqueda de animal de la hembra sin personas (D-F, λ = ρ·π·R_a²); supuesto S2, sin dato de distancia para la fauna simulada [EP]
+  animal_jump_radius_m: 50.0      # [m] radio del salto hacia el animal en la fase 2 (disco uniforme); sensibilidad 30 m [EP]
+  animal_ratio_reference: 0.406   # [adimensional] r̄: razón animales/personas de referencia (AOI de calibración, celdas pobladas, sin wildlife_host_proxy) del multiplicador m = r_c/r̄ [EP]
 
 oviposition:
   timeout_days: 7        # [días] timeout de búsqueda de criadero

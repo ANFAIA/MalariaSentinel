@@ -36,6 +36,19 @@ std::string yaml_name(MosquitoSpeciesId id) {
 
 std::string species_row_name(MosquitoSpeciesId id) { return yaml_name(id); }
 
+MosquitoSpeciesId species_id_from_row_name(const std::string& name) {
+    for (const auto id : {MosquitoSpeciesId::ANOPHELES_COLUZZII,
+                          MosquitoSpeciesId::ANOPHELES_GAMBIAE_SS,
+                          MosquitoSpeciesId::ANOPHELES_FUNESTUS_SS,
+                          MosquitoSpeciesId::ANOPHELES_ARABIENSIS,
+                          MosquitoSpeciesId::ANOPHELES_MELAS,
+                          MosquitoSpeciesId::ANOPHELES_STEPHENSI}) {
+        if (yaml_name(id) == name) return id;
+    }
+    throw std::invalid_argument("species_id_from_row_name: unknown species row '" +
+                                name + "'");
+}
+
 SpeciesParams species_params_for(MosquitoSpeciesId id) {
     SpeciesParams sp;
     sp.id = id;
@@ -60,6 +73,7 @@ SpeciesParams species_params_for(MosquitoSpeciesId id) {
     sp.pref_goat     = static_cast<float>(row.pref[2]);
     sp.pref_sheep    = static_cast<float>(row.pref[3]);
     sp.pref_wildlife = static_cast<float>(row.pref[4]);
+    sp.p_animal      = static_cast<float>(row.p_animal);
     sp.salinity_opt_ppt    = static_cast<float>(row.salinity_opt_ppt);
     sp.salinity_hi_tol_ppt = static_cast<float>(row.salinity_hi_tol_ppt);
     sp.salinity_slope      = static_cast<float>(row.salinity_slope);

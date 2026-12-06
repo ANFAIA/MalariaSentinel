@@ -231,8 +231,8 @@ def test_e18_strong_wind_delays_the_approach_that_e19_makes_on_day_1(tmp_path):
     olfactory radius), two wind fields: E18 the 100 m ERA5 wind (2-5 m/s, far
     above the 0.3375 m/s flight speed) with the person UPWIND, so the advance is
     blocked until the wind turns; E19 a breeze. E19 lands on day 1; E18 later."""
-    strong = _parquet(_debug_run("E18", tmp_path / "strong"), "bites")
-    weak = _parquet(_debug_run("E19", tmp_path / "weak"), "bites")
+    strong = _human_bites(_debug_run("E18", tmp_path / "strong"))
+    weak = _human_bites(_debug_run("E19", tmp_path / "weak"))
     assert len(weak) >= 1 and int(weak["day"].min()) == 1
     assert len(strong) == 0 or int(strong["day"].min()) > int(weak["day"].min())
 
@@ -241,7 +241,7 @@ def test_e19_weak_wind_does_not_block_the_approach(tmp_path):
     """GATE (Paso 5, E19). The same field scaled to a breeze (< the blocking
     threshold) lets the female track the plume and land."""
     run = _debug_run("E19", tmp_path)
-    bites = _parquet(run, "bites")
+    bites = _human_bites(run)
     agents = _parquet(run, "agents")
     assert len(bites) >= 1
     assert "LANDED" in set(agents["cascade_stage"])
@@ -310,6 +310,16 @@ def _parquet(run, kind):
     return pq.read_table(next(run.out_dir.glob(f"*_{kind}.parquet"))).to_pandas()
 
 
+def _human_bites(run):
+    """The bites on PEOPLE. A female with no human round bites an animal in her
+    cell (plan calibracion-picaduras, D-F), and those bites are in the file too;
+    the scenarios that test the contact of the cascade (E09, E18, E19) read the
+    human ones only, and set species.coluzzii.p_animal = 0 so that a human round
+    is never split to an animal."""
+    bites = _parquet(run, "bites")
+    return bites[bites["host"] == "HUMAN"].reset_index(drop=True)
+
+
 def test_debug_flag_is_the_only_thing_that_writes_parquet(tmp_path):
     """Without --debug a run writes no Parquet; with it, exactly the four files."""
     (plain,) = h.run_scenario("E00", out_root=tmp_path / "plain")
@@ -323,7 +333,7 @@ def test_e09_infectious_bite_infects_at_most_the_person_bitten(tmp_path):
     """GATE (Paso 2/5, E09). The infectious female bites ONE identified person;
     only that person is exposed; the Parquet agree with each other."""
     run = _debug_run("E09", tmp_path)
-    bites = _parquet(run, "bites")
+    bites = _human_bites(run)
     humans = _parquet(run, "humans")
     agents = _parquet(run, "agents")
     assert len(bites) >= 1

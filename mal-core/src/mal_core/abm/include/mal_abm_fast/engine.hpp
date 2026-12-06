@@ -140,6 +140,22 @@ public:
 
     // Threads of the host-seeking flight pass (does not change results).
     void set_flight_threads(int n) { sub_->set_flight_threads(n); }
+
+    // Non-human biting (plan individualization-calibracion-picaduras). The mode
+    // starts as `host_seeking.heuristic_mode` of the YAML; the CLI may override
+    // it. `approx` needs a registered model q (stage C2): validate_heuristic()
+    // throws a clear error without one.
+    void set_heuristic_mode(HeuristicMode m) { sub_->set_heuristic_mode(m); }
+    void set_round_model(std::shared_ptr<const RoundModel> m) { sub_->set_round_model(std::move(m)); }
+    void set_record_reference(bool on) { sub_->set_record_reference(on); }
+    void validate_heuristic() const { sub_->validate_heuristic(); }
+    const SpeciesParams& species_params() const { return species_params_; }
+    /// Writes the run manifest of the non-human biting mechanism
+    /// (`<stem>_run_manifest.json`): the mode, the model, the cascade version,
+    /// the seeds and the counters of the rounds.
+    void write_run_manifest(const std::string& path, uint64_t seed) const;
+    /// Writes the reference log (one JSON line per female-day) when it was on.
+    void write_reference_log(const std::string& path) const;
     int64_t max_population() const { return max_population_; }
 
 private:
@@ -173,8 +189,10 @@ private:
     std::unique_ptr<WindField>              wind_field_;
 
     // M7.8: active species + params.
+    // The species of the run is the `species.default_species` row of the YAML
+    // (coluzzii by default); a scenario's config_overrides can change it.
     SpeciesParams species_params_ =
-        species_params_for(MosquitoSpeciesId::ANOPHELES_COLUZZII);
+        species_params_for(species_id_from_row_name(load_config().species.default_species));
 
     // M7.4: SEIR-SEI Transmission Model
     TransmissionParams                      transmission_params_;

@@ -144,6 +144,14 @@ target_link_libraries(test_host_cascade
 )
 gtest_discover_tests(test_host_cascade DISCOVERY_TIMEOUT 30)
 
+# Non-human bites (plan individualization-calibracion-picaduras, stage C1): the
+# pure rules and the two-phase mechanism of the day pass.
+add_executable(test_animal_feeding test_animal_feeding.cpp)
+target_link_libraries(test_animal_feeding
+    PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_animal_feeding DISCOVERY_TIMEOUT 30)
+
 add_executable(test_human_state test_human_state.cpp)
 target_link_libraries(test_human_state
     PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings

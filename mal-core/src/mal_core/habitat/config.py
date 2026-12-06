@@ -49,6 +49,7 @@ __all__ = [
 # Per-species keys added by the movement / blood / dry-season / male layers
 # (plan individualization-and-movement, Paso 4).
 NEW_SPECIES_KEYS: tuple[str, ...] = (
+    "p_animal",   # non-human bites (plan individualization-calibracion-picaduras), not Paso 4
     "co2_activation_radius_m",
     "olfactory_radius_m",
     "visual_radius_m",

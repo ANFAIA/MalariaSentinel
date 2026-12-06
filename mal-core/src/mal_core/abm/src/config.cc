@@ -649,6 +649,9 @@ ModelConfig parse_config_file(const std::string& path) {
                 }
             }
         }
+        out.p_animal = L.num(
+            L.key(row, std::string("species.") + name, "p_animal"),
+            std::string("species.") + name + ".p_animal");
         out.co2_activation_radius_m = L.num(
             L.key(row, std::string("species.") + name, "co2_activation_radius_m"),
             std::string("species.") + name + ".co2_activation_radius_m");
@@ -940,6 +943,24 @@ ModelConfig parse_config_file(const std::string& path) {
     cfg.host_seeking.indoor_fraction_rural = L.num(
         L.key(hs, "host_seeking", "indoor_fraction_rural"),
         "host_seeking.indoor_fraction_rural");
+    cfg.host_seeking.heuristic_mode = L.str(
+        L.key(hs, "host_seeking", "heuristic_mode"),
+        "host_seeking.heuristic_mode");
+    if (cfg.host_seeking.heuristic_mode != "approx" &&
+        cfg.host_seeking.heuristic_mode != "oracle") {
+        L.bad_type.push_back(
+            "host_seeking.heuristic_mode (expected 'approx' or 'oracle', got '" +
+            cfg.host_seeking.heuristic_mode + "')");
+    }
+    cfg.host_seeking.animal_search_radius_m = L.num(
+        L.key(hs, "host_seeking", "animal_search_radius_m"),
+        "host_seeking.animal_search_radius_m");
+    cfg.host_seeking.animal_jump_radius_m = L.num(
+        L.key(hs, "host_seeking", "animal_jump_radius_m"),
+        "host_seeking.animal_jump_radius_m");
+    cfg.host_seeking.animal_ratio_reference = L.num(
+        L.key(hs, "host_seeking", "animal_ratio_reference"),
+        "host_seeking.animal_ratio_reference");
 
     // -- oviposition ---------------------------------------------------------
     const YNode* ov = L.section(&root, "oviposition");

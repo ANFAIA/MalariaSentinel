@@ -36,5 +36,8 @@
   ],
   "livestock": [],
   "overrides": {},
+  "config_overrides": {
+    "species.coluzzii.p_animal": 0.0
+  },
   "expectations": []
 }

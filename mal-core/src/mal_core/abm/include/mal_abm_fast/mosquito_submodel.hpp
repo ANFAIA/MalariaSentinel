@@ -19,6 +19,8 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -37,6 +39,7 @@
 #include "mal_abm_fast/wind_field.hpp"
 #include "mal_abm_fast/species_params.hpp"
 #include "mal_abm_fast/host_cascade.hpp"
+#include "mal_abm_fast/round_model.hpp"
 
 namespace mal_abm_fast {
 
@@ -70,6 +73,36 @@ struct DailyStats {
     int64_t n_feeding_attempts = 0;
     int64_t n_successful_feeds = 0;
     int64_t n_ovipositions     = 0;  // eggs deposited via gonotrophic cycle
+};
+
+/// One female-day of the two-phase non-human biting mechanism, kept when the
+/// reference log is on (stage C1 of plan individualization-calibracion-picaduras;
+/// the calibration package of stage C2 reads it). `truth` is the full cascade's
+/// answer to "was there a human round?" (oracle mode only); `q` is the model's
+/// probability for the same round (-1 when no model is registered).
+struct RoundRecord {
+    int64_t uid   = 0;
+    int32_t day   = 0;
+    float   x     = 0.0f;       ///< metric position at the start of the round
+    float   y     = 0.0f;
+    uint8_t truth = 0;
+    float   q     = -1.0f;
+};
+
+/// Counters of the two-phase mechanism, accumulated serially (deterministic),
+/// written to the run manifest. They let E28 measure the human fraction CONDITIONAL
+/// on a human round (h = human / (human + animal of phase 2), plan section 4)
+/// apart from the D-F bites, which are not part of it.
+struct RoundStats {
+    int64_t female_days       = 0;   ///< host-seeking females that took part
+    int64_t human_rounds      = 0;   ///< phase 1 said yes (oracle: the cascade landed)
+    int64_t no_human_rounds   = 0;   ///< phase 1 said no -> D-F
+    int64_t split_animal      = 0;   ///< phase 2 -> animal: jump and meal
+    int64_t split_person      = 0;   ///< phase 2 -> person (the cascade's meal)
+    int64_t human_meals       = 0;   ///< meals on a person
+    int64_t df_encounters     = 0;   ///< D-F: found an animal and bit it (S1)
+    int64_t df_misses         = 0;   ///< D-F: no animal found, no bite
+    int64_t oracle_human_rounds = 0; ///< reference truth (oracle mode)
 };
 
 class MosquitoSubmodel {
@@ -113,6 +146,25 @@ public:
     // Threads of the flight pass; the results do not depend on it.
     void set_flight_threads(int n) { flight_threads_ = n > 1 ? n : 1; }
     const CascadeParams& cascade_params() const { return cascade_; }
+    uint64_t micro_seed() const { return micro_seed_; }
+
+    // -- Non-human biting: phase 1 heuristic (plan calibracion-picaduras) ----
+    // The mode ("oracle": full cascade; "approx": the model q). `approx` needs a
+    // registered model (stage C2); `validate_heuristic()` throws a clear error
+    // otherwise, and the day pass calls it too.
+    void set_heuristic_mode(HeuristicMode m) { heuristic_mode_ = m; }
+    HeuristicMode heuristic_mode() const { return heuristic_mode_; }
+    void set_round_model(std::shared_ptr<const RoundModel> m) { round_model_ = std::move(m); }
+    const RoundModel* round_model() const { return round_model_.get(); }
+    void validate_heuristic() const;
+    // Keep one RoundRecord per female-day (the reference log; off by default).
+    void set_record_reference(bool on) { record_reference_ = on; }
+    const std::vector<RoundRecord>& reference_records() const { return reference_; }
+    const RoundStats& round_stats() const { return round_stats_; }
+    // The people index a round queries: the index of the PHASE IN COURSE. Seam
+    // for individualization-paso-2d.md (phase 2): once the people move by phase
+    // and the index is rebuilt per phase, this is the one place to change.
+    const HumanCompartmentGrid* round_people_index() const { return human_grid_; }
 
     // Read-only access to gonotrophic parameters.
     const GonotrophicParams& gonotrophic_params() const { return gonotrophic_params_; }
@@ -209,6 +261,13 @@ private:
 
     // Host landscape (non-owning; Engine owns it).
     const HostLandscape*         host_landscape_ = nullptr;
+
+    // Non-human biting (plan calibracion-picaduras).
+    HeuristicMode                      heuristic_mode_ = HeuristicMode::ORACLE;
+    std::shared_ptr<const RoundModel>  round_model_;
+    bool                               record_reference_ = false;
+    std::vector<RoundRecord>           reference_;
+    RoundStats                         round_stats_;
 
     // Paso 5 cascade state.
     CascadeParams cascade_;

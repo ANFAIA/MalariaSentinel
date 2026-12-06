@@ -42,6 +42,8 @@
 #include "mal_abm_fast/human_state.hpp"
 #include "mal_abm_fast/transmission.hpp"
 #include "mal_abm_fast/host_cascade.hpp"
+#include "mal_abm_fast/animal_feeding.hpp"
+#include "mal_abm_fast/config.hpp"
 #include "mal_abm_fast/pool_runtime.hpp"
 
 namespace mal_abm_fast {
@@ -696,28 +698,78 @@ void MosquitoSubmodel::init_positions(const AOI& aoi) {
     }
 }
 
+void MosquitoSubmodel::validate_heuristic() const {
+    if (heuristic_mode_ == HeuristicMode::APPROX && round_model_ == nullptr) {
+        throw std::runtime_error(
+            "host_seeking.heuristic_mode = 'approx' needs the trained model q of the "
+            "calibration package (plan individualization-calibracion-picaduras, stage C2), "
+            "and none is registered in this build. Use heuristic_mode = 'oracle' (the full "
+            "cascade decides the human round) until the package exists.");
+    }
+}
+
+// Random streams of one female-day, next to the flight phases 0..3 of the cascade
+// (stream_of(si, phase)). Every one is a function of (uid, day, stream) only, so
+// the result does not depend on the number of threads, and `approx` and `oracle`
+// draw the SAME numbers for the same female-day (common random numbers, decision
+// 20): any difference between the modes comes from the heuristic, not from noise.
+namespace {
+constexpr int kStreamRound = 8;    // phase 1 draw, U < q (approx)
+constexpr int kStreamSplit = 9;    // phase 2 draw, U < P_animal * m
+constexpr int kStreamForage = 10;  // D-F draw, U < 1 - exp(-lambda)
+constexpr int kStreamJump = 11;    // jump to the animal: U1, U2
+}  // namespace
+
 void MosquitoSubmodel::cascade_feeding_pass(
     const AOI& aoi, int64_t day_idx,
     int64_t& n_attempts, int64_t& n_feeds)
 {
+    // Two-phase mechanism of the non-human bites (plan individualization-calibracion-
+    // picaduras, section 3). The day no longer starts with a human / non-human
+    // draw: the old "animal day" (pref_human draw, no flight, livestock of the
+    // cell) is gone. Phase 1 decides whether there is a human round; phase 2 splits
+    // a human round between a person and an animal; a female without a human round
+    // looks for an animal in her cell (D-F).
+    validate_heuristic();
     const HumanCompartmentGrid& hg = *human_grid_;
     const double width_m  = static_cast<double>(aoi.cells_per_side()) * aoi.resolution_m;
     const double height_m = static_cast<double>(cells_per_side_h(aoi)) * aoi.resolution_m;
     const int32_t W = hg.w();
     const int32_t hour0 = 6;   // the day starts at 06:00 (plan §12.2)
 
+    const auto& hsc = load_config().host_seeking;
+    const double search_radius_m = hsc.animal_search_radius_m;   // R_a (D-F, S2)
+    const double jump_radius_m   = hsc.animal_jump_radius_m;     // decision 4
+    const double ratio_ref       = hsc.animal_ratio_reference;   // r-bar (D-E)
+    const double cell_area_m2    = static_cast<double>(aoi.resolution_m) *
+                                   static_cast<double>(aoi.resolution_m);
+    const double p_animal        = static_cast<double>(species_params_.p_animal);
+    const bool   oracle          = heuristic_mode_ == HeuristicMode::ORACLE;
+    // Seam for individualization-paso-2d (phase 2): the index the heuristic
+    // queries is the one of the phase in course, never the home one.
+    const HumanCompartmentGrid* round_index = round_people_index();
+    const RoundModel* qmodel = round_model_.get();
+    const std::shared_ptr<const RoundModel> keep_alive = round_model_;
+
     // Two passes over batches of host-seeking females (plan rendimiento-abm 1a).
     // A flight only reads the people and the wind and draws from streams of her
-    // own (uid, day, phase), so pass 1 flies them in parallel. Pass 2 applies
-    // the meals serially in SoA order: the ledger, the transmission draws (shared
-    // rng_) and the events keep the order of a serial loop, and the result does
-    // not depend on the number of threads.
+    // own (uid, day, phase), so pass 1 decides and flies them in parallel. Pass 2
+    // applies the meals serially in SoA order: the ledger, the transmission draws
+    // (shared rng_) and the events keep the order of a serial loop, and the result
+    // does not depend on the number of threads.
+    enum class Kind : uint8_t { NONE, PERSON, ANIMAL_JUMP, FORAGE_BITE };
     struct Flown {
         int64_t i = 0;                   // SoA index
         FlightState fs;
         PhaseOutcome out;
         int phase = -1;                  // phase in which she landed, -1 = did not
-        bool animal = false;             // animal day: no flight
+        Kind kind = Kind::NONE;
+        bool human_round = false;        // phase 1 answer
+        bool oracle_truth = false;       // the full cascade landed (oracle mode)
+        float x0 = 0.0f, y0 = 0.0f;      // position at the start of the round
+        float q = -1.0f;                 // q of the model, -1 = no model
+        double jump_x = 0.0, jump_y = 0.0;
+        int32_t bite_row = -1, bite_col = -1;   // cell of the animal bitten
     };
     constexpr size_t kBatch = 100'000;
     std::vector<Flown> batch;
@@ -730,18 +782,10 @@ void MosquitoSubmodel::cascade_feeding_pass(
         return Prng(splitmix64(st));
     };
 
-    auto fly = [&](Flown& f) {
+    // The cascade of the day: the four phases of flight from `f.fs`.
+    auto fly_cascade = [&](Flown& f) {
         const size_t si = static_cast<size_t>(f.i);
-        // Host class of the day: the preference enters the DRAW, not the gradient.
-        Prng pick = stream_of(si, 7);
-        if (pick.uniform_double() >= static_cast<double>(species_params_.pref_human) &&
-            host_landscape_ != nullptr) {
-            f.animal = true;
-            return;
-        }
         FlightState& fs = f.fs;
-        fs.x = soa_.pos_x[si];
-        fs.y = soa_.pos_y[si];
         double clock_h = static_cast<double>(hour0);
         for (int p = 0; p < PHASE_WEIGHT_COUNT; ++p) {
             const double dur = cascade_.phase_duration_hours[static_cast<size_t>(p)];
@@ -768,47 +812,161 @@ void MosquitoSubmodel::cascade_feeding_pass(
         }
     };
 
+    // Animals of the cell and its people, from the host landscape. Without a
+    // landscape there are no animals (L2, L8: wildlife_host_proxy is not counted).
+    auto cell_hosts = [&](int32_t row, int32_t col, double& heads, double& people) {
+        heads = 0.0;
+        people = 0.0;
+        if (host_landscape_ == nullptr) return;
+        const HostCell hc = host_landscape_->at(row, col);
+        heads = animal_heads(hc);
+        people = static_cast<double>(hc.humans_present);
+    };
+
+    auto fly = [&](Flown& f) {
+        const size_t si = static_cast<size_t>(f.i);
+        FlightState& fs = f.fs;
+        fs.x = soa_.pos_x[si];
+        fs.y = soa_.pos_y[si];
+        f.x0 = static_cast<float>(fs.x);
+        f.y0 = static_cast<float>(fs.y);
+        const FlightState start = fs;
+
+        // -- Phase 1: will there be a human round? --------------------------
+        auto model_q = [&]() -> double {
+            if (qmodel == nullptr) return -1.0;
+            RoundContext ctx;
+            ctx.x = start.x;
+            ctx.y = start.y;
+            ctx.species = species_params_.id;
+            ctx.people = round_index;
+            double heads = 0.0, people = 0.0;
+            cell_hosts(soa_.row[si], soa_.col[si], heads, people);
+            ctx.animals_per_km2 = animal_density_per_m2(heads, cell_area_m2) * 1.0e6;
+            return std::clamp(qmodel->q(ctx), 0.0, 1.0);
+        };
+        bool human_round = false;
+        if (oracle) {
+            // The full cascade is the truth: the human round is "she landed".
+            fly_cascade(f);
+            human_round = f.phase >= 0;
+            f.oracle_truth = human_round;
+            f.q = static_cast<float>(model_q());     // reference pair (q, truth), if a model exists
+        } else {
+            const double q = model_q();
+            f.q = static_cast<float>(q);
+            Prng rq = stream_of(si, kStreamRound);
+            human_round = rq.uniform_double() < q;
+        }
+        f.human_round = human_round;
+
+        if (human_round) {
+            // -- Phase 2: person or animal? P_c = min(1, P_animal * m_c) ----
+            double heads = 0.0, people = 0.0;
+            cell_hosts(soa_.row[si], soa_.col[si], heads, people);
+            const double m = animal_multiplier(heads, people, ratio_ref);
+            const double p_c = animal_split_probability(p_animal, m);
+            Prng rs = stream_of(si, kStreamSplit);
+            if (rs.uniform_double() < p_c) {
+                // Animal: jump from where the round started (the oracle's flight
+                // is discarded, so both modes jump from the same point), eat, and
+                // the day ends. The animal has no position of its own (L2).
+                Prng rj = stream_of(si, kStreamJump);
+                const double u1 = rj.uniform_double();
+                const double u2 = rj.uniform_double();
+                const JumpOffset off = animal_jump_offset(u1, u2, jump_radius_m);
+                fs = start;
+                f.out = PhaseOutcome{};
+                f.phase = -1;
+                f.jump_x = std::clamp(start.x + off.dx, 0.0, std::nextafter(width_m, 0.0));
+                f.jump_y = std::clamp(start.y + off.dy, 0.0, std::nextafter(height_m, 0.0));
+                f.kind = Kind::ANIMAL_JUMP;
+                return;
+            }
+            // Person: the cascade's meal (oracle: already flown; approx: fly now,
+            // and she may still not land).
+            if (!oracle) fly_cascade(f);
+            f.kind = Kind::PERSON;
+            return;
+        }
+
+        // -- D-F: no human round. The female looks for an animal in her cell --
+        // (where she is: the end of the oracle's flight, the start in approx).
+        int32_t r = 0, c = 0;
+        xy_to_cell(aoi, fs.x, fs.y, r, c);
+        double heads = 0.0, people = 0.0;
+        cell_hosts(r, c, heads, people);
+        const double rho = animal_density_per_m2(heads, cell_area_m2);
+        // ASSUMPTION S1 (L1): finding an animal means biting it, with probability 1.
+        const double p_find = animal_encounter_probability(rho, search_radius_m);
+        Prng rf = stream_of(si, kStreamForage);
+        if (rf.uniform_double() < p_find) {
+            f.kind = Kind::FORAGE_BITE;
+            f.bite_row = r;
+            f.bite_col = c;
+        }
+    };
+
+    // A meal on an animal (HostType::OTHER): the same meal as on a person (same
+    // state change; the volume rule comes with the blood accumulation, decision 7).
+    auto feed_animal = [&](size_t si, int32_t row, int32_t col, double x, double y) {
+        bite_ledger_.record_attempt(row, col, HostType::OTHER);
+        soa_.gonotrophic_state[si] = static_cast<uint8_t>(GonotrophicState::BLOOD_FED);
+        soa_.gonotrophic_timer[si] = 0;
+        soa_.feeding_success[si] = 1;
+        ++n_feeds;
+        record_female_feed(si, soa_, HostType::OTHER, row, col,
+                           bite_ledger_, human_grid_, transmission_params_, rng_);
+        BiteEvent ev;
+        ev.day = static_cast<int32_t>(day_idx);
+        ev.phase = 0;
+        ev.mosquito_uid = soa_.uid[si];
+        ev.host = HostType::OTHER;
+        ev.row = row;
+        ev.col = col;
+        ev.x = static_cast<float>(x);
+        ev.y = static_cast<float>(y);
+        bite_ledger_.record_event(ev);
+    };
+
     auto apply = [&](const Flown& f) {
         const int64_t i = f.i;
         const size_t si = static_cast<size_t>(i);
         ++n_attempts;
-
-        if (f.animal) {
-            // Animals have no individuals yet (Paso 2c): an animal day feeds on
-            // the livestock of the current cell, with no flight.
-            Prng pick = stream_of(si, 7);
-            (void)pick.uniform_double();             // the host-class draw
-            const HostCell hc = host_landscape_->at(soa_.row[si], soa_.col[si]);
-            const double nc = hc.cattle_present, ng = hc.goats_present, ns = hc.sheep_present;
-            const double tot = nc + ng + ns;
-            if (tot > 0.0) {
-                const double u = pick.uniform_double() * tot;
-                const HostType host = (u < nc) ? HostType::CATTLE
-                                    : (u < nc + ng) ? HostType::GOAT : HostType::SHEEP;
-                bite_ledger_.record_attempt(soa_.row[si], soa_.col[si], host);
-                soa_.gonotrophic_state[si] = static_cast<uint8_t>(GonotrophicState::BLOOD_FED);
-                soa_.gonotrophic_timer[si] = 0;
-                soa_.feeding_success[si] = 1;
-                ++n_feeds;
-                record_female_feed(si, soa_, host, soa_.row[si], soa_.col[si],
-                                   bite_ledger_, human_grid_, transmission_params_, rng_);
-                BiteEvent ev;
-                ev.day = static_cast<int32_t>(day_idx);
-                ev.phase = 0;
-                ev.mosquito_uid = soa_.uid[si];
-                ev.host = host;
-                ev.row = soa_.row[si];
-                ev.col = soa_.col[si];
-                ev.x = soa_.pos_x[si];
-                ev.y = soa_.pos_y[si];
-                bite_ledger_.record_event(ev);
-            }
-            return;
+        ++round_stats_.female_days;
+        if (f.human_round) ++round_stats_.human_rounds; else ++round_stats_.no_human_rounds;
+        if (f.oracle_truth) ++round_stats_.oracle_human_rounds;
+        if (record_reference_) {
+            RoundRecord rec;
+            rec.uid = soa_.uid[si];
+            rec.day = static_cast<int32_t>(day_idx);
+            rec.x = f.x0;
+            rec.y = f.y0;
+            rec.truth = f.oracle_truth ? 1 : 0;
+            rec.q = f.q;
+            reference_.push_back(rec);
         }
 
-        const FlightState& fs = f.fs;
-        if (f.phase >= 0) {
+        FlightState fs = f.fs;
+        if (f.kind == Kind::ANIMAL_JUMP) {
+            ++round_stats_.split_animal;
+            fs.x = f.jump_x;
+            fs.y = f.jump_y;
+            int32_t r = 0, c = 0;
+            xy_to_cell(aoi, fs.x, fs.y, r, c);
+            feed_animal(si, r, c, fs.x, fs.y);
+        } else if (f.kind == Kind::FORAGE_BITE) {
+            ++round_stats_.df_encounters;
+            feed_animal(si, f.bite_row, f.bite_col, fs.x, fs.y);
+        } else if (f.kind == Kind::NONE) {
+            ++round_stats_.df_misses;
+        } else {                                      // Kind::PERSON
+            ++round_stats_.split_person;
+        }
+
+        if (f.kind == Kind::PERSON && f.phase >= 0) {
             // Landed on a person: the meal is on THAT person.
+            ++round_stats_.human_meals;
             const size_t pi = static_cast<size_t>(f.out.person);
             const int32_t cell = hg.people().cell_id[pi];
             const int32_t prow = cell / W, pcol = cell % W;

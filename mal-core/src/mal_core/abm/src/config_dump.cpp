@@ -91,6 +91,7 @@ int main(int argc, char** argv) {
             out["species." + name + ".activity_weights"] =
                 json_of(row.activity_weights);
             out["species." + name + ".pref"] = json_of(row.pref);
+            out["species." + name + ".p_animal"] = row.p_animal;
             out["species." + name + ".salinity_opt_ppt"] =
                 row.salinity_opt_ppt;
             out["species." + name + ".salinity_slope"] = row.salinity_slope;
@@ -253,6 +254,13 @@ int main(int argc, char** argv) {
             cfg.host_seeking.indoor_fraction_urban;
         out["host_seeking.indoor_fraction_rural"] =
             cfg.host_seeking.indoor_fraction_rural;
+        out["host_seeking.heuristic_mode"] = cfg.host_seeking.heuristic_mode;
+        out["host_seeking.animal_search_radius_m"] =
+            cfg.host_seeking.animal_search_radius_m;
+        out["host_seeking.animal_jump_radius_m"] =
+            cfg.host_seeking.animal_jump_radius_m;
+        out["host_seeking.animal_ratio_reference"] =
+            cfg.host_seeking.animal_ratio_reference;
         out["oviposition.timeout_days"] = cfg.oviposition.timeout_days;
         out["oviposition.perception_radius_m"] = cfg.oviposition.perception_radius_m;
         out["oviposition.edge_weight"] = cfg.oviposition.edge_weight;

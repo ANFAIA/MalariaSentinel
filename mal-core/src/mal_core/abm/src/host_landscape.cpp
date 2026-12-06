@@ -332,4 +332,16 @@ HostLandscape HostLandscape::make_effective(
     return eff;
 }
 
+HostLandscape HostLandscape::from_cells(int32_t h, int32_t w, std::vector<HostCell> cells) {
+    if (h <= 0 || w <= 0 || cells.size() != static_cast<size_t>(h) * static_cast<size_t>(w)) {
+        throw std::runtime_error("host_landscape: from_cells needs h*w cells");
+    }
+    HostLandscape out;
+    out.h_ = h;
+    out.w_ = w;
+    out.has_data_ = true;
+    out.cells_ = std::move(cells);
+    return out;
+}
+
 }  // namespace mal_abm_fast

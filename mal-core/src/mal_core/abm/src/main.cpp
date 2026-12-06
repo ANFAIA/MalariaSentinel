@@ -442,6 +442,7 @@ OUTPUT
         mal_abm_fast::load_config().transmission;
     bool   enable_transmission          = false;
     bool   debug_files                  = false;   // --debug (Paso 2b)
+    std::string heuristic_mode_arg;                // --heuristic-mode ("" = the YAML's)
     float  beta_hv = static_cast<float>(transmission_cfg.beta_hv);
     float  beta_vh = static_cast<float>(transmission_cfg.beta_vh);
     int    human_incubation_days = transmission_cfg.human_incubation_days;
@@ -673,6 +674,16 @@ OUTPUT
         ->group("Output & Debug");
 
     // ─── Transmission (SEIR-SEI) ─────────────────────────────────────────
+    run->add_option("--heuristic-mode", heuristic_mode_arg,
+                    "Phase 1 of the non-human bites (plan "
+                    "individualization-calibracion-picaduras): 'oracle' lets the "
+                    "full perception cascade decide the human round and records the "
+                    "reference truth (expensive: calibration only); 'approx' uses "
+                    "the trained model q (stage C2; refused while none exists). "
+                    "Default: host_seeking.heuristic_mode of the YAML. The mode is "
+                    "recorded in <stem>_run_manifest.json.")
+        ->check(CLI::IsMember({"approx", "oracle"}))
+        ->group("Output & Debug");
     run->add_flag("--debug", debug_files,
                   "Write the per-day debug Parquet files next to the output "
                   "(<stem>_agents, _humans [E/I/R only], _bites, _mating). "
@@ -1053,6 +1064,16 @@ OUTPUT
         auto& engine = *engine_ptr;
         engine.set_max_population(max_population);
         engine.set_flight_threads(flight_threads);
+        if (!heuristic_mode_arg.empty()) {
+            engine.set_heuristic_mode(mal_abm_fast::parse_heuristic_mode(heuristic_mode_arg));
+        }
+        engine.set_record_reference(debug_files);
+        try {
+            engine.validate_heuristic();     // fail fast: approx needs the model q
+        } catch (const std::exception& e) {
+            std::cerr << "abm_run: " << e.what() << "\n";
+            std::exit(EXIT_FAILURE);
+        }
 
         // -- debug instrumentation (M7.0 population-crash investigation)
         // When the user passes --debug-population, the submodel emits
@@ -1374,6 +1395,16 @@ OUTPUT
                 std::filesystem::path metrics(rollout_path);
                 metrics.replace_extension("");
                 engine.write_pool_metrics(metrics.string() + "_pool_metrics.json");
+            }
+            {
+                // Run manifest of the non-human bites (mode, model, cascade
+                // version, seeds, round counters); the reference log with --debug.
+                std::filesystem::path stem(rollout_path);
+                stem.replace_extension("");
+                engine.write_run_manifest(stem.string() + "_run_manifest.json", seed_rollout);
+                if (debug_files) {
+                    engine.write_reference_log(stem.string() + "_rounds_reference.jsonl");
+                }
             }
 
             // Final transmission snapshot (M7.4)

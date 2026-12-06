@@ -157,6 +157,7 @@ class SpeciesRow(_StrictModel):
     activity_weights: list[float] = Field(
         min_length=ACTIVITY_PHASES, max_length=ACTIVITY_PHASES)
     pref: dict[str, float]
+    p_animal: float
     salinity_opt_ppt: float
     salinity_hi_tol_ppt: float
     salinity_slope: float
@@ -323,6 +324,10 @@ class HostSeeking(_StrictModel):
     urbanicity_add: float
     indoor_fraction_urban: float
     indoor_fraction_rural: float
+    heuristic_mode: str
+    animal_search_radius_m: float
+    animal_jump_radius_m: float
+    animal_ratio_reference: float
 
 
 class Oviposition(_StrictModel):
@@ -462,7 +467,7 @@ class ModelConfig(_StrictModel):
                     errors.append(f"{pre}.{key} must be > 0, got {getattr(row, key)!r}")
             fractions = (
                 "casting_probability", "male_ratio",
-                "male_daily_survival", "arrested_daily_survival")
+                "male_daily_survival", "arrested_daily_survival", "p_animal")
             for key in fractions:
                 if not (0.0 <= getattr(row, key) <= 1.0):
                     errors.append(
@@ -511,6 +516,17 @@ class ModelConfig(_StrictModel):
             if row.meal_size_min_ul > row.blood_meal_size_ul:
                 errors.append(
                     f"{pre}.meal_size_min_ul must be <= blood_meal_size_ul")
+
+        hs = self.host_seeking
+        if hs.heuristic_mode not in ("approx", "oracle"):
+            errors.append(
+                "host_seeking.heuristic_mode must be 'approx' or 'oracle', got "
+                f"{hs.heuristic_mode!r}")
+        for key in ("animal_search_radius_m", "animal_jump_radius_m",
+                    "animal_ratio_reference"):
+            if getattr(hs, key) <= 0:
+                errors.append(
+                    f"host_seeking.{key} must be > 0, got {getattr(hs, key)!r}")
 
         integ = self.integration
         if any(d <= 0 for d in integ.phase_duration_hours):

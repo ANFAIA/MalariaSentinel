@@ -157,7 +157,8 @@ def run_scenario(
     """
     spec = load_spec(scenario_id)
     runs: list[ScenarioRun] = []
-    with _constants_for(legacy, out_root / "_constants"):
+    with _constants_for(legacy, out_root / "_constants"), _spec_constants(
+            spec.get("config_overrides"), out_root / "_constants" / scenario_id):
         for label, eng_spec in expand_variants(spec):
             if seed_override is not None:
                 eng_spec = {**eng_spec, "seed": seed_override}
@@ -173,6 +174,29 @@ def run_scenario(
             run.observed = _collect(out_dir, int(eng_spec["seed"]))
             runs.append(run)
     return runs
+
+
+@contextmanager
+def _spec_constants(config_overrides: dict[str, Any] | None, dest_dir: Path) -> Iterator[None]:
+    """Run the block with a copy of ``model_constants.yaml`` carrying the scenario's
+    ``config_overrides`` (the engine reads it through ``MAL_MODEL_CONSTANTS``). A
+    no-op without overrides, so the scenarios of the default route are unchanged.
+    The previous value of the variable is restored on exit."""
+    if not config_overrides:
+        yield
+        return
+    import os
+
+    consts = write_pool_constants(dest_dir / "model_constants.yaml", config_overrides)
+    previous = os.environ.get("MAL_MODEL_CONSTANTS")
+    os.environ["MAL_MODEL_CONSTANTS"] = str(consts)
+    try:
+        yield
+    finally:
+        if previous is None:
+            os.environ.pop("MAL_MODEL_CONSTANTS", None)
+        else:
+            os.environ["MAL_MODEL_CONSTANTS"] = previous
 
 
 @contextmanager
