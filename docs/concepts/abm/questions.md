@@ -296,6 +296,22 @@ each?**
   splitting of a batch among pools, no death in flight before arrival, no
   vector control, no human movement, no demography.
 
+**25. How do the males and the mating work, and what is not in the model yet?**
+
+- Citation: `docs/concepts/abm/odd-2010-malariasentinel.tex` (Submodels, "Assign
+  swarm sites and mate at the swarm"), `mal-core/src/mal_core/abm/src/swarm_site_field.cpp`,
+  `mosquito_submodel.cpp`.
+- Answer: a static field of swarm sites (Poisson disk, 11 m apart [M, Ouédraogo 2025],
+  density `mating.swarm_markers_per_km2` [EP]) is read from `swarm_sites.json` or generated
+  from the seed. A male chooses a site within 50 m [EP] when he appears, with weight
+  (females in reach) x (1 + males already there) against a "loose" option, and stays at
+  it; he has his own survival (0.773 [M, Epopa 2017]). Each night a site offers
+  `M_disp x 0.072 x (M/100)^-exponent` pairs [P, Diabaté 2011] shared by the females
+  inside its 5 m disc. Not yet: the female does not reach a site by attraction (the swarm
+  stimulus of the cascade is the next step), insemination does not gate oviposition or
+  biting, and the rain suppression and the window times are declared but unused. The
+  accumulation of males in few sites is measured (study E43), not corrected.
+
 ---
 
 ## (b) Done-checklist

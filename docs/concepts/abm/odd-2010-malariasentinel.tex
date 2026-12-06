@@ -298,8 +298,10 @@ reported here as a project claim, not as a model fact
   fraction, an indoor fraction, a residential fraction, and a binary
   urbanicity. These are attributes of the environment, not agents.
 
-\item[Collectives.] There are no emergent collectives: no herds, swarms,
-  households, or social groups. ``Pool'', ``cohort'', ``grid cell'', and
+\item[Collectives.] There are no emergent collectives: no herds,
+  households, or social groups. A \emph{swarm} is not an entity either: it is
+  the aggregate, per swarm site and per night, of the males assigned to that site
+  (Section~\ref{sec:swarm}). ``Pool'', ``cohort'', ``grid cell'', and
   ``phase-specific host grid'' are modeler-defined aggregates.
 \end{description}
 
@@ -442,7 +444,9 @@ for d = 0 .. D-1:
             for phase in DAY, EVENING, NIGHT, DAWN (flight-time budget per day):
                 fly the cascade towards the nearest person; stop when she lands
             if landed: BLOOD_FED, bite event on that person
+        ASSIGN SWARM SITES                   # males born or seeded today, in id order
         DISPERSE ADULTS                      # windborne migration only
+        MATE AT THE SWARM                    # per site: quota, females in the disc, pairs
         SURVIVE ADULTS                       # daily survival draw
         ARRIVALS: for each pool with batches today
             N <- live larvae + today's batches; p <- s0 K/(K+N); create sub-cohorts
@@ -718,9 +722,10 @@ The model has three kinds of interaction:
   attracts many females, and the resulting bites are concentrated there.
 \end{enumerate}
 
-There is no direct mosquito--mosquito interaction, no competition for
-mating (mating is instantaneous and not modelled), no communication, and
-no human behavioural response. People do not move, so the interaction surface is the fixed layout of
+There is no direct mosquito--mosquito interaction, no communication, and
+no human behavioural response. The only coupling between mosquitoes is the
+mating quota of a swarm site: the males of a site offer a number of pairs per
+night and the females present in its disc share it (Section~\ref{sec:swarm}). People do not move, so the interaction surface is the fixed layout of
 the people and the flight of the mosquito.
 
 \subsection{Stochasticity}
@@ -777,8 +782,9 @@ and is retired with it (Appendix~A.5).
 
 \subsection{Collectives}
 
-No collectives are represented. The model has no herds, swarms, schools,
-households, villages, or social groups as entities. A ``pool'' is a
+No collectives are represented as entities. The model has no herds, schools,
+households, villages, or social groups. A swarm is only the nightly count of the
+males assigned to a site, and its size enters the mating quota of that site. A ``pool'' is a
 modeler-defined water body; a ``cohort'' is a bookkeeping aggregate of
 immatures; a ``grid cell'' is a modeler-defined spatial unit; a
 ``phase-specific host grid'' is a derived field. None of these is an
@@ -838,10 +844,13 @@ error, and no virtual ecologist. The observation layer is:
 \item \textbf{Debug Parquet files} (\code{--debug}, optional, independent of
   \code{--scenario} and of the GIF; the size is the user's): \code{_agents} (one row
   per adult per day: position in metres, gonotrophic state, cascade stage, vector
-  state), \code{_humans} (one row per person per day, only people in E, I or R),
+  state, \code{swarm_site_id}, \code{inseminated} and \code{nights_uninseminated}), \code{_humans} (one row per person per day, only people in E, I or R),
   \code{_bites} (one row per blood meal: mosquito, person, phase, position,
   whether the vector was infectious, whether the bite infected the vector, whether it
-  exposed the person) and \code{_mating} (empty until the male layer).
+  exposed the person) and \code{_mating} (one row per pair formed at a swarm site:
+  day, male, female, site). The per-day cohort log also carries the male-layer
+  diagnostics: males without a site, females not inseminated, pairs, occupied sites,
+  sites at or above the reference size, largest swarm, Gini index and turnover.
 \end{itemize}
 
 The state is written at the end of the requested horizon and, optionally,
@@ -1803,7 +1812,9 @@ success she becomes EXPOSED with EIP progress 0.
 
 \textbf{The Gaussian local-dispersal kernel no longer exists.} The only
 displacement of a female is her flight in the perception cascade (Section above) and
-the windborne jump below; males do not move until the male layer.
+the windborne jump below. A male moves once, when he is assigned to a swarm site
+(Section~\ref{sec:swarm}), by at most \mskey{mating.male_move_capacity_m}\,m, and then
+stays at the site; a male without a site does not move.
 
 If a wind field is supplied, gravid females and females in
 OVIPOSITION\_SEEKING may additionally migrate by wind. The wind path is
@@ -1856,6 +1867,56 @@ wind path represents the well-documented long-distance transport of
 mosquitoes in the Sahel; it is optional because it requires a wind field
 and is not part of the delivered Ghana product.
 
+\subsection{Assign swarm sites and mate at the swarm}\label{sec:swarm}
+
+\textbf{Swarm-site field.} The sites are a static, persistent field (Somers et al.\ 2022;
+Diabat\'e et al.\ 2009, 2011), resolved once per run and read from the artefact
+\code{swarm_sites.json}: a JSON list of \code{\{id, x_m, y_m, marker_type\}} in projected
+metres of the AOI (manifest key \code{swarm_sites}). When no file is given, the engine
+generates it with a hard-core Poisson-disk process: $\mathrm{round}(\rho A)$ markers,
+$\rho=\mskey{mating.swarm_markers_per_km2}$\,km$^{-2}$ [EP], no two closer than
+\mskey{mating.swarm_min_separation_m}\,m (Ou\'edraogo et al.\ 2025, 11.32\,m [M]), with a seed derived
+from \code{--seed}; the file is written beside the output. The marker type (firewood pile,
+refuse heap, well) is a label: it explains none of the variance of the swarm size (Diabat\'e
+et al.\ 2011 [P]). There are no data of Ghana for this field.
+
+\textbf{Assignment at birth.} A male emerges at the position of the mother's pool. On the day he
+appears, in order of \code{uid} and with a stream of his own, he considers the sites within
+\mskey{mating.male_move_capacity_m}\,m [EP] and chooses site $s$ with weight
+$H_s\,(1+n_s)$, where $H_s$ is the number of adult females not yet inseminated within that
+reach and $n_s$ the males already assigned to $s$; the option \emph{loose} has weight
+\mskey{mating.swarm_loose_weight} [EP]. A male with no site within reach, or loose, keeps
+\code{swarm_site_id}$=-1$: he does not reproduce and does not die for it. A male with a site
+flies to it and stays there for life (Kaiser et al.\ 2021 [P]: 8 days of fidelity). A female has no
+site: she is an autonomous agent.
+
+\textbf{The swarm night.} Once per day, after the flights: for each site, $M(s)$ is the number of
+males assigned and $M_\mathrm{disp}(s)$ those not yet inseminated; the quota is
+\begin{equation}\label{eq:quota}
+\mathrm{cupos}(s)=M_\mathrm{disp}(s)\;\mskey{mating.p_mate_male_fraction}\;
+\left(\frac{M(s)}{\mskey{mating.male_swarm_reference_size}}\right)^{-\mskey{mating.p_mate_size_exponent}},
+\end{equation}
+with $0.072\pm0.0095$ of the males of a swarm mating per night (Diabat\'e et al.\ 2011 [P],
+\emph{A.~gambiae} s.s.); the pairs per individual of both sexes of Ou\'edraogo et al.\ 2025 [M]
+are another unit and only a sensitivity bound. The females present are the not-inseminated
+females within \mskey{mating.swarm_capture_radius_m}\,m of the site; each of them is
+inseminated with probability $1-\exp(-\mathrm{cupos}(s)/\max(1,n_\mathrm{present}))$, at most one
+pair per male and night, and the pairs are formed between those females and males drawn without
+replacement. Paired males and females are \code{inseminated}; the sperm lasts for life (a single
+insemination, no caducity); everyone else counts one more night in \code{nights_uninseminated}
+(retry without expiry). Inseminated males stay in $M(s)$ but offer no quota.
+
+\textbf{What this step does not do.} The female does \emph{not} yet reach a site by attraction:
+the swarm stimulus of the perception cascade (two legs, \mskey{mating.swarm_olfactory_radius_m} and
+\mskey{mating.swarm_visual_radius_m}\,m, weight \mskey{mating.swarm_attraction_weight}) belongs to the next
+step, so the females present are the ones that lie inside the disc. Insemination is recorded but
+does not gate oviposition or biting (a not-inseminated female may keep biting). The rain
+suppression, the window times and the cap of females per male are declared in the configuration
+but not consumed yet. The accumulation of
+males in few sites (the positive feedback of $1+n_s$) is only measured, not corrected:
+the cohort log carries the occupied sites, the sites at or above the reference size, the
+largest swarm, the Gini index and the turnover per day (study E43).
+
 \subsection{Survive adults}
 
 Each adult draws a uniform random number and survives with probability
@@ -1869,7 +1930,10 @@ temperature grid at the adult's $(r,c)$ (the adult survival loop of
 25\,$^\circ$C, as in the climate lookup. Only an adult outside the grid, or
 with no grid at all, gets the bare basal value
 \mskey{adults.daily_mort_basal} with no Gaussian term, and the clamp leaves
-that value unchanged. The survival draw is independent of sex,
+that value unchanged. A \emph{male} uses his own basal survival,
+\mskey{species.coluzzii.male_daily_survival} (Epopa et al.\ 2017 [M]), in place of
+\mskey{adults.daily_mort_basal}, with the same thermal curve and clamp; it does not depend
+on whether he has a site. The survival draw is otherwise independent of
 age, gonotrophic
 state, and infection state; there is no senescence, no insecticide, and
 no host-defense mortality. The function is named

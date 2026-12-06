@@ -24,7 +24,7 @@ Key & Value & Unit & Read by \\
 \code{cohort.merge\_tolerance} & 0.02 & fracción de etapa & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/pool\_cohort\_bank.cpp \\
 \code{contracts.cogs\_state} & "5.0" & string & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/output\_contract.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/wire.hpp \\
 \code{contracts.env\_nc} & "3.0" & string & (loaded, never used) \\
-\code{contracts.habitat} & "5.0" & string & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/climate.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+24 more) \\
+\code{contracts.habitat} & "5.0" & string & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/climate.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+25 more) \\
 \code{dispersal.flight\_hour} & 20 & h & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/engine.cpp \\
 \code{dispersal.night\_end\_hour} & 6 & h & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/multirate\_scheduler.hpp \\
 \code{dispersal.night\_start\_hour} & 18 & h & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/multirate\_scheduler.hpp \\
@@ -50,7 +50,7 @@ Key & Value & Unit & Read by \\
 \code{habitat\_types.dynamics.urban\_persistent} & "persistent" & categórico & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp, mal-core/src/mal\_core/abm/src/pool\_oviposition.cpp \\
 \code{habitat\_types.dynamics.wetland\_persistent} & "persistent" & categórico & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp, mal-core/src/mal\_core/abm/src/pool\_oviposition.cpp \\
 \code{habitat\_types.dynamics.wetland\_pluvial} & "pluvial" & categórico & (loaded, never used) \\
-\code{habitat\_types.types} & "surface\_persistent, wetland\_persistent, urban\_persistent, wetland\_pluvial, open\_pluvial, crop\_pluvial" & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/bite\_ledger.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+6 more) \\
+\code{habitat\_types.types} & "surface\_persistent, wetland\_persistent, urban\_persistent, wetland\_pluvial, open\_pluvial, crop\_pluvial" & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/bite\_ledger.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+7 more) \\
 \code{host\_seeking.indoor\_attraction\_add} & 0.72 & adimensional & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/coordinator.cpp \\
 \code{host\_seeking.indoor\_fraction\_rural} & 0.3 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/host\_landscape.cpp \\
 \code{host\_seeking.indoor\_fraction\_urban} & 0.72 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/host\_landscape.cpp \\
@@ -102,8 +102,8 @@ Key & Value & Unit & Read by \\
 \code{species.arabiensis.exploration\_step\_m} & 50.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp … (+3 more) \\
 \code{species.arabiensis.first\_cycle\_target\_ul} & 0.8 & µL & (loaded, never used) \\
 \code{species.arabiensis.flight\_speed\_ms} & 0.3375 & m/s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
-\code{species.arabiensis.male\_daily\_survival} & 0.773 & 1/día & (loaded, never used) \\
-\code{species.arabiensis.male\_ratio} & 0.5 & fracción & (loaded, never used) \\
+\code{species.arabiensis.male\_daily\_survival} & 0.773 & 1/día & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp … (+2 more) \\
+\code{species.arabiensis.male\_ratio} & 0.5 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp … (+2 more) \\
 \code{species.arabiensis.meal\_size\_min\_ul} & 0.1 & µL & (loaded, never used) \\
 \code{species.arabiensis.olfactory\_radius\_m} & 50.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.arabiensis.plume\_memory\_s} & 0.7 & s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
@@ -144,8 +144,8 @@ Key & Value & Unit & Read by \\
 \code{species.coluzzii.exploration\_step\_m} & 50.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp … (+3 more) \\
 \code{species.coluzzii.first\_cycle\_target\_ul} & 0.8 & µL & (loaded, never used) \\
 \code{species.coluzzii.flight\_speed\_ms} & 0.3375 & m/s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
-\code{species.coluzzii.male\_daily\_survival} & 0.773 & 1/día & (loaded, never used) \\
-\code{species.coluzzii.male\_ratio} & 0.5 & fracción & (loaded, never used) \\
+\code{species.coluzzii.male\_daily\_survival} & 0.773 & 1/día & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp … (+2 more) \\
+\code{species.coluzzii.male\_ratio} & 0.5 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp … (+2 more) \\
 \code{species.coluzzii.meal\_size\_min\_ul} & 0.1 & µL & (loaded, never used) \\
 \code{species.coluzzii.olfactory\_radius\_m} & 50.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.coluzzii.plume\_memory\_s} & 0.7 & s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
@@ -187,8 +187,8 @@ Key & Value & Unit & Read by \\
 \code{species.funestus.exploration\_step\_m} & 50.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp … (+3 more) \\
 \code{species.funestus.first\_cycle\_target\_ul} & 0.8 & µL & (loaded, never used) \\
 \code{species.funestus.flight\_speed\_ms} & 0.3375 & m/s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
-\code{species.funestus.male\_daily\_survival} & 0.773 & 1/día & (loaded, never used) \\
-\code{species.funestus.male\_ratio} & 0.5 & fracción & (loaded, never used) \\
+\code{species.funestus.male\_daily\_survival} & 0.773 & 1/día & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp … (+2 more) \\
+\code{species.funestus.male\_ratio} & 0.5 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp … (+2 more) \\
 \code{species.funestus.meal\_size\_min\_ul} & 0.1 & µL & (loaded, never used) \\
 \code{species.funestus.olfactory\_radius\_m} & 50.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.funestus.plume\_memory\_s} & 0.7 & s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
@@ -229,8 +229,8 @@ Key & Value & Unit & Read by \\
 \code{species.gambiae\_ss.exploration\_step\_m} & 50.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp … (+3 more) \\
 \code{species.gambiae\_ss.first\_cycle\_target\_ul} & 0.8 & µL & (loaded, never used) \\
 \code{species.gambiae\_ss.flight\_speed\_ms} & 0.3375 & m/s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
-\code{species.gambiae\_ss.male\_daily\_survival} & 0.773 & 1/día & (loaded, never used) \\
-\code{species.gambiae\_ss.male\_ratio} & 0.5 & fracción & (loaded, never used) \\
+\code{species.gambiae\_ss.male\_daily\_survival} & 0.773 & 1/día & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp … (+2 more) \\
+\code{species.gambiae\_ss.male\_ratio} & 0.5 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp … (+2 more) \\
 \code{species.gambiae\_ss.meal\_size\_min\_ul} & 0.1 & µL & (loaded, never used) \\
 \code{species.gambiae\_ss.olfactory\_radius\_m} & 50.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.gambiae\_ss.plume\_memory\_s} & 0.7 & s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
@@ -271,8 +271,8 @@ Key & Value & Unit & Read by \\
 \code{species.melas.exploration\_step\_m} & 50.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp … (+3 more) \\
 \code{species.melas.first\_cycle\_target\_ul} & 0.8 & µL & (loaded, never used) \\
 \code{species.melas.flight\_speed\_ms} & 0.3375 & m/s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
-\code{species.melas.male\_daily\_survival} & 0.773 & 1/día & (loaded, never used) \\
-\code{species.melas.male\_ratio} & 0.5 & fracción & (loaded, never used) \\
+\code{species.melas.male\_daily\_survival} & 0.773 & 1/día & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp … (+2 more) \\
+\code{species.melas.male\_ratio} & 0.5 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp … (+2 more) \\
 \code{species.melas.meal\_size\_min\_ul} & 0.1 & µL & (loaded, never used) \\
 \code{species.melas.olfactory\_radius\_m} & 50.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.melas.plume\_memory\_s} & 0.7 & s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
@@ -319,8 +319,8 @@ Key & Value & Unit & Read by \\
 \code{species.stephensi.exploration\_step\_m} & 50.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp … (+3 more) \\
 \code{species.stephensi.first\_cycle\_target\_ul} & 0.8 & µL & (loaded, never used) \\
 \code{species.stephensi.flight\_speed\_ms} & 0.3375 & m/s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
-\code{species.stephensi.male\_daily\_survival} & 0.773 & 1/día & (loaded, never used) \\
-\code{species.stephensi.male\_ratio} & 0.5 & fracción & (loaded, never used) \\
+\code{species.stephensi.male\_daily\_survival} & 0.773 & 1/día & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp … (+2 more) \\
+\code{species.stephensi.male\_ratio} & 0.5 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp … (+2 more) \\
 \code{species.stephensi.meal\_size\_min\_ul} & 0.1 & µL & (loaded, never used) \\
 \code{species.stephensi.olfactory\_radius\_m} & 50.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.stephensi.plume\_memory\_s} & 0.7 & s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
