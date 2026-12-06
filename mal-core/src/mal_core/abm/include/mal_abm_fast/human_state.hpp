@@ -173,9 +173,10 @@ public:
     /// Build the spatial index (a uniform bin grid over the AOI, finer than
     /// the 1 km cell) used by the perception cascade. `target_bin_m` is the
     /// preferred bin side; it is enlarged on very large AOIs to cap the
-    /// number of bins. People do not move in this version, so the index is
-    /// built once, after the population is final (init / set_individuals
-    /// invalidate it).
+    /// number of bins. Without the daily mobility the people never move and
+    /// the index is built once, after the population is final (init /
+    /// set_individuals invalidate it); with it `set_phase` rebuilds it over
+    /// the positions of each phase.
     void build_spatial_index(double target_bin_m);
     bool has_spatial_index() const { return !bin_begin_.empty(); }
 
@@ -200,8 +201,32 @@ public:
     uint64_t mobility_seed() const { return seed_; }
 
     /// Fill `indoor_mask` for the day `day` (4 hashes per person).
-    void fill_indoor_mask(int64_t day);
+    void fill_indoor_mask(int64_t day, int threads = 1);
     int64_t indoor_mask_day() const { return indoor_day_; }
+
+    // -- Phase positions (plan individualization-paso-2d, F2) ---------------
+    /// The "no phase" argument of `set_phase`: everybody at home.
+    static constexpr int kPhaseHome = -1;
+
+    /// Put every person where they are in phase `phase` (0..3) of day `day`
+    /// (`cur_x/cur_y = position(...)`) and rebuild the spatial index over those
+    /// positions, so `nearest_to_segment`, `track_step` and the flights see
+    /// the people of the phase in course. `set_phase(kPhaseHome)` restores
+    /// `cur = home` and only marks the index stale (no rebuild): the next
+    /// `set_phase(DAY, ...)` rebuilds it, and `nearest_to_segment` checks in
+    /// debug builds that it is not stale. Calling it twice with the same
+    /// (phase, day) is free. With the mechanism off every phase is "home":
+    /// nothing moves and the index is never rebuilt.
+    /// `threads` > 1 splits the positions over that many OpenMP threads (each
+    /// person is independent: the result does not depend on it).
+    void set_phase(int phase, int64_t day, int threads = 1);
+    /// Phase (or `kPhaseHome`) the spatial index was built for.
+    int index_phase() const { return index_phase_; }
+    /// True after `set_phase(kPhaseHome)` left the index over displaced positions.
+    bool index_stale() const { return index_stale_; }
+    /// How many times the spatial index has been (re)built: 4 per day with the
+    /// mechanism on (one per phase), none after the first with it off.
+    int64_t index_builds() const { return index_builds_; }
 
     /// Is person `i` away from home in phase `phase` (0..3) of day `day`?
     bool is_out(size_t i, int phase, int64_t day) const;
@@ -296,6 +321,14 @@ private:
     int32_t nbx_ = 0, nby_ = 0;
     std::vector<int64_t> bin_begin_;    // nbx*nby + 1
     std::vector<uint32_t> bin_people_;  // person indices grouped by bin
+    // Paso 2d (F2): which positions the index was built over. `index_phase_` is a
+    // phase 0..3 (with `index_day_`) or kPhaseHome; `index_stale_` is true when
+    // the people went home but the index still holds the last phase.
+    double  bin_target_m_ = 0.0;
+    int     index_phase_ = kPhaseHome;
+    int64_t index_day_ = 0;
+    bool    index_stale_ = false;
+    int64_t index_builds_ = 0;
 
     // Derived per-cell statistics
     std::vector<double> susceptible_;

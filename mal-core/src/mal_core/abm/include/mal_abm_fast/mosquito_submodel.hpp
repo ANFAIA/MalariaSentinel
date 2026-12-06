@@ -184,6 +184,9 @@ public:
     // The people index a round queries: the index of the PHASE IN COURSE. Seam
     // for individualization-paso-2d.md (phase 2): once the people move by phase
     // and the index is rebuilt per phase, this is the one place to change.
+    // With the daily mobility on, `cascade_feeding_pass` moves the SAME grid with
+    // `set_phase` (needs the mutable pointer below), so this pointer always IS
+    // the index of the phase in course; q is read at the start of the day, over DAY.
     const HumanCompartmentGrid* round_people_index() const { return human_grid_; }
 
     // Paso 8: the static swarm-site field (non-owning share; the coordinator
@@ -207,7 +210,10 @@ public:
     void set_host_landscape(const HostLandscape* h) { host_landscape_ = h; }
 
     // Transmission (M7.4).
-    void set_human_compartment_grid(const HumanCompartmentGrid* h) { human_grid_ = h; }
+    void set_human_compartment_grid(const HumanCompartmentGrid* h) { human_grid_ = h; human_grid_mut_ = nullptr; }
+    // The mutable form is what the daily mobility (Paso 2d) needs: the flight
+    // loop moves the people with `set_phase`.
+    void set_human_compartment_grid(HumanCompartmentGrid* h) { human_grid_ = h; human_grid_mut_ = h; }
     void set_transmission_params(const TransmissionParams* p) { transmission_params_ = p; }
 
     // Species (M7.8): active species + params. Sets the default species_id
@@ -326,6 +332,7 @@ private:
 
     // Transmission (M7.4 non-owning pointers).
     const HumanCompartmentGrid*  human_grid_             = nullptr;
+    HumanCompartmentGrid*        human_grid_mut_         = nullptr;   // same object, when writable
     int flight_threads_ = 1;
     const TransmissionParams*    transmission_params_    = nullptr;
 

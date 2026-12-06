@@ -22,6 +22,8 @@
 #include "mal_abm_fast/mosquito_submodel.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cassert>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -801,6 +803,16 @@ void MosquitoSubmodel::cascade_feeding_pass(
     // Seam for individualization-paso-2d (phase 2): the index the heuristic
     // queries is the one of the phase in course, never the home one.
     const HumanCompartmentGrid* round_index = round_people_index();
+    // Paso 2d (F2): with the daily mobility on, the day flies PHASE-MAJOR (all the
+    // females in phase DAY, then all in EVENING, ...) so the people index can be
+    // rebuilt once per phase. Off, the code below is the one-female-at-a-time loop.
+    const bool mobile = hg.mobility().enabled();
+    HumanCompartmentGrid* mgrid = human_grid_mut_;
+    if (mobile && mgrid == nullptr) {
+        throw std::runtime_error(
+            "mobility is on but the submodel only has a read-only people grid "
+            "(set_human_compartment_grid(HumanCompartmentGrid*) is needed to move the people)");
+    }
     const RoundModel* qmodel = round_model_.get();
     const std::shared_ptr<const RoundModel> keep_alive = round_model_;
 
@@ -823,6 +835,11 @@ void MosquitoSubmodel::cascade_feeding_pass(
         float q = -1.0f;                 // q of the model, -1 = no model
         double jump_x = 0.0, jump_y = 0.0;
         int32_t bite_row = -1, bite_col = -1;   // cell of the animal bitten
+        // Phase-major day (mobility on): the cascade was flown by the phase loop,
+        // and q was evaluated at the start of the day, over the DAY index.
+        bool pre_flown = false;
+        bool q_ready = false;
+        double q_pre = -1.0;
     };
     constexpr size_t kBatch = 100'000;
     std::vector<Flown> batch;
@@ -835,33 +852,48 @@ void MosquitoSubmodel::cascade_feeding_pass(
         return Prng(splitmix64(st));
     };
 
-    // The cascade of the day: the four phases of flight from `f.fs`.
-    auto fly_cascade = [&](Flown& f) {
-        const size_t si = static_cast<size_t>(f.i);
-        FlightState& fs = f.fs;
+    // Mid-point hour of each phase (the day starts at `hour0`), for the wind.
+    std::array<double, PHASE_WEIGHT_COUNT> phase_mid_h{};
+    {
         double clock_h = static_cast<double>(hour0);
         for (int p = 0; p < PHASE_WEIGHT_COUNT; ++p) {
             const double dur = cascade_.phase_duration_hours[static_cast<size_t>(p)];
-            const double mid_h = clock_h + dur / 2.0;
+            phase_mid_h[static_cast<size_t>(p)] = clock_h + dur / 2.0;
             clock_h += dur;
-            if (cascade_.phase_flight_seconds(p) <= 0.0) continue;
-            WindSample w;
-            if (wind_field_) {
-                const LonLat ll = xy_to_lonlat(aoi, fs.x, fs.y);
-                const WindVector wv = wind_field_->wind_at(
-                    ll.lon, ll.lat, current_day_index_,
-                    static_cast<int>(std::fmod(mid_h, 24.0)));
-                w.u = wv.u;
-                w.v = wv.v;
-            }
-            Prng rng = stream_of(si, p);
-            const PhaseOutcome out = fly_phase(
-                cascade_, hg, fs, p, w, width_m, height_m, rng);
-            if (out.landed) {
-                f.out = out;
-                f.phase = p;
-                break;                               // fed: no more flight today
-            }
+        }
+    }
+
+    // One phase of flight of the cascade from `f.fs`; true when she landed.
+    auto cascade_step = [&](Flown& f, int p) -> bool {
+        const size_t si = static_cast<size_t>(f.i);
+        FlightState& fs = f.fs;
+        if (cascade_.phase_flight_seconds(p) <= 0.0) return false;
+        WindSample w;
+        if (wind_field_) {
+            const LonLat ll = xy_to_lonlat(aoi, fs.x, fs.y);
+            const WindVector wv = wind_field_->wind_at(
+                ll.lon, ll.lat, current_day_index_,
+                static_cast<int>(std::fmod(phase_mid_h[static_cast<size_t>(p)], 24.0)));
+            w.u = wv.u;
+            w.v = wv.v;
+        }
+        Prng rng = stream_of(si, p);
+        const PhaseOutcome out = fly_phase(
+            cascade_, hg, fs, p, w, width_m, height_m, rng);
+        if (out.landed) {
+            f.out = out;
+            f.phase = p;
+            return true;                             // fed: no more flight today
+        }
+        return false;
+    };
+
+    // The cascade of the day: the four phases of flight from `f.fs` (already
+    // done by the phase-major loop when `f.pre_flown`).
+    auto fly_cascade = [&](Flown& f) {
+        if (f.pre_flown) return;
+        for (int p = 0; p < PHASE_WEIGHT_COUNT; ++p) {
+            if (cascade_step(f, p)) break;
         }
     };
 
@@ -876,27 +908,41 @@ void MosquitoSubmodel::cascade_feeding_pass(
         people = static_cast<double>(hc.humans_present);
     };
 
+    // q of the model at the start of the round (-1 = no model).
+    auto q_at = [&](size_t si, double x, double y) -> double {
+        if (qmodel == nullptr) return -1.0;
+        RoundContext ctx;
+        ctx.x = x;
+        ctx.y = y;
+        ctx.species = species_params_.id;
+        ctx.people = round_index;
+        double heads = 0.0, people = 0.0;
+        cell_hosts(soa_.row[si], soa_.col[si], heads, people);
+        ctx.animals_per_km2 = animal_density_per_m2(heads, cell_area_m2) * 1.0e6;
+        return std::clamp(qmodel->q(ctx), 0.0, 1.0);
+    };
+
     auto fly = [&](Flown& f) {
         const size_t si = static_cast<size_t>(f.i);
         FlightState& fs = f.fs;
-        fs.x = soa_.pos_x[si];
-        fs.y = soa_.pos_y[si];
-        f.x0 = static_cast<float>(fs.x);
-        f.y0 = static_cast<float>(fs.y);
-        const FlightState start = fs;
+        if (!f.pre_flown) {
+            fs.x = soa_.pos_x[si];
+            fs.y = soa_.pos_y[si];
+        }
+        FlightState start = fs;
+        if (f.pre_flown) {                   // `fs` is where the day ended, not where it began
+            start = FlightState{};
+            start.x = soa_.pos_x[si];
+            start.y = soa_.pos_y[si];
+        }
+        f.x0 = static_cast<float>(start.x);
+        f.y0 = static_cast<float>(start.y);
 
         // -- Phase 1: will there be a human round? --------------------------
+        // (with the mobility on, q was evaluated at the start of the day over the
+        // DAY index: the index is not that of any phase by now)
         auto model_q = [&]() -> double {
-            if (qmodel == nullptr) return -1.0;
-            RoundContext ctx;
-            ctx.x = start.x;
-            ctx.y = start.y;
-            ctx.species = species_params_.id;
-            ctx.people = round_index;
-            double heads = 0.0, people = 0.0;
-            cell_hosts(soa_.row[si], soa_.col[si], heads, people);
-            ctx.animals_per_km2 = animal_density_per_m2(heads, cell_area_m2) * 1.0e6;
-            return std::clamp(qmodel->q(ctx), 0.0, 1.0);
+            return f.q_ready ? f.q_pre : q_at(si, start.x, start.y);
         };
         bool human_round = false;
         if (oracle) {
@@ -1045,8 +1091,16 @@ void MosquitoSubmodel::cascade_feeding_pass(
             ev.host = HostType::HUMAN;
             ev.row = prow;
             ev.col = pcol;
-            ev.x = hg.people().cur_x[pi];
-            ev.y = hg.people().cur_y[pi];
+            if (mobile) {
+                // `cur_x/cur_y` is home by now (set_phase(HOME)): the person was where
+                // the phase of the landing put her (§4.1).
+                const auto pos = hg.position(pi, f.phase, day_idx);
+                ev.x = pos.first;
+                ev.y = pos.second;
+            } else {
+                ev.x = hg.people().cur_x[pi];
+                ev.y = hg.people().cur_y[pi];
+            }
             ev.infectious_vector = was_inf;
             ev.vector_infected = was_sus && soa_.vector_state[si] ==
                 static_cast<uint8_t>(VectorTransmissionState::EXPOSED);
@@ -1065,6 +1119,68 @@ void MosquitoSubmodel::cascade_feeding_pass(
         soa_.lon[si] = static_cast<float>(ll.lon);
         soa_.lat[si] = static_cast<float>(ll.lat);
     };
+
+    if (mobile) {
+        // Phase-major day (plan individualization-paso-2d, §4.1, D-8 A, R-11): the
+        // state of every flight is kept between phases, so the day is NOT split in
+        // batches of kBatch (that would repeat the four index rebuilds per batch).
+        mgrid->fill_indoor_mask(day_idx, flight_threads_);
+        for (int64_t k = 0; k < soa_.n_alive; ++k) {
+            const size_t si = static_cast<size_t>(k);
+            if (soa_.stage[si] != 1 || soa_.sex[si] != 1) continue;
+            if (static_cast<GonotrophicState>(soa_.gonotrophic_state[si]) !=
+                GonotrophicState::HOST_SEEKING) continue;
+            batch.emplace_back();
+            batch.back().i = k;
+        }
+        const int64_t n = static_cast<int64_t>(batch.size());
+        // The start of the day: the people are where phase DAY puts them; q is
+        // read over that index, and who will fly is decided.
+        mgrid->set_phase(0, day_idx, flight_threads_);
+#pragma omp parallel for schedule(dynamic, 64) num_threads(flight_threads_) if (flight_threads_ > 1)
+        for (int64_t k = 0; k < n; ++k) {
+            Flown& f = batch[static_cast<size_t>(k)];
+            const size_t si = static_cast<size_t>(f.i);
+            f.fs.x = soa_.pos_x[si];
+            f.fs.y = soa_.pos_y[si];
+            f.q_pre = q_at(si, f.fs.x, f.fs.y);
+            f.q_ready = true;
+            if (oracle) {
+                f.pre_flown = true;          // the full cascade is the truth for everyone
+                continue;
+            }
+            // approx: the cascade is flown only when there is a human round that
+            // is not split to an animal (the same two streams `fly` will read).
+            Prng rq = stream_of(si, kStreamRound);
+            if (!(rq.uniform_double() < f.q_pre)) continue;
+            double heads = 0.0, people = 0.0;
+            cell_hosts(soa_.row[si], soa_.col[si], heads, people);
+            const double p_c = animal_split_probability(
+                p_animal, animal_multiplier(heads, people, ratio_ref));
+            Prng rs = stream_of(si, kStreamSplit);
+            f.pre_flown = !(rs.uniform_double() < p_c);
+        }
+        for (int p = 0; p < PHASE_WEIGHT_COUNT; ++p) {
+            if (cascade_.phase_flight_seconds(p) <= 0.0) continue;
+            mgrid->set_phase(p, day_idx, flight_threads_);   // the flights below only read
+#pragma omp parallel for schedule(dynamic, 64) num_threads(flight_threads_) if (flight_threads_ > 1)
+            for (int64_t k = 0; k < n; ++k) {
+                Flown& f = batch[static_cast<size_t>(k)];
+                if (f.pre_flown && f.phase < 0) cascade_step(f, p);
+            }
+        }
+        mgrid->set_phase(HumanCompartmentGrid::kPhaseHome, day_idx);
+#pragma omp parallel for schedule(dynamic, 64) num_threads(flight_threads_) if (flight_threads_ > 1)
+        for (int64_t k = 0; k < n; ++k) {
+            Flown& f = batch[static_cast<size_t>(k)];
+            fly(f);
+            // approx: the pre-pass flew exactly the females `fly` sends to a person.
+            assert((oracle || f.pre_flown == (f.kind == Kind::PERSON)) &&
+                   "phase-major pre-flight disagrees with the round decision");
+        }
+        for (const Flown& f : batch) apply(f);
+        return;
+    }
 
     int64_t next = 0;
     while (next < soa_.n_alive) {

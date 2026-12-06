@@ -19,6 +19,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import subprocess
 import sys
 import tempfile
@@ -71,6 +72,28 @@ CASES: dict[str, tuple[float, list[str]]] = {
 }
 
 
+# The daily mobility of people (plan individualization-paso-2d) is ON in the shipped
+# model_constants.yaml. The cases above are the "mechanism off" ones (case A of the
+# plan: byte-identical to the run before the mechanism existed), so they run with a
+# copy of the constants whose `out_radius_person_m` is 0; the `mobility_*` cases run
+# with the shipped constants and pin the mechanism-on behaviour.
+MOBILITY_CASES: dict[str, tuple[float, list[str]]] = {
+    "mobility": (0.25, CASES["transmission"][1]),
+    "mobility_windy": (3.0, CASES["windy"][1]),
+}
+CASES.update(MOBILITY_CASES)
+
+
+def constants_for(name: str, workdir: Path) -> Path:
+    """Shipped constants for the mobility cases; the same with the mechanism off otherwise."""
+    if name in MOBILITY_CASES:
+        return CONSTANTS
+    text = re.sub(r"(out_radius_person_m:\s*)[0-9.eE+-]+", r"\g<1>0.0", CONSTANTS.read_text(), count=1)
+    off = workdir / "model_constants_mobility_off.yaml"
+    off.write_text(text)
+    return off
+
+
 def run_case(binary: Path, name: str, out: Path, threads: int) -> None:
     speed, extra = CASES[name]
     out.mkdir(parents=True, exist_ok=True)
@@ -87,7 +110,8 @@ def run_case(binary: Path, name: str, out: Path, threads: int) -> None:
         "--output", str(out / "state.tif"), "--threads", str(threads),
         *[e.replace("{out}", str(out)) for e in extra],
     ]
-    env = {**os.environ, "MAL_MODEL_CONSTANTS": str(CONSTANTS), "OMP_NUM_THREADS": str(threads)}
+    env = {**os.environ, "MAL_MODEL_CONSTANTS": str(constants_for(name, out.parent)),
+           "OMP_NUM_THREADS": str(threads)}
     res = subprocess.run(cmd, capture_output=True, text=True, env=env, check=False)
     if res.returncode:
         sys.exit(f"{name}: binary failed ({res.returncode})\n{res.stderr[-2000:]}")

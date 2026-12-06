@@ -285,7 +285,7 @@ void Engine::init_(uint64_t coord_seed, uint64_t sub_seed, int32_t warmup_bands,
                 transmission_params_.initial_vector_infected_frac);
         }
 
-        sub_->set_human_compartment_grid(&transmission_model_->human_grid());
+        sub_->set_human_compartment_grid(&transmission_model_->human_grid_mutable());
         sub_->set_transmission_params(&transmission_model_->params());
         std::cout << "Engine: initialized TransmissionModel (SEIR-SEI)\n";
     }
@@ -560,7 +560,7 @@ void Engine::write_run_manifest(const std::string& path, uint64_t seed) const {
     j["heuristic_mode"] = heuristic_mode_name(s.heuristic_mode());
     j["heuristic_model"] = s.round_model() ? nlohmann::json(s.round_model()->version())
                                            : nlohmann::json(nullptr);
-    j["cascade_version"] = kCascadeVersion;
+    j["cascade_version"] = make_mobility_config(load_config().mobility).enabled() ? kCascadeVersionMobility : kCascadeVersion;
     j["seed"] = seed;
     j["micro_seed"] = s.micro_seed();
     j["species"] = species_row_name(species_params_.id);

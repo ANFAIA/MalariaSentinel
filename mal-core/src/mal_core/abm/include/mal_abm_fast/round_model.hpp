@@ -19,8 +19,10 @@
 // phase and the spatial index is rebuilt in every phase. Both implementations
 // must read the index of the PHASE IN COURSE, not the home one. The context
 // below carries the index it must query (`people`); MosquitoSubmodel::
-// round_people_index() is the single place that chooses it, and today returns
-// the only index there is.
+// round_people_index() is the single place that chooses it. With the mobility on
+// (F2) the grid it returns IS rebuilt in place by `set_phase`, so it is always the
+// index of the phase in course; a round (oracle or approx) reads it at the start of
+// the day, which is phase DAY.
 #pragma once
 
 #include <stdexcept>
@@ -55,6 +57,10 @@ inline HeuristicMode parse_heuristic_mode(const std::string& s) {
 /// cascade; if it changes, the package is run again). Bump it whenever the
 /// behaviour of fly_phase / CascadeParams changes.
 inline constexpr const char* kCascadeVersion = "cascade-paso5-v1";
+/// The cascade over MOVING people (daily mobility, individualization-paso-2d): the
+/// result of the same cascade differs, so a q trained with fixed people is not
+/// valid. Runs with the mechanism off keep `kCascadeVersion`.
+inline constexpr const char* kCascadeVersionMobility = "cascade-paso5-v1+mobility-2d";
 
 /// What q may read: the female's position at the start of the round, the people
 /// of the phase in course, the local wind and the animal density (the two

@@ -4,6 +4,7 @@
 #include "mal_abm_fast/human_state.hpp"
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <numeric>
 #include <stdexcept>
@@ -249,11 +250,13 @@ void HumanCompartmentGrid::set_mobility(const MobilityConfig& cfg) {
     refresh_mobility_fields_();
 }
 
-void HumanCompartmentGrid::fill_indoor_mask(int64_t day) {
+void HumanCompartmentGrid::fill_indoor_mask(int64_t day, int threads) {
     indoor_day_ = day;
     const size_t n = soa_.size();
     soa_.indoor_mask.assign(n, 0);
-    for (size_t i = 0; i < n; ++i) {
+#pragma omp parallel for schedule(static) num_threads(threads) if (threads > 1)
+    for (int64_t k = 0; k < static_cast<int64_t>(n); ++k) {
+        const size_t i = static_cast<size_t>(k);
         uint8_t bits = 0;
         for (int p = 0; p < kMobilityPhases; ++p) {
             if (is_indoor(i, p, day)) bits = static_cast<uint8_t>(bits | (1u << p));
@@ -283,8 +286,44 @@ bool HumanCompartmentGrid::is_indoor(size_t i, int phase, int64_t day) const {
     return is_indoor_of(seed_, soa_.human_id[i], soa_.male[i] != 0, phase, day, mobility_);
 }
 
+void HumanCompartmentGrid::set_phase(int phase, int64_t day, int threads) {
+    const size_t n = soa_.size();
+    const bool home = phase == kPhaseHome || !mobility_.enabled();
+    if (home) {
+        if (index_phase_ == kPhaseHome && !index_stale_) return;   // already the home index
+        // cur = home; the index still holds the last phase: stale, not rebuilt.
+        soa_.cur_x = soa_.home_x;
+        soa_.cur_y = soa_.home_y;
+        index_phase_ = kPhaseHome;
+        index_stale_ = true;
+        return;
+    }
+    if (phase < 0 || phase >= kMobilityPhases) {
+        throw std::invalid_argument("HumanCompartmentGrid::set_phase: phase out of range");
+    }
+    if (!index_stale_ && index_phase_ == phase && index_day_ == day) return;
+#pragma omp parallel for schedule(static) num_threads(threads) if (threads > 1)
+    for (int64_t k = 0; k < static_cast<int64_t>(n); ++k) {
+        const size_t i = static_cast<size_t>(k);
+        const auto pos = position(i, phase, day);
+        soa_.cur_x[i] = pos.first;
+        soa_.cur_y[i] = pos.second;
+    }
+    if (bin_target_m_ > 0.0) {
+        build_spatial_index(bin_target_m_);
+        index_phase_ = phase;
+        index_day_ = day;
+    }
+}
+
 void HumanCompartmentGrid::build_spatial_index(double target_bin_m) {
     if (h_ <= 0 || w_ <= 0) return;
+    bin_target_m_ = target_bin_m;
+    ++index_builds_;
+    // The index is over `cur_x/cur_y`: home unless `set_phase` moved the people
+    // (set_phase calls this after moving them and then records the phase).
+    index_phase_ = kPhaseHome;
+    index_stale_ = false;
     const double width_m  = static_cast<double>(w_) * cell_m_;
     const double height_m = static_cast<double>(h_) * cell_m_;
     // Cap the number of bins (~3e7) so a country-sized AOI stays cheap.
@@ -312,6 +351,9 @@ bool HumanCompartmentGrid::nearest_to_segment(
     SegmentHit& hit) const
 {
     if (bin_begin_.empty() || radius <= 0.0) return false;
+    // Paso 2d: the people went home (`set_phase(kPhaseHome)`) and the index still
+    // holds the last phase: a query now would read stale bins (debug builds only).
+    assert(!index_stale_ && "nearest_to_segment: spatial index is stale (set_phase(DAY..) first)");
     const double xmin = std::min(x0, x1) - radius, xmax = std::max(x0, x1) + radius;
     const double ymin = std::min(y0, y1) - radius, ymax = std::max(y0, y1) + radius;
     const int32_t bx0 = std::max(0, static_cast<int32_t>(std::floor(xmin / bin_m_)));
@@ -358,6 +400,9 @@ bool HumanCompartmentGrid::nearest_to_segment(
 void HumanCompartmentGrid::rebuild_cell_index_() {
     bin_begin_.clear();
     bin_people_.clear();
+    // R-9: the index of any phase goes with the home one when the people change.
+    index_phase_ = kPhaseHome;
+    index_stale_ = false;
     const size_t n_cells = static_cast<size_t>(total_cells());
     cell_begin_.assign(n_cells + 1, 0);
     for (size_t i = 0; i < soa_.size(); ++i) {
