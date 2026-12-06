@@ -1,0 +1,110 @@
+{
+  "id": "E41",
+  "mode": "report",
+  "seed": 20262041,
+  "days": 10,
+  "replicas": 3,
+  "seeds": [
+    20262041,
+    20262042,
+    20262043
+  ],
+  "agents": [],
+  "aquatic": [],
+  "humans": [
+    {
+      "x": 5475.0,
+      "y": 5500.0,
+      "state": "SUSCEPTIBLE",
+      "timer": 0
+    },
+    {
+      "x": 5475.0,
+      "y": 5504.0,
+      "state": "SUSCEPTIBLE",
+      "timer": 0
+    },
+    {
+      "x": 5472.0,
+      "y": 5496.0,
+      "state": "SUSCEPTIBLE",
+      "timer": 0
+    }
+  ],
+  "livestock": [],
+  "overrides": {},
+  "agents_generate": [
+    {
+      "count": 100,
+      "x": 5500.0,
+      "y": 5500.0,
+      "sex": "FEMALE",
+      "state": "HOST_SEEKING",
+      "age_days": 0
+    },
+    {
+      "count": 300,
+      "x": 5525.0,
+      "y": 5500.0,
+      "spread_m": 4.0,
+      "sex": "MALE",
+      "age_days": 0,
+      "swarm_site_id": 0
+    }
+  ],
+  "swarm_sites": [
+    {
+      "id": 0,
+      "x_m": 5525.0,
+      "y_m": 5500.0,
+      "marker_type": "firewood_pile"
+    }
+  ],
+  "variants": [
+    {
+      "label": "default",
+      "config_overrides": {
+        "species.coluzzii.p_animal": 0.0
+      }
+    },
+    {
+      "label": "quota_free",
+      "config_overrides": {
+        "species.coluzzii.p_animal": 0.0,
+        "mating.p_mate_male_fraction": 1.0
+      }
+    },
+    {
+      "label": "quota_free_w0_25",
+      "config_overrides": {
+        "species.coluzzii.p_animal": 0.0,
+        "mating.p_mate_male_fraction": 1.0,
+        "mating.swarm_attraction_weight": 0.25
+      }
+    },
+    {
+      "label": "quota_free_w4",
+      "config_overrides": {
+        "species.coluzzii.p_animal": 0.0,
+        "mating.p_mate_male_fraction": 1.0,
+        "mating.swarm_attraction_weight": 4.0
+      }
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "report_only",
+      "applies_when": "pools_enabled",
+      "metrics": [
+        "first_bite",
+        "first_mating",
+        "first_mating_fraction",
+        "swarm_arrivals",
+        "mated_females"
+      ]
+    }
+  ],
+  "config_overrides": {
+    "species.coluzzii.p_animal": 0.0
+  }
+}

@@ -41,6 +41,10 @@ POOL_IDS = ["E20", "E21", "E22", "E24", "E25", "E26"]   # E23 is retired (plan c
 # cycle with animals and no people (decision 17). E27 is reserved for the mobility plan.
 # Both run through ``run_pool_scenario`` (replicas, per-variant constants copy).
 BITE_IDS = ["E28", "E-DF"]
+# Swarm as a source of stimulus (plan individualization-and-movement §4.1, Paso 8c): E40 is the
+# gate of the competition person-swarm (depth of band, tie, window); E41 and E42 are reports.
+# They run through ``run_pool_scenario`` with ``debug=True`` (they read the Parquet files).
+SWARM_IDS = ["E40", "E41", "E42"]
 
 # Non-spec keys the harness itself reads from a variant element.
 _VARIANT_ONLY = {"label"}
@@ -55,7 +59,10 @@ _VARIANT_ONLY = {"label"}
 #                                (value null removes the key); temporary, removed with the legacy code
 #   agents_generate              {count, x, y, sex, state, age_days}: ``count`` identical
 #                                agents appended to ``agents`` (E28, E-DF: a hundred females
-#                                at one point would be a thousand lines of JSON)
+#                                at one point would be a thousand lines of JSON). A LIST of such
+#                                groups is also accepted; a group may carry ``spread_m`` (the
+#                                agents lie on a deterministic sunflower spiral of that radius
+#                                around (x, y)), ``swarm_site_id`` and ``inseminated``
 HARNESS_KEYS = frozenset({
     "replicas", "seeds", "tolerances", "pools_generate", "rain_series_source",
     "config_overrides", "legacy_overrides", "agents_generate",
@@ -78,16 +85,41 @@ def load_spec(scenario_id: str, scenarios_dir: Path = SCENARIOS_DIR) -> dict[str
     return spec
 
 
+def _generated_agents(gen: dict[str, Any]) -> list[dict[str, Any]]:
+    """One group of ``agents_generate``: ``count`` agents at (x, y), or on a sunflower
+    spiral of radius ``spread_m`` around it (deterministic, no random draw)."""
+    import math
+
+    base: dict[str, Any] = {"sex": gen.get("sex", "FEMALE"), "age_days": gen.get("age_days", 0)}
+    if base["sex"] == "FEMALE":
+        base["state"] = gen.get("state", "HOST_SEEKING")
+    elif "state" in gen:
+        base["state"] = gen["state"]
+    for key in ("swarm_site_id", "inseminated"):
+        if key in gen:
+            base[key] = gen[key]
+    n, spread = int(gen["count"]), float(gen.get("spread_m", 0.0))
+    golden = math.pi * (3.0 - math.sqrt(5.0))
+    out = []
+    for i in range(n):
+        r = spread * math.sqrt((i + 0.5) / n) if spread > 0.0 else 0.0
+        out.append({"x": round(gen["x"] + r * math.cos(i * golden), 1),
+                    "y": round(gen["y"] + r * math.sin(i * golden), 1), **base})
+    return out
+
+
 def expand_agent_generators(spec: dict[str, Any]) -> dict[str, Any]:
-    """``agents_generate`` -> ``count`` identical agents appended to ``agents``,
-    and the key is dropped; a spec without it is returned as is."""
+    """``agents_generate`` -> its agents appended to ``agents``, and the key is
+    dropped; a spec without it is returned as is. The key is one group or a list."""
     gen = spec.get("agents_generate")
     if not gen:
         return spec
     out = copy.deepcopy(spec)
-    agent = {"x": gen["x"], "y": gen["y"], "sex": gen.get("sex", "FEMALE"),
-             "state": gen.get("state", "HOST_SEEKING"), "age_days": gen.get("age_days", 0)}
-    out["agents"] = list(out.get("agents", [])) + [dict(agent) for _ in range(int(gen["count"]))]
+    groups = gen if isinstance(gen, list) else [gen]
+    agents = list(out.get("agents", []))
+    for g in groups:
+        agents += _generated_agents(g)
+    out["agents"] = agents
     del out["agents_generate"]          # expanded once: expanding twice must not double
     return out
 
@@ -98,10 +130,9 @@ def expand_variants(spec: dict[str, Any]) -> list[tuple[str | None, dict[str, An
     The engine parser rejects non-empty ``variants`` (seeding.cpp), so the
     harness writes one expanded JSON per variant, with the same seed.
     """
-    spec = expand_agent_generators(spec)
     variants = spec.get("variants") or []
     if not variants:
-        return [(None, spec)]
+        return [(None, expand_agent_generators(spec))]
     out = []
     for i, v in enumerate(variants):
         merged = copy.deepcopy(spec)
@@ -111,7 +142,8 @@ def expand_variants(spec: dict[str, Any]) -> list[tuple[str | None, dict[str, An
                 continue
             merged[k] = val
         merged["id"] = spec["id"]
-        out.append((v.get("label", f"v{i}"), merged))
+        # A variant may bring its own ``agents_generate`` (E40, E42): expand after the merge.
+        out.append((v.get("label", f"v{i}"), expand_agent_generators(merged)))
     return out
 
 
@@ -134,6 +166,8 @@ def _collect(out_dir: Path, seed: int) -> dict[str, Any]:
         "matings_by_day": [d.get("n_matings", 0) for d in daily],
         "swarm_sites_occupied_by_day": [d.get("n_sites_occupied", 0) for d in daily],
         "swarm_gini_by_day": [d.get("swarm_gini", 0.0) for d in daily],
+        # Paso 8c: females that reached a capture disc in the swarm window, per day.
+        "swarm_arrivals_by_day": [d.get("n_swarm_arrivals", 0) for d in daily],
     }
     dbg = out_dir / f"{stem}_transmission_debug.jsonl"
     if dbg.exists():
@@ -475,6 +509,8 @@ def _yaml_scalar(value: Any) -> str:
         return "true" if value else "false"
     if isinstance(value, (int, float)):
         return repr(value)
+    if isinstance(value, list):
+        return "[" + ", ".join(_yaml_scalar(v) for v in value) + "]"
     return f'"{value}"'
 
 
@@ -665,6 +701,15 @@ def _target_of(exp: dict[str, Any]) -> float:
         sp = CONFIG["species"]
         name = sp["default_species"] if r.get("species", "default") == "default" else r["species"]
         return salinity_suitability(float(r["psu"]), sp[name])
+    if "tie_swarm_fraction" in ref:
+        # E40: on a tie of band the swarm is chosen with probability w / (w + pref.human).
+        import yaml
+
+        r = ref["tie_swarm_fraction"]
+        cfg = yaml.safe_load(CONSTANTS_YAML.read_text())
+        w = float(r.get("weight", cfg["mating"]["swarm_attraction_weight"]))
+        pref_human = float(cfg["species"][r.get("species", cfg["species"]["default_species"])]["pref"]["human"])
+        return w / (w + pref_human)
     raise ValueError(f"unknown target_ref {ref!r}")
 
 
@@ -802,6 +847,80 @@ def bite_metrics(obs: dict[str, Any]) -> dict[str, float]:
     return out
 
 
+EVENING_PHASE = 1
+
+
+def swarm_metrics(out_dir: Path, stem: str, obs: dict[str, Any]) -> dict[str, float]:
+    """Metrics of the swarm as a source of stimulus (E40-E42, plan §4.1), from the cohort
+    log and, when the run was made with ``--debug``, the bites, mating and agents Parquet.
+
+    * ``swarm_arrivals``: females that reached a capture disc in the swarm window.
+    * ``human_landings_evening``: landings on a person in the EVENING phase (the phase of the
+      window); ``swarm_fraction`` = arrivals / (arrivals + those landings): who the females
+      went to in the window (E40).
+    * ``first_bite`` / ``first_mating`` / ``first_mating_fraction``: per female, what came first,
+      a bite or the mating (E41); the mating of a night is placed in the EVENING phase.
+    * ``uninseminated_fraction_d<k>``, ``bites_before_mating_mean``, ``mated_after_bite_fraction``,
+      ``tail_bites_mean``: the queue of uninseminated females (E42).
+    """
+    out: dict[str, float] = {}
+    arrivals = float(sum(obs.get("swarm_arrivals_by_day", [])))
+    out["swarm_arrivals"] = arrivals
+    bites_p, mating_p, agents_p = (out_dir / f"{stem}_{k}.parquet" for k in ("bites", "mating", "agents"))
+    if not (bites_p.exists() and mating_p.exists() and agents_p.exists()):
+        return out
+    import pyarrow.parquet as pq
+
+    bites = pq.read_table(bites_p).to_pandas()
+    mating = pq.read_table(mating_p).to_pandas()
+    agents = pq.read_table(agents_p).to_pandas()
+    human = bites[bites["host"] == "HUMAN"]
+    evening = float((human["phase"] == EVENING_PHASE).sum())
+    out["human_landings"] = float(len(human))
+    out["human_landings_evening"] = evening
+    if arrivals + evening > 0:
+        out["swarm_fraction"] = arrivals / (arrivals + evening)
+        out["person_fraction"] = evening / (arrivals + evening)
+    # Per female: the time of the first bite and of the mating, as (day, phase).
+    # Only the landings on people have a time: a meal on an animal (jump, D-F) is outside the phases.
+    bites = human
+    first_bite = {int(u): (int(d), int(p)) for u, d, p in
+                  bites.sort_values(["day", "phase"]).drop_duplicates("mosquito_uid")[
+                      ["mosquito_uid", "day", "phase"]].itertuples(index=False)}
+    mated = {int(f): (int(d), EVENING_PHASE) for f, d in
+             mating.sort_values("day").drop_duplicates("female_uid")[["female_uid", "day"]].itertuples(index=False)}
+    fb = fm = 0
+    for uid in set(first_bite) | set(mated):
+        b, m = first_bite.get(uid), mated.get(uid)
+        if m is not None and (b is None or m <= b):
+            fm += 1
+        else:
+            fb += 1
+    out["first_bite"], out["first_mating"] = float(fb), float(fm)
+    if fb + fm:
+        out["first_mating_fraction"] = fm / (fb + fm)
+    out["mated_females"] = float(len(mated))
+    # E42: the queue.
+    females = agents[agents["sex"] == 1]
+    for k in (1, 3, 7, 14):
+        day = females[females["day"] == k]
+        if len(day):
+            out[f"uninseminated_fraction_d{k}"] = float((~day["inseminated"].astype(bool)).mean())
+    if mated:
+        counts = []
+        for uid, m in mated.items():
+            mine = bites[bites["mosquito_uid"] == uid]
+            counts.append(int(((mine["day"] < m[0]) | ((mine["day"] == m[0]) & (mine["phase"] < m[1]))).sum()))
+        out["bites_before_mating_mean"] = sum(counts) / len(counts)
+        out["mated_after_bite_fraction"] = sum(1 for c in counts if c > 0) / len(counts)
+    last = females[females["day"] == females["day"].max()]
+    tail = last[~last["inseminated"].astype(bool)]
+    if len(tail):
+        per = bites.groupby("mosquito_uid").size()
+        out["tail_bites_mean"] = float(sum(int(per.get(int(u), 0)) for u in tail["uid"]) / len(tail))
+    return out
+
+
 def _collect_pool_observables(out_dir: Path, seed: int, spec: dict[str, Any]) -> dict[str, Any]:
     """Legacy observables plus the pool ones. ``<stem>_pool_metrics.json`` is the
     W2 output (package F): a flat ``{metric: number}`` object per run."""
@@ -810,6 +929,7 @@ def _collect_pool_observables(out_dir: Path, seed: int, spec: dict[str, Any]) ->
     metrics = out_dir / f"{stem}_pool_metrics.json"
     obs["metrics"] = json.loads(metrics.read_text()) if metrics.exists() else {}
     obs["metrics"].update(bite_metrics(obs))
+    obs["metrics"].update(swarm_metrics(out_dir, stem, obs))
     pos = _emergence_positions(out_dir, stem, len(spec.get("agents", [])) + len(spec.get("females", [])))
     if pos is not None:
         obs["emergence_positions"] = pos

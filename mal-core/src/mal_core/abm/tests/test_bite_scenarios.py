@@ -37,6 +37,52 @@ def test_bite_ids_are_e28_and_e_df_and_e27_is_reserved():
         assert (h.SCENARIOS_DIR / f"{sid}.json").exists()
 
 
+def test_swarm_ids_are_e40_e41_e42_and_their_files_exist():
+    assert h.SWARM_IDS == ["E40", "E41", "E42"]
+    for sid in h.SWARM_IDS:
+        assert (h.SCENARIOS_DIR / f"{sid}.json").exists()
+
+
+def test_agent_generator_takes_groups_spread_and_male_fields():
+    spec = {"id": "X", "agents": [], "agents_generate": [
+        {"count": 3, "x": 100.0, "y": 100.0},
+        {"count": 4, "x": 200.0, "y": 200.0, "spread_m": 10.0, "sex": "MALE", "swarm_site_id": 0},
+        {"count": 1, "x": 5.0, "y": 5.0, "inseminated": True}]}
+    out = h.expand_agent_generators(spec)
+    assert "agents_generate" not in out and len(out["agents"]) == 8
+    males = [a for a in out["agents"] if a["sex"] == "MALE"]
+    assert len(males) == 4 and all(a["swarm_site_id"] == 0 and "state" not in a for a in males)
+    assert all(((a["x"] - 200.0) ** 2 + (a["y"] - 200.0) ** 2) ** 0.5 <= 10.0 for a in males)
+    assert out["agents"][-1]["inseminated"] is True
+    assert h.expand_agent_generators(out) is out
+
+
+def test_a_variant_may_bring_its_own_agent_generator():
+    spec = {"id": "X", "agents": [], "agents_generate": {"count": 2, "x": 1.0, "y": 1.0},
+            "variants": [{"label": "a"}, {"label": "b", "agents_generate": {"count": 5, "x": 1.0, "y": 1.0}}]}
+    sizes = {lab: len(v["agents"]) for lab, v in h.expand_variants(spec)}
+    assert sizes == {"a": 2, "b": 5}
+
+
+def test_yaml_override_writes_a_list_and_the_tie_target_is_w_over_w_plus_pref():
+    assert h._yaml_scalar([0.0, 1.0, 0.0, 0.0]) == "[0.0, 1.0, 0.0, 0.0]"
+    text = h.set_constants_keys(h.CONSTANTS_YAML.read_text(), {"species.coluzzii.activity_weights": [0.0, 1.0, 0.0, 0.0]})
+    assert yaml.safe_load(text)["species"]["coluzzii"]["activity_weights"] == [0.0, 1.0, 0.0, 0.0]
+    cfg = yaml.safe_load(h.CONSTANTS_YAML.read_text())
+    pref = cfg["species"]["coluzzii"]["pref"]["human"]
+    t = h._target_of({"target_ref": {"tie_swarm_fraction": {"species": "coluzzii", "weight": 3.0}}})
+    assert t == pytest.approx(3.0 / (3.0 + pref))
+
+
+@pytest.mark.parametrize("scenario_id", ["E40", "E41", "E42"])
+def test_swarm_scenarios_overrides_are_valid_configurations(tmp_path, scenario_id):
+    from mal_core.config_validation import validate_model_config
+
+    for _, v in h.expand_variants(h.load_spec(scenario_id)):
+        path = h.write_pool_constants(tmp_path / "mc.yaml", v.get("config_overrides"))
+        validate_model_config(path)
+
+
 def test_agent_generator_expands_once_and_is_not_sent_to_the_engine():
     spec = h.load_spec("E28")
     assert spec["agents"] == [] and spec["agents_generate"]["count"] == 1000
@@ -174,3 +220,60 @@ def test_approx_mode_is_refused_until_the_model_q_exists(synthetic_aoi):
         with pytest.raises(RuntimeError, match="trained model q"):
             h._run_engine_once("E00", None, spec, h._engine_spec(spec, legacy=False),
                                out, h.DATA_ROOT, True, 6, False)
+
+
+def _swarm_run(scenario_id):
+    pvs = h.run_pool_scenario(scenario_id, debug=True)
+    return pvs, h.write_pool_reports(pvs)
+
+
+@needs_binary
+def test_e40_gate_depth_of_band_tie_roulette_and_swarm_window(synthetic_aoi):
+    """GATE (Paso 8c, E40; plan §4.1 option A). Tie: the swarm is chosen with w / (w + pref.human);
+    the deeper band wins; outside the window and for an inseminated female there is no swarm."""
+    pvs, report = _swarm_run("E40")
+    assert h.exit_code(report) == 0, json.dumps(
+        {k: [e for e in v["expectations"] if e["status"] == "fail"] for k, v in report.items()})
+    passed = [e for v in report.values() for e in v["expectations"] if e["status"] == "pass"]
+    assert len(passed) == 6                                              # one per variant
+    by = {pv.variant: pv.aggregate for pv in pvs}
+    assert by["tie_w3"]["swarm_fraction"]["mean"] > by["tie"]["swarm_fraction"]["mean"] + 0.2
+    assert by["outside_window"]["swarm_arrivals"]["mean"] == 0
+    assert by["outside_window"]["human_landings"]["mean"] == 10000    # all of them bite the person, at night
+    assert by["outside_window"]["human_landings_evening"]["mean"] == 0
+    assert by["inseminated"]["uninseminated_fraction_d1"]["mean"] == 0.0
+
+
+@needs_binary
+def test_e41_report_first_action_depends_on_the_weight_of_the_swarm(synthetic_aoi):
+    """REPORT (Paso 8c, E41). The fraction of females that mate before their first bite
+    grows with swarm_attraction_weight; with the real quota the mating is limited by the pairs.
+    The Charlwood 2003 target (0.49) is a calibration reference, not asserted."""
+    pvs, report = _swarm_run("E41")
+    assert h.exit_code(report) == 0
+    by = {pv.variant: pv.aggregate for pv in pvs}
+    frac = {k: by[k]["first_mating_fraction"]["mean"] for k in by}
+    assert frac["quota_free_w0_25"] < frac["quota_free"] < frac["quota_free_w4"]
+    assert frac["default"] < frac["quota_free"]                          # the quota limits the mating
+    out = h.CHECK_DIR / "E41_first_action_report.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({"first_mating_fraction": frac,
+                               "charlwood_2003_mated_before_first_meal": 0.49,
+                               "stone_2011": "mating rarely before a meal (laboratory, contrary bound)"}, indent=2))
+
+
+@needs_binary
+def test_e42_report_the_queue_of_uninseminated_females(synthetic_aoi):
+    """REPORT (Paso 8c, E42). The queue is emergent: in the village some females mate, in the pool
+    with no swarm site within swarm_olfactory_radius_m nobody does (but by chance)."""
+    pvs, report = _swarm_run("E42")
+    assert h.exit_code(report) == 0
+    by = {pv.variant: pv.aggregate for pv in pvs}
+    assert by["village"]["mated_females"]["mean"] > 0
+    assert by["village"]["uninseminated_fraction_d14"]["mean"] < 1.0
+    assert by["isolated_pool"]["swarm_arrivals"]["mean"] <= 1.0
+    assert by["isolated_pool"]["uninseminated_fraction_d14"]["mean"] > by["village"]["uninseminated_fraction_d14"]["mean"]
+    out = h.CHECK_DIR / "E42_queue_report.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({k: {m: v["mean"] for m, v in a.items() if m.startswith(("unins", "mated", "bites", "tail", "swarm"))}
+                               for k, a in by.items()}, indent=2))

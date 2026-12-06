@@ -273,7 +273,7 @@ def test_catalog_documents_every_scenario():
     """Every scenario has a complete catalogue entry; the generator renders it
     into the ABM conceptual document."""
     catalog = yaml.safe_load((h.SCENARIOS_DIR / "catalog.yaml").read_text())
-    assert sorted(catalog) == sorted(h.ALL_IDS + h.POOL_IDS + h.BITE_IDS)
+    assert sorted(catalog) == sorted(h.ALL_IDS + h.POOL_IDS + h.BITE_IDS + h.SWARM_IDS)
     for sid, entry in catalog.items():
         assert CATALOG_FIELDS <= set(entry), f"{sid}: missing {CATALOG_FIELDS - set(entry)}"
         assert all(str(entry[k]).strip() for k in CATALOG_FIELDS), f"{sid}: empty field"
@@ -333,12 +333,12 @@ def test_debug_flag_is_the_only_thing_that_writes_parquet(tmp_path):
 
 
 def test_e13_reports_the_uninseminated_curve_with_one_swarm_site(tmp_path):
-    """REPORT (Paso 8b, E13). 100 females + 100 males in one cell and ONE site within
+    """REPORT (Paso 8c, E13). 100 females + 100 males in one cell and ONE site within
     reach of the males: the males choose it (a few may stay loose), the females have no
     site, and the run writes the curve of uninseminated females per night. There is no
-    analytic figure (female_attendance_rate was retired): only fidelity is asserted.
-    Females arrive by the cascade's swarm stimulus in step 8c; until then only those
-    that happen to lie inside the 5 m disc can mate."""
+    analytic figure (female_attendance_rate was retired): the curve is a reference. Since
+    step 8c the females arrive by the swarm stimulus of the cascade (the ones that sense the
+    site within its 30 m olfactory band), so there ARE pairs on the first night."""
     run = _debug_run("E13", tmp_path)
     agents = _parquet(run, "agents")
     day1 = agents[agents["day"] == 1]
@@ -353,12 +353,16 @@ def test_e13_reports_the_uninseminated_curve_with_one_swarm_site(tmp_path):
     assert all(b <= a + 1 for a, b in zip(curve, curve[1:]))        # only deaths can lower it, no caducity
     pairs = _parquet(run, "mating")
     assert len(pairs) == sum(obs["matings_by_day"])
+    arrivals = obs["swarm_arrivals_by_day"]
+    assert arrivals[0] > 0 and obs["matings_by_day"][0] > 0          # attraction produces pairs (step 8c)
+    assert all(m <= a for m, a in zip(obs["matings_by_day"], arrivals))   # a pair needs a female present
     assert obs["swarm_sites_occupied_by_day"][0] == 1
     assert obs["males_no_site_by_day"][0] <= 0.1 * len(males) + 1
     out = h.CHECK_DIR / "E13_mating_report.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({
         "females_uninseminated_by_day": curve, "matings_by_day": obs["matings_by_day"],
+        "swarm_arrivals_by_day": arrivals,
         "males_no_site_by_day": obs["males_no_site_by_day"],
         "supply_per_night_formula": "M_disp x p_mate_male_fraction = 100 x 0.072 = 7.2 [P, Diabaté 2011]",
     }, indent=2))
