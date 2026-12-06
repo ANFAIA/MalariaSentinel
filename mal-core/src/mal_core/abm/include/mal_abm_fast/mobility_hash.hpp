@@ -41,6 +41,9 @@ inline constexpr int kMobilityPhases = 4;  // DAY, EVENING, NIGHT, DAWN
 /// the mechanism OFF: no one is ever away and nobody is counted indoors;
 /// `male_fraction_default` keeps the YAML value (0.50 [EP]) so a population
 /// built without WorldPop data is not entirely of one sex.
+/// PLAN-DEVIATION: this 0.5f is a compiled copy of the YAML default, only for a grid
+/// that never receives `set_mobility` (unit-test fixtures); the engine always sets
+/// the YAML value, and the plan has no such struct default.
 struct MobilityConfig {
     float out_radius_person_m   = 0.0f;
     float male_fraction_default = 0.5f;
@@ -140,7 +143,10 @@ inline std::pair<float, float> position_of(uint64_t seed, int64_t human_id, bool
     auto inside = [](double v, double length) {
         float f = static_cast<float>(reflect_axis(v, length));
         const float up = static_cast<float>(length);
-        if (f >= up) f = std::nextafter(up, 0.0f);   // the upper edge is outside the AOI
+        // PLAN-DEVIATION: the plan's reflection can return exactly L (x mod 2L == L),
+        // which is outside [0, L) and would index a bin past the grid; the literal formula
+        // is kept and the float is moved to the previous representable value below L.
+        if (f >= up) f = std::nextafter(up, 0.0f);
         if (f < 0.0f) f = 0.0f;
         return f;
     };
