@@ -32,15 +32,21 @@ REPO_ROOT = Path(__file__).resolve().parents[6]
 SCENARIOS_DIR = Path(__file__).resolve().parent
 AOI_SLUG = "accra-synth-10x10"
 AOI_BBOX = "-0.2,5.7,-0.10971147034573944,5.789842104336081"
+CELL_M = 1000.0                  # cell side of the synthetic AOI (m)
+GRID_CELLS = 10                  # 10 x 10 cells
 DATA_ROOT = REPO_ROOT / "runs" / "synthetic"
 CHECK_DIR = REPO_ROOT / "runs" / "_check_current"
 ALL_IDS = [f"E{i:02d}" for i in range(20)]      # E00-E19: run on the default route (pools on)
 POOL_IDS = ["E20", "E21", "E22", "E24", "E25", "E26"]   # E23 is retired (plan charcas-individuales)
 # Non-human bites (plan individualization-calibracion-picaduras): E28 adjusts P_animal
 # against the field human fraction h (objective B); E-DF is the smoke gate of the
-# cycle with animals and no people (decision 17). E27 is reserved for the mobility plan.
+# cycle with animals and no people (decision 17).
 # Both run through ``run_pool_scenario`` (replicas, per-variant constants copy).
 BITE_IDS = ["E28", "E-DF"]
+# Daily mobility of people (plan individualization-paso-2d, section 7.3): E27 measures the
+# concentration `s` of the human bites on the ten most bitten people with the mechanism off
+# (control) and on (treatment). Informative, never a gate. Also through ``run_pool_scenario``.
+MOBILITY_IDS = ["E27"]
 
 # Non-spec keys the harness itself reads from a variant element.
 _VARIANT_ONLY = {"label"}
@@ -56,9 +62,13 @@ _VARIANT_ONLY = {"label"}
 #   agents_generate              {count, x, y, sex, state, age_days}: ``count`` identical
 #                                agents appended to ``agents`` (E28, E-DF: a hundred females
 #                                at one point would be a thousand lines of JSON)
+#   humans_generate              {count, seed, width_m, height_m, state, per_replica}: ``count``
+#                                people uniform over the rectangle, appended to ``humans`` (E27:
+#                                100 000 people). With ``per_replica`` the layout is drawn again
+#                                from the seed of each replica (``run_pool_scenario``).
 HARNESS_KEYS = frozenset({
     "replicas", "seeds", "tolerances", "pools_generate", "rain_series_source",
-    "config_overrides", "legacy_overrides", "agents_generate",
+    "config_overrides", "legacy_overrides", "agents_generate", "humans_generate",
 })
 
 
@@ -92,6 +102,34 @@ def expand_agent_generators(spec: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def generate_humans(gen: dict[str, Any]) -> list[dict[str, Any]]:
+    """A ``humans_generate`` block -> ``count`` susceptible people uniform over the
+    rectangle [0, width_m) x [0, height_m): a deterministic scenario fixture with its
+    own numpy stream (the engine receives explicit people, as the schema says)."""
+    import numpy as np
+
+    n = int(gen["count"])
+    rng = np.random.default_rng(int(gen["seed"]))
+    xs = rng.random(n) * float(gen["width_m"])
+    ys = rng.random(n) * float(gen["height_m"])
+    state = gen.get("state", "SUSCEPTIBLE")
+    return [{"x": round(float(xs[i]), 3), "y": round(float(ys[i]), 3), "state": state, "timer": 0}
+            for i in range(n)]
+
+
+def expand_human_generators(spec: dict[str, Any]) -> dict[str, Any]:
+    """``humans_generate`` -> people appended to ``humans`` (the key stays: it is
+    a harness key and ``_engine_spec`` removes it). A block flagged ``per_replica``
+    is left for ``run_pool_scenario``, which draws it with each replica's seed."""
+    gen = spec.get("humans_generate")
+    if not gen or gen.get("per_replica") or spec.get("_humans_generated"):
+        return spec
+    out = copy.deepcopy(spec)
+    out["humans"] = list(out.get("humans", [])) + generate_humans(gen)
+    out["_humans_generated"] = True        # expanding twice must not double (harness-only marker)
+    return out
+
+
 def expand_variants(spec: dict[str, Any]) -> list[tuple[str | None, dict[str, Any]]]:
     """One (label, engine-ready spec) per variant; ``[(None, spec)]`` if none.
 
@@ -99,6 +137,7 @@ def expand_variants(spec: dict[str, Any]) -> list[tuple[str | None, dict[str, An
     harness writes one expanded JSON per variant, with the same seed.
     """
     spec = expand_agent_generators(spec)
+    spec = expand_human_generators(spec)
     variants = spec.get("variants") or []
     if not variants:
         return [(None, spec)]
@@ -599,6 +638,7 @@ def _engine_spec(spec: dict[str, Any], legacy: bool) -> dict[str, Any]:
                 out[k] = copy.deepcopy(v)
     for k in HARNESS_KEYS:
         out.pop(k, None)
+    out.pop("_humans_generated", None)
     return out
 
 
@@ -742,6 +782,14 @@ def _check(
         return ("pass" if ok else "fail"), {"excess": excess, "target": exp["target"],
                                             "half_width": half}
 
+    if kind == "ratio_at_least_control":
+        # Informative inequality (E27): value / control >= target.
+        if control == 0.0:
+            return "pending", {"reason": "control is zero"}
+        ratio = val / control
+        return ("pass" if ratio >= float(exp["target"]) - 1e-12 else "fail"), {
+            "ratio": ratio, "target": exp["target"]}
+
     if kind == "ratio_to_control":
         if control == 0.0:
             return "pending", {"reason": "control is zero"}
@@ -802,6 +850,30 @@ def bite_metrics(obs: dict[str, Any]) -> dict[str, float]:
     return out
 
 
+def concentration_metrics(bites: Any) -> dict[str, float]:
+    """Concentration of the bites on people (E27, plan individualization-paso-2d, section 7.3)
+    from the ``bites.parquet`` frame: ``s_top10`` is the share of the human bites that fall
+    on the ten most bitten people; ``bites_outside_home_cell_fraction`` the share on a
+    person who was not in the cell of her home (she was away)."""
+    import numpy as np
+
+    human = bites[bites["host"] == "HUMAN"]
+    n = len(human)
+    out: dict[str, float] = {"human_bites": float(n)}
+    if n == 0:
+        return out
+    per_person = human.groupby("human_id").size().sort_values(ascending=False)
+    out["people_bitten"] = float(len(per_person))
+    out["s_top10"] = float(per_person.iloc[:10].sum() / n)
+    cell_m = CELL_M
+    col = np.floor(human["x_m"].to_numpy() / cell_m).astype(int)
+    # `row` counts from the northern row; y grows north from the SW corner.
+    row = GRID_CELLS - 1 - np.floor(human["y_m"].to_numpy() / cell_m).astype(int)
+    away = (col != human["col"].to_numpy()) | (row != human["row"].to_numpy())
+    out["bites_outside_home_cell_fraction"] = float(away.mean())
+    return out
+
+
 def _collect_pool_observables(out_dir: Path, seed: int, spec: dict[str, Any]) -> dict[str, Any]:
     """Legacy observables plus the pool ones. ``<stem>_pool_metrics.json`` is the
     W2 output (package F): a flat ``{metric: number}`` object per run."""
@@ -810,6 +882,11 @@ def _collect_pool_observables(out_dir: Path, seed: int, spec: dict[str, Any]) ->
     metrics = out_dir / f"{stem}_pool_metrics.json"
     obs["metrics"] = json.loads(metrics.read_text()) if metrics.exists() else {}
     obs["metrics"].update(bite_metrics(obs))
+    bites_file = out_dir / f"{stem}_bites.parquet"
+    if bites_file.exists():
+        import pyarrow.parquet as pq
+
+        obs["metrics"].update(concentration_metrics(pq.read_table(bites_file).to_pandas()))
     pos = _emergence_positions(out_dir, stem, len(spec.get("agents", [])) + len(spec.get("females", [])))
     if pos is not None:
         obs["emergence_positions"] = pos
@@ -869,6 +946,9 @@ def run_pool_scenario(
                     shutil.rmtree(out_dir)
                 out_dir.mkdir(parents=True)
                 eng = {**prepared, "seed": seed}
+                gen = vspec.get("humans_generate")
+                if gen and gen.get("per_replica"):
+                    eng["humans"] = list(eng.get("humans", [])) + generate_humans({**gen, "seed": seed})
                 _run_engine_once(scenario_id, label, eng, eng, out_dir, data_root,
                                  enable_transmission, month, debug)
                 run = ScenarioRun(scenario_id, label, out_dir, eng)
@@ -882,6 +962,43 @@ def run_pool_scenario(
         pv.aggregate = aggregate_replicas([r.observed["metrics"] for r in pv.runs])
         out.append(pv)
     return out
+
+
+def mobility_study(pvs: list[PoolVariantRun]) -> dict[str, Any]:
+    """E27 (plan individualization-paso-2d, section 7.3): the concentration ``s`` of the
+    bites per arm, the spread of the control and the pre-registered readings. INFORMATIVE:
+    nothing here fails a run.
+
+    * validity: ``s_control >= 0.50`` (otherwise E27 is marked not valid and repeated with another N);
+    * plan section 7.3: a descent ``s_trat < s_control`` is predicted; ``|diff| <= 2 sigma_c`` is
+      "no descent" (investigate with measurement F) and ``s_trat > s_control + 2 sigma_c`` is outside
+      the prediction (sigma_c = standard deviation of ``s_control`` across the replicas);
+    * the delivery brief of F2: ``s_trat >= 0.9 s_control``.
+    """
+    import statistics
+
+    arms = {(pv.variant or "base"): pv.aggregate.get("s_top10") for pv in pvs}
+    ctl, trt = arms.get("control"), arms.get("treatment")
+    if not ctl or not trt:
+        return {"status": "pending", "reason": "s_top10 not observed in both arms (run with debug and transmission)"}
+    s_c, s_t = float(ctl["mean"]), float(trt["mean"])
+    sigma_c = statistics.stdev(ctl["values"]) if len(ctl["values"]) > 1 else 0.0
+    diff = s_t - s_c
+    if abs(diff) <= 2.0 * sigma_c:
+        reading = "no_descent"
+    elif diff < 0:
+        reading = "descent"
+    else:
+        reading = "above_control"
+    return {
+        "status": "ok",
+        "s_control": s_c, "s_treatment": s_t, "sigma_control": sigma_c,
+        "s_control_per_replica": ctl["values"], "s_treatment_per_replica": trt["values"],
+        "valid_s_control_ge_0.50": s_c >= 0.50,
+        "plan_7_3_reading": reading,
+        "treatment_ge_0.9_control": s_t >= 0.9 * s_c,
+        "ratio_treatment_over_control": (s_t / s_c) if s_c else None,
+    }
 
 
 def write_pool_reports(pvs: list[PoolVariantRun], out_root: Path = CHECK_DIR / "_pools") -> dict[str, Any]:
@@ -899,6 +1016,9 @@ def write_pool_reports(pvs: list[PoolVariantRun], out_root: Path = CHECK_DIR / "
     out_root.mkdir(parents=True, exist_ok=True)
     (out_root / f"{pvs[0].scenario_id}.pools.observed.json").write_text(
         json.dumps(report, indent=2, sort_keys=True))
+    if pvs[0].scenario_id in MOBILITY_IDS:
+        (out_root / f"{pvs[0].scenario_id}.study.json").write_text(
+            json.dumps(mobility_study(pvs), indent=2, sort_keys=True))
     return report
 
 

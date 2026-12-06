@@ -1080,6 +1080,58 @@ E28:
   gif: >-
     No transmission GIF is the object of this scenario.
 
+E27:
+  title: "Concentration of the bites with the daily mobility of people (informative)"
+  purpose: >-
+    Measures whether letting the people move changes how concentrated the human
+    bites are. The concentration s is the share of the human bites that fall on
+    the ten most bitten people. With fixed people the females that start from one
+    point converge on the same nearest person (s about 0.58 in the Accra reference
+    run); with the daily mobility the person nearest to the point changes from one
+    phase and day to the next, which should spread the bites. It is a measurement,
+    not an acceptance criterion: the criterion of the mechanism is that it
+    reproduces the published fractions and that, switched off, the run is
+    byte-identical (plan individualization-paso-2d, sections 2 and 7.3).
+  setup: >-
+    The synthetic AOI of 10 by 10 km with N = 100 000 people drawn uniformly (density
+    1e-3 per square metre, about 31 people within the 100 m carbon dioxide radius of a
+    point), a new layout for every replica; one thousand host-seeking females at the
+    centre of the AOI and 800 pools in the square kilometre around that point under
+    5 mm of rain a day, so that new females keep emerging from it; 30 days. Ten
+    replicas (seeds 20261202 to 20261211). Two arms: control (mobility.out_radius_person_m = 0,
+    the mechanism off) and treatment (the shipped constants: four phases, R = 1 000 m,
+    the out fractions of the table of section 4.4). PLAN-DEVIATION: the plan says "a fixed pool";
+    one pool alone gives no stream of emerging females in a run this short, so the
+    females are seeded at the point and the pool is a square kilometre of generated
+    pools around it, like E-DF.
+  implies: >-
+    The pre-registered readings are informative. Plan section 7.3: a descent
+    s_treatment < s_control is predicted; if the difference is within two standard
+    deviations of s_control across the replicas (sigma_c) there is no descent and the
+    cause is investigated with measurement F; s_treatment must not exceed s_control
+    + 2 sigma_c. The delivery brief of this phase adds the reading s_treatment >=
+    0.9 s_control. A result outside them does not stop the step. The study is a
+    zero-order one: the density of people near a point is the same in both arms, only
+    WHO is nearest changes.
+  expected: >-
+    Report only. Precondition: s_control >= 0.50, otherwise E27 is marked not valid and
+    repeated with another N. Reported per arm: s, the human bites, the people bitten
+    and the share of the bites on a person who was away from the cell of her home. The
+    study file adds s_control, s_treatment, sigma_c and the two readings.
+  closes: 'Paso 2d, F3 (concentration of the bites)'
+  executable_today: 'full'
+  today: >-
+    In the ten replicas s_control is 0.928 (sigma_c 0.017) and s_treatment 0.862 (a
+    descent of 0.066, about 3.9 sigma_c; the ratio 0.93 is above 0.9); 33 people
+    are bitten in the control and 48 in the treatment, and 10 percent of the bites of the
+    treatment fall outside the cell of the home of the person bitten
+  verified_now:
+    - "The scenario expands into two arms, draws the people per replica and sends no harness key to the engine"
+    - "REPORT: s, human bites, people bitten and the share of bites away from the home cell, per arm"
+    - "The precondition s_control >= 0.50 holds"
+  gif: >-
+    No transmission GIF is the object of this scenario.
+
 E-DF:
   title: "Smoke gate of the cycle with animals and no people (D-F)"
   purpose: >-

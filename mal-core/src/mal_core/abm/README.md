@@ -1,3 +1,24 @@
+- API on the grid: `set_mobility`, `is_out` (= `is_away`), `position`,
+  `displacement`, `is_indoor`, `fill_indoor_mask(day)` and, in F2, `set_phase(phase, day)`:
+  it writes `cur_x/cur_y = position(...)` and rebuilds the bin index (`build_spatial_index`),
+  so `nearest_to_segment`, `track_step` and the flights are unchanged. `set_phase(kPhaseHome)`
+  restores `cur = home` and only marks the index stale (`index_stale()`); a debug build asserts in
+  `nearest_to_segment` that it is not. `rebuild_cell_index_()` (population changed) drops the index
+  of the phase too (R-9). `index_builds()` counts the rebuilds.
+- Phase-major flight loop (`MosquitoSubmodel::cascade_feeding_pass`, only when
+  `MobilityConfig::enabled()`): `fill_indoor_mask(day)`, `set_phase(DAY)` (the index `q` and the
+  oracle read at the start of the day: `round_people_index()` is the same grid, rebuilt in place),
+  then for each phase with flight time `set_phase(p)` and all the pending females fly it in parallel;
+  the `FlightState` of every female is kept between phases (no `kBatch` split), the bite event
+  carries `position(person, phase, day)` and the cell of the home, and `set_phase(HOME)` ends
+  the flight. In `approx` mode only the females that will fly a person round are flown (the two
+  streams that decide it are read in a pre-pass). Output with the mechanism off is byte-identical
+  (`tools/abm_regression.py check --threads 1 4 8`, cases `plain`, `transmission`, `windy`, `rollouts`
+  run with the radius at 0; `mobility` and `mobility_windy` pin the mechanism on).
+  The `cascade_version` of the run manifest is `cascade-paso5-v1+mobility-2d` when it is on.
+- Tests: `tests/test_human_routines.cpp` (all the cases of the plan, A to S) and, for E27,
+  `tests/test_bite_scenarios.py`; the E00 bytes with the mechanism off in `tests/test_scenarios.py`.
+
 # mal-abm-fast — C++ ABM Engine
 
 Fast C++20 agent-based model engine for the **MalariaSentinel Centinela**. It
@@ -90,7 +111,8 @@ are in `animal_feeding.hpp`, the phase-1 interface in `round_model.hpp`):
 Every run writes `<stem>_run_manifest.json` (mode, model, cascade version, seeds,
 counters of the rounds); `--debug` also writes `<stem>_rounds_reference.jsonl`. The scenarios
 are E28 (adjustment of `p_animal` against the field human fraction) and E-DF (smoke
-gate of the cycle with animals and no people); E27 is reserved for the mobility plan.
+gate of the cycle with animals and no people); E27 (mobility, informative) measures the
+concentration of the human bites with the daily mobility off and on.
 
 Limitations of the plan (section 8 bis), all of them stated in the ABM document
 (`docs/concepts/abm/odd-2010-malariasentinel.tex`) and the ones tied to code in `animal_feeding.hpp`:
@@ -147,7 +169,7 @@ tests and `pools_dump` at once (the integrator's gate). The Python side of the
 pool design is tested with
 `uv run --project mal-core pytest mal-core/tests/test_pools_mirror.py`.
 
-## Daily mobility of people (plan `individualization-paso-2d`, step F1)
+## Daily mobility of people (plan `individualization-paso-2d`, steps F1 and F2)
 
 People have a sex and a fixed displacement, and in each phase of each day a
 fraction of them is away from home. Everything is a pure function of

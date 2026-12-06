@@ -1,0 +1,9 @@
+{
+ "base": "a22d354 (integration branch before the phase-major loop; E00, mobility.out_radius_person_m = 0, --debug)",
+ "parquet_sha256": {
+  "agents": "7e52f540e1d990d60b4608b29df215b33ea00a57ced908da0fb88a29c112bb6d",
+  "bites": "8f5c8b5ed38e0b11b7fc80de93367bff90c626ccdbfc6b68a079a20afd3850d4",
+  "humans": "18112ce26dc58678c3f72de1143e75034fb5413009dac2545c9224158056c270",
+  "mating": "4af8be936b4226e5f612965b95d7457617616ce86151c024b0832d46b2ec97a5"
+ }
+}
