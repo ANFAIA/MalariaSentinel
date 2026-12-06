@@ -73,15 +73,14 @@ def test_synthetic_people_follow_the_density_and_stay_inside_the_aoi():
     assert np.array_equal(p, ppl.synthetic_people(_spec(400.0, 0.3)))     # same seed, same layout
 
 
-def test_clustering_makes_the_nearest_neighbour_closer():
-    from scipy.spatial import cKDTree
+def test_clustering_raises_the_dispersion_of_the_counts_per_cell():
+    def dispersion(c):
+        p = ppl.synthetic_people(_spec(800.0, c, seed=9))
+        h, _, _ = np.histogram2d(p[:, 0], p[:, 1], bins=15)        # ~100 m cells over the window
+        h = h[h.sum(axis=1) > 0][:, h.sum(axis=0) > 0]
+        return h.var() / h.mean()
 
-    def mean_nn(c):
-        p = ppl.synthetic_people(_spec(1500.0, c, seed=9))
-        d, _ = cKDTree(p).query(p, k=2)
-        return d[:, 1].mean()
-
-    assert mean_nn(1.0) < 0.8 * mean_nn(0.0)
+    assert dispersion(1.0) > 2.0 * dispersion(0.0)
 
 
 def test_female_positions_stratify_the_distance_to_the_arrangement():
@@ -267,8 +266,10 @@ def test_a_model_trained_for_another_species_cascade_or_parameters_is_refused(ws
                            ({"cascade_hash": "0" * 16}, "cascade_params_hash")]:
         with pytest.raises(RuntimeError, match=what):
             attempt(**override)
-    with pytest.raises(RuntimeError, match="trained model q"):            # approx with no model at all
-        run_engine(ws, spec, species="coluzzii", wind_max_ms=0.0, mode="approx")
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    with pytest.raises(RuntimeError, match="cannot open"):                # approx with a directory with no model
+        run_engine(ws, spec, species="coluzzii", wind_max_ms=0.0, mode="approx", round_model_dir=empty)
 
 
 @needs_binary
@@ -277,13 +278,14 @@ def test_the_package_runs_end_to_end_on_a_tiny_sample(tmp_path):
 
     src = REPO_ROOT / "runs" / "synthetic" / "accra-synth-10x10"
     rep = run_package(tmp_path, aoi_src=src, n_train=24, n_test_lhs=8, accra_seeds_per_level=1, workers=2,
-                      positions=8, k=10, pilot_seeds=3, agg_seeds=2, boot=20, species_rows=("coluzzii", "gambiae_ss"))
+                      positions=8, k=10, pilot_seeds=3, agg_seeds=2, agg_females=2000, boot=20, species_rows=("coluzzii", "gambiae_ss"))
     assert set(rep["groups"]) == {"coluzzii", "gambiae_ss"}
     g = rep["groups"]["coluzzii"]
     assert len(g["curve"]) == 7 * 2 * 2 and g["front"] and g["recommendation_deployable"]["label"]
     assert rep["cascade"]["coluzzii"]["cascade_version"].startswith("cascade-paso8c-v1")
     assert rep["heuristic_mode_of_training"] == "oracle" and rep["dataset"]["seed_blocks"]["test_accra_reserved"]
     assert (tmp_path / "models" / "coluzzii.json").exists() and (tmp_path / "report.json").exists()
-    assert "aggregate_engine" in g and "margin" in g["aggregate_engine"]
+    assert g["aggregate_engine_front"] and all("verdict" in v for v in g["aggregate_engine_front"].values())
+    assert g["engine_cost"]["per_wind"] and rep["pilot_seed_deviation"]["coluzzii"]["scales"]
     # HITL: the report carries verdicts for every point and does not mark anything accepted
     assert g["verdicts"] and "accepted" not in json.dumps(rep)

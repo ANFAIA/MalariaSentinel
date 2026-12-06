@@ -49,9 +49,10 @@ def dataset_digest(df: pd.DataFrame) -> str:
     return h.hexdigest()[:10]
 
 
-def run_package(out: str | Path, *, aoi_src: str | Path, n_train: int = 300, n_test_lhs: int = 60,
-                accra_seeds_per_level: int = 2, workers: int = 4, positions: int = 24, k: int = 30,
-                pilot_seeds: int = 10, agg_seeds: int = 6, boot: int = 200, skip_aggregate: bool = False,
+def run_package(out: str | Path, *, aoi_src: str | Path, n_train: int = 1200, n_test_lhs: int = 100,
+                accra_seeds_per_level: int = 4, accra_positions: int = 100, workers: int = 4, positions: int = 24,
+                k: int = 30,
+                pilot_seeds: int = 10, agg_seeds: int = 6, agg_females: int = agg.AGG_FEMALES, boot: int = 200, skip_aggregate: bool = False,
                 species_rows: tuple[str, ...] = design.SPECIES_ROWS) -> dict[str, Any]:
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -67,7 +68,8 @@ def run_package(out: str | Path, *, aoi_src: str | Path, n_train: int = 300, n_t
     # -- pilot: deviation between seeds of the FULL model (before any heuristic) --------------
     pilot: dict[str, Any] = {}
     for g, rows in groups.items():
-        pilot[g] = agg.pilot_seed_deviation(ws, rows[0], n_seeds=pilot_seeds)
+        pilot[g] = agg.pilot_seed_deviation(ws, rows[0], n_seeds=pilot_seeds,
+                                            scales=(agg.PILOT_FEMALES, agg_females))
         print(f"pilot {g}: " + ", ".join(
             f"{n} females, wind {w}: rel SD {d['rel_sd']:.4f} (margin {d['margin']:.3f})"
             for n, pw in pilot[g]["scales"].items() for w, d in pw.items()), flush=True)
@@ -76,7 +78,7 @@ def run_package(out: str | Path, *, aoi_src: str | Path, n_train: int = 300, n_t
     # -- oracle labels ------------------------------------------------------------------------
     specs = (design.layouts_for("train", n_train, groups, design.SEED_TRAIN, positions=positions, k=k)
              + design.layouts_for("test_lhs", n_test_lhs, groups, design.SEED_TEST_LHS, positions=positions, k=k)
-             + design.accra_layouts(groups, ACCRA_WINDS_MS, accra_seeds_per_level, positions=40, k=k))
+             + design.accra_layouts(groups, ACCRA_WINDS_MS, accra_seeds_per_level, positions=accra_positions, k=k))
     t0 = time.perf_counter()
     data = col.collect(specs, out / "data", aoi_src=aoi_src, workers=workers)
     collect_s = time.perf_counter() - t0
@@ -124,12 +126,12 @@ def run_package(out: str | Path, *, aoi_src: str | Path, n_train: int = 300, n_t
         "dataset": {"digest": digest, "rows": int(len(data)), "females": int(data["k"].sum()),
                     "k_per_position": k, "positions_per_layout": positions, "n_train_layouts_per_group": n_train,
                     "n_test_lhs_layouts_per_group": n_test_lhs, "accra_winds_ms": list(ACCRA_WINDS_MS),
-                    "accra_seeds_per_level": accra_seeds_per_level,
+                    "accra_seeds_per_level": accra_seeds_per_level, "accra_positions": accra_positions,
                     "seed_blocks": {"train": design.SEED_TRAIN, "test_lhs_reserved": design.SEED_TEST_LHS,
                                     "test_accra_reserved": design.SEED_TEST_ACCRA, "pilot": design.SEED_PILOT,
                                     "aggregate": design.SEED_AGGREGATE, "design": design.DESIGN_SEED},
                     "collect_seconds": collect_s, "oracle_seconds_per_run_mean": float(meta["seconds"].mean()),
-                    "females_per_run_mean": float(meta["n_females"].mean())},
+                    "females_per_run_mean": float(meta["n_females"].mean()), "aggregate_females": agg_females},
         "pilot_seed_deviation": pilot,
         "criteria": {"ece_max": ECE_MAX, "aggregate_margin_base": agg.BASE_MARGIN, "log_loss_tolerance": LOGLOSS_TOL},
         "groups": {}}
@@ -140,7 +142,7 @@ def run_package(out: str | Path, *, aoi_src: str | Path, n_train: int = 300, n_t
         dep = sel[sel["family"].isin(["logistic", "tree"])].reset_index(drop=True)   # what the engine loads (D-B)
         dep["pareto"] = sweep.pareto_front(dep)
         dep_front = dep[dep["pareto"]].sort_values("cost_ns")
-        margin = pilot[g]["scales"][str(agg.AGG_FEMALES)]["0.0"]["margin"]     # the calm-wind margin (>= 5 %)
+        margin = pilot[g]["scales"][str(agg_females)]["0.0"]["margin"]     # the calm-wind margin (>= 5 %)
         verdict = lambda r: {"ece_ok": bool(r["test_ece"] <= ECE_MAX),
                              "rounds_aggregate_ok": bool(abs(r["test_agg_error"]) <= margin)}
         report["groups"][g] = {
@@ -179,8 +181,8 @@ def run_package(out: str | Path, *, aoi_src: str | Path, n_train: int = 300, n_t
                 c = report["cascade"][g]
                 save_model_json(m, str(path), model_id=f"{g}-{fs.label}-{pt['family']}-{digest}", species=rows[0],
                                 cascade_version=c["cascade_version"], cascade_hash=c["cascade_params_hash"])
-                ag = agg.approx_vs_oracle(ws, rows[0], path, n_seeds=agg_seeds, inseminated=True)
-                ag["verdict"] = agg.verdict(ag, pilot[g])
+                ag = agg.approx_vs_oracle(ws, rows[0], path, n_seeds=agg_seeds, inseminated=True, n_females=agg_females)
+                ag["verdict"] = agg.verdict(ag, pilot[g], agg_females)
                 by_point[f"{fs.label}/{pt['family']}"] = ag
                 print(f"aggregate {g} {fs.label}/{pt['family']}: " + ", ".join(
                     f"wind {w}: {d['paired_rel_diff_mean']:+.3f}" for w, d in ag["per_wind"].items()), flush=True)
@@ -188,10 +190,11 @@ def run_package(out: str | Path, *, aoi_src: str | Path, n_train: int = 300, n_t
             rec = gr["recommendation_deployable"]
             fam = rec["family"]
             ag_unins = agg.approx_vs_oracle(ws, rows[0], model_dir / f"{rows[0]}.json", n_seeds=agg_seeds,
-                                            inseminated=False)
-            ag_unins["verdict"] = agg.verdict(ag_unins, pilot[g])
+                                            inseminated=False, n_females=agg_females)
+            ag_unins["verdict"] = agg.verdict(ag_unins, pilot[g], agg_females)
             gr["aggregate_engine_uninseminated_with_swarm"] = ag_unins
-            gr["engine_cost"] = agg.engine_cost(ws, rows[0], model_dir / f"{rows[0]}.json")
+            gr["engine_cost"] = agg.engine_cost(ws, rows[0], model_dir / f"{rows[0]}.json",
+                                                sizes=(agg_females, 10 * agg_females))
             gr["rounds_vs_bites"] = {
                 "note": "criterion (b) at the engine: human bites per female-day, approx against oracle, same seeds. "
                         "The human-ROUND aggregate (sum q / sum truth) is in the sweep (test_agg_error); the bite aggregate "

@@ -173,6 +173,7 @@ def read_reference(path: Path) -> dict[str, np.ndarray]:
 
 def run_engine(ws: Workspace, spec: dict[str, Any], *, species: str, wind_max_ms: float,
                mode: str = "oracle", round_model: str | Path | None = None,
+               round_model_dir: str | Path | None = None,
                config_overrides: dict[str, Any] | None = None, debug: bool = True,
                out_dir: Path | None = None, keep: bool = False, flight_threads: int = 2,
                timeout: int = 1800) -> RunResult:
@@ -195,6 +196,8 @@ def run_engine(ws: Workspace, spec: dict[str, Any], *, species: str, wind_max_ms
         kw: dict[str, Any] = dict(heuristic_mode=mode, threads=flight_threads)
         if round_model is not None:
             kw["round_model"] = str(round_model)
+        if round_model_dir is not None:
+            kw["round_model_dir"] = str(round_model_dir)
         res = run_abm_from_manifest(
             aoi=AOI_SLUG, data_root=ws.root, scenario=SCENARIO_ID, bbox=AOI_BBOX, year=2024, month=6,
             days=int(spec["days"]), seed=int(spec["seed"]), output_dir=out_dir,

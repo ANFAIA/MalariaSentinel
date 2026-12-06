@@ -9,6 +9,9 @@ from typing import Any
 
 log = logging.getLogger(__name__)
 
+# The trained models q of the calibration package, one `<species row>.json` each (stage C2).
+DEFAULT_ROUND_MODEL_DIR = Path(__file__).resolve().parents[3] / "config" / "round_models"
+
 class CppAbmWrapper:
     """Thin Python wrapper that drives the compiled C++ ABM binary.
 
@@ -303,6 +306,14 @@ def run_abm_from_manifest(
         value = kwargs.pop(key, None)
         if value is not None:
             flags[key] = value
+
+    # Non-human bites, phase 1 (plan individualization-calibracion-picaduras, stage C2): the
+    # default heuristic mode is `approx`, which needs the trained model q of the calibration
+    # package. Unless the caller names a model (`round_model`, `round_model_dir`) or runs the
+    # `oracle`, the shipped models of the species are passed.
+    if (kwargs.get("heuristic_mode") != "oracle" and "round_model" not in kwargs
+            and "round_model_dir" not in kwargs and DEFAULT_ROUND_MODEL_DIR.is_dir()):
+        flags["round_model_dir"] = str(DEFAULT_ROUND_MODEL_DIR)
 
     flags.update(kwargs)
 
