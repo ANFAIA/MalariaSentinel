@@ -137,36 +137,73 @@ bool is_round_feature(const std::string& name);
 /// trained q is valid for ONE cascade, plan section 6, point 10).
 std::string cascade_params_hash(const CascadeParams& p);
 
-/// Logistic regression q = sigmoid(b + sum_i w_i (f_i - mean_i) / scale_i) over named
-/// features (decision D-B, the default form). Loaded from the JSON the calibration
-/// package writes (schema `malaria-sentinel.round-model`, version 1).
-class LogisticRoundModel : public RoundModel {
+/// What every trained model carries (the file written by the calibration package).
+struct RoundModelMeta {
+    std::string family;                      ///< "logistic" | "tree"
+    std::string model_id;                    ///< version() = family + ":" + model_id
+    std::string species;                     ///< `species.<row>` the model was trained for
+    std::string cascade_version;             ///< kCascadeVersion[Mobility] it was trained under
+    std::string cascade_hash;                ///< cascade_params_hash of that cascade
+    std::string trained_heuristic_mode;      ///< mode of the training runs ("oracle")
+    std::vector<std::string> features;
+    double query_radius_m = kRoundMaxRadiusM;///< scan radius (the largest radius of the model)
+};
+
+/// A model loaded from the package's JSON (schema `malaria-sentinel.round-model`, version 1):
+/// the people scan, the wind and the animal density are read once, and the family evaluates q.
+class TrainedRoundModel : public RoundModel {
 public:
-    struct Spec {
-        std::string model_id;                    ///< version() = "logistic:" + model_id
-        std::string species;                     ///< `species.<row>` the model was trained for
-        std::string cascade_version;             ///< kCascadeVersion[Mobility] it was trained under
-        std::string cascade_hash;                ///< cascade_params_hash of that cascade
-        std::string trained_heuristic_mode;      ///< mode of the training runs ("oracle")
-        std::vector<std::string> features;
+    /// Reads and validates a file; the family decides the class (D-B: `logistic` is the default
+    /// form, `tree` the small alternative). Throws std::invalid_argument / std::runtime_error.
+    static std::shared_ptr<TrainedRoundModel> from_file(const std::string& path);
+    static std::shared_ptr<TrainedRoundModel> from_json_text(const std::string& text);
+
+    double q(const RoundContext& ctx) const final;
+    /// q from raw inputs already read (the package's parity test uses it).
+    virtual double q_from_inputs(const RoundInputs& in) const = 0;
+    std::string version() const override { return meta_.family + ":" + meta_.model_id; }
+    const RoundModelMeta& meta() const { return meta_; }
+
+protected:
+    explicit TrainedRoundModel(RoundModelMeta meta);
+    RoundModelMeta meta_;
+    double scan_radius_m_ = kRoundMaxRadiusM;
+    bool needs_crowd_ = false;
+};
+
+/// Logistic regression q = sigmoid(b + sum_i w_i (f_i - mean_i) / scale_i) over named
+/// features (decision D-B, the default form).
+class LogisticRoundModel : public TrainedRoundModel {
+public:
+    struct Spec : RoundModelMeta {
         std::vector<double> mean, scale, coef;
         double intercept = 0.0;
-        double query_radius_m = kRoundMaxRadiusM;///< scan radius (the largest radius of the model)
     };
     explicit LogisticRoundModel(Spec spec);          ///< validates (throws std::invalid_argument)
-    static std::shared_ptr<LogisticRoundModel> from_file(const std::string& path);
     static std::shared_ptr<LogisticRoundModel> from_json_text(const std::string& text);
-
-    double q(const RoundContext& ctx) const override;
-    /// q from raw inputs already read (the package's parity test uses it).
-    double q_from_inputs(const RoundInputs& in) const;
-    std::string version() const override { return "logistic:" + spec_.model_id; }
+    double q_from_inputs(const RoundInputs& in) const override;
     const Spec& spec() const { return spec_; }
 
 private:
     Spec spec_;
-    double scan_radius_m_ = kRoundMaxRadiusM;
-    bool needs_crowd_ = false;
+};
+
+/// Small regression tree over named features (decision D-B, the alternative): `feature[i] < 0`
+/// marks a leaf holding `value[i]`; otherwise go to `left[i]` when float(f) <= threshold[i]
+/// (the comparison of scikit-learn, which casts X to float32), else to `right[i]`.
+class TreeRoundModel : public TrainedRoundModel {
+public:
+    struct Spec : RoundModelMeta {
+        std::vector<int32_t> feature, left, right;
+        std::vector<double> threshold, value;
+    };
+    explicit TreeRoundModel(Spec spec);              ///< validates the tree (throws std::invalid_argument)
+    static std::shared_ptr<TreeRoundModel> from_json_text(const std::string& text);
+    double q_from_inputs(const RoundInputs& in) const override;
+    const Spec& spec() const { return spec_; }
+
+private:
+    Spec spec_;
 };
 
 }  // namespace mal_abm_fast

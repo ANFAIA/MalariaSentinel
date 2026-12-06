@@ -181,7 +181,43 @@ TEST(LogisticRoundModel, RefusesWhatIsNotAnImplementedWellFormedModel) {
                  std::invalid_argument);                          // 200 m > query_radius_m 150
     EXPECT_THROW(LogisticRoundModel::from_json_text("{"), std::invalid_argument);
     EXPECT_THROW(LogisticRoundModel::from_json_text("{\"schema\":\"other\"}"), std::invalid_argument);
-    EXPECT_THROW(LogisticRoundModel::from_file("/nonexistent/q.json"), std::runtime_error);
+    EXPECT_THROW(TrainedRoundModel::from_file("/nonexistent/q.json"), std::runtime_error);
+}
+
+// ---- the tree ---------------------------------------------------------------------
+
+std::string tree_json(const std::string& nodes_extra = "") {
+    // node 0: d_near <= 0.5 ? node 1 : node 2 ; node 1: ln_n_100 <= 1.0 ? leaf 0.2 : leaf 0.9 ; node 2: leaf 0.05
+    return std::string("{\"schema\":\"malaria-sentinel.round-model\",\"schema_version\":1,\"family\":\"tree\",") +
+           "\"model_id\":\"t2\",\"species\":\"coluzzii\",\"cascade_version\":\"cascade-paso8c-v1\"," +
+           "\"cascade_params_hash\":\"0123456789abcdef\",\"heuristic_mode\":\"oracle\"," +
+           "\"features\":[\"d_near\",\"ln_n_100\"],\"query_radius_m\":200.0," +
+           "\"node_feature\":[0,1,-1,-1,-1],\"node_threshold\":[0.5,1.0,0,0,0]," +
+           "\"node_left\":[1,3,-1,-1,-1],\"node_right\":[2,4,-1,-1,-1]," +
+           "\"node_value\":[0,0,0.05,0.2,0.9]" + nodes_extra + "}";
+}
+
+TEST(TreeRoundModel, WalksTheNodesWithTheFloatComparisonOfScikitLearn) {
+    const auto m = TrainedRoundModel::from_json_text(tree_json());
+    EXPECT_EQ(m->version(), "tree:t2");
+    RoundInputs in;
+    in.d_nearest_m = 40.0f;               // 40 / 200 = 0.2 <= 0.5: left
+    in.n = {0, 0, 1, 0, 0, 0, 0};         // ln1p(1) = 0.693 <= 1.0: leaf 3
+    EXPECT_DOUBLE_EQ(m->q_from_inputs(in), 0.2);
+    in.n = {0, 0, 3, 0, 0, 0, 0};         // ln1p(3) = 1.386 > 1.0: leaf 4
+    EXPECT_DOUBLE_EQ(m->q_from_inputs(in), 0.9);
+    in.d_nearest_m = -1.0f;               // nobody: 1.0 > 0.5: right
+    EXPECT_DOUBLE_EQ(m->q_from_inputs(in), 0.05);
+}
+
+TEST(TreeRoundModel, RefusesAMalformedTree) {
+    std::string bad = tree_json();
+    bad.replace(bad.find("\"node_left\":[1,3"), 16, "\"node_left\":[0,3");     // a child that is not after its parent
+    EXPECT_THROW(TrainedRoundModel::from_json_text(bad), std::invalid_argument);
+    std::string leaf = tree_json();
+    leaf.replace(leaf.find("0.9"), 3, "1.9");                                       // a leaf that is not a probability
+    EXPECT_THROW(TrainedRoundModel::from_json_text(leaf), std::invalid_argument);
+    EXPECT_THROW(TrainedRoundModel::from_json_text(model_json("forest")), std::invalid_argument);
 }
 
 // ---- approx + mobility + swarm, end to end ------------------------------------

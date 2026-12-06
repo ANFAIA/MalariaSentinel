@@ -105,38 +105,48 @@ std::string cascade_params_hash(const CascadeParams& p) {
     return os.str();
 }
 
-LogisticRoundModel::LogisticRoundModel(Spec spec) : spec_(std::move(spec)) {
+TrainedRoundModel::TrainedRoundModel(RoundModelMeta meta) : meta_(std::move(meta)) {
+    if (meta_.model_id.empty()) throw std::invalid_argument("round model: empty model_id");
+    double rmax = 0.0;
+    bool uses_d_near = false;
+    for (const std::string& f : meta_.features) {
+        if (!is_round_feature(f)) throw std::invalid_argument("round model: unknown feature '" + f + "'");
+        const int ci = count_feature_index(f);
+        if (ci >= 0) rmax = std::max(rmax, kRoundRadiiM[static_cast<size_t>(ci)]);
+        if (f == "d_near") uses_d_near = true;
+        if (f == "crowd") needs_crowd_ = true;
+    }
+    if (!(meta_.query_radius_m >= 50.0) || meta_.query_radius_m > kRoundMaxRadiusM) {
+        throw std::invalid_argument("round model: query_radius_m must be in [50, 300]");
+    }
+    if (rmax > meta_.query_radius_m + 1e-9) {
+        throw std::invalid_argument("round model: a count feature exceeds query_radius_m");
+    }
+    scan_radius_m_ = meta_.query_radius_m;
+    // A model with no people feature at all (wind/animals only) scans nothing.
+    if (rmax == 0.0 && !uses_d_near && !needs_crowd_) scan_radius_m_ = 0.0;
+}
+
+double TrainedRoundModel::q(const RoundContext& ctx) const {
+    RoundInputs in;
+    compute_round_inputs(ctx.people, ctx.x, ctx.y, ctx.wind, ctx.animals_per_km2,
+                         scan_radius_m_, needs_crowd_, in);
+    return q_from_inputs(in);
+}
+
+LogisticRoundModel::LogisticRoundModel(Spec spec) : TrainedRoundModel(spec), spec_(std::move(spec)) {
     const size_t k = spec_.features.size();
-    if (spec_.model_id.empty()) throw std::invalid_argument("round model: empty model_id");
     if (spec_.mean.size() != k || spec_.scale.size() != k || spec_.coef.size() != k) {
         throw std::invalid_argument("round model: mean, scale and coef must have one entry per feature");
     }
     if (!std::isfinite(spec_.intercept)) throw std::invalid_argument("round model: non-finite intercept");
-    double rmax = 0.0;
-    bool uses_d_near = false;
     for (size_t i = 0; i < k; ++i) {
-        if (!is_round_feature(spec_.features[i])) {
-            throw std::invalid_argument("round model: unknown feature '" + spec_.features[i] + "'");
-        }
         if (!std::isfinite(spec_.mean[i]) || !std::isfinite(spec_.coef[i]) ||
             !(spec_.scale[i] > 0.0) || !std::isfinite(spec_.scale[i])) {
             throw std::invalid_argument("round model: non-finite or non-positive scale for '" +
                                         spec_.features[i] + "'");
         }
-        const int ci = count_feature_index(spec_.features[i]);
-        if (ci >= 0) rmax = std::max(rmax, kRoundRadiiM[static_cast<size_t>(ci)]);
-        if (spec_.features[i] == "d_near") uses_d_near = true;
-        if (spec_.features[i] == "crowd") needs_crowd_ = true;
     }
-    if (!(spec_.query_radius_m >= 50.0) || spec_.query_radius_m > kRoundMaxRadiusM) {
-        throw std::invalid_argument("round model: query_radius_m must be in [50, 300]");
-    }
-    if (rmax > spec_.query_radius_m + 1e-9) {
-        throw std::invalid_argument("round model: a count feature exceeds query_radius_m");
-    }
-    scan_radius_m_ = spec_.query_radius_m;
-    // A model with no people feature at all (wind/animals only) scans nothing.
-    if (rmax == 0.0 && !uses_d_near && !needs_crowd_) scan_radius_m_ = 0.0;
 }
 
 double LogisticRoundModel::q_from_inputs(const RoundInputs& in) const {
@@ -148,14 +158,59 @@ double LogisticRoundModel::q_from_inputs(const RoundInputs& in) const {
     return 1.0 / (1.0 + std::exp(-z));
 }
 
-double LogisticRoundModel::q(const RoundContext& ctx) const {
-    RoundInputs in;
-    compute_round_inputs(ctx.people, ctx.x, ctx.y, ctx.wind, ctx.animals_per_km2,
-                         scan_radius_m_, needs_crowd_, in);
-    return q_from_inputs(in);
+TreeRoundModel::TreeRoundModel(Spec spec) : TrainedRoundModel(spec), spec_(std::move(spec)) {
+    const size_t n = spec_.feature.size();
+    if (n == 0 || spec_.left.size() != n || spec_.right.size() != n || spec_.threshold.size() != n ||
+        spec_.value.size() != n) {
+        throw std::invalid_argument("round model: the tree arrays must have one entry per node");
+    }
+    const int32_t nf = static_cast<int32_t>(spec_.features.size());
+    for (size_t i = 0; i < n; ++i) {
+        if (spec_.feature[i] < 0) {                       // leaf
+            if (!(spec_.value[i] >= 0.0 && spec_.value[i] <= 1.0)) {
+                throw std::invalid_argument("round model: a leaf value is not a probability");
+            }
+            continue;
+        }
+        if (spec_.feature[i] >= nf || !std::isfinite(spec_.threshold[i])) {
+            throw std::invalid_argument("round model: a split names a feature or threshold that does not exist");
+        }
+        // Children come after their parent (a tree has no cycle): a topological order check.
+        if (spec_.left[i] <= static_cast<int32_t>(i) || spec_.right[i] <= static_cast<int32_t>(i) ||
+            spec_.left[i] >= static_cast<int32_t>(n) || spec_.right[i] >= static_cast<int32_t>(n)) {
+            throw std::invalid_argument("round model: a child index is out of order or out of range");
+        }
+    }
 }
 
-std::shared_ptr<LogisticRoundModel> LogisticRoundModel::from_json_text(const std::string& text) {
+double TreeRoundModel::q_from_inputs(const RoundInputs& in) const {
+    // Only the features on the path are computed (a name lookup per node would cost more than the walk).
+    int32_t node = 0;
+    while (spec_.feature[static_cast<size_t>(node)] >= 0) {
+        const size_t i = static_cast<size_t>(node);
+        const double f = round_feature_value(spec_.features[static_cast<size_t>(spec_.feature[i])], in,
+                                             spec_.query_radius_m);
+        node = static_cast<float>(f) <= spec_.threshold[i] ? spec_.left[i] : spec_.right[i];
+    }
+    return spec_.value[static_cast<size_t>(node)];
+}
+
+namespace {
+
+RoundModelMeta read_meta(const nlohmann::json& j, const std::string& family) {
+    RoundModelMeta m;
+    m.family = family;
+    m.model_id = j.at("model_id").get<std::string>();
+    m.species = j.at("species").get<std::string>();
+    m.cascade_version = j.at("cascade_version").get<std::string>();
+    m.cascade_hash = j.at("cascade_params_hash").get<std::string>();
+    m.trained_heuristic_mode = j.at("heuristic_mode").get<std::string>();
+    m.features = j.at("features").get<std::vector<std::string>>();
+    m.query_radius_m = j.at("query_radius_m").get<double>();
+    return m;
+}
+
+nlohmann::json parse_checked(const std::string& text) {
     nlohmann::json j;
     try {
         j = nlohmann::json::parse(text);
@@ -168,30 +223,53 @@ std::shared_ptr<LogisticRoundModel> LogisticRoundModel::from_json_text(const std
     if (j.value("schema_version", 0) != 1) {
         throw std::invalid_argument("round model: unsupported schema_version (expected 1)");
     }
-    if (j.value("family", "") != "logistic") {
-        throw std::invalid_argument("round model: family '" + j.value("family", "") +
-                                    "' is not implemented in the engine (only 'logistic', decision D-B)");
-    }
+    return j;
+}
+
+}  // namespace
+
+std::shared_ptr<LogisticRoundModel> LogisticRoundModel::from_json_text(const std::string& text) {
+    const nlohmann::json j = parse_checked(text);
+    if (j.value("family", "") != "logistic") throw std::invalid_argument("round model: family is not 'logistic'");
     Spec s;
     try {
-        s.model_id = j.at("model_id").get<std::string>();
-        s.species = j.at("species").get<std::string>();
-        s.cascade_version = j.at("cascade_version").get<std::string>();
-        s.cascade_hash = j.at("cascade_params_hash").get<std::string>();
-        s.trained_heuristic_mode = j.at("heuristic_mode").get<std::string>();
-        s.features = j.at("features").get<std::vector<std::string>>();
+        static_cast<RoundModelMeta&>(s) = read_meta(j, "logistic");
         s.mean = j.at("mean").get<std::vector<double>>();
         s.scale = j.at("scale").get<std::vector<double>>();
         s.coef = j.at("coef").get<std::vector<double>>();
         s.intercept = j.at("intercept").get<double>();
-        s.query_radius_m = j.at("query_radius_m").get<double>();
     } catch (const nlohmann::json::exception& e) {
         throw std::invalid_argument(std::string("round model: ") + e.what());
     }
     return std::make_shared<LogisticRoundModel>(std::move(s));
 }
 
-std::shared_ptr<LogisticRoundModel> LogisticRoundModel::from_file(const std::string& path) {
+std::shared_ptr<TreeRoundModel> TreeRoundModel::from_json_text(const std::string& text) {
+    const nlohmann::json j = parse_checked(text);
+    if (j.value("family", "") != "tree") throw std::invalid_argument("round model: family is not 'tree'");
+    Spec s;
+    try {
+        static_cast<RoundModelMeta&>(s) = read_meta(j, "tree");
+        s.feature = j.at("node_feature").get<std::vector<int32_t>>();
+        s.threshold = j.at("node_threshold").get<std::vector<double>>();
+        s.left = j.at("node_left").get<std::vector<int32_t>>();
+        s.right = j.at("node_right").get<std::vector<int32_t>>();
+        s.value = j.at("node_value").get<std::vector<double>>();
+    } catch (const nlohmann::json::exception& e) {
+        throw std::invalid_argument(std::string("round model: ") + e.what());
+    }
+    return std::make_shared<TreeRoundModel>(std::move(s));
+}
+
+std::shared_ptr<TrainedRoundModel> TrainedRoundModel::from_json_text(const std::string& text) {
+    const std::string family = parse_checked(text).value("family", "");
+    if (family == "logistic") return LogisticRoundModel::from_json_text(text);
+    if (family == "tree") return TreeRoundModel::from_json_text(text);
+    throw std::invalid_argument("round model: family '" + family +
+                                "' is not implemented in the engine (only 'logistic' and 'tree', decision D-B)");
+}
+
+std::shared_ptr<TrainedRoundModel> TrainedRoundModel::from_file(const std::string& path) {
     std::ifstream f(path);
     if (!f.is_open()) throw std::runtime_error("round model: cannot open '" + path + "'");
     std::stringstream ss;

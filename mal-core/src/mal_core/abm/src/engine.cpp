@@ -552,8 +552,8 @@ const char* Engine::cascade_version() const {
 }
 
 void Engine::load_round_model(const std::string& path) {
-    const std::shared_ptr<LogisticRoundModel> m = LogisticRoundModel::from_file(path);
-    const LogisticRoundModel::Spec& s = m->spec();
+    const std::shared_ptr<TrainedRoundModel> m = TrainedRoundModel::from_file(path);
+    const RoundModelMeta& s = m->meta();
     const std::string row = species_row_name(species_params_.id);
     auto refuse = [&](const std::string& what) {
         throw std::runtime_error(
