@@ -6,12 +6,13 @@
 
 ---
 
-Resumen propio, a partir del resumen de PubMed.
+Resumen propio, a partir del texto completo (leído el 2026-12-06).
 
-- Distrito de Nchelenge (transmisión alta): 84 participantes reclutados, 82 con datos, un mes de GPS cada uno.
-- Los hombres viajaron más lejos y pasaron más tiempo fuera de casa; sin diferencias significativas por estación ni edad. Incidencia mensual de malaria de 22 %.
-- Las cifras de horas fuera (4,7 h/día; 1,6 h por noche en horas de picadura) que se citan en el estudio previo del autor no figuran en el resumen y no se han verificado aquí.
+- Distrito de Nchelenge (transmisión alta): 84 participantes reclutados, 82 con datos, un mes de GPS cada uno; ≥ 13 años; 37 % hombres. «Fuera de casa» = a más de 50 m de la vivienda. **Horas pico de picadura = 18:00–06:00** (nota a de la tabla 3).
+- Global: mediana de **4,7 h/día fuera** (RIC 1,9–8,4) y **1,6 h por noche** en horas pico (RIC 0,6–4,3). Un tercio de los participantes residía en más de una vivienda.
+- Tabla 3 (medianas, hombres frente a mujeres): horas fuera al día 6,4 frente a 3,8 (p = 0,02); horas fuera por noche 2,9 frente a 1,3 (p = 0,06); distancia por día 5,9 frente a 2,4 km (p = 0,003); distancia por noche 2,4 frente a 1,4 km (p = 0,01); distancia máxima a casa 8,7 frente a 3,2 km (p = 0,03). La distancia es recorrida, no desplazamiento.
+- Sin diferencias significativas por estación ni por edad (< 18 frente a ≥ 18) en horas fuera. Incidencia mensual de malaria de 22 %.
 
 ## Relevancia para MalariaSentinel (Paso 2d)
 
-Contexto de la variación por sexo; no se usa para un parámetro.
+Fuente de la fracción de DAY por sexo y del reparto hombre/mujer (plan § 5.1, derivación D) y soporte del radio de 1 000 m.

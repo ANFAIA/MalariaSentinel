@@ -6,14 +6,15 @@
 
 ---
 
-Resumen propio, a partir del resumen de PubMed.
+Resumen propio, a partir del texto completo (leído el 2026-12-06).
 
-- Muestra de conveniencia de una cohorte de Macha (distrito de Choma), con un GPS durante un mes, octubre de 2013 a agosto de 2014.
-- Mediana de **10,6 %** del tiempo fuera del recinto familiar (RIC 5,8–23,8), que baja a **5,6 %** (RIC 1,7–14,9) en las horas de picadura de anofelinos.
-- Más movimiento de larga distancia en estación seca.
+- 62 personas con GPS un mes (octubre de 2013 a agosto de 2014), muestra de conveniencia de una cohorte de Macha, distrito de Choma. Horas pico de picadura de *An. arabiensis* en la zona: **19:00–06:00**.
+- Mediana de **10,6 %** del tiempo fuera del recinto familiar (RIC 5,8–23,8), que baja a **5,6 %** (RIC 1,7–14,9) en horas pico. Sin tendencia estacional en el tiempo fuera.
+- La estación sólo cambia los viajes largos: más lejos y durante más tiempo desde abril, al acabar las lluvias.
+- No se pudo medir el tiempo al aire libre dentro del recinto (resolución del GPS).
 
 Es una fracción de **tiempo** de la mediana de personas, no una fracción de personas fuera en un instante.
 
 ## Relevancia para MalariaSentinel (Paso 2d)
 
-Cota baja de la fracción de gente fuera de casa en la fase de salida (D-9 del plan).
+Cota baja de la fracción fuera de día: (10,6·24 − 5,6·11)/13 ≈ 14,8 % (plan § 5.1, derivación D).

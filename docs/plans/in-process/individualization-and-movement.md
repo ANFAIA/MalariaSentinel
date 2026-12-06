@@ -2607,7 +2607,7 @@ Prioridad declarada: **consistencia con la realidad sobre estabilidad de identif
 | 9 | 7 | ~~Estado acuático por celda~~ **sustituido** por `charcas-individuales.md` (registro de charcas; el adulto emerge en la posición de la charca) | 8 |
 | 10 | 9 | ~~Elección del sitio de oviposición por el hábitat~~ **sustituido** por `charcas-individuales.md` (elección de charca a ≤ 70 m con opción «ninguna») | 9 |
 | 11 | 2c *(reformado)* | Calibración de picaduras no humanas (§15.2; `individualization-calibracion-picaduras.md`) | 10 |
-| 12 | 2d *(nuevo)* | Movilidad cotidiana de **personas** con rutinas predefinidas compartidas (§15.3; `individualization-paso-2d.md`) | 11 |
+| 12 | 2d *(nuevo)* | Movilidad cotidiana de **personas**: fracción fuera por fase, día y sexo, destino fijo por persona (§15.3; `individualization-paso-2d.md`) | 11 |
 | 13 | 8 | Machos, sitios de enjambre, cupos y alarma. Nace en la posición de la charca (`charcas-individuales.md`) | 12 |
 | 14 | 10 | Modos definitivos y cobertura de los escenarios | 13 |
 | 15 | 11 | Contratos y consumidores: **parcialmente hecho** por `charcas-individuales.md` (esquema v4, `habitat` 5.0, `cogs_state` 5.0, claves retiradas); queda lo que traen 3, 6, 8 y 2d | 14 |
@@ -2740,34 +2740,31 @@ siendo diario.
     el contacto.
 *   **Alcance:** personas (ya no hay ganado individual). Los individuos de 2a pasan de
     posición fija (`home`) a posición que varía por fase del día.
-*   **Corrección y límite (2026-12-03):** con rutina fija y una sola fase de salida este
-    paso **no baja** la concentración de picaduras (la densidad de personas cerca de un
-    punto no cambia en media); su valor es aportar la posición fuera de casa y la fracción
-    de salida que usa el plan de calibración. Ver `individualization-paso-2d.md`.
-*   **Mecanismo (barato en CPU y RAM):** no se simula un camino por individuo. Se genera
-    **una vez por corrida**, con semilla, una biblioteca de `K` **rutinas**, con
-    `K` = `x` % de la población (`x` entre 10 y 20 [EP], clave nueva). Una rutina es
-    una lista de desplazamientos **relativos a la casa**, uno por fase del día
-    (fases de 12/4/6/2 h de §15): salir al azar y **volver** al sitio de origen. Cada
-    individuo guarda sólo un `routine_id` (`uint32`, 4 B: K supera 65 535 en Accra; asignado por función pura de
-    (semilla, `human_id`)); su posición en una fase es `home + rutina[fase]`, calculada
-    al vuelo. Las rutinas se repiten cada día.
-*   **Coste:** RAM = 4 B por individuo + `K × 2` valores (un desplazamiento por rutina); CPU = una suma por
-    individuo y fase. Es lo que el movimiento antiguo (borrado el 2026-11-19) pagaba con
-    datos externos (`mobility_*`) y por celda.
-*   **Diferencias entre grupos (obsoleto, sin ganado individual):** personas con radio de salida mayor; ganado con radio
-    corto (pastoreo) y su propia biblioteca. Los radios son `[EP]` y claves nuevas en las
-    cinco superficies (§12.1).
+*   **Actualización (2026-12-06):** este apartado lo sustituye `individualization-paso-2d.md`
+    (v6; en caso de discrepancia manda ese documento). La movilidad reproduce la conducta
+    **publicada**: una fracción de personas fuera de casa por fase del día y por sexo,
+    distinta cada día, con un destino fijo por persona. Bajar la concentración de picaduras
+    **no** es criterio de aceptación; se mide en E27 como información.
+*   **Mecanismo (resumen; detalle en el plan del paso):** no se simula un camino por
+    individuo. Cada persona tiene un desplazamiento fijo `o_i` (disco uniforme de radio
+    `R = 1 000 m`, calculado por función pura de `(semilla, human_id)`; **no hay biblioteca
+    de rutinas ni `routine_id`**, D-15). En cada fase y día, `is_out(i, fase, día)` decide
+    por hash si la persona está en `casa + o_i` o en casa, con fracciones por fase y sexo
+    de estudios publicados (Odero 2024, Hast 2019, Searle 2017). El sexo sale de WorldPop
+    (fracción de hombres por celda). `indoor_mask` guarda, por fase, si la persona en casa
+    está dentro de la vivienda (Odero 2024).
+*   **Coste (medido con el código real, 2026-12-06):** RAM nueva ≈ 11 MB (sexo e
+    `indoor_mask`, 1 B cada uno por persona); CPU ≈ 0,29 s por día en Accra (5,6 M de
+    personas, un hilo): posiciones de las 4 fases e índice reconstruido en cada fase.
 *   **Interacción con la cascada:** el índice espacial por bins de 25 m
-    (`HumanCompartmentGrid::nearest_to_segment`) debe reconstruirse por fase, porque las
-    posiciones cambian; el coste de reindexar es parte de lo que se mide.
+    (`HumanCompartmentGrid::nearest_to_segment`) se reconstruye en cada fase (un único
+    índice, no uno por fase); la cascada no cambia porque lee `cur_x/cur_y`.
 *   **Escenario que lo cierra:** uno nuevo (**E27**; el catálogo llega a E26 con E23
     libre) con varias personas alrededor de un mosquito: la fracción de picaduras sobre
     las 10 personas más picadas baja respecto del 58 % medido sin movilidad; cálculo a
     mano pre-registrado antes de codificar. Se repite la corrida de Accra a 60 d.
-*   **Preguntas abiertas:** valor de `x`; si la rutina del día varía (p. ej. rotación
-    `(routine_id + día) mod K`) o es fija; radios de salida; si la persona en
-    su rutina puede quedar dentro de una vivienda (protección) —fuera de esta iteración.
+*   **Preguntas abiertas:** ninguna decisión abierta en el plan del paso (D-1 a D-15
+    cerradas). Orden: primero la calibración de picaduras (§15.2), luego la fase 2 de este paso.
 
 #### 15.2 — Calibración de picaduras no humanas (Paso 2c reformado)
 
@@ -3890,27 +3887,16 @@ se publica en el documento ABM, apéndice «Scenario harness», generada por
 
 ### Paso 2d — Movilidad cotidiana con rutinas predefinidas
 
-*   **`mal-core/src/mal_core/abm/include/mal_abm_fast/human_state.hpp`** y **`src/human_state.cpp`**
-    (modifican) — `routine_id` (`uint32`) en el SoA; posición por fase = `home + rutina[fase]`;
-    índice de 25 m adicional para la fase de salida (detalle y decisiones en
-    `individualization-paso-2d.md`).
-*   **`mal-core/src/mal_core/abm/include/mal_abm_fast/routine_library.hpp`** (nuevo) y
-    **`src/routine_library.cpp`** (nuevo) — generación determinista de las `K` rutinas
-    (ida y vuelta), una biblioteca para personas.
-*   **`mal-core/config/model_constants.yaml`**, `config_validation.py`, `config.hpp`,
-    `config_dump.cpp` y la paridad de tests (modifican) — `mobility.routine_fraction`,
-    radio de salida de personas (§12.1: seis superficies, incluida `habitat/config.py`). El esquema pasa a
-    versión 5.
-*   **`mal-core/src/mal_core/abm/tests/test_human_routines.cpp`** (nuevo) — determinismo,
-    vuelta al origen al final del día, round-trip de compactación con `routine_id`.
-*   **Escenario nuevo E27** en `catalog.yaml` y `test_scenarios.py` (ver §15.3).
+Ficheros y casos de prueba: ver `individualization-paso-2d.md`, § 6 (sin
+`routine_library.*` ni `routine_id`; con `mobility_hash.hpp`, `male`, `indoor_mask`, el
+cargador `worldpop_agesex` y el bloque `mobility:` del YAML, esquema versión 5).
 
 ### Pasos con documento propio (2026-12-03)
 
 Los planes detallados de los pasos 3, 2c, 2d y 6 viven en archivos propios, con sus decisiones
 abiertas para el autor: `individualization-paso-3.md`, `individualization-calibracion-picaduras.md`,
 `individualization-paso-2d.md` e `individualization-paso-6.md` (diferido). El Paso 3 está
-**aplazado** hasta rediseñar el modelo de conducta (`individualization-modelo-conducta-mosquito.md`).
+**aplazado** hasta rediseñar el modelo de conducta (`individualization-modelo-conducta-mosquito.md`). **Decisión del autor (2026-12-06): por ahora sólo se implementan el plan de calibración de picaduras no humanas (animales) y el de movilidad (2d); el Paso 3, el modelo de conducta y el Paso 6 no se hacen.**
 Este plan madre
 conserva sólo el esquema; en caso de discrepancia, manda el documento del paso.
 

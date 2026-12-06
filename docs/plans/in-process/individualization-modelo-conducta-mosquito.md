@@ -1,6 +1,6 @@
 # Modelo de conducta del mosquito: propiedades continuas y propensión, sin fases exclusivas
 
-**Estado:** borrador exploratorio (v1, 2026-12-04). **No ha pasado por Goldfish** ni por revisión del autor. No es un plan ejecutable: es el análisis que pidió el autor para decidir si se rediseña la conducta de la hembra y cómo. Nadie ha modificado código para escribirlo.
+**Estado:** borrador exploratorio (v1, 2026-12-04). **Por decisión del autor (2026-12-06) no se implementa por ahora** (demasiado grande para lo que aporta); sólo se implementan la calibración de picaduras y el plan 2d. **No ha pasado por Goldfish** ni por revisión del autor. No es un plan ejecutable: es el análisis que pidió el autor para decidir si se rediseña la conducta de la hembra y cómo. Nadie ha modificado código para escribirlo.
 **Rama de trabajo:** `docs/individualization-remaining-steps` (worktree `MalariaSentinel-wt-individ`).
 **Plan madre:** `docs/plans/in-process/individualization-and-movement.md`. **Documentos vecinos:** `individualization-paso-3.md` (aplazado por este motivo), `individualization-calibracion-picaduras.md`, `individualization-paso-2d.md`, `individualization-paso-6.md` (diferido), `poblacion-y-charcas.md`, `criaderos-subcelda-10m.md`.
 
@@ -350,7 +350,7 @@ Compatible. Ese plan mueve la tirada humano/no humano al aterrizaje y quita la r
 
 ### 7.3 Paso 2d (`individualization-paso-2d.md`)
 
-Sin conflicto de interfaz: el 2d mueve a las **personas** en EVENING y no toca la hembra. B aumenta el número de hembras que vuelan en EVENING y NIGHT, de modo que la ventaja del 2d (índice de bins de salida) sigue valiendo y el coste del segundo índice se reparte entre más hembras. Medir la concentración `s` con ambos.
+Sin conflicto de interfaz: el 2d mueve a las **personas** y no toca la hembra, salvo que su fase 2 reestructura el bucle de vuelo (`fly`) en fase-mayor. Con D-8 A del 2d no hay «segundo índice de bins de salida»: hay **un único índice reconstruido en cada fase** (medido: 0,025 s por fase en Accra). Si este plan se retomara, tendría que integrarse sobre ese bucle. Medir la concentración `s` con ambos.
 
 ### 7.4 Charcas (`poblacion-y-charcas.md`, `criaderos-subcelda-10m.md`)
 

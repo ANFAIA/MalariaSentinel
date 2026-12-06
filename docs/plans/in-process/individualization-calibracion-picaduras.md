@@ -23,7 +23,7 @@ El plan produce la fracción de comidas no humanas. No estima cuántas picaduras
 2. **[decidido] Una sola clase de animal.** Ganado y otros animales de recuento son la misma clase, `HostType::OTHER` (`config.hpp:139`). **Fauna silvestre (`wildlife_host_proxy`) desconectada**: es un índice de idoneidad de hábitat en [0, 1], no un recuento.
 3. **[decidido] Movimiento continuo.** Las celdas solo agregan datos; no hay movimiento por celdas.
 4. **[decidido] Salto hacia el animal: 50 m, disco uniforme** (`r = 50·√U₁`, `θ = 2π·U₂`). Es el radio del salto, no el de la búsqueda de personas. [EP] (`olfactory_radius_m` = 50 m). Sensibilidad: 30 m.
-5. **[decidido] Búsqueda espacial.** Se usa el índice que ya existe (`HumanCompartmentGrid::nearest_to_segment`, `human_state.hpp`). Hoy las personas no se mueven.
+5. **[decidido] Búsqueda espacial.** Se usa el índice que ya existe (`HumanCompartmentGrid::nearest_to_segment`, `human_state.hpp`). Hoy las personas no se mueven; con `individualization-paso-2d.md` (fase 2) se mueven por fase y el índice se reconstruye en cada fase: la heurística y el modo oráculo deben consultar **el índice de la fase en curso**, no el de casa (nota 2026-12-06; las dos implementaciones son las únicas planeadas, y el 2d va después de este plan).
 6. **[decidido] Calibración en dos pasos.** (i) probabilidad de picar a un animal por especie, sin densidad de animales (`P_animal`); (ii) multiplicador por densidad de animales de la celda.
 7. **[decidido] Hembra repleta u otra fase.** No hay regla nueva; se resuelve igual que con personas, cuando se implemente la acumulación de sangre.
 8. **[decidido] Radio de la heurística de personas (D-A).** Hiperparámetro de la calibración, rango 50–300 m, con curva de Pareto coste–beneficio.
