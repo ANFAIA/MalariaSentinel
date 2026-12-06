@@ -11,6 +11,8 @@
 //   goats       — goats per ABM cell (float32)
 //   sheep       — sheep per ABM cell (float32)
 //   urban_class — GHS-SMOD class (int32: 30=urban, 50=rural)
+// and, optionally, human_male_fraction (float32, men / people per cell; a
+// file without it is filled with mobility.male_fraction_default).
 #pragma once
 
 #include <cstdint>
@@ -24,6 +26,7 @@ namespace mal_abm_fast {
 /// Per-cell host densities and urbanicity.
 struct HostCell {
     float humans_present       = 1.0f;   // persons per cell
+    float male_fraction        = 0.5f;   // [0,1] men / people (WorldPop sex structure); mobility.male_fraction_default when absent
     float cattle_present       = 0.0f;
     float goats_present        = 0.0f;
     float sheep_present        = 0.0f;

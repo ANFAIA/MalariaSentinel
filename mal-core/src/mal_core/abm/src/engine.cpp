@@ -108,11 +108,16 @@ void Engine::finish_individuals_(const SeedingConfig& cfg, uint64_t micro_seed) 
         people_only_ = std::make_unique<HumanCompartmentGrid>();
         people_only_->init(h, w, res_h, 12, 20, 180, false, 0.0,
                            static_cast<double>(aoi_.resolution_m),
-                           derive_substream_seed(micro_seed, "human_positions"));
+                           derive_substream_seed(micro_seed, "human_positions"),
+                           residential_male_fraction_grid());
         grid = people_only_.get();
         sub_->set_human_compartment_grid(grid);
     }
     if (grid == nullptr) return;
+
+    // Daily mobility (Paso 2d, F1): sets the sex of the people and `indoor_mask`.
+    // Nothing reads the position or the away mask yet, so the run is unchanged.
+    grid->set_mobility(make_mobility_config(load_config().mobility));
 
     if (spec) {
         std::vector<HumanSeed> people;
@@ -264,7 +269,8 @@ void Engine::init_(uint64_t coord_seed, uint64_t sub_seed, int32_t warmup_bands,
         transmission_model_ = std::make_unique<TransmissionModel>();
         transmission_model_->init(
             h, w, res_h, transmission_params_, trans_seed,
-            static_cast<double>(aoi_.resolution_m));
+            static_cast<double>(aoi_.resolution_m),
+            residential_male_fraction_grid());
 
         if (transmission_params_.initial_vector_infected_frac > 0.0) {
             transmission_model_->seed_vector_infections(
@@ -497,6 +503,20 @@ void Engine::snapshot_transmission(const std::string& path,
 
 int64_t Engine::total_agents() const {
     return sub_ ? sub_->total_agents() : 0;
+}
+
+std::vector<float> Engine::residential_male_fraction_grid() const {
+    std::vector<float> out;
+    if (!host_landscape_) return out;
+    const int32_t h = host_landscape_->h();
+    const int32_t w = host_landscape_->w();
+    out.reserve(static_cast<size_t>(h) * static_cast<size_t>(w));
+    for (int32_t r = 0; r < h; ++r) {
+        for (int32_t c = 0; c < w; ++c) {
+            out.push_back(host_landscape_->at(r, c).male_fraction);
+        }
+    }
+    return out;
 }
 
 std::vector<float> Engine::residential_human_grid() const {

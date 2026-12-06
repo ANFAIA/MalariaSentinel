@@ -15,6 +15,7 @@ top-level `mal-abm-fast/` package no longer exists).
 | Path | Purpose |
 |---|---|
 | `include/mal_abm_fast/*.hpp` | Public C++ headers (params, wire, prng, eip, climate, pool_* (registry, world, search index, cohort bank, oviposition, runtime), mosquito/human state, host_cascade, coordinator, engine, output_contract, env_reader, aoi, species_params…) |
+| `include/mal_abm_fast/mobility_hash.hpp` | Daily mobility of people: hash, sex, displacement, away mask, position, indoor bit (pure functions) |
 | `src/*.cpp` | Implementations (engine loop, host landscape, aquatic cohorts, transmission, wind field, seeding |
 | `src/main.cpp` | CLI entry point (CLI11) — `run` subcommand, 50+ flags |
 | `tests/test_*.cpp` | GoogleTest suites (climate, coordinator, eip, engine, env_reader, gonotrophic, host_cascade…) |
@@ -97,6 +98,34 @@ ctest --test-dir mal-core/src/mal_core/abm/build/<pkg> -R 'PoolRegistry|PoolSear
 tests and `pools_dump` at once (the integrator's gate). The Python side of the
 pool design is tested with
 `uv run --project mal-core pytest mal-core/tests/test_pools_mirror.py`.
+
+## Daily mobility of people (plan `individualization-paso-2d`, step F1)
+
+People have a sex and a fixed displacement, and in each phase of each day a
+fraction of them is away from home. Everything is a pure function of
+`(seed, human_id, phase, day, sex)` through one hash (`include/mal_abm_fast/mobility_hash.hpp`:
+`u01`, `male_of`, `displacement_of`, `is_out_of`, `position_of`, `is_indoor_of`), so
+nothing depends on insertion order or thread count and nothing is stored per
+person except `HumanSoA::male` and `HumanSoA::indoor_mask` (bit `p` = at home and
+inside the dwelling in phase `p`).
+
+- Configuration: the `mobility:` block of `mal-core/config/model_constants.yaml`
+  (`out_radius_person_m`, `male_fraction_default`, `out_fraction.<PHASE>.<sex>`,
+  `indoor_fraction.<PHASE>`), loaded into `ModelConfig::mobility` and, as floats,
+  into `MobilityConfig` (`make_mobility_config`). Ranges are validated only in
+  Python (`config_validation.py`). With `out_radius_person_m = 0` or all
+  `out_fraction` at 0 the mechanism is off: `is_out` is always false.
+- Sex: `HumanCompartmentGrid::init(..., seed, male_fraction)` takes the fraction of
+  men per cell (`human_male_fraction` of `host_static.nc`, from WorldPop R2024B via
+  the `worldpop_agesex` loader; `HostCell::male_fraction`,
+  `Engine::residential_male_fraction_grid()`). An empty grid, or a `host_static.nc`
+  without the variable, means `mobility.male_fraction_default`.
+- API on the grid: `set_mobility`, `is_out` (= `is_away`), `position`,
+  `displacement`, `is_indoor`, `fill_indoor_mask(day)`. **Nothing in the engine
+  reads them yet**: `cur_x/cur_y` stay at the home, so a run is byte-identical to
+  the one without this block. The phase-major flight loop (`set_phase`) is F2.
+- Tests: `tests/test_human_routines.cpp` (cases B, C, D, E, F, G, H, L, M, Q, R, S
+  of the plan; A, I, J, K, N and P are F2).
 
 ## Build
 
