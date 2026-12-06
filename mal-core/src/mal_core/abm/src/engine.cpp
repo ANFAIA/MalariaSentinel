@@ -553,6 +553,7 @@ void Engine::write_run_manifest(const std::string& path, uint64_t seed) const {
         {"df_encounters", r.df_encounters},
         {"df_misses", r.df_misses},
         {"oracle_human_rounds", r.oracle_human_rounds},
+        {"jump_distance_sum_m", r.jump_distance_sum_m},
     };
     std::ofstream f(path, std::ios::out | std::ios::trunc);
     if (!f.is_open()) throw std::runtime_error("cannot write run manifest to " + path);

@@ -85,9 +85,12 @@ TEST(AnimalFeedingRules, EncounterProbabilityIsOneMinusExpMinusLambda) {
     const double rho = 1000.0 / 1.0e6;                       // 1000 animals per km^2
     const double lambda = rho * kPi * ra * ra;               // about 7.85
     EXPECT_NEAR(animal_encounter_probability(rho, ra), 1.0 - std::exp(-lambda), 1e-12);
-    // The median cell of the plan (S1): lambda about 2.7 gives about 0.93.
-    const double rho_median = 2.7 / (kPi * ra * ra);
-    EXPECT_NEAR(animal_encounter_probability(rho_median, ra), 0.9328, 1e-3);
+    // The plan's example (S1): lambda about 2.7 gives about 0.93 (that is 344 heads
+    // per km^2). The median cell of the calibration AOI has 816 heads per km^2:
+    // lambda about 6.4 and 0.998 (the plan states both numbers for "the median cell").
+    const double rho_example = 2.7 / (kPi * ra * ra);
+    EXPECT_NEAR(animal_encounter_probability(rho_example, ra), 0.9328, 1e-3);
+    EXPECT_NEAR(animal_encounter_probability(816.0 / 1.0e6, ra), 0.99835, 1e-4);
     EXPECT_DOUBLE_EQ(animal_encounter_probability(0.0, ra), 0.0);
     EXPECT_LT(animal_encounter_probability(1e-6, ra), animal_encounter_probability(2e-6, ra));
 }

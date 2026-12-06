@@ -36,6 +36,11 @@ DATA_ROOT = REPO_ROOT / "runs" / "synthetic"
 CHECK_DIR = REPO_ROOT / "runs" / "_check_current"
 ALL_IDS = [f"E{i:02d}" for i in range(20)]      # E00-E19: run on the default route (pools on)
 POOL_IDS = ["E20", "E21", "E22", "E24", "E25", "E26"]   # E23 is retired (plan charcas-individuales)
+# Non-human bites (plan individualization-calibracion-picaduras): E28 adjusts P_animal
+# against the field human fraction h (objective B); E-DF is the smoke gate of the
+# cycle with animals and no people (decision 17). E27 is reserved for the mobility plan.
+# Both run through ``run_pool_scenario`` (replicas, per-variant constants copy).
+BITE_IDS = ["E28", "E-DF"]
 
 # Non-spec keys the harness itself reads from a variant element.
 _VARIANT_ONLY = {"label"}
@@ -48,9 +53,12 @@ _VARIANT_ONLY = {"label"}
 #   config_overrides             dotted model_constants keys applied to a temp copy of the YAML
 #   legacy_overrides            keys that replace the spec's keys on the LEGACY route only
 #                                (value null removes the key); temporary, removed with the legacy code
+#   agents_generate              {count, x, y, sex, state, age_days}: ``count`` identical
+#                                agents appended to ``agents`` (E28, E-DF: a hundred females
+#                                at one point would be a thousand lines of JSON)
 HARNESS_KEYS = frozenset({
     "replicas", "seeds", "tolerances", "pools_generate", "rain_series_source",
-    "config_overrides", "legacy_overrides",
+    "config_overrides", "legacy_overrides", "agents_generate",
 })
 
 
@@ -70,12 +78,27 @@ def load_spec(scenario_id: str, scenarios_dir: Path = SCENARIOS_DIR) -> dict[str
     return spec
 
 
+def expand_agent_generators(spec: dict[str, Any]) -> dict[str, Any]:
+    """``agents_generate`` -> ``count`` identical agents appended to ``agents``,
+    and the key is dropped; a spec without it is returned as is."""
+    gen = spec.get("agents_generate")
+    if not gen:
+        return spec
+    out = copy.deepcopy(spec)
+    agent = {"x": gen["x"], "y": gen["y"], "sex": gen.get("sex", "FEMALE"),
+             "state": gen.get("state", "HOST_SEEKING"), "age_days": gen.get("age_days", 0)}
+    out["agents"] = list(out.get("agents", [])) + [dict(agent) for _ in range(int(gen["count"]))]
+    del out["agents_generate"]          # expanded once: expanding twice must not double
+    return out
+
+
 def expand_variants(spec: dict[str, Any]) -> list[tuple[str | None, dict[str, Any]]]:
     """One (label, engine-ready spec) per variant; ``[(None, spec)]`` if none.
 
     The engine parser rejects non-empty ``variants`` (seeding.cpp), so the
     harness writes one expanded JSON per variant, with the same seed.
     """
+    spec = expand_agent_generators(spec)
     variants = spec.get("variants") or []
     if not variants:
         return [(None, spec)]
@@ -122,6 +145,11 @@ def _collect(out_dir: Path, seed: int) -> dict[str, Any]:
                 })
         obs["bites_by_day"] = bites
         obs["human_bites_total"] = sum(b["human_successful"] for b in bites)
+    obs["eggs_by_day"] = [d.get("n_eggs", 0) for d in daily]
+    obs["larvae_by_day"] = [d.get("n_larvae", 0) for d in daily]
+    manifest = out_dir / f"{stem}_run_manifest.json"
+    if manifest.exists():
+        obs["run_manifest"] = json.loads(manifest.read_text())
     # adult cell counts per day from the COG snapshots (band 1 = adult_cell_count, contract 5.0)
     try:
         import rasterio
@@ -705,6 +733,37 @@ def _emergence_positions(out_dir: Path, stem: str, n_seeded: int) -> list[list[f
             if uid not in seeded and ("pool_id" not in first.columns or r.pool_id >= 0)]
 
 
+def bite_metrics(obs: dict[str, Any]) -> dict[str, float]:
+    """Metrics of the non-human bites (E28, E-DF) from the run manifest and the
+    cohort log. ``h_given_human_round`` is the human fraction CONDITIONAL on a
+    human round, human / (human + animal of phase 2) (plan section 4): the D-F
+    bites are not part of it, so E28 can set it against the field ``h``."""
+    out: dict[str, float] = {}
+    eggs, larvae = obs.get("eggs_by_day"), obs.get("larvae_by_day")
+    if eggs:
+        out["eggs_end"], out["eggs_max"] = float(eggs[-1]), float(max(eggs))
+    if larvae:
+        out["larvae_end"], out["larvae_max"] = float(larvae[-1]), float(max(larvae))
+    r = (obs.get("run_manifest") or {}).get("rounds")
+    if r:
+        out["female_days"] = float(r["female_days"])
+        out["human_rounds"] = float(r["human_rounds"])
+        out["split_animal"] = float(r["split_animal"])
+        out["human_meals"] = float(r["human_meals"])
+        out["df_encounters"] = float(r["df_encounters"])
+        two_phase = r["human_meals"] + r["split_animal"]
+        if two_phase > 0:
+            out["h_given_human_round"] = r["human_meals"] / two_phase
+        if r["split_animal"] > 0 and "jump_distance_sum_m" in r:
+            out["mean_jump_distance_m"] = r["jump_distance_sum_m"] / r["split_animal"]
+        if r["female_days"] > 0:
+            out["human_round_fraction"] = r["human_rounds"] / r["female_days"]
+        meals = two_phase + r["df_encounters"]
+        if meals > 0:
+            out["non_human_meal_fraction"] = (r["split_animal"] + r["df_encounters"]) / meals
+    return out
+
+
 def _collect_pool_observables(out_dir: Path, seed: int, spec: dict[str, Any]) -> dict[str, Any]:
     """Legacy observables plus the pool ones. ``<stem>_pool_metrics.json`` is the
     W2 output (package F): a flat ``{metric: number}`` object per run."""
@@ -712,6 +771,7 @@ def _collect_pool_observables(out_dir: Path, seed: int, spec: dict[str, Any]) ->
     stem = f"{AOI_SLUG}_abm_seed{seed:04d}"
     metrics = out_dir / f"{stem}_pool_metrics.json"
     obs["metrics"] = json.loads(metrics.read_text()) if metrics.exists() else {}
+    obs["metrics"].update(bite_metrics(obs))
     pos = _emergence_positions(out_dir, stem, len(spec.get("agents", [])) + len(spec.get("females", [])))
     if pos is not None:
         obs["emergence_positions"] = pos

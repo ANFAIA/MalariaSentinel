@@ -708,6 +708,10 @@ void MosquitoSubmodel::validate_heuristic() const {
     }
 }
 
+// PLAN-DEVIATION: the plan's pseudo-code (section 3) writes one "U" for the phase 1
+// test (U < q) and for the phase 2 test (U < P_animal * m). Reusing one number would
+// make the two decisions dependent, so each decision has its own stream.
+//
 // Random streams of one female-day, next to the flight phases 0..3 of the cascade
 // (stream_of(si, phase)). Every one is a function of (uid, day, stream) only, so
 // the result does not depend on the number of threads, and `approx` and `oracle`
@@ -950,6 +954,7 @@ void MosquitoSubmodel::cascade_feeding_pass(
         FlightState fs = f.fs;
         if (f.kind == Kind::ANIMAL_JUMP) {
             ++round_stats_.split_animal;
+            round_stats_.jump_distance_sum_m += std::hypot(f.jump_x - f.x0, f.jump_y - f.y0);
             fs.x = f.jump_x;
             fs.y = f.jump_y;
             int32_t r = 0, c = 0;

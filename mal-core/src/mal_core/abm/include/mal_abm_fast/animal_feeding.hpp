@@ -62,9 +62,12 @@ inline double animal_density_per_m2(double heads, double cell_area_m2) {
 ///
 /// ASSUMPTION S1 (limitation L1): a female that finds an animal BITES it
 /// (probability 1). There is no datum of bite per encounter without people. The
-/// risk is high where the density is high: in a median cell lambda is about 2.7
-/// and 1 - exp(-lambda) about 0.93; if the animal density is overestimated the
-/// model creates animals that do not exist and overestimates her capacity to feed.
+/// risk is high where the density is high: in a cell of the median density of the
+/// calibration AOI (816 heads per km^2, measured on host_static.nc) lambda is about
+/// 6.4 and 1 - exp(-lambda) about 0.998 (the plan's example, lambda about 2.7 and
+/// 0.93, corresponds to 344 heads per km^2: an inconsistency of the plan); if the
+/// animal density is overestimated the model creates animals that do not exist and
+/// overestimates her capacity to feed.
 /// ASSUMPTION S2: R_a is 50 m (disc, no distance data for the simulated fauna;
 /// Gillies and Wilkes 1972 give trap-capture ranges, not bite ranges; L5).
 inline double animal_encounter_probability(double rho_per_m2, double search_radius_m) {

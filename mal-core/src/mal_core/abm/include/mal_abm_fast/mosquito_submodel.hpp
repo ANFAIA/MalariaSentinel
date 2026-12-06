@@ -103,6 +103,7 @@ struct RoundStats {
     int64_t df_encounters     = 0;   ///< D-F: found an animal and bit it (S1)
     int64_t df_misses         = 0;   ///< D-F: no animal found, no bite
     int64_t oracle_human_rounds = 0; ///< reference truth (oracle mode)
+    double  jump_distance_sum_m = 0.0; ///< sum of the phase-2 jumps (mean = sum / split_animal)
 };
 
 class MosquitoSubmodel {

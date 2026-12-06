@@ -62,24 +62,27 @@ E01:
     reflect the old cell-scale contact rule instead of individual distance. In the
     field a female does not find a host she cannot sense.
   expected: >-
-    The female starts outside the activation band, so she cannot bite on the first
-    nights: no successful meal in the first three days. Over ten days the walk
-    (590 m of path per day) may bring her within 100 m of the person; then, and
-    only then, the cascade activates, tracks the plume and lands. With seed
-    20261117 she activates on day 4 and bites on day 5, which the first three
-    days of the previous design could not show. No oviposition, since there is
-    no breeding site. A female that never finds a host dies of starvation after
-    host_seeking.starvation_days (7) days; that is checked in E02.
+    The female starts outside the activation band, so she cannot bite a person on
+    the first nights: no successful human meal in the first three days. Over ten
+    days the walk (590 m of path per day) may bring her within 100 m of the person;
+    then, and only then, the cascade activates, tracks the plume and lands. No
+    oviposition, since there is no breeding site. With no human round a female
+    looks for an animal in her cell (the D-F rule of the non-human bites, plan
+    individualization-calibracion-picaduras): with seed 20261117 she bites animals
+    and the contact with the person (day 5 of the design before D-F) is not reached.
+    E02 checks that she is not starved while animals are in reach.
   closes: 'Step 5'
   executable_today: 'seeding-only'
   today: >-
-    The female flies the perception cascade: no bite in the first three days,
-    activation on day 4 and a bite on the identified person on day 5; the bite is
-    on the seeded person, not on a cell aggregate
+    The female flies the perception cascade: no human bite in the first three days;
+    with no human round she bites an animal of her cell (D-F), and with seed
+    20261117 no human bite follows in ten days (the activation on day 4 and the bite
+    on day 5 of the design before D-F no longer happen); a human bite, when it
+    happens, is on the seeded person, not on a cell aggregate
   verified_now:
     - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
     - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
-    - "GATE (Step 5): no successful bite in the first three days; the female is never pinned to her cell (her net displacement stays within the 590 m daily path budget)"
+    - "GATE (Step 5): no successful human bite in the first three days; the female is never pinned to her cell (her net displacement stays within the 590 m daily path budget)"
     - "GIF baseline pin: three simulated days give a ten-frame GIF (the GIF unit is the day)"
   gif: >-
     The standard transmission GIF: one frame per simulated day, cells in
@@ -118,13 +121,14 @@ E02:
   closes: 'none'
   executable_today: 'seeding-only'
   today: >-
-    The female never reaches a person 2 km away, has no meal in ten days and dies
-    of starvation on day 8 (the starvation timer reaches host_seeking.starvation_days
-    = 7)
+    The female never reaches a person 2 km away and has no human meal in ten days.
+    With no human round she looks for an animal in her cell (D-F, assumption S1) and
+    bites one on the first day, so she does not starve; she dies on day 7 of this
+    seed, not before host_seeking.starvation_days (7)
   verified_now:
     - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
     - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
-    - "GATE (Step 5): no bite in ten days, and the death of the female is a starvation death: not before day host_seeking.starvation_days (7)"
+    - "GATE (Step 5): no human bite in ten days, and the female does not die before day host_seeking.starvation_days (7); animal bites of the D-F rule do not count as human bites"
     - "Net displacement between consecutive days never exceeds the 590 m daily path budget (read from the debug agents file)"
   gif: >-
     The standard transmission GIF: one frame per simulated day, cells in
@@ -1017,5 +1021,95 @@ E26:
   verified_now:
     - "The scenario file loads, expands into five variants and respects the frozen scenario schema"
     - "The harness evaluates its expectations only when the pool route is on"
+  gif: >-
+    No transmission GIF is the object of this scenario.
+
+E28:
+  title: "Adjustment of P_animal against the field human fraction (objective B)"
+  purpose: >-
+    Adjusts, species by species, the probability P_animal that a human round is
+    split to an animal in phase 2 of the non-human bite mechanism, so that the
+    fraction of human meals among the meals of a human round reproduces the field
+    human blood index h of that species. It is an ADJUSTMENT, not a validation:
+    the field value is used to fix the parameter, so it cannot validate it. Plan
+    individualization-calibracion-picaduras, decision 16 and the rule of two
+    objectives (section 5).
+  setup: >-
+    One thousand host-seeking females at the centre of cell (row 8, column 4) of
+    the synthetic 10 by 10 AOI, whose animals-to-people ratio is 1.04 times the
+    reference ratio of D-E, so the multiplier of the density is close to 1; three
+    susceptible people 5 m from them, so that the full cascade (heuristic_mode =
+    oracle) lands on a person in every human round. One day, five seeds. One
+    variant per species row (coluzzii, gambiae_ss, funestus, arabiensis; the run
+    species is species.default_species), and two report-only variants that change
+    the radius of the jump to the animal to 30 and to 50 m (the sensitivity of
+    decision 4).
+  implies: >-
+    A pass means that, for each species, the conditional human fraction h =
+    human meals / (human meals + animal meals of phase 2) falls within 0.05 of the
+    field value. It says nothing about the realism of the cascade or of the rule
+    (limitation L11), and it is circular by design: P_animal was set from the same
+    field values (objective B is an adjustment). The bites of the D-F rule, which
+    have no human round, are not part of h (plan section 4).
+  expected: >-
+    Gate on h per species, with the field values of the plan: coluzzii 0.40
+    (Abdulai et al. 2026, sum of the coluzzii cells, 59 of 147 [P]), gambiae_ss
+    0.42 (Abdulai et al. 2026, savanna, 11 of 26, small n [P]), funestus 0.89
+    (source not verified in the repository; Osae et al. 2015 report exclusively
+    anthropophagic [EP]), arabiensis 0.32 (Ashine et al. 2024, median indoor HBI of
+    32.0, Ethiopia, not Ghana [P]); band plus or minus 0.05 [EP], an engineering
+    choice because the plan does not fix the numeric width of the field range.
+    Report: for each species the fraction of human rounds, the non-human fraction
+    of all meals, and the 30 m and 50 m mean jump distance (expected 2R/3, that is
+    20 and 33 m, of a uniform disc).
+  closes: 'Calibration of the non-human bites (objective B)'
+  executable_today: 'full'
+  today: >-
+    h is 0.39 (coluzzii), 0.41 (gambiae_ss), 0.88 (funestus) and 0.30 (arabiensis)
+    in the five-seed mean, inside the band; the mean jump is 19.7 m for a 30 m
+    radius and 32.9 m for a 50 m one
+  verified_now:
+    - "The scenario expands into six variants and its configuration overrides name existing keys"
+    - "GATE: the conditional human fraction of each species is within 0.05 of the field value"
+    - "REPORT: mean jump distance 2R/3 of a uniform disc for 30 and 50 m"
+    - "Conversion rule (C++ test): in the rounds that the oracle calls human, the fraction that goes to an animal is P_animal times the multiplier of the cell"
+  gif: >-
+    No transmission GIF is the object of this scenario.
+
+E-DF:
+  title: "Smoke gate of the cycle with animals and no people (D-F)"
+  purpose: >-
+    Checks that a female with no people in reach runs the whole gonotrophic cycle
+    on animals: she bites an animal of her cell (rule D-F), lays eggs in a pool,
+    and the eggs hatch into larvae. It is a gate of smoke (does the cycle run from
+    end to end?), not a test of the biology.
+  setup: >-
+    One cell of the synthetic AOI (row 8, column 4) with its animals of
+    host_static and no people at all; 800 candidate pools generated in the cell;
+    five millimetres of rain every day for fourteen days, so the pools form and
+    fill; one hundred host-seeking females at the centre of the cell. Fixed seed
+    20262099.
+  implies: >-
+    A pass means that D-F, the blood meal on an animal, the gonotrophic cycle, the
+    search of a pool, oviposition and hatching are connected: eggs and then larvae
+    appear. It does not check intervals, number of clutches or any realism, and the
+    constants of the cycle have no cited source in the repository (limitation L6,
+    assumption S5). The animal bites assume that finding an animal is biting it
+    (assumption S1, limitation L1), which overestimates the bites where the density
+    is high.
+  expected: >-
+    Gate, binary: eggs greater than zero and larvae greater than zero at some day of
+    the run (the maximum over the days). PLAN-DEVIATION: the plan says "at the end
+    of the run", but the eggs of a clutch hatch the next day, so on the last day
+    they can be zero; the maximum over the days reads the plan's own remark ("it is
+    enough that they appear").
+  closes: 'D-F smoke gate'
+  executable_today: 'full'
+  today: >-
+    The hundred females bite animals on the first day, the first clutch (3 743 eggs)
+    appears on day 7 and hatches into 3 449 larvae on day 8
+  verified_now:
+    - "The scenario file expands, generates one hundred females and respects the frozen schema"
+    - "GATE: the maximum of eggs and of larvae over the days is greater than zero"
   gif: >-
     No transmission GIF is the object of this scenario.

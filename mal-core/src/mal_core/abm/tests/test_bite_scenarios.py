@@ -1,0 +1,176 @@
+"""Scenarios E28 and E-DF of the non-human bites (plan
+individualization-calibracion-picaduras, stage C1).
+
+* E28 adjusts ``species.<row>.p_animal`` against the field human fraction ``h``
+  (objective B). It is an ADJUSTMENT: the test that its target equals
+  ``1 - p_animal`` only says the YAML and the scenario were set together, never
+  that the model reproduces the field.
+* E-DF is the smoke gate of the rule D-F (no people, animals, rain): eggs and
+  larvae appear.
+
+The first block is engine-free (any platform); the second runs the binary
+(darwin) through ``run_pool_scenario`` and reads the run manifest the engine
+writes (mode, cascade version, seeds and the counters of the rounds).
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+
+import pytest
+import yaml
+from scenarios import harness as h
+
+needs_binary = pytest.mark.skipif(
+    sys.platform != "darwin", reason="binary is mal_abm_fast_darwin")
+
+FIELD_H = {"coluzzii": 0.40, "gambiae_ss": 0.42, "funestus": 0.89, "arabiensis": 0.32}
+
+
+# --- engine-free -------------------------------------------------------------
+
+def test_bite_ids_are_e28_and_e_df_and_e27_is_reserved():
+    assert h.BITE_IDS == ["E28", "E-DF"]
+    assert "E27" not in h.ALL_IDS + h.POOL_IDS + h.BITE_IDS       # E27 belongs to the mobility plan
+    for sid in h.BITE_IDS:
+        assert (h.SCENARIOS_DIR / f"{sid}.json").exists()
+
+
+def test_agent_generator_expands_once_and_is_not_sent_to_the_engine():
+    spec = h.load_spec("E28")
+    assert spec["agents"] == [] and spec["agents_generate"]["count"] == 1000
+    for _label, v in h.expand_variants(spec):
+        assert len(v["agents"]) == 1000 and "agents_generate" not in v
+        assert {a["state"] for a in v["agents"]} == {"HOST_SEEKING"}
+        assert {a["sex"] for a in v["agents"]} == {"FEMALE"}
+        assert "agents_generate" not in h._engine_spec(v, legacy=False)
+        assert h.expand_agent_generators(v) is v              # a second expansion is a no-op
+    (_, edf), = h.expand_variants(h.load_spec("E-DF"))
+    assert len(edf["agents"]) == 100 and edf["humans"] == []   # N = 100 females, no people
+
+
+def test_e28_targets_are_the_field_values_and_match_p_animal_of_the_yaml():
+    spec = h.load_spec("E28")
+    yaml_cfg = yaml.safe_load(h.CONSTANTS_YAML.read_text())["species"]
+    targets = {e["variant"]: e for e in spec["expectations"] if e["kind"] == "metric_target"}
+    assert set(targets) == set(FIELD_H)
+    for row, field in FIELD_H.items():
+        assert targets[row]["target"] == pytest.approx(field)
+        assert targets[row]["metric"] == "h_given_human_round"
+        # P_animal was set as 1 - h (plan section 4): they must move together
+        assert yaml_cfg[row]["p_animal"] == pytest.approx(1.0 - field)
+    assert spec["mode"] == "gate"
+    labels = [lab for lab, _ in h.expand_variants(spec)]
+    assert labels == ["coluzzii", "gambiae_ss", "funestus", "arabiensis", "jump30", "jump50"]
+
+
+@pytest.mark.parametrize("scenario_id", ["E28"])
+def test_every_config_override_is_a_valid_configuration(tmp_path, scenario_id):
+    from mal_core.config_validation import validate_model_config
+
+    for _, v in h.expand_variants(h.load_spec(scenario_id)):
+        path = h.write_pool_constants(tmp_path / "mc.yaml", v.get("config_overrides"))
+        validate_model_config(path)
+
+
+def test_bite_metrics_condition_on_the_human_round():
+    obs = {"eggs_by_day": [0, 5, 0], "larvae_by_day": [0, 0, 7],
+           "run_manifest": {"rounds": {
+               "female_days": 100, "human_rounds": 80, "split_animal": 30, "human_meals": 50,
+               "df_encounters": 15, "jump_distance_sum_m": 600.0}}}
+    m = h.bite_metrics(obs)
+    assert m["h_given_human_round"] == pytest.approx(50 / 80)         # D-F bites are not in h
+    assert m["non_human_meal_fraction"] == pytest.approx(45 / 95)
+    assert m["mean_jump_distance_m"] == pytest.approx(20.0)
+    assert m["eggs_max"] == 5.0 and m["larvae_max"] == 7.0 and m["eggs_end"] == 0.0
+
+
+def test_config_overrides_of_the_default_route_are_honoured(tmp_path):
+    import os
+
+    with h._spec_constants({"species.coluzzii.p_animal": 0.0}, tmp_path):
+        path = os.environ["MAL_MODEL_CONSTANTS"]
+        assert yaml.safe_load(open(path).read())["species"]["coluzzii"]["p_animal"] == 0.0
+    with h._spec_constants(None, tmp_path):                          # no overrides: untouched
+        pass
+
+
+# --- the engine --------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def synthetic_aoi():
+    import os
+    import subprocess
+
+    script = h.REPO_ROOT / "mal-execution" / "scripts" / "make_synthetic_aoi.py"
+    cmd = [sys.executable, str(script), "--out", str(h.DATA_ROOT / h.AOI_SLUG), "--scenario", "E00"]
+    if os.environ.get("MAL_SYNTHETIC_SRC"):
+        cmd += ["--src", os.environ["MAL_SYNTHETIC_SRC"]]
+    subprocess.run(cmd, check=True, cwd=h.REPO_ROOT, capture_output=True)
+
+
+def _run(scenario_id):
+    pvs = h.run_pool_scenario(scenario_id)
+    return pvs, h.write_pool_reports(pvs)
+
+
+@needs_binary
+def test_e28_gate_the_human_fraction_of_each_species_is_within_the_field_band(synthetic_aoi):
+    pvs, report = _run("E28")
+    assert h.exit_code(report) == 0, json.dumps(
+        {k: [e for e in v["expectations"] if e["status"] == "fail"] for k, v in report.items()})
+    gates = [e for v in report.values() for e in v["expectations"] if e["status"] == "pass"]
+    assert len(gates) == 4                                           # one per species row
+    by = {pv.variant: pv.aggregate for pv in pvs}
+    for sp in FIELD_H:
+        assert by[sp]["human_round_fraction"]["mean"] == 1.0         # the person is 5 m away: every round is human
+        assert by[sp]["df_encounters"]["mean"] == 0.0                # no D-F bite is in h
+    # the species of the run is the row: funestus is far more anthropophilic than arabiensis
+    assert by["funestus"]["h_given_human_round"]["mean"] > 2 * by["arabiensis"]["h_given_human_round"]["mean"]
+
+
+@needs_binary
+def test_e28_jump_sensitivity_30_versus_50_m(synthetic_aoi):
+    pvs, _ = _run("E28")
+    by = {pv.variant: pv.aggregate for pv in pvs}
+    # mean distance of a uniform disc of radius R is 2R/3
+    assert by["jump30"]["mean_jump_distance_m"]["mean"] == pytest.approx(20.0, abs=1.0)
+    assert by["jump50"]["mean_jump_distance_m"]["mean"] == pytest.approx(100.0 / 3.0, abs=1.5)
+    # the jump does not change who bites whom: same seeds, same split
+    assert by["jump30"]["h_given_human_round"]["mean"] == by["jump50"]["h_given_human_round"]["mean"]
+
+
+@needs_binary
+def test_e_df_gate_eggs_and_larvae_appear_with_animals_and_no_people(synthetic_aoi):
+    pvs, report = _run("E-DF")
+    assert h.exit_code(report) == 0
+    (pv,) = pvs
+    assert pv.aggregate["eggs_max"]["mean"] > 0 and pv.aggregate["larvae_max"]["mean"] > 0
+    assert pv.aggregate["human_meals"]["mean"] == 0                    # no people at all
+    assert pv.aggregate["df_encounters"]["mean"] > 0                   # the females fed on animals
+    assert pv.aggregate["human_rounds"]["mean"] == 0
+
+
+@needs_binary
+def test_run_manifest_records_mode_cascade_version_and_seed(synthetic_aoi):
+    (run,) = h.run_scenario("E00", out_root=h.CHECK_DIR / "_manifest")
+    m = run.observed["run_manifest"]
+    assert m["heuristic_mode"] == "oracle" and m["heuristic_model"] is None
+    assert m["cascade_version"] and m["seed"] == int(run.spec["seed"])
+    assert m["species"] == "coluzzii" and "micro_seed" in m
+    assert m["non_human_bites"]["animal_jump_radius_m"] == 50.0
+    assert m["rounds"]["female_days"] == m["rounds"]["human_rounds"] + m["rounds"]["no_human_rounds"]
+
+
+@needs_binary
+def test_approx_mode_is_refused_until_the_model_q_exists(synthetic_aoi):
+    """Stage C1: ``approx`` has no model; the run stops with a clear message
+    instead of inventing a q (the default mode is ``oracle`` until stage C2)."""
+    spec = h.load_spec("E00")
+    spec = {**spec, "config_overrides": {"host_seeking.heuristic_mode": "approx"}}
+    out = h.CHECK_DIR / "_approx"
+    with h._spec_constants(spec["config_overrides"], out / "_constants"):
+        with pytest.raises(RuntimeError, match="trained model q"):
+            h._run_engine_once("E00", None, spec, h._engine_spec(spec, legacy=False),
+                               out, h.DATA_ROOT, True, 6, False)

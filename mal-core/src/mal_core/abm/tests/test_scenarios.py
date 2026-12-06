@@ -197,8 +197,10 @@ def test_e01_no_bite_in_the_first_three_days():
 
 def test_e02_no_bite_and_death_by_starvation():
     """GATE (Paso 5). A person 2 km away is not reached by a walk bounded by
-    590 m of path per day; with no meal the female dies of starvation, not
-    before host_seeking.starvation_days."""
+    590 m of path per day: no HUMAN bite in ten days, and the female does not die
+    before host_seeking.starvation_days. With no human round she looks for an
+    animal in her cell (rule D-F), so since the non-human bites exist she is not
+    starved by the lack of a person."""
     from mal_core.habitat.config import CONFIG
     starvation_days = int(CONFIG["host_seeking"]["starvation_days"])
     (run,) = runs_of("E02")
@@ -270,7 +272,7 @@ def test_catalog_documents_every_scenario():
     """Every scenario has a complete catalogue entry; the generator renders it
     into the ABM conceptual document."""
     catalog = yaml.safe_load((h.SCENARIOS_DIR / "catalog.yaml").read_text())
-    assert sorted(catalog) == sorted(h.ALL_IDS + h.POOL_IDS)
+    assert sorted(catalog) == sorted(h.ALL_IDS + h.POOL_IDS + h.BITE_IDS)
     for sid, entry in catalog.items():
         assert CATALOG_FIELDS <= set(entry), f"{sid}: missing {CATALOG_FIELDS - set(entry)}"
         assert all(str(entry[k]).strip() for k in CATALOG_FIELDS), f"{sid}: empty field"

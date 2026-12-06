@@ -1,0 +1,66 @@
+{
+  "id": "E-DF",
+  "mode": "gate",
+  "seed": 20262099,
+  "days": 14,
+  "replicas": 1,
+  "seeds": [
+    20262099
+  ],
+  "agents_generate": {
+    "count": 100,
+    "x": 4500.0,
+    "y": 1500.0,
+    "sex": "FEMALE",
+    "state": "HOST_SEEKING",
+    "age_days": 0
+  },
+  "agents": [],
+  "aquatic": [],
+  "humans": [],
+  "livestock": [],
+  "overrides": {},
+  "pools_generate": {
+    "count": 800,
+    "seed": 20262099,
+    "type": "Open",
+    "xi": "correlated",
+    "layout": {
+      "x0": 4000.0,
+      "y0": 1000.0,
+      "width_m": 1000.0,
+      "height_m": 1000.0
+    }
+  },
+  "rain_series_mm": [
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0,
+    5.0
+  ],
+  "salinity_psu": 0.0,
+  "expectations": [
+    {
+      "kind": "metric_bound",
+      "applies_when": "pools_enabled",
+      "metric": "eggs_max",
+      "gt": 0.0
+    },
+    {
+      "kind": "metric_bound",
+      "applies_when": "pools_enabled",
+      "metric": "larvae_max",
+      "gt": 0.0
+    }
+  ]
+}

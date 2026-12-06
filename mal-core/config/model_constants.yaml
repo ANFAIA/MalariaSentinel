@@ -57,7 +57,7 @@ species:
               wetland_pluvial: 0.00, open_pluvial: 0.25, crop_pluvial: 0.05}   # [fracción] afinidad por tipo de hábitat (Σ=1.00)
     activity_weights: [0.0, 0.255, 0.48, 0.265]         # [fracción] perfil horario por fase DAY/EVENING/NIGHT/DAWN (Σ=1.00); Akuoko 2024 (coluzzii, n=935): EE 18-22 h 25,5 %, LE 22-04 h 48,0 %, EM 04-06 h 26,5 %; DAY = 0 por falta de dato [P]
     pref: {human: 0.99, cattle: 0.005, goat: 0.003, sheep: 0.001, wildlife: 0.001}  # [fracción] preferencia por tipo de hospedador (Σ=1.00)
-    p_animal: 0.60   # [fracción] P_animal: probabilidad de que una ronda humana se reparta a un animal (fase 2, plan calibracion-picaduras §3); h = 1 − P_animal = 0,40 (Abdulai 2026, suma de celdas de coluzzii: 59 de 147); ajuste en E28, no validación [EP]
+    p_animal: 0.60   # [fracción] P_animal: probabilidad de que una ronda humana se reparta a un animal (fase 2, plan calibracion-picaduras §3); PLAN-DEVIATION: el plan v8 no da valores, se toma P_animal = 1 − h con las h propuestas por el plan anterior; h = 0,40 (Abdulai 2026, suma de celdas de coluzzii: 59 de 147); ajuste en E28, no validación [EP]
     salinity_opt_ppt: 0.0                               # [psu] salinidad óptima (factor = 1)
     salinity_hi_tol_ppt: 30.0                           # [psu] tolerancia máxima; por encima no cría
     salinity_slope: 0.08                                # [psu⁻¹] decaimiento del factor de salinidad
@@ -387,9 +387,12 @@ host_seeking:   # inanición y modificadores de atracción; la cascada de percep
   indoor_fraction_urban: 0.72     # [fracción] endofilia urbana (An. gambiae)
   indoor_fraction_rural: 0.30     # [fracción] endofilia rural
   # Picaduras no humanas (plan individualization-calibracion-picaduras, mecanismo de dos fases).
-  # PROVISIONAL (etapa C1): "oracle" decide la ronda humana con la cascada completa; "approx"
+  # PLAN-DEVIATION (etapa C1): "oracle" decide la ronda humana con la cascada completa; "approx"
   # exige el modelo q del paquete de calibración (etapa C2, aún no existe) y falla sin él. La
   # restauración de "approx" como valor por defecto (decisión 19) es trabajo de C2.
+  # Peso de una cabeza de cada clase animal en el número único de animales de una celda: w_k = 1
+  # (S3, L4), constante kAnimalHeadWeight de animal_feeding.hpp fijada por test (no es clave).
+  # wildlife_host_proxy no se cuenta (L8): la sección `wildlife` de este fichero sigue sin consumirse.
   heuristic_mode: "oracle"        # [categórico] modo de la heurística de la fase 1: "oracle" (cascada completa) o "approx" (modelo q); queda registrado en el manifiesto de la corrida [EP]
   animal_search_radius_m: 50.0    # [m] R_a: radio de búsqueda de animal de la hembra sin personas (D-F, λ = ρ·π·R_a²); supuesto S2, sin dato de distancia para la fauna simulada [EP]
   animal_jump_radius_m: 50.0      # [m] radio del salto hacia el animal en la fase 2 (disco uniforme); sensibilidad 30 m [EP]
