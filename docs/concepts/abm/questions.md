@@ -296,6 +296,46 @@ each?**
   splitting of a batch among pools, no death in flight before arrival, no
   vector control, no human movement, no demography.
 
+### Non-human bites
+
+**25. What does a host-seeking female do about animals?**
+
+- Citation: `include/mal_abm_fast/animal_feeding.hpp`,
+  `src/mosquito_submodel.cpp` (`cascade_feeding_pass`), plan
+  `docs/plans/in-process/individualization-calibracion-picaduras.md` §3.
+- Answer: two phases. Phase 1 decides whether there is a human round (mode
+  `host_seeking.heuristic_mode`: `oracle` = the full cascade; `approx` = a
+  model q that does not exist yet). Phase 2, only in a human round, sends the
+  round to an animal with probability `min(1, P_animal · m)`
+  (`species.<row>.p_animal`; `m` = animals per person of the cell over
+  `host_seeking.animal_ratio_reference`), by a jump of a uniform disc of radius
+  `host_seeking.animal_jump_radius_m`. A female with no human round bites an
+  animal of her cell with probability `1 − exp(−ρ π R_a²)` (rule D-F,
+  `host_seeking.animal_search_radius_m`). The old "animal day" is gone.
+
+**26. Which assumptions of the non-human bites are not data, and which
+limitation must the document state?**
+
+- Citation: plan §2 (S1–S5) and §8 bis (L1–L12); scenario catalogue E28 and
+  E-DF.
+- Answer: S1 (finding an animal is biting it), S2 (50 m, uniform disc, animals
+  with no position: L2), S3/S4/L4 (every head weighs one; the chicken
+  dominates), L3 (static density), L5 (the attraction literature measures trap
+  captures), L6 (the cycle constants have no source), L7 (no feedback of
+  livestock on the vector), L8 (wildlife is not counted), L10 (one species per
+  run), L11 (no validation against the field; `P_animal` is adjusted to the
+  field `h` in E28, which cannot validate it), L12 (the oracle is expensive).
+  The default mode is `oracle` until the calibration package of stage C2 restores
+  `approx`.
+
+**27. What does a run record about the non-human bites?**
+
+- Citation: `src/engine.cpp` (`Engine::write_run_manifest`).
+- Answer: `<stem>_run_manifest.json`: the mode, the model (null while there is
+  none), the version of the cascade, the seeds and the counters of the rounds
+  (human rounds, animal splits, D-F bites); with `--debug`, one record per female
+  and day in `<stem>_rounds_reference.jsonl`.
+
 ---
 
 ## (b) Done-checklist

@@ -24,7 +24,7 @@ Key & Value & Unit & Read by \\
 \code{cohort.merge\_tolerance} & 0.02 & fracción de etapa & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/pool\_cohort\_bank.cpp \\
 \code{contracts.cogs\_state} & "5.0" & string & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/output\_contract.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/wire.hpp \\
 \code{contracts.env\_nc} & "3.0" & string & (loaded, never used) \\
-\code{contracts.habitat} & "5.0" & string & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/climate.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+24 more) \\
+\code{contracts.habitat} & "5.0" & string & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/climate.hpp … (+25 more) \\
 \code{dispersal.flight\_hour} & 20 & h & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/engine.cpp \\
 \code{dispersal.night\_end\_hour} & 6 & h & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/multirate\_scheduler.hpp \\
 \code{dispersal.night\_start\_hour} & 18 & h & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/multirate\_scheduler.hpp \\
@@ -51,6 +51,10 @@ Key & Value & Unit & Read by \\
 \code{habitat\_types.dynamics.wetland\_persistent} & "persistent" & categórico & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp, mal-core/src/mal\_core/abm/src/pool\_oviposition.cpp \\
 \code{habitat\_types.dynamics.wetland\_pluvial} & "pluvial" & categórico & (loaded, never used) \\
 \code{habitat\_types.types} & "surface\_persistent, wetland\_persistent, urban\_persistent, wetland\_pluvial, open\_pluvial, crop\_pluvial" & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/bite\_ledger.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+6 more) \\
+\code{host\_seeking.animal\_jump\_radius\_m} & 50.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/engine.cpp, mal-core/src/mal\_core/abm/src/mosquito\_submodel.cpp \\
+\code{host\_seeking.animal\_ratio\_reference} & 0.406 & adimensional & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+2 more) \\
+\code{host\_seeking.animal\_search\_radius\_m} & 50.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/engine.cpp, mal-core/src/mal\_core/abm/src/mosquito\_submodel.cpp \\
+\code{host\_seeking.heuristic\_mode} & "oracle" & categórico & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+6 more) \\
 \code{host\_seeking.indoor\_attraction\_add} & 0.72 & adimensional & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/coordinator.cpp \\
 \code{host\_seeking.indoor\_fraction\_rural} & 0.3 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/host\_landscape.cpp \\
 \code{host\_seeking.indoor\_fraction\_urban} & 0.72 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/src/host\_landscape.cpp \\
@@ -106,11 +110,12 @@ Key & Value & Unit & Read by \\
 \code{species.arabiensis.male\_ratio} & 0.5 & fracción & (loaded, never used) \\
 \code{species.arabiensis.meal\_size\_min\_ul} & 0.1 & µL & (loaded, never used) \\
 \code{species.arabiensis.olfactory\_radius\_m} & 50.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
+\code{species.arabiensis.p\_animal} & 0.68 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+4 more) \\
 \code{species.arabiensis.plume\_memory\_s} & 0.7 & s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
-\code{species.arabiensis.pref.cattle} & 0.2 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_landscape.hpp … (+5 more) \\
-\code{species.arabiensis.pref.goat} & 0.15 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/seeding.hpp … (+3 more) \\
-\code{species.arabiensis.pref.human} & 0.5 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/engine.hpp … (+17 more) \\
-\code{species.arabiensis.pref.sheep} & 0.1 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_landscape.hpp … (+5 more) \\
+\code{species.arabiensis.pref.cattle} & 0.2 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+6 more) \\
+\code{species.arabiensis.pref.goat} & 0.15 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+4 more) \\
+\code{species.arabiensis.pref.human} & 0.5 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+21 more) \\
+\code{species.arabiensis.pref.sheep} & 0.1 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+6 more) \\
 \code{species.arabiensis.pref.wildlife} & 0.05 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/seeding.hpp … (+3 more) \\
 \code{species.arabiensis.salinity\_hi\_tol\_ppt} & 15.0 & psu & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_oviposition.hpp … (+3 more) \\
 \code{species.arabiensis.salinity\_opt\_ppt} & 0.0 & psu & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp, mal-core/src/mal\_core/abm/src/species\_params.cpp \\
@@ -148,11 +153,12 @@ Key & Value & Unit & Read by \\
 \code{species.coluzzii.male\_ratio} & 0.5 & fracción & (loaded, never used) \\
 \code{species.coluzzii.meal\_size\_min\_ul} & 0.1 & µL & (loaded, never used) \\
 \code{species.coluzzii.olfactory\_radius\_m} & 50.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
+\code{species.coluzzii.p\_animal} & 0.6 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+4 more) \\
 \code{species.coluzzii.plume\_memory\_s} & 0.7 & s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
-\code{species.coluzzii.pref.cattle} & 0.005 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_landscape.hpp … (+5 more) \\
-\code{species.coluzzii.pref.goat} & 0.003 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/seeding.hpp … (+3 more) \\
-\code{species.coluzzii.pref.human} & 0.99 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/engine.hpp … (+17 more) \\
-\code{species.coluzzii.pref.sheep} & 0.001 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_landscape.hpp … (+5 more) \\
+\code{species.coluzzii.pref.cattle} & 0.005 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+6 more) \\
+\code{species.coluzzii.pref.goat} & 0.003 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+4 more) \\
+\code{species.coluzzii.pref.human} & 0.99 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+21 more) \\
+\code{species.coluzzii.pref.sheep} & 0.001 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+6 more) \\
 \code{species.coluzzii.pref.wildlife} & 0.001 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/seeding.hpp … (+3 more) \\
 \code{species.coluzzii.salinity\_hi\_tol\_ppt} & 30.0 & psu & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_oviposition.hpp … (+3 more) \\
 \code{species.coluzzii.salinity\_opt\_ppt} & 0.0 & psu & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp, mal-core/src/mal\_core/abm/src/species\_params.cpp \\
@@ -167,7 +173,7 @@ Key & Value & Unit & Read by \\
 \code{species.coluzzii.weights.wetland\_pluvial} & 0.0 & fracción & (loaded, never used) \\
 \code{species.coluzzii.wind\_block\_threshold\_ms} & 0.3375 & m/s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
 \code{species.coluzzii.wind\_reference} & "u100/v100" & string & (loaded, never used) \\
-\code{species.default\_species} & "coluzzii" & string & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_interfaces.hpp … (+4 more) \\
+\code{species.default\_species} & "coluzzii" & string & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/engine.hpp … (+5 more) \\
 \code{species.funestus.activity\_weights} & "0.02, 0.1, 0.8, 0.08" & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp … (+3 more) \\
 \code{species.funestus.aestivation\_supported} & false & booleano & (loaded, never used) \\
 \code{species.funestus.anemotaxis\_deviation\_deg} & 30.0 & ° & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
@@ -191,11 +197,12 @@ Key & Value & Unit & Read by \\
 \code{species.funestus.male\_ratio} & 0.5 & fracción & (loaded, never used) \\
 \code{species.funestus.meal\_size\_min\_ul} & 0.1 & µL & (loaded, never used) \\
 \code{species.funestus.olfactory\_radius\_m} & 50.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
+\code{species.funestus.p\_animal} & 0.11 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+4 more) \\
 \code{species.funestus.plume\_memory\_s} & 0.7 & s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
-\code{species.funestus.pref.cattle} & 0.005 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_landscape.hpp … (+5 more) \\
-\code{species.funestus.pref.goat} & 0.003 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/seeding.hpp … (+3 more) \\
-\code{species.funestus.pref.human} & 0.99 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/engine.hpp … (+17 more) \\
-\code{species.funestus.pref.sheep} & 0.001 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_landscape.hpp … (+5 more) \\
+\code{species.funestus.pref.cattle} & 0.005 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+6 more) \\
+\code{species.funestus.pref.goat} & 0.003 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+4 more) \\
+\code{species.funestus.pref.human} & 0.99 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+21 more) \\
+\code{species.funestus.pref.sheep} & 0.001 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+6 more) \\
 \code{species.funestus.pref.wildlife} & 0.001 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/seeding.hpp … (+3 more) \\
 \code{species.funestus.salinity\_hi\_tol\_ppt} & 15.0 & psu & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_oviposition.hpp … (+3 more) \\
 \code{species.funestus.salinity\_opt\_ppt} & 0.0 & psu & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp, mal-core/src/mal\_core/abm/src/species\_params.cpp \\
@@ -233,11 +240,12 @@ Key & Value & Unit & Read by \\
 \code{species.gambiae\_ss.male\_ratio} & 0.5 & fracción & (loaded, never used) \\
 \code{species.gambiae\_ss.meal\_size\_min\_ul} & 0.1 & µL & (loaded, never used) \\
 \code{species.gambiae\_ss.olfactory\_radius\_m} & 50.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
+\code{species.gambiae\_ss.p\_animal} & 0.58 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+4 more) \\
 \code{species.gambiae\_ss.plume\_memory\_s} & 0.7 & s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
-\code{species.gambiae\_ss.pref.cattle} & 0.005 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_landscape.hpp … (+5 more) \\
-\code{species.gambiae\_ss.pref.goat} & 0.003 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/seeding.hpp … (+3 more) \\
-\code{species.gambiae\_ss.pref.human} & 0.99 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/engine.hpp … (+17 more) \\
-\code{species.gambiae\_ss.pref.sheep} & 0.001 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_landscape.hpp … (+5 more) \\
+\code{species.gambiae\_ss.pref.cattle} & 0.005 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+6 more) \\
+\code{species.gambiae\_ss.pref.goat} & 0.003 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+4 more) \\
+\code{species.gambiae\_ss.pref.human} & 0.99 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+21 more) \\
+\code{species.gambiae\_ss.pref.sheep} & 0.001 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+6 more) \\
 \code{species.gambiae\_ss.pref.wildlife} & 0.001 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/seeding.hpp … (+3 more) \\
 \code{species.gambiae\_ss.salinity\_hi\_tol\_ppt} & 20.0 & psu & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_oviposition.hpp … (+3 more) \\
 \code{species.gambiae\_ss.salinity\_opt\_ppt} & 0.0 & psu & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp, mal-core/src/mal\_core/abm/src/species\_params.cpp \\
@@ -275,11 +283,12 @@ Key & Value & Unit & Read by \\
 \code{species.melas.male\_ratio} & 0.5 & fracción & (loaded, never used) \\
 \code{species.melas.meal\_size\_min\_ul} & 0.1 & µL & (loaded, never used) \\
 \code{species.melas.olfactory\_radius\_m} & 50.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
+\code{species.melas.p\_animal} & 0.01 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+4 more) \\
 \code{species.melas.plume\_memory\_s} & 0.7 & s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
-\code{species.melas.pref.cattle} & 0.005 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_landscape.hpp … (+5 more) \\
-\code{species.melas.pref.goat} & 0.003 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/seeding.hpp … (+3 more) \\
-\code{species.melas.pref.human} & 0.99 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/engine.hpp … (+17 more) \\
-\code{species.melas.pref.sheep} & 0.001 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_landscape.hpp … (+5 more) \\
+\code{species.melas.pref.cattle} & 0.005 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+6 more) \\
+\code{species.melas.pref.goat} & 0.003 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+4 more) \\
+\code{species.melas.pref.human} & 0.99 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+21 more) \\
+\code{species.melas.pref.sheep} & 0.001 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+6 more) \\
 \code{species.melas.pref.wildlife} & 0.001 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/seeding.hpp … (+3 more) \\
 \code{species.melas.salinity\_hi\_tol\_ppt} & 38.0 & psu & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_oviposition.hpp … (+3 more) \\
 \code{species.melas.salinity\_opt\_ppt} & 0.0 & psu & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp, mal-core/src/mal\_core/abm/src/species\_params.cpp \\
@@ -323,11 +332,12 @@ Key & Value & Unit & Read by \\
 \code{species.stephensi.male\_ratio} & 0.5 & fracción & (loaded, never used) \\
 \code{species.stephensi.meal\_size\_min\_ul} & 0.1 & µL & (loaded, never used) \\
 \code{species.stephensi.olfactory\_radius\_m} & 50.0 & m & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
+\code{species.stephensi.p\_animal} & 0.3 & fracción & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+4 more) \\
 \code{species.stephensi.plume\_memory\_s} & 0.7 & s & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_cascade.hpp, mal-core/src/mal\_core/abm/src/host\_cascade.cpp \\
-\code{species.stephensi.pref.cattle} & 0.15 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_landscape.hpp … (+5 more) \\
-\code{species.stephensi.pref.goat} & 0.05 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/seeding.hpp … (+3 more) \\
-\code{species.stephensi.pref.human} & 0.7 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/engine.hpp … (+17 more) \\
-\code{species.stephensi.pref.sheep} & 0.05 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/host\_landscape.hpp … (+5 more) \\
+\code{species.stephensi.pref.cattle} & 0.15 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+6 more) \\
+\code{species.stephensi.pref.goat} & 0.05 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+4 more) \\
+\code{species.stephensi.pref.human} & 0.7 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+21 more) \\
+\code{species.stephensi.pref.sheep} & 0.05 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/animal\_feeding.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp … (+6 more) \\
 \code{species.stephensi.pref.wildlife} & 0.05 & --- & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/seeding.hpp … (+3 more) \\
 \code{species.stephensi.salinity\_hi\_tol\_ppt} & 20.0 & psu & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/pool\_oviposition.hpp … (+3 more) \\
 \code{species.stephensi.salinity\_opt\_ppt} & 0.0 & psu & mal-core/src/mal\_core/abm/include/mal\_abm\_fast/config.hpp, mal-core/src/mal\_core/abm/include/mal\_abm\_fast/species\_params.hpp, mal-core/src/mal\_core/abm/src/species\_params.cpp \\

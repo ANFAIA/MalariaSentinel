@@ -67,6 +67,40 @@ New unit tests: `test_pool_registry`, `test_pool_search_index`,
 `test_gravid_search`, `test_exploration` (female). Scenarios E20-E22 and E24-E26 (there is no E23) live in
 `tests/scenarios/` and are described in the plan (TP section 10).
 
+## Non-human bites (plan `individualization-calibracion-picaduras`, stage C1)
+
+A host-seeking female no longer draws a host class at the start of the day. The day
+runs in two phases (`mosquito_submodel.cpp`, `cascade_feeding_pass`; the pure rules
+are in `animal_feeding.hpp`, the phase-1 interface in `round_model.hpp`):
+
+1. **Phase 1, is there a human round?** `host_seeking.heuristic_mode` (or
+   `--heuristic-mode`): `oracle` flies the full cascade and takes "she landed" as the
+   human round (and records the truth); `approx` uses a trained model `q`, which stage
+   C2 provides and this build does not have, so `approx` stops the run with an explicit
+   error. The default is **`oracle` until stage C2** (the plan asks for `approx`).
+2. **Phase 2, person or animal?** With a human round, `P_c = min(1, p_animal * m)`
+   sends it to an animal (`species.<row>.p_animal`, `m` = animals-per-person ratio of the
+   cell over `host_seeking.animal_ratio_reference`): a jump of a uniform disc
+   (`host_seeking.animal_jump_radius_m`) and a meal on `HostType::OTHER`.
+3. **D-F, no human round.** She bites an animal of her cell with probability
+   `1 - exp(-rho * pi * R_a^2)` (`host_seeking.animal_search_radius_m`); assumption S1: finding
+   an animal is biting it.
+
+Every run writes `<stem>_run_manifest.json` (mode, model, cascade version, seeds,
+counters of the rounds); `--debug` also writes `<stem>_rounds_reference.jsonl`. The scenarios
+are E28 (adjustment of `p_animal` against the field human fraction) and E-DF (smoke
+gate of the cycle with animals and no people); E27 is reserved for the mobility plan.
+
+Limitations of the plan (section 8 bis), all of them stated in the ABM document
+(`docs/concepts/abm/odd-2010-malariasentinel.tex`) and the ones tied to code in `animal_feeding.hpp`:
+L1 (S1, a found animal is bitten), L2 (animals have no position: search by cell),
+L3 (static density), L4 (every head weighs one, the chicken dominates; pinned by
+`test_animal_feeding.cpp`), L5 (the attraction data are trap captures), L6 (the cycle constants
+have no cited source), L7 (no feedback of livestock on the vector), L8 (wildlife is not counted;
+the `wildlife` section is not consumed), L9 (licence of Gillies and Wilkes 1972), L10 (one species per
+run: `species.default_species`), L11 (no validation against the field; `p_animal` is adjusted,
+not validated), L12 (the oracle is expensive: calibration only).
+
 ### Building one package (`build/<pkg>`)
 
 Packages are built in parallel by different agents, so each one has its own

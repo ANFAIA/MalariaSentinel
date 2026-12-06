@@ -1706,13 +1706,100 @@ without host data still produces a gonotrophic cycle.
 south-west corner of the AOI; its cell and its lon/lat are derived from it.
 Adults seeded or emerged without a position take the centre of their cell.
 
-\textbf{Host class of the day.} Once per female per day a draw against the
-human preference $\pi_{\text{human}}=\mskey{species.coluzzii.pref.human}$
-(\emph{An.\ coluzzii}) chooses the host class. The preference enters the draw,
-not a gradient. An animal day feeds on the livestock of the current cell (cattle, goats and sheep, proportional to their
-counts) without flight, because animals have no individuals yet.
+\textbf{Bites on animals: a mechanism of two phases.} The day no longer begins
+with a draw of the host class, and the old ``animal day'' (a meal on the
+livestock of the cell with no flight) is gone. The mechanism has two phases and
+a rule for the female with no people in reach; it follows the plan
+\emph{individualization-calibracion-picaduras} (stage C1; the model $q$ of the
+calibration package is stage C2 and does not exist yet).
+\begin{itemize}
+\item \emph{Phase 1, is there a human round?} The key
+  \mskey{host_seeking.heuristic_mode} selects who answers. In mode
+  \texttt{oracle} the full cascade below decides: the round is human if she
+  lands on a person; the truth is recorded for the calibration (one record
+  per female and day with \code{--debug}) and the mode is written to the run
+  manifest \code{<stem>_run_manifest.json} with the version of the cascade and
+  the seeds. In mode \texttt{approx} a model $q(x)$ of the position of the female
+  and of the people around her gives the probability of a human round, which is
+  drawn with $U<q$; there is no such model in this build, so \texttt{approx}
+  stops the run with an explicit error instead of inventing a $q$. \textbf{The
+  default mode is therefore \texttt{oracle}} (\mskey{host_seeking.heuristic_mode}),
+  a deviation from the plan, which asks for \texttt{approx}; stage C2 restores it.
+  The oracle is expensive (every female flies the whole cascade): it is for
+  calibration, never for scenarios of field size (limitation L12). Both modes
+  draw the same random numbers for the same female and day, so a difference
+  between them comes from the heuristic and not from noise.
+\item \emph{Phase 2, person or animal?} Only in a human round. The probability that
+  the round goes to an animal is
+  $P_c=\min\!\big(1,\;P_{\text{animal}}\,m_c\big)$, with
+  $P_{\text{animal}}=\mskey{species.coluzzii.p_animal}$ for \emph{An.\ coluzzii}
+  (\code{species.<row>.p_animal}; the human fraction of the round is then
+  $h=1-P_c$) and the density multiplier $m_c=r_c/\bar r$, where $r_c$ is the
+  number of animals per person of her cell in the host landscape and
+  $\bar r=\mskey{host_seeking.animal_ratio_reference}$ is the ratio of the
+  calibration AOI. A cell with no animals has $m_c=0$. In an animal round she
+  jumps to a point uniform in a disc of radius
+  \mskey{host_seeking.animal_jump_radius_m}\,m ($r=R\sqrt{U_1}$,
+  $\theta=2\pi U_2$), takes a normal meal on \code{HostType::OTHER}
+  (the same change of state as a human meal) and her day ends. In a person round
+  the meal is the cascade's.
+\item \emph{Female with no people (rule D-F).} If the round is not human she looks
+  for an animal in her cell and finds one with probability
+  $1-e^{-\lambda}$, $\lambda=\rho\,\pi R_a^2$, where $\rho$ is the animal
+  density of the cell in animals per m$^2$ and
+  $R_a=\mskey{host_seeking.animal_search_radius_m}$\,m. If she finds it she bites
+  it. If not, there is no bite in that round.
+\end{itemize}
+The animals of a cell are the heads of cattle, goats, sheep, pigs and chickens of
+the host landscape, in one number, with the same weight $w_k=1$ for every class
+(a constant of the code, fixed by a test). \code{wildlife_host_proxy} is an
+index in $[0,1]$ and not a count: it is not summed, and the \code{wildlife}
+section of the constants is not consumed by the engine.
 
-\textbf{The cascade.} On a human day the female senses the \emph{nearest person}
+\textbf{Assumptions and limitations of the non-human bites} (plan section 8~bis).
+\begin{description}
+\item[S1 and L1.] A female that finds an animal bites it (probability one). There
+  is no datum of bite per encounter without people; the rule overestimates the bites
+  where the density is high (a cell of the median density of the calibration AOI,
+  816 heads per km$^2$, gives $\lambda\approx6.4$ and $1-e^{-\lambda}\approx0.998$;
+  the plan's example, $\lambda\approx2.7$ and $0.93$, is a density of 344 heads per km$^2$).
+  \emph{[assumption]}
+\item[S2 and L2.] The search radius and the jump are 50\,m, a disc (the olfactory radius
+  is 50\,m; Gillies and Wilkes 1972 give trap-capture reaches, not bite reaches).
+  Animals have no individual position: the search is by cell, with no distance
+  and no wind. \emph{[engineering estimate]}
+\item[L3.] The animal density is static (\code{host_static.nc} does not change in time).
+\item[S3, S4 and L4.] Every head weighs one: there are no measured human:animal ratios
+  for goat, sheep, pig or chicken (the trap ratios of Killeen 2001 for
+  \emph{An.\ gambiae} s.s., about 48, and of Meza 2019 for \emph{An.\ arabiensis},
+  about 1.0, and \emph{An.\ funestus} s.s., about 3.1, are trap captures with
+  calf bait). The chicken is 83.5\,\% of the heads of the calibration AOI and
+  dominates $\lambda$.
+\item[L5.] The literature on attraction to animals measures trap captures, not bites
+  (Gillies and Wilkes 1972; Killeen 2001; Meza 2019); it is not used to calibrate.
+  Kemibala (2020, semi-field choice test) and Busula (2015, olfactometer) say
+  that \emph{An.\ gambiae} s.s.\ and \emph{An.\ arabiensis} prefer people to
+  goats or cattle, not by how much in the field.
+\item[S5 and L6.] The constants of the gonotrophic cycle have no cited source in the
+  repository: scenario E-DF checks that the cycle runs from end to end, not that its
+  biology is right.
+\item[L7.] There is no feedback of livestock on the mosquito population (Chan 2022 finds more
+  livestock with fewer mosquitoes; the model does not represent it).
+\item[L8.] Wildlife is outside the model.
+\item[L9.] The PDF of Gillies and Wilkes (1972) stays outside the repository (licence).
+\item[L10.] One species per run (\mskey{species.default_species}): the fractions of different
+  species are not mixed in one run.
+\item[L11.] The heuristic inherits the errors of the cascade, and nothing here validates
+  the cascade against the field. The only field datum used, the human fraction $h$ of each
+  species, \emph{adjusts} $P_{\text{animal}}$ (scenario E28); an adjustment cannot
+  validate itself. Values: coluzzii 0.40 (Abdulai et al.\ 2026, 59 of 147, Ghana),
+  gambiae s.s.\ 0.42 (the same source, 11 of 26, small $n$), funestus 0.89 (source not
+  verified in the repository), arabiensis 0.32 (Ashine et al.\ 2024, median indoor HBI,
+  Ethiopia). \emph{[published, per species; the rest of the rule is engineering]}
+\item[L12.] The oracle mode is expensive: calibration only.
+\end{description}
+
+\textbf{The cascade.} In the oracle mode, and in a person round of the approximate mode, the female senses the \emph{nearest person}
 through bands of distance (values of \emph{An.\ coluzzii}):
 \begin{itemize}
 \item \emph{exploration}: no person within the CO$_2$ activation radius
@@ -1796,7 +1883,12 @@ success she becomes EXPOSED with EIP progress 0.
 \bcode{integration.phase_duration_hours} & phase clock & h & \mskey{integration.phase_duration_hours} & engineering prior \\
 \bcode{integration.dt_olfactory_s}, \bcode{integration.dt_terminal_s} & micro-steps & s & \mskey{integration.dt_olfactory_s}, \mskey{integration.dt_terminal_s} & engineering prior (25\,Hz terminal) \\
 \bcode{species.<row>.activity_weights} & phase profile [DAY, EVENING, NIGHT, DAWN] & -- & \mskey{species.coluzzii.activity_weights} & \emph{An.\ coluzzii} bins of Akuoko (2024) re-derived for the clock \\
-\bcode{species.<row>.pref} & host preference $\pi_k$ & -- & \mskey{species.coluzzii.pref.human}, \mskey{species.coluzzii.pref.cattle}, \mskey{species.coluzzii.pref.goat}, \mskey{species.coluzzii.pref.sheep}, \mskey{species.coluzzii.pref.wildlife} & \emph{An.\ coluzzii} row; model attraction weights, not observed HBI \\
+\bcode{species.<row>.pref} & host preference $\pi_k$ & -- & \mskey{species.coluzzii.pref.human}, \mskey{species.coluzzii.pref.cattle}, \mskey{species.coluzzii.pref.goat}, \mskey{species.coluzzii.pref.sheep}, \mskey{species.coluzzii.pref.wildlife} & \emph{An.\ coluzzii} row; model attraction weights, not observed HBI; in the cascade they no longer decide the host class (the weights of the seeding only) \\
+\bcode{species.<row>.p_animal} & probability that a human round goes to an animal, $P_{\text{animal}}$ & -- & \mskey{species.coluzzii.p_animal} & $1-h$ of the field (Abdulai 2026); adjusted in E28, not validated; \emph{An.\ coluzzii} row \\
+\bcode{host_seeking.heuristic_mode} & phase 1 of the non-human bites & -- & \mskey{host_seeking.heuristic_mode} & engineering choice; \texttt{oracle} until stage C2 \\
+\bcode{host_seeking.animal_search_radius_m} & $R_a$ of the rule D-F & m & \mskey{host_seeking.animal_search_radius_m} & engineering estimate (assumption S2) \\
+\bcode{host_seeking.animal_jump_radius_m} & radius of the jump to the animal & m & \mskey{host_seeking.animal_jump_radius_m} & engineering estimate; sensitivity 30\,m \\
+\bcode{host_seeking.animal_ratio_reference} & $\bar r$, reference animals-per-person ratio & -- & \mskey{host_seeking.animal_ratio_reference} & calibration AOI, populated cells \\
 \end{longtable}
 
 \subsection{Disperse adults}
