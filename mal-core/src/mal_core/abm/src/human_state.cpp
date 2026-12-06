@@ -397,6 +397,43 @@ bool HumanCompartmentGrid::nearest_to_segment(
     return true;
 }
 
+void HumanCompartmentGrid::local_people(
+    double x, double y, const double* radii_m, size_t n_radii,
+    double crowd_radius_m, LocalPeople& out) const
+{
+    out = LocalPeople{};
+    if (bin_begin_.empty() || n_radii == 0 || n_radii > LocalPeople::kMaxRadii) return;
+    assert(!index_stale_ && "local_people: spatial index is stale (set_phase(DAY..) first)");
+    const double rmax = std::max(radii_m[n_radii - 1], crowd_radius_m);
+    const int32_t bx0 = std::max(0, static_cast<int32_t>(std::floor((x - rmax) / bin_m_)));
+    const int32_t bx1 = std::min(nbx_ - 1, static_cast<int32_t>(std::floor((x + rmax) / bin_m_)));
+    const int32_t by0 = std::max(0, static_cast<int32_t>(std::floor((y - rmax) / bin_m_)));
+    const int32_t by1 = std::min(nby_ - 1, static_cast<int32_t>(std::floor((y + rmax) / bin_m_)));
+    const double rq2 = radii_m[n_radii - 1] * radii_m[n_radii - 1];
+    const double rc2 = crowd_radius_m * crowd_radius_m;
+    double best_d2 = -1.0;
+    for (int32_t by = by0; by <= by1; ++by) {
+        for (int32_t bx = bx0; bx <= bx1; ++bx) {
+            const size_t b = static_cast<size_t>(by) * static_cast<size_t>(nbx_) + static_cast<size_t>(bx);
+            bool occupied = false;
+            for (int64_t k = bin_begin_[b]; k < bin_begin_[b + 1]; ++k) {
+                const uint32_t i = bin_people_[static_cast<size_t>(k)];
+                const double dx = static_cast<double>(soa_.cur_x[i]) - x;
+                const double dy = static_cast<double>(soa_.cur_y[i]) - y;
+                const double d2 = dx * dx + dy * dy;
+                if (d2 <= rc2) { ++out.crowd_people; occupied = true; }
+                if (d2 > rq2) continue;
+                for (size_t r = 0; r < n_radii; ++r) {
+                    if (d2 <= radii_m[r] * radii_m[r]) ++out.counts[r];
+                }
+                if (best_d2 < 0.0 || d2 < best_d2) best_d2 = d2;
+            }
+            if (occupied) ++out.crowd_occupied_bins;
+        }
+    }
+    out.d_nearest_m = best_d2 < 0.0 ? -1.0 : std::sqrt(best_d2);
+}
+
 void HumanCompartmentGrid::rebuild_cell_index_() {
     bin_begin_.clear();
     bin_people_.clear();

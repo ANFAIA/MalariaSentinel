@@ -547,6 +547,35 @@ std::vector<float> Engine::residential_human_grid() const {
     return out;
 }
 
+const char* Engine::cascade_version() const {
+    return make_mobility_config(load_config().mobility).enabled() ? kCascadeVersionMobility : kCascadeVersion;
+}
+
+void Engine::load_round_model(const std::string& path) {
+    const std::shared_ptr<LogisticRoundModel> m = LogisticRoundModel::from_file(path);
+    const LogisticRoundModel::Spec& s = m->spec();
+    const std::string row = species_row_name(species_params_.id);
+    auto refuse = [&](const std::string& what) {
+        throw std::runtime_error(
+            "round model '" + path + "' was trained for another run: " + what +
+            ". A trained q is valid for ONE cascade: run the calibration package again "
+            "(mal_core.abm.calibration.q_package).");
+    };
+    if (s.species != row) refuse("species '" + s.species + "', this run is '" + row + "'");
+    if (s.cascade_version != cascade_version()) {
+        refuse("cascade_version '" + s.cascade_version + "', this run is '" + cascade_version() + "'");
+    }
+    const std::string hash = cascade_params_hash(sub_->cascade_params());
+    if (s.cascade_hash != hash) {
+        refuse("cascade_params_hash " + s.cascade_hash + ", this run's cascade is " + hash);
+    }
+    sub_->set_round_model(m);
+}
+
+void Engine::load_round_model_dir(const std::string& dir) {
+    load_round_model(dir + "/" + species_row_name(species_params_.id) + ".json");
+}
+
 void Engine::write_run_manifest(const std::string& path, uint64_t seed) const {
     // The run manifest of the non-human biting mechanism (plan section 9): what a
     // trained q needs to be valid for ONE run (the mode, the model, the cascade
@@ -560,7 +589,8 @@ void Engine::write_run_manifest(const std::string& path, uint64_t seed) const {
     j["heuristic_mode"] = heuristic_mode_name(s.heuristic_mode());
     j["heuristic_model"] = s.round_model() ? nlohmann::json(s.round_model()->version())
                                            : nlohmann::json(nullptr);
-    j["cascade_version"] = make_mobility_config(load_config().mobility).enabled() ? kCascadeVersionMobility : kCascadeVersion;
+    j["cascade_version"] = cascade_version();
+    j["cascade_params_hash"] = cascade_params_hash(s.cascade_params());
     j["seed"] = seed;
     j["micro_seed"] = s.micro_seed();
     j["species"] = species_row_name(species_params_.id);
@@ -592,7 +622,10 @@ void Engine::write_reference_log(const std::string& path) const {
     if (!f.is_open()) throw std::runtime_error("cannot write reference log to " + path);
     for (const RoundRecord& rec : sub_->reference_records()) {
         nlohmann::json j = {{"uid", rec.uid}, {"day", rec.day}, {"x", rec.x},
-                            {"y", rec.y}, {"truth", rec.truth}, {"q", rec.q}};
+                            {"y", rec.y}, {"truth", rec.truth}, {"q", rec.q},
+                            {"n", rec.inputs.n}, {"d", rec.inputs.d_nearest_m},
+                            {"crowd", rec.inputs.crowd}, {"wu", rec.inputs.wind_u},
+                            {"wv", rec.inputs.wind_v}, {"animals_km2", rec.inputs.animals_per_km2}};
         f << j.dump() << "\n";
     }
 }

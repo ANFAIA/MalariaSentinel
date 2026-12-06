@@ -754,8 +754,9 @@ void MosquitoSubmodel::validate_heuristic() const {
         throw std::runtime_error(
             "host_seeking.heuristic_mode = 'approx' needs the trained model q of the "
             "calibration package (plan individualization-calibracion-picaduras, stage C2), "
-            "and none is registered in this build. Use heuristic_mode = 'oracle' (the full "
-            "cascade decides the human round) until the package exists.");
+            "and none is registered: pass --round-model <file> or --round-model-dir <dir> "
+            "(a <dir>/<species>.json written by mal_core.abm.calibration.q_package), or use "
+            "heuristic_mode = 'oracle' (the full cascade decides the human round).");
     }
 }
 
@@ -870,6 +871,8 @@ void MosquitoSubmodel::cascade_feeding_pass(
         bool pre_flown = false;
         bool q_ready = false;
         double q_pre = -1.0;
+        RoundInputs inputs;              // reference log: raw inputs of q at the start of the round
+        bool has_inputs = false;
     };
     constexpr size_t kBatch = 100'000;
     std::vector<Flown> batch;
@@ -893,6 +896,20 @@ void MosquitoSubmodel::cascade_feeding_pass(
         }
     }
 
+    // Wind at a metric position, at the mid-hour of phase `p` (0 = none without a field).
+    auto wind_at_xy = [&](double x, double y, int p) -> WindSample {
+        WindSample w;
+        if (wind_field_) {
+            const LonLat ll = xy_to_lonlat(aoi, x, y);
+            const WindVector wv = wind_field_->wind_at(
+                ll.lon, ll.lat, current_day_index_,
+                static_cast<int>(std::fmod(phase_mid_h[static_cast<size_t>(p)], 24.0)));
+            w.u = wv.u;
+            w.v = wv.v;
+        }
+        return w;
+    };
+
     // One phase of flight of the cascade from `f.fs`; true when she landed.
     // Paso 8c: the swarm is among her candidates only if she is not inseminated (§4.1);
     // `only_swarm` flies the swarm window alone (approx, no human round).
@@ -903,15 +920,7 @@ void MosquitoSubmodel::cascade_feeding_pass(
         if (only_swarm && p != swarm.window_phase) return false;
         const SwarmStimulus* stimulus = (swarm_on && soa_.inseminated[si] == 0)
             ? (only_swarm ? &swarm_only : &swarm) : nullptr;
-        WindSample w;
-        if (wind_field_) {
-            const LonLat ll = xy_to_lonlat(aoi, fs.x, fs.y);
-            const WindVector wv = wind_field_->wind_at(
-                ll.lon, ll.lat, current_day_index_,
-                static_cast<int>(std::fmod(phase_mid_h[static_cast<size_t>(p)], 24.0)));
-            w.u = wv.u;
-            w.v = wv.v;
-        }
+        const WindSample w = wind_at_xy(fs.x, fs.y, p);
         Prng rng = stream_of(si, p);
         const PhaseOutcome out = fly_phase(
             cascade_, hg, fs, p, w, width_m, height_m, rng, stimulus);
@@ -944,6 +953,19 @@ void MosquitoSubmodel::cascade_feeding_pass(
         people = static_cast<double>(hc.humans_present);
     };
 
+    // The inputs of q at the start of the round: the people of the index in force (the
+    // phase in course), the wind at the female in phase DAY and the animals of her cell.
+    // `scan_radius_m` / `want_crowd` bound the scan (the model's own; the reference log
+    // reads the whole vocabulary).
+    auto inputs_at = [&](size_t si, double x, double y, double scan_radius_m, bool want_crowd,
+                         RoundInputs& in) {
+        double heads = 0.0, people = 0.0;
+        cell_hosts(soa_.row[si], soa_.col[si], heads, people);
+        compute_round_inputs(round_index, x, y, wind_at_xy(x, y, 0),
+                             animal_density_per_m2(heads, cell_area_m2) * 1.0e6,
+                             scan_radius_m, want_crowd, in);
+    };
+
     // q of the model at the start of the round (-1 = no model).
     auto q_at = [&](size_t si, double x, double y) -> double {
         if (qmodel == nullptr) return -1.0;
@@ -952,10 +974,29 @@ void MosquitoSubmodel::cascade_feeding_pass(
         ctx.y = y;
         ctx.species = species_params_.id;
         ctx.people = round_index;
+        ctx.wind = wind_at_xy(x, y, 0);
         double heads = 0.0, people = 0.0;
         cell_hosts(soa_.row[si], soa_.col[si], heads, people);
         ctx.animals_per_km2 = animal_density_per_m2(heads, cell_area_m2) * 1.0e6;
         return std::clamp(qmodel->q(ctx), 0.0, 1.0);
+    };
+
+    // THE decision of phase 1 and phase 2 of one female-day, in one place: `fly` and the
+    // phase-major pre-pass of the mobile day both call these two, so the pre-pass flies
+    // exactly the females `fly` sends to a person (approx, plan section 6).
+    //   round_draw  phase 1: is there a human round? (U < q)
+    //   split_draw  phase 2: a human round goes to an animal? (U < P_c = min(1, P_animal m))
+    auto round_draw = [&](size_t si, double q) -> bool {
+        Prng rq = stream_of(si, kStreamRound);
+        return rq.uniform_double() < q;
+    };
+    auto split_draw = [&](size_t si) -> bool {
+        double heads = 0.0, people = 0.0;
+        cell_hosts(soa_.row[si], soa_.col[si], heads, people);
+        const double p_c = animal_split_probability(
+            p_animal, animal_multiplier(heads, people, ratio_ref));
+        Prng rs = stream_of(si, kStreamSplit);
+        return rs.uniform_double() < p_c;
     };
 
     auto fly = [&](Flown& f) {
@@ -973,6 +1014,10 @@ void MosquitoSubmodel::cascade_feeding_pass(
         }
         f.x0 = static_cast<float>(start.x);
         f.y0 = static_cast<float>(start.y);
+        if (record_reference_ && !f.has_inputs) {   // the static day reads the home index, now
+            inputs_at(si, start.x, start.y, kRoundMaxRadiusM, true, f.inputs);
+            f.has_inputs = true;
+        }
 
         // -- Phase 1: will there be a human round? --------------------------
         // (with the mobility on, q was evaluated at the start of the day over the
@@ -990,8 +1035,7 @@ void MosquitoSubmodel::cascade_feeding_pass(
         } else {
             const double q = model_q();
             f.q = static_cast<float>(q);
-            Prng rq = stream_of(si, kStreamRound);
-            human_round = rq.uniform_double() < q;
+            human_round = round_draw(si, q);
             // Without a human round she does not fly the cascade: if she is a candidate of
             // the swarm she still flies the swarm window towards it alone (the people are
             // not among her stimuli there: they did not make a round).
@@ -1001,12 +1045,7 @@ void MosquitoSubmodel::cascade_feeding_pass(
 
         if (human_round) {
             // -- Phase 2: person or animal? P_c = min(1, P_animal * m_c) ----
-            double heads = 0.0, people = 0.0;
-            cell_hosts(soa_.row[si], soa_.col[si], heads, people);
-            const double m = animal_multiplier(heads, people, ratio_ref);
-            const double p_c = animal_split_probability(p_animal, m);
-            Prng rs = stream_of(si, kStreamSplit);
-            if (rs.uniform_double() < p_c) {
+            if (split_draw(si)) {
                 // Animal: jump from where the round started (the oracle's flight
                 // is discarded, so both modes jump from the same point), eat, and
                 // the day ends. The animal has no position of its own (L2).
@@ -1083,6 +1122,7 @@ void MosquitoSubmodel::cascade_feeding_pass(
             rec.y = f.y0;
             rec.truth = f.oracle_truth ? 1 : 0;
             rec.q = f.q;
+            rec.inputs = f.inputs;
             reference_.push_back(rec);
         }
 
@@ -1187,20 +1227,17 @@ void MosquitoSubmodel::cascade_feeding_pass(
             f.fs.y = soa_.pos_y[si];
             f.q_pre = q_at(si, f.fs.x, f.fs.y);
             f.q_ready = true;
+            if (record_reference_) {
+                inputs_at(si, f.fs.x, f.fs.y, kRoundMaxRadiusM, true, f.inputs);
+                f.has_inputs = true;
+            }
             if (oracle) {
                 f.pre_flown = true;          // the full cascade is the truth for everyone
                 continue;
             }
             // approx: the cascade is flown only when there is a human round that
-            // is not split to an animal (the same two streams `fly` will read).
-            Prng rq = stream_of(si, kStreamRound);
-            if (!(rq.uniform_double() < f.q_pre)) continue;
-            double heads = 0.0, people = 0.0;
-            cell_hosts(soa_.row[si], soa_.col[si], heads, people);
-            const double p_c = animal_split_probability(
-                p_animal, animal_multiplier(heads, people, ratio_ref));
-            Prng rs = stream_of(si, kStreamSplit);
-            f.pre_flown = !(rs.uniform_double() < p_c);
+            // is not split to an animal: the SAME two decisions `fly` takes, same streams.
+            f.pre_flown = round_draw(si, f.q_pre) && !split_draw(si);
         }
         for (int p = 0; p < PHASE_WEIGHT_COUNT; ++p) {
             if (cascade_.phase_flight_seconds(p) <= 0.0) continue;
@@ -1213,12 +1250,17 @@ void MosquitoSubmodel::cascade_feeding_pass(
         }
         mgrid->set_phase(HumanCompartmentGrid::kPhaseHome, day_idx);
 #pragma omp parallel for schedule(dynamic, 64) num_threads(flight_threads_) if (flight_threads_ > 1)
-        for (int64_t k = 0; k < n; ++k) {
-            Flown& f = batch[static_cast<size_t>(k)];
-            fly(f);
-            // approx: the pre-pass flew exactly the females `fly` sends to a person.
-            assert((oracle || f.pre_flown == (f.kind == Kind::PERSON)) &&
-                   "phase-major pre-flight disagrees with the round decision");
+        for (int64_t k = 0; k < n; ++k) fly(batch[static_cast<size_t>(k)]);
+        // approx: the pre-pass flew exactly the females `fly` sends to a person (both take the
+        // decision from round_draw / split_draw). A disagreement is a bug, never a result.
+        if (!oracle) {
+            for (const Flown& f : batch) {
+                if (f.pre_flown != (f.kind == Kind::PERSON)) {
+                    throw std::logic_error(
+                        "phase-major pre-flight disagrees with the round decision (uid " +
+                        std::to_string(soa_.uid[static_cast<size_t>(f.i)]) + ")");
+                }
+            }
         }
         for (const Flown& f : batch) apply(f);
         return;

@@ -147,8 +147,18 @@ public:
     // throws a clear error without one.
     void set_heuristic_mode(HeuristicMode m) { sub_->set_heuristic_mode(m); }
     void set_round_model(std::shared_ptr<const RoundModel> m) { sub_->set_round_model(std::move(m)); }
+    /// Loads the trained model q (a JSON of the calibration package) and registers it. Throws
+    /// std::runtime_error unless it was trained for THIS run: the species row, the version of the
+    /// cascade (with or without the daily mobility) and the hash of the cascade's parameters must
+    /// match (plan section 6, point 10: a trained q is valid for ONE cascade).
+    void load_round_model(const std::string& path);
+    /// The same, from `<dir>/<species row>.json`.
+    void load_round_model_dir(const std::string& dir);
+    /// Version of the cascade this run flies (mobility on or off).
+    const char* cascade_version() const;
     void set_record_reference(bool on) { sub_->set_record_reference(on); }
     void validate_heuristic() const { sub_->validate_heuristic(); }
+    HeuristicMode heuristic_mode() const { return sub_->heuristic_mode(); }
     const SpeciesParams& species_params() const { return species_params_; }
     /// Writes the run manifest of the non-human biting mechanism
     /// (`<stem>_run_manifest.json`): the mode, the model, the cascade version,

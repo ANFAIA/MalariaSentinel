@@ -2,18 +2,18 @@
 // round_model.hpp — Phase 1 of the non-human biting mechanism: "will there be a
 // human round today?" (plan individualization-calibracion-picaduras, sections 3, 5, 6).
 //
-// Two implementations are planned, and only these two:
+// Two implementations, and only these two:
 //
 //   oracle  the full perception cascade decides the human round; the engine also
 //           records the reference truth. Expensive (L12): calibration only, never
-//           for field-size scenarios. Complete in stage C1.
+//           for field-size scenarios.
 //   approx  a trained model q(x) in [0, 1]: the female has a human round when
-//           U < q. The model comes from the calibration package (stage C2), which
-//           does not exist yet. In C1 this file only fixes the SEAM: the
-//           interface of q and the registration point. `approx` WITHOUT a
-//           registered model is an explicit error (never a made-up q), and the
-//           default mode of the YAML is therefore "oracle" until C2 restores
-//           "approx" (PLAN-DEVIATION; decision 19 asks for approx by default).
+//           U < q. The model comes from the calibration package of stage C2
+//           (mal_core.abm.calibration.q_package): `LogisticRoundModel`, a logistic
+//           regression (decision D-B, default) loaded with `set_round_model` from a
+//           file the package wrote. `approx` WITHOUT a registered model is an
+//           explicit error (never a made-up q). `approx` is the default mode of the
+//           YAML (decision 19).
 //
 // Seam for individualization-paso-2d.md (phase 2, mobility): the people MOVE by
 // phase and the spatial index is rebuilt in every phase. Both implementations
@@ -25,8 +25,12 @@
 // the day, which is phase DAY.
 #pragma once
 
+#include <array>
+#include <cstdint>
+#include <memory>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "mal_abm_fast/host_cascade.hpp"
 #include "mal_abm_fast/species.hpp"
@@ -85,6 +89,84 @@ public:
     virtual double q(const RoundContext& ctx) const = 0;
     /// Identifier written to the run manifest (model family, training version).
     virtual std::string version() const = 0;
+};
+
+// ---------------------------------------------------------------------------
+// The inputs of q (plan section 6, point 3). RAW values, shared by the model and
+// by the reference log of the oracle (the package trains on the same numbers the
+// model will read: there is no second implementation of the features to keep in
+// step). The transforms below turn them into the named features of a model.
+// ---------------------------------------------------------------------------
+
+/// The radii of D-A (m): people within each one are the base inputs.
+inline constexpr std::array<double, 7> kRoundRadiiM = {50.0, 70.0, 100.0, 150.0, 200.0, 250.0, 300.0};
+/// Radius of the disc over which the "local density in the bins" is read (m) [A].
+inline constexpr double kRoundCrowdRadiusM = 100.0;
+/// The largest radius of the vocabulary: the cap of `d_near`.
+inline constexpr double kRoundMaxRadiusM = 300.0;
+
+struct RoundInputs {
+    std::array<int32_t, 7> n{};      ///< people within kRoundRadiiM[i] (0 beyond the radius scanned)
+    float d_nearest_m = -1.0f;       ///< nearest person within the radius scanned, -1 = nobody
+    float crowd = 0.0f;              ///< people per occupied index bin within kRoundCrowdRadiusM (0 if nobody)
+    float wind_u = 0.0f;             ///< east (m/s)
+    float wind_v = 0.0f;             ///< north (m/s)
+    float animals_per_km2 = 0.0f;
+};
+
+/// Reads the inputs of q at (x, y): one scan of the people index up to
+/// `scan_radius_m` (<= kRoundMaxRadiusM; the counts of larger radii stay 0).
+/// `people` may be null (then only the wind and the animals are filled).
+/// `want_crowd` also reads the bins of kRoundCrowdRadiusM (a scan of that disc).
+void compute_round_inputs(const HumanCompartmentGrid* people, double x, double y,
+                          const WindSample& wind, double animals_per_km2,
+                          double scan_radius_m, bool want_crowd, RoundInputs& out);
+
+/// The value of the feature called `name` ("ln_n_<r>", "d_near", "crowd",
+/// "wind_u", "wind_v", "wind_speed", "ln_animals") from raw inputs; `d_near` is
+/// the nearest distance capped at `query_radius_m` over it. Throws for an
+/// unknown name.
+double round_feature_value(const std::string& name, const RoundInputs& in, double query_radius_m);
+
+/// True when `name` is a feature of the vocabulary.
+bool is_round_feature(const std::string& name);
+
+/// Hash of the parameters of the cascade of a run (every number of CascadeParams),
+/// as 16 hex digits. The calibration package stores it with the trained model;
+/// the engine refuses a model whose hash differs from the cascade it runs (a
+/// trained q is valid for ONE cascade, plan section 6, point 10).
+std::string cascade_params_hash(const CascadeParams& p);
+
+/// Logistic regression q = sigmoid(b + sum_i w_i (f_i - mean_i) / scale_i) over named
+/// features (decision D-B, the default form). Loaded from the JSON the calibration
+/// package writes (schema `malaria-sentinel.round-model`, version 1).
+class LogisticRoundModel : public RoundModel {
+public:
+    struct Spec {
+        std::string model_id;                    ///< version() = "logistic:" + model_id
+        std::string species;                     ///< `species.<row>` the model was trained for
+        std::string cascade_version;             ///< kCascadeVersion[Mobility] it was trained under
+        std::string cascade_hash;                ///< cascade_params_hash of that cascade
+        std::string trained_heuristic_mode;      ///< mode of the training runs ("oracle")
+        std::vector<std::string> features;
+        std::vector<double> mean, scale, coef;
+        double intercept = 0.0;
+        double query_radius_m = kRoundMaxRadiusM;///< scan radius (the largest radius of the model)
+    };
+    explicit LogisticRoundModel(Spec spec);          ///< validates (throws std::invalid_argument)
+    static std::shared_ptr<LogisticRoundModel> from_file(const std::string& path);
+    static std::shared_ptr<LogisticRoundModel> from_json_text(const std::string& text);
+
+    double q(const RoundContext& ctx) const override;
+    /// q from raw inputs already read (the package's parity test uses it).
+    double q_from_inputs(const RoundInputs& in) const;
+    std::string version() const override { return "logistic:" + spec_.model_id; }
+    const Spec& spec() const { return spec_; }
+
+private:
+    Spec spec_;
+    double scan_radius_m_ = kRoundMaxRadiusM;
+    bool needs_crowd_ = false;
 };
 
 }  // namespace mal_abm_fast
