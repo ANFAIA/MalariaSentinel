@@ -56,11 +56,11 @@ inline HeuristicMode parse_heuristic_mode(const std::string& s) {
 /// mode and the seeds (plan section 6, point 10: a trained q is valid for ONE
 /// cascade; if it changes, the package is run again). Bump it whenever the
 /// behaviour of fly_phase / CascadeParams changes.
-inline constexpr const char* kCascadeVersion = "cascade-paso5-v1";
+inline constexpr const char* kCascadeVersion = "cascade-paso8c-v1";
 /// The cascade over MOVING people (daily mobility, individualization-paso-2d): the
 /// result of the same cascade differs, so a q trained with fixed people is not
 /// valid. Runs with the mechanism off keep `kCascadeVersion`.
-inline constexpr const char* kCascadeVersionMobility = "cascade-paso5-v1+mobility-2d";
+inline constexpr const char* kCascadeVersionMobility = "cascade-paso8c-v1+mobility-2d";
 
 /// What q may read: the female's position at the start of the round, the people
 /// of the phase in course, the local wind and the animal density (the two

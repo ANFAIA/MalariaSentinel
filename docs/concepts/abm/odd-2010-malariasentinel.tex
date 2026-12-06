@@ -1745,7 +1745,7 @@ reach only explores and repeats the draw daily, so the fraction that lays
 within the timeout is an output of the density of pools, $r_p$, $W_0$ and the
 exploration range (reported by scenario E25, without threshold).
 
-\subsection{Seek hosts and feed}
+\subsection{Seek hosts and feed}\label{sec:cascade}
 
 When the run has individual people (transmission enabled, or a host
 landscape, or declared scenario humans), every HOST\_SEEKING female flies
@@ -1895,6 +1895,60 @@ human infection use that person. A dense settlement therefore concentrates the
 bites on the people nearest to where the adults are, which is a property of
 the nearest-person rule.
 
+\textbf{The swarm is a second source of stimulus (Paso 8c).} The cascade has no second movement
+system for the female that looks for a mate: the male swarm is one more source, next to the people,
+and the female senses it through bands of its own (all [EP]: no study measures the distance from
+which a female detects a swarm). A site is sensed in the \emph{olfactory} band within
+\mskey{mating.swarm_olfactory_radius_m}\,m (the aggregation odour of the males; the copied value is the
+human olfactory radius in the field), in the \emph{visual} band within
+\mskey{mating.swarm_visual_radius_m}\,m (the marker and the swarm; the order of magnitude of the
+visual detection of objects of tens of centimetres) and is \emph{captured} within
+\mskey{mating.swarm_capture_radius_m}\,m, half the minimum separation of the markers, so that two discs
+never overlap. There is no CO$_2$ band (the male is no relevant source) and no acoustic band (the
+female does not respond to the sound of the swarm up to 48\,dB; Feug\`ere et al.\ 2021 bound the
+sound range to 0.8\,m, inside the visual band). Mozu\={r}aitis et al.\ 2020 show that the blend of five odours of the swarm
+attracts virgin females and raises mating, but in a Y-olfactometer with 15\,cm arms and in semi-field
+cages 2.9\,m wide, not at 30\,m; the review of \emph{J.\ Med.\ Entomol.} 2021 says that the
+long-range pheromones are presumed and not shown; Poda et al.\ 2024 measure the kinematics of
+males, and that females use the visual marker is their assumption; Nambunga et al.\ 2021 find the
+inseminated fraction rising from about 60\,\% to about 90\,\% during the night in huts, with some
+mating inside the houses. The radii and the weight below are calibration levers, not data.
+
+\emph{Competition between a person and a swarm (depth of band).} The female compares the band
+reached by the nearest candidate of each type, measured with $d_{\min}$ of the swept segment as for
+the people: contact (capture for a swarm) $>$ visual $>$ olfactory $>$ CO$_2$ $>$ nothing. Only the
+type whose band is \emph{deeper} counts. On a tie of band a roulette decides the type with
+probability $w_i/\sum w$, where a person weighs the preference $\pi_\mathrm{human}$ of the species
+(\mskey{species.coluzzii.pref.human}; the human / animal split is drawn at the landing, as before) and a
+swarm weighs $w_\mathrm{swarm}\,(M(s)/M_\mathrm{ref})^{\beta}$ with
+$w_\mathrm{swarm}=$\mskey{mating.swarm_attraction_weight} [EP] and
+$\beta=$\mskey{mating.swarm_attraction_size_exponent} [EP] (the exponent is zero; Diabat\'e et al.\ 2011 support that large swarms
+attract more, and $M_\mathrm{ref}=$\mskey{mating.male_swarm_reference_size}). Among the people the rule is unchanged. Among
+several sites the nearest with a positive weight is the candidate. The choice is a
+\emph{commitment}: she keeps her target until she loses its band, an event happens (a meal or arrival at
+the capture disc) or the budget of the day ends, and she draws again only when a deeper band appears
+(a swarm within the visual band while she tracks a person at the olfactory band wins). A step that
+sweeps into the olfactory band of a site is cut just past the entry, as for a person, and the
+competition is decided at that point. There is no decay of the attraction with age (no study
+measures it) and no cap on the bites of a virgin female: she may keep biting (K-8).
+
+\emph{The window and the candidate.} The swarm is a candidate \emph{only} for a female that is not
+inseminated and only in the swarm window (5--33\,min after sunset); outside it, or when she is
+inseminated, $w_\mathrm{swarm}=0$ and her flight is the one of the people alone, bit by bit. The day
+has no clock inside a phase, so the window is the \emph{EVENING phase} (the phase that holds sunset
+plus 5--33\,min; the phases last \mskey{integration.phase_duration_hours}\,h from 06:00): the flight of a
+female in EVENING is her flight in the window, and the flights of the other phases are not.
+The keys \mskey{mating.swarm_start_min_after_sunset} and \mskey{mating.swarm_duration_min} stay declared
+and are not consumed (PLAN-DEVIATION: with the activity weights \mskey{species.coluzzii.activity_weights} the flight
+of the EVENING phase is a small share of the daily budget, shorter than the window itself). Reaching the capture disc ends the
+flight of the phase: she is \emph{present} at the site, and that is all the presence the swarm night
+reads (Section~\ref{sec:swarm}); the other phases of the day continue from the disc and she may
+still bite. Only females that fly the cascade (HOST\_SEEKING) can reach a site; a female that digests
+a meal or is gravid does not fly it in this step. In the approximate mode a female without a human
+round flies the window towards the swarm alone (the people are not her stimuli, since she made no human
+round); the trained model $q$ must be run again, because the swarm changes who lands (the version of the
+cascade is raised).
+
 \textbf{Starvation.} The HOST\_SEEKING timer is incremented once per daily
 update. A female that reaches \mskey{host_seeking.starvation_days} days without a blood meal dies. The timer
 is reset when she feeds and when she returns from oviposition.
@@ -2042,16 +2096,45 @@ replacement. Paired males and females are \code{inseminated}; the sperm lasts fo
 insemination, no caducity); everyone else counts one more night in \code{nights_uninseminated}
 (retry without expiry). Inseminated males stay in $M(s)$ but offer no quota.
 
-\textbf{What this step does not do.} The female does \emph{not} yet reach a site by attraction:
-the swarm stimulus of the perception cascade (two legs, \mskey{mating.swarm_olfactory_radius_m} and
-\mskey{mating.swarm_visual_radius_m}\,m, weight \mskey{mating.swarm_attraction_weight}) belongs to the next
-step, so the females present are the ones that lie inside the disc. Insemination is recorded but
-does not gate oviposition or biting (a not-inseminated female may keep biting). The rain
+\textbf{How the female arrives.} The females present are not read from a position at the end of the day:
+they are the not-inseminated females whose flight of the swarm window (EVENING) reached the capture disc
+of the site (\mskey{mating.swarm_capture_radius_m}\,m), by the swarm stimulus of the perception cascade
+(Section~\ref{sec:cascade} above). The cohort log records the arrivals of the day
+(\code{n_swarm_arrivals}). Where the cascade does not run (no people grid) nothing flies, and presence
+falls back to the position inside the disc.
+
+\textbf{What this step does not do.} Insemination is recorded but
+does not gate oviposition or biting (a not-inseminated female may keep biting; the gating belongs to
+the gonotrophic cycle, deferred, and the state \code{MATE\_SEEKING} is not touched). A female that
+digests or is gravid does not fly to a site. The rain
 suppression, the window times and the cap of females per male are declared in the configuration
-but not consumed yet. The accumulation of
+but not consumed. The accumulation of
 males in few sites (the positive feedback of $1+n_s$) is only measured, not corrected:
 the cohort log carries the occupied sites, the sites at or above the reference size, the
-largest swarm, the Gini index and the turnover per day (study E43).
+largest swarm, the Gini index and the turnover per day (study E43). The fraction of females that mate
+before their first bite is not set: it is the observable of E41 (Charlwood et al.\ 2003: 49\,\% before and 51\,\% after
+the first meal, \emph{A.~gambiae} s.s.; Stone et al.\ 2011 found mating rare before a meal, in a mesocosm with sugar,
+which the model does not have), and the weight of the swarm is the lever that
+calibrates it. The queue of not inseminated females is emergent (E42).
+
+\begin{longtable}{@{}L{4.6cm}L{3.2cm}L{1.0cm}L{1.3cm}L{3.5cm}@{}}
+\caption{Parameters of the swarm as a source of stimulus.}\label{tab:swarmstimulus}\\
+\toprule
+\textbf{Parameter} & \textbf{Meaning} & \textbf{Unit} & \textbf{Value} & \textbf{Provenance} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Parameter} & \textbf{Meaning} & \textbf{Unit} & \textbf{Value} & \textbf{Provenance} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+\bcode{mating.swarm_olfactory_radius_m} & olfactory band of the swarm & m & \mskey{mating.swarm_olfactory_radius_m} & [EP], band 10--70; no measured maximum distance \\
+\bcode{mating.swarm_visual_radius_m} & visual band of the swarm & m & \mskey{mating.swarm_visual_radius_m} & [EP], band 1--20 \\
+\bcode{mating.swarm_capture_radius_m} & capture disc: presence & m & \mskey{mating.swarm_capture_radius_m} & [EP], band 2--5.5 \\
+\bcode{mating.swarm_attraction_weight} & $w_\mathrm{swarm}$ against $\pi_\mathrm{human}$ & -- & \mskey{mating.swarm_attraction_weight} & [EP], band 0.1--3; calibrated in E41 \\
+\bcode{mating.swarm_attraction_size_exponent} & $\beta$ of $(M/M_\mathrm{ref})^\beta$ & -- & \mskey{mating.swarm_attraction_size_exponent} & [EP], band 0--1 \\
+\end{longtable}
 
 \subsection{Survive adults}
 

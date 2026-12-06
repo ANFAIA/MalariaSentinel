@@ -2188,9 +2188,9 @@ def _scenario_facts(spec: dict[str, Any]) -> list[tuple[str, str]]:
     import math
 
     agents = list(spec.get("agents", []))
-    gen = spec.get("agents_generate")     # harness key: ``count`` identical agents
-    if gen:
-        agents += [gen] * int(gen["count"])
+    gen = spec.get("agents_generate")     # harness key: a group, or a list of groups, of ``count`` agents
+    for group in ([] if not gen else gen if isinstance(gen, list) else [gen]):
+        agents += [group] * int(group["count"])
     n_f = sum(1 for a in agents if a.get("sex", "FEMALE") == "FEMALE")
     n_m = sum(1 for a in agents if a.get("sex") == "MALE")
     facts = [

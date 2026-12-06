@@ -1,0 +1,364 @@
+{
+ "id": "E42",
+ "mode": "report",
+ "seed": 20262042,
+ "days": 14,
+ "replicas": 3,
+ "seeds": [
+  20262042,
+  20262043,
+  20262044
+ ],
+ "agents": [],
+ "aquatic": [],
+ "humans": [
+  {
+   "x": 5515.8,
+   "y": 5500.0,
+   "state": "SUSCEPTIBLE",
+   "timer": 0
+  },
+  {
+   "x": 5479.8,
+   "y": 5518.5,
+   "state": "SUSCEPTIBLE",
+   "timer": 0
+  },
+  {
+   "x": 5503.1,
+   "y": 5464.8,
+   "state": "SUSCEPTIBLE",
+   "timer": 0
+  },
+  {
+   "x": 5525.5,
+   "y": 5533.2,
+   "state": "SUSCEPTIBLE",
+   "timer": 0
+  },
+  {
+   "x": 5453.3,
+   "y": 5491.7,
+   "state": "SUSCEPTIBLE",
+   "timer": 0
+  },
+  {
+   "x": 5544.2,
+   "y": 5471.9,
+   "state": "SUSCEPTIBLE",
+   "timer": 0
+  },
+  {
+   "x": 5485.2,
+   "y": 5555.1,
+   "state": "SUSCEPTIBLE",
+   "timer": 0
+  },
+  {
+   "x": 5471.8,
+   "y": 5445.7,
+   "state": "SUSCEPTIBLE",
+   "timer": 0
+  },
+  {
+   "x": 5561.2,
+   "y": 5522.4,
+   "state": "SUSCEPTIBLE",
+   "timer": 0
+  },
+  {
+   "x": 5436.3,
+   "y": 5526.3,
+   "state": "SUSCEPTIBLE",
+   "timer": 0
+  },
+  {
+   "x": 5530.7,
+   "y": 5434.4,
+   "state": "SUSCEPTIBLE",
+   "timer": 0
+  },
+  {
+   "x": 5522.7,
+   "y": 5572.4,
+   "state": "SUSCEPTIBLE",
+   "timer": 0
+  },
+  {
+   "x": 5431.6,
+   "y": 5460.4,
+   "state": "SUSCEPTIBLE",
+   "timer": 0
+  },
+  {
+   "x": 5580.2,
+   "y": 5482.4,
+   "state": "SUSCEPTIBLE",
+   "timer": 0
+  },
+  {
+   "x": 5451.0,
+   "y": 5569.7,
+   "state": "SUSCEPTIBLE",
+   "timer": 0
+  },
+  {
+   "x": 5488.7,
+   "y": 5412.7,
+   "state": "SUSCEPTIBLE",
+   "timer": 0
+  },
+  {
+   "x": 5569.5,
+   "y": 5558.5,
+   "state": "SUSCEPTIBLE",
+   "timer": 0
+  },
+  {
+   "x": 5406.5,
+   "y": 5503.9,
+   "state": "SUSCEPTIBLE",
+   "timer": 0
+  },
+  {
+   "x": 5568.2,
+   "y": 5432.2,
+   "state": "SUSCEPTIBLE",
+   "timer": 0
+  },
+  {
+   "x": 5495.4,
+   "y": 5598.6,
+   "state": "SUSCEPTIBLE",
+   "timer": 0
+  }
+ ],
+ "livestock": [],
+ "overrides": {},
+ "swarm_sites": [
+  {
+   "id": 0,
+   "x_m": 5470.0,
+   "y_m": 5480.0,
+   "marker_type": "firewood_pile"
+  },
+  {
+   "id": 1,
+   "x_m": 5510.0,
+   "y_m": 5480.0,
+   "marker_type": "firewood_pile"
+  },
+  {
+   "id": 2,
+   "x_m": 5550.0,
+   "y_m": 5480.0,
+   "marker_type": "firewood_pile"
+  },
+  {
+   "id": 3,
+   "x_m": 5470.0,
+   "y_m": 5520.0,
+   "marker_type": "firewood_pile"
+  },
+  {
+   "id": 4,
+   "x_m": 5510.0,
+   "y_m": 5520.0,
+   "marker_type": "firewood_pile"
+  },
+  {
+   "id": 5,
+   "x_m": 5550.0,
+   "y_m": 5520.0,
+   "marker_type": "firewood_pile"
+  }
+ ],
+ "variants": [
+  {
+   "label": "village"
+  },
+  {
+   "label": "isolated_pool",
+   "agents_generate": [
+    {
+     "count": 150,
+     "x": 5850.0,
+     "y": 5500.0,
+     "spread_m": 120.0,
+     "sex": "FEMALE",
+     "state": "HOST_SEEKING",
+     "age_days": 0
+    },
+    {
+     "count": 300,
+     "x": 5500.0,
+     "y": 5500.0,
+     "spread_m": 60.0,
+     "sex": "MALE",
+     "age_days": 0
+    }
+   ],
+   "humans": [
+    {
+     "x": 5865.8,
+     "y": 5500.0,
+     "state": "SUSCEPTIBLE",
+     "timer": 0
+    },
+    {
+     "x": 5829.8,
+     "y": 5518.5,
+     "state": "SUSCEPTIBLE",
+     "timer": 0
+    },
+    {
+     "x": 5853.1,
+     "y": 5464.8,
+     "state": "SUSCEPTIBLE",
+     "timer": 0
+    },
+    {
+     "x": 5875.5,
+     "y": 5533.2,
+     "state": "SUSCEPTIBLE",
+     "timer": 0
+    },
+    {
+     "x": 5803.3,
+     "y": 5491.7,
+     "state": "SUSCEPTIBLE",
+     "timer": 0
+    },
+    {
+     "x": 5894.2,
+     "y": 5471.9,
+     "state": "SUSCEPTIBLE",
+     "timer": 0
+    },
+    {
+     "x": 5835.2,
+     "y": 5555.1,
+     "state": "SUSCEPTIBLE",
+     "timer": 0
+    },
+    {
+     "x": 5821.8,
+     "y": 5445.7,
+     "state": "SUSCEPTIBLE",
+     "timer": 0
+    },
+    {
+     "x": 5911.2,
+     "y": 5522.4,
+     "state": "SUSCEPTIBLE",
+     "timer": 0
+    },
+    {
+     "x": 5786.3,
+     "y": 5526.3,
+     "state": "SUSCEPTIBLE",
+     "timer": 0
+    },
+    {
+     "x": 5880.7,
+     "y": 5434.4,
+     "state": "SUSCEPTIBLE",
+     "timer": 0
+    },
+    {
+     "x": 5872.7,
+     "y": 5572.4,
+     "state": "SUSCEPTIBLE",
+     "timer": 0
+    },
+    {
+     "x": 5781.6,
+     "y": 5460.4,
+     "state": "SUSCEPTIBLE",
+     "timer": 0
+    },
+    {
+     "x": 5930.2,
+     "y": 5482.4,
+     "state": "SUSCEPTIBLE",
+     "timer": 0
+    },
+    {
+     "x": 5801.0,
+     "y": 5569.7,
+     "state": "SUSCEPTIBLE",
+     "timer": 0
+    },
+    {
+     "x": 5838.7,
+     "y": 5412.7,
+     "state": "SUSCEPTIBLE",
+     "timer": 0
+    },
+    {
+     "x": 5919.5,
+     "y": 5558.5,
+     "state": "SUSCEPTIBLE",
+     "timer": 0
+    },
+    {
+     "x": 5756.5,
+     "y": 5503.9,
+     "state": "SUSCEPTIBLE",
+     "timer": 0
+    },
+    {
+     "x": 5918.2,
+     "y": 5432.2,
+     "state": "SUSCEPTIBLE",
+     "timer": 0
+    },
+    {
+     "x": 5845.4,
+     "y": 5598.6,
+     "state": "SUSCEPTIBLE",
+     "timer": 0
+    }
+   ]
+  }
+ ],
+ "expectations": [
+  {
+   "kind": "report_only",
+   "applies_when": "pools_enabled",
+   "metrics": [
+    "uninseminated_fraction_d1",
+    "uninseminated_fraction_d3",
+    "uninseminated_fraction_d7",
+    "uninseminated_fraction_d14",
+    "mated_females",
+    "bites_before_mating_mean",
+    "mated_after_bite_fraction",
+    "tail_bites_mean",
+    "swarm_arrivals"
+   ]
+  }
+ ],
+ "agents_generate": [
+  {
+   "count": 150,
+   "x": 5500.0,
+   "y": 5500.0,
+   "spread_m": 120.0,
+   "sex": "FEMALE",
+   "state": "HOST_SEEKING",
+   "age_days": 0
+  },
+  {
+   "count": 300,
+   "x": 5500.0,
+   "y": 5500.0,
+   "spread_m": 60.0,
+   "sex": "MALE",
+   "age_days": 0
+  }
+ ],
+ "config_overrides": {
+  "species.coluzzii.p_animal": 0.0
+ }
+}

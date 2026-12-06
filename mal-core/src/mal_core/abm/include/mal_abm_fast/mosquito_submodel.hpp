@@ -84,6 +84,7 @@ struct DailyStats {
     int64_t swarm_size_max          = 0;  // largest M(s)
     double  swarm_gini              = 0.0;  // Gini index of M(s) over ALL sites (0 = even)
     int64_t n_sites_turnover        = 0;  // sites whose occupied/empty status changed since yesterday
+    int64_t n_swarm_arrivals        = 0;  // uninseminated females that reached a capture disc in the window (Paso 8c)
 };
 
 /// One pair formed at a swarm site (the rows of the debug `_mating.parquet`).
@@ -304,6 +305,9 @@ private:
     uint64_t swarm_seed_ = 0;
     std::vector<MatingEvent> mating_events_today_;
     std::vector<uint8_t> prev_site_occupied_;   // occupancy of yesterday, by site index
+    // Paso 8c: (uid, site index) of the females that reached a capture disc in today's
+    // swarm window; written by the cascade, read (and cleared) by swarm_night_pass.
+    std::vector<std::pair<int64_t, int32_t>> swarm_presence_today_;
 
     MosquitoSoA  soa_;
     Prng         rng_;
