@@ -1396,6 +1396,7 @@ OUTPUT
                     << ", \"n_males_no_site\": " << s.n_males_no_site
                     << ", \"n_females_uninseminated\": " << s.n_females_uninseminated
                     << ", \"n_matings\": " << s.n_matings
+                    << ", \"n_swarm_arrivals\": " << s.n_swarm_arrivals
                     << ", \"n_males_assigned\": " << s.n_males_assigned
                     << ", \"n_sites_occupied\": " << s.n_sites_occupied
                     << ", \"n_sites_above_reference\": " << s.n_sites_above_reference

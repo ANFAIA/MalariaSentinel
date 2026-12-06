@@ -300,3 +300,10 @@ target_link_libraries(test_mating
     PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
 )
 gtest_discover_tests(test_mating DISCOVERY_TIMEOUT 30)
+
+# Paso 8c: the swarm as a source of stimulus of the perception cascade (plan §4.1).
+add_executable(test_swarm_stimulus test_swarm_stimulus.cpp)
+target_link_libraries(test_swarm_stimulus
+    PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_swarm_stimulus DISCOVERY_TIMEOUT 30)

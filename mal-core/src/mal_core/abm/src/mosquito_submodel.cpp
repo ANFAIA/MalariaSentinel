@@ -804,6 +804,35 @@ void MosquitoSubmodel::cascade_feeding_pass(
     const RoundModel* qmodel = round_model_.get();
     const std::shared_ptr<const RoundModel> keep_alive = round_model_;
 
+    // Paso 8c (plan §4.1): the male swarm is a second source of stimulus of the cascade for
+    // the females that are not inseminated. The keys are the [EP] ones of `mating:`.
+    swarm_presence_today_.clear();
+    const MatingCfg& mating_cfg = load_config().mating;
+    std::vector<int64_t> swarm_sizes;                   // M(s) by site index (only when beta != 0)
+    SwarmStimulus swarm;
+    swarm.field = swarm_field_.get();
+    swarm.olfactory_radius_m = mating_cfg.swarm_olfactory_radius_m;
+    swarm.visual_radius_m = mating_cfg.swarm_visual_radius_m;
+    swarm.capture_radius_m = mating_cfg.swarm_capture_radius_m;
+    swarm.weight = mating_cfg.swarm_attraction_weight;
+    swarm.size_exponent = mating_cfg.swarm_attraction_size_exponent;
+    swarm.reference_size = mating_cfg.male_swarm_reference_size;
+    swarm.person_weight = static_cast<double>(species_params_.pref_human);
+    swarm.window_phase = kEveningPhase;
+    const bool swarm_on = swarm.usable();
+    if (swarm_on && swarm.size_exponent != 0.0) {
+        swarm_sizes.assign(swarm_field_->size(), 0);
+        for (int64_t i = 0; i < soa_.n_alive; ++i) {
+            const size_t si = static_cast<size_t>(i);
+            if (soa_.stage[si] != 1 || soa_.sex[si] != 0 || soa_.swarm_site_id[si] < 0) continue;
+            const int64_t k = swarm_field_->index_of(soa_.swarm_site_id[si]);
+            if (k >= 0) ++swarm_sizes[static_cast<size_t>(k)];
+        }
+        swarm.sizes = &swarm_sizes;
+    }
+    SwarmStimulus swarm_only = swarm;                   // a female without a human round (approx)
+    swarm_only.swarm_only = true;
+
     // Two passes over batches of host-seeking females (plan rendimiento-abm 1a).
     // A flight only reads the people and the wind and draws from streams of her
     // own (uid, day, phase), so pass 1 decides and flies them in parallel. Pass 2
@@ -816,6 +845,7 @@ void MosquitoSubmodel::cascade_feeding_pass(
         FlightState fs;
         PhaseOutcome out;
         int phase = -1;                  // phase in which she landed, -1 = did not
+        int32_t swarm_site = -1;         // Paso 8c: site whose capture disc she reached, -1 = none
         Kind kind = Kind::NONE;
         bool human_round = false;        // phase 1 answer
         bool oracle_truth = false;       // the full cascade landed (oracle mode)
@@ -836,15 +866,19 @@ void MosquitoSubmodel::cascade_feeding_pass(
     };
 
     // The cascade of the day: the four phases of flight from `f.fs`.
-    auto fly_cascade = [&](Flown& f) {
+    auto fly_cascade = [&](Flown& f, bool only_swarm = false) {
         const size_t si = static_cast<size_t>(f.i);
         FlightState& fs = f.fs;
+        // The swarm is among her candidates only if she is not inseminated (§4.1).
+        const SwarmStimulus* stimulus = (swarm_on && soa_.inseminated[si] == 0)
+            ? (only_swarm ? &swarm_only : &swarm) : nullptr;
         double clock_h = static_cast<double>(hour0);
         for (int p = 0; p < PHASE_WEIGHT_COUNT; ++p) {
             const double dur = cascade_.phase_duration_hours[static_cast<size_t>(p)];
             const double mid_h = clock_h + dur / 2.0;
             clock_h += dur;
             if (cascade_.phase_flight_seconds(p) <= 0.0) continue;
+            if (only_swarm && p != swarm.window_phase) continue;
             WindSample w;
             if (wind_field_) {
                 const LonLat ll = xy_to_lonlat(aoi, fs.x, fs.y);
@@ -856,7 +890,8 @@ void MosquitoSubmodel::cascade_feeding_pass(
             }
             Prng rng = stream_of(si, p);
             const PhaseOutcome out = fly_phase(
-                cascade_, hg, fs, p, w, width_m, height_m, rng);
+                cascade_, hg, fs, p, w, width_m, height_m, rng, stimulus);
+            if (out.swarm_site >= 0) f.swarm_site = out.swarm_site;   // present at the swarm
             if (out.landed) {
                 f.out = out;
                 f.phase = p;
@@ -910,6 +945,10 @@ void MosquitoSubmodel::cascade_feeding_pass(
             f.q = static_cast<float>(q);
             Prng rq = stream_of(si, kStreamRound);
             human_round = rq.uniform_double() < q;
+            // Without a human round she does not fly the cascade: if she is a candidate of
+            // the swarm she still flies the swarm window towards it alone (the people are
+            // not among her stimuli there: they did not make a round).
+            if (!human_round && swarm_on && soa_.inseminated[si] == 0) fly_cascade(f, true);
         }
         f.human_round = human_round;
 
@@ -999,6 +1038,8 @@ void MosquitoSubmodel::cascade_feeding_pass(
             rec.q = f.q;
             reference_.push_back(rec);
         }
+
+        if (f.swarm_site >= 0) swarm_presence_today_.emplace_back(soa_.uid[si], f.swarm_site);
 
         FlightState fs = f.fs;
         if (f.kind == Kind::ANIMAL_JUMP) {
@@ -1192,12 +1233,17 @@ void MosquitoSubmodel::swarm_night_pass(int64_t day_idx) {
     st.n_sites_occupied = st.n_sites_above_reference = st.swarm_size_max = 0;
     st.swarm_gini = 0.0;
     st.n_sites_turnover = 0;
+    st.n_swarm_arrivals = 0;
 
     const MatingCfg& mc = load_config().mating;
     const SwarmSiteField& field = *swarm_field_;
     const size_t nsites = field.size();
     std::vector<int64_t> M(nsites, 0), M_disp(nsites, 0);
     std::vector<std::vector<size_t>> present(nsites);   // females in the disc of each site
+    std::unordered_map<int64_t, int32_t> arrivals;      // uid -> site index, from today's flights
+    arrivals.reserve(swarm_presence_today_.size());
+    for (const auto& a : swarm_presence_today_) arrivals.emplace(a.first, a.second);
+    swarm_presence_today_.clear();
 
     // Attendance: every male attends his site; the swarm is the aggregate per site.
     // Presence of the females: inside the capture disc (decision F revised: no
@@ -1214,10 +1260,22 @@ void MosquitoSubmodel::swarm_night_pass(int64_t day_idx) {
             if (soa_.inseminated[si] == 0) ++M_disp[static_cast<size_t>(k)];
         } else if (soa_.inseminated[si] == 0) {
             ++st.n_females_uninseminated;
-            if (nsites > 0 && !std::isnan(soa_.pos_x[si])) {
-                const int32_t k = field.nearest_within(soa_.pos_x[si], soa_.pos_y[si],
-                                                       mc.swarm_capture_radius_m);
-                if (k >= 0) present[static_cast<size_t>(k)].push_back(si);
+            if (nsites > 0) {
+                // Presence is EMERGENT (§8.1, Paso 8c): with the cascade, a female is present
+                // when her flight of the swarm window reached the capture disc; without the
+                // cascade nothing flies, and presence is her position inside the disc (8b).
+                int32_t k = -1;
+                if (cascade_enabled()) {
+                    const auto it = arrivals.find(soa_.uid[si]);
+                    if (it != arrivals.end()) k = it->second;
+                } else if (!std::isnan(soa_.pos_x[si])) {
+                    k = field.nearest_within(soa_.pos_x[si], soa_.pos_y[si],
+                                             mc.swarm_capture_radius_m);
+                }
+                if (k >= 0) {
+                    present[static_cast<size_t>(k)].push_back(si);
+                    ++st.n_swarm_arrivals;
+                }
             }
         }
     }
