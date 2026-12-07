@@ -1,0 +1,7 @@
+modelo,media,disp_index,gini_at_risk,top5pct_at_risk,top20pct_at_risk
+Poisson uniforme,2.1,1.001,0.377,0.133,0.406
+Poisson uniforme,2.5,1.0,0.347,0.125,0.388
+Poisson uniforme,7.1,0.999,0.21,0.092,0.31
+solo geometria (Voronoi),2.1,1.6,0.465,0.167,0.476
+solo geometria (Voronoi),2.5,1.715,0.443,0.16,0.457
+solo geometria (Voronoi),7.1,3.022,0.354,0.135,0.404
