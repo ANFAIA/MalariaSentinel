@@ -200,25 +200,39 @@ def test_e_df_gate_eggs_and_larvae_appear_with_animals_and_no_people(synthetic_a
 
 
 @needs_binary
-def test_run_manifest_records_mode_cascade_version_and_seed(synthetic_aoi):
+def test_run_manifest_records_mode_model_cascade_version_and_seed(synthetic_aoi):
+    """Stage C2: the default mode is ``approx`` with the shipped model of the species."""
     (run,) = h.run_scenario("E00", out_root=h.CHECK_DIR / "_manifest")
     m = run.observed["run_manifest"]
-    assert m["heuristic_mode"] == "oracle" and m["heuristic_model"] is None
-    assert m["cascade_version"] and m["seed"] == int(run.spec["seed"])
+    assert m["heuristic_mode"] == "approx" and m["heuristic_model"].startswith(("tree:", "logistic:"))
+    assert m["cascade_version"] == "cascade-paso8c-v1+mobility-2d" and len(m["cascade_params_hash"]) == 16
+    assert m["seed"] == int(run.spec["seed"])
     assert m["species"] == "coluzzii" and "micro_seed" in m
     assert m["non_human_bites"]["animal_jump_radius_m"] == 50.0
     assert m["rounds"]["female_days"] == m["rounds"]["human_rounds"] + m["rounds"]["no_human_rounds"]
+    assert m["rounds"]["oracle_human_rounds"] == 0                    # the truth is only known in oracle mode
 
 
 @needs_binary
-def test_approx_mode_is_refused_until_the_model_q_exists(synthetic_aoi):
-    """Stage C1: ``approx`` has no model; the run stops with a clear message
-    instead of inventing a q (the default mode is ``oracle`` until stage C2)."""
-    spec = h.load_spec("E00")
-    spec = {**spec, "config_overrides": {"host_seeking.heuristic_mode": "approx"}}
-    out = h.CHECK_DIR / "_approx"
+def test_oracle_mode_records_no_model_and_the_truth(synthetic_aoi):
+    spec = {**h.load_spec("E00"), "config_overrides": {"host_seeking.heuristic_mode": "oracle"}}
+    out = h.CHECK_DIR / "_oracle"
     with h._spec_constants(spec["config_overrides"], out / "_constants"):
-        with pytest.raises(RuntimeError, match="trained model q"):
+        h._run_engine_once("E00", None, spec, h._engine_spec(spec, legacy=False), out, h.DATA_ROOT, True, 6, False)
+    m = json.loads(next(out.glob("*_run_manifest.json")).read_text())
+    assert m["heuristic_mode"] == "oracle" and m["heuristic_model"] is None
+    assert m["rounds"]["oracle_human_rounds"] == m["rounds"]["human_rounds"]
+
+
+@needs_binary
+def test_approx_without_a_valid_model_is_refused_with_a_clear_message(synthetic_aoi, tmp_path):
+    """``approx`` is never run on an invented q: with no model file, or with a model trained for
+    another cascade (here: the run has the daily mobility off, the shipped models were trained with it
+    on), the run stops and says why."""
+    spec = h.load_spec("E00")
+    out = h.CHECK_DIR / "_approx"
+    with h._spec_constants({"mobility.out_radius_person_m": 0.0}, out / "_constants"):
+        with pytest.raises(RuntimeError, match="trained for another run: cascade_version"):
             h._run_engine_once("E00", None, spec, h._engine_spec(spec, legacy=False),
                                out, h.DATA_ROOT, True, 6, False)
 
@@ -233,7 +247,8 @@ def test_e27_spec_has_two_arms_ten_replicas_and_per_replica_people():
     arms = {lab: v for lab, v in h.expand_variants(spec)}
     assert list(arms) == ["control", "treatment"]
     # the control arm is the mechanism off; the treatment keeps the shipped constants
-    assert spec["variants"][0]["config_overrides"] == {"mobility.out_radius_person_m": 0.0}
+    assert spec["variants"][0]["config_overrides"] == {"mobility.out_radius_person_m": 0.0,
+                                                       "host_seeking.heuristic_mode": "oracle"}   # no trained q without the mobility
     assert spec["variants"][1]["config_overrides"] == {}
     for v in arms.values():
         assert v["humans"] == []                                 # drawn per replica, not at expansion

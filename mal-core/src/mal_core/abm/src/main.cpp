@@ -444,6 +444,8 @@ OUTPUT
     bool   enable_transmission          = false;
     bool   debug_files                  = false;   // --debug (Paso 2b)
     std::string heuristic_mode_arg;                // --heuristic-mode ("" = the YAML's)
+    std::string round_model_arg;                   // --round-model (a trained q, JSON)
+    std::string round_model_dir_arg;               // --round-model-dir (<dir>/<species>.json)
     float  beta_hv = static_cast<float>(transmission_cfg.beta_hv);
     float  beta_vh = static_cast<float>(transmission_cfg.beta_vh);
     int    human_incubation_days = transmission_cfg.human_incubation_days;
@@ -687,10 +689,19 @@ OUTPUT
                     "individualization-calibracion-picaduras): 'oracle' lets the "
                     "full perception cascade decide the human round and records the "
                     "reference truth (expensive: calibration only); 'approx' uses "
-                    "the trained model q (stage C2; refused while none exists). "
+                    "the trained model q of the calibration package (needs "
+                    "--round-model or --round-model-dir; refused without one). "
                     "Default: host_seeking.heuristic_mode of the YAML. The mode is "
                     "recorded in <stem>_run_manifest.json.")
         ->check(CLI::IsMember({"approx", "oracle"}))
+        ->group("Output & Debug");
+    run->add_option("--round-model", round_model_arg,
+                    "Trained model q (JSON written by mal_core.abm.calibration.q_package). "
+                    "Refused unless it was trained for this run's species and cascade.")
+        ->group("Output & Debug");
+    run->add_option("--round-model-dir", round_model_dir_arg,
+                    "Directory holding one trained model per species, <dir>/<species>.json "
+                    "(used when --round-model is not given). Env fallback: MAL_ROUND_MODEL_DIR.")
         ->group("Output & Debug");
     run->add_flag("--debug", debug_files,
                   "Write the per-day debug Parquet files next to the output "
@@ -1117,6 +1128,19 @@ OUTPUT
         }
         engine.set_record_reference(debug_files);
         try {
+            // The model q is loaded whenever one is given (also in oracle mode: the reference
+            // log then holds the pairs (q, truth) the package scores).
+            if (!round_model_arg.empty()) {
+                engine.load_round_model(round_model_arg);
+            } else {
+                std::string dir = round_model_dir_arg;
+                if (dir.empty()) {
+                    if (const char* env = std::getenv("MAL_ROUND_MODEL_DIR")) dir = env;
+                }
+                if (!dir.empty() && engine.heuristic_mode() == mal_abm_fast::HeuristicMode::APPROX) {
+                    engine.load_round_model_dir(dir);
+                }
+            }
             engine.validate_heuristic();     // fail fast: approx needs the model q
         } catch (const std::exception& e) {
             std::cerr << "abm_run: " << e.what() << "\n";

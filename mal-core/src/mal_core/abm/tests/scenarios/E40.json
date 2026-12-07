@@ -47,7 +47,8 @@
           0.0,
           0.0
         ],
-        "species.coluzzii.p_animal": 0.0
+        "species.coluzzii.p_animal": 0.0,
+        "host_seeking.heuristic_mode": "oracle"
       }
     },
     {
@@ -60,7 +61,8 @@
           0.0
         ],
         "mating.swarm_attraction_weight": 3.0,
-        "species.coluzzii.p_animal": 0.0
+        "species.coluzzii.p_animal": 0.0,
+        "host_seeking.heuristic_mode": "oracle"
       }
     },
     {
@@ -88,7 +90,8 @@
           0.0,
           0.0
         ],
-        "species.coluzzii.p_animal": 0.0
+        "species.coluzzii.p_animal": 0.0,
+        "host_seeking.heuristic_mode": "oracle"
       }
     },
     {
@@ -116,7 +119,8 @@
           0.0,
           0.0
         ],
-        "species.coluzzii.p_animal": 0.0
+        "species.coluzzii.p_animal": 0.0,
+        "host_seeking.heuristic_mode": "oracle"
       }
     },
     {
@@ -128,7 +132,8 @@
           1.0,
           0.0
         ],
-        "species.coluzzii.p_animal": 0.0
+        "species.coluzzii.p_animal": 0.0,
+        "host_seeking.heuristic_mode": "oracle"
       }
     },
     {
@@ -149,7 +154,8 @@
           0.0,
           0.0
         ],
-        "species.coluzzii.p_animal": 0.0
+        "species.coluzzii.p_animal": 0.0,
+        "host_seeking.heuristic_mode": "oracle"
       }
     }
   ],
@@ -232,6 +238,7 @@
       0.0,
       0.0
     ],
-    "species.coluzzii.p_animal": 0.0
+    "species.coluzzii.p_animal": 0.0,
+    "host_seeking.heuristic_mode": "oracle"
   }
 }

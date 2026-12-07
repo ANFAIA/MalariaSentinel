@@ -1762,8 +1762,7 @@ Adults seeded or emerged without a position take the centre of their cell.
 with a draw of the host class, and the old ``animal day'' (a meal on the
 livestock of the cell with no flight) is gone. The mechanism has two phases and
 a rule for the female with no people in reach; it follows the plan
-\emph{individualization-calibracion-picaduras} (stage C1; the model $q$ of the
-calibration package is stage C2 and does not exist yet).
+\emph{individualization-calibracion-picaduras} (stages C1 and C2).
 \begin{itemize}
 \item \emph{Phase 1, is there a human round?} The key
   \mskey{host_seeking.heuristic_mode} selects who answers. In mode
@@ -1771,17 +1770,24 @@ calibration package is stage C2 and does not exist yet).
   lands on a person; the truth is recorded for the calibration (one record
   per female and day with \code{--debug}) and the mode is written to the run
   manifest \code{<stem>_run_manifest.json} with the version of the cascade and
-  the seeds. In mode \texttt{approx} a model $q(x)$ of the position of the female
-  and of the people around her gives the probability of a human round, which is
-  drawn with $U<q$; there is no such model in this build, so \texttt{approx}
-  stops the run with an explicit error instead of inventing a $q$. \textbf{The
-  default mode is therefore \texttt{oracle}} (\mskey{host_seeking.heuristic_mode}),
-  a deviation from the plan, which asks for \texttt{approx}; stage C2 restores it.
-  The oracle is expensive (every female flies the whole cascade): it is for
-  calibration, never for scenarios of field size (limitation L12). Both modes
-  draw the same random numbers for the same female and day, so a difference
-  between them comes from the heuristic and not from noise.
-\item \emph{Phase 2, person or animal?} Only in a human round. The probability that
+  the seeds. In mode \texttt{approx} (\textbf{the default}, decision 19:
+  \mskey{host_seeking.heuristic_mode}) the order of the draws is reversed (option 4, chosen by the author on 2026-12-07): the
+  split to an animal of phase~2 is drawn \emph{first}, for every female; the cascade flies only for the females \emph{not} split, and the
+  landing decides, with no $q$. A trained model $q(x)$ of the position of the female and of the people around her is read only
+  for the females that split, and only to decide whether that animal round exists ($U<q$). The model is a small tree
+  (the author's choice, decision D-B; a logistic regression is also loadable) over the people within the radii of the plan's table D-A, the distance to the
+  nearest person, the local density in the 25\,m bins, and the local wind (the chosen point is the radius 50\,m with the wind;
+  the animal density did not help); it is written by the calibration package
+  (\code{mal_core.abm.calibration.q_package}), loaded with \code{--round-model} or \code{--round-model-dir}, and \emph{refused} unless it was
+  trained for the species of the run, the version of the cascade (with or without the daily mobility) and the hash of the parameters of the
+  cascade. Without a model \texttt{approx} stops the run with an explicit error instead of inventing a $q$, and a run with the daily mobility
+  off, for which there is no model, runs the oracle. With the mobility on, the split is taken once, by the same function in the pre-pass that flies the
+  phases and in the female's own pass, so the females that fly are exactly the ones that are not split.
+  Expected meals: humans $(1-P_c)\,P(\text{land})$, animals $P_c\,q\approx P_c\,P(\text{land})$, as in the oracle. The oracle is expensive (every
+  female flies the whole cascade) and approx saves only the flights of the females split to an animal: it is for calibration and for checking the
+  approximation (limitation L12). Both modes draw the same random numbers for the same female and day: the same females split, and the
+  females not split land exactly where the oracle's do; only the draw $U<q$ of a split female has no counterpart in the oracle.
+\item \emph{Phase 2, person or animal?} The probability that
   the round goes to an animal is
   $P_c=\min\!\big(1,\;P_{\text{animal}}\,m_c\big)$, with
   $P_{\text{animal}}=\mskey{species.coluzzii.p_animal}$ for \emph{An.\ coluzzii}
@@ -1789,7 +1795,8 @@ calibration package is stage C2 and does not exist yet).
   $h=1-P_c$) and the density multiplier $m_c=r_c/\bar r$, where $r_c$ is the
   number of animals per person of her cell in the host landscape and
   $\bar r=\mskey{host_seeking.animal_ratio_reference}$ is the ratio of the
-  calibration AOI. A cell with no animals has $m_c=0$. In an animal round she
+  calibration AOI. A cell with no animals has $m_c=0$. In the oracle the split is drawn only for the females that landed; in \texttt{approx}
+  for all of them (see above). In an animal round she
   jumps to a point uniform in a disc of radius
   \mskey{host_seeking.animal_jump_radius_m}\,m ($r=R\sqrt{U_1}$,
   $\theta=2\pi U_2$), takes a normal meal on \code{HostType::OTHER}
@@ -1849,6 +1856,13 @@ section of the constants is not consumed by the engine.
   verified in the repository), arabiensis 0.32 (Ashine et al.\ 2024, median indoor HBI,
   Ethiopia). \emph{[published, per species; the rest of the rule is engineering]}
 \item[L12.] The oracle mode is expensive: calibration only.
+\item[L13 (resolved by the reorder).] With the first design of \texttt{approx} (the round drawn with $q$, then the cascade flown) the expected
+  human meals were $q\cdot P(\text{land})$ and the bites fell by half under a wind that blocks the advance. In the current design the cascade decides the
+  landing of every female not split to an animal and $q$ governs only the animal round, so that bias does not exist; what remains is the error of $q$
+  itself on the animal bites (the package reports it; ECE criterion not met for \emph{An.\ coluzzii}, see the report).
+\item[L14 (resolved by the reorder).] The females that are not split fly the full cascade, with the swarm among her stimuli when she is not
+  inseminated, so the swarm no longer escapes $q$. $q$ is still trained on inseminated females: for an uninseminated female that is split the swarm
+  competition in the evening phase is not in $q$ (a small effect at the default swarm weight, measured in the engine by the package).
 \end{description}
 
 \textbf{The cascade.} In the oracle mode, and in a person round of the approximate mode, the female senses the \emph{nearest person}
@@ -1992,7 +2006,7 @@ success she becomes EXPOSED with EIP progress 0.
 \bcode{species.<row>.activity_weights} & phase profile [DAY, EVENING, NIGHT, DAWN] & -- & \mskey{species.coluzzii.activity_weights} & \emph{An.\ coluzzii} bins of Akuoko (2024) re-derived for the clock \\
 \bcode{species.<row>.pref} & host preference $\pi_k$ & -- & \mskey{species.coluzzii.pref.human}, \mskey{species.coluzzii.pref.cattle}, \mskey{species.coluzzii.pref.goat}, \mskey{species.coluzzii.pref.sheep}, \mskey{species.coluzzii.pref.wildlife} & \emph{An.\ coluzzii} row; model attraction weights, not observed HBI; in the cascade they no longer decide the host class (the weights of the seeding only) \\
 \bcode{species.<row>.p_animal} & probability that a human round goes to an animal, $P_{\text{animal}}$ & -- & \mskey{species.coluzzii.p_animal} & $1-h$ of the field (Abdulai 2026); adjusted in E28, not validated; \emph{An.\ coluzzii} row \\
-\bcode{host_seeking.heuristic_mode} & phase 1 of the non-human bites & -- & \mskey{host_seeking.heuristic_mode} & engineering choice; \texttt{oracle} until stage C2 \\
+\bcode{host_seeking.heuristic_mode} & phase 1 of the non-human bites & -- & \mskey{host_seeking.heuristic_mode} & engineering choice; \texttt{approx} by default (decision 19), \texttt{oracle} for the calibration \\
 \bcode{host_seeking.animal_search_radius_m} & $R_a$ of the rule D-F & m & \mskey{host_seeking.animal_search_radius_m} & engineering estimate (assumption S2) \\
 \bcode{host_seeking.animal_jump_radius_m} & radius of the jump to the animal & m & \mskey{host_seeking.animal_jump_radius_m} & engineering estimate; sensitivity 30\,m \\
 \bcode{host_seeking.animal_ratio_reference} & $\bar r$, reference animals-per-person ratio & -- & \mskey{host_seeking.animal_ratio_reference} & calibration AOI, populated cells \\

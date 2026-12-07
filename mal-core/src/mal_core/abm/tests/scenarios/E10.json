@@ -295,5 +295,8 @@
       "expectations": [],
       "label": "vis_0p72m_persona_a_0p5m"
     }
-  ]
+  ],
+  "config_overrides": {
+    "host_seeking.heuristic_mode": "oracle"
+  }
 }

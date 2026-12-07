@@ -107,6 +107,9 @@ struct RoundRecord {
     float   y     = 0.0f;
     uint8_t truth = 0;
     float   q     = -1.0f;
+    /// The raw inputs of q at the start of the round (read over the people index of the
+    /// phase in course, with the whole vocabulary of D-A): what the package trains on.
+    RoundInputs inputs;
 };
 
 /// Counters of the two-phase mechanism, accumulated serially (deterministic),

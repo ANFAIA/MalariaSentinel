@@ -477,8 +477,9 @@ struct HostSeekingCfg {
     /// landscape (`host_seeking.indoor_fraction_rural`).
     double indoor_fraction_rural = 0.0;
     /// Phase-1 heuristic of the two-phase non-human biting mechanism:
-    /// "oracle" (the full cascade decides the human round) or "approx" (the
-    /// trained model q; needs the calibration package, stage C2). Recorded in
+    /// "approx" (the default, decision 19: the trained model q of the calibration
+    /// package, stage C2; refused without a model) or "oracle" (the full cascade
+    /// decides the human round; calibration and mobility-off runs). Recorded in
     /// the run manifest (`host_seeking.heuristic_mode`).
     std::string heuristic_mode;
     /// [m] R_a, search radius of a female without people (D-F:

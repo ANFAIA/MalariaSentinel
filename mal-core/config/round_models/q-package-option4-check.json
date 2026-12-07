@@ -1,0 +1,666 @@
+{
+ "aggregate": {
+  "coluzzii": {
+   "species": "coluzzii",
+   "model": "/Users/davidflorezmazuera/Downloads/MalariaSentinel-impl-c2/mal-core/config/round_models/coluzzii.json",
+   "inseminated": true,
+   "n_females": 20000,
+   "per_wind": {
+    "0.0": {
+     "animal_oracle_mean": 0.793275,
+     "animal_approx_mean": 0.7931375,
+     "animal_paired_rel_diff_mean": -0.0001734155730546485,
+     "animal_paired_rel_diff_sd": 6.529228013068587e-05,
+     "animal_rel_diff_per_seed": [
+      -0.000125636032414222,
+      -6.262132882459076e-05,
+      -0.00018938198346061925,
+      -0.00012652622255961154,
+      -0.00019008997592191544,
+      -0.0002524933720489559,
+      -0.00025114585295407546,
+      -0.00018942981625319757
+     ],
+     "oracle_mean": 0.20663125,
+     "approx_mean": 0.20663125,
+     "paired_rel_diff_mean": 0.0,
+     "paired_rel_diff_sd": 0.0,
+     "rel_diff_per_seed": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "human_round_fraction_oracle": 0.9996812500000001,
+     "human_round_fraction_approx": 0.9972,
+     "seconds_oracle_mean": 0.8332389218703611,
+     "seconds_approx_mean": 0.7280422133844695,
+     "seeds": [
+      75000000,
+      75000001,
+      75000002,
+      75000003,
+      75000004,
+      75000005,
+      75000006,
+      75000007
+     ]
+    },
+    "3.0": {
+     "animal_oracle_mean": 0.9009874999999999,
+     "animal_approx_mean": 0.90088125,
+     "animal_paired_rel_diff_mean": -0.0001178978945337731,
+     "animal_paired_rel_diff_sd": 0.00021661507917571684,
+     "animal_rel_diff_per_seed": [
+      5.55462978392429e-05,
+      -0.00044269824580815226,
+      -0.0001112347052280189,
+      -0.00033338889814977824,
+      -0.0002219263204615823,
+      0.0001667407736772949,
+      0.00011050944855783952,
+      -0.0001667315066970305
+     ],
+     "oracle_mean": 0.0967375,
+     "approx_mean": 0.0967375,
+     "paired_rel_diff_mean": 0.0,
+     "paired_rel_diff_sd": 0.0,
+     "rel_diff_per_seed": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "human_round_fraction_oracle": 0.4644,
+     "human_round_fraction_approx": 0.43945625,
+     "seconds_oracle_mean": 2.2115464947492,
+     "seconds_approx_mean": 1.0654178177574067,
+     "seeds": [
+      75000000,
+      75000001,
+      75000002,
+      75000003,
+      75000004,
+      75000005,
+      75000006,
+      75000007
+     ]
+    }
+   },
+   "worst_abs_rel_diff": 0.0,
+   "worst_abs_rel_diff_animal": 0.0001734155730546485,
+   "verdict": {
+    "per_wind": {
+     "0.0": {
+      "abs_rel_diff": 0.0,
+      "abs_rel_diff_animal": 0.0001734155730546485,
+      "margin": 0.05,
+      "ok": true
+     },
+     "3.0": {
+      "abs_rel_diff": 0.0,
+      "abs_rel_diff_animal": 0.0001178978945337731,
+      "margin": 0.05,
+      "ok": true
+     }
+    },
+    "ok": true
+   }
+  },
+  "coluzzii_uninseminated_swarm": {
+   "species": "coluzzii",
+   "model": "/Users/davidflorezmazuera/Downloads/MalariaSentinel-impl-c2/mal-core/config/round_models/coluzzii.json",
+   "inseminated": false,
+   "n_females": 20000,
+   "per_wind": {
+    "0.0": {
+     "animal_oracle_mean": 0.793275,
+     "animal_approx_mean": 0.79311875,
+     "animal_paired_rel_diff_mean": -0.00019698196493906706,
+     "animal_paired_rel_diff_sd": 7.848081176607479e-05,
+     "animal_rel_diff_per_seed": [
+      -0.000125636032414222,
+      -0.00012524265764918152,
+      -0.00018938198346061925,
+      -0.00012652622255961154,
+      -0.00019008997592191544,
+      -0.0003156167150611949,
+      -0.0003139323161925943,
+      -0.00018942981625319757
+     ],
+     "oracle_mean": 0.20663125,
+     "approx_mean": 0.20663125,
+     "paired_rel_diff_mean": 0.0,
+     "paired_rel_diff_sd": 0.0,
+     "rel_diff_per_seed": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "human_round_fraction_oracle": 0.9996812500000001,
+     "human_round_fraction_approx": 0.9972,
+     "seconds_oracle_mean": 0.8231535626255209,
+     "seconds_approx_mean": 0.730375557737716,
+     "seeds": [
+      75000000,
+      75000001,
+      75000002,
+      75000003,
+      75000004,
+      75000005,
+      75000006,
+      75000007
+     ]
+    },
+    "3.0": {
+     "animal_oracle_mean": 0.90098125,
+     "animal_approx_mean": 0.9007937500000001,
+     "animal_paired_rel_diff_mean": -0.00020812525778847934,
+     "animal_paired_rel_diff_sd": 0.0002474769736760468,
+     "animal_rel_diff_per_seed": [
+      -0.0001666018770477964,
+      -0.0005534646889527839,
+      -0.00016684277848838606,
+      -0.0005001111358080257,
+      -0.0003329448976194073,
+      0.00011117905386623935,
+      0.0001104972375690486,
+      -0.00016671297582672353
+     ],
+     "oracle_mean": 0.0967375,
+     "approx_mean": 0.0967375,
+     "paired_rel_diff_mean": 0.0,
+     "paired_rel_diff_sd": 0.0,
+     "rel_diff_per_seed": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "human_round_fraction_oracle": 0.46423125,
+     "human_round_fraction_approx": 0.43945625,
+     "seconds_oracle_mean": 2.372777922122623,
+     "seconds_approx_mean": 1.0777269634927507,
+     "seeds": [
+      75000000,
+      75000001,
+      75000002,
+      75000003,
+      75000004,
+      75000005,
+      75000006,
+      75000007
+     ]
+    }
+   },
+   "worst_abs_rel_diff": 0.0,
+   "worst_abs_rel_diff_animal": 0.00020812525778847934
+  },
+  "gambiae_ss": {
+   "species": "gambiae_ss",
+   "model": "/Users/davidflorezmazuera/Downloads/MalariaSentinel-impl-c2/mal-core/config/round_models/gambiae_ss.json",
+   "inseminated": true,
+   "n_females": 20000,
+   "per_wind": {
+    "0.0": {
+     "animal_oracle_mean": 0.7851874999999999,
+     "animal_approx_mean": 0.78506875,
+     "animal_paired_rel_diff_mean": -0.0001513696511686162,
+     "animal_paired_rel_diff_sd": 8.977869354707255e-05,
+     "animal_rel_diff_per_seed": [
+      -0.0002538715410002259,
+      0.0,
+      -0.000191497510532342,
+      -6.390593047034061e-05,
+      -0.0002561475409837205,
+      -0.00019124115509655572,
+      -0.0001267587780455064,
+      -0.00012753475322023846
+     ],
+     "oracle_mean": 0.21470625,
+     "approx_mean": 0.21470625,
+     "paired_rel_diff_mean": 0.0,
+     "paired_rel_diff_sd": 0.0,
+     "rel_diff_per_seed": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "human_round_fraction_oracle": 0.9995687500000001,
+     "human_round_fraction_approx": 0.9964625,
+     "seconds_oracle_mean": 0.8093364740052493,
+     "seconds_approx_mean": 0.7252353593794396,
+     "seeds": [
+      75000000,
+      75000001,
+      75000002,
+      75000003,
+      75000004,
+      75000005,
+      75000006,
+      75000007
+     ]
+    },
+    "3.0": {
+     "animal_oracle_mean": 0.8953625000000001,
+     "animal_approx_mean": 0.89543125,
+     "animal_paired_rel_diff_mean": 7.684253332089452e-05,
+     "animal_paired_rel_diff_sd": 0.0002348917313915315,
+     "animal_rel_diff_per_seed": [
+      0.00011161960040181826,
+      -5.5744467361608216e-05,
+      0.0002242781048499893,
+      -0.0002790801518196958,
+      0.0003349522693017116,
+      0.0002237386732296431,
+      0.000278427441808634,
+      -0.0002234512038433361
+     ],
+     "oracle_mean": 0.10221875,
+     "approx_mean": 0.10221875,
+     "paired_rel_diff_mean": 0.0,
+     "paired_rel_diff_sd": 0.0,
+     "rel_diff_per_seed": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "human_round_fraction_oracle": 0.46921250000000003,
+     "human_round_fraction_approx": 0.45916875,
+     "seconds_oracle_mean": 2.1402718437384465,
+     "seconds_approx_mean": 1.0337610989954555,
+     "seeds": [
+      75000000,
+      75000001,
+      75000002,
+      75000003,
+      75000004,
+      75000005,
+      75000006,
+      75000007
+     ]
+    }
+   },
+   "worst_abs_rel_diff": 0.0,
+   "worst_abs_rel_diff_animal": 0.0001513696511686162,
+   "verdict": {
+    "per_wind": {
+     "0.0": {
+      "abs_rel_diff": 0.0,
+      "abs_rel_diff_animal": 0.0001513696511686162,
+      "margin": 0.05,
+      "ok": true
+     },
+     "3.0": {
+      "abs_rel_diff": 0.0,
+      "abs_rel_diff_animal": 7.684253332089452e-05,
+      "margin": 0.05,
+      "ok": true
+     }
+    },
+    "ok": true
+   }
+  },
+  "gambiae_ss_uninseminated_swarm": {
+   "species": "gambiae_ss",
+   "model": "/Users/davidflorezmazuera/Downloads/MalariaSentinel-impl-c2/mal-core/config/round_models/gambiae_ss.json",
+   "inseminated": false,
+   "n_females": 20000,
+   "per_wind": {
+    "0.0": {
+     "animal_oracle_mean": 0.7851874999999999,
+     "animal_approx_mean": 0.7850625,
+     "animal_paired_rel_diff_mean": -0.00015929207479645156,
+     "animal_paired_rel_diff_sd": 9.00925564431195e-05,
+     "animal_rel_diff_per_seed": [
+      -0.0002538715410002259,
+      0.0,
+      -0.000191497510532342,
+      -6.390593047034061e-05,
+      -0.0002561475409837205,
+      -0.00019124115509655572,
+      -0.00019013816706818924,
+      -0.00012753475322023846
+     ],
+     "oracle_mean": 0.21470625,
+     "approx_mean": 0.21470625,
+     "paired_rel_diff_mean": 0.0,
+     "paired_rel_diff_sd": 0.0,
+     "rel_diff_per_seed": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "human_round_fraction_oracle": 0.9995687500000001,
+     "human_round_fraction_approx": 0.9964625,
+     "seconds_oracle_mean": 0.825565099126834,
+     "seconds_approx_mean": 0.7291360206218087,
+     "seeds": [
+      75000000,
+      75000001,
+      75000002,
+      75000003,
+      75000004,
+      75000005,
+      75000006,
+      75000007
+     ]
+    },
+    "3.0": {
+     "animal_oracle_mean": 0.8953187499999999,
+     "animal_approx_mean": 0.89536875,
+     "animal_paired_rel_diff_mean": 5.593209756966016e-05,
+     "animal_paired_rel_diff_sd": 0.00022927785079854593,
+     "animal_rel_diff_per_seed": [
+      0.00011161337128186727,
+      -0.00011151379983284082,
+      0.00022429068072219127,
+      -0.00027906457554287376,
+      0.00033498967115189323,
+      0.0001678133915086239,
+      0.00022276676319890617,
+      -0.00022343872193048594
+     ],
+     "oracle_mean": 0.10226874999999999,
+     "approx_mean": 0.10226874999999999,
+     "paired_rel_diff_mean": 0.0,
+     "paired_rel_diff_sd": 0.0,
+     "rel_diff_per_seed": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "human_round_fraction_oracle": 0.469275,
+     "human_round_fraction_approx": 0.45921875,
+     "seconds_oracle_mean": 2.225657781251357,
+     "seconds_approx_mean": 1.055239510256797,
+     "seeds": [
+      75000000,
+      75000001,
+      75000002,
+      75000003,
+      75000004,
+      75000005,
+      75000006,
+      75000007
+     ]
+    }
+   },
+   "worst_abs_rel_diff": 0.0,
+   "worst_abs_rel_diff_animal": 0.00015929207479645156
+  }
+ },
+ "cost": {
+  "coluzzii": {
+   "sizes": [
+    20000,
+    200000
+   ],
+   "threads": 2,
+   "per_wind": {
+    "0.0": {
+     "seconds": {
+      "oracle": [
+       0.7893664169823751,
+       1.9838280419935472
+      ],
+      "approx": [
+       0.7238920000381768,
+       1.3158915410167538
+      ]
+     },
+     "us_per_female_day_oracle": 6.635897916728734,
+     "us_per_female_day_approx": 3.2888863387698724,
+     "speedup_marginal": 2.017673228321636
+    },
+    "3.0": {
+     "seconds": {
+      "oracle": [
+       2.1604463330004364,
+       15.482330041006207
+      ],
+      "approx": [
+       1.016395292012021,
+       4.127537000051234
+      ]
+     },
+     "us_per_female_day_oracle": 74.0104650444765,
+     "us_per_female_day_approx": 17.28412060021785,
+     "speedup_marginal": 4.281991936780612
+    }
+   }
+  },
+  "gambiae_ss": {
+   "sizes": [
+    20000,
+    200000
+   ],
+   "threads": 2,
+   "per_wind": {
+    "0.0": {
+     "seconds": {
+      "oracle": [
+       0.8054297079797834,
+       2.1718007500167005
+      ],
+      "approx": [
+       0.7211772499722429,
+       1.3500435419846326
+      ]
+     },
+     "us_per_female_day_oracle": 7.590950233538428,
+     "us_per_female_day_approx": 3.493701622291054,
+     "speedup_marginal": 2.1727528719411744
+    },
+    "3.0": {
+     "seconds": {
+      "oracle": [
+       2.144685750012286,
+       15.352267957990989
+      ],
+      "approx": [
+       1.0257074999972247,
+       4.16796987503767
+      ]
+     },
+     "us_per_female_day_oracle": 73.3754567109928,
+     "us_per_female_day_approx": 17.45701319466914,
+     "speedup_marginal": 4.203207953889816
+    }
+   }
+  },
+  "funestus": {
+   "sizes": [
+    20000,
+    200000
+   ],
+   "threads": 2,
+   "per_wind": {
+    "0.0": {
+     "seconds": {
+      "oracle": [
+       0.8050081660039723,
+       2.172895875002723
+      ],
+      "approx": [
+       0.7614593330072239,
+       1.7424610829912126
+      ]
+     },
+     "us_per_female_day_oracle": 7.599376161104171,
+     "us_per_female_day_approx": 5.45000972213327,
+     "speedup_marginal": 1.3943784595910014
+    },
+    "3.0": {
+     "seconds": {
+      "oracle": [
+       2.1549559999839403,
+       15.335081750003155
+      ],
+      "approx": [
+       1.5701248749974184,
+       9.44220937503269
+      ]
+     },
+     "us_per_female_day_oracle": 73.22292083344009,
+     "us_per_female_day_approx": 43.73380277797373,
+     "speedup_marginal": 1.674286620012801
+    }
+   }
+  },
+  "arabiensis": {
+   "sizes": [
+    20000,
+    200000
+   ],
+   "threads": 2,
+   "per_wind": {
+    "0.0": {
+     "seconds": {
+      "oracle": [
+       0.8055982500081882,
+       2.171581666043494
+      ],
+      "approx": [
+       0.7265197500237264,
+       1.3160782079794444
+      ]
+     },
+     "us_per_female_day_oracle": 7.588796755751698,
+     "us_per_female_day_approx": 3.2753247664206557,
+     "speedup_marginal": 2.316960086997692
+    },
+    "3.0": {
+     "seconds": {
+      "oracle": [
+       2.138493957987521,
+       15.305393208982423
+      ],
+      "approx": [
+       1.009482332970947,
+       3.6718097919947468
+      ]
+     },
+     "us_per_female_day_oracle": 73.14944028330501,
+     "us_per_female_day_approx": 14.790708105687777,
+     "speedup_marginal": 4.945634770195712
+    }
+   }
+  },
+  "melas": {
+   "sizes": [
+    20000,
+    200000
+   ],
+   "threads": 2,
+   "per_wind": {
+    "0.0": {
+     "seconds": {
+      "oracle": [
+       0.8049656249932013,
+       2.1808129580458626
+      ],
+      "approx": [
+       0.8040573750040494,
+       2.0537225840380415
+      ]
+     },
+     "us_per_female_day_oracle": 7.643596294737007,
+     "us_per_female_day_approx": 6.94258449463329,
+     "speedup_marginal": 1.1009727430246774
+    },
+    "3.0": {
+     "seconds": {
+      "oracle": [
+       2.1428109579719603,
+       15.397956374974456
+      ],
+      "approx": [
+       1.9883002499700524,
+       13.828152959002182
+      ]
+     },
+     "us_per_female_day_oracle": 73.63969676112498,
+     "us_per_female_day_approx": 65.77695949462294,
+     "speedup_marginal": 1.1195363441380228
+    }
+   }
+  },
+  "stephensi": {
+   "sizes": [
+    20000,
+    200000
+   ],
+   "threads": 2,
+   "per_wind": {
+    "0.0": {
+     "seconds": {
+      "oracle": [
+       0.802966249990277,
+       2.173371249984484
+      ],
+      "approx": [
+       0.7435276249889284,
+       1.503462333988864
+      ]
+     },
+     "us_per_female_day_oracle": 7.6133611110789285,
+     "us_per_female_day_approx": 4.221859494444086,
+     "speedup_marginal": 1.8033193954223288
+    },
+    "3.0": {
+     "seconds": {
+      "oracle": [
+       2.1432654169620946,
+       15.338006582984235
+      ],
+      "approx": [
+       1.2220985839958303,
+       6.116869165969547
+      ]
+     },
+     "us_per_female_day_oracle": 73.3041175890119,
+     "us_per_female_day_approx": 27.19316989985398,
+     "speedup_marginal": 2.6956812265349583
+    }
+   }
+  }
+ }
+}

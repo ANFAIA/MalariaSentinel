@@ -187,6 +187,23 @@ public:
     bool nearest_to_segment(double x0, double y0, double x1, double y1,
                             double radius, SegmentHit& hit) const;
 
+    /// What the trained round model q reads around a point (plan
+    /// individualization-calibracion-picaduras, section 6 point 3, D-A): the number
+    /// of people within each radius of `radii_m` (ascending), the distance to the
+    /// nearest person within the largest radius, and the number of occupied index
+    /// bins in the disc of `crowd_radius_m` (the "local density in the bins").
+    /// ONE scan of the box of the largest radius: the cost grows with its square
+    /// (D-A table). Reads the index in force (that of the phase in course).
+    struct LocalPeople {
+        static constexpr size_t kMaxRadii = 8;
+        int64_t counts[kMaxRadii] = {0, 0, 0, 0, 0, 0, 0, 0};
+        double  d_nearest_m = -1.0;        ///< -1 = nobody within the largest radius
+        int64_t crowd_people = 0;          ///< people within crowd_radius_m
+        int64_t crowd_occupied_bins = 0;   ///< bins holding one of them
+    };
+    void local_people(double x, double y, const double* radii_m, size_t n_radii,
+                      double crowd_radius_m, LocalPeople& out) const;
+
     // -- Daily mobility (plan individualization-paso-2d, F1) ----------------
     // Pure functions of (seed, human_id, phase, day, sex): see mobility_hash.hpp.
     // Nothing in the engine reads them yet (F2 wires `set_phase`), so with

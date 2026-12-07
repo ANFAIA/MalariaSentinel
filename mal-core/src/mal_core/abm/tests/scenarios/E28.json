@@ -50,37 +50,43 @@
     {
       "label": "coluzzii",
       "config_overrides": {
-        "species.default_species": "coluzzii"
+        "species.default_species": "coluzzii",
+        "host_seeking.heuristic_mode": "oracle"
       }
     },
     {
       "label": "gambiae_ss",
       "config_overrides": {
-        "species.default_species": "gambiae_ss"
+        "species.default_species": "gambiae_ss",
+        "host_seeking.heuristic_mode": "oracle"
       }
     },
     {
       "label": "funestus",
       "config_overrides": {
-        "species.default_species": "funestus"
+        "species.default_species": "funestus",
+        "host_seeking.heuristic_mode": "oracle"
       }
     },
     {
       "label": "arabiensis",
       "config_overrides": {
-        "species.default_species": "arabiensis"
+        "species.default_species": "arabiensis",
+        "host_seeking.heuristic_mode": "oracle"
       }
     },
     {
       "label": "jump30",
       "config_overrides": {
-        "host_seeking.animal_jump_radius_m": 30.0
+        "host_seeking.animal_jump_radius_m": 30.0,
+        "host_seeking.heuristic_mode": "oracle"
       }
     },
     {
       "label": "jump50",
       "config_overrides": {
-        "host_seeking.animal_jump_radius_m": 50.0
+        "host_seeking.animal_jump_radius_m": 50.0,
+        "host_seeking.heuristic_mode": "oracle"
       }
     }
   ],

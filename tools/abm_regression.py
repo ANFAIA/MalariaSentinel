@@ -94,6 +94,18 @@ def constants_for(name: str, workdir: Path) -> Path:
     return off
 
 
+# Phase 1 of the non-human bites (plan individualization-calibracion-picaduras, stage C2): the default
+# heuristic mode is `approx`, which needs the trained model q of the package, and a q is valid for ONE
+# cascade. The mobility cases run `approx` with the shipped models (the new default, pinned here); the
+# mechanism-off cases have no model (the shipped models are trained with the mobility on) and run the
+# `oracle`, as before.
+ROUND_MODELS = REPO / "mal-core/config/round_models"
+
+
+def heuristic_flags(name: str) -> list[str]:
+    return ["--round-model-dir", str(ROUND_MODELS)] if name in MOBILITY_CASES else ["--heuristic-mode", "oracle"]
+
+
 def run_case(binary: Path, name: str, out: Path, threads: int) -> None:
     speed, extra = CASES[name]
     out.mkdir(parents=True, exist_ok=True)
@@ -108,7 +120,7 @@ def run_case(binary: Path, name: str, out: Path, threads: int) -> None:
         "--hosts", str(FIXTURES / "tiny_hosts.nc"), "--wind-field", str(wind),
         "--emit-cohort-log", str(out / "cohort.json"), "--debug",
         "--output", str(out / "state.tif"), "--threads", str(threads),
-        *[e.replace("{out}", str(out)) for e in extra],
+        *heuristic_flags(name), *[e.replace("{out}", str(out)) for e in extra],
     ]
     env = {**os.environ, "MAL_MODEL_CONSTANTS": str(constants_for(name, out.parent)),
            "OMP_NUM_THREADS": str(threads)}

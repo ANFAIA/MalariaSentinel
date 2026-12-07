@@ -52,7 +52,7 @@ def _run(out_dir: Path, constants: Path, artifact: Path | None, seed: int = 42):
         "--env", str(FIXTURES / "tiny_env.nc"),
         "--lc-class-fractions", str(FIXTURES / "tiny_lc_class_fractions_100m.nc"),
         "--emit-cohort-log", str(out_dir / "cohort.json"),
-        "--debug",
+        "--debug", "--heuristic-mode", "oracle",    # no trained q for these fixtures (stage C2)
         "--output", str(out_dir / "state.tif"),
     ]
     flag = cmd.index("--lc-class-fractions")
@@ -126,7 +126,8 @@ def test_scenario_route_with_explicit_pools_is_deterministic(tmp_path):
              "--seed", "7", "--days", "12", "--scenario", str(scenario),
              "--env", str(FIXTURES / "tiny_env.nc"),
              "--lc-class-fractions", str(FIXTURES / "tiny_lc_class_fractions_100m.nc"),
-             "--debug", "--output", str(out / "state.tif")],
+             "--debug", "--heuristic-mode", "oracle",        # no trained q for these fixtures (stage C2)
+             "--output", str(out / "state.tif")],
             capture_output=True, text=True, check=False,
             env={**os.environ, "MAL_MODEL_CONSTANTS": str(constants)})
         assert res.returncode == 0, res.stderr[-1500:]

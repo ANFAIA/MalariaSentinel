@@ -152,6 +152,17 @@ target_link_libraries(test_animal_feeding
 )
 gtest_discover_tests(test_animal_feeding DISCOVERY_TIMEOUT 30)
 
+# Stage C2: the inputs of q, the logistic model and approx end to end.
+add_executable(test_round_model test_round_model.cpp)
+target_link_libraries(test_round_model
+    PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_round_model DISCOVERY_TIMEOUT 30)
+
+# Not a test: the cost per query of q that the calibration package reads (Pareto cost axis).
+add_executable(bench_round_model bench_round_model.cpp)
+target_link_libraries(bench_round_model PRIVATE mal_abm_fast_core mal_abm_fast::warnings)
+
 add_executable(test_human_state test_human_state.cpp)
 target_link_libraries(test_human_state
     PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings

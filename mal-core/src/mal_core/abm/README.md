@@ -89,17 +89,28 @@ New unit tests: `test_pool_registry`, `test_pool_search_index`,
 `test_gravid_search`, `test_exploration` (female). Scenarios E20-E22 and E24-E26 (there is no E23) live in
 `tests/scenarios/` and are described in the plan (TP section 10).
 
-## Non-human bites (plan `individualization-calibracion-picaduras`, stage C1)
+## Non-human bites (plan `individualization-calibracion-picaduras`, stages C1 and C2)
 
 A host-seeking female no longer draws a host class at the start of the day. The day
 runs in two phases (`mosquito_submodel.cpp`, `cascade_feeding_pass`; the pure rules
-are in `animal_feeding.hpp`, the phase-1 interface in `round_model.hpp`):
+are in `animal_feeding.hpp`, the phase-1 interface and the trained models in `round_model.hpp`):
 
 1. **Phase 1, is there a human round?** `host_seeking.heuristic_mode` (or
    `--heuristic-mode`): `oracle` flies the full cascade and takes "she landed" as the
-   human round (and records the truth); `approx` uses a trained model `q`, which stage
-   C2 provides and this build does not have, so `approx` stops the run with an explicit
-   error. The default is **`oracle` until stage C2** (the plan asks for `approx`).
+   human round (and records the truth, with the raw inputs of `q`, in `--debug`'s
+   `_rounds_reference.jsonl`); the split of phase 2 is drawn only for the ones that landed.
+   `approx` (the default, decision 19) reverses the order (option 4, author's decision 2026-12-07):
+   the split to an animal is drawn first, for everyone; a split female reads a trained model `q`
+   (`mal_core.abm.calibration.q_package`, `TrainedRoundModel`) only to decide whether that animal
+   round exists (`U < q`) and jumps without flying; a female not split flies the full cascade
+   (phase-major with the mobility, swarm included) and the landing decides, with no `q`. The
+   model is the tree R50+wind chosen by the author (the people within 50 m, the nearest
+   distance, the bin density, the local wind); a logistic regression is also loadable. It is read
+   from `--round-model <file>` or `--round-model-dir <dir>/<species>.json` (the wrapper passes
+   `mal-core/config/round_models/` unless told otherwise) and refused unless trained for this
+   species, this cascade version (with or without the daily mobility) and this hash of the cascade
+   parameters. `approx` with no model stops the run with an explicit error; a run with the daily
+   mobility off has no model and runs the `oracle`.
 2. **Phase 2, person or animal?** With a human round, `P_c = min(1, p_animal * m)`
    sends it to an animal (`species.<row>.p_animal`, `m` = animals-per-person ratio of the
    cell over `host_seeking.animal_ratio_reference`): a jump of a uniform disc
@@ -108,7 +119,7 @@ are in `animal_feeding.hpp`, the phase-1 interface in `round_model.hpp`):
    `1 - exp(-rho * pi * R_a^2)` (`host_seeking.animal_search_radius_m`); assumption S1: finding
    an animal is biting it.
 
-Every run writes `<stem>_run_manifest.json` (mode, model, cascade version, seeds,
+Every run writes `<stem>_run_manifest.json` (mode, model, cascade version and parameter hash, seeds,
 counters of the rounds); `--debug` also writes `<stem>_rounds_reference.jsonl`. The scenarios
 are E28 (adjustment of `p_animal` against the field human fraction) and E-DF (smoke
 gate of the cycle with animals and no people); E27 (mobility, informative) measures the
