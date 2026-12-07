@@ -1,0 +1,3 @@
+arm,seed,mean,disp_total,disp_within_cell,cell_mean_cv,n_cells,between_share_of_variance,top20_total
+vd_no_animal,20261211.5,7.0699,2.958,2.9507,0.0431,12.0,0.0025,0.402
+vd_ref,20261211.5,2.0781,3.5142,2.0053,1.0601,12.0,0.4294,0.628
