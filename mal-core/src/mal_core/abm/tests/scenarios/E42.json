@@ -3,11 +3,18 @@
  "mode": "report",
  "seed": 20262042,
  "days": 14,
- "replicas": 3,
+ "replicas": 10,
  "seeds": [
   20262042,
   20262043,
-  20262044
+  20262044,
+  20262045,
+  20262046,
+  20262047,
+  20262048,
+  20262049,
+  20262050,
+  20262051
  ],
  "agents": [],
  "aquatic": [],
@@ -320,6 +327,22 @@
      "timer": 0
     }
    ]
+  },
+  {
+   "label": "quota_free",
+   "config_overrides": {
+    "species.coluzzii.p_animal": 0.0,
+    "mating.p_mate_male_fraction": 1.0
+   }
+  },
+  {
+   "label": "reach_top_quota_free",
+   "config_overrides": {
+    "species.coluzzii.p_animal": 0.0,
+    "mating.swarm_olfactory_radius_m": 70.0,
+    "mating.swarm_visual_radius_m": 20.0,
+    "mating.p_mate_male_fraction": 1.0
+   }
   }
  ],
  "expectations": [

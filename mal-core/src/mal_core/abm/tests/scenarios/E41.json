@@ -3,11 +3,18 @@
   "mode": "report",
   "seed": 20262041,
   "days": 10,
-  "replicas": 3,
+  "replicas": 10,
   "seeds": [
     20262041,
     20262042,
-    20262043
+    20262043,
+    20262044,
+    20262045,
+    20262046,
+    20262047,
+    20262048,
+    20262049,
+    20262050
   ],
   "agents": [],
   "aquatic": [],
@@ -89,6 +96,39 @@
         "mating.p_mate_male_fraction": 1.0,
         "mating.swarm_attraction_weight": 4.0
       }
+    },
+    {
+      "label": "quota_free_w0_9",
+      "config_overrides": {
+        "species.coluzzii.p_animal": 0.0,
+        "mating.p_mate_male_fraction": 1.0,
+        "mating.swarm_attraction_weight": 0.9
+      }
+    },
+    {
+      "label": "males1500",
+      "config_overrides": {
+        "species.coluzzii.p_animal": 0.0
+      },
+      "agents_generate": [
+        {
+          "count": 100,
+          "x": 5500.0,
+          "y": 5500.0,
+          "sex": "FEMALE",
+          "state": "HOST_SEEKING",
+          "age_days": 0
+        },
+        {
+          "count": 1500,
+          "x": 5525.0,
+          "y": 5500.0,
+          "spread_m": 4.0,
+          "sex": "MALE",
+          "age_days": 0,
+          "swarm_site_id": 0
+        }
+      ]
     }
   ],
   "expectations": [
@@ -100,7 +140,8 @@
         "first_mating",
         "first_mating_fraction",
         "swarm_arrivals",
-        "mated_females"
+        "mated_females",
+        "first_mating_of_mated"
       ]
     }
   ],

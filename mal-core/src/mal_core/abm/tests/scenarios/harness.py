@@ -934,6 +934,8 @@ def swarm_metrics(out_dir: Path, stem: str, obs: dict[str, Any]) -> dict[str, fl
       went to in the window (E40).
     * ``first_bite`` / ``first_mating`` / ``first_mating_fraction``: per female, what came first,
       a bite or the mating (E41); the mating of a night is placed in the EVENING phase.
+      ``first_mating_of_mated`` is the same fraction over the mated females only (the way
+      Charlwood 2003 counts it: of the females with sperm, how many were still unfed).
     * ``uninseminated_fraction_d<k>``, ``bites_before_mating_mean``, ``mated_after_bite_fraction``,
       ``tail_bites_mean``: the queue of uninseminated females (E42).
     """
@@ -974,6 +976,10 @@ def swarm_metrics(out_dir: Path, stem: str, obs: dict[str, Any]) -> dict[str, fl
     if fb + fm:
         out["first_mating_fraction"] = fm / (fb + fm)
     out["mated_females"] = float(len(mated))
+    # Charlwood 2003 reads the mated females only: of those with sperm, how many had not fed yet.
+    mated_before = sum(1 for u, m in mated.items() if first_bite.get(u) is None or m <= first_bite[u])
+    if mated:
+        out["first_mating_of_mated"] = mated_before / len(mated)
     # E42: the queue.
     females = agents[agents["sex"] == 1]
     for k in (1, 3, 7, 14):

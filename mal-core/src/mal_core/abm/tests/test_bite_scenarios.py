@@ -337,17 +337,22 @@ def test_e40_gate_depth_of_band_tie_roulette_and_swarm_window(synthetic_aoi):
 @needs_binary
 def test_e41_report_first_action_depends_on_the_weight_of_the_swarm(synthetic_aoi):
     """REPORT (Paso 8c, E41). The fraction of females that mate before their first bite
-    grows with swarm_attraction_weight; with the real quota the mating is limited by the pairs.
-    The Charlwood 2003 target (0.49) is a calibration reference, not asserted."""
+    grows with swarm_attraction_weight; with the real quota the mating is limited by the pairs
+    (the quota, not the weight, sets the number, and more males lift it). The Charlwood 2003
+    target (0.49) is a calibration reference, not asserted, but with a free quota the
+    weight 0.9 and the default 1.0 land within 0.08 of it (10 replicas)."""
     pvs, report = _swarm_run("E41")
     assert h.exit_code(report) == 0
     by = {pv.variant: pv.aggregate for pv in pvs}
     frac = {k: by[k]["first_mating_fraction"]["mean"] for k in by}
     assert frac["quota_free_w0_25"] < frac["quota_free"] < frac["quota_free_w4"]
     assert frac["default"] < frac["quota_free"]                          # the quota limits the mating
+    assert frac["males1500"] > frac["default"] + 0.15                    # the lever with the real quota is the males
+    assert abs(frac["quota_free_w0_9"] - 0.49) < 0.08 and abs(frac["quota_free"] - 0.49) < 0.08
     out = h.CHECK_DIR / "E41_first_action_report.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"first_mating_fraction": frac,
+                               "first_mating_of_mated": {k: by[k]["first_mating_of_mated"]["mean"] for k in by},
                                "charlwood_2003_mated_before_first_meal": 0.49,
                                "stone_2011": "mating rarely before a meal (laboratory, contrary bound)"}, indent=2))
 
@@ -363,6 +368,10 @@ def test_e42_report_the_queue_of_uninseminated_females(synthetic_aoi):
     assert by["village"]["uninseminated_fraction_d14"]["mean"] < 1.0
     assert by["isolated_pool"]["swarm_arrivals"]["mean"] <= 1.0
     assert by["isolated_pool"]["uninseminated_fraction_d14"]["mean"] > by["village"]["uninseminated_fraction_d14"]["mean"]
+    # The queue is set by the quota and by the reach of the females, not by the rest (diagnosis, 10 replicas):
+    assert by["quota_free"]["uninseminated_fraction_d14"]["mean"] < by["village"]["uninseminated_fraction_d14"]["mean"]
+    assert (by["reach_top_quota_free"]["uninseminated_fraction_d14"]["mean"]
+            < by["quota_free"]["uninseminated_fraction_d14"]["mean"])
     out = h.CHECK_DIR / "E42_queue_report.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({k: {m: v["mean"] for m, v in a.items() if m.startswith(("unins", "mated", "bites", "tail", "swarm"))}

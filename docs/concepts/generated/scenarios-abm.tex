@@ -655,20 +655,20 @@
 \textit{Seed / days} & 20262041 / 10 \\
 \textit{Mosquitoes seeded} & 100 female, 300 male \\
 \textit{People} & 3; distance from the first mosquito: 25 m, 25 m, 28 m \\
-\textit{Variants} & default, quota\_free, quota\_free\_w0\_25, quota\_free\_w4 \\
+\textit{Variants} & default, quota\_free, quota\_free\_w0\_25, quota\_free\_w4, quota\_free\_w0\_9, males1500 \\
 \textit{Closes} & none \\
 \textit{Runs a behaviour test today} & full \\
 \end{tabular}
 
 \par\smallskip\noindent\textbf{Purpose.} Reports, for freshly emerged females between a house and a swarm, which comes first: the bite or the mating. It is the observable against which swarm\_attraction\_weight is calibrated: Charlwood et al. 2003 found 49 percent of Anopheles gambiae s.s. females mated before the first blood meal and 51 percent after; Stone et al. 2011 (mesocosm with sugar) found mating rarely before a meal, which stays as the contrary bound. It is a report, not a gate: the number depends on a weight that is an engineering prior [EP].
-\par\smallskip\noindent\textbf{Setup.} One hundred host-seeking females at one point, a house of three people 25 m to the west and one swarm site 25 m to the east with 300 males assigned to it, ten days, three seeds, species.coluzzii.p\_animal = 0. Variants: default (the real quota, 300 x 0.072 = 21.6 pairs per night); quota\_free (p\_mate\_male\_fraction = 1, so that every female that arrives mates and the result reads the attraction and not the quota); quota\_free\_w0\_25 and quota\_free\_w4 (swarm\_attraction\_weight 0.25 and 4).
-\par\smallskip\noindent\textbf{What passing or failing implies.} With the quota of the plan the number of pairs, not the attraction, limits the mating, and the bite comes first for most females; with a free quota the split reads the weight. A weight that reproduces 49 / 51 is a calibration of an engineering prior, not a measurement of the attraction of the swarm.
-\par\smallskip\noindent\textbf{Expected behaviour.} Report. For each female the first of her first landing on a person and her mating, with the mating of a night placed in the EVENING phase. The fraction that mates first is reported next to the 0.49 of Charlwood 2003. No threshold.
-\par\smallskip\noindent\textbf{What the current chain does.} The fraction that mates first is 0.15 with the real quota and 0.53 with a free quota and weight 1 (0.20 with weight 0.25, 0.81 with weight 4)
+\par\smallskip\noindent\textbf{Setup.} One hundred host-seeking females at one point, a house of three people 25 m to the west and one swarm site 25 m to the east with 300 males assigned to it, ten days, ten seeds, species.coluzzii.p\_animal = 0. Variants: default (the real quota, 300 x 0.072 = 21.6 pairs per night); quota\_free (p\_mate\_male\_fraction = 1, so that every female that arrives mates and the result reads the attraction and not the quota); quota\_free\_w0\_25, quota\_free\_w0\_9 and quota\_free\_w4 (swarm\_attraction\_weight 0.25, 0.9 and 4); males1500 (the real quota with 1500 males at the site). The sweeps of the calibration (nine weights, five male counts, the quota and the male survival) are in calibration/swarm\_8c.
+\par\smallskip\noindent\textbf{What passing or failing implies.} With the quota of the plan the number of pairs, not the attraction, limits the mating, and the bite comes first for most females: from w = 1 up the fraction stays at 0.17 (0.16 with w = 32) because it is capped by the pairs (about 17 for 100 females); only the number of males lifts it (0.46 with 1500 males). With a free quota the split reads the weight, and Charlwood 2003 (0.49) is met by w = 0.9 (0.489) and, within the noise of ten replicas, by the default w = 1 (0.52). A weight that reproduces 49 / 51 is a calibration of an engineering prior, not a measurement of the attraction of the swarm. The fraction over the MATED females only, which is how Charlwood counts, is 0.89-0.97 in every variant: a female that bites first goes into digestion and does not return to a swarm within the ten days (no aquatic site closes her cycle), so the model has almost no female that mates after the first meal.
+\par\smallskip\noindent\textbf{Expected behaviour.} Report. For each female the first of her first landing on a person and her mating, with the mating of a night placed in the EVENING phase. The fraction that mates first (over the females that bite or mate, and over the mated ones) is reported next to the 0.49 of Charlwood 2003. No threshold.
+\par\smallskip\noindent\textbf{What the current chain does.} The fraction that mates first is 0.17 with the real quota and 0.52 with a free quota and weight 1 (0.21 with weight 0.25, 0.49 with weight 0.9, 0.81 with weight 4; ten seeds); with 1500 males and the real quota it is 0.46
 \par\smallskip\noindent\textbf{Checked today by the test suite.}
 \begin{itemize}
-\item The scenario expands into four variants and its configuration overrides name existing keys
-\item REPORT: the first action of every female is classified and the fraction that mates first grows with swarm\_attraction\_weight
+\item The scenario expands into six variants and its configuration overrides name existing keys
+\item REPORT: the first action of every female is classified, the fraction that mates first grows with swarm\_attraction\_weight, the real quota caps it and the males lift it, and the free-quota weights 0.9 and 1 are within 0.08 of Charlwood 2003
 \end{itemize}
 \par\noindent\textbf{What to look for in the GIF.} The standard transmission GIF. For E41 look for the females leaving the common point towards the house or the swarm marker.
 
@@ -678,20 +678,20 @@
 \textit{Seed / days} & 20262042 / 14 \\
 \textit{Mosquitoes seeded} & 150 female, 300 male \\
 \textit{People} & 20; distance from the first mosquito: 16 m, 27 m, 35 m, 42 m, 47 m, 52 m (+14 more) \\
-\textit{Variants} & village, isolated\_pool \\
+\textit{Variants} & village, isolated\_pool, quota\_free, reach\_top\_quota\_free \\
 \textit{Closes} & none \\
 \textit{Runs a behaviour test today} & full \\
 \end{tabular}
 
 \par\smallskip\noindent\textbf{Purpose.} Reports the queue of females that remain not inseminated in a village with a field of swarm markers: how many are left each night, how many bites they make while waiting and whether some bite first and mate later. The queue is emergent (plan section 4.1): it comes out of the geometry and of the window, there is no rule of queue. It is a report.
-\par\smallskip\noindent\textbf{Setup.} A village: 150 host-seeking females over a disc of 120 m radius, 300 males over a disc of 60 m, six swarm sites on a grid (40 m apart), twenty people over a disc of 100 m, fourteen days, three seeds, species.coluzzii.p\_animal = 0. Variant isolated\_pool: the females and the people are 350 m east of the sites, beyond swarm\_olfactory\_radius\_m.
+\par\smallskip\noindent\textbf{Setup.} A village: 150 host-seeking females over a disc of 120 m radius, 300 males over a disc of 60 m, six swarm sites on a grid (40 m apart), twenty people over a disc of 100 m, fourteen days, ten seeds, species.coluzzii.p\_animal = 0. Variant isolated\_pool: the females and the people are 350 m east of the sites, beyond swarm\_olfactory\_radius\_m. Diagnosis variants: quota\_free (p\_mate\_male\_fraction = 1) and reach\_top\_quota\_free (the same with the olfactory and visual bands at the top of their bands, 70 and 20 m). The sweeps (weights, radii, males, quota, survival) are in calibration/swarm\_8c.
 \par\smallskip\noindent\textbf{What passing or failing implies.} The queue measures how much of the mating the model leaves to chance: with the swarm 30 m olfactory band most females never sense a site and queue; a pool with no site in range gives the longest queue. A queue that grows with the weight or that contradicts the almost-all inseminated of Nambunga 2021 is a reason to review the radii [EP].
-\par\smallskip\noindent\textbf{Expected behaviour.} Report. The not inseminated fraction of the females at nights 1, 3, 7 and 14, the mean number of bites before the mating, the fraction of mated females that bit first, the mean bites of the females still not inseminated at the end and the arrivals. The plan expects a small queue in a village; the report states what the model gives.
-\par\smallskip\noindent\textbf{What the current chain does.} In the village 93 percent of the females are not inseminated after the first night and 83 percent after fourteen, with 13 pairs and a queue that bites 2.7 times; with the pool 350 m from the sites nobody mates. The queue is larger than the plan expects: the daily flight takes the females away from the sites and the quota (300 x 0.072 = 21.6 pairs per night) is small
+\par\smallskip\noindent\textbf{Expected behaviour.} Report. The not inseminated fraction of the females at nights 1, 3, 7 and 14, the mean number of bites before the mating, the fraction of mated females that bit first, the mean bites of the females still not inseminated at the end and the arrivals. The plan expects a small queue in a village; the report states what the model gives. The comparison with the literature is of a different quantity: Nambunga et al. 2021 (about 60 to 90 percent inseminated in huts, 78 to 93 in village houses) is a prevalence in wild-caught females of all ages, not the curve of a closed cohort of newly emerged females.
+\par\smallskip\noindent\textbf{What the current chain does.} In the village 92 percent of the females are not inseminated after the first night and 87 percent after fourteen, with 15 pairs and a queue that bites 2.5 times; with the pool 350 m from the sites nobody mates. The queue is larger than the plan expects, and in-band parameters do not close it: with a free quota 83 percent after the first night and 68 after fourteen; with the bands at their top and a free quota 60 and 39; with 1500 males and the real quota 86 and 72. The causes are three, all outside the weight: the quota (300 x 0.072 = 21.6 pairs per night for 150 females), the reach of the females (29 percent of them reach a site in the evening: the flight of the EVENING phase is 0.255 of a 590 m budget and the band is 30 m) and the single chance (a female that bites in the evening digests for days and does not fly to a swarm: 2 nights of 14 are open to her)
 \par\smallskip\noindent\textbf{Checked today by the test suite.}
 \begin{itemize}
-\item The scenario expands into two variants and its configuration overrides name existing keys
-\item REPORT: the queue metrics are written for both variants
+\item The scenario expands into four variants and its configuration overrides name existing keys
+\item REPORT: the queue metrics are written for the four variants and the queue shrinks with a free quota and with the reach at the top of its band
 \end{itemize}
 \par\noindent\textbf{What to look for in the GIF.} The standard transmission GIF. For E42 look for the females that stay far from the markers and for the bites they make.
 
