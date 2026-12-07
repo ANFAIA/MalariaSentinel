@@ -12,7 +12,7 @@ env_loader.py}`, the ABM state-output contract
 (`mal-core/src/mal_core/abm/include/mal_abm_fast/wire.hpp`,
 `mal-core/src/mal_core/abm/src/output_contract.cpp`), the existing pytest file
 `mal-core/tests/test_training_pipeline.py`, and the retired training
-specification (its audit trail is now `docs/plans/in-process/spec-retirement-ledger.md`) as *material only* —
+specification (its audit trail is now `docs/plans/completed/spec-retirement-ledger.md`) as *material only* —
 several of that specification's claims are contradicted by the code (it is cited
 below only where it happens to agree, and every discrepancy is flagged
 explicitly). Numbers quoted in this file are the
@@ -54,7 +54,7 @@ configuration, not type them.
    Note: the retired training specification (INV-6) claimed a fixed 7-day
    step (`state_t → state_{t+7}`); the code pairs consecutive days
    (`mal-core/src/mal_core/training/dataset.py:136-141`). The specification was
-   wrong here — the audit trail is `docs/plans/in-process/spec-retirement-ledger.md`.
+   wrong here — the audit trail is `docs/plans/completed/spec-retirement-ledger.md`.
 
 4. **What can the surrogate not represent, and where is that stated?**
    Citation: `mal-core/src/mal_core/training/model.py:1-5`; the structural
@@ -569,7 +569,7 @@ configuration, not type them.
     Answer: no — five of its invariants are contradicted by the code as cited
     above. The document must be written against the code, and must not cite
     the retired specification as authority. The full audit trail is
-    `docs/plans/in-process/spec-retirement-ledger.md`.
+    `docs/plans/completed/spec-retirement-ledger.md`.
 
 ---
 
@@ -673,7 +673,7 @@ configuration, not type them.
    read for this question set. Whether they duplicate, diverge from, or
    contradict the packaged trainer is unverified; the retired training
    specification described them but it is not authoritative (its audit trail
-   is `docs/plans/in-process/spec-retirement-ledger.md`).
+   is `docs/plans/completed/spec-retirement-ledger.md`).
 10. **Q45** — The set of uses the surrogate must not be put to (long-horizon
     projection, intervention planning, anything requiring the mechanisms the
     rollouts did not exhibit) is inferred from the code's one-step, one-call

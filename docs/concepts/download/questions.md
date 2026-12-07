@@ -11,7 +11,7 @@ consumer side (`mal-core/src/mal_core/ingest/daily_nc.py`,
 `mal-core/src/mal_core/abm/wrapper.py`), the AOI registry
 (`mal-commonlib/src/mal_commonlib/aois.yaml`) and the constants file
 (`mal-core/config/model_constants.yaml`). The retired download and data specifications (their audit trail is now
-`docs/plans/in-process/spec-retirement-ledger.md`) were used only as
+`docs/plans/completed/spec-retirement-ledger.md`) were used only as
 material: several of their claims are already contradicted by the code, so
 every question below is anchored on code, and where the two disagree the
 question says so. The stance the document must answer is the one in

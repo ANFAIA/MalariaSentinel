@@ -1,8 +1,18 @@
 # 05 — Parameters and calibration: provenance of every constant
 
+*   **Estado verificado (2026-12-07)**, contra la rama `sim/integracion-individualizacion` (`fc9634c`); ningún documento está completo:
+    *   5.1 PARCIAL: la tabla generada no tiene columna de tier; unas 236 de ~375 claves llevan etiqueta.
+    *   5.2 OBSOLETO: `k_ref` ya no existe (capacidad κ·A).
+    *   5.3 PENDIENTE: no hay biyección entre la lista de estocasticidad y el YAML; el ODD se contradice (§4.9, §5.4 y Apéndice A).
+    *   5.4 PARCIAL: los nombres de supervivencia se mantienen con advertencia, sin renombrar.
+    *   5.5 CUMPLIDO: forma Beverton-Holt ajustada a Muriu 2013.
+    *   5.6 OBSOLETO: las claves de lavado se retiraron.
+    *   5.7 PARCIAL: `eip.base_c` y `eip.threshold_gd` sin etiqueta ni ancla.
+    *   5.8 PARCIAL: sin decisión escrita sobre la supervivencia frente al área urbana ni la hibernación.
+
 *   **Nota de estado (2026-12-01):** las claves y piezas que este documento cita (`k_ref`, `oviposition.scale_m`, `habitat_patches`, `candidate_min`, `habitat_potential`, `patch_id`) están sustituidas por el registro de charcas de `charcas-individuales.md`; las referencias que siguen son históricas.
 
-> **Status**: pending (2026-11-17). This document holds **only work that has not been
+> **Status**: parcial; el estado real por sección está en «Estado verificado (2026-12-07)». Antes: pending (2026-11-17). This document holds **only work that has not been
 > done**. The **rule** is already binding: every parameter that enters the engine must
 > have an entry in `model_constants.yaml` with its value, unit, evidence tier
 > ([M]/[P]/[EP]/[NR]) and reference, and a row in `papers/REFERENCES.md`

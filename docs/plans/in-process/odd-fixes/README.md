@@ -1,5 +1,7 @@
 # odd-fixes — ODD 2010 review notes, regrouped into pending work
 
+*   **Estado verificado (2026-12-07):** ninguno de los nueve documentos está completo; cada uno lleva al principio el estado real por sección (CUMPLIDO, PARCIAL, PENDIENTE u OBSOLETO), verificado contra la rama `sim/integracion-individualizacion`. Los más acotados son 06 y 07 (tareas concretas de código); 01 y 05 piden decisiones de modelo y procedencia. El ODD contiene contradicciones internas que afectan varios veredictos (mar abierto, dispersión gaussiana, semillas acuáticas, constructor round-robin).
+
 *   **Nota de estado (2026-12-01):** las claves y piezas que este documento cita (`k_ref`, `oviposition.scale_m`, `habitat_patches`, `candidate_min`, `habitat_potential`, `patch_id`) están sustituidas por el registro de charcas de `charcas-individuales.md`; las referencias que siguen son históricas.
 
 Source: handwritten review notes transcribed in

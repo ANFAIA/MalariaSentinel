@@ -1,6 +1,12 @@
 # 08 — Parked design questions
 
-> **Status**: pending (2026-11-17). This document holds **only work that has not been
+*   **Estado verificado (2026-12-07)**, contra la rama `sim/integracion-individualizacion` (`fc9634c`); ningún documento está completo:
+    *   8.1 PARCIAL: el ODD excluye resistencia, evolución y aprendizaje, pero no dice qué usar en su lugar ni enlaza `m7-7-insecticide-resistance.md`.
+    *   8.2 PARCIAL: el ODD dice «no es un pronóstico operativo» sin cerrar la pregunta.
+    *   8.3 PENDIENTE: sin respuesta sobre carga asíncrona del entorno.
+    *   Cerrada (p.27): `male_daily_survival` 0,773 en todas las filas [M], Epopa 2017.
+
+> **Status**: parcial; el estado real por sección está en «Estado verificado (2026-12-07)». Antes: pending (2026-11-17). This document holds **only work that has not been
 > done**: the questions that the ODD review parked and that no plan has answered yet.
 > The one that *has* been answered — the male/female survival difference — is recorded
 > at the end for traceability and is **not** repeated as pending work.

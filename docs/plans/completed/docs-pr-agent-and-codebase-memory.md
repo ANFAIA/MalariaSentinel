@@ -98,7 +98,7 @@ gets codebase-memory **already loaded** — no manual indexing step.
 ## Files (target)
 
 - `.github/workflows/docs-agent.yml` (new)
-- `docs/plans/in-process/docs-pr-agent-and-codebase-memory.md` (this plan)
+- `docs/plans/completed/docs-pr-agent-and-codebase-memory.md` (this plan)
 - `.codebase-memory/graph.db.zst` (new, committed snapshot)
 - `opencode.json` (add `codebase-memory` MCP server)
 - `agents/janus/src/agents_janus/config/agents.yaml` (enable server + `index_on_startup`)
