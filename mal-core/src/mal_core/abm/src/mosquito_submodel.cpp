@@ -1265,15 +1265,79 @@ void MosquitoSubmodel::cascade_feeding_pass(
                 f.q_ready = true;
             }
         }
+        // Measurement F of the plan (individualization-paso-2d, section 7.4): an optional trace of the
+        // locks, written only when MAL_ABM_LOCK_TRACE names a file (it changes no result):
+        //   S  start of the day: nearest person to the female within the CO2 radius (-1 = none)
+        //   C  a lock carried into phase p: distance to the person before / after the people moved
+        //   L  landing: distance from the start of the day to the person, and the phase
+        static std::FILE* trace = [] {
+            const char* path = std::getenv("MAL_ABM_LOCK_TRACE");
+            return (path != nullptr && *path != '\0') ? std::fopen(path, "a") : nullptr;
+        }();
+        constexpr double kTraceStartRadiusM = 100.0;   // the scan radius of the trace only (the CO2 band, 100 m)
+        std::vector<double> trace_prev;
+        std::vector<char> trace_done;
+        std::vector<std::pair<double, double>> trace_start;
+        if (trace != nullptr) {
+            trace_prev.assign(static_cast<size_t>(n), -1.0);
+            trace_done.assign(static_cast<size_t>(n), 0);
+            trace_start.resize(static_cast<size_t>(n));
+            for (int64_t k = 0; k < n; ++k) {
+                const Flown& f = batch[static_cast<size_t>(k)];
+                trace_start[static_cast<size_t>(k)] = {f.fs.x, f.fs.y};
+                if (!f.pre_flown) continue;
+                HumanCompartmentGrid::SegmentHit h;
+                const bool ok = mgrid->nearest_to_segment(f.fs.x, f.fs.y, f.fs.x, f.fs.y,
+                                                          kTraceStartRadiusM, h);
+                std::fprintf(trace, "S,%lld,0,%lld,%.2f,%lld\n", static_cast<long long>(day_idx),
+                             static_cast<long long>(soa_.uid[static_cast<size_t>(f.i)]),
+                             ok ? h.d_min : -1.0,
+                             ok ? static_cast<long long>(mgrid->people().human_id[static_cast<size_t>(h.person)]) : -1LL);
+            }
+        }
         for (int p = 0; p < PHASE_WEIGHT_COUNT; ++p) {
             if (cascade_.phase_flight_seconds(p) <= 0.0) continue;
             mgrid->set_phase(p, day_idx, flight_threads_);   // the flights below only read
+            if (trace != nullptr) {
+                for (int64_t k = 0; k < n; ++k) {
+                    const Flown& f = batch[static_cast<size_t>(k)];
+                    if (!f.pre_flown || f.phase >= 0 || f.fs.locked_person < 0) continue;
+                    const size_t q = static_cast<size_t>(f.fs.locked_person);
+                    const double dn = std::hypot(mgrid->people().cur_x[q] - f.fs.x, mgrid->people().cur_y[q] - f.fs.y);
+                    std::fprintf(trace, "C,%lld,%d,%lld,%.2f,%.2f\n", static_cast<long long>(day_idx), p,
+                                 static_cast<long long>(soa_.uid[static_cast<size_t>(f.i)]),
+                                 trace_prev[static_cast<size_t>(k)], dn);
+                }
+            }
 #pragma omp parallel for schedule(dynamic, 64) num_threads(flight_threads_) if (flight_threads_ > 1)
             for (int64_t k = 0; k < n; ++k) {
                 Flown& f = batch[static_cast<size_t>(k)];
                 if (f.pre_flown && f.phase < 0) cascade_step(f, p);
             }
+            if (trace != nullptr) {
+                for (int64_t k = 0; k < n; ++k) {
+                    const Flown& f = batch[static_cast<size_t>(k)];
+                    if (!f.pre_flown) continue;
+                    const size_t kk = static_cast<size_t>(k);
+                    if (f.phase >= 0 && trace_done[kk] == 0) {
+                        trace_done[kk] = 1;
+                        const size_t q = static_cast<size_t>(f.out.person);
+                        std::fprintf(trace, "L,%lld,%d,%lld,%.2f,%lld\n", static_cast<long long>(day_idx), f.phase,
+                                     static_cast<long long>(soa_.uid[static_cast<size_t>(f.i)]),
+                                     std::hypot(mgrid->people().cur_x[q] - trace_start[kk].first,
+                                                mgrid->people().cur_y[q] - trace_start[kk].second),
+                                     static_cast<long long>(mgrid->people().human_id[q]));
+                    }
+                    if (f.phase < 0 && f.fs.locked_person >= 0) {
+                        const size_t q = static_cast<size_t>(f.fs.locked_person);
+                        trace_prev[kk] = std::hypot(mgrid->people().cur_x[q] - f.fs.x, mgrid->people().cur_y[q] - f.fs.y);
+                    } else {
+                        trace_prev[kk] = -1.0;
+                    }
+                }
+            }
         }
+        if (trace != nullptr) std::fflush(trace);
         mgrid->set_phase(HumanCompartmentGrid::kPhaseHome, day_idx);
 #pragma omp parallel for schedule(dynamic, 64) num_threads(flight_threads_) if (flight_threads_ > 1)
         for (int64_t k = 0; k < n; ++k) fly(batch[static_cast<size_t>(k)]);

@@ -1,0 +1,611 @@
+{
+  "A": {
+    "42": {
+      "control": {
+        "rss_mb": 1483.374592,
+        "wall_s": 11.2
+      },
+      "treatment": {
+        "rss_mb": 1542.586368,
+        "wall_s": 30.2
+      },
+      "treatment_oracle": {
+        "rss_mb": 1557.200896,
+        "wall_s": 29.0
+      }
+    },
+    "43": {
+      "control": {
+        "rss_mb": 1495.482368,
+        "wall_s": 16.0
+      },
+      "treatment": {
+        "rss_mb": 1552.531456,
+        "wall_s": 30.0
+      },
+      "treatment_oracle": {
+        "rss_mb": 1580.580864,
+        "wall_s": 32.2
+      }
+    },
+    "44": {
+      "control": {
+        "rss_mb": 1492.811776,
+        "wall_s": 15.1
+      },
+      "treatment": {
+        "rss_mb": 1546.40384,
+        "wall_s": 29.3
+      },
+      "treatment_oracle": {
+        "rss_mb": 1547.272192,
+        "wall_s": 31.6
+      }
+    },
+    "45": {
+      "control": {
+        "rss_mb": 1497.874432,
+        "wall_s": 14.2
+      },
+      "treatment": {
+        "rss_mb": 1584.857088,
+        "wall_s": 24.3
+      },
+      "treatment_oracle": {
+        "rss_mb": 1596.227584,
+        "wall_s": 28.9
+      }
+    },
+    "46": {
+      "control": {
+        "rss_mb": 1486.897152,
+        "wall_s": 11.3
+      },
+      "treatment": {
+        "rss_mb": 1592.19712,
+        "wall_s": 20.3
+      },
+      "treatment_oracle": {
+        "rss_mb": 1539.096576,
+        "wall_s": 21.5
+      }
+    }
+  },
+  "A_summary": {
+    "delta_rss_mb_max": 98.35315199999991,
+    "delta_rss_mb_mean": 72.7875584,
+    "delta_rss_mb_treatment_oracle_minus_control": [
+      73.82630400000016,
+      85.09849600000007,
+      54.460415999999896,
+      98.35315199999991,
+      52.19942399999991
+    ],
+    "delta_wall_s_max": 17.8,
+    "delta_wall_s_mean": 15.080000000000002,
+    "delta_wall_s_treatment_oracle_minus_control": [
+      17.8,
+      16.200000000000003,
+      16.5,
+      14.7,
+      10.2
+    ]
+  },
+  "C": {
+    "42": {
+      "control": {
+        "animal_bites": 236711,
+        "bites_by_phase": {
+          "1": 78481,
+          "2": 1561,
+          "3": 452
+        },
+        "bites_outside_home_cell_fraction": 0.0,
+        "cells_with_bites": 1153,
+        "consecutive_pairs": 16103,
+        "consecutive_pairs_same_person": 4100,
+        "human_bites": 80494,
+        "people_bitten": 13418,
+        "s_top10": 0.023504857504907196,
+        "top1_bites": 245,
+        "top1_distinct_females": 227,
+        "top1_share": 0.003043705120878575,
+        "top_cell_bites": 1509
+      },
+      "treatment": {
+        "animal_bites": 233966,
+        "bites_by_phase": {
+          "1": 88755,
+          "2": 4044,
+          "3": 1693
+        },
+        "bites_outside_home_cell_fraction": 0.28210853828895566,
+        "cells_with_bites": 1291,
+        "consecutive_pairs": 19240,
+        "consecutive_pairs_same_person": 2067,
+        "human_bites": 94492,
+        "people_bitten": 21066,
+        "s_top10": 0.016932650383101214,
+        "top1_bites": 249,
+        "top1_distinct_females": 240,
+        "top1_share": 0.0026351437158701266,
+        "top_cell_bites": 1233
+      },
+      "treatment_oracle": {
+        "animal_bites": 233221,
+        "bites_by_phase": {
+          "1": 91089,
+          "2": 4195,
+          "3": 1619
+        },
+        "bites_outside_home_cell_fraction": 0.28168374560127135,
+        "cells_with_bites": 1285,
+        "consecutive_pairs": 19953,
+        "consecutive_pairs_same_person": 2155,
+        "human_bites": 96903,
+        "people_bitten": 20888,
+        "s_top10": 0.02052568031949475,
+        "top1_bites": 286,
+        "top1_distinct_females": 278,
+        "top1_share": 0.002951405013260683,
+        "top_cell_bites": 1333
+      }
+    },
+    "43": {
+      "control": {
+        "animal_bites": 243028,
+        "bites_by_phase": {
+          "1": 80633,
+          "2": 1522,
+          "3": 457
+        },
+        "bites_outside_home_cell_fraction": 0.0,
+        "cells_with_bites": 1153,
+        "consecutive_pairs": 16792,
+        "consecutive_pairs_same_person": 4481,
+        "human_bites": 82612,
+        "people_bitten": 13864,
+        "s_top10": 0.027502057812424346,
+        "top1_bites": 314,
+        "top1_distinct_females": 288,
+        "top1_share": 0.003800900595555125,
+        "top_cell_bites": 1284
+      },
+      "treatment": {
+        "animal_bites": 233795,
+        "bites_by_phase": {
+          "1": 90713,
+          "2": 4116,
+          "3": 1576
+        },
+        "bites_outside_home_cell_fraction": 0.2804937503241533,
+        "cells_with_bites": 1285,
+        "consecutive_pairs": 19420,
+        "consecutive_pairs_same_person": 2200,
+        "human_bites": 96405,
+        "people_bitten": 21032,
+        "s_top10": 0.018059229293086457,
+        "top1_bites": 268,
+        "top1_distinct_females": 248,
+        "top1_share": 0.0027799387998547792,
+        "top_cell_bites": 1444
+      },
+      "treatment_oracle": {
+        "animal_bites": 233872,
+        "bites_by_phase": {
+          "1": 92572,
+          "2": 3957,
+          "3": 1543
+        },
+        "bites_outside_home_cell_fraction": 0.2791622481442206,
+        "cells_with_bites": 1280,
+        "consecutive_pairs": 19932,
+        "consecutive_pairs_same_person": 2366,
+        "human_bites": 98072,
+        "people_bitten": 20977,
+        "s_top10": 0.015916877396198712,
+        "top1_bites": 252,
+        "top1_distinct_females": 237,
+        "top1_share": 0.0025695407455746796,
+        "top_cell_bites": 1524
+      }
+    },
+    "44": {
+      "control": {
+        "animal_bites": 237513,
+        "bites_by_phase": {
+          "1": 77656,
+          "2": 1452,
+          "3": 392
+        },
+        "bites_outside_home_cell_fraction": 0.0,
+        "cells_with_bites": 1156,
+        "consecutive_pairs": 16180,
+        "consecutive_pairs_same_person": 4155,
+        "human_bites": 79500,
+        "people_bitten": 13298,
+        "s_top10": 0.03031446540880503,
+        "top1_bites": 316,
+        "top1_distinct_females": 284,
+        "top1_share": 0.003974842767295598,
+        "top_cell_bites": 1223
+      },
+      "treatment": {
+        "animal_bites": 230570,
+        "bites_by_phase": {
+          "1": 89052,
+          "2": 4226,
+          "3": 1570
+        },
+        "bites_outside_home_cell_fraction": 0.2767586032388664,
+        "cells_with_bites": 1281,
+        "consecutive_pairs": 19859,
+        "consecutive_pairs_same_person": 2280,
+        "human_bites": 94848,
+        "people_bitten": 20845,
+        "s_top10": 0.01624704790823212,
+        "top1_bites": 187,
+        "top1_distinct_females": 187,
+        "top1_share": 0.0019715755735492577,
+        "top_cell_bites": 1676
+      },
+      "treatment_oracle": {
+        "animal_bites": 232421,
+        "bites_by_phase": {
+          "1": 89731,
+          "2": 4183,
+          "3": 1595
+        },
+        "bites_outside_home_cell_fraction": 0.2679223947481389,
+        "cells_with_bites": 1312,
+        "consecutive_pairs": 19790,
+        "consecutive_pairs_same_person": 2253,
+        "human_bites": 95509,
+        "people_bitten": 20637,
+        "s_top10": 0.018438052958359947,
+        "top1_bites": 306,
+        "top1_distinct_females": 277,
+        "top1_share": 0.003203886544723534,
+        "top_cell_bites": 1919
+      }
+    },
+    "45": {
+      "control": {
+        "animal_bites": 239614,
+        "bites_by_phase": {
+          "1": 79555,
+          "2": 1478,
+          "3": 452
+        },
+        "bites_outside_home_cell_fraction": 0.0,
+        "cells_with_bites": 1148,
+        "consecutive_pairs": 16715,
+        "consecutive_pairs_same_person": 4337,
+        "human_bites": 81485,
+        "people_bitten": 13824,
+        "s_top10": 0.024421672700497023,
+        "top1_bites": 295,
+        "top1_distinct_females": 258,
+        "top1_share": 0.0036202982143952876,
+        "top_cell_bites": 979
+      },
+      "treatment": {
+        "animal_bites": 239514,
+        "bites_by_phase": {
+          "1": 90256,
+          "2": 3955,
+          "3": 1524
+        },
+        "bites_outside_home_cell_fraction": 0.2664438293205202,
+        "cells_with_bites": 1296,
+        "consecutive_pairs": 19900,
+        "consecutive_pairs_same_person": 2232,
+        "human_bites": 95735,
+        "people_bitten": 21127,
+        "s_top10": 0.018739228077505613,
+        "top1_bites": 312,
+        "top1_distinct_females": 265,
+        "top1_share": 0.0032589961873922806,
+        "top_cell_bites": 1377
+      },
+      "treatment_oracle": {
+        "animal_bites": 233613,
+        "bites_by_phase": {
+          "1": 90556,
+          "2": 3967,
+          "3": 1422
+        },
+        "bites_outside_home_cell_fraction": 0.2689665954453072,
+        "cells_with_bites": 1276,
+        "consecutive_pairs": 19847,
+        "consecutive_pairs_same_person": 2322,
+        "human_bites": 95945,
+        "people_bitten": 20824,
+        "s_top10": 0.01865652196570952,
+        "top1_bites": 218,
+        "top1_distinct_females": 206,
+        "top1_share": 0.002272135077388087,
+        "top_cell_bites": 1503
+      }
+    },
+    "46": {
+      "control": {
+        "animal_bites": 238612,
+        "bites_by_phase": {
+          "1": 79196,
+          "2": 1489,
+          "3": 448
+        },
+        "bites_outside_home_cell_fraction": 0.0,
+        "cells_with_bites": 1155,
+        "consecutive_pairs": 16447,
+        "consecutive_pairs_same_person": 4237,
+        "human_bites": 81133,
+        "people_bitten": 13529,
+        "s_top10": 0.029260596797850442,
+        "top1_bites": 310,
+        "top1_distinct_females": 273,
+        "top1_share": 0.003820886692221414,
+        "top_cell_bites": 1159
+      },
+      "treatment": {
+        "animal_bites": 235700,
+        "bites_by_phase": {
+          "1": 93548,
+          "2": 4175,
+          "3": 1482
+        },
+        "bites_outside_home_cell_fraction": 0.28350385565243685,
+        "cells_with_bites": 1274,
+        "consecutive_pairs": 20683,
+        "consecutive_pairs_same_person": 2310,
+        "human_bites": 99205,
+        "people_bitten": 21566,
+        "s_top10": 0.015946776876165514,
+        "top1_bites": 247,
+        "top1_distinct_females": 230,
+        "top1_share": 0.0024897938611965122,
+        "top_cell_bites": 1436
+      },
+      "treatment_oracle": {
+        "animal_bites": 229378,
+        "bites_by_phase": {
+          "1": 90656,
+          "2": 4092,
+          "3": 1481
+        },
+        "bites_outside_home_cell_fraction": 0.27380519386047864,
+        "cells_with_bites": 1268,
+        "consecutive_pairs": 19972,
+        "consecutive_pairs_same_person": 2218,
+        "human_bites": 96229,
+        "people_bitten": 20674,
+        "s_top10": 0.01903791996175789,
+        "top1_bites": 242,
+        "top1_distinct_females": 232,
+        "top1_share": 0.0025148344054287167,
+        "top_cell_bites": 1452
+      }
+    }
+  },
+  "C_summary": {
+    "control": {
+      "bites_outside_home_cell_fraction": {
+        "mean": 0.0,
+        "sd": 0.0,
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "human_bites": {
+        "mean": 81044.8,
+        "sd": 1156.228653857013,
+        "values": [
+          80494,
+          82612,
+          79500,
+          81485,
+          81133
+        ]
+      },
+      "people_bitten": {
+        "mean": 13586.6,
+        "sd": 249.1702229400616,
+        "values": [
+          13418,
+          13864,
+          13298,
+          13824,
+          13529
+        ]
+      },
+      "s_top10": {
+        "mean": 0.02700073004489681,
+        "sd": 0.002966977878884977,
+        "values": [
+          0.023504857504907196,
+          0.027502057812424346,
+          0.03031446540880503,
+          0.024421672700497023,
+          0.029260596797850442
+        ]
+      },
+      "top1_share": {
+        "mean": 0.0036521266780692,
+        "sd": 0.00036261175432563254,
+        "values": [
+          0.003043705120878575,
+          0.003800900595555125,
+          0.003974842767295598,
+          0.0036202982143952876,
+          0.003820886692221414
+        ]
+      }
+    },
+    "treatment": {
+      "bites_outside_home_cell_fraction": {
+        "mean": 0.2778617153649865,
+        "sd": 0.00686261317000143,
+        "values": [
+          0.28210853828895566,
+          0.2804937503241533,
+          0.2767586032388664,
+          0.2664438293205202,
+          0.28350385565243685
+        ]
+      },
+      "human_bites": {
+        "mean": 96137.0,
+        "sd": 1871.737027469404,
+        "values": [
+          94492,
+          96405,
+          94848,
+          95735,
+          99205
+        ]
+      },
+      "people_bitten": {
+        "mean": 21127.2,
+        "sd": 266.92264797128024,
+        "values": [
+          21066,
+          21032,
+          20845,
+          21127,
+          21566
+        ]
+      },
+      "s_top10": {
+        "mean": 0.017184986507618183,
+        "sd": 0.001189173319252303,
+        "values": [
+          0.016932650383101214,
+          0.018059229293086457,
+          0.01624704790823212,
+          0.018739228077505613,
+          0.015946776876165514
+        ]
+      },
+      "top1_share": {
+        "mean": 0.002627089627572591,
+        "sd": 0.00046671255624734103,
+        "values": [
+          0.0026351437158701266,
+          0.0027799387998547792,
+          0.0019715755735492577,
+          0.0032589961873922806,
+          0.0024897938611965122
+        ]
+      }
+    },
+    "treatment_oracle": {
+      "bites_outside_home_cell_fraction": {
+        "mean": 0.2743080355598833,
+        "sd": 0.00607298771770225,
+        "values": [
+          0.28168374560127135,
+          0.2791622481442206,
+          0.2679223947481389,
+          0.2689665954453072,
+          0.27380519386047864
+        ]
+      },
+      "human_bites": {
+        "mean": 96531.6,
+        "sd": 999.0179177572343,
+        "values": [
+          96903,
+          98072,
+          95509,
+          95945,
+          96229
+        ]
+      },
+      "people_bitten": {
+        "mean": 20800.0,
+        "sd": 143.26025268719863,
+        "values": [
+          20888,
+          20977,
+          20637,
+          20824,
+          20674
+        ]
+      },
+      "s_top10": {
+        "mean": 0.018515010520304166,
+        "sd": 0.0016652680723710544,
+        "values": [
+          0.02052568031949475,
+          0.015916877396198712,
+          0.018438052958359947,
+          0.01865652196570952,
+          0.01903791996175789
+        ]
+      },
+      "top1_share": {
+        "mean": 0.00270236035727514,
+        "sd": 0.00037129926632486777,
+        "values": [
+          0.002951405013260683,
+          0.0025695407455746796,
+          0.003203886544723534,
+          0.002272135077388087,
+          0.0025148344054287167
+        ]
+      }
+    }
+  },
+  "F": {
+    "carried_by_phase": {
+      "2": 28068,
+      "3": 23138
+    },
+    "carried_d_now_m_quantiles": {
+      "0.25": 10.51,
+      "0.5": 17.16,
+      "0.75": 315.0075,
+      "0.9": 833.895
+    },
+    "carried_d_prev_m_quantiles": {
+      "0.25": 8.15,
+      "0.5": 13.71,
+      "0.75": 19.08,
+      "0.9": 27.09
+    },
+    "female_days": 149752,
+    "landed_on_nearest_given_within_100m": 0.41733855735086184,
+    "landed_on_nearest_given_within_50m": 0.42799777530589544,
+    "landing_start_distance_m_quantiles": {
+      "0.1": 3.12,
+      "0.25": 5.69,
+      "0.5": 10.1,
+      "0.75": 17.76,
+      "0.9": 31.03
+    },
+    "landings": 94492,
+    "landings_start_within_50m_of_landed_person_fraction": 0.9619227024510011,
+    "landings_with_person_within_50m_at_start": 89900,
+    "locks_carried_between_phases": 51206,
+    "locks_released_by_phase_change": 13819,
+    "locks_released_fraction": 0.26987071827520215,
+    "released_by_phase": {
+      "2": 10518,
+      "3": 3301
+    },
+    "start_nearest_distance_m_quantiles_of_those_within_100m": {
+      "0.1": 3.09,
+      "0.25": 5.61,
+      "0.5": 10.07,
+      "0.75": 17.69,
+      "0.9": 32.4
+    },
+    "start_nearest_within_100m_fraction": 0.7971446124258774,
+    "start_nearest_within_50m_fraction": 0.7584539772423741
+  }
+}

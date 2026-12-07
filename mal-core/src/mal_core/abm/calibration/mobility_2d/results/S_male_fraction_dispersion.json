@@ -1,0 +1,32 @@
+{
+  "aoi": "accra-coastal-test",
+  "cells_total": 3416,
+  "cells_with_people_and_fraction": 2377,
+  "cells_without_data_or_people": 1039,
+  "criterion_iqr_points_lt": 2.0,
+  "grid": [
+    56,
+    61
+  ],
+  "iqr_points_population_weighted": 1.0089010000228882,
+  "iqr_points_unweighted": 0.6963402032852173,
+  "max": 0.5063564777374268,
+  "min": 0.48080888390541077,
+  "population_weighted_mean_fraction": 0.4955676319334017,
+  "quantiles_population_weighted": {
+    "0.05": 0.4912301003932953,
+    "0.25": 0.4912301003932953,
+    "0.5": 0.4956723153591156,
+    "0.75": 0.5013191103935242,
+    "0.95": 0.5033995509147644
+  },
+  "quantiles_unweighted": {
+    "0.05": 0.48080989718437195,
+    "0.25": 0.4956723153591156,
+    "0.5": 0.4973357319831848,
+    "0.75": 0.5026357173919678,
+    "0.95": 0.5063508152961731
+  },
+  "source": "WorldPop R2024B age-sex 2020, 100 m constrained, Ghana",
+  "verdict": "per-cell value adds little over the national one (IQR < 2 points)"
+}

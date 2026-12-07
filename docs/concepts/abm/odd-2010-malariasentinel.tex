@@ -979,7 +979,7 @@ the run.
 pure functions of the seed and the identifier (one hash, \code{mobility_hash.hpp}; there is no
 random stream, so neither depends on insertion order or on the number of threads). The person is a man
 with probability equal to the fraction of men of the home cell (WorldPop age and sex structures, release R2024B
-[P]); a cell without that datum uses \mskey{mobility.male_fraction_default} [EP]. The displacement is a point uniform in a disc of radius
+[P]); a cell without that datum uses \mskey{mobility.male_fraction_default} [EP]. Between the 2\,377 cells of Accra with people the fraction of men has an interquartile range of 0.7 points (1.0 weighted by population; mean 0.4956), so the value per cell adds little over the national one there. The displacement is a point uniform in a disc of radius
 \mskey{mobility.out_radius_person_m}\,m around the home (mean displacement two thirds of the radius) [A]; the radius is an order of
 magnitude supported by Hast 2019 (1.4--2.4\,km walked per night, so $0.7$--$1.2$\,km if the trip is out and back [I]) and Vazquez-Prokopec 2013
 (81\,\% of movements under 1\,km) [P], and the destination is a prior to calibrate: it is the same in every phase and day. In each
@@ -1008,10 +1008,12 @@ cascade; nothing was added for it). The result does not depend on the order or o
 her identifier, the day and the phase, and the people of a phase are a pure function of the seed. With the mechanism off no person is ever
 moved, the index is built once and the run is byte-identical to the run without mobility (scenario regression of \code{tools/abm_regression.py}
 and the E00 hashes). The cost measured on 5.8 million people (62 by 57 cells) and 34\,756 females that all fly every day: 0.8\,s of wall time per day on
-one thread above the run without mobility, 0.3\,s per day on eight, with no additional peak memory (the positions are written over
-\code{cur_x/cur_y} and the index is rebuilt in place). The version of the cascade written in the run manifest gains the suffix
+one thread above the run without mobility, 0.3\,s per day on eight (the positions are written over
+\code{cur_x/cur_y} and the index is rebuilt in place). Measured on the whole engine in the Accra AOI (5.64 million people, about 41\,000 females seeded
+uniformly, 60 days, five seeds, the control being the same run with \mskey{mobility.out_radius_person_m} at 0): 15 s more of wall time (10--18 s) and 73\,MB more of peak memory
+(52--98\,MB, against a threshold of 100\,MB). The version of the cascade written in the run manifest gains the suffix
 \code{+mobility-2d} when the mechanism is on, because the same cascade over moving people gives another result and a model $q$ trained with fixed people is
-not valid for it. Scenario E27 measures the concentration of the human bites with and without the mechanism and is informative, not a gate. The values come from Kenya and Zambia, not from Ghana, and are priors to calibrate.
+not valid for it. Scenario E27 measures the concentration of the human bites with and without the mechanism and is informative, not a gate. In those Accra runs the share of the bites on the ten most bitten people falls from 0.027 (sd 0.003) to 0.0185 (sd 0.0017) with the same cascade mode, and 28\,\% of the bites fall outside the cell of the home of the person bitten; of the locks carried from one phase to the next, 27\,\% are lost because the person moved. The values come from Kenya and Zambia, not from Ghana, and are priors to calibrate.
 
 \textbf{Outbreak seeding.} If transmission is enabled and the human
 seeding mode is \code{random-viable} (the default), the model waits until
