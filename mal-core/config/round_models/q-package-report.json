@@ -1,0 +1,3745 @@
+{
+ "schema": "malaria-sentinel.q-package-report",
+ "package_version": "q-package-1",
+ "git_commit": "e2b534ddd017fa77a473549b1ed38d77917959b4",
+ "created_utc": "2026-12-07T00:09:18Z",
+ "heuristic_mode_of_training": "oracle",
+ "cascade": {
+  "coluzzii": {
+   "cascade_version": "cascade-paso8c-v1+mobility-2d",
+   "cascade_params_hash": "0b99c63e53342617",
+   "species_rows": [
+    "coluzzii"
+   ]
+  },
+  "gambiae_ss": {
+   "cascade_version": "cascade-paso8c-v1+mobility-2d",
+   "cascade_params_hash": "438eb7a631d2778e",
+   "species_rows": [
+    "gambiae_ss",
+    "funestus",
+    "arabiensis",
+    "melas",
+    "stephensi"
+   ]
+  }
+ },
+ "species_parameters": {
+  "coluzzii": {
+   "weights": {
+    "surface_persistent": 0.4,
+    "wetland_persistent": 0.1,
+    "urban_persistent": 0.2,
+    "wetland_pluvial": 0.0,
+    "open_pluvial": 0.25,
+    "crop_pluvial": 0.05
+   },
+   "activity_weights": [
+    0.0,
+    0.255,
+    0.48,
+    0.265
+   ],
+   "pref": {
+    "human": 0.99,
+    "cattle": 0.005,
+    "goat": 0.003,
+    "sheep": 0.001,
+    "wildlife": 0.001
+   },
+   "p_animal": 0.6,
+   "salinity_opt_ppt": 0.0,
+   "salinity_hi_tol_ppt": 30.0,
+   "salinity_slope": 0.08,
+   "co2_activation_radius_m": 100.0,
+   "olfactory_radius_m": 50.0,
+   "visual_radius_m": 0.485,
+   "terminal_radius_m": 0.15,
+   "flight_speed_ms": 0.3375,
+   "exploration_range_m": 100.0,
+   "exploration_step_m": 50.0,
+   "exploration_step_correlation": 0.5,
+   "casting_probability": 0.1,
+   "casting_angle_deg": 90.0,
+   "plume_memory_s": 0.7,
+   "anemotaxis_rule": "upwind",
+   "anemotaxis_deviation_deg": 30.0,
+   "wind_reference": "u100/v100",
+   "wind_block_threshold_ms": 0.3375,
+   "daily_move_capacity_m": 590.0,
+   "directed_flight_budget_h": 0.4856,
+   "blood_meal_target_ul": 0.5,
+   "first_cycle_target_ul": 0.8,
+   "blood_meal_size_ul": 0.3,
+   "meal_size_min_ul": 0.1,
+   "blood_meal_refractory_days": 0.5,
+   "eggs_per_ul": 223.0,
+   "arrested_daily_survival": 0.986,
+   "aestivation_supported": true,
+   "male_ratio": 0.5,
+   "male_daily_survival": 0.773
+  },
+  "gambiae_ss": {
+   "weights": {
+    "surface_persistent": 0.05,
+    "wetland_persistent": 0.05,
+    "urban_persistent": 0.15,
+    "wetland_pluvial": 0.0,
+    "open_pluvial": 0.65,
+    "crop_pluvial": 0.1
+   },
+   "activity_weights": [
+    0.02,
+    0.1,
+    0.8,
+    0.08
+   ],
+   "pref": {
+    "human": 0.99,
+    "cattle": 0.005,
+    "goat": 0.003,
+    "sheep": 0.001,
+    "wildlife": 0.001
+   },
+   "p_animal": 0.58,
+   "salinity_opt_ppt": 0.0,
+   "salinity_hi_tol_ppt": 20.0,
+   "salinity_slope": 0.12,
+   "co2_activation_radius_m": 100.0,
+   "olfactory_radius_m": 50.0,
+   "visual_radius_m": 0.485,
+   "terminal_radius_m": 0.15,
+   "flight_speed_ms": 0.3375,
+   "exploration_range_m": 100.0,
+   "exploration_step_m": 50.0,
+   "exploration_step_correlation": 0.5,
+   "casting_probability": 0.1,
+   "casting_angle_deg": 90.0,
+   "plume_memory_s": 0.7,
+   "anemotaxis_rule": "upwind",
+   "anemotaxis_deviation_deg": 30.0,
+   "wind_reference": "u100/v100",
+   "wind_block_threshold_ms": 0.3375,
+   "daily_move_capacity_m": 590.0,
+   "directed_flight_budget_h": 0.4856,
+   "blood_meal_target_ul": 0.5,
+   "first_cycle_target_ul": 0.8,
+   "blood_meal_size_ul": 0.3,
+   "meal_size_min_ul": 0.1,
+   "blood_meal_refractory_days": 0.5,
+   "eggs_per_ul": 223.0,
+   "arrested_daily_survival": 0.986,
+   "aestivation_supported": true,
+   "male_ratio": 0.5,
+   "male_daily_survival": 0.773
+  },
+  "funestus": {
+   "weights": {
+    "surface_persistent": 0.45,
+    "wetland_persistent": 0.3,
+    "urban_persistent": 0.1,
+    "wetland_pluvial": 0.0,
+    "open_pluvial": 0.1,
+    "crop_pluvial": 0.05
+   },
+   "activity_weights": [
+    0.02,
+    0.1,
+    0.8,
+    0.08
+   ],
+   "pref": {
+    "human": 0.99,
+    "cattle": 0.005,
+    "goat": 0.003,
+    "sheep": 0.001,
+    "wildlife": 0.001
+   },
+   "p_animal": 0.11,
+   "salinity_opt_ppt": 0.0,
+   "salinity_hi_tol_ppt": 15.0,
+   "salinity_slope": 0.15,
+   "co2_activation_radius_m": 100.0,
+   "olfactory_radius_m": 50.0,
+   "visual_radius_m": 0.485,
+   "terminal_radius_m": 0.15,
+   "flight_speed_ms": 0.3375,
+   "exploration_range_m": 100.0,
+   "exploration_step_m": 50.0,
+   "exploration_step_correlation": 0.5,
+   "casting_probability": 0.1,
+   "casting_angle_deg": 90.0,
+   "plume_memory_s": 0.7,
+   "anemotaxis_rule": "upwind",
+   "anemotaxis_deviation_deg": 30.0,
+   "wind_reference": "u100/v100",
+   "wind_block_threshold_ms": 0.3375,
+   "daily_move_capacity_m": 590.0,
+   "directed_flight_budget_h": 0.4856,
+   "blood_meal_target_ul": 0.5,
+   "first_cycle_target_ul": 0.8,
+   "blood_meal_size_ul": 0.3,
+   "meal_size_min_ul": 0.1,
+   "blood_meal_refractory_days": 0.5,
+   "eggs_per_ul": 223.0,
+   "arrested_daily_survival": 0.986,
+   "aestivation_supported": false,
+   "male_ratio": 0.5,
+   "male_daily_survival": 0.773
+  },
+  "arabiensis": {
+   "weights": {
+    "surface_persistent": 0.1,
+    "wetland_persistent": 0.1,
+    "urban_persistent": 0.15,
+    "wetland_pluvial": 0.0,
+    "open_pluvial": 0.55,
+    "crop_pluvial": 0.1
+   },
+   "activity_weights": [
+    0.02,
+    0.1,
+    0.8,
+    0.08
+   ],
+   "pref": {
+    "human": 0.5,
+    "cattle": 0.2,
+    "goat": 0.15,
+    "sheep": 0.1,
+    "wildlife": 0.05
+   },
+   "p_animal": 0.68,
+   "salinity_opt_ppt": 0.0,
+   "salinity_hi_tol_ppt": 15.0,
+   "salinity_slope": 0.15,
+   "co2_activation_radius_m": 100.0,
+   "olfactory_radius_m": 50.0,
+   "visual_radius_m": 0.485,
+   "terminal_radius_m": 0.15,
+   "flight_speed_ms": 0.3375,
+   "exploration_range_m": 100.0,
+   "exploration_step_m": 50.0,
+   "exploration_step_correlation": 0.5,
+   "casting_probability": 0.1,
+   "casting_angle_deg": 90.0,
+   "plume_memory_s": 0.7,
+   "anemotaxis_rule": "upwind",
+   "anemotaxis_deviation_deg": 30.0,
+   "wind_reference": "u100/v100",
+   "wind_block_threshold_ms": 0.3375,
+   "daily_move_capacity_m": 590.0,
+   "directed_flight_budget_h": 0.4856,
+   "blood_meal_target_ul": 0.5,
+   "first_cycle_target_ul": 0.8,
+   "blood_meal_size_ul": 0.3,
+   "meal_size_min_ul": 0.1,
+   "blood_meal_refractory_days": 0.5,
+   "eggs_per_ul": 223.0,
+   "arrested_daily_survival": 0.986,
+   "aestivation_supported": true,
+   "male_ratio": 0.5,
+   "male_daily_survival": 0.773
+  },
+  "melas": {
+   "weights": {
+    "surface_persistent": 0.25,
+    "wetland_persistent": 0.15,
+    "urban_persistent": 0.15,
+    "wetland_pluvial": 0.0,
+    "open_pluvial": 0.4,
+    "crop_pluvial": 0.05
+   },
+   "activity_weights": [
+    0.02,
+    0.1,
+    0.8,
+    0.08
+   ],
+   "pref": {
+    "human": 0.99,
+    "cattle": 0.005,
+    "goat": 0.003,
+    "sheep": 0.001,
+    "wildlife": 0.001
+   },
+   "p_animal": 0.01,
+   "salinity_opt_ppt": 0.0,
+   "salinity_hi_tol_ppt": 38.0,
+   "salinity_slope": 0.02,
+   "co2_activation_radius_m": 100.0,
+   "olfactory_radius_m": 50.0,
+   "visual_radius_m": 0.485,
+   "terminal_radius_m": 0.15,
+   "flight_speed_ms": 0.3375,
+   "exploration_range_m": 100.0,
+   "exploration_step_m": 50.0,
+   "exploration_step_correlation": 0.5,
+   "casting_probability": 0.1,
+   "casting_angle_deg": 90.0,
+   "plume_memory_s": 0.7,
+   "anemotaxis_rule": "upwind",
+   "anemotaxis_deviation_deg": 30.0,
+   "wind_reference": "u100/v100",
+   "wind_block_threshold_ms": 0.3375,
+   "daily_move_capacity_m": 590.0,
+   "directed_flight_budget_h": 0.4856,
+   "blood_meal_target_ul": 0.5,
+   "first_cycle_target_ul": 0.8,
+   "blood_meal_size_ul": 0.3,
+   "meal_size_min_ul": 0.1,
+   "blood_meal_refractory_days": 0.5,
+   "eggs_per_ul": 223.0,
+   "arrested_daily_survival": 0.986,
+   "aestivation_supported": false,
+   "male_ratio": 0.5,
+   "male_daily_survival": 0.773
+  },
+  "stephensi": {
+   "weights": {
+    "surface_persistent": 0.25,
+    "wetland_persistent": 0.15,
+    "urban_persistent": 0.15,
+    "wetland_pluvial": 0.0,
+    "open_pluvial": 0.4,
+    "crop_pluvial": 0.05
+   },
+   "activity_weights": [
+    0.02,
+    0.1,
+    0.8,
+    0.08
+   ],
+   "pref": {
+    "human": 0.7,
+    "cattle": 0.15,
+    "goat": 0.05,
+    "sheep": 0.05,
+    "wildlife": 0.05
+   },
+   "p_animal": 0.3,
+   "salinity_opt_ppt": 0.0,
+   "salinity_hi_tol_ppt": 20.0,
+   "salinity_slope": 0.15,
+   "co2_activation_radius_m": 100.0,
+   "olfactory_radius_m": 50.0,
+   "visual_radius_m": 0.485,
+   "terminal_radius_m": 0.15,
+   "flight_speed_ms": 0.3375,
+   "exploration_range_m": 100.0,
+   "exploration_step_m": 50.0,
+   "exploration_step_correlation": 0.5,
+   "casting_probability": 0.1,
+   "casting_angle_deg": 90.0,
+   "plume_memory_s": 0.7,
+   "anemotaxis_rule": "upwind",
+   "anemotaxis_deviation_deg": 30.0,
+   "wind_reference": "u100/v100",
+   "wind_block_threshold_ms": 0.3375,
+   "daily_move_capacity_m": 590.0,
+   "directed_flight_budget_h": 0.4856,
+   "blood_meal_target_ul": 0.5,
+   "first_cycle_target_ul": 0.8,
+   "blood_meal_size_ul": 0.3,
+   "meal_size_min_ul": 0.1,
+   "blood_meal_refractory_days": 0.5,
+   "eggs_per_ul": 223.0,
+   "arrested_daily_survival": 0.986,
+   "aestivation_supported": false,
+   "male_ratio": 0.5,
+   "male_daily_survival": 0.773
+  }
+ },
+ "dataset": {
+  "digest": "703cad2511",
+  "rows": 66400,
+  "females": 1992000,
+  "k_per_position": 30,
+  "positions_per_layout": 24,
+  "n_train_layouts_per_group": 1200,
+  "n_test_lhs_layouts_per_group": 100,
+  "accra_winds_ms": [
+   0.0,
+   0.5,
+   1.5,
+   3.0,
+   5.0
+  ],
+  "accra_seeds_per_level": 4,
+  "accra_positions": 100,
+  "seed_blocks": {
+   "train": 71000000,
+   "test_lhs_reserved": 72000000,
+   "test_accra_reserved": 73000000,
+   "pilot": 74000000,
+   "aggregate": 75000000,
+   "design": 20261207
+  },
+  "collect_seconds": 431.829862167011,
+  "oracle_seconds_per_run_mean": 0.6172886448910335,
+  "females_per_run_mean": 754.5454545454545,
+  "aggregate_females": 20000
+ },
+ "pilot_seed_deviation": {
+  "coluzzii": {
+   "n_seeds": 10,
+   "scales": {
+    "1000": {
+     "0.0": {
+      "mean": 0.19319999999999998,
+      "sd": 0.014535779610632816,
+      "rel_sd": 0.07523695450638104,
+      "margin": 0.15047390901276209,
+      "values": [
+       0.206,
+       0.205,
+       0.195,
+       0.196,
+       0.188,
+       0.195,
+       0.214,
+       0.17,
+       0.169,
+       0.194
+      ],
+      "seeds": [
+       74000000,
+       74000001,
+       74000002,
+       74000003,
+       74000004,
+       74000005,
+       74000006,
+       74000007,
+       74000008,
+       74000009
+      ]
+     },
+     "3.0": {
+      "mean": 0.08579999999999999,
+      "sd": 0.006268084945889684,
+      "rel_sd": 0.07305460309894737,
+      "margin": 0.14610920619789475,
+      "values": [
+       0.084,
+       0.092,
+       0.078,
+       0.093,
+       0.081,
+       0.095,
+       0.091,
+       0.083,
+       0.08,
+       0.081
+      ],
+      "seeds": [
+       74000000,
+       74000001,
+       74000002,
+       74000003,
+       74000004,
+       74000005,
+       74000006,
+       74000007,
+       74000008,
+       74000009
+      ]
+     }
+    },
+    "20000": {
+     "0.0": {
+      "mean": 0.20698499999999997,
+      "sd": 0.0014681904962685686,
+      "rel_sd": 0.007093221713015768,
+      "margin": 0.05,
+      "values": [
+       0.20915,
+       0.20605,
+       0.20755,
+       0.2086,
+       0.20815,
+       0.2057,
+       0.2055,
+       0.20765,
+       0.2047,
+       0.2068
+      ],
+      "seeds": [
+       74000000,
+       74000001,
+       74000002,
+       74000003,
+       74000004,
+       74000005,
+       74000006,
+       74000007,
+       74000008,
+       74000009
+      ]
+     },
+     "3.0": {
+      "mean": 0.097265,
+      "sd": 0.0014830617728949192,
+      "rel_sd": 0.015247640702153079,
+      "margin": 0.05,
+      "values": [
+       0.0954,
+       0.0962,
+       0.0968,
+       0.10045,
+       0.09685,
+       0.09655,
+       0.09775,
+       0.09895,
+       0.09745,
+       0.09625
+      ],
+      "seeds": [
+       74000000,
+       74000001,
+       74000002,
+       74000003,
+       74000004,
+       74000005,
+       74000006,
+       74000007,
+       74000008,
+       74000009
+      ]
+     }
+    }
+   },
+   "margin_rule": "max(5 %, 2 x relative SD between seeds of the full model), per wind level"
+  },
+  "gambiae_ss": {
+   "n_seeds": 10,
+   "scales": {
+    "1000": {
+     "0.0": {
+      "mean": 0.2004,
+      "sd": 0.014307729068972168,
+      "rel_sd": 0.07139585363758567,
+      "margin": 0.14279170727517135,
+      "values": [
+       0.214,
+       0.21,
+       0.206,
+       0.204,
+       0.195,
+       0.198,
+       0.22,
+       0.177,
+       0.177,
+       0.203
+      ],
+      "seeds": [
+       74000000,
+       74000001,
+       74000002,
+       74000003,
+       74000004,
+       74000005,
+       74000006,
+       74000007,
+       74000008,
+       74000009
+      ]
+     },
+     "3.0": {
+      "mean": 0.08829999999999999,
+      "sd": 0.006848357467305572,
+      "rel_sd": 0.07755784221184114,
+      "margin": 0.1551156844236823,
+      "values": [
+       0.094,
+       0.098,
+       0.095,
+       0.09,
+       0.085,
+       0.088,
+       0.093,
+       0.08,
+       0.078,
+       0.082
+      ],
+      "seeds": [
+       74000000,
+       74000001,
+       74000002,
+       74000003,
+       74000004,
+       74000005,
+       74000006,
+       74000007,
+       74000008,
+       74000009
+      ]
+     }
+    },
+    "20000": {
+     "0.0": {
+      "mean": 0.21490499999999998,
+      "sd": 0.0016476329823247745,
+      "rel_sd": 0.007666796874548171,
+      "margin": 0.05,
+      "values": [
+       0.21745,
+       0.21495,
+       0.2161,
+       0.21555,
+       0.217,
+       0.21365,
+       0.2131,
+       0.2147,
+       0.2124,
+       0.21415
+      ],
+      "seeds": [
+       74000000,
+       74000001,
+       74000002,
+       74000003,
+       74000004,
+       74000005,
+       74000006,
+       74000007,
+       74000008,
+       74000009
+      ]
+     },
+     "3.0": {
+      "mean": 0.10330999999999999,
+      "sd": 0.0017347430165109,
+      "rel_sd": 0.016791627301431616,
+      "margin": 0.05,
+      "values": [
+       0.10185,
+       0.10065,
+       0.1035,
+       0.10445,
+       0.1063,
+       0.1018,
+       0.10245,
+       0.10545,
+       0.10335,
+       0.1033
+      ],
+      "seeds": [
+       74000000,
+       74000001,
+       74000002,
+       74000003,
+       74000004,
+       74000005,
+       74000006,
+       74000007,
+       74000008,
+       74000009
+      ]
+     }
+    }
+   },
+   "margin_rule": "max(5 %, 2 x relative SD between seeds of the full model), per wind level"
+  }
+ },
+ "criteria": {
+  "ece_max": 0.02,
+  "aggregate_margin_base": 0.05,
+  "log_loss_tolerance": 0.01
+ },
+ "groups": {
+  "coluzzii": {
+   "curve": [
+    {
+     "group": "coluzzii",
+     "label": "R50",
+     "radius": 50,
+     "wind": false,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 15,
+     "cv_log_loss": 0.5596971336,
+     "cost_ns": 1100.66,
+     "cost_da_relative": 1.0,
+     "test_log_loss": 0.6165340387,
+     "test_ece": 0.0734192498,
+     "test_ece_ci_lo": 0.0083662067,
+     "test_ece_ci_hi": 0.1718648181,
+     "test_agg_error": -0.0984884272,
+     "lhs_log_loss": 0.5717709461,
+     "lhs_ece": 0.0238444956,
+     "lhs_agg_error": -0.0395036742,
+     "pareto": true
+    },
+    {
+     "group": "coluzzii",
+     "label": "R50+animals",
+     "radius": 50,
+     "wind": false,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 23,
+     "cv_log_loss": 0.5594248694,
+     "cost_ns": 1104.09457,
+     "cost_da_relative": 1.0,
+     "test_log_loss": 0.6189543542,
+     "test_ece": 0.0809098549,
+     "test_ece_ci_lo": 0.0139929082,
+     "test_ece_ci_hi": 0.1804412527,
+     "test_agg_error": -0.1105535871,
+     "lhs_log_loss": 0.5713861784,
+     "lhs_ece": 0.0181164435,
+     "lhs_agg_error": -0.0335912245,
+     "pareto": false
+    },
+    {
+     "group": "coluzzii",
+     "label": "R50+wind",
+     "radius": 50,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 26,
+     "cv_log_loss": 0.3913816663,
+     "cost_ns": 1108.65333,
+     "cost_da_relative": 1.0,
+     "test_log_loss": 0.4026708189,
+     "test_ece": 0.0338805451,
+     "test_ece_ci_lo": 0.0197395427,
+     "test_ece_ci_hi": 0.049536118,
+     "test_agg_error": -0.0476933277,
+     "lhs_log_loss": 0.3963763609,
+     "lhs_ece": 0.0153387273,
+     "lhs_agg_error": -0.0278019276,
+     "pareto": true
+    },
+    {
+     "group": "coluzzii",
+     "label": "R50+wind+animals",
+     "radius": 50,
+     "wind": true,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 26,
+     "cv_log_loss": 0.3911155648,
+     "cost_ns": 1112.0879,
+     "cost_da_relative": 1.0,
+     "test_log_loss": 0.4026564382,
+     "test_ece": 0.0338769203,
+     "test_ece_ci_lo": 0.0197393614,
+     "test_ece_ci_hi": 0.0495324025,
+     "test_agg_error": -0.0476882251,
+     "lhs_log_loss": 0.3959383318,
+     "lhs_ece": 0.0157533437,
+     "lhs_agg_error": -0.0287441782,
+     "pareto": true
+    },
+    {
+     "group": "coluzzii",
+     "label": "R70",
+     "radius": 70,
+     "wind": false,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 17,
+     "cv_log_loss": 0.5593522506,
+     "cost_ns": 1273.43,
+     "cost_da_relative": 1.7424,
+     "test_log_loss": 0.6164522204,
+     "test_ece": 0.0729994012,
+     "test_ece_ci_lo": 0.0094084834,
+     "test_ece_ci_hi": 0.171449485,
+     "test_agg_error": -0.0978974101,
+     "lhs_log_loss": 0.570613078,
+     "lhs_ece": 0.0232954917,
+     "lhs_agg_error": -0.0378734637,
+     "pareto": false
+    },
+    {
+     "group": "coluzzii",
+     "label": "R70+animals",
+     "radius": 70,
+     "wind": false,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 23,
+     "cv_log_loss": 0.5590689129,
+     "cost_ns": 1276.86457,
+     "cost_da_relative": 1.7424,
+     "test_log_loss": 0.619404519,
+     "test_ece": 0.0815256219,
+     "test_ece_ci_lo": 0.0142476056,
+     "test_ece_ci_hi": 0.181211698,
+     "test_agg_error": -0.1114203965,
+     "lhs_log_loss": 0.5695889935,
+     "lhs_ece": 0.0187136337,
+     "lhs_agg_error": -0.032355068,
+     "pareto": false
+    },
+    {
+     "group": "coluzzii",
+     "label": "R70+wind",
+     "radius": 70,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 26,
+     "cv_log_loss": 0.3908148188,
+     "cost_ns": 1281.42333,
+     "cost_da_relative": 1.7424,
+     "test_log_loss": 0.4031579371,
+     "test_ece": 0.034762664,
+     "test_ece_ci_lo": 0.0204440917,
+     "test_ece_ci_hi": 0.0500519029,
+     "test_agg_error": -0.0486659988,
+     "lhs_log_loss": 0.3987194749,
+     "lhs_ece": 0.018636779,
+     "lhs_agg_error": -0.0316594677,
+     "pareto": false
+    },
+    {
+     "group": "coluzzii",
+     "label": "R70+wind+animals",
+     "radius": 70,
+     "wind": true,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 26,
+     "cv_log_loss": 0.390632362,
+     "cost_ns": 1284.8579,
+     "cost_da_relative": 1.7424,
+     "test_log_loss": 0.4031435564,
+     "test_ece": 0.0347590392,
+     "test_ece_ci_lo": 0.0204367514,
+     "test_ece_ci_hi": 0.0500481875,
+     "test_agg_error": -0.0486608962,
+     "lhs_log_loss": 0.3973620957,
+     "lhs_ece": 0.0192250146,
+     "lhs_agg_error": -0.0331341508,
+     "pareto": false
+    },
+    {
+     "group": "coluzzii",
+     "label": "R100",
+     "radius": 100,
+     "wind": false,
+     "animals": false,
+     "family": "logistic",
+     "chosen": true,
+     "n_params": 6,
+     "cv_log_loss": 0.5622246842,
+     "cost_ns": 1318.84,
+     "cost_da_relative": 3.24,
+     "test_log_loss": 0.6168558114,
+     "test_ece": 0.0643863847,
+     "test_ece_ci_lo": 0.0155669078,
+     "test_ece_ci_hi": 0.1664610107,
+     "test_agg_error": -0.0906361139,
+     "lhs_log_loss": 0.574562577,
+     "lhs_ece": 0.0239726955,
+     "lhs_agg_error": -0.0388610726,
+     "pareto": false
+    },
+    {
+     "group": "coluzzii",
+     "label": "R100+animals",
+     "radius": 100,
+     "wind": false,
+     "animals": true,
+     "family": "logistic",
+     "chosen": true,
+     "n_params": 7,
+     "cv_log_loss": 0.5624689577,
+     "cost_ns": 1322.27457,
+     "cost_da_relative": 3.24,
+     "test_log_loss": 0.6169173011,
+     "test_ece": 0.0639754353,
+     "test_ece_ci_lo": 0.014948594,
+     "test_ece_ci_hi": 0.1660522521,
+     "test_agg_error": -0.0900576243,
+     "lhs_log_loss": 0.5746793803,
+     "lhs_ece": 0.0239972385,
+     "lhs_agg_error": -0.0386728948,
+     "pareto": false
+    },
+    {
+     "group": "coluzzii",
+     "label": "R100+wind",
+     "radius": 100,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 29,
+     "cv_log_loss": 0.387826241,
+     "cost_ns": 1326.83333,
+     "cost_da_relative": 3.24,
+     "test_log_loss": 0.4039893802,
+     "test_ece": 0.0401036007,
+     "test_ece_ci_lo": 0.0250573368,
+     "test_ece_ci_hi": 0.0562467617,
+     "test_agg_error": -0.0562206289,
+     "lhs_log_loss": 0.3980832194,
+     "lhs_ece": 0.0163382342,
+     "lhs_agg_error": -0.0333575088,
+     "pareto": false
+    },
+    {
+     "group": "coluzzii",
+     "label": "R100+wind+animals",
+     "radius": 100,
+     "wind": true,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 29,
+     "cv_log_loss": 0.3877529705,
+     "cost_ns": 1330.2679,
+     "cost_da_relative": 3.24,
+     "test_log_loss": 0.4039750388,
+     "test_ece": 0.0400999744,
+     "test_ece_ci_lo": 0.0250571554,
+     "test_ece_ci_hi": 0.0562430448,
+     "test_agg_error": -0.0562155242,
+     "lhs_log_loss": 0.3967721035,
+     "lhs_ece": 0.0170192845,
+     "lhs_agg_error": -0.0349052526,
+     "pareto": false
+    },
+    {
+     "group": "coluzzii",
+     "label": "R150",
+     "radius": 150,
+     "wind": false,
+     "animals": false,
+     "family": "logistic",
+     "chosen": true,
+     "n_params": 7,
+     "cv_log_loss": 0.5544600104,
+     "cost_ns": 2622.35,
+     "cost_da_relative": 6.76,
+     "test_log_loss": 0.6143999384,
+     "test_ece": 0.0613250781,
+     "test_ece_ci_lo": 0.0130938598,
+     "test_ece_ci_hi": 0.1634363068,
+     "test_agg_error": -0.0863267411,
+     "lhs_log_loss": 0.5649194956,
+     "lhs_ece": 0.018271714,
+     "lhs_agg_error": -0.0350054593,
+     "pareto": false
+    },
+    {
+     "group": "coluzzii",
+     "label": "R150+animals",
+     "radius": 150,
+     "wind": false,
+     "animals": true,
+     "family": "logistic",
+     "chosen": true,
+     "n_params": 8,
+     "cv_log_loss": 0.5547040671,
+     "cost_ns": 2625.78457,
+     "cost_da_relative": 6.76,
+     "test_log_loss": 0.6144478165,
+     "test_ece": 0.0617470334,
+     "test_ece_ci_lo": 0.0146380243,
+     "test_ece_ci_hi": 0.1632265318,
+     "test_agg_error": -0.0860292523,
+     "lhs_log_loss": 0.5650086967,
+     "lhs_ece": 0.0188578273,
+     "lhs_agg_error": -0.0349112162,
+     "pareto": false
+    },
+    {
+     "group": "coluzzii",
+     "label": "R150+wind",
+     "radius": 150,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 28,
+     "cv_log_loss": 0.3806011108,
+     "cost_ns": 2630.34333,
+     "cost_da_relative": 6.76,
+     "test_log_loss": 0.4001464585,
+     "test_ece": 0.0251992148,
+     "test_ece_ci_lo": 0.0151269768,
+     "test_ece_ci_hi": 0.040790094,
+     "test_agg_error": -0.028889889,
+     "lhs_log_loss": 0.3949437598,
+     "lhs_ece": 0.0204007524,
+     "lhs_agg_error": -0.0253152705,
+     "pareto": true
+    },
+    {
+     "group": "coluzzii",
+     "label": "R150+wind+animals",
+     "radius": 150,
+     "wind": true,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 28,
+     "cv_log_loss": 0.3806228182,
+     "cost_ns": 2633.7779,
+     "cost_da_relative": 6.76,
+     "test_log_loss": 0.4001464585,
+     "test_ece": 0.0251992148,
+     "test_ece_ci_lo": 0.0151269768,
+     "test_ece_ci_hi": 0.040790094,
+     "test_agg_error": -0.028889889,
+     "lhs_log_loss": 0.3949437598,
+     "lhs_ece": 0.0204007524,
+     "lhs_agg_error": -0.0253152705,
+     "pareto": false
+    },
+    {
+     "group": "coluzzii",
+     "label": "R200",
+     "radius": 200,
+     "wind": false,
+     "animals": false,
+     "family": "logistic",
+     "chosen": true,
+     "n_params": 8,
+     "cv_log_loss": 0.552629438,
+     "cost_ns": 4451.76,
+     "cost_da_relative": 11.56,
+     "test_log_loss": 0.6128048505,
+     "test_ece": 0.0602247079,
+     "test_ece_ci_lo": 0.0100585408,
+     "test_ece_ci_hi": 0.1616698276,
+     "test_agg_error": -0.0839948236,
+     "lhs_log_loss": 0.5617877892,
+     "lhs_ece": 0.0195194762,
+     "lhs_agg_error": -0.0345902606,
+     "pareto": false
+    },
+    {
+     "group": "coluzzii",
+     "label": "R200+animals",
+     "radius": 200,
+     "wind": false,
+     "animals": true,
+     "family": "logistic",
+     "chosen": true,
+     "n_params": 9,
+     "cv_log_loss": 0.5528851295,
+     "cost_ns": 4455.19457,
+     "cost_da_relative": 11.56,
+     "test_log_loss": 0.6128129233,
+     "test_ece": 0.0601193293,
+     "test_ece_ci_lo": 0.0100950501,
+     "test_ece_ci_hi": 0.161562927,
+     "test_agg_error": -0.0838436476,
+     "lhs_log_loss": 0.5618222906,
+     "lhs_ece": 0.0197358307,
+     "lhs_agg_error": -0.0345096124,
+     "pareto": false
+    },
+    {
+     "group": "coluzzii",
+     "label": "R200+wind",
+     "radius": 200,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 29,
+     "cv_log_loss": 0.3778689968,
+     "cost_ns": 4459.75333,
+     "cost_da_relative": 11.56,
+     "test_log_loss": 0.4018228257,
+     "test_ece": 0.0365168901,
+     "test_ece_ci_lo": 0.0228131376,
+     "test_ece_ci_hi": 0.0528386928,
+     "test_agg_error": -0.0508328609,
+     "lhs_log_loss": 0.3915158915,
+     "lhs_ece": 0.018047517,
+     "lhs_agg_error": -0.0319015501,
+     "pareto": false
+    },
+    {
+     "group": "coluzzii",
+     "label": "R200+wind+animals",
+     "radius": 200,
+     "wind": true,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 29,
+     "cv_log_loss": 0.3778689968,
+     "cost_ns": 4463.1879,
+     "cost_da_relative": 11.56,
+     "test_log_loss": 0.4018228257,
+     "test_ece": 0.0365168901,
+     "test_ece_ci_lo": 0.0228131376,
+     "test_ece_ci_hi": 0.0528386928,
+     "test_agg_error": -0.0508328609,
+     "lhs_log_loss": 0.3915158915,
+     "lhs_ece": 0.018047517,
+     "lhs_agg_error": -0.0319015501,
+     "pareto": false
+    },
+    {
+     "group": "coluzzii",
+     "label": "R250",
+     "radius": 250,
+     "wind": false,
+     "animals": false,
+     "family": "logistic",
+     "chosen": true,
+     "n_params": 9,
+     "cv_log_loss": 0.5521811112,
+     "cost_ns": 6836.41,
+     "cost_da_relative": 17.64,
+     "test_log_loss": 0.6121980653,
+     "test_ece": 0.0582067311,
+     "test_ece_ci_lo": 0.009400346,
+     "test_ece_ci_hi": 0.1597736908,
+     "test_agg_error": -0.0814327953,
+     "lhs_log_loss": 0.5612478514,
+     "lhs_ece": 0.0195485783,
+     "lhs_agg_error": -0.0330459577,
+     "pareto": false
+    },
+    {
+     "group": "coluzzii",
+     "label": "R250+animals",
+     "radius": 250,
+     "wind": false,
+     "animals": true,
+     "family": "logistic",
+     "chosen": true,
+     "n_params": 10,
+     "cv_log_loss": 0.5524340448,
+     "cost_ns": 6839.84457,
+     "cost_da_relative": 17.64,
+     "test_log_loss": 0.6122052976,
+     "test_ece": 0.0581980557,
+     "test_ece_ci_lo": 0.0093926991,
+     "test_ece_ci_hi": 0.1597648687,
+     "test_agg_error": -0.0814202171,
+     "lhs_log_loss": 0.5612588281,
+     "lhs_ece": 0.0195381031,
+     "lhs_agg_error": -0.0330241285,
+     "pareto": false
+    },
+    {
+     "group": "coluzzii",
+     "label": "R250+wind",
+     "radius": 250,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 28,
+     "cv_log_loss": 0.3766720499,
+     "cost_ns": 6844.40333,
+     "cost_da_relative": 17.64,
+     "test_log_loss": 0.4013724987,
+     "test_ece": 0.0364963646,
+     "test_ece_ci_lo": 0.0228395356,
+     "test_ece_ci_hi": 0.0530784326,
+     "test_agg_error": -0.050541092,
+     "lhs_log_loss": 0.3866557471,
+     "lhs_ece": 0.0171846141,
+     "lhs_agg_error": -0.0267768505,
+     "pareto": false
+    },
+    {
+     "group": "coluzzii",
+     "label": "R250+wind+animals",
+     "radius": 250,
+     "wind": true,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 28,
+     "cv_log_loss": 0.3766720499,
+     "cost_ns": 6847.8379,
+     "cost_da_relative": 17.64,
+     "test_log_loss": 0.4013724987,
+     "test_ece": 0.0364963646,
+     "test_ece_ci_lo": 0.0228395356,
+     "test_ece_ci_hi": 0.0530784326,
+     "test_agg_error": -0.050541092,
+     "lhs_log_loss": 0.3866557471,
+     "lhs_ece": 0.0171846141,
+     "lhs_agg_error": -0.0267768505,
+     "pareto": false
+    },
+    {
+     "group": "coluzzii",
+     "label": "R300",
+     "radius": 300,
+     "wind": false,
+     "animals": false,
+     "family": "logistic",
+     "chosen": true,
+     "n_params": 10,
+     "cv_log_loss": 0.5525944052,
+     "cost_ns": 9795.62,
+     "cost_da_relative": 25.0,
+     "test_log_loss": 0.6120579516,
+     "test_ece": 0.0569957723,
+     "test_ece_ci_lo": 0.007811689,
+     "test_ece_ci_hi": 0.1591441651,
+     "test_agg_error": -0.0800291991,
+     "lhs_log_loss": 0.562284726,
+     "lhs_ece": 0.0207034552,
+     "lhs_agg_error": -0.0332470477,
+     "pareto": false
+    },
+    {
+     "group": "coluzzii",
+     "label": "R300+animals",
+     "radius": 300,
+     "wind": false,
+     "animals": true,
+     "family": "logistic",
+     "chosen": true,
+     "n_params": 11,
+     "cv_log_loss": 0.5528489559,
+     "cost_ns": 9799.05457,
+     "cost_da_relative": 25.0,
+     "test_log_loss": 0.6120581927,
+     "test_ece": 0.0569643819,
+     "test_ece_ci_lo": 0.0077801945,
+     "test_ece_ci_hi": 0.159112485,
+     "test_agg_error": -0.0799848531,
+     "lhs_log_loss": 0.56229313,
+     "lhs_ece": 0.0207030802,
+     "lhs_agg_error": -0.0332655244,
+     "pareto": false
+    },
+    {
+     "group": "coluzzii",
+     "label": "R300+wind",
+     "radius": 300,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 28,
+     "cv_log_loss": 0.3766173336,
+     "cost_ns": 9803.61333,
+     "cost_da_relative": 25.0,
+     "test_log_loss": 0.4012329274,
+     "test_ece": 0.0395795113,
+     "test_ece_ci_lo": 0.0256634618,
+     "test_ece_ci_hi": 0.054782053,
+     "test_agg_error": -0.055097454,
+     "lhs_log_loss": 0.3863512645,
+     "lhs_ece": 0.0189805676,
+     "lhs_agg_error": -0.0293488719,
+     "pareto": false
+    },
+    {
+     "group": "coluzzii",
+     "label": "R300+wind+animals",
+     "radius": 300,
+     "wind": true,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 28,
+     "cv_log_loss": 0.3766924371,
+     "cost_ns": 9807.0479,
+     "cost_da_relative": 25.0,
+     "test_log_loss": 0.4012329274,
+     "test_ece": 0.0395795113,
+     "test_ece_ci_lo": 0.0256634618,
+     "test_ece_ci_hi": 0.054782053,
+     "test_agg_error": -0.055097454,
+     "lhs_log_loss": 0.3863512645,
+     "lhs_ece": 0.0189805676,
+     "lhs_agg_error": -0.0293488719,
+     "pareto": false
+    }
+   ],
+   "front": [
+    {
+     "group": "coluzzii",
+     "label": "R50",
+     "radius": 50,
+     "wind": false,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 15,
+     "cv_log_loss": 0.5596971336,
+     "cost_ns": 1100.66,
+     "cost_da_relative": 1.0,
+     "test_log_loss": 0.6165340387,
+     "test_ece": 0.0734192498,
+     "test_ece_ci_lo": 0.0083662067,
+     "test_ece_ci_hi": 0.1718648181,
+     "test_agg_error": -0.0984884272,
+     "lhs_log_loss": 0.5717709461,
+     "lhs_ece": 0.0238444956,
+     "lhs_agg_error": -0.0395036742,
+     "pareto": true
+    },
+    {
+     "group": "coluzzii",
+     "label": "R50+wind",
+     "radius": 50,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 26,
+     "cv_log_loss": 0.3913816663,
+     "cost_ns": 1108.65333,
+     "cost_da_relative": 1.0,
+     "test_log_loss": 0.4026708189,
+     "test_ece": 0.0338805451,
+     "test_ece_ci_lo": 0.0197395427,
+     "test_ece_ci_hi": 0.049536118,
+     "test_agg_error": -0.0476933277,
+     "lhs_log_loss": 0.3963763609,
+     "lhs_ece": 0.0153387273,
+     "lhs_agg_error": -0.0278019276,
+     "pareto": true
+    },
+    {
+     "group": "coluzzii",
+     "label": "R50+wind+animals",
+     "radius": 50,
+     "wind": true,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 26,
+     "cv_log_loss": 0.3911155648,
+     "cost_ns": 1112.0879,
+     "cost_da_relative": 1.0,
+     "test_log_loss": 0.4026564382,
+     "test_ece": 0.0338769203,
+     "test_ece_ci_lo": 0.0197393614,
+     "test_ece_ci_hi": 0.0495324025,
+     "test_agg_error": -0.0476882251,
+     "lhs_log_loss": 0.3959383318,
+     "lhs_ece": 0.0157533437,
+     "lhs_agg_error": -0.0287441782,
+     "pareto": true
+    },
+    {
+     "group": "coluzzii",
+     "label": "R150+wind",
+     "radius": 150,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 28,
+     "cv_log_loss": 0.3806011108,
+     "cost_ns": 2630.34333,
+     "cost_da_relative": 6.76,
+     "test_log_loss": 0.4001464585,
+     "test_ece": 0.0251992148,
+     "test_ece_ci_lo": 0.0151269768,
+     "test_ece_ci_hi": 0.040790094,
+     "test_agg_error": -0.028889889,
+     "lhs_log_loss": 0.3949437598,
+     "lhs_ece": 0.0204007524,
+     "lhs_agg_error": -0.0253152705,
+     "pareto": true
+    }
+   ],
+   "front_deployable_logistic": [
+    {
+     "group": "coluzzii",
+     "label": "R50",
+     "radius": 50,
+     "wind": false,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 15,
+     "cv_log_loss": 0.5596971336,
+     "cost_ns": 1100.66,
+     "cost_da_relative": 1.0,
+     "test_log_loss": 0.6165340387,
+     "test_ece": 0.0734192498,
+     "test_ece_ci_lo": 0.0083662067,
+     "test_ece_ci_hi": 0.1718648181,
+     "test_agg_error": -0.0984884272,
+     "lhs_log_loss": 0.5717709461,
+     "lhs_ece": 0.0238444956,
+     "lhs_agg_error": -0.0395036742,
+     "pareto": true
+    },
+    {
+     "group": "coluzzii",
+     "label": "R50+wind",
+     "radius": 50,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 26,
+     "cv_log_loss": 0.3913816663,
+     "cost_ns": 1108.65333,
+     "cost_da_relative": 1.0,
+     "test_log_loss": 0.4026708189,
+     "test_ece": 0.0338805451,
+     "test_ece_ci_lo": 0.0197395427,
+     "test_ece_ci_hi": 0.049536118,
+     "test_agg_error": -0.0476933277,
+     "lhs_log_loss": 0.3963763609,
+     "lhs_ece": 0.0153387273,
+     "lhs_agg_error": -0.0278019276,
+     "pareto": true
+    },
+    {
+     "group": "coluzzii",
+     "label": "R50+wind+animals",
+     "radius": 50,
+     "wind": true,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 26,
+     "cv_log_loss": 0.3911155648,
+     "cost_ns": 1112.0879,
+     "cost_da_relative": 1.0,
+     "test_log_loss": 0.4026564382,
+     "test_ece": 0.0338769203,
+     "test_ece_ci_lo": 0.0197393614,
+     "test_ece_ci_hi": 0.0495324025,
+     "test_agg_error": -0.0476882251,
+     "lhs_log_loss": 0.3959383318,
+     "lhs_ece": 0.0157533437,
+     "lhs_agg_error": -0.0287441782,
+     "pareto": true
+    },
+    {
+     "group": "coluzzii",
+     "label": "R150+wind",
+     "radius": 150,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 28,
+     "cv_log_loss": 0.3806011108,
+     "cost_ns": 2630.34333,
+     "cost_da_relative": 6.76,
+     "test_log_loss": 0.4001464585,
+     "test_ece": 0.0251992148,
+     "test_ece_ci_lo": 0.0151269768,
+     "test_ece_ci_hi": 0.040790094,
+     "test_agg_error": -0.028889889,
+     "lhs_log_loss": 0.3949437598,
+     "lhs_ece": 0.0204007524,
+     "lhs_agg_error": -0.0253152705,
+     "pareto": true
+    }
+   ],
+   "recommendation": {
+    "label": "R50+wind",
+    "family": "tree",
+    "test_log_loss": 0.40267081887197115,
+    "cost_ns": 1108.65333,
+    "best_log_loss_of_front": 0.40014645854819575,
+    "rule": "cheapest point of the front within 1% of the best log-loss"
+   },
+   "recommendation_deployable": {
+    "label": "R50+wind",
+    "family": "tree",
+    "test_log_loss": 0.40267081887197115,
+    "cost_ns": 1108.65333,
+    "best_log_loss_of_front": 0.40014645854819575,
+    "rule": "cheapest point of the front within 1% of the best log-loss"
+   },
+   "verdicts": {
+    "R50/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R50+animals/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R50+wind/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": true
+    },
+    "R50+wind+animals/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": true
+    },
+    "R70/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R70+animals/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R70+wind/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": true
+    },
+    "R70+wind+animals/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": true
+    },
+    "R100/logistic": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R100+animals/logistic": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R100+wind/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R100+wind+animals/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R150/logistic": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R150+animals/logistic": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R150+wind/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": true
+    },
+    "R150+wind+animals/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": true
+    },
+    "R200/logistic": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R200+animals/logistic": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R200+wind/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R200+wind+animals/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R250/logistic": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R250+animals/logistic": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R250+wind/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R250+wind+animals/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R300/logistic": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R300+animals/logistic": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R300+wind/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R300+wind+animals/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    }
+   },
+   "shipped_model": {
+    "label": "R50+wind",
+    "model_id": "coluzzii-R50+wind-tree-703cad2511",
+    "files": [
+     "coluzzii.json"
+    ],
+    "family": "tree",
+    "leaves": 26
+   },
+   "aggregate_engine_front": {
+    "R50/tree": {
+     "species": "coluzzii",
+     "model": "runs/q_package/full/models/_front-coluzzii-R50-tree.json",
+     "inseminated": true,
+     "n_females": 20000,
+     "per_wind": {
+      "0.0": {
+       "oracle_mean": 0.20690833333333333,
+       "approx_mean": 0.13269166666666665,
+       "paired_rel_diff_mean": -0.3587057534156086,
+       "paired_rel_diff_sd": 0.007424656390038508,
+       "rel_diff_per_seed": [
+        -0.36954389406571847,
+        -0.3521965748324646,
+        -0.3594802694898942,
+        -0.34867636537085617,
+        -0.3600569259962049,
+        -0.36228049073851337
+       ],
+       "human_round_fraction_oracle": 0.9996833333333335,
+       "human_round_fraction_approx": 0.6393666666666666,
+       "seconds_oracle_mean": 0.8032992083365874,
+       "seconds_approx_mean": 0.7354642571590375,
+       "seeds": [
+        75000000,
+        75000001,
+        75000002,
+        75000003,
+        75000004,
+        75000005
+       ]
+      },
+      "3.0": {
+       "oracle_mean": 0.09718333333333333,
+       "approx_mean": 0.062575,
+       "paired_rel_diff_mean": -0.3560527103752195,
+       "paired_rel_diff_sd": 0.008967750535567977,
+       "rel_diff_per_seed": [
+        -0.36592897581060213,
+        -0.34539648749334756,
+        -0.3639128231120122,
+        -0.3450381679389313,
+        -0.3577319587628866,
+        -0.3583078491335372
+       ],
+       "human_round_fraction_oracle": 0.46490000000000004,
+       "human_round_fraction_approx": 0.6393666666666666,
+       "seconds_oracle_mean": 2.1663732846597363,
+       "seconds_approx_mean": 0.9345328543276992,
+       "seeds": [
+        75000000,
+        75000001,
+        75000002,
+        75000003,
+        75000004,
+        75000005
+       ]
+      }
+     },
+     "worst_abs_rel_diff": 0.3587057534156086,
+     "verdict": {
+      "per_wind": {
+       "0.0": {
+        "abs_rel_diff": 0.3587057534156086,
+        "margin": 0.05,
+        "ok": false
+       },
+       "3.0": {
+        "abs_rel_diff": 0.3560527103752195,
+        "margin": 0.05,
+        "ok": false
+       }
+      },
+      "ok": false
+     }
+    },
+    "R50+wind/tree": {
+     "species": "coluzzii",
+     "model": "runs/q_package/full/models/_front-coluzzii-R50+wind-tree.json",
+     "inseminated": true,
+     "n_females": 20000,
+     "per_wind": {
+      "0.0": {
+       "oracle_mean": 0.20690833333333333,
+       "approx_mean": 0.20610833333333334,
+       "paired_rel_diff_mean": -0.0038606204019927238,
+       "paired_rel_diff_sd": 0.0013040003270046432,
+       "rel_diff_per_seed": [
+        -0.003433055419323228,
+        -0.002482005460412015,
+        -0.004812319538017328,
+        -0.0033388981636060396,
+        -0.003083491461100493,
+        -0.006013952369497239
+       ],
+       "human_round_fraction_oracle": 0.9996833333333335,
+       "human_round_fraction_approx": 0.99645,
+       "seconds_oracle_mean": 0.8005799791620424,
+       "seconds_approx_mean": 0.7325080696706815,
+       "seeds": [
+        75000000,
+        75000001,
+        75000002,
+        75000003,
+        75000004,
+        75000005
+       ]
+      },
+      "3.0": {
+       "oracle_mean": 0.09718333333333333,
+       "approx_mean": 0.047058333333333334,
+       "paired_rel_diff_mean": -0.5157369351625517,
+       "paired_rel_diff_sd": 0.0116348961546085,
+       "rel_diff_per_seed": [
+        -0.521358723623263,
+        -0.5109100585417776,
+        -0.5326913329954384,
+        -0.516030534351145,
+        -0.515979381443299,
+        -0.4974515800203874
+       ],
+       "human_round_fraction_oracle": 0.46490000000000004,
+       "human_round_fraction_approx": 0.4356583333333333,
+       "seconds_oracle_mean": 2.1650334374959734,
+       "seconds_approx_mean": 0.8671079585134672,
+       "seeds": [
+        75000000,
+        75000001,
+        75000002,
+        75000003,
+        75000004,
+        75000005
+       ]
+      }
+     },
+     "worst_abs_rel_diff": 0.5157369351625517,
+     "verdict": {
+      "per_wind": {
+       "0.0": {
+        "abs_rel_diff": 0.0038606204019927238,
+        "margin": 0.05,
+        "ok": true
+       },
+       "3.0": {
+        "abs_rel_diff": 0.5157369351625517,
+        "margin": 0.05,
+        "ok": false
+       }
+      },
+      "ok": false
+     }
+    },
+    "R50+wind+animals/tree": {
+     "species": "coluzzii",
+     "model": "runs/q_package/full/models/_front-coluzzii-R50+wind+animals-tree.json",
+     "inseminated": true,
+     "n_females": 20000,
+     "per_wind": {
+      "0.0": {
+       "oracle_mean": 0.20690833333333333,
+       "approx_mean": 0.20610833333333334,
+       "paired_rel_diff_mean": -0.0038606204019927238,
+       "paired_rel_diff_sd": 0.0013040003270046432,
+       "rel_diff_per_seed": [
+        -0.003433055419323228,
+        -0.002482005460412015,
+        -0.004812319538017328,
+        -0.0033388981636060396,
+        -0.003083491461100493,
+        -0.006013952369497239
+       ],
+       "human_round_fraction_oracle": 0.9996833333333335,
+       "human_round_fraction_approx": 0.99645,
+       "seconds_oracle_mean": 0.796519506839104,
+       "seconds_approx_mean": 0.7316286390026411,
+       "seeds": [
+        75000000,
+        75000001,
+        75000002,
+        75000003,
+        75000004,
+        75000005
+       ]
+      },
+      "3.0": {
+       "oracle_mean": 0.09718333333333333,
+       "approx_mean": 0.047058333333333334,
+       "paired_rel_diff_mean": -0.5157369351625517,
+       "paired_rel_diff_sd": 0.0116348961546085,
+       "rel_diff_per_seed": [
+        -0.521358723623263,
+        -0.5109100585417776,
+        -0.5326913329954384,
+        -0.516030534351145,
+        -0.515979381443299,
+        -0.4974515800203874
+       ],
+       "human_round_fraction_oracle": 0.46490000000000004,
+       "human_round_fraction_approx": 0.4356583333333333,
+       "seconds_oracle_mean": 2.163451055637173,
+       "seconds_approx_mean": 0.8645308263367042,
+       "seeds": [
+        75000000,
+        75000001,
+        75000002,
+        75000003,
+        75000004,
+        75000005
+       ]
+      }
+     },
+     "worst_abs_rel_diff": 0.5157369351625517,
+     "verdict": {
+      "per_wind": {
+       "0.0": {
+        "abs_rel_diff": 0.0038606204019927238,
+        "margin": 0.05,
+        "ok": true
+       },
+       "3.0": {
+        "abs_rel_diff": 0.5157369351625517,
+        "margin": 0.05,
+        "ok": false
+       }
+      },
+      "ok": false
+     }
+    },
+    "R150+wind/tree": {
+     "species": "coluzzii",
+     "model": "runs/q_package/full/models/_front-coluzzii-R150+wind-tree.json",
+     "inseminated": true,
+     "n_females": 20000,
+     "per_wind": {
+      "0.0": {
+       "oracle_mean": 0.20690833333333333,
+       "approx_mean": 0.20555,
+       "paired_rel_diff_mean": -0.006542504253907878,
+       "paired_rel_diff_sd": 0.001931328834363059,
+       "rel_diff_per_seed": [
+        -0.00686611083864632,
+        -0.0027302060064531893,
+        -0.007459095283926966,
+        -0.006677796327212079,
+        -0.00806451612903216,
+        -0.0074573009381765495
+       ],
+       "human_round_fraction_oracle": 0.9996833333333335,
+       "human_round_fraction_approx": 0.9936833333333334,
+       "seconds_oracle_mean": 0.7974611318301564,
+       "seconds_approx_mean": 0.7664360554966455,
+       "seeds": [
+        75000000,
+        75000001,
+        75000002,
+        75000003,
+        75000004,
+        75000005
+       ]
+      },
+      "3.0": {
+       "oracle_mean": 0.09718333333333333,
+       "approx_mean": 0.04661666666666667,
+       "paired_rel_diff_mean": -0.5202745164298065,
+       "paired_rel_diff_sd": 0.010802789239739,
+       "rel_diff_per_seed": [
+        -0.5239320638188368,
+        -0.5141032464076637,
+        -0.5372529143436391,
+        -0.5180661577608142,
+        -0.5231958762886598,
+        -0.5050968399592253
+       ],
+       "human_round_fraction_oracle": 0.46490000000000004,
+       "human_round_fraction_approx": 0.4308083333333334,
+       "seconds_oracle_mean": 2.1705864791583735,
+       "seconds_approx_mean": 0.8850869791640434,
+       "seeds": [
+        75000000,
+        75000001,
+        75000002,
+        75000003,
+        75000004,
+        75000005
+       ]
+      }
+     },
+     "worst_abs_rel_diff": 0.5202745164298065,
+     "verdict": {
+      "per_wind": {
+       "0.0": {
+        "abs_rel_diff": 0.006542504253907878,
+        "margin": 0.05,
+        "ok": true
+       },
+       "3.0": {
+        "abs_rel_diff": 0.5202745164298065,
+        "margin": 0.05,
+        "ok": false
+       }
+      },
+      "ok": false
+     }
+    }
+   },
+   "aggregate_engine_uninseminated_with_swarm": {
+    "species": "coluzzii",
+    "model": "runs/q_package/full/models/coluzzii.json",
+    "inseminated": false,
+    "n_females": 20000,
+    "per_wind": {
+     "0.0": {
+      "oracle_mean": 0.20690833333333333,
+      "approx_mean": 0.20610833333333334,
+      "paired_rel_diff_mean": -0.0038606204019927238,
+      "paired_rel_diff_sd": 0.0013040003270046432,
+      "rel_diff_per_seed": [
+       -0.003433055419323228,
+       -0.002482005460412015,
+       -0.004812319538017328,
+       -0.0033388981636060396,
+       -0.003083491461100493,
+       -0.006013952369497239
+      ],
+      "human_round_fraction_oracle": 0.9996833333333335,
+      "human_round_fraction_approx": 0.99645,
+      "seconds_oracle_mean": 0.8315956386601707,
+      "seconds_approx_mean": 0.7394380069842251,
+      "seeds": [
+       75000000,
+       75000001,
+       75000002,
+       75000003,
+       75000004,
+       75000005
+      ]
+     },
+     "3.0": {
+      "oracle_mean": 0.09721666666666666,
+      "approx_mean": 0.0471,
+      "paired_rel_diff_mean": -0.5154830134828751,
+      "paired_rel_diff_sd": 0.011109752693064056,
+      "rel_diff_per_seed": [
+       -0.520371325425477,
+       -0.5106269925611052,
+       -0.531947261663286,
+       -0.5155216284987277,
+       -0.5162120432321153,
+       -0.4982188295165395
+      ],
+      "human_round_fraction_oracle": 0.4647916666666667,
+      "human_round_fraction_approx": 0.4356583333333333,
+      "seconds_oracle_mean": 2.374748673658663,
+      "seconds_approx_mean": 0.8913574168400373,
+      "seeds": [
+       75000000,
+       75000001,
+       75000002,
+       75000003,
+       75000004,
+       75000005
+      ]
+     }
+    },
+    "worst_abs_rel_diff": 0.5154830134828751,
+    "verdict": {
+     "per_wind": {
+      "0.0": {
+       "abs_rel_diff": 0.0038606204019927238,
+       "margin": 0.05,
+       "ok": true
+      },
+      "3.0": {
+       "abs_rel_diff": 0.5154830134828751,
+       "margin": 0.05,
+       "ok": false
+      }
+     },
+     "ok": false
+    }
+   },
+   "engine_cost": {
+    "sizes": [
+     20000,
+     200000
+    ],
+    "threads": 2,
+    "per_wind": {
+     "0.0": {
+      "seconds": {
+       "oracle": [
+        0.7941919169970788,
+        1.9934416670002975
+       ],
+       "approx": [
+        0.7323640419635922,
+        1.3447249999735504
+       ]
+      },
+      "us_per_female_day_oracle": 6.662498611128992,
+      "us_per_female_day_approx": 3.402005322277546,
+      "speedup_marginal": 1.958403347431755
+     },
+     "3.0": {
+      "seconds": {
+       "oracle": [
+        2.1591465839883313,
+        15.505900582997128
+       ],
+       "approx": [
+        0.8699217920075171,
+        2.4636957080219872
+       ]
+      },
+      "us_per_female_day_oracle": 74.14863332782664,
+      "us_per_female_day_approx": 8.854299533413723,
+      "speedup_marginal": 8.374308215800678
+     }
+    }
+   },
+   "rounds_vs_bites": {
+    "note": "criterion (b) at the engine: human bites per female-day, approx against oracle, same seeds. The human-ROUND aggregate (sum q / sum truth) is in the sweep (test_agg_error); the bite aggregate also loses the females who have a human round and whose cascade does not land (q x P(land)).",
+    "recommended_point": "R50+wind/tree"
+   }
+  },
+  "gambiae_ss": {
+   "curve": [
+    {
+     "group": "gambiae_ss",
+     "label": "R50",
+     "radius": 50,
+     "wind": false,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 17,
+     "cv_log_loss": 0.5401641308,
+     "cost_ns": 1100.66,
+     "cost_da_relative": 1.0,
+     "test_log_loss": 0.6093549026,
+     "test_ece": 0.0378706183,
+     "test_ece_ci_lo": 0.0118602185,
+     "test_ece_ci_hi": 0.1529980608,
+     "test_agg_error": -0.0537146494,
+     "lhs_log_loss": 0.5413931466,
+     "lhs_ece": 0.0331164298,
+     "lhs_agg_error": 0.0845645817,
+     "pareto": true
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R50+animals",
+     "radius": 50,
+     "wind": false,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 25,
+     "cv_log_loss": 0.5398490841,
+     "cost_ns": 1104.09457,
+     "cost_da_relative": 1.0,
+     "test_log_loss": 0.6093459248,
+     "test_ece": 0.0392848213,
+     "test_ece_ci_lo": 0.0134050528,
+     "test_ece_ci_hi": 0.1545619589,
+     "test_agg_error": -0.0557205162,
+     "lhs_log_loss": 0.5439885025,
+     "lhs_ece": 0.0429732395,
+     "lhs_agg_error": 0.0842757554,
+     "pareto": true
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R50+wind",
+     "radius": 50,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 27,
+     "cv_log_loss": 0.3659549134,
+     "cost_ns": 1108.65333,
+     "cost_da_relative": 1.0,
+     "test_log_loss": 0.3939662449,
+     "test_ece": 0.0212853533,
+     "test_ece_ci_lo": 0.0119459691,
+     "test_ece_ci_hi": 0.0373002078,
+     "test_agg_error": -0.0216127842,
+     "lhs_log_loss": 0.3798153089,
+     "lhs_ece": 0.0193572866,
+     "lhs_agg_error": 0.0481125363,
+     "pareto": true
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R50+wind+animals",
+     "radius": 50,
+     "wind": true,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 27,
+     "cv_log_loss": 0.365794427,
+     "cost_ns": 1112.0879,
+     "cost_da_relative": 1.0,
+     "test_log_loss": 0.3938855806,
+     "test_ece": 0.0230345439,
+     "test_ece_ci_lo": 0.0137163397,
+     "test_ece_ci_hi": 0.0384145219,
+     "test_agg_error": -0.0215322357,
+     "lhs_log_loss": 0.3798509469,
+     "lhs_ece": 0.0192937917,
+     "lhs_agg_error": 0.0482518598,
+     "pareto": true
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R70",
+     "radius": 70,
+     "wind": false,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 21,
+     "cv_log_loss": 0.5397951689,
+     "cost_ns": 1273.43,
+     "cost_da_relative": 1.7424,
+     "test_log_loss": 0.6084245737,
+     "test_ece": 0.0375732588,
+     "test_ece_ci_lo": 0.011796427,
+     "test_ece_ci_hi": 0.1523609549,
+     "test_agg_error": -0.0530436375,
+     "lhs_log_loss": 0.5414267338,
+     "lhs_ece": 0.0328536095,
+     "lhs_agg_error": 0.0831814533,
+     "pareto": false
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R70+animals",
+     "radius": 70,
+     "wind": false,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 27,
+     "cv_log_loss": 0.5394495442,
+     "cost_ns": 1276.86457,
+     "cost_da_relative": 1.7424,
+     "test_log_loss": 0.6087893162,
+     "test_ece": 0.039183077,
+     "test_ece_ci_lo": 0.0143107792,
+     "test_ece_ci_hi": 0.1535716571,
+     "test_agg_error": -0.0551842462,
+     "lhs_log_loss": 0.5440128953,
+     "lhs_ece": 0.0417234279,
+     "lhs_agg_error": 0.0849912175,
+     "pareto": false
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R70+wind",
+     "radius": 70,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 29,
+     "cv_log_loss": 0.3645152141,
+     "cost_ns": 1281.42333,
+     "cost_da_relative": 1.7424,
+     "test_log_loss": 0.394025384,
+     "test_ece": 0.0174051507,
+     "test_ece_ci_lo": 0.0098672464,
+     "test_ece_ci_hi": 0.0338416825,
+     "test_agg_error": -0.0158121163,
+     "lhs_log_loss": 0.3770362244,
+     "lhs_ece": 0.0185693305,
+     "lhs_agg_error": 0.0471163213,
+     "pareto": false
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R70+wind+animals",
+     "radius": 70,
+     "wind": true,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 29,
+     "cv_log_loss": 0.3645010633,
+     "cost_ns": 1284.8579,
+     "cost_da_relative": 1.7424,
+     "test_log_loss": 0.394025384,
+     "test_ece": 0.0174051507,
+     "test_ece_ci_lo": 0.0098672464,
+     "test_ece_ci_hi": 0.0338416825,
+     "test_agg_error": -0.0158121163,
+     "lhs_log_loss": 0.3771463421,
+     "lhs_ece": 0.0188321248,
+     "lhs_agg_error": 0.0477873806,
+     "pareto": false
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R100",
+     "radius": 100,
+     "wind": false,
+     "animals": false,
+     "family": "logistic",
+     "chosen": true,
+     "n_params": 6,
+     "cv_log_loss": 0.5406961416,
+     "cost_ns": 1318.84,
+     "cost_da_relative": 3.24,
+     "test_log_loss": 0.6077422717,
+     "test_ece": 0.0293820183,
+     "test_ece_ci_lo": 0.0087649482,
+     "test_ece_ci_hi": 0.1434933242,
+     "test_agg_error": -0.0416746513,
+     "lhs_log_loss": 0.5404936298,
+     "lhs_ece": 0.0413937964,
+     "lhs_agg_error": 0.0852334979,
+     "pareto": false
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R100+animals",
+     "radius": 100,
+     "wind": false,
+     "animals": true,
+     "family": "logistic",
+     "chosen": true,
+     "n_params": 7,
+     "cv_log_loss": 0.5403890789,
+     "cost_ns": 1322.27457,
+     "cost_da_relative": 3.24,
+     "test_log_loss": 0.6071523649,
+     "test_ece": 0.0346805385,
+     "test_ece_ci_lo": 0.0126100428,
+     "test_ece_ci_hi": 0.1489839689,
+     "test_agg_error": -0.0491899275,
+     "lhs_log_loss": 0.5411943248,
+     "lhs_ece": 0.0344652531,
+     "lhs_agg_error": 0.0863337168,
+     "pareto": false
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R100+wind",
+     "radius": 100,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 28,
+     "cv_log_loss": 0.3619577502,
+     "cost_ns": 1326.83333,
+     "cost_da_relative": 3.24,
+     "test_log_loss": 0.3934566237,
+     "test_ece": 0.0183587638,
+     "test_ece_ci_lo": 0.0110802555,
+     "test_ece_ci_hi": 0.0347294468,
+     "test_agg_error": -0.0149002371,
+     "lhs_log_loss": 0.3740689365,
+     "lhs_ece": 0.0181731888,
+     "lhs_agg_error": 0.0464062133,
+     "pareto": true
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R100+wind+animals",
+     "radius": 100,
+     "wind": true,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 28,
+     "cv_log_loss": 0.3619403901,
+     "cost_ns": 1330.2679,
+     "cost_da_relative": 3.24,
+     "test_log_loss": 0.3934566237,
+     "test_ece": 0.0183587638,
+     "test_ece_ci_lo": 0.0110802555,
+     "test_ece_ci_hi": 0.0347294468,
+     "test_agg_error": -0.0149002371,
+     "lhs_log_loss": 0.3739555074,
+     "lhs_ece": 0.0180702569,
+     "lhs_agg_error": 0.0461433712,
+     "pareto": false
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R150",
+     "radius": 150,
+     "wind": false,
+     "animals": false,
+     "family": "logistic",
+     "chosen": true,
+     "n_params": 7,
+     "cv_log_loss": 0.5350733553,
+     "cost_ns": 2622.35,
+     "cost_da_relative": 6.76,
+     "test_log_loss": 0.6076844988,
+     "test_ece": 0.0270733654,
+     "test_ece_ci_lo": 0.009975871,
+     "test_ece_ci_hi": 0.1407161808,
+     "test_agg_error": -0.0377841192,
+     "lhs_log_loss": 0.5377818679,
+     "lhs_ece": 0.0379541829,
+     "lhs_agg_error": 0.0856841984,
+     "pareto": false
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R150+animals",
+     "radius": 150,
+     "wind": false,
+     "animals": true,
+     "family": "logistic",
+     "chosen": true,
+     "n_params": 8,
+     "cv_log_loss": 0.534738452,
+     "cost_ns": 2625.78457,
+     "cost_da_relative": 6.76,
+     "test_log_loss": 0.6069826743,
+     "test_ece": 0.0320428181,
+     "test_ece_ci_lo": 0.0093145416,
+     "test_ece_ci_hi": 0.1465533378,
+     "test_agg_error": -0.045448657,
+     "lhs_log_loss": 0.5385086004,
+     "lhs_ece": 0.0346792033,
+     "lhs_agg_error": 0.0868082389,
+     "pareto": false
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R150+wind",
+     "radius": 150,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 29,
+     "cv_log_loss": 0.3544378542,
+     "cost_ns": 2630.34333,
+     "cost_da_relative": 6.76,
+     "test_log_loss": 0.3929549659,
+     "test_ece": 0.0182144679,
+     "test_ece_ci_lo": 0.0107995245,
+     "test_ece_ci_hi": 0.0344924557,
+     "test_agg_error": -0.0146955717,
+     "lhs_log_loss": 0.3661420718,
+     "lhs_ece": 0.0167539817,
+     "lhs_agg_error": 0.0427774784,
+     "pareto": true
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R150+wind+animals",
+     "radius": 150,
+     "wind": true,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 29,
+     "cv_log_loss": 0.3544378542,
+     "cost_ns": 2633.7779,
+     "cost_da_relative": 6.76,
+     "test_log_loss": 0.3929549659,
+     "test_ece": 0.0182144679,
+     "test_ece_ci_lo": 0.0107995245,
+     "test_ece_ci_hi": 0.0344924557,
+     "test_agg_error": -0.0146955717,
+     "lhs_log_loss": 0.3661420718,
+     "lhs_ece": 0.0167539817,
+     "lhs_agg_error": 0.0427774784,
+     "pareto": false
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R200",
+     "radius": 200,
+     "wind": false,
+     "animals": false,
+     "family": "logistic",
+     "chosen": true,
+     "n_params": 8,
+     "cv_log_loss": 0.5334211278,
+     "cost_ns": 4451.76,
+     "cost_da_relative": 11.56,
+     "test_log_loss": 0.6078863883,
+     "test_ece": 0.0248111842,
+     "test_ece_ci_lo": 0.0102762588,
+     "test_ece_ci_hi": 0.140357712,
+     "test_agg_error": -0.0351915051,
+     "lhs_log_loss": 0.5390201863,
+     "lhs_ece": 0.0433371363,
+     "lhs_agg_error": 0.0843340295,
+     "pareto": false
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R200+animals",
+     "radius": 200,
+     "wind": false,
+     "animals": true,
+     "family": "logistic",
+     "chosen": true,
+     "n_params": 9,
+     "cv_log_loss": 0.5330638284,
+     "cost_ns": 4455.19457,
+     "cost_da_relative": 11.56,
+     "test_log_loss": 0.6071652262,
+     "test_ece": 0.0306863994,
+     "test_ece_ci_lo": 0.0100697659,
+     "test_ece_ci_hi": 0.145660282,
+     "test_agg_error": -0.0429377178,
+     "lhs_log_loss": 0.5397008255,
+     "lhs_ece": 0.0434668361,
+     "lhs_agg_error": 0.0854468159,
+     "pareto": false
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R200+wind",
+     "radius": 200,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 29,
+     "cv_log_loss": 0.3525199397,
+     "cost_ns": 4459.75333,
+     "cost_da_relative": 11.56,
+     "test_log_loss": 0.3925151553,
+     "test_ece": 0.0177599475,
+     "test_ece_ci_lo": 0.0104135091,
+     "test_ece_ci_hi": 0.0338786028,
+     "test_agg_error": -0.0143778941,
+     "lhs_log_loss": 0.3665243809,
+     "lhs_ece": 0.0181458284,
+     "lhs_agg_error": 0.0374356108,
+     "pareto": true
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R200+wind+animals",
+     "radius": 200,
+     "wind": true,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 29,
+     "cv_log_loss": 0.3525199397,
+     "cost_ns": 4463.1879,
+     "cost_da_relative": 11.56,
+     "test_log_loss": 0.3925151553,
+     "test_ece": 0.0177599475,
+     "test_ece_ci_lo": 0.0104135091,
+     "test_ece_ci_hi": 0.0338786028,
+     "test_agg_error": -0.0143778941,
+     "lhs_log_loss": 0.3665243809,
+     "lhs_ece": 0.0181458284,
+     "lhs_agg_error": 0.0374356108,
+     "pareto": false
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R250",
+     "radius": 250,
+     "wind": false,
+     "animals": false,
+     "family": "logistic",
+     "chosen": true,
+     "n_params": 9,
+     "cv_log_loss": 0.5335679971,
+     "cost_ns": 6836.41,
+     "cost_da_relative": 17.64,
+     "test_log_loss": 0.6080830488,
+     "test_ece": 0.0231601211,
+     "test_ece_ci_lo": 0.0089866644,
+     "test_ece_ci_hi": 0.1387876322,
+     "test_agg_error": -0.0328496825,
+     "lhs_log_loss": 0.540476334,
+     "lhs_ece": 0.0496293997,
+     "lhs_agg_error": 0.0850492273,
+     "pareto": false
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R250+animals",
+     "radius": 250,
+     "wind": false,
+     "animals": true,
+     "family": "logistic",
+     "chosen": true,
+     "n_params": 10,
+     "cv_log_loss": 0.5331984345,
+     "cost_ns": 6839.84457,
+     "cost_da_relative": 17.64,
+     "test_log_loss": 0.6072863888,
+     "test_ece": 0.0290613741,
+     "test_ece_ci_lo": 0.0096281068,
+     "test_ece_ci_hi": 0.1441291689,
+     "test_agg_error": -0.040645055,
+     "lhs_log_loss": 0.5411694602,
+     "lhs_ece": 0.0452672204,
+     "lhs_agg_error": 0.0862378947,
+     "pareto": false
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R250+wind",
+     "radius": 250,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 29,
+     "cv_log_loss": 0.3515965581,
+     "cost_ns": 6844.40333,
+     "cost_da_relative": 17.64,
+     "test_log_loss": 0.3925160466,
+     "test_ece": 0.0181598571,
+     "test_ece_ci_lo": 0.0103035711,
+     "test_ece_ci_hi": 0.0345295441,
+     "test_agg_error": -0.0143984143,
+     "lhs_log_loss": 0.3650300214,
+     "lhs_ece": 0.0178094904,
+     "lhs_agg_error": 0.0363954595,
+     "pareto": false
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R250+wind+animals",
+     "radius": 250,
+     "wind": true,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 29,
+     "cv_log_loss": 0.3515965581,
+     "cost_ns": 6847.8379,
+     "cost_da_relative": 17.64,
+     "test_log_loss": 0.3925160466,
+     "test_ece": 0.0181598571,
+     "test_ece_ci_lo": 0.0103035711,
+     "test_ece_ci_hi": 0.0345295441,
+     "test_agg_error": -0.0143984143,
+     "lhs_log_loss": 0.3650300214,
+     "lhs_ece": 0.0178094904,
+     "lhs_agg_error": 0.0363954595,
+     "pareto": false
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R300",
+     "radius": 300,
+     "wind": false,
+     "animals": false,
+     "family": "logistic",
+     "chosen": true,
+     "n_params": 10,
+     "cv_log_loss": 0.534097743,
+     "cost_ns": 9795.62,
+     "cost_da_relative": 25.0,
+     "test_log_loss": 0.6082086515,
+     "test_ece": 0.0221670151,
+     "test_ece_ci_lo": 0.0088054759,
+     "test_ece_ci_hi": 0.1367422834,
+     "test_agg_error": -0.031441088,
+     "lhs_log_loss": 0.5413468938,
+     "lhs_ece": 0.0498871941,
+     "lhs_agg_error": 0.0854339135,
+     "pareto": false
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R300+animals",
+     "radius": 300,
+     "wind": false,
+     "animals": true,
+     "family": "logistic",
+     "chosen": true,
+     "n_params": 11,
+     "cv_log_loss": 0.5337100087,
+     "cost_ns": 9799.05457,
+     "cost_da_relative": 25.0,
+     "test_log_loss": 0.6073644537,
+     "test_ece": 0.0277036125,
+     "test_ece_ci_lo": 0.0105021375,
+     "test_ece_ci_hi": 0.142467009,
+     "test_agg_error": -0.0392635874,
+     "lhs_log_loss": 0.5420534401,
+     "lhs_ece": 0.0456178454,
+     "lhs_agg_error": 0.0866453757,
+     "pareto": false
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R300+wind",
+     "radius": 300,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 29,
+     "cv_log_loss": 0.351636641,
+     "cost_ns": 9803.61333,
+     "cost_da_relative": 25.0,
+     "test_log_loss": 0.3925963308,
+     "test_ece": 0.0177516971,
+     "test_ece_ci_lo": 0.0103249396,
+     "test_ece_ci_hi": 0.0339153903,
+     "test_agg_error": -0.0143017341,
+     "lhs_log_loss": 0.3650523069,
+     "lhs_ece": 0.0181620803,
+     "lhs_agg_error": 0.0362097701,
+     "pareto": false
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R300+wind+animals",
+     "radius": 300,
+     "wind": true,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 29,
+     "cv_log_loss": 0.3516250595,
+     "cost_ns": 9807.0479,
+     "cost_da_relative": 25.0,
+     "test_log_loss": 0.3925963308,
+     "test_ece": 0.0177516971,
+     "test_ece_ci_lo": 0.0103249396,
+     "test_ece_ci_hi": 0.0339153903,
+     "test_agg_error": -0.0143017341,
+     "lhs_log_loss": 0.3650523069,
+     "lhs_ece": 0.0181620803,
+     "lhs_agg_error": 0.0362097701,
+     "pareto": false
+    }
+   ],
+   "front": [
+    {
+     "group": "gambiae_ss",
+     "label": "R50",
+     "radius": 50,
+     "wind": false,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 17,
+     "cv_log_loss": 0.5401641308,
+     "cost_ns": 1100.66,
+     "cost_da_relative": 1.0,
+     "test_log_loss": 0.6093549026,
+     "test_ece": 0.0378706183,
+     "test_ece_ci_lo": 0.0118602185,
+     "test_ece_ci_hi": 0.1529980608,
+     "test_agg_error": -0.0537146494,
+     "lhs_log_loss": 0.5413931466,
+     "lhs_ece": 0.0331164298,
+     "lhs_agg_error": 0.0845645817,
+     "pareto": true
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R50+animals",
+     "radius": 50,
+     "wind": false,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 25,
+     "cv_log_loss": 0.5398490841,
+     "cost_ns": 1104.09457,
+     "cost_da_relative": 1.0,
+     "test_log_loss": 0.6093459248,
+     "test_ece": 0.0392848213,
+     "test_ece_ci_lo": 0.0134050528,
+     "test_ece_ci_hi": 0.1545619589,
+     "test_agg_error": -0.0557205162,
+     "lhs_log_loss": 0.5439885025,
+     "lhs_ece": 0.0429732395,
+     "lhs_agg_error": 0.0842757554,
+     "pareto": true
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R50+wind",
+     "radius": 50,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 27,
+     "cv_log_loss": 0.3659549134,
+     "cost_ns": 1108.65333,
+     "cost_da_relative": 1.0,
+     "test_log_loss": 0.3939662449,
+     "test_ece": 0.0212853533,
+     "test_ece_ci_lo": 0.0119459691,
+     "test_ece_ci_hi": 0.0373002078,
+     "test_agg_error": -0.0216127842,
+     "lhs_log_loss": 0.3798153089,
+     "lhs_ece": 0.0193572866,
+     "lhs_agg_error": 0.0481125363,
+     "pareto": true
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R50+wind+animals",
+     "radius": 50,
+     "wind": true,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 27,
+     "cv_log_loss": 0.365794427,
+     "cost_ns": 1112.0879,
+     "cost_da_relative": 1.0,
+     "test_log_loss": 0.3938855806,
+     "test_ece": 0.0230345439,
+     "test_ece_ci_lo": 0.0137163397,
+     "test_ece_ci_hi": 0.0384145219,
+     "test_agg_error": -0.0215322357,
+     "lhs_log_loss": 0.3798509469,
+     "lhs_ece": 0.0192937917,
+     "lhs_agg_error": 0.0482518598,
+     "pareto": true
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R100+wind",
+     "radius": 100,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 28,
+     "cv_log_loss": 0.3619577502,
+     "cost_ns": 1326.83333,
+     "cost_da_relative": 3.24,
+     "test_log_loss": 0.3934566237,
+     "test_ece": 0.0183587638,
+     "test_ece_ci_lo": 0.0110802555,
+     "test_ece_ci_hi": 0.0347294468,
+     "test_agg_error": -0.0149002371,
+     "lhs_log_loss": 0.3740689365,
+     "lhs_ece": 0.0181731888,
+     "lhs_agg_error": 0.0464062133,
+     "pareto": true
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R150+wind",
+     "radius": 150,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 29,
+     "cv_log_loss": 0.3544378542,
+     "cost_ns": 2630.34333,
+     "cost_da_relative": 6.76,
+     "test_log_loss": 0.3929549659,
+     "test_ece": 0.0182144679,
+     "test_ece_ci_lo": 0.0107995245,
+     "test_ece_ci_hi": 0.0344924557,
+     "test_agg_error": -0.0146955717,
+     "lhs_log_loss": 0.3661420718,
+     "lhs_ece": 0.0167539817,
+     "lhs_agg_error": 0.0427774784,
+     "pareto": true
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R200+wind",
+     "radius": 200,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 29,
+     "cv_log_loss": 0.3525199397,
+     "cost_ns": 4459.75333,
+     "cost_da_relative": 11.56,
+     "test_log_loss": 0.3925151553,
+     "test_ece": 0.0177599475,
+     "test_ece_ci_lo": 0.0104135091,
+     "test_ece_ci_hi": 0.0338786028,
+     "test_agg_error": -0.0143778941,
+     "lhs_log_loss": 0.3665243809,
+     "lhs_ece": 0.0181458284,
+     "lhs_agg_error": 0.0374356108,
+     "pareto": true
+    }
+   ],
+   "front_deployable_logistic": [
+    {
+     "group": "gambiae_ss",
+     "label": "R50",
+     "radius": 50,
+     "wind": false,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 17,
+     "cv_log_loss": 0.5401641308,
+     "cost_ns": 1100.66,
+     "cost_da_relative": 1.0,
+     "test_log_loss": 0.6093549026,
+     "test_ece": 0.0378706183,
+     "test_ece_ci_lo": 0.0118602185,
+     "test_ece_ci_hi": 0.1529980608,
+     "test_agg_error": -0.0537146494,
+     "lhs_log_loss": 0.5413931466,
+     "lhs_ece": 0.0331164298,
+     "lhs_agg_error": 0.0845645817,
+     "pareto": true
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R50+animals",
+     "radius": 50,
+     "wind": false,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 25,
+     "cv_log_loss": 0.5398490841,
+     "cost_ns": 1104.09457,
+     "cost_da_relative": 1.0,
+     "test_log_loss": 0.6093459248,
+     "test_ece": 0.0392848213,
+     "test_ece_ci_lo": 0.0134050528,
+     "test_ece_ci_hi": 0.1545619589,
+     "test_agg_error": -0.0557205162,
+     "lhs_log_loss": 0.5439885025,
+     "lhs_ece": 0.0429732395,
+     "lhs_agg_error": 0.0842757554,
+     "pareto": true
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R50+wind",
+     "radius": 50,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 27,
+     "cv_log_loss": 0.3659549134,
+     "cost_ns": 1108.65333,
+     "cost_da_relative": 1.0,
+     "test_log_loss": 0.3939662449,
+     "test_ece": 0.0212853533,
+     "test_ece_ci_lo": 0.0119459691,
+     "test_ece_ci_hi": 0.0373002078,
+     "test_agg_error": -0.0216127842,
+     "lhs_log_loss": 0.3798153089,
+     "lhs_ece": 0.0193572866,
+     "lhs_agg_error": 0.0481125363,
+     "pareto": true
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R50+wind+animals",
+     "radius": 50,
+     "wind": true,
+     "animals": true,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 27,
+     "cv_log_loss": 0.365794427,
+     "cost_ns": 1112.0879,
+     "cost_da_relative": 1.0,
+     "test_log_loss": 0.3938855806,
+     "test_ece": 0.0230345439,
+     "test_ece_ci_lo": 0.0137163397,
+     "test_ece_ci_hi": 0.0384145219,
+     "test_agg_error": -0.0215322357,
+     "lhs_log_loss": 0.3798509469,
+     "lhs_ece": 0.0192937917,
+     "lhs_agg_error": 0.0482518598,
+     "pareto": true
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R100+wind",
+     "radius": 100,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 28,
+     "cv_log_loss": 0.3619577502,
+     "cost_ns": 1326.83333,
+     "cost_da_relative": 3.24,
+     "test_log_loss": 0.3934566237,
+     "test_ece": 0.0183587638,
+     "test_ece_ci_lo": 0.0110802555,
+     "test_ece_ci_hi": 0.0347294468,
+     "test_agg_error": -0.0149002371,
+     "lhs_log_loss": 0.3740689365,
+     "lhs_ece": 0.0181731888,
+     "lhs_agg_error": 0.0464062133,
+     "pareto": true
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R150+wind",
+     "radius": 150,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 29,
+     "cv_log_loss": 0.3544378542,
+     "cost_ns": 2630.34333,
+     "cost_da_relative": 6.76,
+     "test_log_loss": 0.3929549659,
+     "test_ece": 0.0182144679,
+     "test_ece_ci_lo": 0.0107995245,
+     "test_ece_ci_hi": 0.0344924557,
+     "test_agg_error": -0.0146955717,
+     "lhs_log_loss": 0.3661420718,
+     "lhs_ece": 0.0167539817,
+     "lhs_agg_error": 0.0427774784,
+     "pareto": true
+    },
+    {
+     "group": "gambiae_ss",
+     "label": "R200+wind",
+     "radius": 200,
+     "wind": true,
+     "animals": false,
+     "family": "tree",
+     "chosen": true,
+     "n_params": 29,
+     "cv_log_loss": 0.3525199397,
+     "cost_ns": 4459.75333,
+     "cost_da_relative": 11.56,
+     "test_log_loss": 0.3925151553,
+     "test_ece": 0.0177599475,
+     "test_ece_ci_lo": 0.0104135091,
+     "test_ece_ci_hi": 0.0338786028,
+     "test_agg_error": -0.0143778941,
+     "lhs_log_loss": 0.3665243809,
+     "lhs_ece": 0.0181458284,
+     "lhs_agg_error": 0.0374356108,
+     "pareto": true
+    }
+   ],
+   "recommendation": {
+    "label": "R50+wind",
+    "family": "tree",
+    "test_log_loss": 0.3939662448668092,
+    "cost_ns": 1108.65333,
+    "best_log_loss_of_front": 0.39251515534898446,
+    "rule": "cheapest point of the front within 1% of the best log-loss"
+   },
+   "recommendation_deployable": {
+    "label": "R50+wind",
+    "family": "tree",
+    "test_log_loss": 0.3939662448668092,
+    "cost_ns": 1108.65333,
+    "best_log_loss_of_front": 0.39251515534898446,
+    "rule": "cheapest point of the front within 1% of the best log-loss"
+   },
+   "verdicts": {
+    "R50/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R50+animals/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R50+wind/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": true
+    },
+    "R50+wind+animals/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": true
+    },
+    "R70/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R70+animals/tree": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": false
+    },
+    "R70+wind/tree": {
+     "ece_ok": true,
+     "rounds_aggregate_ok": true
+    },
+    "R70+wind+animals/tree": {
+     "ece_ok": true,
+     "rounds_aggregate_ok": true
+    },
+    "R100/logistic": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": true
+    },
+    "R100+animals/logistic": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": true
+    },
+    "R100+wind/tree": {
+     "ece_ok": true,
+     "rounds_aggregate_ok": true
+    },
+    "R100+wind+animals/tree": {
+     "ece_ok": true,
+     "rounds_aggregate_ok": true
+    },
+    "R150/logistic": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": true
+    },
+    "R150+animals/logistic": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": true
+    },
+    "R150+wind/tree": {
+     "ece_ok": true,
+     "rounds_aggregate_ok": true
+    },
+    "R150+wind+animals/tree": {
+     "ece_ok": true,
+     "rounds_aggregate_ok": true
+    },
+    "R200/logistic": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": true
+    },
+    "R200+animals/logistic": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": true
+    },
+    "R200+wind/tree": {
+     "ece_ok": true,
+     "rounds_aggregate_ok": true
+    },
+    "R200+wind+animals/tree": {
+     "ece_ok": true,
+     "rounds_aggregate_ok": true
+    },
+    "R250/logistic": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": true
+    },
+    "R250+animals/logistic": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": true
+    },
+    "R250+wind/tree": {
+     "ece_ok": true,
+     "rounds_aggregate_ok": true
+    },
+    "R250+wind+animals/tree": {
+     "ece_ok": true,
+     "rounds_aggregate_ok": true
+    },
+    "R300/logistic": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": true
+    },
+    "R300+animals/logistic": {
+     "ece_ok": false,
+     "rounds_aggregate_ok": true
+    },
+    "R300+wind/tree": {
+     "ece_ok": true,
+     "rounds_aggregate_ok": true
+    },
+    "R300+wind+animals/tree": {
+     "ece_ok": true,
+     "rounds_aggregate_ok": true
+    }
+   },
+   "shipped_model": {
+    "label": "R50+wind",
+    "model_id": "gambiae_ss-R50+wind-tree-703cad2511",
+    "files": [
+     "gambiae_ss.json",
+     "funestus.json",
+     "arabiensis.json",
+     "melas.json",
+     "stephensi.json"
+    ],
+    "family": "tree",
+    "leaves": 27
+   },
+   "aggregate_engine_front": {
+    "R50/tree": {
+     "species": "gambiae_ss",
+     "model": "runs/q_package/full/models/_front-gambiae_ss-R50-tree.json",
+     "inseminated": true,
+     "n_females": 20000,
+     "per_wind": {
+      "0.0": {
+       "oracle_mean": 0.21515000000000004,
+       "approx_mean": 0.1436666666666667,
+       "paired_rel_diff_mean": -0.33222831891976906,
+       "paired_rel_diff_sd": 0.007688412582122483,
+       "rel_diff_per_seed": [
+        -0.33961819467358,
+        -0.32341033579423667,
+        -0.3316408954534964,
+        -0.32252873563218387,
+        -0.3383527264430756,
+        -0.3378190255220418
+       ],
+       "human_round_fraction_oracle": 0.9995833333333334,
+       "human_round_fraction_approx": 0.6638499999999999,
+       "seconds_oracle_mean": 0.8173125556786545,
+       "seconds_approx_mean": 0.728411881980719,
+       "seeds": [
+        75000000,
+        75000001,
+        75000002,
+        75000003,
+        75000004,
+        75000005
+       ]
+      },
+      "3.0": {
+       "oracle_mean": 0.10253333333333332,
+       "approx_mean": 0.06829999999999999,
+       "paired_rel_diff_mean": -0.3338052627818924,
+       "paired_rel_diff_sd": 0.008369440098194167,
+       "rel_diff_per_seed": [
+        -0.3307008884501481,
+        -0.3240279162512463,
+        -0.3344370860927153,
+        -0.32713026444662097,
+        -0.3400293973542382,
+        -0.34650602409638553
+       ],
+       "human_round_fraction_oracle": 0.4697833333333333,
+       "human_round_fraction_approx": 0.6638499999999999,
+       "seconds_oracle_mean": 2.155438222165685,
+       "seconds_approx_mean": 0.9418328543348858,
+       "seeds": [
+        75000000,
+        75000001,
+        75000002,
+        75000003,
+        75000004,
+        75000005
+       ]
+      }
+     },
+     "worst_abs_rel_diff": 0.3338052627818924,
+     "verdict": {
+      "per_wind": {
+       "0.0": {
+        "abs_rel_diff": 0.33222831891976906,
+        "margin": 0.05,
+        "ok": false
+       },
+       "3.0": {
+        "abs_rel_diff": 0.3338052627818924,
+        "margin": 0.05,
+        "ok": false
+       }
+      },
+      "ok": false
+     }
+    },
+    "R50+animals/tree": {
+     "species": "gambiae_ss",
+     "model": "runs/q_package/full/models/_front-gambiae_ss-R50+animals-tree.json",
+     "inseminated": true,
+     "n_females": 20000,
+     "per_wind": {
+      "0.0": {
+       "oracle_mean": 0.21515000000000004,
+       "approx_mean": 0.14460833333333334,
+       "paired_rel_diff_mean": -0.32785222533482045,
+       "paired_rel_diff_sd": 0.008030459792395916,
+       "rel_diff_per_seed": [
+        -0.335847277869432,
+        -0.31888544891640874,
+        -0.3263327948303716,
+        -0.31793103448275856,
+        -0.3344741044946384,
+        -0.33364269141531316
+       ],
+       "human_round_fraction_oracle": 0.9995833333333334,
+       "human_round_fraction_approx": 0.6631083333333333,
+       "seconds_oracle_mean": 0.8156250903363494,
+       "seconds_approx_mean": 0.7272584723444501,
+       "seeds": [
+        75000000,
+        75000001,
+        75000002,
+        75000003,
+        75000004,
+        75000005
+       ]
+      },
+      "3.0": {
+       "oracle_mean": 0.10253333333333332,
+       "approx_mean": 0.06874999999999999,
+       "paired_rel_diff_mean": -0.32942495456088,
+       "paired_rel_diff_sd": 0.008289044520732921,
+       "rel_diff_per_seed": [
+        -0.3272458045409674,
+        -0.3205383848454636,
+        -0.3292336802270577,
+        -0.3217433888344759,
+        -0.33561979421852034,
+        -0.3421686746987951
+       ],
+       "human_round_fraction_oracle": 0.4697833333333333,
+       "human_round_fraction_approx": 0.6631083333333333,
+       "seconds_oracle_mean": 2.147755555342883,
+       "seconds_approx_mean": 0.9447951460024342,
+       "seeds": [
+        75000000,
+        75000001,
+        75000002,
+        75000003,
+        75000004,
+        75000005
+       ]
+      }
+     },
+     "worst_abs_rel_diff": 0.32942495456088,
+     "verdict": {
+      "per_wind": {
+       "0.0": {
+        "abs_rel_diff": 0.32785222533482045,
+        "margin": 0.05,
+        "ok": false
+       },
+       "3.0": {
+        "abs_rel_diff": 0.32942495456088,
+        "margin": 0.05,
+        "ok": false
+       }
+      },
+      "ok": false
+     }
+    },
+    "R50+wind/tree": {
+     "species": "gambiae_ss",
+     "model": "runs/q_package/full/models/_front-gambiae_ss-R50+wind-tree.json",
+     "inseminated": true,
+     "n_females": 20000,
+     "per_wind": {
+      "0.0": {
+       "oracle_mean": 0.21515000000000004,
+       "approx_mean": 0.21400833333333333,
+       "paired_rel_diff_mean": -0.005299730420867412,
+       "paired_rel_diff_sd": 0.0015154274187775566,
+       "rel_diff_per_seed": [
+        -0.00447796370492579,
+        -0.0038104310550130752,
+        -0.007385183475652056,
+        -0.00505747126436777,
+        -0.004106776180698206,
+        -0.0069605568445475705
+       ],
+       "human_round_fraction_oracle": 0.9995833333333334,
+       "human_round_fraction_approx": 0.9954166666666667,
+       "seconds_oracle_mean": 0.8135315901696837,
+       "seconds_approx_mean": 0.7332064236591881,
+       "seeds": [
+        75000000,
+        75000001,
+        75000002,
+        75000003,
+        75000004,
+        75000005
+       ]
+      },
+      "3.0": {
+       "oracle_mean": 0.10253333333333332,
+       "approx_mean": 0.05129166666666667,
+       "paired_rel_diff_mean": -0.49967051681604446,
+       "paired_rel_diff_sd": 0.009235533837314694,
+       "rel_diff_per_seed": [
+        -0.5049358341559723,
+        -0.4965104685942173,
+        -0.5151371807000946,
+        -0.48824681684622917,
+        -0.49632533072023516,
+        -0.496867469879518
+       ],
+       "human_round_fraction_oracle": 0.4697833333333333,
+       "human_round_fraction_approx": 0.4567083333333333,
+       "seconds_oracle_mean": 2.148071271018125,
+       "seconds_approx_mean": 0.8700105623283889,
+       "seeds": [
+        75000000,
+        75000001,
+        75000002,
+        75000003,
+        75000004,
+        75000005
+       ]
+      }
+     },
+     "worst_abs_rel_diff": 0.49967051681604446,
+     "verdict": {
+      "per_wind": {
+       "0.0": {
+        "abs_rel_diff": 0.005299730420867412,
+        "margin": 0.05,
+        "ok": true
+       },
+       "3.0": {
+        "abs_rel_diff": 0.49967051681604446,
+        "margin": 0.05,
+        "ok": false
+       }
+      },
+      "ok": false
+     }
+    },
+    "R50+wind+animals/tree": {
+     "species": "gambiae_ss",
+     "model": "runs/q_package/full/models/_front-gambiae_ss-R50+wind+animals-tree.json",
+     "inseminated": true,
+     "n_females": 20000,
+     "per_wind": {
+      "0.0": {
+       "oracle_mean": 0.21515000000000004,
+       "approx_mean": 0.21403333333333333,
+       "paired_rel_diff_mean": -0.005183821685000461,
+       "paired_rel_diff_sd": 0.0015671021525797667,
+       "rel_diff_per_seed": [
+        -0.0042422814046665655,
+        -0.0038104310550130752,
+        -0.007385183475652056,
+        -0.004597701149425292,
+        -0.004106776180698206,
+        -0.0069605568445475705
+       ],
+       "human_round_fraction_oracle": 0.9995833333333334,
+       "human_round_fraction_approx": 0.9954999999999999,
+       "seconds_oracle_mean": 0.8121636598370969,
+       "seconds_approx_mean": 0.7370865693374071,
+       "seeds": [
+        75000000,
+        75000001,
+        75000002,
+        75000003,
+        75000004,
+        75000005
+       ]
+      },
+      "3.0": {
+       "oracle_mean": 0.10253333333333332,
+       "approx_mean": 0.05129166666666667,
+       "paired_rel_diff_mean": -0.49967051681604446,
+       "paired_rel_diff_sd": 0.009235533837314694,
+       "rel_diff_per_seed": [
+        -0.5049358341559723,
+        -0.4965104685942173,
+        -0.5151371807000946,
+        -0.48824681684622917,
+        -0.49632533072023516,
+        -0.496867469879518
+       ],
+       "human_round_fraction_oracle": 0.4697833333333333,
+       "human_round_fraction_approx": 0.45673333333333327,
+       "seconds_oracle_mean": 2.1493759373261128,
+       "seconds_approx_mean": 0.8672398196649738,
+       "seeds": [
+        75000000,
+        75000001,
+        75000002,
+        75000003,
+        75000004,
+        75000005
+       ]
+      }
+     },
+     "worst_abs_rel_diff": 0.49967051681604446,
+     "verdict": {
+      "per_wind": {
+       "0.0": {
+        "abs_rel_diff": 0.005183821685000461,
+        "margin": 0.05,
+        "ok": true
+       },
+       "3.0": {
+        "abs_rel_diff": 0.49967051681604446,
+        "margin": 0.05,
+        "ok": false
+       }
+      },
+      "ok": false
+     }
+    },
+    "R100+wind/tree": {
+     "species": "gambiae_ss",
+     "model": "runs/q_package/full/models/_front-gambiae_ss-R100+wind-tree.json",
+     "inseminated": true,
+     "n_females": 20000,
+     "per_wind": {
+      "0.0": {
+       "oracle_mean": 0.21515000000000004,
+       "approx_mean": 0.21435,
+       "paired_rel_diff_mean": -0.00370872504895133,
+       "paired_rel_diff_sd": 0.0011577657379731267,
+       "rel_diff_per_seed": [
+        -0.0028281876031110873,
+        -0.0021433674684448963,
+        -0.004615739672282487,
+        -0.0036781609195402076,
+        -0.0036504677161762395,
+        -0.00533642691415306
+       ],
+       "human_round_fraction_oracle": 0.9995833333333334,
+       "human_round_fraction_approx": 0.9966499999999999,
+       "seconds_oracle_mean": 0.8127641731698532,
+       "seconds_approx_mean": 0.7407399026754623,
+       "seeds": [
+        75000000,
+        75000001,
+        75000002,
+        75000003,
+        75000004,
+        75000005
+       ]
+      },
+      "3.0": {
+       "oracle_mean": 0.10253333333333332,
+       "approx_mean": 0.05115000000000001,
+       "paired_rel_diff_mean": -0.5010635746014239,
+       "paired_rel_diff_sd": 0.009502327207573746,
+       "rel_diff_per_seed": [
+        -0.506416584402764,
+        -0.5,
+        -0.5160832544938505,
+        -0.4877571008814887,
+        -0.49877511024007837,
+        -0.4973493975903614
+       ],
+       "human_round_fraction_oracle": 0.4697833333333333,
+       "human_round_fraction_approx": 0.4541583333333333,
+       "seconds_oracle_mean": 2.1507482011705483,
+       "seconds_approx_mean": 0.8725647293419266,
+       "seeds": [
+        75000000,
+        75000001,
+        75000002,
+        75000003,
+        75000004,
+        75000005
+       ]
+      }
+     },
+     "worst_abs_rel_diff": 0.5010635746014239,
+     "verdict": {
+      "per_wind": {
+       "0.0": {
+        "abs_rel_diff": 0.00370872504895133,
+        "margin": 0.05,
+        "ok": true
+       },
+       "3.0": {
+        "abs_rel_diff": 0.5010635746014239,
+        "margin": 0.05,
+        "ok": false
+       }
+      },
+      "ok": false
+     }
+    },
+    "R150+wind/tree": {
+     "species": "gambiae_ss",
+     "model": "runs/q_package/full/models/_front-gambiae_ss-R150+wind-tree.json",
+     "inseminated": true,
+     "n_females": 20000,
+     "per_wind": {
+      "0.0": {
+       "oracle_mean": 0.21515000000000004,
+       "approx_mean": 0.21446666666666667,
+       "paired_rel_diff_mean": -0.003169658656892673,
+       "paired_rel_diff_sd": 0.0010056122728824108,
+       "rel_diff_per_seed": [
+        -0.0023568230025925074,
+        -0.0021433674684448963,
+        -0.003692591737826092,
+        -0.0027586206896551236,
+        -0.003194159251654146,
+        -0.004872389791183273
+       ],
+       "human_round_fraction_oracle": 0.9995833333333334,
+       "human_round_fraction_approx": 0.9970583333333334,
+       "seconds_oracle_mean": 0.8160830763226841,
+       "seconds_approx_mean": 0.7538660346569183,
+       "seeds": [
+        75000000,
+        75000001,
+        75000002,
+        75000003,
+        75000004,
+        75000005
+       ]
+      },
+      "3.0": {
+       "oracle_mean": 0.10253333333333332,
+       "approx_mean": 0.05119166666666667,
+       "paired_rel_diff_mean": -0.5006563240833555,
+       "paired_rel_diff_sd": 0.00933918967943079,
+       "rel_diff_per_seed": [
+        -0.5049358341559723,
+        -0.5,
+        -0.5156102175969726,
+        -0.48726738491674826,
+        -0.49877511024007837,
+        -0.4973493975903614
+       ],
+       "human_round_fraction_oracle": 0.4697833333333333,
+       "human_round_fraction_approx": 0.4542916666666667,
+       "seconds_oracle_mean": 2.1495890764927026,
+       "seconds_approx_mean": 0.8826382708308907,
+       "seeds": [
+        75000000,
+        75000001,
+        75000002,
+        75000003,
+        75000004,
+        75000005
+       ]
+      }
+     },
+     "worst_abs_rel_diff": 0.5006563240833555,
+     "verdict": {
+      "per_wind": {
+       "0.0": {
+        "abs_rel_diff": 0.003169658656892673,
+        "margin": 0.05,
+        "ok": true
+       },
+       "3.0": {
+        "abs_rel_diff": 0.5006563240833555,
+        "margin": 0.05,
+        "ok": false
+       }
+      },
+      "ok": false
+     }
+    },
+    "R200+wind/tree": {
+     "species": "gambiae_ss",
+     "model": "runs/q_package/full/models/_front-gambiae_ss-R200+wind-tree.json",
+     "inseminated": true,
+     "n_females": 20000,
+     "per_wind": {
+      "0.0": {
+       "oracle_mean": 0.21515000000000004,
+       "approx_mean": 0.2145083333333333,
+       "paired_rel_diff_mean": -0.0029781588123772855,
+       "paired_rel_diff_sd": 0.0009316144519775547,
+       "rel_diff_per_seed": [
+        -0.0023568230025925074,
+        -0.0021433674684448963,
+        -0.0034618047542118655,
+        -0.002528735632183885,
+        -0.0027378507871321798,
+        -0.00464037122969838
+       ],
+       "human_round_fraction_oracle": 0.9995833333333334,
+       "human_round_fraction_approx": 0.9971249999999999,
+       "seconds_oracle_mean": 0.8135122085028949,
+       "seconds_approx_mean": 0.7741120206774212,
+       "seeds": [
+        75000000,
+        75000001,
+        75000002,
+        75000003,
+        75000004,
+        75000005
+       ]
+      },
+      "3.0": {
+       "oracle_mean": 0.10253333333333332,
+       "approx_mean": 0.051225000000000014,
+       "paired_rel_diff_mean": -0.5003381292688941,
+       "paired_rel_diff_sd": 0.00923629329930869,
+       "rel_diff_per_seed": [
+        -0.5049358341559723,
+        -0.5004985044865404,
+        -0.5146641438032167,
+        -0.4867776689520078,
+        -0.49828515433610976,
+        -0.496867469879518
+       ],
+       "human_round_fraction_oracle": 0.4697833333333333,
+       "human_round_fraction_approx": 0.45436666666666664,
+       "seconds_oracle_mean": 2.1489788888332746,
+       "seconds_approx_mean": 0.9044558266662838,
+       "seeds": [
+        75000000,
+        75000001,
+        75000002,
+        75000003,
+        75000004,
+        75000005
+       ]
+      }
+     },
+     "worst_abs_rel_diff": 0.5003381292688941,
+     "verdict": {
+      "per_wind": {
+       "0.0": {
+        "abs_rel_diff": 0.0029781588123772855,
+        "margin": 0.05,
+        "ok": true
+       },
+       "3.0": {
+        "abs_rel_diff": 0.5003381292688941,
+        "margin": 0.05,
+        "ok": false
+       }
+      },
+      "ok": false
+     }
+    }
+   },
+   "aggregate_engine_uninseminated_with_swarm": {
+    "species": "gambiae_ss",
+    "model": "runs/q_package/full/models/gambiae_ss.json",
+    "inseminated": false,
+    "n_females": 20000,
+    "per_wind": {
+     "0.0": {
+      "oracle_mean": 0.21515000000000004,
+      "approx_mean": 0.21400833333333333,
+      "paired_rel_diff_mean": -0.005299730420867412,
+      "paired_rel_diff_sd": 0.0015154274187775566,
+      "rel_diff_per_seed": [
+       -0.00447796370492579,
+       -0.0038104310550130752,
+       -0.007385183475652056,
+       -0.00505747126436777,
+       -0.004106776180698206,
+       -0.0069605568445475705
+      ],
+      "human_round_fraction_oracle": 0.9995833333333334,
+      "human_round_fraction_approx": 0.9954166666666667,
+      "seconds_oracle_mean": 0.8340788331697695,
+      "seconds_approx_mean": 0.7379009930009488,
+      "seeds": [
+       75000000,
+       75000001,
+       75000002,
+       75000003,
+       75000004,
+       75000005
+      ]
+     },
+     "3.0": {
+      "oracle_mean": 0.10259166666666665,
+      "approx_mean": 0.05133333333333334,
+      "paired_rel_diff_mean": -0.4995474146957833,
+      "paired_rel_diff_sd": 0.008974546743354664,
+      "rel_diff_per_seed": [
+       -0.5039486673247778,
+       -0.4965174129353234,
+       -0.5148936170212766,
+       -0.48848603625673687,
+       -0.4963289280469897,
+       -0.49710982658959535
+      ],
+      "human_round_fraction_oracle": 0.46979166666666666,
+      "human_round_fraction_approx": 0.4567083333333333,
+      "seconds_oracle_mean": 2.232881020841887,
+      "seconds_approx_mean": 0.881233305495698,
+      "seeds": [
+       75000000,
+       75000001,
+       75000002,
+       75000003,
+       75000004,
+       75000005
+      ]
+     }
+    },
+    "worst_abs_rel_diff": 0.4995474146957833,
+    "verdict": {
+     "per_wind": {
+      "0.0": {
+       "abs_rel_diff": 0.005299730420867412,
+       "margin": 0.05,
+       "ok": true
+      },
+      "3.0": {
+       "abs_rel_diff": 0.4995474146957833,
+       "margin": 0.05,
+       "ok": false
+      }
+     },
+     "ok": false
+    }
+   },
+   "engine_cost": {
+    "sizes": [
+     20000,
+     200000
+    ],
+    "threads": 2,
+    "per_wind": {
+     "0.0": {
+      "seconds": {
+       "oracle": [
+        0.8133059589890763,
+        2.1767035420052707
+       ],
+       "approx": [
+        0.7374647919787094,
+        1.3882297090021893
+       ]
+      },
+      "us_per_female_day_oracle": 7.574431016756636,
+      "us_per_female_day_approx": 3.615360650130444,
+      "speedup_marginal": 2.0950692751726847
+     },
+     "3.0": {
+      "seconds": {
+       "oracle": [
+        2.1525905830203556,
+        15.374707415990997
+       ],
+       "approx": [
+        0.8682922500302084,
+        2.506389750051312
+       ]
+      },
+      "us_per_female_day_oracle": 73.45620462761468,
+      "us_per_female_day_approx": 9.10054166678391,
+      "speedup_marginal": 8.071629944371626
+     }
+    }
+   },
+   "rounds_vs_bites": {
+    "note": "criterion (b) at the engine: human bites per female-day, approx against oracle, same seeds. The human-ROUND aggregate (sum q / sum truth) is in the sweep (test_agg_error); the bite aggregate also loses the females who have a human round and whose cascade does not land (q x P(land)).",
+    "recommended_point": "R50+wind/tree"
+   }
+  }
+ },
+ "total_seconds": 1111.9408594580018
+}

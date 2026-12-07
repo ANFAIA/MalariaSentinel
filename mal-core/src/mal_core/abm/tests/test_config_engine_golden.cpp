@@ -217,7 +217,7 @@ TEST(ConfigEngineGolden, MultiRolloutTransmissionLogNamesAreUnique) {
         " run --bbox " + kBox + " --crs EPSG:4326"
         " --resolution-m 1000 --year 2024 --month 1"
         " --seed " + std::to_string(kSeed) + " --days 1"
-        " --n-rollouts 2"
+        " --n-rollouts 2 --heuristic-mode oracle"   // no trained q for this fixture (stage C2)
         " --enable-transmission --initial-vector-infected-frac 0.2"
         " --env " + (fixtures->fixture_dir / "tiny_env.nc").string() +
         " --lc-class-fractions " + (fixtures->fixture_dir / "tiny_lc_class_fractions_100m.nc").string() +

@@ -43,7 +43,7 @@ static std::string canonical_yaml() {
 
 TEST(ConfigParser, ParsesCanonicalModelConstants) {
     const auto cfg = mal_abm_fast::parse_config_file(canonical_yaml());
-    EXPECT_EQ(cfg.version, 6);
+    EXPECT_EQ(cfg.version, 7);
     EXPECT_EQ(cfg.contracts.env_nc, "3.0");
     EXPECT_EQ(cfg.contracts.cogs_state, "5.0");
     EXPECT_EQ(cfg.contracts.habitat, "5.0");
@@ -256,7 +256,7 @@ TEST(ConfigPaso4, BooleanMustBeTrueOrFalse) {
 
 TEST(ConfigParser, LoadConfigSingletonResolved) {
     const auto& cfg = mal_abm_fast::load_config();
-    EXPECT_EQ(cfg.version, 6);
+    EXPECT_EQ(cfg.version, 7);
 }
 
 // -- task-07: struct defaults are YAML-bound (no compiled model values) -------

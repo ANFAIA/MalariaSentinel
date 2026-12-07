@@ -3,7 +3,7 @@
 # Toda clave es OBLIGATORIA; loaders fallan listando faltantes. Unidades entre [ ].
 # 'frozen' = contrato; cambiar requiere version-bump + PR de contratos.
 
-version: 6                                # [int] versión del esquema; bump obligatorio en cambio frozen (6: calibración de picaduras (`p_animal`, `heuristic_mode`, radios de animal) y capa de machos con enjambres (Paso 8); 5: movilidad cotidiana por fase y sexo, bloque `mobility`; 4: charcas individuales, competencia por área, pérdida por lluvia; 3: individuos humanos, cascada de movimiento, sangre, seca, machos)
+version: 7                                # [int] versión del esquema; bump obligatorio en cambio frozen (7: `host_seeking.heuristic_mode` vuelve a "approx" por defecto, con los modelos q entrenados del paquete de calibración (etapa C2); 6: calibración de picaduras (`p_animal`, `heuristic_mode`, radios de animal) y capa de machos con enjambres (Paso 8); 5: movilidad cotidiana por fase y sexo, bloque `mobility`; 4: charcas individuales, competencia por área, pérdida por lluvia; 3: individuos humanos, cascada de movimiento, sangre, seca, machos)
 
 contracts:              # contratos congelados de entrada/salida (plan §9.3)
   env_nc: "3.0"         # [string] contrato del env NC (entrada habitat; daily_nc.py)
@@ -387,13 +387,14 @@ host_seeking:   # inanición y modificadores de atracción; la cascada de percep
   indoor_fraction_urban: 0.72     # [fracción] endofilia urbana (An. gambiae)
   indoor_fraction_rural: 0.30     # [fracción] endofilia rural
   # Picaduras no humanas (plan individualization-calibracion-picaduras, mecanismo de dos fases).
-  # PLAN-DEVIATION (etapa C1): "oracle" decide la ronda humana con la cascada completa; "approx"
-  # exige el modelo q del paquete de calibración (etapa C2, aún no existe) y falla sin él. La
-  # restauración de "approx" como valor por defecto (decisión 19) es trabajo de C2.
+  # "approx" (decisión 19, por defecto) sortea la ronda humana con el modelo q entrenado del paquete de
+  # calibración (mal_core.abm.calibration.q_package; ficheros en config/round_models/<fila>.json) y falla
+  # sin modelo o con un modelo entrenado para otra especie o cascada; "oracle" decide la ronda con la
+  # cascada completa (calibración, y corridas sin movilidad, para las que no hay modelo).
   # Peso de una cabeza de cada clase animal en el número único de animales de una celda: w_k = 1
   # (S3, L4), constante kAnimalHeadWeight de animal_feeding.hpp fijada por test (no es clave).
   # wildlife_host_proxy no se cuenta (L8): la sección `wildlife` de este fichero sigue sin consumirse.
-  heuristic_mode: "oracle"        # [categórico] modo de la heurística de la fase 1: "oracle" (cascada completa) o "approx" (modelo q); queda registrado en el manifiesto de la corrida [EP]
+  heuristic_mode: "approx"        # [categórico] modo de la heurística de la fase 1: "approx" (modelo q entrenado) u "oracle" (cascada completa); queda registrado en el manifiesto de la corrida [EP]
   animal_search_radius_m: 50.0    # [m] R_a: radio de búsqueda de animal de la hembra sin personas (D-F, λ = ρ·π·R_a²); supuesto S2, sin dato de distancia para la fauna simulada [EP]
   animal_jump_radius_m: 50.0      # [m] radio del salto hacia el animal en la fase 2 (disco uniforme); sensibilidad 30 m [EP]
   animal_ratio_reference: 0.406   # [adimensional] r̄: razón animales/personas de referencia (AOI de calibración, celdas pobladas, sin wildlife_host_proxy) del multiplicador m = r_c/r̄ [EP]

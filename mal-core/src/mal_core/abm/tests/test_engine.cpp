@@ -216,6 +216,7 @@ TEST(MalAbmFastEngine, EndToEndSnapshotWritesStateCogAndSidecar) {
     try {
         engine = std::make_unique<mal_abm_fast::Engine>(
             aoi, env_path, rng, start_date, 0, pool_seeding(aoi), "", "", mal_abm_fast::TransmissionParams{}, mal_abm_fast::PoolRunOptions{});
+        engine->set_heuristic_mode(mal_abm_fast::HeuristicMode::ORACLE);   // no trained q in this fixture (C2)
     } catch (const std::exception& e) {
         // In the F1.b worktree the climate and habitat modules are
         // stubs that throw runtime_error from load_*. The link
@@ -347,6 +348,7 @@ TEST(MalAbmFastEngine, NRolloutsWritesPerRolloutOutputsAndSidecars) {
 
         mal_abm_fast::Engine engine(
             aoi, env_path, rng, start_date, 0, pool_seeding(aoi), "", "", mal_abm_fast::TransmissionParams{}, mal_abm_fast::PoolRunOptions{});
+        engine.set_heuristic_mode(mal_abm_fast::HeuristicMode::ORACLE);   // no trained q in this fixture (C2)
         for (int d = 0; d < kDays; ++d) engine.step();
 
         // F1.c per-rollout path: <stem>_seed{NNNN}.tif
@@ -435,6 +437,7 @@ TEST(MalAbmFastEngine, TwoRolloutsWithDifferentSeedsProduceDifferentCogs) {
         try {
             mal_abm_fast::Engine engine(
                 aoi, env_path, rng, start_date, 0, pool_seeding(aoi), "", "", mal_abm_fast::TransmissionParams{}, mal_abm_fast::PoolRunOptions{});
+            engine.set_heuristic_mode(mal_abm_fast::HeuristicMode::ORACLE);   // no trained q in this fixture (C2)
             for (int d = 0; d < 5; ++d) engine.step();   // Paso 8: 5 days (see NRollouts test)
             engine.snapshot(out_tif, 2024, 6,
                             static_cast<int32_t>(seed_value),
@@ -525,6 +528,7 @@ TEST(MalAbmFastEngine, TwoRolloutsWithSameSeedProduceIdenticalCogs) {
         try {
             mal_abm_fast::Engine engine(
                 aoi, env_path, rng, start_date, 0, pool_seeding(aoi), "", "", mal_abm_fast::TransmissionParams{}, mal_abm_fast::PoolRunOptions{});
+            engine.set_heuristic_mode(mal_abm_fast::HeuristicMode::ORACLE);   // no trained q in this fixture (C2)
             for (int d = 0; d < 5; ++d) engine.step();   // Paso 8: 5 days (see NRollouts test)
             engine.snapshot(out_tif, 2024, 6,
                             static_cast<int32_t>(seed_value),

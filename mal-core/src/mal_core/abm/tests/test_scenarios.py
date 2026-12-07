@@ -435,7 +435,8 @@ def test_e00_with_the_mobility_off_keeps_the_pre_mobility_parquet_bytes(tmp_path
     if not golden_path.exists():
         pytest.skip(f"no recorded hashes for this platform ({golden_path.name})")
     want = json.loads(golden_path.read_text())["parquet_sha256"]
-    with h._spec_constants({"mobility.out_radius_person_m": 0.0}, tmp_path / "constants"):
+    with h._spec_constants({"mobility.out_radius_person_m": 0.0, "host_seeking.heuristic_mode": "oracle"},
+                           tmp_path / "constants"):    # no trained q without the mobility
         (run,) = h.run_scenario("E00", out_root=tmp_path / "out", debug=True)
     got = {kind: hashlib.sha256(next(run.out_dir.glob(f"*_{kind}.parquet")).read_bytes()).hexdigest()
            for kind in want}

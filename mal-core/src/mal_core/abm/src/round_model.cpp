@@ -128,6 +128,9 @@ TrainedRoundModel::TrainedRoundModel(RoundModelMeta meta) : meta_(std::move(meta
 }
 
 double TrainedRoundModel::q(const RoundContext& ctx) const {
+    // Nobody to find: a model trained on arrangements WITH people must not invent a human round
+    // (it extrapolates a small positive q far from every person).
+    if (ctx.people == nullptr || ctx.people->n_people() == 0) return 0.0;
     RoundInputs in;
     compute_round_inputs(ctx.people, ctx.x, ctx.y, ctx.wind, ctx.animals_per_km2,
                          scan_radius_m_, needs_crowd_, in);

@@ -46,7 +46,8 @@
     {
       "label": "control",
       "config_overrides": {
-        "mobility.out_radius_person_m": 0.0
+        "mobility.out_radius_person_m": 0.0,
+        "host_seeking.heuristic_mode": "oracle"
       }
     },
     {

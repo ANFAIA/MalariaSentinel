@@ -324,7 +324,7 @@ class HostSeeking(_StrictModel):
     urbanicity_add: float
     indoor_fraction_urban: float
     indoor_fraction_rural: float
-    heuristic_mode: str
+    heuristic_mode: str           # "approx" (default, trained q) | "oracle" (full cascade)
     animal_search_radius_m: float
     animal_jump_radius_m: float
     animal_ratio_reference: float
