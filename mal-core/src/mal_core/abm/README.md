@@ -149,6 +149,8 @@ AOI; without it the binary generates one per run and writes `swarm_sites.json` b
 manifest. Tests: `test_swarm_site_field`, `test_mating`, `test_swarm_stimulus`; scenarios E13
 (report), E40 (gate), E41 and E42 (reports).
 
+The calibration sweeps of E41/E42 and the E43 long run over an AOI are in `calibration/swarm_8c/` (`sweeps.py`, `e43_long_run.py`, results in `results/`).
+
 ### The swarm as a source of stimulus (Paso 8c)
 
 | File | Role |

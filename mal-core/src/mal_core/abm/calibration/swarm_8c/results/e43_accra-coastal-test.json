@@ -1,0 +1,762 @@
+{
+ "aoi": "accra-coastal-test",
+ "days": 150,
+ "seed": 1,
+ "month": 4,
+ "extra": {},
+ "seeding": {
+  "mode": "random-viable",
+  "n_detections": 100,
+  "n_adults_per_detection": 200
+ },
+ "runs": [
+  {
+   "markers_per_km2": 1.0,
+   "wall_seconds": 32.9,
+   "verdict": "healthy",
+   "weeks": [
+    {
+     "first_day": 0,
+     "sites_occupied": 0.0,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 0.0,
+     "gini": 0.0,
+     "turnover": 0.0
+    },
+    {
+     "first_day": 7,
+     "sites_occupied": 0.0,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 0.0,
+     "gini": 0.0,
+     "turnover": 0.0
+    },
+    {
+     "first_day": 14,
+     "sites_occupied": 0.0,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 0.0,
+     "gini": 0.0,
+     "turnover": 0.0
+    },
+    {
+     "first_day": 21,
+     "sites_occupied": 0.0,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 0.0,
+     "gini": 0.0,
+     "turnover": 0.0
+    },
+    {
+     "first_day": 28,
+     "sites_occupied": 2.0,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 18.571,
+     "gini": 0.714,
+     "turnover": 0.429
+    },
+    {
+     "first_day": 35,
+     "sites_occupied": 4.286,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 28.857,
+     "gini": 0.999,
+     "turnover": 0.571
+    },
+    {
+     "first_day": 42,
+     "sites_occupied": 3.571,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 6.714,
+     "gini": 0.999,
+     "turnover": 0.571
+    },
+    {
+     "first_day": 49,
+     "sites_occupied": 2.571,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 3.143,
+     "gini": 0.999,
+     "turnover": 0.571
+    },
+    {
+     "first_day": 56,
+     "sites_occupied": 3.857,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 9.857,
+     "gini": 0.999,
+     "turnover": 0.857
+    },
+    {
+     "first_day": 63,
+     "sites_occupied": 6.429,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 29.0,
+     "gini": 0.999,
+     "turnover": 1.0
+    },
+    {
+     "first_day": 70,
+     "sites_occupied": 7.286,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 25.286,
+     "gini": 0.999,
+     "turnover": 0.714
+    },
+    {
+     "first_day": 77,
+     "sites_occupied": 7.714,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 10.0,
+     "gini": 0.999,
+     "turnover": 1.571
+    },
+    {
+     "first_day": 84,
+     "sites_occupied": 6.571,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 5.0,
+     "gini": 0.999,
+     "turnover": 1.429
+    },
+    {
+     "first_day": 91,
+     "sites_occupied": 7.143,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 8.714,
+     "gini": 0.999,
+     "turnover": 2.0
+    },
+    {
+     "first_day": 98,
+     "sites_occupied": 10.286,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 21.429,
+     "gini": 0.998,
+     "turnover": 2.286
+    },
+    {
+     "first_day": 105,
+     "sites_occupied": 13.0,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 23.286,
+     "gini": 0.998,
+     "turnover": 1.143
+    },
+    {
+     "first_day": 112,
+     "sites_occupied": 14.286,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 19.429,
+     "gini": 0.998,
+     "turnover": 1.857
+    },
+    {
+     "first_day": 119,
+     "sites_occupied": 13.571,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 16.0,
+     "gini": 0.998,
+     "turnover": 2.286
+    },
+    {
+     "first_day": 126,
+     "sites_occupied": 14.571,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 23.714,
+     "gini": 0.998,
+     "turnover": 2.571
+    },
+    {
+     "first_day": 133,
+     "sites_occupied": 21.571,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 49.857,
+     "gini": 0.997,
+     "turnover": 2.429
+    },
+    {
+     "first_day": 140,
+     "sites_occupied": 24.143,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 32.0,
+     "gini": 0.997,
+     "turnover": 3.0
+    }
+   ],
+   "last28_n_adults": 28014.14,
+   "last28_n_males_no_site": 13030.46,
+   "last28_n_females_uninseminated": 20940.29,
+   "last28_n_matings": 2.32,
+   "last28_n_swarm_arrivals": 14.64,
+   "last28_n_sites_occupied": 19.61,
+   "last28_swarm_size_max": 30.43,
+   "last28_n_sites_above_reference": 0.0,
+   "females_per_day": 17981.321428571428,
+   "males_per_day": 10032.82142857143,
+   "female_inseminated_fraction": 0.000673317748377781,
+   "male_with_site_fraction": 0.009593512720748685
+  },
+  {
+   "markers_per_km2": 25.0,
+   "wall_seconds": 32.8,
+   "verdict": "healthy",
+   "weeks": [
+    {
+     "first_day": 0,
+     "sites_occupied": 18.429,
+     "sites_above_reference": 0.429,
+     "swarm_size_max": 59.571,
+     "gini": 1.0,
+     "turnover": 3.143
+    },
+    {
+     "first_day": 7,
+     "sites_occupied": 18.429,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 12.571,
+     "gini": 1.0,
+     "turnover": 0.857
+    },
+    {
+     "first_day": 14,
+     "sites_occupied": 12.0,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 6.286,
+     "gini": 1.0,
+     "turnover": 2.429
+    },
+    {
+     "first_day": 21,
+     "sites_occupied": 5.857,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 2.429,
+     "gini": 1.0,
+     "turnover": 1.143
+    },
+    {
+     "first_day": 28,
+     "sites_occupied": 14.0,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 42.286,
+     "gini": 1.0,
+     "turnover": 4.143
+    },
+    {
+     "first_day": 35,
+     "sites_occupied": 41.714,
+     "sites_above_reference": 0.143,
+     "swarm_size_max": 59.143,
+     "gini": 1.0,
+     "turnover": 4.0
+    },
+    {
+     "first_day": 42,
+     "sites_occupied": 44.714,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 27.714,
+     "gini": 1.0,
+     "turnover": 4.714
+    },
+    {
+     "first_day": 49,
+     "sites_occupied": 41.143,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 34.286,
+     "gini": 1.0,
+     "turnover": 9.857
+    },
+    {
+     "first_day": 56,
+     "sites_occupied": 78.714,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 45.571,
+     "gini": 1.0,
+     "turnover": 12.857
+    },
+    {
+     "first_day": 63,
+     "sites_occupied": 121.714,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 68.0,
+     "gini": 0.999,
+     "turnover": 22.0
+    },
+    {
+     "first_day": 70,
+     "sites_occupied": 157.286,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 44.0,
+     "gini": 0.999,
+     "turnover": 22.286
+    },
+    {
+     "first_day": 77,
+     "sites_occupied": 148.857,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 29.429,
+     "gini": 0.999,
+     "turnover": 23.429
+    },
+    {
+     "first_day": 84,
+     "sites_occupied": 126.714,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 15.571,
+     "gini": 0.999,
+     "turnover": 25.571
+    },
+    {
+     "first_day": 91,
+     "sites_occupied": 140.143,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 24.286,
+     "gini": 0.999,
+     "turnover": 31.286
+    },
+    {
+     "first_day": 98,
+     "sites_occupied": 200.143,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 43.429,
+     "gini": 0.999,
+     "turnover": 35.571
+    },
+    {
+     "first_day": 105,
+     "sites_occupied": 251.571,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 34.857,
+     "gini": 0.999,
+     "turnover": 35.286
+    },
+    {
+     "first_day": 112,
+     "sites_occupied": 230.571,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 40.857,
+     "gini": 0.999,
+     "turnover": 37.857
+    },
+    {
+     "first_day": 119,
+     "sites_occupied": 230.0,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 44.143,
+     "gini": 0.999,
+     "turnover": 28.143
+    },
+    {
+     "first_day": 126,
+     "sites_occupied": 267.857,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 58.429,
+     "gini": 0.998,
+     "turnover": 39.571
+    },
+    {
+     "first_day": 133,
+     "sites_occupied": 345.714,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 71.857,
+     "gini": 0.998,
+     "turnover": 39.714
+    },
+    {
+     "first_day": 140,
+     "sites_occupied": 385.714,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 48.143,
+     "gini": 0.998,
+     "turnover": 47.429
+    }
+   ],
+   "last28_n_adults": 25243.54,
+   "last28_n_males_no_site": 9827.64,
+   "last28_n_females_uninseminated": 18635.46,
+   "last28_n_matings": 27.14,
+   "last28_n_swarm_arrivals": 174.93,
+   "last28_n_sites_occupied": 323.39,
+   "last28_swarm_size_max": 53.61,
+   "last28_n_sites_above_reference": 0.0,
+   "females_per_day": 16144.642857142857,
+   "males_per_day": 9098.892857142857,
+   "female_inseminated_fraction": 0.009419312023006304,
+   "male_with_site_fraction": 0.17644611393065876
+  },
+  {
+   "markers_per_km2": 100.0,
+   "wall_seconds": 34.4,
+   "verdict": "healthy",
+   "weeks": [
+    {
+     "first_day": 0,
+     "sites_occupied": 92.0,
+     "sites_above_reference": 2.714,
+     "swarm_size_max": 63.714,
+     "gini": 1.0,
+     "turnover": 16.0
+    },
+    {
+     "first_day": 7,
+     "sites_occupied": 93.857,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 15.429,
+     "gini": 1.0,
+     "turnover": 8.286
+    },
+    {
+     "first_day": 14,
+     "sites_occupied": 68.571,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 6.429,
+     "gini": 1.0,
+     "turnover": 11.857
+    },
+    {
+     "first_day": 21,
+     "sites_occupied": 37.857,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 4.286,
+     "gini": 1.0,
+     "turnover": 7.857
+    },
+    {
+     "first_day": 28,
+     "sites_occupied": 78.0,
+     "sites_above_reference": 0.714,
+     "swarm_size_max": 98.571,
+     "gini": 1.0,
+     "turnover": 24.571
+    },
+    {
+     "first_day": 35,
+     "sites_occupied": 193.714,
+     "sites_above_reference": 0.714,
+     "swarm_size_max": 89.429,
+     "gini": 1.0,
+     "turnover": 21.0
+    },
+    {
+     "first_day": 42,
+     "sites_occupied": 176.571,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 34.714,
+     "gini": 1.0,
+     "turnover": 15.857
+    },
+    {
+     "first_day": 49,
+     "sites_occupied": 122.429,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 37.286,
+     "gini": 1.0,
+     "turnover": 34.857
+    },
+    {
+     "first_day": 56,
+     "sites_occupied": 263.857,
+     "sites_above_reference": 1.714,
+     "swarm_size_max": 140.571,
+     "gini": 1.0,
+     "turnover": 47.857
+    },
+    {
+     "first_day": 63,
+     "sites_occupied": 461.571,
+     "sites_above_reference": 3.571,
+     "swarm_size_max": 197.286,
+     "gini": 0.999,
+     "turnover": 87.286
+    },
+    {
+     "first_day": 70,
+     "sites_occupied": 596.429,
+     "sites_above_reference": 0.143,
+     "swarm_size_max": 75.429,
+     "gini": 0.999,
+     "turnover": 101.857
+    },
+    {
+     "first_day": 77,
+     "sites_occupied": 551.571,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 35.143,
+     "gini": 0.999,
+     "turnover": 89.857
+    },
+    {
+     "first_day": 84,
+     "sites_occupied": 431.0,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 33.143,
+     "gini": 0.999,
+     "turnover": 93.714
+    },
+    {
+     "first_day": 91,
+     "sites_occupied": 491.0,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 56.143,
+     "gini": 0.999,
+     "turnover": 117.714
+    },
+    {
+     "first_day": 98,
+     "sites_occupied": 683.857,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 75.0,
+     "gini": 0.999,
+     "turnover": 129.714
+    },
+    {
+     "first_day": 105,
+     "sites_occupied": 919.714,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 59.286,
+     "gini": 0.999,
+     "turnover": 137.857
+    },
+    {
+     "first_day": 112,
+     "sites_occupied": 826.571,
+     "sites_above_reference": 0.143,
+     "swarm_size_max": 62.0,
+     "gini": 0.999,
+     "turnover": 120.0
+    },
+    {
+     "first_day": 119,
+     "sites_occupied": 816.0,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 78.714,
+     "gini": 0.999,
+     "turnover": 125.857
+    },
+    {
+     "first_day": 126,
+     "sites_occupied": 886.857,
+     "sites_above_reference": 1.0,
+     "swarm_size_max": 98.143,
+     "gini": 0.999,
+     "turnover": 145.714
+    },
+    {
+     "first_day": 133,
+     "sites_occupied": 1199.857,
+     "sites_above_reference": 5.714,
+     "swarm_size_max": 179.571,
+     "gini": 0.999,
+     "turnover": 168.714
+    },
+    {
+     "first_day": 140,
+     "sites_occupied": 1390.286,
+     "sites_above_reference": 0.714,
+     "swarm_size_max": 97.429,
+     "gini": 0.998,
+     "turnover": 174.286
+    }
+   ],
+   "last28_n_adults": 30224.79,
+   "last28_n_males_no_site": 6294.68,
+   "last28_n_females_uninseminated": 21976.18,
+   "last28_n_matings": 107.61,
+   "last28_n_swarm_arrivals": 637.61,
+   "last28_n_sites_occupied": 1130.64,
+   "last28_swarm_size_max": 111.93,
+   "last28_n_sites_above_reference": 1.86,
+   "females_per_day": 19461.928571428572,
+   "males_per_day": 10762.857142857143,
+   "female_inseminated_fraction": 0.029715525182866184,
+   "male_with_site_fraction": 0.5540582691797186
+  },
+  {
+   "markers_per_km2": 400.0,
+   "wall_seconds": 39.0,
+   "verdict": "healthy",
+   "weeks": [
+    {
+     "first_day": 0,
+     "sites_occupied": 337.286,
+     "sites_above_reference": 0.857,
+     "swarm_size_max": 59.286,
+     "gini": 1.0,
+     "turnover": 62.429
+    },
+    {
+     "first_day": 7,
+     "sites_occupied": 272.571,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 14.571,
+     "gini": 1.0,
+     "turnover": 38.857
+    },
+    {
+     "first_day": 14,
+     "sites_occupied": 118.143,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 8.857,
+     "gini": 1.0,
+     "turnover": 31.571
+    },
+    {
+     "first_day": 21,
+     "sites_occupied": 54.429,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 4.714,
+     "gini": 1.0,
+     "turnover": 14.429
+    },
+    {
+     "first_day": 28,
+     "sites_occupied": 252.429,
+     "sites_above_reference": 1.286,
+     "swarm_size_max": 114.714,
+     "gini": 1.0,
+     "turnover": 80.429
+    },
+    {
+     "first_day": 35,
+     "sites_occupied": 553.714,
+     "sites_above_reference": 0.571,
+     "swarm_size_max": 96.429,
+     "gini": 1.0,
+     "turnover": 85.286
+    },
+    {
+     "first_day": 42,
+     "sites_occupied": 475.143,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 43.429,
+     "gini": 1.0,
+     "turnover": 79.571
+    },
+    {
+     "first_day": 49,
+     "sites_occupied": 322.143,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 26.857,
+     "gini": 1.0,
+     "turnover": 99.429
+    },
+    {
+     "first_day": 56,
+     "sites_occupied": 654.429,
+     "sites_above_reference": 4.0,
+     "swarm_size_max": 202.0,
+     "gini": 1.0,
+     "turnover": 162.0
+    },
+    {
+     "first_day": 63,
+     "sites_occupied": 1142.286,
+     "sites_above_reference": 5.286,
+     "swarm_size_max": 160.714,
+     "gini": 1.0,
+     "turnover": 269.429
+    },
+    {
+     "first_day": 70,
+     "sites_occupied": 1381.571,
+     "sites_above_reference": 0.429,
+     "swarm_size_max": 94.143,
+     "gini": 1.0,
+     "turnover": 307.143
+    },
+    {
+     "first_day": 77,
+     "sites_occupied": 1246.429,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 42.571,
+     "gini": 1.0,
+     "turnover": 284.286
+    },
+    {
+     "first_day": 84,
+     "sites_occupied": 994.286,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 44.286,
+     "gini": 1.0,
+     "turnover": 260.857
+    },
+    {
+     "first_day": 91,
+     "sites_occupied": 1108.286,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 59.0,
+     "gini": 1.0,
+     "turnover": 322.0
+    },
+    {
+     "first_day": 98,
+     "sites_occupied": 1585.429,
+     "sites_above_reference": 0.286,
+     "swarm_size_max": 86.429,
+     "gini": 0.999,
+     "turnover": 424.571
+    },
+    {
+     "first_day": 105,
+     "sites_occupied": 2021.571,
+     "sites_above_reference": 0.286,
+     "swarm_size_max": 82.857,
+     "gini": 0.999,
+     "turnover": 462.429
+    },
+    {
+     "first_day": 112,
+     "sites_occupied": 1894.286,
+     "sites_above_reference": 0.0,
+     "swarm_size_max": 74.571,
+     "gini": 0.999,
+     "turnover": 429.857
+    },
+    {
+     "first_day": 119,
+     "sites_occupied": 1920.571,
+     "sites_above_reference": 1.0,
+     "swarm_size_max": 119.286,
+     "gini": 0.999,
+     "turnover": 408.714
+    },
+    {
+     "first_day": 126,
+     "sites_occupied": 2197.571,
+     "sites_above_reference": 3.286,
+     "swarm_size_max": 187.0,
+     "gini": 0.999,
+     "turnover": 503.143
+    },
+    {
+     "first_day": 133,
+     "sites_occupied": 2891.429,
+     "sites_above_reference": 5.571,
+     "swarm_size_max": 223.429,
+     "gini": 0.999,
+     "turnover": 581.429
+    },
+    {
+     "first_day": 140,
+     "sites_occupied": 3175.571,
+     "sites_above_reference": 1.0,
+     "swarm_size_max": 157.286,
+     "gini": 0.999,
+     "turnover": 618.571
+    }
+   ],
+   "last28_n_adults": 27425.93,
+   "last28_n_males_no_site": 683.93,
+   "last28_n_females_uninseminated": 19773.07,
+   "last28_n_matings": 124.11,
+   "last28_n_swarm_arrivals": 1146.0,
+   "last28_n_sites_occupied": 2660.32,
+   "last28_swarm_size_max": 170.79,
+   "last28_n_sites_above_reference": 2.68,
+   "females_per_day": 17642.714285714286,
+   "males_per_day": 9783.214285714286,
+   "female_inseminated_fraction": 0.03751852241718556,
+   "male_with_site_fraction": 0.9468805899317344
+  }
+ ]
+}

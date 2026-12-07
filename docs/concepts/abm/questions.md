@@ -353,9 +353,12 @@ limitation must the document state?**
   `M_disp x 0.072 x (M/100)^-exponent` pairs [P, Diabaté 2011] shared by the females
   that reached its 5 m disc in the swarm window (the swarm stimulus of the cascade, Q29).
   Not yet: insemination does not gate oviposition or biting, a female that digests or is
-  gravid does not fly to a site, and the rain suppression and the window times are
-  declared but unused. The accumulation of males in few sites is measured (study E43),
-  not corrected.
+  gravid does not fly to a site, and the rain suppression, the window times, the swarm height and the cap of females per male
+  are reserved keys that no code reads. The accumulation of males in few sites is measured
+  (study E43: 150 days over the Accra test AOI, no monotonic growth, largest swarm under
+  about 200 males), not corrected. The default density of 1 marker per km2 is a placeholder:
+  it leaves about 99 % of the males without a site (1, 18, 55 and 95 % with a site at 1, 25,
+  100 and 400 markers per km2) and, in that run, 4 % of the females inseminated at 400.
 
 **29. How does a female find a swarm, and who wins between a person and a swarm?**
 
@@ -378,7 +381,14 @@ limitation must the document state?**
   disc is the presence the night reads. How many mate before their first bite is not set:
   E41 reports it against Charlwood 2003 (49 % before, 51 % after; Stone 2011, in a
   mesocosm with sugar, is the contrary bound), E40 gates the competition rule and E42
-  reports the queue of the not inseminated.
+  reports the queue of the not inseminated. Measured (10 replicas): with the real quota the
+  fraction that mates first is 0.17 for any weight from 1 up (the pairs cap it; 0.46 with
+  1500 males); with a free quota it is 0.49 at weight 0.9 and 0.52 at the default 1, so the
+  default is kept [EP]. The queue of E42 (87 % not inseminated after 14 nights) is set by the
+  quota, by the reach of the female in the evening phase (29 % reach a site) and by the single
+  chance per gonotrophic cycle, not by the weights; it is not the prevalence of Nambunga 2021
+  (60-93 % inseminated in wild-caught females), which the long run does not reproduce either
+  (4 % inseminated at 400 markers per km2).
 
 **29. How do people move, and what does the cascade see of it?**
 

@@ -428,13 +428,13 @@ mating:   # capa macho y apareamiento (plan §8, §12): oferta de cupos por enja
   swarm_loose_weight: 1.0   # [adimensional] w_suelto: peso de la opción «suelto» frente a hembras_alcanzables × (1 + machos_asignados) en la asignación de sitio (§8.2) [EP]
   local_swarm_male_offer_factor: 0.0   # [fracción] factor de oferta masculina de un enjambre local sin marcador (Kaiser 2021) [EP]
   male_move_capacity_m: 50.0   # [m/día] alcance diario del macho hacia un sitio de enjambre; banda 40–100 [EP]
-  male_females_per_night_max: 3   # [hembras/macho/noche] máximo de hembras por macho y noche (citado, no medido: Ekechukwu & Tripet 2019) [M]
-  swarm_duration_min: 28.3   # [min] duración del enjambre; banda 19–39 (Bimbilé Somda 2018) [P]
-  swarm_start_min_after_sunset: 5.0   # [min] inicio del enjambre tras la puesta de sol (Bimbilé Somda 2018) [P]
-  swarm_height_m: 2.87   # [m] altura del enjambre (2,87 ± 0,20, Ouédraogo 2025) [M]
+  male_females_per_night_max: 3   # [hembras/macho/noche] máximo de hembras por macho y noche (citado, no medido: Ekechukwu & Tripet 2019) [M]; RESERVADA: sin consumidor (un macho se empareja a lo sumo una vez por noche, el tope no se alcanza); el plan la lista en el bloque mating: (§12)
+  swarm_duration_min: 28.3   # [min] duración del enjambre; banda 19–39 (Bimbilé Somda 2018) [P]; RESERVADA: sin consumidor (la ventana de enjambre es la fase EVENING completa, no hay reloj dentro de una fase)
+  swarm_start_min_after_sunset: 5.0   # [min] inicio del enjambre tras la puesta de sol (Bimbilé Somda 2018) [P]; RESERVADA: sin consumidor (ver swarm_duration_min)
+  swarm_height_m: 2.87   # [m] altura del enjambre (2,87 ± 0,20, Ouédraogo 2025) [M]; RESERVADA: sin consumidor (el motor no modela la altura del vuelo del enjambre)
   swarm_markers_per_km2: 1.0   # [marcadores/km²] densidad del campo de sitios; sin medición publicada, la fija el escenario [EP]
   swarm_markers_source: "engineering prior"   # [string] procedencia del campo de sitios; la fija el escenario [EP]
-  rain_suppresses_swarming: true   # [booleano] la lluvia suprime el enjambre (0 parejas por enjambre en el pico de lluvias) [P]
+  rain_suppresses_swarming: true   # [booleano] la lluvia suprime el enjambre (0 parejas por enjambre en el pico de lluvias) [P]; RESERVADA: sin consumidor (el plan no da umbral de lluvia)
 
 aquatic_stages:
   egg_daily_mort: 0.08        # [1/día] mortalidad diaria de huevo; engineering prior (Giglioli no es verificable en papers/; Depinay 2004 local da ~0.99 de supervivencia diaria, ≈0.01 de mortalidad, diferencia documentada)

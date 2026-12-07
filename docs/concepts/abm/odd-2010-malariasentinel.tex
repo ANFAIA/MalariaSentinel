@@ -2080,7 +2080,12 @@ metres of the AOI (manifest key \code{swarm_sites}). When no file is given, the 
 generates it with a hard-core Poisson-disk process: $\mathrm{round}(\rho A)$ markers,
 $\rho=\mskey{mating.swarm_markers_per_km2}$\,km$^{-2}$ [EP], no two closer than
 \mskey{mating.swarm_min_separation_m}\,m (Ou\'edraogo et al.\ 2025, 11.32\,m [M]), with a seed derived
-from \code{--seed}; the file is written beside the output. The marker type (firewood pile,
+from \code{--seed}; the file is written beside the output. With a male reach of
+\mskey{mating.male_move_capacity_m}\,m the share of males that find a site is about
+$1-\exp(-\rho\pi r^2)$: with the default density only about 1\,\% of the males have a site, and in
+the long run over the Accra test AOI the share is 1, 18, 55 and 95\,\% for 1, 25, 100 and 400 markers per km$^2$
+(\code{calibration/swarm\_8c/results/e43\_accra-coastal-test.json}); the default is a placeholder, not a
+calibration. The marker type (firewood pile,
 refuse heap, well) is a label: it explains none of the variance of the swarm size (Diabat\'e
 et al.\ 2011 [P]). There are no data of Ghana for this field.
 
@@ -2121,15 +2126,24 @@ falls back to the position inside the disc.
 does not gate oviposition or biting (a not-inseminated female may keep biting; the gating belongs to
 the gonotrophic cycle, deferred, and the state \code{MATE\_SEEKING} is not touched). A female that
 digests or is gravid does not fly to a site. The rain
-suppression, the window times and the cap of females per male are declared in the configuration
-but not consumed. The accumulation of
-males in few sites (the positive feedback of $1+n_s$) is only measured, not corrected:
+suppression, the window times, the height of the swarm and the cap of females per male are keys of the
+configuration that no code reads (reserved, as the plan lists them in the \code{mating:} block). The accumulation of
+males in few sites (the positive feedback of $1+n_s$) is only measured, not corrected; in 150 days over the Accra test AOI
+the largest swarm stays below about 200 males and no run shows a monotonic growth of both the occupied sites and the
+concentration (the Gini index over all sites is close to 1 because most sites are empty, and the occupied sites grow
+with the population, which was still growing):
 the cohort log carries the occupied sites, the sites at or above the reference size, the
 largest swarm, the Gini index and the turnover per day (study E43). The fraction of females that mate
 before their first bite is not set: it is the observable of E41 (Charlwood et al.\ 2003: 49\,\% before and 51\,\% after
 the first meal, \emph{A.~gambiae} s.s.; Stone et al.\ 2011 found mating rare before a meal, in a mesocosm with sugar,
 which the model does not have), and the weight of the swarm is the lever that
-calibrates it. The queue of not inseminated females is emergent (E42).
+calibrates it, but only with a free quota: with the quota of Diabat\'e et al.\ the pairs cap the fraction at
+about 0.17 for any weight from 1 upwards, and the number of males is what lifts it; with a free quota the weight
+0.9 gives 0.49 and the default 1 gives 0.52. A female that bites first digests for days and does not return to a
+swarm, so over the mated females only the fraction that mated first is 0.9 or more. The queue of not inseminated females
+is emergent (E42) and larger than the plan expected (87\,\% not inseminated after fourteen nights in the village
+scenario; 96\,\% in the long run with 400 markers per km$^2$): it is set by the quota, by the reach of the female in the evening phase
+and by the single chance she has per gonotrophic cycle, not by the weights.
 
 \begin{longtable}{@{}L{4.6cm}L{3.2cm}L{1.0cm}L{1.3cm}L{3.5cm}@{}}
 \caption{Parameters of the swarm as a source of stimulus.}\label{tab:swarmstimulus}\\
