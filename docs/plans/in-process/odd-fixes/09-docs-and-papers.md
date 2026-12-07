@@ -1,6 +1,9 @@
 # 09 — Docs and papers: one source for the bibliography, one tool for the corpus
 
-> **Status**: pending (2026-11-17). This document holds **only work that has not been
+*   **Estado verificado (2026-12-07)**, contra la rama `sim/integracion-individualizacion` (`fc9634c`); ningún documento está completo:
+    *   9.1 PENDIENTE: `papers/` sigue en git (204 ficheros) y no hay herramienta de reconstrucción con docling.
+
+> **Status**: parcial; el estado real por sección está en «Estado verificado (2026-12-07)». Antes: pending (2026-11-17). This document holds **only work that has not been
 > done**. The rest of this pack's subject — keeping the ODD description in sync with
 > the code — is **already covered** and is not repeated here: the values and the
 > contract tables of the ODD are generated from `model_constants.yaml` and from the
@@ -9,7 +12,7 @@
 > (`.github/workflows/coherence-review.yml`, `.github/workflows/agentic-doc-review.yml`);
 > and the convention is that the ODD is amended in the commit that applies the plan
 > that invalidates it. The action that regenerates and pushes the document on a pull
-> request lives in `docs/plans/in-process/docs-pr-agent-and-codebase-memory.md`
+> request lives in `docs/plans/completed/docs-pr-agent-and-codebase-memory.md`
 > (Part 1).
 > **Source**: ODD 2010 review notes
 > (`.cache/odd-latex/odd-2010-malariasentinel-notes.tex`), pack 01.

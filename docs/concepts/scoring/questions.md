@@ -11,7 +11,7 @@ judge and its prompt), the `score` / `validate-detections` / `validate-cases` /
 `feedback` CLI commands, the state-COG writer in the C++ engine, the
 `docs/concepts/README.md` stance note, and the (retired, non-authoritative)
 scoring specification (audit trail:
-`docs/plans/in-process/spec-retirement-ledger.md`). Every question below
+`docs/plans/completed/spec-retirement-ledger.md`). Every question below
 carries a `path:line`
 citation a reviewer can open; where the code answers the question
 unambiguously, the answer is recorded so the drafter can check the document

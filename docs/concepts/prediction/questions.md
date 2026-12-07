@@ -11,7 +11,7 @@ FastAPI surface in `mal-core/src/mal_core/server.py`, the surrogate wrapper
 upstream artefacts the stage consumes (the ABM state COG and its sidecar in
 `mal-core/src/mal_core/abm/`, the transmission COG, and the ingest env
 NetCDF), and the retired prediction specification (its audit trail is now
-`docs/plans/in-process/spec-retirement-ledger.md`) — which was retired and was used **only as
+`docs/plans/completed/spec-retirement-ledger.md`) — which was retired and was used **only as
 material**: every claim below is cited to code, and where code and the
 specification disagree the code wins (that specification's own drift table was
 itself inaccurate in several rows). Questions are numbered; each carries at least

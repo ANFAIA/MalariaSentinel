@@ -2,7 +2,7 @@
 
 Every test here corresponds to one runnable assertion of the retired
 scoring spec. The spec is gone; the facts live in the code and in this
-file. See docs/plans/in-process/spec-retirement-ledger.md for the row
+file. See docs/plans/completed/spec-retirement-ledger.md for the row
 that maps each assertion to this test.
 """
 from __future__ import annotations
