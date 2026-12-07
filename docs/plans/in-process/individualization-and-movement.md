@@ -2678,8 +2678,8 @@ Prioridad declarada: **consistencia con la realidad sobre estabilidad de identif
 | 11 | 2c *(reformado)* | Calibración de picaduras no humanas (§15.2; `individualization-calibracion-picaduras.md`) | 10 |
 | 12 | 2d *(nuevo)* | Movilidad cotidiana de **personas**: fracción fuera por fase, día y sexo, destino fijo por persona (§15.3; `individualization-paso-2d.md`) | 11 |
 | 13 | 8 | Machos, sitios de enjambre, cupos y alarma. Nace en la posición de la charca (`charcas-individuales.md`) | 12 |
-| 14 | 10 | Modos definitivos y cobertura de los escenarios | 13 |
-| 15 | 11 | Contratos y consumidores: **parcialmente hecho** por `charcas-individuales.md` (esquema v4, `habitat` 5.0, `cogs_state` 5.0, claves retiradas); queda lo que traen 3, 6, 8 y 2d | 14 |
+| 14 | 10 | Modos definitivos y cobertura de los escenarios — **cerrado (2026-12-07)**, ver nota de cierre abajo | 13 |
+| 15 | 11 | Contratos y consumidores: **parcialmente hecho** por `charcas-individuales.md` (esquema v4, `habitat` 5.0, `cogs_state` 5.0, claves retiradas); **cerrado (2026-12-07)**; la readaptación del contrato ABM → fase siguiente queda para más adelante (ver nota de cierre abajo) | 14 |
 
 **Estado de los Pasos 7, 9 y 11 (2026-12-02).** `charcas-individuales.md` (completado,
 PR #65) sustituye el 7 y el 9 y absorbe parte del 11. El plan `criaderos-subcelda-10m.md`
@@ -2690,6 +2690,18 @@ en un único estado, sin barreras duras para picar); el rediseño se analiza en
 `individualization-modelo-conducta-mosquito.md` y el plan `individualization-paso-3.md` queda
 como antecedente hasta decidirlo. El 8 ya no depende de nada pendiente: el macho nace en la posición de la
 charca.
+
+**Cierre de los Pasos 10 y 11 (2026-12-07, decisión del autor).** Lo que quedaba de ambos
+era revisar la salida de lo ya implementado, no construir. Se dan por **cerrados** con este
+alcance: modos `gate`/`report` asignados a E00–E19 y escenarios nuevos E20–E22, E24–E28,
+E40–E42 y E-DF en el catálogo; contrato `cogs_state` 5.0 con una sola banda
+(`adult_cell_count`), `state_loader` de una banda, D1/D8 sobre el plano de hábitat y claves
+de movimiento retiradas. **Se deja para más adelante** la readaptación del contrato entre el
+ABM y la fase siguiente, que agrupa lo que no se ha hecho: expectativas de los escenarios que
+dependen de los Pasos 3 y 6 aplazados (E03–E06, E11, E12) y de SIT/IIT (E17), `VECTOR_CHANNELS`
+de `dataset.py` (2 → 1), la retirada de `gonotrophic.feeding_success_rate`, la prueba de
+rechazo explícito de versiones de contrato desconocidas, el recalibrado de scorers y el
+reentrenamiento del surrogate (necesita `torch`).
 
 **Por qué este orden y no el del borrador anterior** (cada cambio tiene su causa):
 
