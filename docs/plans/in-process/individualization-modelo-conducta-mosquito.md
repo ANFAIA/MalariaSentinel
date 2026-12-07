@@ -2,9 +2,28 @@
 
 **Estado:** borrador exploratorio (v1, 2026-12-04). **Por decisión del autor (2026-12-06) no se implementa por ahora** (demasiado grande para lo que aporta); sólo se implementan la calibración de picaduras y el plan 2d. **No ha pasado por Goldfish** ni por revisión del autor. No es un plan ejecutable: es el análisis que pidió el autor para decidir si se rediseña la conducta de la hembra y cómo. Nadie ha modificado código para escribirlo.
 **Rama de trabajo:** `docs/individualization-remaining-steps` (worktree `MalariaSentinel-wt-individ`).
-**Plan madre:** `docs/plans/in-process/individualization-and-movement.md`. **Documentos vecinos:** `individualization-paso-3.md` (aplazado por este motivo), `individualization-calibracion-picaduras.md`, `individualization-paso-2d.md`, `individualization-paso-6.md` (diferido), `poblacion-y-charcas.md`, `criaderos-subcelda-10m.md`.
+**Plan madre:** `docs/plans/in-process/individualization-and-movement.md`. **Documentos vecinos:** `individualization-calibracion-picaduras.md`, `individualization-paso-2d.md`, `individualization-paso-6.md` (diferido), `poblacion-y-charcas.md`, `criaderos-subcelda-10m.md`. **Este es el único documento del Paso 3 y del modelo de conducta:** el antiguo `individualization-paso-3.md` está integrado en el Apéndice C y se eliminó (queda en el historial de git).
+
+**Estructura:** §0 estado y decisión de aplazamiento; §1–§11 diseño propuesto vigente (modelo de conducta, Diseño B, decisiones D-1…D-11 abiertas); Apéndice A referencias; Apéndice B simulación de juguete; Apéndice C el Paso 3 original como antecedente.
 
 **Leyenda de tiers:** **[M]** medido en el repositorio o en el código; **[P]** publicado (fuente en el apéndice); **[A]** ajuste de ingeniería; **[EP]** estimación o supuesto propio sin respaldo directo; **[no verificado]** cifra de una fuente que no se pudo abrir. Todo lo que no lleva etiqueta es una afirmación del código leído en esta sesión.
+
+---
+
+## 0. Estado y decisión de aplazamiento
+
+* **El Paso 3 está APLAZADO desde 2026-12-04.** Su modelo de fases exclusivas (umbrales por estado, ventana postprandial por estado, reloj de inanición que sólo corre en `HOST_SEEKING`) no encaja con la conducta real del mosquito: propensiones continuas, sin barreras duras para picar (§2, §4.1).
+* **El rediseño B** (propensiones en un único estado: propiedades continuas `blood_ul` y `clock_h`, etiquetas derivadas y un solo mecanismo de propensión) **está en estudio** y es el contenido de §1–§11. **Por decisión del autor (2026-12-06) no se implementa por ahora**; sólo se implementan la calibración de picaduras y el plan 2d.
+* **Qué es cada parte de este documento:**
+
+| Parte | Contenido | Estado |
+|---|---|---|
+| §1–§11 | Diseño propuesto vigente: modelo de conducta, alternativas 0/A/B/C, Diseño B recomendado, impacto, decisiones abiertas D-1…D-11, plan B0–B8, riesgos | Propuesta; no ejecutable ni revisada por el autor |
+| Apéndice A y B | Referencias verificadas y simulación de juguete | Soporte |
+| Apéndice C | El Paso 3 original reducido a antecedente: requisitos, constantes y su contraste con la literatura, claves, ficheros, criterios de E03–E06 y E11, decisiones RECOMENDADAS (D-3.3, D-3.5, D-3.6, D-3.12) y literatura (C.13) | **Antecedente**; cada sección lleva la marca [SE CONSERVA], [PARCIAL] o [SUPERADO] |
+
+* **Qué del Paso 3 se conserva y qué queda superado** (detalle en §6.8 y en las marcas del Apéndice C): se conservan las constantes de sangre, la regla de volumen lognormal, el lote proporcional al volumen con techo, el reloj de inanición propio (ahora `clock_h`), los criterios de literatura de E03–E06 y E11 y la literatura; quedan superados el enum renumerado, `reopen_after_min`, la segunda ronda de vuelo, `probing_success_rate` y `ARRESTED`.
+* **Plan madre:** `individualization-and-movement.md` marca el Paso 3 como aplazado y apunta a este documento.
 
 ---
 
@@ -53,7 +72,7 @@ Rutas bajo `mal-core/src/mal_core/abm/` salvo indicación. Líneas del worktree 
 | `GRAVID` | pasa a `OVIPOSITION_SEEKING` | el avance |
 | `OVIPOSITION_SEEKING` | nada | `pool_search_` (pone o abandona: vuelve a `HOST_SEEKING`, `timer = 0`) |
 
-Consecuencia ya documentada en el Paso 3 (P-l) y comprobada otra vez: intervalo entre comidas de 5 días en ciclos posteriores y 7 en el primero, más los días de búsqueda de charca. Medido en campo (inferido): 2,65 ± 0,17 d (Charlwood 2012 [P], no medición directa).
+Consecuencia ya documentada en el Paso 3 (P-l, Apéndice C, C.3) y comprobada otra vez: intervalo entre comidas de 5 días en ciclos posteriores y 7 en el primero, más los días de búsqueda de charca. Medido en campo (inferido): 2,65 ± 0,17 d (Charlwood 2012 [P], no medición directa).
 
 ### 3.2 Dónde se decide cada conducta
 
@@ -96,7 +115,7 @@ Consecuencia ya documentada en el Paso 3 (P-l) y comprobada otra vez: intervalo 
 | `include/mal_abm_fast/config.hpp`, `src/config.cc`, `src/config_dump.cpp`, `config_validation.py`, `habitat/config.py`, YAML, golden | claves (véase §6.9) | medio |
 | `src/debug_parquet_writer.cpp`, `src/viz_tx.cpp` | usan la etiqueta derivada; columnas nuevas `blood_ul`, `hours_since_meal`, `g` en `_agents` | pequeño |
 | `src/seeding.cpp`, `include/mal_abm_fast/seeding.hpp` | los nombres de estado de los escenarios pasan a ser *presets* de propiedades; claves nuevas opcionales `blood_volume_ul`, `hours_since_meal` | pequeño |
-| `src/bite_ledger.hpp`/`BiteEvent` | `meal_ul` y `blood_ul_after` (el Paso 3 ya lo pedía) | pequeño |
+| `src/bite_ledger.hpp`/`BiteEvent` | `meal_ul` y `blood_ul_after` (el Paso 3 ya lo pedía, C.8.1) | pequeño |
 | `tests/test_gonotrophic.cpp` (499 líneas, 50 referencias a estados) | se reescribe como pruebas de funciones puras; `test_scenario_seeding.cpp` (12 referencias), `test_transmission.cpp` (4) | medio |
 | `tests/scenarios/*.json`, `catalog.yaml`, `harness.py`, `test_scenarios.py` | E03–E06, E11 (criterios), E07, E12, E01/E02 (siembra) | medio |
 | `docs/concepts/abm/odd-2010-malariasentinel.tex`, `docs/concepts/generated/`, `tools/gen_concepts_values.py`, `tools/check_no_constants.sh`, `tools/comment_audit_allowlist.txt` | documentación de la etapa (AGENTS.md exige el mismo PR) | medio |
@@ -125,7 +144,7 @@ Fuentes con resumen en `papers/anopheles-dynamics/` (leídas en esta sesión; lo
 | Ev12 | Cinco o más comidas por ciclo no son lo habitual; hembras paras concordantes (una comida por ciclo) en forma M; 11–26 % de los ciclos con más de un hospedador por genotipado | Charlwood 2003; Scott 2006 (11 %, 14 %); Norris 2010 (18,9 %); Das 2017 (23,2 %, 25,7 %) | [P] | Los métodos sólo ven hospedadores **distintos**: es una cota inferior |
 | Ev13 | Intervalo de comidas de 2,65 ± 0,17 d entre ciclos, con comidas los días 2 y 4 antes de la primera puesta | Charlwood et al. 2012 | [P, inferido] | Correlaciones cruzadas de una muestra de campo en Ghana; resumen |
 | Ev14 | Rendimientos decrecientes de la fecundidad con la carga de sangre | Roitberg y Gordon 2005 | [P] cualitativo | Sólo resumen; sin coeficientes |
-| Ev15 | Una comida de *An. gambiae* mide 5,7 ± 1,53 µL (hemoglobinometría, laboratorio, cepa G3, membrana); la cifra "3 µL" de la revisión de 2024 es de síntesis, sin base primaria rastreable | Knöckel et al. 2013; Takken, Charlwood y Lindsay 2024 | [P] | Véase el Paso 3, §5.3 |
+| Ev15 | Una comida de *An. gambiae* mide 5,7 ± 1,53 µL (hemoglobinometría, laboratorio, cepa G3, membrana); la cifra "3 µL" de la revisión de 2024 es de síntesis, sin base primaria rastreable | Knöckel et al. 2013; Takken, Charlwood y Lindsay 2024 | [P] | Véase el Apéndice C, C.5.3 |
 
 ### 4.2 Modelos existentes con pocos estados o propensiones
 
@@ -150,7 +169,7 @@ Nota: no pude localizar en PubMed ni en la web un artículo de Lutambi llamado M
 
 ### 4.4 Análisis crítico del estudio del autor ("Fisiología de la sangre en hembras Anopheles_ valores recomendados…")
 
-No se asumen sus conclusiones. Lo ya contrastado en el Paso 3 §13.1 se mantiene (la cifra de 3 µL no tiene base primaria; Knöckel confirma 5,7 µL; 2,65 d es un intervalo inferido; los 68 % de Takken son 68 %, no 67 %). Observaciones nuevas para este documento:
+No se asumen sus conclusiones. Lo ya contrastado en el Apéndice C, C.13.1, se mantiene (la cifra de 3 µL no tiene base primaria; Knöckel confirma 5,7 µL; 2,65 d es un intervalo inferido; los 68 % de Takken son 68 %, no 67 %). Observaciones nuevas para este documento:
 
 1. **Su recomendación central sobre la ventana refractaria** ("suban a ≈ 1,7 días… la reanudación debe completarse hacia las 72 h") toma el olfatómetro de laboratorio como compuerta de campo. Klowden y Briegel 1994 y Beier 1996 la contradicen en parte; el estudio no los usa. Es una razón para el suelo de propensión, no para una compuerta de 40 h.
 2. **Los umbrales A y B ("objetivo" de volumen) son umbrales de ciclo, no de búsqueda.** Sirven para decidir cuándo madura un lote; el estudio los usa también para cerrar la búsqueda. Este documento los separa: el objetivo gradúa la saciedad (continuo) y marca la madurez (umbral blando por tiempo).
@@ -165,7 +184,7 @@ Tres diseños, de menor a mayor riqueza, más la opción 0 (no hacer nada) como 
 
 ### Diseño 0. Mantener la máquina de fases y no tocar la conducta
 
-El Paso 3 tal como está. Barrera dura intacta. **No** responde al autor; se lista sólo como línea base.
+El Paso 3 tal como está (Apéndice C). Barrera dura intacta. **No** responde al autor; se lista sólo como línea base.
 
 ### Diseño A. "Fases blandas": se conserva la máquina, se abre la cascada a todos los estados con un multiplicador por estado
 
@@ -272,7 +291,7 @@ g   = g_min + (1 − g_min) · (1 − inh)
 
 ### 6.5 Oviposición y apareamiento sin estados
 
-* **Oviposición.** Cada día, para toda hembra con la etiqueta `GRAVID` (`V >= V*` y `Δ >= M`), `pool_search_` hace lo que hace hoy: una tirada entre las charcas visibles y la opción "ninguna" (`none_weight`, ya blanda), o un paso de exploración, y `timeout_days` = 7 abandona el lote. La condición pasa de "estado == `OVIPOSITION_SEEKING`" a la etiqueta. Se eliminan `GRAVID` → `OVIPOSITION_SEEKING`. Al poner o abandonar: `blood_ul` = 0, `clock_h` = hoy, `days_searched` = 0, `gonotrophic_cycles` no cambia por el abandono (como en el Paso 3). Lote: `min(egg_batch_max, round(blood_ul × eggs_per_ul))` (Paso 3 §5.9).
+* **Oviposición.** Cada día, para toda hembra con la etiqueta `GRAVID` (`V >= V*` y `Δ >= M`), `pool_search_` hace lo que hace hoy: una tirada entre las charcas visibles y la opción "ninguna" (`none_weight`, ya blanda), o un paso de exploración, y `timeout_days` = 7 abandona el lote. La condición pasa de "estado == `OVIPOSITION_SEEKING`" a la etiqueta. Se eliminan `GRAVID` → `OVIPOSITION_SEEKING`. Al poner o abandonar: `blood_ul` = 0, `clock_h` = hoy, `days_searched` = 0, `gonotrophic_cycles` no cambia por el abandono (como en el Paso 3). Lote: `min(egg_batch_max, round(blood_ul × eggs_per_ul))` (Apéndice C, C.5.9).
 * **No hay "umbral duro" de huevos:** `GRAVID` es la etiqueta de `V >= V*` y `Δ >= M`; una hembra con mucha sangre acumulada pone el mismo día que una con la justa. La propensión de poner ya es blanda gracias a `none_weight`. **Estado del `timeout` de 7 días:** queda como barrera dura [A]; no hay medición (Yaro 2012 describe retención de huevos maduros en seca, Paso 6).
 * **Apareamiento.** Hoy es una espera de un día sin estado (§3.4). Con B se **quita** la espera (la hembra de primera noche se rige por `teneral_days`) y no se crea `mated` hasta el Paso 8. Cuando exista: bit `mated`; la etiqueta `MATE_SEEKING` = no apareada; **no modula `g`** (Charlwood 2003, Ev8, apoya que comer y aparearse son independientes en orden; **no hay dato de la propensión**); una hembra no apareada pone un lote de 0 huevos viables [EP: Eckhoff 2011 lo asume con "esterilizada" y no hay dato de vírgenes en *Anopheles*]. El efecto de la edad sobre el apareamiento queda en el Paso 8.
 * **Migración eólica.** La condición "GRAVID u OVIPOSITION_SEEKING" pasa a ser la etiqueta `GRAVID`. Sigue siendo un filtro por estado derivado (D-7: ¿se mantiene? Es una restricción biológica sin datos, igual de [EP] que antes).
@@ -319,7 +338,7 @@ g   = g_min + (1 − g_min) · (1 − inh)
 | `blood_meal_refractory_days`, `resting_duration_days`, `feeding_success_rate`, `egg_batch_n/min/mean` | varias | **se retiran** | — | sin lector o sustituidas |
 | `oviposition.seed_batch_eggs` | `oviposition:` | **nueva** (P-h) | 120 | [A] |
 
-Claves nuevas: 6 (frente a ≥ 9 del Paso 3). Claves retiradas: 6. Las seis superficies (§3.3) y el golden, la versión del esquema (`version: 4 → 5`) y el CHANGELOG, como en el Paso 3 §6.
+Claves nuevas: 6 (frente a ≥ 9 del Paso 3). Claves retiradas: 6. Las seis superficies (§3.3) y el golden, la versión del esquema (`version: 4 → 5`) y el CHANGELOG, como en el Apéndice C, C.6.
 
 ### 6.10 Qué pasa con el ciclo y con la multipicadura (emergen, no se programan)
 
@@ -340,9 +359,9 @@ Lectura honesta: (1) el intervalo cae en el rango de 2,65 ± 0,17 d (Charlwood 2
 
 ## 7. Impacto sobre los demás planes y los escenarios
 
-### 7.1 Paso 3 (`individualization-paso-3.md`)
+### 7.1 Paso 3 (Apéndice C)
 
-Queda aplazado y este diseño lo sustituye. Se aprovechan las constantes, la regla de volumen, el lote con techo, la retirada de claves térmicas del lote (D-3.3 a, ya recomendada), el reloj de inanición propio (ahora `clock_h`) y la literatura. Se descartan lo listado en §6.8. Los criterios de E03–E06 y E11 se reescriben (§7.6). **Conflicto de fondo:** el Paso 3 asume que `HOST_SEEKING` es la compuerta de la cascada; ese supuesto desaparece. No se puede fusionar el Paso 3 y B: son alternativas.
+Queda aplazado y este diseño lo sustituye; su contenido útil está integrado en el Apéndice C. Se aprovechan las constantes, la regla de volumen, el lote con techo, la retirada de claves térmicas del lote (D-3.3 a, ya recomendada), el reloj de inanición propio (ahora `clock_h`) y la literatura. Se descartan lo listado en §6.8. Los criterios de E03–E06 y E11 se reescriben (§7.6). **Conflicto de fondo:** el Paso 3 asume que `HOST_SEEKING` es la compuerta de la cascada; ese supuesto desaparece. No se puede fusionar el Paso 3 y B: son alternativas.
 
 ### 7.2 Calibración de picaduras (`individualization-calibracion-picaduras.md`)
 
@@ -371,7 +390,7 @@ Las siembras con nombre de estado (`HOST_SEEKING`, `TENERAL`, `BLOOD_FED`, `REST
 | E01, E02 | `HOST_SEEKING` | Hembra con hambre: g = 1; el prefijo hasta la primera picadura es idéntico. Inanición a 7 d desde la siembra (= `clock_h`) | Verificar identidad bit a bit hasta la primera picadura; después de ella el comportamiento cambia (g_min) |
 | E03 (multipicadura) | `HOST_SEEKING` | Ahora **emerge**; su criterio mecánico (5 comidas de 1,0 µL hasta `V* = 5,0`) sale de la regla de volumen | Reescribir (véase abajo) |
 | E04 (una comida no arranca el ciclo) | `HOST_SEEKING` | Etiqueta `PARTIAL_MEAL` tras una comida < V*; **Charlwood 2003** como puerta | Reescribir (véase abajo) |
-| E05 (lote ∝ sangre) | `HOST_SEEKING` | Igual que el Paso 3 §9.3; lote = min(180, round(36 V)) | Mantener criterio; sembrar V |
+| E05 (lote ∝ sangre) | `HOST_SEEKING` | Igual que el Apéndice C, C.9.3; lote = min(180, round(36 V)) | Mantener criterio; sembrar V |
 | E06 (primer ciclo, 2 comidas) | `TENERAL` | Preset edad 0; con `teneral_days` = 1 la primera noche es g_min | Reescribir con la regla de primera noche |
 | E07 (charca antes que hospedador) | `HOST_SEEKING` | Una hembra con hambre no pone: la prueba B (oviposición) requería sembrar `gravid`; con B se siembra V = V*, Δ = M | Cambiar la siembra, mantener la afirmación |
 | E08–E10, E18, E19 | `HOST_SEEKING` | Sin cambio hasta la primera picadura | Verificar identidad del prefijo |
@@ -502,8 +521,424 @@ El orden de B0–B8 mantiene el motor ejecutable en cada paso; B5 es el único q
 
 **Citadas en la tarea y NO consultadas ([no verificado], no se afirma nada de ellas):** Gillies 1954; Bowen 1991 (*Annu Rev Entomol*); Foster 1995 (*Annu Rev Entomol*); Fernandes y Briegel 2005 (resumen en el repositorio, no usado aquí); Lyimo y Takken (sí usada); Kristan (no localizado); Magori (SkeeterBuster); Lutambi (MIMOSA, no localizado); Pagendam y Garrett-Jones; Ermert; OpenMalaria; Hancock y Godfray; Shapiro 2017 (resumen en el repositorio, trata la temperatura, no la propensión).
 
-**Documentos del autor:** `~/Downloads/PapersMalaria/Fisiología de la sangre en hembras Anopheles_ valores recomendados para las constantes A–I de MalariaSentinel.md` (42 541 caracteres, leído entero en esta sesión; contrastado en §4.4 y en el Paso 3 §13.1).
+**Documentos del autor:** `~/Downloads/PapersMalaria/Fisiología de la sangre en hembras Anopheles_ valores recomendados para las constantes A–I de MalariaSentinel.md` (42 541 caracteres, leído entero en esta sesión; contrastado en §4.4 y en el Apéndice C, C.13.1).
 
 ## Apéndice B. Simulación de juguete de §6.10 (no es el motor)
 
 Para reproducirla: una hembra por réplica (4 000 por celda), fases EVENING (20 h, peso 0,255), NIGHT (25 h, 0,48) y DAWN (29 h, 0,265); en cada fase aterriza con probabilidad `g × (1 − (1 − l)^w)`; la comida es lognormal (mediana 3,0 µL, σ_log 0,30, mínimo 0,3); objetivo 2,5 µL (5,0 en el primer ciclo); maduración 48 h (96 h en el primer ciclo) desde la última ingesta; cada día a las 06:00, si está madura, pone con probabilidad 0,6 (reduce `blood_ul` a 0); mortalidad 13 % diaria; `r(Δ)` lineal entre 24 y `r_end` h. Se recogen intervalos entre comidas consecutivas, comidas por ciclo de paras y el estado de la hembra en el momento de cada picadura. Limitaciones: sin viento, sin personas, sin cola de `l` por geometría, la tirada de puesta es un Bernoulli diario en lugar de `gravid_search_day`; `l` es un parámetro libre. **Todas las cifras de §6.10 son [EP].** Se repetirá con el motor en B0 y B8.
+
+---
+
+## Apéndice C. Paso 3 original (antecedente)
+
+*Contenido integrado el 2026-12-07 desde `individualization-paso-3.md` (borrador EGM v2 de 2026-12-03; v1: 2026-12-02), que se eliminó del árbol de trabajo y sigue en el historial de git.* El Paso 3 (fisiología de la sangre: multipicadura, umbral gonotrófico y reloj de inanición) es el paso 3 de `individualization-and-movement.md` (§15, orden 7). Está **APLAZADO desde 2026-12-04**: su modelo de fases exclusivas no encaja con la conducta real del mosquito (propensiones continuas, sin barreras duras para picar). Este apéndice conserva lo que aún aporta (requisitos, constantes, escenarios E03–E06 y E11 que dependen de él, claves, ficheros, decisiones RECOMENDADAS y literatura) y marca de forma explícita qué queda superado por el modelo de conducta (§1–§11) y qué se conserva.
+
+**Marcas.** **[SE CONSERVA]**: el modelo de conducta lo reutiliza (véase §6.8). **[SUPERADO]**: lo sustituye el diseño B o desaparece con él; se resume en una línea o se omite. **[PARCIAL]**: sólo vale una parte, indicada. Las secciones del Paso 3 conservan su numeración original con el prefijo `C.` (C.5.3 = §5.3 del Paso 3); sus riesgos y preguntas se renombran `R3-n` y `Q3-n` para no chocar con los de este documento. Las decisiones conservan los nombres `D-3.x` (las de este documento son `D-1`…`D-11`).
+
+*Glosario del Paso 3.* `gate` = criterio que hace fallar el escenario; `report` = se publica sin hacer fallar; `fase` = tramo del día de `integration.phase_duration_hours`; `cascada` = `cascade_feeding_pass` (Paso 5); `ledger` = `BiteLedger`; «plan madre» = `docs/plans/in-process/individualization-and-movement.md`; «estudio del autor» = `~/Downloads/PapersMalaria/Fisiología de la sangre en hembras Anopheles_ valores recomendados para las constantes A–I de MalariaSentinel.md`. Tiers como en la leyenda de este documento (`[no verificado]`: la cifra viene de una fuente que no se pudo contrastar con el texto original).
+
+### C.1. Resumen del Paso 3
+El Paso 3 sustituye el "pickup" determinista de la hembra por una sangre acumulada. Hoy cualquier aterrizaje en persona o ganado manda a la hembra a `BLOOD_FED` y arranca el ciclo completo. Tras el Paso 3:
+
+
+1.  Cada picadura suma un volumen (`blood_volume_ul`, lognormal). Una comida parcial no arranca el ciclo y la hembra puede volver a picar **la misma noche, sin límite de comidas** (decisión del autor D-3.1); el único freno es el presupuesto de vuelo del día. **[SE CONSERVA]** la regla de volumen; la multipicadura nocturna pasa a emerger del adelgazamiento por fase (§6.4), sin segunda pasada.
+2.  El ciclo arranca al alcanzar un umbral: `first_cycle_target_ul` en el primer ciclo, `blood_meal_target_ul` en los siguientes. **[SE CONSERVA]** (en B gradúa además la saciedad, §6.8).
+3.  Tras alcanzar el umbral, la búsqueda de huésped queda inhibida y se reabre según una **curva por especie** (Takken et al. 2001), no una ventana fija de 12 h (D-3.2). **[SUPERADO]** por la rampa lineal 24–72 h de §6.3 (el suelo `g_min` sustituye a la inhibición total); la curva de cuatro puntos queda como opción D-3 (b).
+4.  El lote de huevos es proporcional al volumen acumulado, con techo (D-3.3: sin modificador térmico). **[SE CONSERVA]** (C.5.9).
+5.  El reloj de inanición es propio y no lo reinicia ni lo cuenta el ciclo (D-3.5, recomendada). **[SE CONSERVA]** como `clock_h` (§6.1, §6.6).
+6.  Se retira `MATE_SEEKING` y el enum se renumera sin hueco (D-3.4). `ARRESTED` **no se añade** (recomendación D-3.11): el autor difirió el Paso 6 y nada lo usaría. **[SUPERADO]**: el enum deja de guardarse (D-8 (a)); `MATE_SEEKING` pasa a etiqueta del Paso 8.
+
+
+**Dependencias:** que la curva del punto 3 se ejerza y que "más picaduras sin sitio de oviposición" mejore sobre el comportamiento actual dependen de D-3.8 y D-3.10 (C.11); con D-3.8 (a) y el ciclo actual de ≈ 5 d la curva sólo actúa como tope. Lo que el autor quiere ganar con el paso (nota textual del autor, 2026-12-03): *«no hay obligación de que deba picar varias veces al día; la ganancia de este plan está en que pica varias veces a lo largo de su vida, y que se aumenta el número de picaduras si no tiene dónde oviponer»*. El diseño de la sección C.5.7 se hace para eso, sin forzar picaduras múltiples por noche.
+
+Las constantes de sangre cambian de orden de magnitud respecto al plan madre (umbral 0,5 → 2,5 µL; primer ciclo 0,8 → 5,0 µL; comida 0,3 → 3,0 µL; `eggs_per_ul` 223 → 36), por el estudio del autor contrastado con las fuentes (sección C.5.3 y 13).
+
+El Paso 3 no implementa estación seca (Paso 6, diferido por el autor: sólo conceptual), sitio de enjambre ni inseminación (Paso 8), ni ganado individual (Paso 2c).
+
+*Marca de la dependencia del párrafo anterior:* **[SUPERADO]** la dependencia de D-3.8 y D-3.10: con B el intervalo entre comidas deja de ser ≈ 5 d por construcción y «más picaduras sin sitio de oviposición» emerge de dos constantes (§6.10). **[SE CONSERVA]** la nota textual del autor como objetivo. Las constantes de sangre y el estudio del autor siguen vigentes (C.5.3, C.13).
+
+### C.2. Decisiones cerradas por el autor (2026-12-03)
+| # | Decisión | Fuente | Consecuencia en este documento |
+|---|---|---|---|
+| D-3.1 | **(a)** La hembra puede volver a picar la misma noche tras una comida parcial, sin límite de comidas. Sin obligación de picar varias veces al día. | autor, 2026-12-03 | C.5.6 (segunda ronda de vuelo), R3-7, Q3-7 |
+| D-3.2 | **(b)** Curva de reapertura por especie, a menos que el estudio dé constantes verificables. | autor, 2026-12-03 | C.5.4. El estudio **no** da curva por especie: sólo datos de *An. gambiae* s.s. (Takken 2001) con recomendación de usar el mismo valor en todas. Se usa esa curva en las seis filas, marcada `[EP]` fuera de *gambiae* s.s. (C.13.1, fila 5). |
+| D-3.4 | **(a)** Numeración del enum: la del plan madre (retirar `MATE_SEEKING`, `ARRESTED` nuevo), adaptando lo necesario. | autor | C.5.1. Los valores se renumeran sin hueco. Como el Paso 6 se difirió, si se añade `ARRESTED` es el último (= 10); si se añade o no es D-3.11. Se adaptan tests y `viz_tx.cpp`. No se renombra `TENERAL`: el primer ciclo se distingue por `cycles_completed == 0` (la "pre-gravídica" del plan). |
+| D-3.7 | **(a)** Tamaño de lote de la siembra: clave nueva. | autor | 6 (clave `oviposition.seed_batch_eggs`, nombre propuesto) |
+
+Las decisiones D-3.3, D-3.5 y D-3.6 se resolvieron investigando; **vuelven a la C.11 con su opción RECOMENDADA** y la literatura citada, para que el autor las revise (excepción autorizada a la regla EGM 13). Hasta que las confirme, las secciones C.5.8, C.5.9, 6 y 9 las usan **condicionadas** a esa recomendación.
+
+*Estado frente al modelo de conducta.* D-3.1 **[PARCIAL]** (la multipicadura se conserva como propiedad, no como segunda ronda); D-3.2 **[SUPERADO]** por D-3 (rampa recomendada; la curva de Takken sigue como opción (b)); D-3.4 **[SUPERADO]** (el enum no se guarda); D-3.7 **[SE CONSERVA]** (`oviposition.seed_batch_eggs`, §6.9).
+
+### C.3. Problema: qué hacía el código (2026-12-03)
+Referencias al worktree, comprobadas el 2026-12-03 (el código no cambió desde la v1).
+
+| # | Hecho del código actual | Dónde |
+|---|---|---|
+| P-a | El aterrizaje en persona pone `BLOOD_FED`, `gonotrophic_timer = 0`, `feeding_success = 1`; la hembra no vuelve a volar ese día (`break` tras el aterrizaje). | `mal-core/src/mal_core/abm/src/mosquito_submodel.cpp`: `cascade_feeding_pass`, rama `f.phase >= 0` (~820–822), `break` en `fly` (~766) |
+| P-b | El aterrizaje en ganado (día animal, `f.animal`) hace lo mismo, sin vuelo. | `mosquito_submodel.cpp` ~789–791 |
+| P-c | `gonotrophic.feeding_success_rate` (0,825) se carga en `GonotrophicParams` y no lo consulta ningún camino de simulación. Sólo lo leen el volcado (`config_dump.cpp:316`), `tools/equilibrium_check.py:63` y la validación. El CHANGELOG (línea 84) dice que "sí se usa": es incorrecto. | `gonotrophic_cycle.hpp:71`; `config_validation.py:300,721` |
+| P-d | `BLOOD_FED` → `RESTING` hace `timer++` y compara con `static_cast<int32_t>(resting_duration_days)`. Con 0,5 el cast da 0 y `1 >= 0` se cumple en el primer avance diario; con `ceil` (1) también (`1 >= 1`). El comentario YAML "redondeo int" no es un redondeo, pero el comportamiento con 0,5 es idéntico con cualquiera de las dos formas. | `gonotrophic_cycle.hpp` ~133–140 |
+| P-e | El enum tiene `MATE_SEEKING` (valor 1); `TENERAL → MATE_SEEKING → HOST_SEEKING` está en el avance diario. Los tests fijan los valores. | `gonotrophic_cycle.hpp:28–40, 104–113`; `tests/test_gonotrophic.cpp:79–110, 142–148` |
+| P-f | La muerte por inanición sólo se decide en `HOST_SEEKING`: `gonotrophic_timer += 1` cada día en ese estado y mata a `>= host_seeking.starvation_days` (7). El timer lo pone a 0 la comida y la salida de `pool_search_` hacia `HOST_SEEKING` (puesta o abandono). Es el mismo timer que mide las duraciones de `BLOOD_FED`/`EGG_MATURING`. | `mosquito_submodel.cpp:360–369, 574–575`; `gonotrophic_cycle.hpp` |
+| P-g | El lote es `binomial(240, 120/240 × birth_rate_modifier(T))` con clamp [30, 170] sólo para sorteos positivos. T es la de la celda de la charca elegida. | `mosquito_submodel.cpp:462–480`, llamado desde `pool_search_` (~561) |
+| P-h | `pool_runtime.cpp:199` usa `gonotrophic.egg_batch_mean` como tamaño de lote de la **siembra** de larvas. | `src/pool_runtime.cpp:199` |
+| P-i | La cascada vuela por lotes (volar en paralelo, aplicar comidas en serie) y `stream_of(si, phase)` deriva el flujo aleatorio de (uid, día, fase). Una segunda ronda en la misma fase reproduce la secuencia. | `mosquito_submodel.cpp` ~720–735 |
+| P-j | Una hembra sin charca busca `oviposition.timeout_days` (7) días (`OVIPOSITION_SEEKING`, un paso de exploración por día) y entonces **abandona el lote** y vuelve a `HOST_SEEKING`. Es el mecanismo que hoy da "más picaduras si no hay dónde ovipositar", con un retraso de 7 días. | `pool_oviposition.cpp:160`; `model_constants.yaml:385`; `pool_search_` ~590–596 |
+| P-k | E03–E06 y E11 existen (`catalog.yaml`, `E03.json`…`E11.json`) con `"overrides": {}` y `"expectations": []`. El parser no admite `blood_volume_ul` ni `cycles_completed`. | `tests/scenarios/*.json`; `src/seeding.cpp:340–344`; `seeding.hpp:73` |
+| P-l | **Duración real del ciclo.** La cascada corre después del bucle diario de hembras. Día F: aterrizaje y `BLOOD_FED`. F+1: →`RESTING`. F+2: →`EGG_MATURING`. F+3 y F+4: `EGG_MATURING` dura `ceil(cycle_duration_days)` = 2 días y pasa a `GRAVID` el F+4. F+5: →`OVIPOSITION_SEEKING`, `pool_search_` pone el lote ese mismo día, la hembra queda en `HOST_SEEKING` y la cascada del mismo día F+5 ya puede hacerla picar. **Intervalo entre comidas = 5 días en ciclos posteriores y 7 en el primero** (`first_cycle_days` = 4), más los días de búsqueda de charca si no la encuentra (hasta 7 más). Medido en campo: 2,3–2,65 d (C.13.1, filas 3 y 4). Comprobado por lectura del código por dos revisores independientes; falta un test (Q3-13). | `gonotrophic_cycle.hpp:133–170`; `mosquito_submodel.cpp:343–382, 573–575` |
+
+*Marcas.* P-a, P-b, P-d, P-e, P-f, P-i, P-j describen la máquina de fases que B retira; P-c, P-g, P-h, P-k y P-l siguen vigentes como diagnóstico. P-c y P-l se repiten en resumen en §3.4 y §3.1; se conservan aquí porque P-l trae el recorrido día a día y los autores del cálculo.
+
+### C.4. Objetivos y no objetivos del Paso 3
+**Objetivos**
+
+*   O1. Una hembra acumula sangre en varias picaduras antes de que el ciclo arranque, y puede picar varias veces la misma noche.
+*   O2. Umbrales del primer ciclo y de los siguientes distintos, en el YAML, con valores contrastados con la literatura.
+*   O3. Una comida parcial no arranca el ciclo y (recomendación D-3.5) reinicia el reloj de inanición propio.
+*   O4. El lote de huevos depende del volumen acumulado, con techo.
+*   O5. Los escenarios E03–E06 y E11 se publican con **criterios que son afirmaciones de la literatura comprobables**, declarados como `gate` o `report` (C.9), con cálculo a mano previo.
+*   O6. Paridad de las claves nuevas en las cinco superficies (C.6).
+
+**No objetivos**
+
+*   N1. Estación seca, arresto ovárico y su supervivencia: Paso 6 (diferido por el autor; sólo conceptual en `individualization-paso-6.md`).
+*   N2. Machos, enjambres, inseminación: Paso 8.
+*   N3. Ganado individual: Paso 2c (aquí el día animal aplica la regla de volumen, C.5.5).
+*   N4. Rutinas de movilidad: Paso 2d.
+*   N5. Cambios en la cascada de percepción: Paso 5, hecho.
+*   N6. Dependencia térmica de la duración del ciclo (recomendación de D-3.3 como trabajo futuro).
+
+*Marcas.* O1, O2, O4, O5 **[SE CONSERVAN]**; O3 y N6 **[SE CONSERVAN]** (reloj `clock_h`; el ciclo ligado a la temperatura sigue fuera de alcance, D-11 (c)); O6 **[PARCIAL]** (seis superficies en B, §3.3); N3 y N5 **[SUPERADOS]** (el ganado individual se eliminó y la calibración de picaduras ya quitó la rama animal).
+
+### C.5. Diseño del Paso 3
+#### C.5.1 Enum `GonotrophicState` (D-3.4 a) — [SUPERADO]
+El diseño renumeraba el enum sin hueco (`TENERAL` 0, `HOST_SEEKING` 1, `HOST_APPROACH` 2, `PROBING` 3, `BLOOD_FED` 4, `RESTING` 5, `EGG_MATURING` 6, `GRAVID` 7, `OVIPOSITION_SEEKING` 8, `OVIPOSITING` 9; `ARRESTED` = 10 sólo con D-3.11 b). Con B el enum no se guarda (D-8 (a)). Se conservan dos hechos útiles para B7:
+
+*   Consumidores de enteros: sólo `static_cast<uint8_t>(GonotrophicState::X)` en los tests (`test_scenario_seeding.cpp:543–545`); `test_transmission.cpp` empuja `0` (= `TENERAL`, no cambia). El Parquet de depuración escribe nombres (`gono_name`). Se revisa `gono_name` y `viz_tx.cpp:609–623` (quitar `MATE_SEEKING`; `ARRESTED` sólo con D-3.11 b). Los números de línea del plan madre están desfasados.
+*   Corrección P-d (cosmética, separable): `ceil(resting_duration_days)` hace cierto el comentario del YAML. Con 0,5 **no cambia el comportamiento** (salida en el primer avance en ambos casos, porque `timer++` ocurre antes de comparar); sólo diferiría con valores > 1. Corrige una afirmación de la v1 del borrador.
+
+#### C.5.2 Regla de comida — [SE CONSERVA]
+Estado nuevo por hembra: `blood_volume_ul` (float, µL).
+
+```
+cada aterrizaje aceptado de una hembra en HOST_SEEKING:
+    [si D-3.9 reintroduce la sonda]  p ~ Bernoulli(probing_success_rate); si falla, sigue en HOST_SEEKING
+    v ~ lognormal(mediana = blood_meal_size_ul, sigma_log = blood_meal_size_sigma_log), v >= meal_size_min_ul
+    blood_volume_ul += v
+    days_unfed = 0                                   (C.5.8)
+    registrar BiteEvent con v y blood_volume_ul acumulado
+    objetivo = first_cycle_target_ul si cycles_completed == 0, si no blood_meal_target_ul
+    si blood_volume_ul >= objetivo:
+        reopen_after_min = minuto de la picadura + 60·h, h sorteada de la curva   (C.5.4)
+        estado := BLOOD_FED
+    si no:
+        sigue en HOST_SEEKING; puede volar otra vez (C.5.6)
+```
+
+*   **Mediana, no media** (esa pregunta queda resuelta): el parámetro es la mediana de la lognormal, `mu = ln(blood_meal_size_ul)`. La media es `mediana × exp(σ²/2)` = 3,14 µL con los valores de C.5.3. El truncamiento inferior `meal_size_min_ul` se aplica por reemplazo con el mínimo (no por rechazo), porque con σ = 0,30 afecta a < 1e-6 de los sorteos.
+*   **Reset:** al poner (`pool_search_`, rama `Oviposited`) y al abandonar la búsqueda (`Abandoned`): `blood_volume_ul = 0` y `reopen_after_min = 0`. `cycles_completed` no cambia en el Paso 3: hoy se incrementa al pasar a `GRAVID` (`gonotrophic_cycle.hpp:160`) y así queda; el abandono pierde el lote pero no revierte el contador. El objetivo usa `cycles_completed == 0`.
+*   Con σ = 0 el sorteo devuelve la mediana exacta (sin pasar por `exp(ln(.))`) y la comparación con el objetivo usa `>=` con tolerancia 1e-6 µL, para que los escenarios mecánicos (9) no dependan del redondeo.
+*   Un aterrizaje de una hembra que no está en `HOST_SEEKING` (por ejemplo, ver C.5.7) suma volumen pero no cambia el estado.
+
+*Marcas.* **[SUPERADOS]** dentro del pseudocódigo: `reopen_after_min` (la rampa de §6.3 lo sustituye), la sonda `probing_success_rate` (D-3.9, descartada) y «puede volar otra vez (C.5.6)» (el bucle por fase la hace innecesaria). **[SE CONSERVAN]** la mediana lognormal, el truncamiento por reemplazo, el reset al poner o abandonar, la tolerancia 1e-6 µL con σ = 0 y el objetivo por `cycles_completed`.
+
+#### C.5.3 Constantes A–I: relación con el estudio del autor y valores propuestos — [SE CONSERVA]
+El estudio del autor (`PapersMalaria/Fisiología de la sangre en hembras Anopheles…md`) se contrastó con las fuentes (C.13.1). Resultado general: **da un valor para *coluzzii* "por defecto" y sólo difiere por especie en el techo de lote, la sonda y las comidas por ciclo**; ninguna cifra por especie está respaldada por una fuente primaria verificada en la tabla de C.13.1. Se usa el valor de *coluzzii* en las seis filas y se marca `[EP]` donde se hereda.
+
+**Observación de escala (resuelve R3-1).** Sólo importan las **razones** entre `blood_meal_target_ul`, `first_cycle_target_ul`, la mediana de comida y la cifra de huevos: el número de comidas por ciclo depende de las razones umbral/mediana y σ; los huevos, de `eggs_per_ul × mediana`. Por eso el valor absoluto en µL es una convención de unidades. El 223 del plan madre no estaba calibrado contra un volumen medido: era la consecuencia de fijar una comida de 0,3 µL, diez veces menor que cualquier medida publicada (1,7–5,7 µL, C.13.1 fila 11).
+
+| Constante del estudio | Clave | Plan madre / YAML hoy | Valor propuesto | Tier y fuente | Estado frente a la verificación |
+|---|---|---|---|---|---|
+| A | `blood_meal_target_ul` | 0,5 | **2,5** µL | `[EP derivado]`: ≈ 83 % de la mediana de comida; con ello una comida típica basta (P = 73 %) y 27 % necesita una segunda | El estudio la deriva de la cifra de 3 µL (Takken 2024) y de Knöckel 2013. La cifra de 3 µL **no tiene base primaria rastreable** (cita un estudio de termografía); Knöckel 5,7 ± 1,53 µL está confirmado. Sólo la razón importa (arriba). |
+| B | `first_cycle_target_ul` | 0,8 | **5,0** µL (≈ 1,7 comidas medianas) | `[EP derivado]`, de Charlwood 2003 (0/32 con una comida, vírgenes de laboratorio) y Charlwood 2012 (comidas los días 2 y 4, Ghana) | Ver E06 (C.9.4): con 5,0 la fracción que arranca con 2 comidas (83 %) supera la banda de laboratorio de Charlwood (16–50 %); D-3.6 |
+| C | `blood_meal_size_ul` (mediana) y `blood_meal_size_sigma_log` | 0,3 (media), σ sin valor | **3,0** µL y **0,30** | `[EP]`: σ = 0,30 ≈ CV 31 %, cercano al CV de laboratorio 27 % (Knöckel 2013, `[P]`, confirmado, *An. gambiae* G3, membrana). En campo el estudio sugiere 0,40–0,45 `[EP]` | Mediana de 3,0 µL: dentro del rango de medidas 1,7–5,7 µL. Campo puede ser mayor dispersión (Q3-1) |
+| D | `meal_size_min_ul` | 0,1 | **0,3** µL | `[EP]`, sin equivalente publicado | Sin cambio de evidencia |
+| E | `blood_meal_refractory_days` | 0,5 | **retirada**; la sustituye la curva (C.5.4) | `[P]` Takken 2001 (*An. gambiae* s.s.), 0 % a 3 y 24 h; 7 % a 40 h; 27 % a 48 h; 68 % a 72 h | Confirmado en el resumen. El estudio "corrige" 68 a 67 %: error del estudio (67 % es el máximo de los controles). Supresión de Uehara 2026 hasta 72 h: confirmada, **pero el diseño no mide más allá de 72 h**, así que no prueba "≥ 72 h". |
+| F | `eggs_per_ul` y techo | 223 | **36** huevos/µL (mediana de comida 3,0 → ≈ 113 huevos con la media 3,14) y `egg_batch_max` **180** | `[EP]` calibrado: 111,67 ± 5,36 huevos/hembra (Nkahe 2020, laboratorio, *coluzzii*, sin medida de volumen) dividido por la media de comida; techo 180 `[P]` de Yaro 2006 (182,5 forma M, 162,0 forma S, 186,3 *arabiensis*; la diferencia **no es significativa** tras corregir por tamaño corporal) | El estudio propone 40 con un umbral V0 = 0,5 µL y techos distintos por especie (180/160/185/90). **No se adopta V0** (su único respaldo es una síntesis secundaria; añade una clave sin valor medido) ni los techos por especie (Yaro: sin diferencia significativa; el 90 de *funestus* no se pudo verificar). Resuelve R3-3 (C.5.9). |
+| G | `probing_success_rate` | 0,465–0,99 (plan), **retirada 2026-12-01** | 0,9 (*funestus* 0,7) si se reintroduce | `[EP]`: las cifras publicadas (0,89–0,95, laboratorio) son éxito por oportunidad de alimentación, no por sondeo | Ver D-3.9 |
+| H | `meals_per_cycle_mean` | "—" | **no se crea** | Sale de A, B, C (≈ 1,27 en ciclos posteriores, 2,12 en el primero, con los valores de arriba) | Coherente con el estudio ("idealmente emergente") y con el plan madre (línea 3346). Se mide en E03 (C.9.1) |
+| I | `cycle_duration_days`, `first_cycle_days` | 2,0 y 4,0 | **sin cambio** (2,0 y 4,0) | `[A]` heredado. El estudio propone 2,65 (Charlwood 2012); es un **intervalo entre comidas inferido** por correlaciones cruzadas en una muestra mayoritariamente forma M, que incluye búsqueda de charca; el propio estudio dice que la parte fisiológica sería 2,0–2,3 | Hallazgo P-l: con la máquina de estados actual el intervalo real es 5 d (7 d en el primer ciclo); **cambiar la clave no lo corrige**. D-3.10 |
+
+*Marcas.* Los valores de A, B, C, D, F y H **[SE CONSERVAN]** (§6.8, §6.9). E **[SUPERADO]**: `blood_meal_refractory_days` se retira y la sustituyen `postprandial_start_h` y `postprandial_end_h` (24 y 72 h). G **[SUPERADO]**: `probing_success_rate` no se reintroduce. I **[SE CONSERVA]** el valor; su significado pasa a ser maduración desde la última ingesta (D-11 (a)) y el intervalo de 5 d se resuelve por construcción (§6.10).
+
+#### C.5.4 Inhibición postprandial: curva de Takken (D-3.2 b) — [SUPERADO] el mecanismo, [SE CONSERVAN] los datos
+El Paso 3 sustituía `blood_meal_refractory_days` por una curva por especie: `postprandial_reopen_h = [24, 40, 48, 72]` y `postprandial_reopen_p = [0.0, 0.07, 0.27, 0.68]`, leídas como función de distribución del tiempo de reapertura. Al alcanzar el objetivo se sorteaba una sola vez `u ~ U(0,1)`, se invertía la interpolación lineal de la curva (con `h = 72 h` si `u > 0,68`; los controles de Takken recuperan el nivel previo a las 72 h, `[EP]`) y se guardaba `reopen_after_min = minuto del aterrizaje + 60·h`, que la cascada evaluaba por fase. **[SUPERADO]** por la rampa `r(Δ)` de §6.3 (24–72 h), que da lo mismo con dos escalares; la curva con listas queda como opción D-3 (b). Se conservan:
+
+*   Interpretación `[EP]`: los porcentajes de Takken son fracción de respondedoras en olfactómetro, y los controles respondieron entre 35 % y 67 %; usarlos como probabilidad absoluta por intento es conservador (reabre más despacio que relativo al control). El plan lo mantiene absoluto y lo declara (Q3-4).
+*   Valores de las seis filas: los de *An. gambiae* s.s. `[P]` en `gambiae_ss`; `coluzzii`, `arabiensis`, `funestus`, `melas`, `stephensi` los heredan, `[EP]` (no hay datos comparativos por especie en el estudio ni en la verificación).
+*   **[SUPERADO]** el «alcance real de la curva» del Paso 3 (con la máquina actual la hembra pasa 120 h en `BLOOD_FED`…`GRAVID`, así que `reopen_after_min` ya vencía al volver a `HOST_SEEKING`): con B no hay máquina que oculte la curva.
+
+#### C.5.5 Día animal — [SUPERADO]
+Aplicaba la misma regla de volumen a la rama `f.animal`. El plan de calibración de picaduras quita esa rama (§7.2); cada aterrizaje es una comida con volumen.
+
+#### C.5.6 Multipicadura en la cascada (D-3.1 a) — [SUPERADO] (segunda ronda de vuelo)
+La segunda pasada `fly`/`apply` por ronda, la regla de parada (objetivo, presupuesto diario, tope de 8 comidas por hembra y día) y la pregunta del consumo de presupuesto por aterrizaje (Q3-7) quedan superadas por el bucle por fase de §6.4. Se conserva la asignación de códigos de flujo, aprovechable por §6.4 (B usa el código 8 para el volumen `v` y un código nuevo para el adelgazamiento):
+
+*   **R3-7 y flujos aleatorios:** `stream_of` mezcla `uid`, `día<<20` y `fase+1` por XOR (`mosquito_submodel.cpp:726–731`). Se añade el código de **ronda**: la ronda 0 conserva exactamente los sorteos actuales (paridad bit a bit con el golden), y las rondas ≥ 1 usan `código + 16·ronda`. Códigos: 0–3 vuelo por fase, 7 clase de huésped del día animal (`:779`; también con ronda), 8 volumen `v`, 9 curva de reapertura. `v` y la curva salen de `stream_of` y no del `rng_` compartido, para no alterar la secuencia de transmisión de los escenarios existentes. Tests: paridad de la ronda 0 contra el golden y reproducibilidad con 1 y N hilos.
+
+#### C.5.7 Reabrir la búsqueda sin sitio de oviposición — [SUPERADO]
+Hoy, sin charca, la hembra explora 7 días y abandona el lote (P-j). La decisión D-3.8 (desde qué estados puede volar la hembra) queda superada por la propensión continua (§6.3–§6.4): el «más picaduras sin sitio de puesta» emerge sin mecanismo aparte.
+
+#### C.5.8 Reloj de inanición propio (D-3.5, recomendada) — [SE CONSERVA] como `clock_h`
+*   Campo `days_unfed` (int16): días **en `HOST_SEEKING`** desde la última ingesta de sangre, parcial o completa. Los días de `BLOOD_FED`, `RESTING`, `EGG_MATURING`, `GRAVID` y `OVIPOSITION_SEEKING` no cuentan. La ingesta lo pone a 0. Mata a `>= host_seeking.starvation_days` (7), sólo en `HOST_SEEKING`, como hoy. `gonotrophic_timer` queda sólo para las duraciones de estado: se retira su incremento en `HOST_SEEKING` (P-f) y `days_unfed` se incrementa en `advance_day` antes de la comprobación de muerte.
+*   Sustituye a `days_since_target_reached` del plan madre (que no se reiniciaba con comidas parciales). La recomendación y su respaldo están en D-3.5.
+
+*Diferencia en B:* `clock_h` guarda la hora de la última ingesta **o puesta**, y la muerte por inanición se aplica a toda hembra, no sólo en `HOST_SEEKING` (§6.6, D-6).
+
+#### C.5.9 Lote de huevos y techo (resuelve R3-3) — [SE CONSERVA]
+```
+huevos = min(egg_batch_max, round(blood_volume_ul × eggs_per_ul))        al ovipositar
+```
+
+*   Se elimina `draw_egg_batch` del camino de puesta. Se retiran `egg_batch_n`, `egg_batch_min`, `egg_batch_mean` y `feeding_success_rate` del bloque `gonotrophic`; `egg_batch_max` se conserva y pasa de 170 a **180**.
+*   R3-3 (clamp 170 frente a 178): el 170 truncaba los lotes que la fórmula del plan madre predecía (178 con 0,8 µL). Con los valores de C.5.3, un lote de ciclo posterior (≈ 113) queda lejos del techo, y el del primer ciclo (dos comidas ≈ 6 µL ≈ 216) lo alcanza: el primer lote es 180 salvo comidas pequeñas. El techo es físico, no un artefacto del umbral.
+*   Q3-9 (comidas después del objetivo) se resuelve con la regla simple: el lote usa `blood_volume_ul` en el momento de la puesta; una ingesta posterior al objetivo (C.5.7) suma hasta el techo.
+*   **Retirada de la dependencia térmica (D-3.3 a, recomendada):** el modificador `birth_rate_modifier(T)` ya no se aplica al lote. Consecuencia: `birth_rate.hpp` y `thermal.efd_max_eggs_per_day`, `efd_tmin_c`, `efd_tmax_c` pierden su único lector (`efd_topt_c` lo sigue leyendo `pool_cohort_bank.cpp:328`); se retiran siguiendo el criterio del CHANGELOG del 2026-12-01 (claves sin lector). Si el autor prefiere conservarlas, no es un cambio del Paso 3.
+*   **Efecto sobre los nacimientos (a comprobar):** con el techo en 180, el lote deja de ser unimodal: ≈ 108 con una comida típica y 180 cuando se acumulan ≈ 5 µL o más (primer ciclo y ≈ 27 % de los posteriores); la media por puesta es mayor que los 113 usados para calibrar (≈ 130 estimado a mano, `[EP]`). Antes de fusionar se compara huevos por hembra y día con el motor actual (`tools/equilibrium_check.py`) y se documenta la media simulada del lote. Un tope por rendimientos decrecientes (Roitberg y Gordon 2005) sería una alternativa al clamp duro.
+*   La retirada de las claves térmicas va en un **commit propio y revertible**, separado del cambio de comportamiento, para poder atribuir regresiones.
+*   `pool_search_` llama hoy a `draw_egg_batch_(temp de la celda de la charca)`; se sustituye por el cálculo de arriba.
+#### C.5.10 Campos nuevos del SoA — [SUPERADO]
+Los tres campos del Paso 3 (`blood_volume_ul`, `reopen_after_min`, `days_unfed`; 10 bytes por mosquito) los sustituyen `blood_ul` y `clock_h` (§6.1; +4 B netos, §6.7). Se conserva el recordatorio de qué va a otros pasos y dónde hay que tocar:
+
+Los tres: `push_back`, `swap_with_last`, `resize`/`trim` en los cuatro sitios que crean adultos (constructor vía `push_adult_`, `seed_scenario`, emergencia desde charcas y el bloque de siembra). `inseminated`, `nights_uninseminated`, `swarm_site_id`, `ovarian_stage`, `gonotrophic_arrest` y `age_days` del plan madre van a los pasos 6 y 8 (C.7). Memoria: 10 bytes por mosquito (≈ 10 MB por millón).
+
+#### C.5.11 Orden de ejecución — [SUPERADO]
+Lo sustituye el plan por pasos B0–B8 de §9.
+
+### C.6. Claves de configuración — [PARCIAL]
+Superficies: (1) `mal-core/config/model_constants.yaml`, (2) `mal-core/src/mal_core/config_validation.py`, (3) `mal-core/src/mal_core/abm/include/mal_abm_fast/config.hpp` (`GonotrophicCfg` ~398, `SpeciesRow` ~131), (4) `.../abm/src/config.cc` (~1042–1067), (5) `.../abm/src/config_dump.cpp` (~312–321) más el golden de `test_config_engine_golden.cpp`.
+
+**Estado real.** Las claves de sangre ya existen en **cada una de las seis filas de especie** (`coluzzii`, `gambiae_ss`, `funestus`, `arabiensis`, `melas`, `stephensi`): `blood_meal_target_ul`, `first_cycle_target_ul`, `blood_meal_size_ul`, `meal_size_min_ul`, `blood_meal_refractory_days`, `eggs_per_ul`, `arrested_daily_survival` (líneas 80–86, 115–121, 150–156, 185–191, 221–227, 256–262). No son claves globales nuevas. El plan madre habla de "constante global" en algunas tablas: la fila manda. La validación ya exige `first_cycle_target_ul > blood_meal_target_ul` (`config_validation.py:508`).
+
+*Estado frente a §6.9.* Se conservan los valores de `blood_meal_target_ul`, `first_cycle_target_ul`, `blood_meal_size_ul`, `blood_meal_size_sigma_log`, `meal_size_min_ul`, `eggs_per_ul`, `egg_batch_max`, `oviposition.seed_batch_eggs`, la retirada de `feeding_success_rate`, `egg_batch_n/min/mean` y de las claves térmicas del lote, y la retirada de `blood_meal_refractory_days`. **[SUPERADAS]** `postprandial_reopen_h/p` (las sustituyen `postprandial_start_h/end_h`) y `probing_success_rate` (no se crea).
+
+| Clave | Ubicación | Acción | Valor | Tier |
+|---|---|---|---|---|
+| `blood_meal_target_ul` | fila | valor | 2,5 | EP derivado |
+| `first_cycle_target_ul` | fila | valor | 5,0 | EP derivado |
+| `blood_meal_size_ul` | fila | valor; el comentario pasa a "mediana" | 3,0 | EP |
+| `blood_meal_size_sigma_log` | fila | **nueva** | 0,30 | EP (laboratorio 0,27 CV, Knöckel 2013 P) |
+| `meal_size_min_ul` | fila | valor | 0,3 | EP |
+| `blood_meal_refractory_days` | fila | **retirada** | — | sustituida por la curva |
+| `postprandial_reopen_h` | fila | **nueva** (lista de 4) | [24, 40, 48, 72] | P (Takken 2001), EP fuera de *gambiae* s.s. |
+| `postprandial_reopen_p` | fila | **nueva** (lista de 4) | [0.0, 0.07, 0.27, 0.68] | idem |
+| `eggs_per_ul` | fila | valor | 36 | EP calibrado (R3-1) |
+| `probing_success_rate` | fila | **nueva si D-3.9 (a)** | 0,9 (*funestus* 0,7) | EP |
+| `gonotrophic.egg_batch_max` | global | valor | 180 | P (Yaro 2006) |
+| `gonotrophic.feeding_success_rate`, `egg_batch_n`, `egg_batch_min`, `egg_batch_mean` | global | **retiradas** | — | P-c, P-g, P-h |
+| `oviposition.seed_batch_eggs` | `oviposition` (nombre propuesto) | **nueva** (D-3.7 a) | 120 | A (hereda el `egg_batch_mean` actual; sin relación con la sangre) |
+| `thermal.efd_max_eggs_per_day`, `efd_tmin_c`, `efd_tmax_c` | `thermal` | **retiradas si D-3.3 a** | — | sin lector |
+
+*   **Versión:** `version: 4` → `5` en el YAML, entrada en `mal-core/config/model_constants-CHANGELOG.md` (retiradas, claves nuevas, la corrección de la línea 84 y la **revocación** de la retirada de `probing_success_rate` si D-3.9 (a)), y regenerar el golden y `docs/concepts/generated/` con `tools/gen_concepts_values.py`.
+*   **Validación nueva:** listas `postprandial_reopen_*` de igual longitud, `h` creciente, `p` en [0,1] y no decreciente; `blood_meal_size_sigma_log >= 0`; `egg_batch_max >= 1`. La invariante `min <= mean <= max <= n` se elimina.
+*   `meals_per_cycle_mean`: no se crea (H).
+*   `mort_cap` (`model_constants.yaml:325`) no interviene en el Paso 3; no se toca.
+### C.7. Límite con el Paso 6 (estación seca) y el Paso 8 (machos) — [PARCIAL]
+**Se queda en el Paso 3:** enum (retirar `MATE_SEEKING`; `ARRESTED` sólo con D-3.11 b), volumen, umbrales, reset, curva, reloj `days_unfed`, lote con techo, multipicadura, claves de sangre.
+
+**Pasa al Paso 6 (diferido por el autor, sólo conceptual):** `ARRESTED` y sus transiciones, `gonotrophic_arrest`, `ovarian_stage`, `age_days` (Q3-8), `gonotrophic_arrest_prob_dry`, `aestivation_supported` y la curva térmica de supervivencia en arresto. Las claves por fila `arrested_daily_survival` y `aestivation_supported` ya existen en el YAML y no se tocan. El Paso 3 **no depende** del Paso 6.
+
+**Pasa al Paso 8:** `inseminated`, `nights_uninseminated`, `swarm_site_id`, el apareamiento que sustituye a `MATE_SEEKING`, el estado de los machos (hoy `TENERAL`, no se toca).
+
+*Marcas.* **[SUPERADO]** que `ARRESTED` y el retiro de `MATE_SEEKING` sean parte del enum del Paso 3 (§7.5): el arresto sería una propiedad (`ovarian_arrest`) y `MATE_SEEKING` una etiqueta del Paso 8. **[SE CONSERVA]** el reparto: estación seca al Paso 6 (diferido), inseminación y enjambres al Paso 8.
+
+### C.8. Archivos que tocan — [PARCIAL]
+#### C.8.1 Archivos (verificados contra el código el 2026-12-03)
+Las filas de enum, SoA, `viz_tx.cpp`, `debug_parquet_writer.cpp`, `test_gonotrophic.cpp` y la segunda ronda se sustituyen por el mapa de §3.5; el resto (configuración, lote, parser de escenarios, ledger, `tools/`, documentación) **[SE CONSERVA]**.
+
+| Fichero | Cambio |
+|---|---|
+| `mal-core/src/mal_core/abm/include/mal_abm_fast/gonotrophic_cycle.hpp` | Enum (C.5.1), `GonotrophicParams`, `ceil` en `BLOOD_FED`, caso `ARRESTED` sólo con D-3.11 b |
+| `.../include/mal_abm_fast/mosquito_state.hpp` | Tres campos (C.5.10) |
+| `.../src/mosquito_submodel.cpp` | `cascade_feeding_pass` (regla, ronda extra, día animal), `advance_day` (inanición, reset), `pool_search_` (lote), `push_adult_`/`swap`/`resize`, `stream_of`, retirada de `draw_egg_batch` |
+| `.../include/mal_abm_fast/mosquito_submodel.hpp` | Declaraciones (`draw_egg_batch`, `:51,187`) |
+| `.../include/mal_abm_fast/species_params.hpp`, `src/species_params.cpp` | Sólo el espejo heredado `gonotrophic_days` (`species_params.hpp:69–73`); no tiene claves de sangre. Las filas se cargan en `config.hpp:185–198`, `config.cc:703–723` y `config_dump.cpp:133–146` |
+| `.../include/mal_abm_fast/config.hpp`, `src/config.cc`, `src/config_dump.cpp` | `GonotrophicCfg`, `SpeciesRow`, carga, volcado; retirada de claves |
+| `.../include/mal_abm_fast/birth_rate.hpp` y `wire.hpp` (comentario línea 127) | Retirar si D-3.3 a |
+| `.../src/pool_runtime.cpp:199` | Lee `oviposition.seed_batch_eggs` |
+| `.../src/seeding.cpp:340–344`, `include/mal_abm_fast/seeding.hpp:73` | Parser: `blood_volume_ul`, `cycles_completed` en agentes; sin `ARRESTED` |
+| `.../src/viz_tx.cpp:609–625` (`case MATE_SEEKING` en :612), `src/debug_parquet_writer.cpp` (`case MATE_SEEKING` en :25: rompe la compilación con `-Wswitch` si no se quita) | Quitar el caso; campos de volumen en el Parquet de depuración (Q3-11) |
+| `.../include/mal_abm_fast/bite_ledger.hpp:33` (y su `.cpp` y consumidores) | `BiteEvent` gana volumen de la comida y volumen acumulado (C.5.2) |
+| `mal-core/src/mal_core/habitat/config.py:73` | Lista `blood_meal_refractory_days` como clave de fila: actualizar |
+| `mal-core/config/model_constants.yaml`, `model_constants-CHANGELOG.md`, `mal-core/src/mal_core/config_validation.py` | Sección 6 |
+| `.../tests/test_gonotrophic.cpp:79–110,127–132,142–148,482–485`, `test_mosquito_submodel.cpp:224–245` (`draw_egg_batch`), `test_scenario_seeding.cpp:380–385` (esperaba que `MATE_SEEKING` se rechazara) y `:543–545`, `test_config.cpp:10,262–270,312–315` (incluye `birth_rate.hpp`, prueba `egg_production_rate`), `test_config_engine_golden.cpp`, `mal-core/tests/test_config_validation.py:120,498,548` | Tests nuevos y ajustes |
+| `.../tests/scenarios/E03.json`…`E06.json`, `E11.json`, `catalog.yaml`, `test_scenarios.py`; reescritura de la expectativa de E01 (D-3.5) | Sección 9 |
+| `tools/equilibrium_check.py:62–63`, `tools/check_no_constants.sh:93` (`check_absent` sobre `birth_rate.hpp`) y `:98`, `tools/gen_concepts_values.py:67` | Consumen claves o ficheros retirados |
+| `mal-core/src/mal_core/config_validation.py:281–283,458,508,745–753,771–776` | Validación `thermal.efd_*`, invariante `egg_batch_*`, claves por fila |
+| `.../src/seeding.cpp:713–714` | Segundo parser de estado por nombre |
+| `docs/concepts/abm/odd-2010-malariasentinel.tex` (línea 341 y lote de huevos, curva, reloj) y `docs/concepts/generated/` | Mismo PR (AGENTS.md) |
+
+#### C.8.2 Conflictos con los pasos 6, 2c, 2d y 8 — [SUPERADO]
+La tabla de conflictos y el orden de merge propuesto (Paso 3 → 2c → 2d → 8) quedan superados por D-9 y por §7.2–§7.3: el 2c se reformó como calibración de picaduras y el Paso 3 está aplazado.
+
+### C.9. Escenarios y criterios de aceptación — [SE CONSERVA]
+Regla del autor: el criterio de E03–E06 y E11 es una **afirmación de la literatura comprobable**, no un valor interno. Cada uno indica su fuente, el nivel de verificación y qué parte es sólo mecánica. Los cálculos a mano se hicieron con una simulación Monte Carlo (400 000 réplicas) y una comprobación analítica independiente; deben repetirse con el código real.
+
+**Valores de partida para los cálculos:** mediana 3,0 µL, σ_log 0,30, umbral posterior 2,5 µL, umbral del primer ciclo 5,0 µL.
+
+| Fracción acumulada que alcanza el umbral tras k comidas | k = 1 | k = 2 | k = 3 | comidas medias |
+|---|---|---|---|---|
+| Primer ciclo (5,0 µL) | 4,4 % | 83,1 % | ≈ 100 % | 2,12 |
+| Ciclos posteriores (2,5 µL) | 72,9 % | ≈ 100 % | ≈ 100 % | 1,27 |
+
+#### C.9.1 E03 — Multipicadura
+
+*   **Criterio de la literatura `[P]` (propuesto, recomendada)**: la fracción de hembras con más de una comida humana en un ciclo gonotrófico está entre **11 % y 26 %**. Fuentes: Scott et al. 2006 (11 % *gambiae*, 14 % *funestus*, Kenia); Norris et al. 2010 (18,9 % *arabiensis*, infraestimado 3–5 puntos por el método de tres alelos); Das et al. 2017 (23,2 % *funestus*, 25,7 % *gambiae* s.s., Zambia). Verificado: Norris (resumen); Scott y Das desde los archivos del repo, no reverificados.
+*   **Población evaluada:** hembras en ciclos posteriores al primero (`cycles_completed >= 1`), una cuenta por ciclo; el primer ciclo (≈ 96 % con ≥ 2 comidas por diseño) se excluye porque los estudios son de hembras paras.
+*   **Qué miden y qué no:** comidas de **distintos humanos** por genotipado; no miden picaduras por noche ni interrupciones. El modelo cuenta cualquier segunda comida, así que su cifra es una cota superior de la medida.
+*   **Cálculo con los valores propuestos:** 27,1 % de las hembras de ciclos posteriores necesitan una segunda comida (`k ≥ 2`), 1,1 puntos por encima de 26 %. Con σ_log = 0,45 sería 34 %. **Hallazgo: el criterio falla por poco con los valores del estudio**; el autor decide si ajustar (la razón umbral/mediana) o ampliar la banda con la corrección de Norris (hasta ≈ 29–31 %). Se publica como `report` con la banda hasta que se decida; no se cierra como `gate` (D-3.6).
+*   **Parte mecánica (`gate`)**: con `overrides` mediana = 1,0 µL, σ = 0 y `probing_success_rate` = 1 (o sin sonda), toda hembra sembrada en `HOST_SEEKING` con `cycles_completed = 0` hace exactamente **5** picaduras **hasta su primer `BLOOD_FED`** (`1,0 × 5 >= 5,0`); se cuentan sólo los eventos anteriores a ese cambio de estado (el ciclo siguiente queda fuera), y el ledger muestra un evento por picadura con el volumen acumulado: 20 hembras → 100 eventos, condicionado a que el presupuesto de vuelo lo permita en `days: 10` (Q3-7). Si D-3.9 mantiene la sonda con `p < 1`, el recuento pasa a negativo-binomial y se fija `p = 1` por `overrides`.
+
+#### C.9.2 E04 — Una sola comida no arranca el ciclo de una hembra virgen
+
+*   **Criterio `[P]` (recomendada)**: tras **una** comida, ninguna hembra virgen/recién emergida desarrolla huevos: **0/32** (Charlwood 2003, Tabla 5, *An. gambiae* forma M, São Tomé, vírgenes de pupas de campo, disecadas 24–48 h tras la comida; el texto dice que muchas "parecían alimentadas hasta la repleción"). Cota superior unilateral al 95 % para 0/32: 8,9 %. Verificado con el texto completo (PMC161788).
+*   **Prueba:** N = 200 hembras sembradas en `HOST_SEEKING` con `cycles_completed = 0` y `blood_volume_ul = 0`; criterio: la fracción cuya **primera** picadura deja `blood_volume_ul >= first_cycle_target_ul` es ≤ 8,9 %.
+*   **Cálculo a mano:** `P(una comida ≥ 5,0 µL) = 4,4 %` → esperado 8,8 ± 2,9 de 200; límite 17,8 → `P(≥ 18) ≈ 0,1 %`. Pasa con σ_log = 0,30; con σ_log = 0,5 sería 15 % y fallaría.
+*   **Límite del criterio:** son vírgenes de laboratorio; Lyimo y Takken 1993 dan 21 % de pre-grávidas en campo y 92,6 % en vírgenes (resumen, `[P]`). Se redacta "virgen o recién emergida", no "toda hembra".
+*   **Parte mecánica**: hembra con `blood_volume_ul` = 1,0 sembrado y comida σ = 0 de 3,0 µL: 4,0 < 5,0, sigue en `HOST_SEEKING` tras la primera picadura (el evento lo registra); con D-3.1 puede volver a picar esa noche y arrancar el ciclo en la segunda (la expectativa v1 "sigue en `HOST_SEEKING` esa noche" ya no vale).
+
+#### C.9.3 E05 — Lote ligado al volumen, con techo
+
+*   **Criterio `[P]` cualitativo + `[EP]` cuantitativo:** no hay pendiente verificada de huevos por µL (Briegel 1990, Hogg 1996 y Sangaré 2013 sólo con resumen, sin pendiente; Roitberg y Gordon 2005 da rendimientos decrecientes de la fecundidad con el peso de la comida, `[P]` cualitativo). Criterio publicable: el lote medio de hembras que completan el ciclo con una comida está entre **101 y 186 huevos** (Nkahe 2020 laboratorio 111,67; Yaro 2006 campo 162,0–186,3; Yaro 2012 101–173 según estación; los últimos desde archivos del repo, no reverificados).
+*   **Cálculo:** `36 × 3,14 = 113` → dentro. Con mediana 3,0 y σ = 0: 108.
+*   **Parte mecánica (`gate`)**: dos hembras con σ = 0, mediana 3,0: A sembrada con 2,0 µL (parcial) → 5,0 → lote `min(180, 180) = 180`; B sembrada con 0 y `cycles_completed >= 1` → 3,0 → lote 108; una tercera sembrada con 4,0 µL y `cycles_completed >= 1` pica 3,0 → 7,0 µL → 252 → **180** (techo). Se compara por hembra, `huevos = min(180, round(v × 36))`, sin cociente entre lotes.
+*   Riesgo: con proporcionalidad estricta sin techo el primer lote sería ≈ 216; la literatura (Yaro 2006) no lo respalda, de ahí el techo.
+
+#### C.9.4 E06 — Primer ciclo necesita más de una comida
+
+*   **Criterio `[P]` (recomendada, parcial)**: (i) tras una comida arranca ≤ 8,9 % (0/32); (ii) tras tres comidas arranca ≥ 70 % (10/14 = 71 % en estadio V, 12/14 en ≥ II); y como **`report`** (iii) tras dos comidas, 16 % (≥ III, 8/50) a 50 % (≥ II, 25/50). Fuente: Charlwood 2003, Tabla 5; confirmada con el texto completo. Campo, Ghana: comidas los días 2 y 4 antes de la primera puesta (Charlwood 2012; resumen; inferido por correlaciones, `[P]` de calidad media).
+*   **Cálculo con los valores propuestos:** (i) 4,4 % pasa; (ii) ≈ 100 % pasa; (iii) 83 % **queda fuera** de 16–50 %. Con umbral 6,0 µL: 1,1 % / 54 % / 99,3 %; con 6,5 µL: 0,5 % / 39 % / 98 %.
+*   **Por qué (iii) es `report` y no `gate`:** la Tabla 5 disecó 24–48 h tras la comida; el estadio ovárico depende del tiempo transcurrido, no sólo del volumen, y Charlwood no define qué estadio equivale al "arranque" del modelo (la correspondencia es una decisión del autor). El modelo no tiene estadios foliculares.
+*   Sustituye la expectativa del plan madre ("dos comidas, 0,8 µL"), incompatible con 0,3 µL de comida (necesitaba tres).
+
+#### C.9.5 E11 — Inhibición tras la comida
+
+*   **Criterio `[P]` (recomendada)**: ninguna hembra busca huésped antes de 24 h tras alcanzar el umbral (0 % a 3 y 24 h, Takken et al. 2001, *An. gambiae* s.s., olfactómetro con olor de mano, 5 días, clase de talla grande; resumen confirmado), y la reapertura crece con el tiempo (7 % a 40 h, 27 % a 48 h, 68 % a 72 h) como **`report`**, porque es una sola fuente de laboratorio y los controles variaron entre 35 y 67 %.
+*   **Tensión con la literatura:** Klowden y Briegel 1994 describen búsqueda residual durante la maduración en *Anopheles* (resumen del repo, no reverificado por este documento). Con la curva (0 hasta 24 h) el modelo no reproduce esa búsqueda temprana: límite declarado.
+*   **Qué se puede probar:** con `aquatic = []`, la hembra queda en `OVIPOSITION_SEEKING` (D-3.8 b o c) sin lote que depositar; con D-3.8 (a) el escenario se reduce a una prueba unitaria de la función `p(h)` (valores en 24, 40, 48, 72 h) porque la hembra no vuela antes de 5 días (P-l). Con (c) la prueba es poblacional: la primera picadura posterior al objetivo ocurre a `h >= 24` en el 100 % de las hembras (`gate`), y la fracción acumulada por fase se compara con la curva (`report`).
+*   La expectativa del plan madre (12 h) y su banda quedan retiradas.
+
+#### C.9.6 Propiedad "pica varias veces en la vida, más si no hay dónde ovipositar"
+
+*   Varias comidas a lo largo de la vida: `[P]`. Ciclos de ≈ 2,3–2,65 d en campo (Charlwood 2003 y 2012); comidas múltiples en una fracción de ciclos (arriba, C.9.1). Se mide con las picaduras por hembra en `days: 10` frente a la expectativa de `cycle_duration`: ver D-3.10 (con el ciclo actual de ≈ 5 d el modelo da menos del doble de lo medido).
+*   Más picaduras sin sitio de oviposición: **no hay prueba directa publicada** (búsqueda en PubMed sin resultado; Chisulumi et al. 2022 no mide recebo; la cadena indirecta —el huésped se reabre con huevos maduros, Takken 2001— es `[EP]`). No se fija banda; el criterio es "la propiedad no está contradicha": con `aquatic = []`, el número de picaduras por hembra es mayor que con charcas accesibles (sentido, no magnitud).
+
+*Marcas.* **[SE CONSERVAN]** los criterios de literatura de E03, E04, E05 y E06 y sus cálculos a mano (§6.8, §7.6). E11 **[PARCIAL]**: la afirmación de literatura y la tensión con Klowden y Briegel 1994 se conservan; «qué se puede probar» (dependiente de D-3.8) queda superado por la prueba de la rampa de §7.6 (2). Las partes mecánicas que usan `probing_success_rate` o `OVIPOSITION_SEEKING` se reescriben con las propiedades de B.
+
+### C.10. Riesgos del Paso 3
+Se conservan los riesgos que siguen vigentes. **[SUPERADOS]**: R3-4 (ventana 12 h frente a la evidencia: la sustituye la rampa), R3-6 (vuelo por fases de inicio fijo), R3-7 (colisión de sorteos en la segunda ronda), R3-8 y R3-9 (claves retiradas y reset: incluidos en §9), R3-10 (`ARRESTED` sin caso en un `switch`), R3-12 (intervalo ≈ 5 d: resuelto por construcción, §6.10) y R3-16 (curva sin efecto con D-3.8 (a)).
+
+| # | Riesgo | Gravedad | Estado |
+|---|---|---|---|
+| R3-1 | Circularidad de `eggs_per_ul` | media | **Resuelto en lo que depende del plan** (C.5.3; `eggs_per_ul` sigue `[EP]`): el 223 no estaba calibrado con volumen; sólo importan las razones; `eggs_per_ul` = 36 se calibra con Nkahe (`[EP]`, sin volumen medido) y la mediana de comida |
+| R3-2 | Inanición 7 d frente a "día 3" (E01) | media | Parcialmente resuelto: D-3.5 (recomendada) y Q3-14 |
+| R3-3 | Clamp 170 frente a 178 | alta | **Resuelto** (C.5.9): techo 180 `[P]` Yaro 2006 |
+| R3-5 | Multipicadura la misma noche frente a intervalos de 6–24 h (Briegel y Hörler 1993, *An. albimanus*) y supresión de Takken | media | **Cerrado por el autor (D-3.1 a)**; matiz: la supresión de Takken es posterior a una comida **completa**; la evidencia sobre comidas parciales es de otras especies (Klowden y Lea 1978, *Aedes*, archivo del repo, no reverificado) |
+| R3-11 | **`probing_success_rate` retirada el 2026-12-01** (CHANGELOG línea 84; el validador la rechaza por `extra="forbid"`) | alta | D-3.9: reintroducirla es una revocación explícita |
+| R3-13 | Cifras del estudio no verificadas | media | C.13.1: el 3 µL (Takken 2024) sin base primaria; "rango 2–10 µL" no está en Takken 2024; "9–12 µL" es de *An. atroparvus*; 7/27/68 % de Takken confirmados (el 67 % era una confusión); autores de Uehara 2026 confirmados (Uehara, Dong, Duvall); lotes de *funestus* no verificables |
+| R3-14 | Primer ciclo: 83 % con dos comidas frente a 16–50 % de laboratorio | media | D-3.6 |
+| R3-15 | E03: la fracción de comidas múltiples (27 %) supera la banda 11–26 % por 1,1 puntos | media | D-3.6 |
+
+### C.11. Decisiones del Paso 3 — [PARCIAL]
+Las marcadas **RECOMENDADA** vienen de investigación y se presentan para revisión del autor (regla EGM 13). D-3.3, D-3.5, D-3.6 y D-3.12 siguen **abiertas** y se conservan completas; D-3.8, D-3.9, D-3.10 y D-3.11 están **[SUPERADAS]** y se resumen.
+
+#### D-3.3 — ¿Sobrevive el modificador térmico de la EFD en el lote? (investigada)
+
+Evidencia (agente de investigación, 2026-12-03; fuentes en `papers/anopheles-dynamics/`):
+
+*   EFD es una **tasa** (huevos por hembra por día; Villena et al. 2022, *Ecology*, texto completo, `[M]`), no un tamaño de lote. Shapiro et al. 2017 usan la picadura como inverso del ciclo gonotrófico y encuentran que acorta con T (0,193 d⁻¹ a 21 °C, 0,421 d⁻¹ a 34 °C; *An. stephensi*). Aplicar EFD(T) al lote **cuenta la temperatura dos veces** si el ciclo también depende de T (inferencia `[A]`).
+*   La curva de EFD del motor (Mordecai 2013) no es una medida de huevos por oviposición en *Anopheles*: el texto de Mordecai no se pudo leer; Shapiro 2017 atribuye la fecundidad de esa curva a *Aedes albopictus* (cita secundaria). Villena 2022 la rehizo con *An. gambiae* y *An. stephensi* y declara la curva muy incierta por debajo de ≈ 20 °C.
+*   El lote lo fija el tamaño corporal y la sangre: Lyimo y Takken 1993 (*An. gambiae*, resumen). Un efecto térmico llegaría vía la temperatura larval, no la de la charca al ovipositar.
+*   Evidencia directa de T sobre el lote en *Anopheles*: escasa (Phasomkusolsil 2011, dos temperaturas, *An. dirus*, resumen) y de signo opuesto al de una curva creciente hasta 25 °C.
+*   La temperatura sí acorta la duración del ciclo en *An. gambiae* (Afrane et al. 2005, Kenia, resumen).
+
+*   **(a) Sin modificador** — **RECOMENDADA.** `huevos = min(egg_batch_max, round(v × eggs_per_ul))`. Ventajas: coherente con la fisiología (el lote depende de sangre y talla), una sola dependencia térmica posible (el ciclo, trabajo futuro N6), menos claves. Desventajas: el modelo pierde la sensibilidad térmica de la fecundidad; si se quería conservar la caída de población a T extremas (> 30 °C, < 18 °C), habría que sustituirla por mortalidad dependiente de T (Christiansen-Jucht 2014, resumen). Falla cuando: se exige reproducir el efecto térmico observado en poblaciones sin otra vía.
+*   **(b) Con modificador** `× birth_rate_modifier(T)` sobre el lote. Ventajas: conserva la dependencia actual. Desventajas: curva que mezcla ciclo y lote, derivada de datos de *Aedes*, incierta a baja T; el lote deja de ser proporcional a `v`. Sólo defendible si el ciclo no depende de T y se declara que EFD(T) es un proxy de toda la dependencia térmica. Falla cuando: se añada T al ciclo (doble conteo).
+*   **(c) Efecto térmico en la duración del ciclo.** Mejor vía si se quiere T; respaldo cualitativo en Afrane 2005 y Shapiro 2017, sin función cuantitativa verificada para *An. gambiae* (Shapiro es *An. stephensi*). Fuera del alcance del Paso 3.
+
+No verificado: Mordecai 2013 en primera mano, Bayoh y Lindsay (fecundidad), Lunde 2013, Paaijmans 2013.
+
+#### D-3.5 — ¿Qué reloj mata por inanición? (investigada)
+
+Evidencia (agente de investigación, 2026-12-03):
+
+*   Hembras *An. gambiae* de laboratorio sin sangre ni azúcar, con agua: media 3,8 ± 0,1 d (n = 149, 18–31 °C, mediana 3 d; Manda et al. 2007, texto completo, `[P]`) y 1,8 d (Gary y Foster 2004, resumen, `[P]`). Con azúcar 17–24 d. La literatura da **2–4 d**, no 7, para una hembra sin ninguna ingesta; 7 es un techo.
+*   No hay dato para hembras que ya ingirieron sangre y luego pasan hambre (`[no verificado]`).
+*   Una hembra que digiere sangre no toma azúcar durante ≈ 2 días (Gary y Foster 2006, resumen); con sangre diaria y sin azúcar la media fue 16,2 d (Straif y Beier 1996, resumen). Una comida parcial aporta energía aunque no cierre el ciclo (Briegel y Hörler 1993; Takken 1998): que la parcial reinicie la inanición es **inferencia** de esos mecanismos, ningún estudio la mide.
+*   En campo las hembras alternan sangre y algo de azúcar (Beier 1996; Omondi 2022; Stone 2012): la inanición pura es el caso extremo.
+
+*   **(a)** Reloj con reinicio **sólo por comidas que alcanzan el objetivo** (días en `HOST_SEEKING`, o `gonotrophic_timer` como hoy). Ventaja: menor cambio. Desventaja: ignora la energía de una parcial: una hembra con tres parciales moriría igual; con `gonotrophic_timer` además mezcla duración de estado e inanición. Falla cuando: las parciales son frecuentes (primer ciclo).
+*   **(b)** Días desde la última comida que alcanzó el objetivo, **en cualquier estado**. Ventaja: un reloj. Desventaja: cuenta días en que no está limitada de energía; una hembra de ciclo largo (5–7 d, P-l) llega a `HOST_SEEKING` con el reloj casi agotado.
+*   **(c) Reloj propio `days_unfed`** — **RECOMENDADA**: cuenta días en `HOST_SEEKING` y se reinicia con **cualquier** ingesta de sangre; `starvation_days` queda en 7 (techo). Ventaja: separa inanición y ciclo; una parcial cuenta como ingesta. Desventaja: el 7 sigue por encima de la media de laboratorio (2–4 d) para una hembra recién emergida sin ingesta; una mortalidad creciente entre los días 2 y 7 sería más fiel y es una decisión de modelado, no un dato (Q3-14). Invariante a probar: una hembra que sólo alterna `OVIPOSITION_SEEKING` sin charca no acumula `days_unfed` (hasta el abandono a los 7 d). Falla cuando: se quiera que la inanición de una teneral sin ingesta coincida con 2–4 d.
+
+Consecuencia para E01/E02: la expectativa de E01 ("entrada en inanición el día 3") queda, con (c) y `starvation_days` = 7, sin respaldo en el motor; se propone reescribirla como "sin ingesta, sigue viva el día 3 y muere el día 7". E02 ("no muere antes del día 7") se mantiene.
+
+#### D-3.6 — Criterios de E03–E06 y E11 (investigada) y valor del umbral del primer ciclo
+
+Criterios propuestos en la C.9 (recomendados). Lo que queda para el autor:
+
+*   **(a) Valores del estudio** (primer ciclo 5,0 µL, σ_log 0,30): E04 y la parte (i)–(ii) de E06 pasan; (iii) de E06 (2 comidas: 83 % frente a 16–50 %) y E03 (27 % frente a 11–26 %) quedan en `report` con la brecha declarada. Ventaja: los valores salen del estudio y de Charlwood 2012 (comidas los días 2 y 4). Desventaja: dos criterios de literatura no se cumplen del todo. Falla cuando: el autor exige que los dos pasen como `gate`.
+*   **(b) Subir el primer ciclo a 6,0–6,5 µL** (σ_log 0,30): E06 pasa entera (1,1 %/54 %/99,3 % con 6,0; 0,5 %/39 %/98 % con 6,5). Ventaja: cumple la banda de laboratorio. Desventaja: 61 % de los primeros ciclos necesitan tres comidas con 6,5 µL, frente a las dos comidas inferidas en Ghana; la banda de Charlwood confunde tiempo y volumen. Falla cuando: se contrasta con Charlwood 2012.
+*   **(c) Criterio "≥ 2 comidas"** sin banda: pierde precisión; no mide el umbral.
+
+Recomendación de la investigación: **(a) con los criterios (i), (ii) como `gate` y (iii), E03 como `report`**, a revisar por el autor.
+
+#### D-3.8 — ¿Desde qué estados puede volar la hembra a picar tras alcanzar el umbral? — [SUPERADA]
+Opciones: (a) sólo desde `HOST_SEEKING` (como hoy), (b) además desde `OVIPOSITION_SEEKING`, (c) desde cualquier estado posterior a la comida con `p(h)`. La sustituye la propensión continua de §6.3–§6.4, que abre la cascada a toda hembra y modula la probabilidad de volar sin estados.
+
+#### D-3.9 — ¿Se reintroduce `probing_success_rate`? — [SUPERADA]
+La retiró el CHANGELOG el 2026-12-01 por no tener lector y el validador la rechaza. Las cifras publicadas (0,89–0,95, laboratorio) son éxito por oportunidad de alimentación, no por sondeo; el valor por especie (0,9; *funestus* 0,7) era `[EP]`. El diseño B no la reintroduce (§6.8). Si una intervención futura bloquea la picadura (ITN), habrá que representar la defensa del huésped por otra vía.
+
+#### D-3.10 — Intervalo entre comidas del modelo (≈ 5 d frente a 2,0 d y 2,3–2,65 d medidos) — [SUPERADA]
+Las opciones eran (a) no cambiarlo, (b) colapsar las transiciones de un paso, (c) reinterpretar `cycle_duration_days` como intervalo total (doble conteo con la búsqueda de charca). B lo resuelve por construcción (§6.10); `cycle_duration_days` pasa a ser maduración desde la última ingesta (D-11 (a)). El hallazgo P-l (C.3) sigue siendo el diagnóstico de partida.
+
+#### D-3.11 — ¿Se añade `ARRESTED` al enum? — [SUPERADA]
+Se recomendaba no añadirlo (el autor difirió el Paso 6); con B no hay enum guardado.
+
+#### D-3.12 — ¿Volumen continuo o recuento de comidas? (sin recomendación; propuesta del revisor de diseño)
+
+*   **(a) Volumen continuo** (este documento): lognormal, umbral en µL, lote ∝ volumen. Ventaja: el lote y E05 dependen del volumen; una comida parcial es un valor. Desventaja: 5–6 claves en µL cuyo valor absoluto es convención (R3-1); más campos y tests.
+*   **(b) Recuento de comidas:** al arrancar el ciclo se sortea `meals_needed` (1 o 2; q distinta en el primer ciclo, de Charlwood 2003 y Norris 2010) y se cuenta `meals_taken` (uint8); lote ∝ comidas, mismo techo. Ventaja: sin lognormal, σ, `meal_size_min_ul` ni float acumulado; mismos criterios de literatura de E03, E04, E06. Desventaja: se pierde la proporcionalidad continua con el volumen (E05) y la comida parcial no tiene tamaño; los umbrales en µL del estudio no se usan.
+### C.12. Preguntas abiertas del Paso 3
+Se conservan las que siguen vigentes. **[SUPERADAS]**: Q3-6 (`HOST_APPROACH` y `PROBING`), Q3-7 (presupuesto de vuelo por aterrizaje), Q3-8 (`age_days`; B activa `stage_age`, D-5), Q3-10 (versión del esquema: 5, §6.9), Q3-11 y Q3-12 (Parquet y parser: pasos B3 y B4) y Q3-17 (retirar la curva).
+
+*   **Q3-1 — σ_log del volumen en campo.** 0,30 sale del CV de laboratorio (27 %, Knöckel 2013); el estudio sugiere 0,40–0,45 en campo `[EP]`. Con 0,45 sube la fracción de comidas múltiples (34 %) y la del primer ciclo con una comida (12,8 %: viola 0/32).
+*   **Q3-2 — Valor absoluto del volumen.** Medidas primarias verificadas: 5,7 ± 1,53 µL (*An. gambiae* G3, membrana, Knöckel 2013); 1,65–1,84 µL (G3L, Lukenge 2024); 4,2 µL (*An. stephensi*, Graumans 2023); 3–4 µL (*An. coluzzii* en piel humana, Konopka 2026, archivo del repo). `blood_meal_target_ul` y `meal_size_min_ul` siguen `[EP]`.
+*   **Q3-4 — Interpretación absoluta o relativa de la curva de Takken** (C.5.4).
+*   **Q3-5 — Valores por especie:** la curva, `eggs_per_ul`, `egg_batch_max` y las razones de comida se heredan de *coluzzii* o *gambiae* s.s.; el 90 de techo y la sonda 0,7 de *funestus* del estudio no se pudieron verificar (el estudio cita PMC7955623 y un artículo de 2026 de *Parasites & Vectors*, ninguno abierto).
+*   **Q3-13 — Test de P-l:** un test que mida los días entre dos comidas de una hembra con `aquatic` inmediato.
+*   **Q3-14 — Inanición de una teneral:** ¿mortalidad creciente entre los días 2 y 7 en vez de umbral duro? (D-3.5).
+*   **Q3-15 — Qué estadio ovárico equivale al "arranque"** del modelo, para comparar con Charlwood 2003.
+*   **Q3-16 — Registrar las fuentes nuevas** en `papers/README.md` y `papers/REFERENCES.md` (no se tocaron en este paso) y citarlas en la documentación al implementar; la PR #64 rediseña el corpus.
+
+### C.13. Literatura y verificación — [SE CONSERVA]
+#### C.13.1 Verificación de las afirmaciones clave del estudio del autor
+
+| # | Afirmación | Veredicto | Valor verificado | Fuente (nivel) |
+|---|---|---|---|---|
+| 1 | "3 µL de media" por comida (Takken, Charlwood y Lindsay 2024, *Malar J* 23:161) | frase confirmada; **cifra sin base primaria**; "rango 2–10 µL" **no está** en esa revisión (viene de Briegel y Rezzonico 1985, *An. stephensi*) | la frase cita un estudio de termografía (Lahondère y Lazzari 2012) cuyo resumen no da volumen | PMC11112813 (texto parcial) |
+| 2 | Knöckel 2013: 5,7 ± 1,53 µL | confirmada | *An. gambiae* G3, hemoglobinometría, membrana, hematocrito 40 % | PMC3643899 (texto completo) |
+| 3 | Charlwood 2003: 1 comida 0/32; 2 comidas 8/50 (≥ III), 25/50 (≥ II); 3 comidas 10/14 (V) | confirmada, con matiz (vírgenes de laboratorio, disecadas 24–48 h tras comer) | Tabla 5 | PMC161788 (texto completo) |
+| 4 | Charlwood 2012: comidas los días 2 y 4, luego cada 2,65 ± 0,17 d | confirmada; **inferida por correlaciones cruzadas**, muestra mayoritariamente forma M, no un ciclo medido | 1 787 disecadas de 15 431 | PMID 22092441 (resumen) |
+| 5 | Takken 2001: 0 % a 3 y 24 h, 7 % a 40 h, 27 % a 48 h, 68 % a 72 h | confirmada; el estudio "corrige" a 67 %: **error del estudio** (67 % = máximo de controles; 66,7 % = fracción en estadio V) | controles 35–67 % | PMID 11119776 (resumen) |
+| 6 | Uehara 2026: supresión ≥ 72 h | parcial: el diseño sólo mide 24, 48 y 72 h | autores: Uehara, Dong, Duvall | PMC13234290 (texto completo) |
+| 7 | Nkahe 2020: 111,67 ± 5,36 huevos, sin volumen | confirmada con el resumen interno del repo | 9 604 huevos | resumen del repo |
+| 8 | Yaro 2006: 182,5 / 162,0 / 186,3 | cifras confirmadas; sin diferencia significativa tras corregir por talla; n y método no verificables | | PMID 17017216 (resumen) |
+| 9 | Norris 2010: 18,9 % de comidas múltiples, sin tamaño de comida | confirmada | método de tres alelos, infraestima 3–5 puntos | PMID 20595474 (resumen) |
+| 10 | Roitberg y Gordon 2005 (curva con rendimientos decrecientes); Briegel 1990; Fernandes y Briegel 2005 | cualitativo confirmado; **ninguna da huevos/µL** en el resumen. "Volúmenes > 9–12 µL" es de *An. atroparvus*, no un umbral de *gambiae* (que es 5–10 µL máximos y ala 2,8 mm) | | resúmenes |
+| 11 | Medidas de volumen no citadas por el estudio | 1,65–1,84 µL (Lukenge 2024); 4,2 µL (*An. stephensi*, Graumans 2023); *An. funestus* 3,4 ± 1,3 µL/mg (Nouage 2020, por peso) | | PMC / PLoS |
+| 12 | Techos por especie (180/160/185/90) | complejo gambiae: sin diferencia significativa; *funestus*: **no verificable** | | |
+
+#### C.13.2 Archivos de `papers/anopheles-dynamics/` creados para este paso
+
+`knockel-2013-blood-meal-volume-gambiae-hemoglobinometry.md`, `charlwood-2012-feeding-frequency-survival-gambiae-ghana.md`, `yaro-2006-reproductive-output-gambiae-molecular-forms-mali.md`, `roitberg-gordon-2005-blood-meal-fecundity-curve-gambiae.md`, `briegel-1990-fecundity-metabolism-body-size-anopheles.md`, `fernandes-briegel-2005-reproductive-physiology-gambiae-atroparvus.md`, `nouage-2020-funestus-blood-meal-size-metabolic-resistance.md`, `villena-2022-temperature-suitability-gambiae-stephensi-efd.md`, `lyimo-takken-1993-body-size-fecundity-pregravid-gambiae-tanzania.md`, `phasomkusolsil-2011-temperature-fecundity-dirus-sawadwongporni.md`, `afrane-2005-microclimate-gonotrophic-cycle-duration-gambiae-kenya.md`, `beck-johnson-2013-temperature-anopheles-population-dynamics-dde.md`, `shapiro-2017-temperature-mosquito-parasite-traits-stephensi.md`, `manda-2007-plant-sugar-survival-fecundity-anopheles-gambiae.md`, `gary-2004-honeydew-extrafloral-nectar-survival-anopheles-gambiae.md`, `gary-2006-diel-timing-frequency-sugar-feeding-anopheles-gambiae.md`, `straif-beier-1996-sugar-availability-blood-feeding-anopheles-gambiae.md`, `beier-1996-frequent-blood-restrictive-sugar-feeding-western-kenya.md`, `takken-1998-body-size-host-seeking-blood-meal-utilization-anopheles-gambiae.md`, `stone-2009-2012-sugar-deprivation-mesocosm-first-meal-choice.md`, `omondi-2022-natural-sugar-feeding-rates-anopheles-western-kenya.md`. Son resúmenes propios (cita, DOI/PMID, valores) sin texto con derechos. Casi todos se leyeron a nivel de resumen; los textos completos leídos: Charlwood 2003, Knöckel 2013, Uehara 2026, Villena 2022, Manda 2007, Stone 2012 y parcialmente Takken 2024.
+
+Ya existían y se usan: Takken 2001, Uehara 2026, Nkahe 2020, Norris 2010, Charlwood 2003, Briegel y Hörler 1993, Klowden y Briegel 1994, Klowden y Lea 1978, Das 2017, Konopka 2026, Yaro 2012. Se prevé citarlos en la documentación al implementar.
+
+#### C.13.3 Verificación pendiente
+
+*   No se ha ejecutado ningún test ni escenario: los cálculos de 9 son a mano y por Monte Carlo en Python.
+*   P-l (≈ 5 d) es lectura de código.
+*   Textos completos no leídos: Takken 2001, Charlwood 2012, Yaro 2006, Briegel 1990, Roitberg y Gordon 2005, Fernandes y Briegel 2005, Mordecai 2013, Takken 1998.
+*   Scott 2006, Das 2017, Yaro 2012, Klowden y Lea 1978 y Konopka 2026 se citan desde archivos del repo.
+*   No se leyó completo `test_mosquito_submodel.cpp` ni `test_scenarios.py`.
