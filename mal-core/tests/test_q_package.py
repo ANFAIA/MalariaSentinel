@@ -237,8 +237,11 @@ def test_the_cpp_model_gives_the_q_of_the_python_model(ws, tmp_path, family):
                            cascade_version=oracle.manifest["cascade_version"],
                            cascade_hash=oracle.manifest["cascade_params_hash"])
     approx = run_engine(ws, spec, species="coluzzii", wind_max_ms=0.0, mode="approx", round_model=path)
+    # option 4: q is read only for the females split to an animal (q = -1 for the others)
     q_cpp = approx.reference["q"]
-    np.testing.assert_allclose(q_cpp, m.predict(df), atol=2e-6)
+    split = q_cpp >= 0.0
+    assert 0 < split.sum() < len(q_cpp)
+    np.testing.assert_allclose(q_cpp[split], m.predict(df)[split], atol=2e-6)
     assert approx.manifest["heuristic_model"] == f"{family}:parity"
     assert approx.manifest["heuristic_mode"] == "approx"
     # common random numbers: the people index the model read is the one the oracle read
@@ -289,3 +292,23 @@ def test_the_package_runs_end_to_end_on_a_tiny_sample(tmp_path):
     assert g["engine_cost"]["per_wind"] and rep["pilot_seed_deviation"]["coluzzii"]["scales"]
     # HITL: the report carries verdicts for every point and does not mark anything accepted
     assert g["verdicts"] and "accepted" not in json.dumps(rep)
+
+
+@needs_binary
+def test_option_4_human_bites_equal_the_oracles_and_animal_bites_agree_in_expectation(ws, tmp_path):
+    """The reorder of the draws: the females not split to an animal fly the same cascade as in the
+    oracle (common random numbers), so the human meals are the oracle's, meal by meal in count; the
+    animal meals agree up to the error of q on the split females, under wind and in calm."""
+    from mal_core.abm.calibration.q_package.aggregate import animal_bites_per_female_day, bites_per_female_day
+
+    spec, _ = _small_scenario(n_f=4000)
+    rows = {}
+    for wind in (0.0, 3.0):
+        oracle = run_engine(ws, spec, species="coluzzii", wind_max_ms=wind, mode="oracle", debug=False)
+        approx = run_engine(ws, spec, species="coluzzii", wind_max_ms=wind, mode="approx", debug=False)
+        assert bites_per_female_day(approx.manifest) == bites_per_female_day(oracle.manifest)
+        a, b = animal_bites_per_female_day(approx.manifest), animal_bites_per_female_day(oracle.manifest)
+        assert abs(a - b) / b < 0.08, (wind, a, b)
+        assert approx.manifest["rounds"]["human_meals"] == approx.manifest["rounds"]["split_person"]
+        rows[wind] = approx.manifest["rounds"]
+    assert rows[3.0]["human_meals"] < rows[0.0]["human_meals"]            # the wind still blocks the landing

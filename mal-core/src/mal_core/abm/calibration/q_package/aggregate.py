@@ -36,6 +36,12 @@ def bites_per_female_day(manifest: dict) -> float:
     return r["human_meals"] / max(1, r["female_days"])
 
 
+def animal_bites_per_female_day(manifest: dict) -> float:
+    """Meals on animals: the jumps of a human round split to an animal plus the D-F bites."""
+    r = manifest["rounds"]
+    return (r["split_animal"] + r["df_encounters"]) / max(1, r["female_days"])
+
+
 def pilot_seed_deviation(ws: Workspace, species: str, *, n_seeds: int = 10,
                          scales: tuple[int, ...] = (PILOT_FEMALES, AGG_FEMALES),
                          winds_ms: tuple[float, ...] = (0.0, 3.0)) -> dict[str, Any]:
@@ -72,6 +78,7 @@ def approx_vs_oracle(ws: Workspace, species: str, model_path: str | Path, *, n_s
                            "n_females": n_females, "per_wind": {}}
     for w in winds_ms:
         o, a, t_o, t_a, hr_o, hr_a = [], [], [], [], [], []
+        ao, aa = [], []
         for i in range(n_seeds):
             seed = SEED_AGGREGATE + i
             scen = _scenario(ws, seed, n_females, inseminated=inseminated)
@@ -80,13 +87,20 @@ def approx_vs_oracle(ws: Workspace, species: str, model_path: str | Path, *, n_s
                             round_model=model_path, debug=False)
             o.append(bites_per_female_day(ro.manifest))
             a.append(bites_per_female_day(ra.manifest))
+            ao.append(animal_bites_per_female_day(ro.manifest))
+            aa.append(animal_bites_per_female_day(ra.manifest))
             hr_o.append(ro.manifest["rounds"]["human_rounds"] / n_females)
             hr_a.append(ra.manifest["rounds"]["human_rounds"] / n_females)
             t_o.append(ro.seconds)
             t_a.append(ra.seconds)
         o, a = np.array(o), np.array(a)
         rel = (a - o) / o
+        ao, aa = np.array(ao), np.array(aa)
+        arel = (aa - ao) / ao
         out["per_wind"][str(w)] = {
+            "animal_oracle_mean": float(ao.mean()), "animal_approx_mean": float(aa.mean()),
+            "animal_paired_rel_diff_mean": float(arel.mean()), "animal_paired_rel_diff_sd": float(arel.std(ddof=1)),
+            "animal_rel_diff_per_seed": [float(x) for x in arel],
             "oracle_mean": float(o.mean()), "approx_mean": float(a.mean()),
             "paired_rel_diff_mean": float(rel.mean()), "paired_rel_diff_sd": float(rel.std(ddof=1)),
             "rel_diff_per_seed": [float(x) for x in rel],
@@ -94,14 +108,17 @@ def approx_vs_oracle(ws: Workspace, species: str, model_path: str | Path, *, n_s
             "seconds_oracle_mean": float(np.mean(t_o)), "seconds_approx_mean": float(np.mean(t_a)),
             "seeds": [SEED_AGGREGATE + i for i in range(n_seeds)]}
     out["worst_abs_rel_diff"] = max(abs(d["paired_rel_diff_mean"]) for d in out["per_wind"].values())
+    out["worst_abs_rel_diff_animal"] = max(abs(d["animal_paired_rel_diff_mean"]) for d in out["per_wind"].values())
     return out
 
 
 def verdict(ag: dict[str, Any], pilot: dict[str, Any], n_females: int = AGG_FEMALES) -> dict[str, Any]:
     """Per wind level: |paired relative difference| against the margin of that level's pilot."""
     margins = pilot["scales"][str(n_females)]
-    per = {w: {"abs_rel_diff": abs(d["paired_rel_diff_mean"]), "margin": margins[w]["margin"],
-               "ok": bool(abs(d["paired_rel_diff_mean"]) <= margins[w]["margin"])}
+    per = {w: {"abs_rel_diff": abs(d["paired_rel_diff_mean"]), "abs_rel_diff_animal": abs(d["animal_paired_rel_diff_mean"]),
+               "margin": margins[w]["margin"],
+               "ok": bool(abs(d["paired_rel_diff_mean"]) <= margins[w]["margin"]
+                          and abs(d["animal_paired_rel_diff_mean"]) <= margins[w]["margin"])}
            for w, d in ag["per_wind"].items()}
     return {"per_wind": per, "ok": all(v["ok"] for v in per.values())}
 

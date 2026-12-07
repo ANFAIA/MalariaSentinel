@@ -364,22 +364,25 @@ TEST(ApproxEndToEnd, MobilityAndSwarmRunWithAModelAndDoNotDependOnTheThreads) {
     }
 }
 
-TEST(ApproxEndToEnd, ThePhaseMajorPrePassFliesExactlyTheFemalesTheDecisionSendsToAPerson) {
-    // `fly` and the pre-pass share ONE decision (round_draw, split_draw): a person's meal
-    // happens iff the pre-pass flew her. The submodel throws if they ever disagree, so a
-    // clean day with several hundred females is the test; the stats close the books.
+TEST(ApproxEndToEnd, ThePhaseMajorPrePassFliesExactlyTheFemalesThatAreNotSplitToAnAnimal) {
+    // Option 4: `fly` and the pre-pass share ONE decision (split_draw): the cascade is flown iff the
+    // female is not split to an animal. The submodel throws if they ever disagree, so a clean day
+    // with several hundred females is the test; the stats close the books.
     ApproxRig r(HeuristicMode::APPROX, true, 4, 300, 200);
     r.run_day();
     const RoundStats s = r.sub->round_stats();
     EXPECT_EQ(s.human_rounds, s.split_animal + s.split_person);
     EXPECT_EQ(s.female_days, s.human_rounds + s.no_human_rounds);
-    EXPECT_LE(s.human_meals, s.split_person);
+    EXPECT_EQ(s.human_meals, s.split_person);          // a person round is a landing: no meal is lost after the draw
+    EXPECT_GT(s.split_animal, 0);
+    EXPECT_GT(s.split_person, 0);
 }
 
-TEST(ApproxEndToEnd, WithTheSameSeedApproxAndOracleDrawTheSameRounds) {
-    // Common random numbers (decision 20): a model that always says "human round" (q = 1)
-    // makes approx the oracle for every female the cascade lands; the splits are the same
-    // draws, so the animal jumps coincide.
+TEST(ApproxEndToEnd, WithTheSameSeedNonSplitFemalesLandExactlyAsInTheOracle) {
+    // Common random numbers (decision 20): the split stream and the cascade streams are the oracle's,
+    // so with ANY q the females not split to an animal have the oracle's outcome, meal by meal. A
+    // model that always says "round" (q = 1) makes the split females jump too (the oracle sends to an
+    // animal only the ones that land), so approx has at least as many animal jumps.
     ApproxRig oracle(HeuristicMode::ORACLE, true, 1, 0, 300);
     oracle.run_day();
     ApproxRig approx(HeuristicMode::APPROX, true, 1, 0, 300);
@@ -389,8 +392,18 @@ TEST(ApproxEndToEnd, WithTheSameSeedApproxAndOracleDrawTheSameRounds) {
         "\"cascade_params_hash\":\"x\",\"heuristic_mode\":\"oracle\",\"features\":[\"ln_n_50\"],"
         "\"mean\":[0.0],\"scale\":[1.0],\"coef\":[0.0],\"intercept\":40.0,\"query_radius_m\":50.0}"));
     approx.run_day();
-    EXPECT_EQ(approx.sub->round_stats().split_animal, oracle.sub->round_stats().split_animal);
-    EXPECT_EQ(approx.sub->round_stats().human_rounds, 300);
+    EXPECT_EQ(approx.sub->round_stats().human_meals, oracle.sub->round_stats().human_meals);
+    EXPECT_GE(approx.sub->round_stats().split_animal, oracle.sub->round_stats().split_animal);
+    // q = 0: no split female has a round, so no animal jump; the persons are still the oracle's.
+    ApproxRig none(HeuristicMode::APPROX, true, 1, 0, 300);
+    none.sub->set_round_model(LogisticRoundModel::from_json_text(
+        "{\"schema\":\"malaria-sentinel.round-model\",\"schema_version\":1,\"family\":\"logistic\","
+        "\"model_id\":\"never\",\"species\":\"coluzzii\",\"cascade_version\":\"x\","
+        "\"cascade_params_hash\":\"x\",\"heuristic_mode\":\"oracle\",\"features\":[\"ln_n_50\"],"
+        "\"mean\":[0.0],\"scale\":[1.0],\"coef\":[0.0],\"intercept\":-40.0,\"query_radius_m\":50.0}"));
+    none.run_day();
+    EXPECT_EQ(none.sub->round_stats().split_animal, 0);
+    EXPECT_EQ(none.sub->round_stats().human_meals, oracle.sub->round_stats().human_meals);
 }
 
 TEST(ApproxEndToEnd, ApproxWithoutAModelFailsClearly) {

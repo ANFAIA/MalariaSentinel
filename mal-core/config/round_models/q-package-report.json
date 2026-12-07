@@ -3741,5 +3741,24 @@
    }
   }
  },
- "total_seconds": 1111.9408594580018
+ "total_seconds": 1111.9408594580018,
+ "author_choice": {
+  "date": "2026-12-07",
+  "point": "R50+wind",
+  "family": "tree",
+  "groups": [
+   "coluzzii",
+   "gambiae_ss"
+  ],
+  "cost_ns_per_query": 1108.65,
+  "test_ece_accra": {
+   "coluzzii": 0.0338805451,
+   "gambiae_ss": 0.0212853533
+  },
+  "criterion_a_ece_le_0.02": {
+   "gambiae_ss": "not met (0.021, CI 0.012-0.037)",
+   "coluzzii": "not met (0.034); documented limit, not closed"
+  },
+  "note": "chosen by the author; the models shipped are exactly this point. After the reorder of the draws (option 4) q only governs the animal round of split females."
+ }
 }
