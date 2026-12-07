@@ -392,7 +392,7 @@ TEST(ConfigMobility, KeysLoadWithPlanValues) {
 TEST(ConfigMobility, MissingKeysAreReportedByName) {
     const std::string path = write_temp(
         "mobility_miss.yaml",
-        "version: 6\nmobility:\n  out_radius_person_m: 1000.0\n");
+        "version: 7\nmobility:\n  out_radius_person_m: 1000.0\n");
     try {
         mal_abm_fast::parse_config_file(path);
         FAIL() << "expected a ConfigError";

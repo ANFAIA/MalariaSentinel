@@ -129,8 +129,8 @@ TEST(AnimalFeedingRules, JumpIsAUniformDiscAndScalesWithItsRadius) {
 
 TEST(AnimalFeedingConfig, ValuesOfThePlanAreInTheYaml) {
     const auto& cfg = load_config();
-    // PROVISIONAL until stage C2 restores approx (decision 19).
-    EXPECT_EQ(cfg.host_seeking.heuristic_mode, "oracle");
+    // Decision 19: approx by default (the trained q of the calibration package, stage C2).
+    EXPECT_EQ(cfg.host_seeking.heuristic_mode, "approx");
     EXPECT_DOUBLE_EQ(cfg.host_seeking.animal_jump_radius_m, 50.0);
     for (const auto& [name, row] : cfg.species.rows) {
         EXPECT_GE(row.p_animal, 0.0) << name;

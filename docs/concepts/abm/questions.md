@@ -305,8 +305,11 @@ each?**
   `src/mosquito_submodel.cpp` (`cascade_feeding_pass`), plan
   `docs/plans/in-process/individualization-calibracion-picaduras.md` §3.
 - Answer: two phases. Phase 1 decides whether there is a human round (mode
-  `host_seeking.heuristic_mode`: `oracle` = the full cascade; `approx` = a
-  model q that does not exist yet). Phase 2, only in a human round, sends the
+  `host_seeking.heuristic_mode`: `oracle` = the full cascade; `approx` (the
+  default) = a trained model q of the calibration package, a logistic regression or a small
+  tree over the people near the female, loaded with `--round-model` /
+  `--round-model-dir` and refused unless it was trained for this species and cascade).
+  Phase 2, only in a human round, sends the
   round to an animal with probability `min(1, P_animal · m)`
   (`species.<row>.p_animal`; `m` = animals per person of the cell over
   `host_seeking.animal_ratio_reference`), by a jump of a uniform disc of radius
@@ -325,17 +328,18 @@ limitation must the document state?**
   captures), L6 (the cycle constants have no source), L7 (no feedback of
   livestock on the vector), L8 (wildlife is not counted), L10 (one species per
   run), L11 (no validation against the field; `P_animal` is adjusted to the
-  field `h` in E28, which cannot validate it), L12 (the oracle is expensive).
-  The default mode is `oracle` until the calibration package of stage C2 restores
-  `approx`.
+  field `h` in E28, which cannot validate it), L12 (the oracle is expensive), L13 (in `approx`
+  a human round whose cascade does not land gives no meal: the bites are `q x P(land)`),
+  L14 (q is trained on inseminated females; the swarm competes only for the others).
 
 **27. What does a run record about the non-human bites?**
 
 - Citation: `src/engine.cpp` (`Engine::write_run_manifest`).
-- Answer: `<stem>_run_manifest.json`: the mode, the model (null while there is
-  none), the version of the cascade, the seeds and the counters of the rounds
-  (human rounds, animal splits, D-F bites); with `--debug`, one record per female
-  and day in `<stem>_rounds_reference.jsonl`.
+- Answer: `<stem>_run_manifest.json`: the mode, the model (family and id, null with
+  none), the version of the cascade and the hash of its parameters, the seeds and the
+  counters of the rounds (human rounds, animal splits, D-F bites); with `--debug`, one
+  record per female and day in `<stem>_rounds_reference.jsonl` (position, truth, q and the
+  raw inputs of q that the calibration package trains on).
 
 **28. How do the males and the mating work, and what is not in the model yet?**
 
@@ -401,6 +405,25 @@ limitation must the document state?**
   by sex or phase, modulation by urban class, age or season, protection by dwelling
   (the `indoor_mask` byte holds data and nobody reads it yet). The values come from Kenya
   and Zambia, not Ghana.
+
+**30. How is the model q of the approximate round calibrated, and what does it not guarantee?**
+
+- Citation: `mal-core/src/mal_core/abm/calibration/q_package/` (`design.py`, `collect.py`,
+  `sweep.py`, `aggregate.py`, `pipeline.py`), `include/mal_abm_fast/round_model.hpp`, the versioned
+  report `mal-core/config/round_models/q-package-report.json`, plan
+  `docs/plans/in-process/individualization-calibracion-picaduras.md` §6.
+- Answer: outside the scenario catalogue, the package runs the engine in `oracle` mode (mobility on, common
+  random numbers, fixed registered seeds, a reserved block of seeds for the test partition) over a Latin
+  hypercube of layouts of people (log density up to 25 000 per km^2, clustering, wind) with K females at each of
+  several positions: the soft label is the fraction that the full cascade lands on a person. The inputs are the
+  ones the engine logs (people within the radii 50-300 m, nearest distance, local bin density) and, as
+  candidates, the local wind and the animal density. Table, logistic regression and small tree are fitted on the
+  same group-wise partitions; the sweep radii x variables gives the Pareto curve of log-loss on the reserved
+  Accra layout against the measured cost of a query, and the author chooses the point. The criteria are an ECE of
+  at most 0.02, a margin of 5 % (or twice the deviation between seeds of the full model) on the human bites per
+  female and day, and 1 % of log-loss. It does not validate the cascade against the field (L11); q is valid for ONE
+  cascade (the engine checks the species, the version and the hash of the parameters); and `approx` loses
+  the meals of the rounds whose cascade does not land (L13).
 
 ---
 

@@ -1762,8 +1762,7 @@ Adults seeded or emerged without a position take the centre of their cell.
 with a draw of the host class, and the old ``animal day'' (a meal on the
 livestock of the cell with no flight) is gone. The mechanism has two phases and
 a rule for the female with no people in reach; it follows the plan
-\emph{individualization-calibracion-picaduras} (stage C1; the model $q$ of the
-calibration package is stage C2 and does not exist yet).
+\emph{individualization-calibracion-picaduras} (stages C1 and C2).
 \begin{itemize}
 \item \emph{Phase 1, is there a human round?} The key
   \mskey{host_seeking.heuristic_mode} selects who answers. In mode
@@ -1771,14 +1770,21 @@ calibration package is stage C2 and does not exist yet).
   lands on a person; the truth is recorded for the calibration (one record
   per female and day with \code{--debug}) and the mode is written to the run
   manifest \code{<stem>_run_manifest.json} with the version of the cascade and
-  the seeds. In mode \texttt{approx} a model $q(x)$ of the position of the female
-  and of the people around her gives the probability of a human round, which is
-  drawn with $U<q$; there is no such model in this build, so \texttt{approx}
-  stops the run with an explicit error instead of inventing a $q$. \textbf{The
-  default mode is therefore \texttt{oracle}} (\mskey{host_seeking.heuristic_mode}),
-  a deviation from the plan, which asks for \texttt{approx}; stage C2 restores it.
+  the seeds. In mode \texttt{approx} (\textbf{the default}, decision 19:
+  \mskey{host_seeking.heuristic_mode}) a trained model $q(x)$ of the position of the female
+  and of the people around her gives the probability of a human round, which is drawn with
+  $U<q$. The model is a logistic regression or a small tree (decision D-B) over the number of
+  people within the radii of the plan's table D-A, the distance to the nearest person, the local
+  density in the 25\,m bins of the index and, as candidates that each enter or not, the local wind and the animal density of the cell;
+  it is written by the calibration package (\code{mal_core.abm.calibration.q_package}), loaded with
+  \code{--round-model} or \code{--round-model-dir}, and \emph{refused} unless it was trained for the species of the run, the version of the
+  cascade (with or without the daily mobility) and the hash of the parameters of the cascade. Without a model \texttt{approx} stops the run with an
+  explicit error instead of inventing a $q$, and a run with the daily mobility off, for which
+  there is no model, runs the oracle. In the day with the mobility on the decision of the round (the draw $U<q$ and the split of the
+  phase 2) is taken once, by the same functions in the pre-pass that flies the phases and in the female's own pass, so the females that fly are
+  exactly the ones that go to a person.
   The oracle is expensive (every female flies the whole cascade): it is for
-  calibration, never for scenarios of field size (limitation L12). Both modes
+  calibration and for checking the approximation, never for scenarios of field size (limitation L12). Both modes
   draw the same random numbers for the same female and day, so a difference
   between them comes from the heuristic and not from noise.
 \item \emph{Phase 2, person or animal?} Only in a human round. The probability that
@@ -1849,6 +1855,12 @@ section of the constants is not consumed by the engine.
   verified in the repository), arabiensis 0.32 (Ashine et al.\ 2024, median indoor HBI,
   Ethiopia). \emph{[published, per species; the rest of the rule is engineering]}
 \item[L12.] The oracle mode is expensive: calibration only.
+\item[L13.] In \texttt{approx} a round drawn as human whose cascade then does not land gives no meal, so
+  the expected human meals of a female are $q\cdot P(\text{land})$ and not $P(\text{land})$ of the oracle. With little wind
+  $P(\text{land})\approx1$ in a populated cell and the two agree; where the cascade fails often (a wind that blocks the advance, a person far away)
+  the approximation counts fewer human bites than the oracle. The calibration package reports the difference per wind level.
+\item[L14.] $q$ is trained on inseminated females (their cascade has no swarm among the stimuli); the uninseminated female competes
+  with the swarm in the evening phase (Paso 8c) and $q$ does not know it. The package measures the effect in the engine.
 \end{description}
 
 \textbf{The cascade.} In the oracle mode, and in a person round of the approximate mode, the female senses the \emph{nearest person}
@@ -1992,7 +2004,7 @@ success she becomes EXPOSED with EIP progress 0.
 \bcode{species.<row>.activity_weights} & phase profile [DAY, EVENING, NIGHT, DAWN] & -- & \mskey{species.coluzzii.activity_weights} & \emph{An.\ coluzzii} bins of Akuoko (2024) re-derived for the clock \\
 \bcode{species.<row>.pref} & host preference $\pi_k$ & -- & \mskey{species.coluzzii.pref.human}, \mskey{species.coluzzii.pref.cattle}, \mskey{species.coluzzii.pref.goat}, \mskey{species.coluzzii.pref.sheep}, \mskey{species.coluzzii.pref.wildlife} & \emph{An.\ coluzzii} row; model attraction weights, not observed HBI; in the cascade they no longer decide the host class (the weights of the seeding only) \\
 \bcode{species.<row>.p_animal} & probability that a human round goes to an animal, $P_{\text{animal}}$ & -- & \mskey{species.coluzzii.p_animal} & $1-h$ of the field (Abdulai 2026); adjusted in E28, not validated; \emph{An.\ coluzzii} row \\
-\bcode{host_seeking.heuristic_mode} & phase 1 of the non-human bites & -- & \mskey{host_seeking.heuristic_mode} & engineering choice; \texttt{oracle} until stage C2 \\
+\bcode{host_seeking.heuristic_mode} & phase 1 of the non-human bites & -- & \mskey{host_seeking.heuristic_mode} & engineering choice; \texttt{approx} by default (decision 19), \texttt{oracle} for the calibration \\
 \bcode{host_seeking.animal_search_radius_m} & $R_a$ of the rule D-F & m & \mskey{host_seeking.animal_search_radius_m} & engineering estimate (assumption S2) \\
 \bcode{host_seeking.animal_jump_radius_m} & radius of the jump to the animal & m & \mskey{host_seeking.animal_jump_radius_m} & engineering estimate; sensitivity 30\,m \\
 \bcode{host_seeking.animal_ratio_reference} & $\bar r$, reference animals-per-person ratio & -- & \mskey{host_seeking.animal_ratio_reference} & calibration AOI, populated cells \\
