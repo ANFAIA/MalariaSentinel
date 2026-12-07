@@ -400,6 +400,19 @@ limitation must the document state?**
   the olfactory radius is lost. With the mechanism off nothing of this runs and the
   output is byte-identical to the run without mobility. E27 measures how the
   concentration of the bites on the ten most bitten people changes; it is informative.
+- Measured (informative, `mal-core/src/mal_core/abm/calibration/mobility_2d/results/`): in the
+  Accra AOI (5.64 million people; about 41 000 females seeded uniformly because the pool route
+  does not reproduce the 34 756 females of the first reference run; 60 days; seeds 42 to 46)
+  the share `s` of the human bites on the ten most bitten people is 0.027 (sd 0.003) with the
+  mechanism off and 0.0185 (sd 0.0017) on, in the same `oracle` mode (the shipped `approx` mode:
+  0.0172, sd 0.0012); 28 % of the bites fall outside the home cell. At the start of the day 76 %
+  of the females have a person within 50 m (median 10 m) but only 43 % of the landings are on the
+  nearest one; 27 % of the locks carried into NIGHT or DAWN are lost because the person
+  moved. The cost over the
+  run without mobility is 15 s (10 to 18) of wall time and 73 MB (52 to 98) of peak memory.
+  The fraction of men between the 2 377 cells of Accra with people has an interquartile range
+  of 0.7 points (1.0 weighted). The land cover of this AOI is derived from the 1 km habitat
+  statics, not Dynamic World at 100 m.
 - Not in the model: paths, trips between days, memory of places, a different radius
   by sex or phase, modulation by urban class, age or season, protection by dwelling
   (the `indoor_mask` byte holds data and nobody reads it yet). The values come from Kenya
