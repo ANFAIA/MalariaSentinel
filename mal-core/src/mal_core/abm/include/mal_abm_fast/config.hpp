@@ -617,8 +617,6 @@ struct MatingCfg {
     double p_mate_size_exponent = 0.0;
     /// [machos/enjambre] tamaño de referencia de la ley de eficiencia [EP] (`mating.male_swarm_reference_size`).
     double male_swarm_reference_size = 0.0;
-    /// [string] regla de apareamiento por sitio: "quota" (cupo agregado) o "male_detection" (cada hembra presente queda inseminada con prob. 1 − (1 − q)^M_disp) (`mating.pairing_rule`).
-    std::string pairing_rule;
     /// [probabilidad por macho y hembra] capacidad de detección del macho sobre una hembra que llega al enjambre; calibrada con Diabaté 2009 [EP] (`mating.male_detection_q`).
     double male_detection_q = 0.0;
     /// [m] separación mínima entre marcadores del campo de sitios (disco de Poisson); 11,32 m del mismo compuesto (Ouédraogo 2025) [M] (`mating.swarm_min_separation_m`).

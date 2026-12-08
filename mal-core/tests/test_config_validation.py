@@ -654,14 +654,6 @@ def test_mating_fractions_in_unit_interval(tmp_path, key):
     assert f"mating.{key} must be in [0, 1]" in message
 
 
-def test_pairing_rule_is_quota_or_male_detection(tmp_path):
-    def mutate(data):
-        data["mating"]["pairing_rule"] = "tournament"
-
-    message = _message(_tmp_yaml(tmp_path, mutate))
-    assert "mating.pairing_rule must be 'quota' or 'male_detection'" in message
-
-
 def test_male_detection_q_is_a_probability(tmp_path):
     def mutate(data):
         data["mating"]["male_detection_q"] = 1.2
@@ -670,10 +662,9 @@ def test_male_detection_q_is_a_probability(tmp_path):
     assert "mating.male_detection_q must be in [0, 1]" in message
 
 
-def test_pairing_rule_default_keeps_the_quota():
+def test_male_detection_q_is_loaded():
     cfg = validate_model_config()
-    assert cfg.mating.pairing_rule == "quota"
-    assert 0.0 < cfg.mating.male_detection_q < 1.0
+    assert cfg.mating.male_detection_q == 0.00706
 
 
 def test_swarm_capture_discs_cannot_overlap(tmp_path):

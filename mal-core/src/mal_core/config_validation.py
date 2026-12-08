@@ -356,7 +356,6 @@ class Mating(_StrictModel):
     p_mate_pairs_per_individual: float
     p_mate_size_exponent: float
     male_swarm_reference_size: float
-    pairing_rule: str
     male_detection_q: float
     swarm_min_separation_m: float
     swarm_capture_radius_m: float
@@ -609,10 +608,6 @@ class ModelConfig(_StrictModel):
                 "terminal band is the finer one)")
 
         mating = self.mating
-        if mating.pairing_rule not in ("quota", "male_detection"):
-            errors.append(
-                "mating.pairing_rule must be 'quota' or 'male_detection', got "
-                f"{mating.pairing_rule!r}")
         if not (0.0 <= mating.male_detection_q <= 1.0):
             errors.append(
                 f"mating.male_detection_q must be in [0, 1], got {mating.male_detection_q!r}")

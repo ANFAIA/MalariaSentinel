@@ -1330,19 +1330,22 @@ cada noche, dentro de la ventana de enjambre:
         male_offer_factor(s) = (s es un sitio del campo) ? 1 : local_swarm_male_offer_factor
                        # valor por defecto 0 (Kaiser et al. 2021) ⇒ [EP]; en el diseño
                        # vigente todo s es un sitio del campo y el factor no cambia la oferta.
-        cupos(s)      = M_disp(s) × p_mate_male_fraction
-                       × (M(s) / male_swarm_reference_size)^(−p_mate_size_exponent)
-                       # p_mate_male_fraction = 0,072 ± 0,0095 [P]
-                       # p_mate_size_exponent = 0 ⇒ eficiencia por macho constante (Diabaté 2011)
+        # REGLA VIGENTE (detección del macho; sustituye al cupo agregado):
         hembras_presentes(s) = { f no inseminada : posición(f) ∈ disco(s, swarm_capture_radius_m) }
                        # EMERGENTE: sale de la cascada (§4.1). No hay tasa de asistencia.
-        p(inseminada | hembra presente) = 1 − exp( − cupos(s) / max(1, |hembras_presentes(s)|) )
+        p(inseminada | hembra presente) = 1 − (1 − q)^M_disp(s)
+                       # q = mating.male_detection_q = 0,00706 [EP], calibrado con Diabaté 2009
+                       # (47 de 455 hembras; banda 0,0064–0,0077). Cada macho libre
+                       # detecta a la hembra con probabilidad q. Sólo cuentan los machos
+                       # sin inseminar al inicio de la noche (M_disp).
         sortear las parejas; los machos emparejados y las hembras emparejadas quedan
         inseminados; las hembras presentes que no lo logran siguen en la cascada (pueden
         picar o buscar otro sitio); los machos no emparejados incrementan nights_uninseminated
 ```
 
-**Regla alternativa de apareamiento (`mating.pairing_rule: male_detection`, en implementación).**
+**Regla de apareamiento vigente: detección del macho.** Sustituye al cupo agregado de arriba
+(`p_mate_male_fraction`, `p_mate_size_exponent` y `cupos(s)` quedan **históricos**: ya no tienen
+consumidor en el motor).
 En lugar del cupo agregado, cada hembra presente en el disco del sitio queda inseminada
 esta noche con probabilidad `p = 1 − (1 − q)^M_disp(s)`, donde `q` = `mating.male_detection_q`
 es la capacidad de detección de **cada macho sin inseminar** sobre una hembra que llega
@@ -1351,8 +1354,7 @@ y no se decrementa dentro de la noche; la atracción del enjambre (`M(s)`, con l
 inseminados) se decide en la cascada, antes del apareamiento, así que un macho inseminado
 sigue sosteniendo las llegadas. `q` = 0,00706 se calibra con Diabaté 2009 (47 de 455 hembras,
 94 enjambres, mediana 13 machos, log-normal σ = 0,7); banda 0,0064–0,0077 para σ entre 0,5 y 0,9.
-El valor por defecto sigue siendo `quota` hasta aprobar el cambio. Prueba 1:1 del estudio de
-2009: `MatingRule.Diabate2009ReplicaOnTheEngine`.
+Prueba 1:1 del estudio de 2009: `MatingRule.Diabate2009ReplicaOnTheEngine`.
 
 **El apareamiento ya no es un estado.** El valor `MATE_SEEKING` del enum
 `GonotrophicState` (`gonotrophic_cycle.hpp:28-40`) **se retira** (§3, §15, Paso 3): el

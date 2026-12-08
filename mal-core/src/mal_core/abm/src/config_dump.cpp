@@ -176,8 +176,6 @@ int main(int argc, char** argv) {
             cfg.mating.p_mate_size_exponent;
         out["mating.male_swarm_reference_size"] =
             cfg.mating.male_swarm_reference_size;
-        out["mating.pairing_rule"] =
-            cfg.mating.pairing_rule;
         out["mating.male_detection_q"] =
             cfg.mating.male_detection_q;
         out["mating.swarm_min_separation_m"] =

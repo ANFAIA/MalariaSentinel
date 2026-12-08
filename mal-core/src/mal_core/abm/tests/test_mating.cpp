@@ -191,10 +191,11 @@ TEST(MatingAssignment, EmptyFieldMeansNoSiteForEveryMale) {
 
 // ---- the swarm night ------------------------------------------------------
 
-TEST(MatingNight, QuotasFollowTheFormulaOnAverage) {
-    // 100 males at the site and 100 females in its disc, p_mate_male_fraction = 0,072:
-    // cupos = 100 x 0,072 = 7,2; p(f) = 1 - exp(-7,2/100); expected pairs = 100 p(f) = 6,95.
-    const double expected = 100.0 * (1.0 - std::exp(-100.0 * load_config().mating.p_mate_male_fraction / 100.0));
+TEST(MatingNight, PairsFollowTheDetectionRuleOnAverage) {
+    // 100 males at the site and 100 females in its disc: each female is inseminated with
+    // p = 1 - (1 - q)^100, so the expected pairs are 100 p.
+    const double q = load_config().mating.male_detection_q;
+    const double expected = 100.0 * (1.0 - std::pow(1.0 - q, 100.0));
     double sum = 0.0;
     const int kTrials = 300;
     for (int t = 0; t < kTrials; ++t) {
@@ -318,27 +319,17 @@ TEST(MatingNight, SwarmSizeIsTheAggregateOverTheAssignedMales) {
 
 // ---- Pairing rule "male_detection" (plan §8.1, new) -------------------------------------
 
-TEST(MatingRule, ProbabilityFormulasForBothRules) {
-    MatingCfg quota = load_config().mating;
-    quota.pairing_rule = "quota";
-    MatingCfg md = quota;
-    md.pairing_rule = "male_detection";
+TEST(MatingRule, ProbabilityIsOneMinusNoFreeMaleDetects) {
+    MatingCfg md = load_config().mating;
     md.male_detection_q = 0.01;
-    // male_detection: 1 - (1 - q)^M_disp, whatever the number of females present
-    EXPECT_NEAR(swarm_pairing_probability(md, 13, 13, 1), 1.0 - std::pow(0.99, 13.0), 1e-12);
-    EXPECT_NEAR(swarm_pairing_probability(md, 13, 13, 100), 1.0 - std::pow(0.99, 13.0), 1e-12);
-    EXPECT_NEAR(swarm_pairing_probability(md, 500, 0, 5), 0.0, 1e-12);   // no free male, no pair
-    // quota: cupos = M_disp x p x (M/ref)^(-e), shared by the females present
-    const double cupos = 100.0 * quota.p_mate_male_fraction *
-        std::pow(100.0 / quota.male_swarm_reference_size, -quota.p_mate_size_exponent);
-    EXPECT_NEAR(swarm_pairing_probability(quota, 100, 100, 100), 1.0 - std::exp(-cupos / 100.0), 1e-12);
-    EXPECT_NEAR(swarm_pairing_probability(quota, 100, 100, 2), 1.0 - std::exp(-cupos / 2.0), 1e-12);
+    EXPECT_NEAR(swarm_pairing_probability(md, 13), 1.0 - std::pow(0.99, 13.0), 1e-12);
+    EXPECT_NEAR(swarm_pairing_probability(md, 0), 0.0, 1e-12);    // no free male, no pair
+    EXPECT_NEAR(swarm_pairing_probability(md, 500), 1.0 - std::pow(0.99, 500.0), 1e-12);
 }
 
 TEST(MatingRule, MaleDetectionOneFemaleAgainstThirteenMales) {
     // Diabaté 2009 design in miniature: one tethered female inside a swarm of 13 free males.
     MatingCfg md = load_config().mating;
-    md.pairing_rule = "male_detection";
     const double expected = 1.0 - std::pow(1.0 - md.male_detection_q, 13.0);
     int mated = 0;
     const int kTrials = 3000;
@@ -346,7 +337,6 @@ TEST(MatingRule, MaleDetectionOneFemaleAgainstThirteenMales) {
         std::vector<ScenarioAgent> v = swarm_population(1, 0);
         for (int i = 0; i < 13; ++i) v.push_back(agent(kX0, kY0, AdultSex::MALE, 0));
         Rig r(v, kOneSite, 7000 + t);
-        r.sub.set_mating_override(md);
         r.sub.swarm_night_pass(0);
         mated += static_cast<int>(r.sub.last_day_stats().n_matings);
     }
@@ -358,8 +348,7 @@ TEST(MatingRule, Diabate2009ReplicaOnTheEngine) {
     // swarms; 47 (10,33 %) inseminated. Swarm sizes: log-normal with median 13 males and
     // σ = 0,7 (the paper reports 5–74), taken at stratified quantiles so the design is
     // deterministic; 79 swarms receive 5 females and 15 receive 4 (total 455).
-    MatingCfg md = load_config().mating;
-    md.pairing_rule = "male_detection";
+    const MatingCfg& md = load_config().mating;
     const double q = md.male_detection_q;
     const int kSites = 94;
     auto phi = [](double z) { return 0.5 * std::erfc(-z / std::sqrt(2.0)); };
@@ -395,7 +384,6 @@ TEST(MatingRule, Diabate2009ReplicaOnTheEngine) {
             for (int j = 0; j < M[i]; ++j) v.push_back(agent(sx, sy, AdultSex::MALE, i));
         }
         Rig r(v, sites, 9000 + t);
-        r.sub.set_mating_override(md);
         r.sub.swarm_night_pass(0);
         sum += static_cast<double>(r.sub.last_day_stats().n_matings);
     }

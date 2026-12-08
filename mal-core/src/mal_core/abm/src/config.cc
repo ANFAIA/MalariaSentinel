@@ -792,14 +792,6 @@ ModelConfig parse_config_file(const std::string& path) {
         L.key(mat, "mating", "p_mate_size_exponent"), "mating.p_mate_size_exponent");
     cfg.mating.male_swarm_reference_size = L.num(
         L.key(mat, "mating", "male_swarm_reference_size"), "mating.male_swarm_reference_size");
-    cfg.mating.pairing_rule = L.str(
-        L.key(mat, "mating", "pairing_rule"), "mating.pairing_rule");
-    // An empty value means the key is missing: the missing-keys report below names it.
-    if (!cfg.mating.pairing_rule.empty() && cfg.mating.pairing_rule != "quota" &&
-        cfg.mating.pairing_rule != "male_detection") {
-        throw ConfigError("mating.pairing_rule must be \"quota\" or \"male_detection\", got \"" +
-                          cfg.mating.pairing_rule + "\"");
-    }
     cfg.mating.male_detection_q = L.num(
         L.key(mat, "mating", "male_detection_q"), "mating.male_detection_q");
     cfg.mating.swarm_min_separation_m = L.num(

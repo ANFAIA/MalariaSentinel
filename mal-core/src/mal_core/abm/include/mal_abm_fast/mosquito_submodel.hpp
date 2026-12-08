@@ -132,15 +132,9 @@ struct RoundStats {
 };
 
 // Probability that a female present in a site's capture disc is inseminated tonight
-// (plan §8.1). `M` = males assigned to the site (all, the swarm stimulus reads them);
-// `M_disp` = males not yet inseminated at the start of the night (the only ones that
-// can pair); `n_present` = females in the disc. Rule "quota" (the plan's current
-// rule): cupos = M_disp × p_mate_male_fraction × (M / ref)^(−exponent), shared by the
-// females present. Rule "male_detection" (plan §8.1, new): each male that is still
-// free detects the female with probability q, so p = 1 − (1 − q)^M_disp; `n_present`
-// does not enter.
-double swarm_pairing_probability(const MatingCfg& mc, int64_t M, int64_t M_disp,
-                                 size_t n_present);
+// (plan §8.1): p = 1 − (1 − q)^M_disp, where M_disp = males of the site not yet
+// inseminated at the start of the night and q = mating.male_detection_q.
+double swarm_pairing_probability(const MatingCfg& mc, int64_t M_disp);
 
 class MosquitoSubmodel {
 public:
@@ -292,12 +286,6 @@ public:
     // records the day's diagnostics. Called once per day by advance_day().
     void swarm_night_pass(int64_t day_idx);
 
-    // Test seam: when set, the night pass reads the male layer from this copy instead
-    // of load_config().mating (the pairing rule and q are otherwise global). Not used by
-    // the engine itself.
-    void set_mating_override(const MatingCfg& cfg) { mating_override_ = cfg; }
-    void clear_mating_override() { mating_override_.reset(); }
-
     // -- queries used by the coordinator -----------------------------------
 
     // adult_density_by_cell: vector of (row, col, n_adults) where row/col are
@@ -330,7 +318,6 @@ private:
     // Paso 8c: (uid, site index) of the females that reached a capture disc in today's
     // swarm window; written by the cascade, read (and cleared) by swarm_night_pass.
     std::vector<std::pair<int64_t, int32_t>> swarm_presence_today_;
-    std::optional<MatingCfg> mating_override_;   // test seam, see set_mating_override
 
     MosquitoSoA  soa_;
     Prng         rng_;
