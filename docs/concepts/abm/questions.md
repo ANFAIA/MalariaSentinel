@@ -380,14 +380,16 @@ limitation must the document state?**
   disc is the presence the night reads. How many mate before their first bite is not set:
   E41 reports it against Charlwood 2003 (49 % before, 51 % after; Stone 2011, in a
   mesocosm with sugar, is the contrary bound), E40 gates the competition rule and E42
-  reports the queue of the not inseminated. Measured (10 replicas): with the real quota the
-  fraction that mates first is 0.17 for any weight from 1 up (the pairs cap it; 0.46 with
-  1500 males); with a free quota it is 0.49 at weight 0.9 and 0.52 at the default 1, so the
-  default is kept [EP]. The queue of E42 (87 % not inseminated after 14 nights) is set by the
-  quota, by the reach of the female in the evening phase (29 % reach a site) and by the single
-  chance per gonotrophic cycle, not by the weights; it is not the prevalence of Nambunga 2021
-  (60-93 % inseminated in wild-caught females), which the long run does not reproduce either
-  (4 % inseminated at 400 markers per km2).
+  reports the queue of the not inseminated. Measured with the male detection rule (10 replicas,
+  commit 5ce15b3): the fraction that mates first is 0.466 at the default weight, against the 0.49
+  of Charlwood 2003, so the default is kept [EP]. The males detect a female with q = 0.00706, a
+  value calibrated to Diabate et al. 2009. The queue of E42 (92 % not inseminated after 14 nights
+  in the village; 84 % with the reach at the top of its bands) is limited by the number of females
+  that reach a site in the window, not by the weights. It is not the prevalence of Nambunga 2021,
+  which studies An. funestus and An. arabiensis and is not a cohort curve; the cohort references
+  are Charlwood et al. 2003 (49 % mated on the second night before feeding) and Dao et al. 2008
+  (38-69 % inseminated in traps). The 4 % at 400 markers per km2 of E43 was measured under the
+  quota rule and has not been run again.
 
 **29. How do people move, and what does the cascade see of it?**
 
