@@ -125,7 +125,6 @@ _MISSING_CASES = [
     ("integration", "phase_duration_hours"),
     ("integration", "dt_terminal_s"),
     ("mating", "p_mate_male_fraction"),
-    ("mating", "rain_suppresses_swarming"),
     ("species", "coluzzii", "olfactory_radius_m"),
     ("species", "arabiensis", "aestivation_supported"),
     ("wildlife", "class_suitability"),
@@ -570,7 +569,6 @@ def test_paso4_keys_validate_with_plan_values():
     assert cfg.integration.phase_duration_hours == [12.0, 4.0, 6.0, 2.0]
     assert cfg.mating.p_mate_male_fraction == 0.072
     assert cfg.mating.male_females_per_night_max == 3
-    assert cfg.mating.rain_suppresses_swarming is True
     # Paso 8a: the swarm-site field and the swarm stimulus keys (plan §12 mating block)
     assert cfg.mating.swarm_min_separation_m == 11.0
     assert cfg.mating.swarm_capture_radius_m == 5.0

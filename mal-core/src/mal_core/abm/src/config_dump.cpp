@@ -198,18 +198,10 @@ int main(int argc, char** argv) {
             cfg.mating.male_move_capacity_m;
         out["mating.male_females_per_night_max"] =
             cfg.mating.male_females_per_night_max;
-        out["mating.swarm_duration_min"] =
-            cfg.mating.swarm_duration_min;
-        out["mating.swarm_start_min_after_sunset"] =
-            cfg.mating.swarm_start_min_after_sunset;
-        out["mating.swarm_height_m"] =
-            cfg.mating.swarm_height_m;
         out["mating.swarm_markers_per_km2"] =
             cfg.mating.swarm_markers_per_km2;
         out["mating.swarm_markers_source"] =
             cfg.mating.swarm_markers_source;
-        out["mating.rain_suppresses_swarming"] =
-            cfg.mating.rain_suppresses_swarming;
         out["geodesy.earth_radius_m"] = cfg.geodesy.earth_radius_m;
         out["geodesy.metres_per_deg_lat"] = cfg.geodesy.metres_per_deg_lat;
         out["ingest.nodata_sentinel"] = cfg.ingest.nodata_sentinel;

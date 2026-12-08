@@ -814,18 +814,10 @@ ModelConfig parse_config_file(const std::string& path) {
         L.key(mat, "mating", "male_move_capacity_m"), "mating.male_move_capacity_m");
     cfg.mating.male_females_per_night_max = L.integer(
         L.key(mat, "mating", "male_females_per_night_max"), "mating.male_females_per_night_max");
-    cfg.mating.swarm_duration_min = L.num(
-        L.key(mat, "mating", "swarm_duration_min"), "mating.swarm_duration_min");
-    cfg.mating.swarm_start_min_after_sunset = L.num(
-        L.key(mat, "mating", "swarm_start_min_after_sunset"), "mating.swarm_start_min_after_sunset");
-    cfg.mating.swarm_height_m = L.num(
-        L.key(mat, "mating", "swarm_height_m"), "mating.swarm_height_m");
     cfg.mating.swarm_markers_per_km2 = L.num(
         L.key(mat, "mating", "swarm_markers_per_km2"), "mating.swarm_markers_per_km2");
     cfg.mating.swarm_markers_source = L.str(
         L.key(mat, "mating", "swarm_markers_source"), "mating.swarm_markers_source");
-    cfg.mating.rain_suppresses_swarming = L.boolean(
-        L.key(mat, "mating", "rain_suppresses_swarming"), "mating.rain_suppresses_swarming");
 
     // -- geodesy -------------------------------------------------------------
     const YNode* geo = L.section(&root, "geodesy");

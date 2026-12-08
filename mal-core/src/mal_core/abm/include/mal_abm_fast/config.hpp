@@ -639,18 +639,10 @@ struct MatingCfg {
     double male_move_capacity_m = 0.0;
     /// [hembras/macho/noche] máximo de hembras por macho y noche (citado, no medido: Ekechukwu & Tripet 2019) [M] (`mating.male_females_per_night_max`).
     int male_females_per_night_max = 0;
-    /// [min] duración del enjambre; banda 19–39 (Bimbilé Somda 2018) [P] (`mating.swarm_duration_min`).
-    double swarm_duration_min = 0.0;
-    /// [min] inicio del enjambre tras la puesta de sol (Bimbilé Somda 2018) [P] (`mating.swarm_start_min_after_sunset`).
-    double swarm_start_min_after_sunset = 0.0;
-    /// [m] altura del enjambre (2,87 ± 0,20, Ouédraogo 2025) [M] (`mating.swarm_height_m`).
-    double swarm_height_m = 0.0;
     /// [marcadores/km²] densidad del campo de sitios; sin medición publicada, la fija el escenario [EP] (`mating.swarm_markers_per_km2`).
     double swarm_markers_per_km2 = 0.0;
     /// [string] procedencia del campo de sitios; la fija el escenario [EP] (`mating.swarm_markers_source`).
     std::string swarm_markers_source;
-    /// [booleano] la lluvia suprime el enjambre (0 parejas por enjambre en el pico de lluvias) [P] (`mating.rain_suppresses_swarming`).
-    bool rain_suppresses_swarming = false;
 };
 /// Daily mobility of people by phase and sex (`mobility:` section; plan
 /// individualization-paso-2d, section 4.4). Phase order DAY, EVENING, NIGHT,

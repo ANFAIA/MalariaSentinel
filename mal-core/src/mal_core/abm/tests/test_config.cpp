@@ -216,7 +216,6 @@ TEST(ConfigPaso4, IntegrationAndMatingBlocks) {
     EXPECT_DOUBLE_EQ(cfg.mating.swarm_loose_weight, 1.0);
     EXPECT_DOUBLE_EQ(cfg.mating.male_move_capacity_m, 50.0);
     EXPECT_EQ(cfg.mating.male_females_per_night_max, 3);
-    EXPECT_TRUE(cfg.mating.rain_suppresses_swarming);
 }
 
 TEST(ConfigPaso4, MissingNewKeysAreNamed) {
@@ -237,17 +236,17 @@ TEST(ConfigPaso4, BooleanMustBeTrueOrFalse) {
     std::stringstream buf;
     buf << in.rdbuf();
     std::string text = buf.str();
-    const std::string good = "rain_suppresses_swarming: true";
+    const std::string good = "aestivation_supported: true";
     const auto at = text.find(good);
     ASSERT_NE(at, std::string::npos);
-    text.replace(at, good.size(), "rain_suppresses_swarming: \"yes\"");
+    text.replace(at, good.size(), "aestivation_supported: \"yes\"");
     const std::string path = write_temp("paso4_bool.yaml", text);
     try {
         mal_abm_fast::parse_config_file(path);
         FAIL() << "expected ConfigError";
     } catch (const mal_abm_fast::ConfigError& e) {
         EXPECT_NE(std::string(e.what()).find(
-                      "mating.rain_suppresses_swarming (expected true|false)"),
+                      "aestivation_supported (expected true|false)"),
                   std::string::npos);
     }
 }

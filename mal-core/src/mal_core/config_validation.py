@@ -367,12 +367,8 @@ class Mating(_StrictModel):
     local_swarm_male_offer_factor: float
     male_move_capacity_m: float
     male_females_per_night_max: int
-    swarm_duration_min: float
-    swarm_start_min_after_sunset: float
-    swarm_height_m: float
     swarm_markers_per_km2: float
     swarm_markers_source: str
-    rain_suppresses_swarming: bool
 
 
 class AquaticStages(_StrictModel):
@@ -617,13 +613,13 @@ class ModelConfig(_StrictModel):
                 errors.append(
                     f"mating.{key} must be in [0, 1], got {getattr(mating, key)!r}")
         for key in ("male_swarm_reference_size", "male_move_capacity_m",
-                    "swarm_duration_min", "swarm_height_m", "swarm_min_separation_m",
+                    "swarm_min_separation_m",
                     "swarm_capture_radius_m", "swarm_olfactory_radius_m",
                     "swarm_visual_radius_m"):
             if getattr(mating, key) <= 0:
                 errors.append(
                     f"mating.{key} must be > 0, got {getattr(mating, key)!r}")
-        for key in ("p_mate_size_exponent", "swarm_start_min_after_sunset",
+        for key in ("p_mate_size_exponent",
                     "swarm_markers_per_km2", "swarm_attraction_weight",
                     "swarm_attraction_size_exponent", "swarm_loose_weight"):
             if getattr(mating, key) < 0:

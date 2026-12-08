@@ -1470,10 +1470,8 @@ void MosquitoSubmodel::assign_pending_males(const AOI& aoi) {
 // PLAN-DEVIATION (Paso 8b): the plan evaluates the presence of a female during the swarm
 // window (18:05-18:45); the day loop has no clock inside the window until the cascade carries
 // the swarm stimulus (step 8c), so presence is read from the female's position at the end
-// of her flight of the day. `rain_suppresses_swarming`, `swarm_duration_min`,
-// `swarm_start_min_after_sunset`, `swarm_height_m` and `male_females_per_night_max` are
-// declared in the configuration and NOT consumed here: the plan gives no rain threshold
-// and a male already pairs at most once a night (the cap of 3 never binds).
+// of her flight of the day. `male_females_per_night_max` is declared in the configuration
+// and NOT consumed here: a male already pairs at most once a night (the cap of 3 never binds).
 // K-8: insemination is recorded; it gates neither oviposition nor biting (Paso 3 is deferred).
 double swarm_pairing_probability(const MatingCfg& mc, int64_t M_disp) {
     // Each free male detects the female with probability q; she is inseminated if at
