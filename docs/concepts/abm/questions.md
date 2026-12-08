@@ -376,8 +376,7 @@ limitation must the document state?**
   `swarm_attraction_weight x (M/100)^beta` (1.0 and 0, [EP]) decides, and she keeps her
   target until she loses the band or a deeper one appears. Only a female that is not
   inseminated has the swarm among her candidates, and only in the swarm window; with no
-  clock inside a phase the window is the EVENING phase (a deviation, documented), and the
-  keys `swarm_start_min_after_sunset` and `swarm_duration_min` are unused. Reaching the
+  clock inside a phase the window is the EVENING phase (a deviation, documented). Reaching the
   disc is the presence the night reads. How many mate before their first bite is not set:
   E41 reports it against Charlwood 2003 (49 % before, 51 % after; Stone 2011, in a
   mesocosm with sugar, is the contrary bound), E40 gates the competition rule and E42

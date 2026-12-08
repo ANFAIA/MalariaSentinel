@@ -1949,14 +1949,12 @@ competition is decided at that point. There is no decay of the attraction with a
 measures it) and no cap on the bites of a virgin female: she may keep biting (K-8).
 
 \emph{The window and the candidate.} The swarm is a candidate \emph{only} for a female that is not
-inseminated and only in the swarm window (5--33\,min after sunset); outside it, or when she is
+inseminated and only in the swarm window (the EVENING phase); outside it, or when she is
 inseminated, $w_\mathrm{swarm}=0$ and her flight is the one of the people alone, bit by bit. The day
-has no clock inside a phase, so the window is the \emph{EVENING phase} (the phase that holds sunset
-plus 5--33\,min; the phases last \mskey{integration.phase_duration_hours}\,h from 06:00): the flight of a
+has no clock inside a phase, so the window is the \emph{EVENING phase} (the phase that holds sunset; the phases last \mskey{integration.phase_duration_hours}\,h from 06:00): the flight of a
 female in EVENING is her flight in the window, and the flights of the other phases are not.
-The keys \mskey{mating.swarm_start_min_after_sunset} and \mskey{mating.swarm_duration_min} stay declared
-and are not consumed (PLAN-DEVIATION: with the activity weights \mskey{species.coluzzii.activity_weights} the flight
-of the EVENING phase is a small share of the daily budget, shorter than the window itself). Reaching the capture disc ends the
+The swarm start and duration are not keys of the model: the window is the EVENING phase (PLAN-DEVIATION: with the activity weights \mskey{species.coluzzii.activity_weights} the flight
+of the EVENING phase is a small share of the daily budget, shorter than the window the plan describes). Reaching the capture disc ends the
 flight of the phase: she is \emph{present} at the site, and that is all the presence the swarm night
 reads (Section~\ref{sec:swarm}); the other phases of the day continue from the disc and she may
 still bite. Only females that fly the cascade (HOST\_SEEKING) can reach a site; a female that digests

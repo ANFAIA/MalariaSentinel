@@ -1394,8 +1394,7 @@ La unidad de la capa macho **no es la celda de 1 km**, sino el **sitio de enjamb
     (Ouédraogo et al. 2025) **[M]**; los marcadores reportados son montones de leña, montones de basura
    y pozos (Diabaté et al. 2011; Niang et al. 2021).
 *   Altura **2,87 ± 0,20 m**; duración ≈ **27 min** (18:05–18:45) (Ouédraogo et al.
-    2025) **[M]**, dentro de la banda **19–39 min** que fija `swarm_duration_min`
-    (§8.6); modo de tamaño ~100 y ~180 machos, rango real 4–700 (Diabaté et
+    2025) **[M]**; modo de tamaño ~100 y ~180 machos, rango real 4–700 (Diabaté et
     al. 2011) **[P]**; 35 enjambres por aldea, media de 50 mosquitos por enjambre
     (Niang et al. 2021) **[P]**.
 *   **El radio de vida del macho es menor que una celda**: dispersión media 85,7 m
@@ -1593,11 +1592,7 @@ sensibilidad de `p_mate_pairs_per_individual`, nunca como banda de aceptación.
 *   **Razón de sexes**: `male_ratio` por especie (0,5 por defecto, [EP]) — hoy el ODD la
     declara "neutral default"; la evidencia disponible apunta a sesgo **macho** en campo
     (Vielma et al. 2026).
-*   **Ventana de apareamiento**: `swarm_start_min_after_sunset` = 5, `swarm_duration_min`
-    = **28,3 min** (media del rango mensual 19–39 min; Bimbilé Somda et al. 2018
-    **[P]**), compatible con los ≈**27 min** (18:05–18:45) de Ouédraogo et al. 2025
-    **[M]**, y
-    `rain_suppresses_swarming` (0 parejas por enjambre en el pico de lluvias).
+*   **Ventana de apareamiento**: la fase `EVENING` completa (no hay reloj dentro de una fase). Bimbilé Somda et al. 2018 **[P]** dan una duración media de 28,31 min y un inicio que sigue a la puesta de sol según la temporada; ninguna de las dos cifras es una clave del modelo.
 *   **Preferencia de apareamiento antes/después de la primera comida**: **emerge** de la
     cascada (§4.1) y de `swarm_attraction_weight`, sin regla propia; el reparto es la
     calibración de E41. El motor permite ambas ventanas (noches 2 y 3), porque *arabiensis* aparea antes (98,47 % de
@@ -2118,12 +2113,8 @@ tampoco existe como clave configurable: su semántica es fija, §12.3).
 | `local_swarm_male_offer_factor` | 0 | [fracción] | [EP] | enjambre local sin marcador: no hay medición de asistencia de hembras (Kaiser et al. 2021); actúa sobre la **oferta masculina** (`male_offer_factor`), no sobre la demanda |
 | `male_move_capacity_m` | 50 (banda 40–100) | m/día | [EP] | estimación propia; orden de magnitud de la permanencia post-emergencia (< 60 % de los adultos a más de 50 m del sitio larvario) [P] y de la dispersión media 85,7 m (Kaiser et al. 2021) [P]; el escenario puede sobrescribirlo |
 | `male_females_per_night_max` | 3 | [hembras por macho por noche] | [M]/[NR] | Ekechukwu & Tripet 2019: límite **citado, no medido** en ese artículo |
-| `swarm_duration_min` | 28,3 (banda 19–39) | min | [P]/[M] | media del rango mensual (Bimbilé Somda et al. 2018 [P]); ≈27 min (18:05–18:45) en Ouédraogo et al. 2025 [M] |
-| `swarm_start_min_after_sunset` | 5 | min | [P] | Bimbilé Somda et al. 2018 |
-| `swarm_height_m` | 2,87 ± 0,20 | m | [M] | Ouédraogo et al. 2025 |
 | `swarm_markers_per_km2` | banda declarada | [marcadores/km²] | [EP] | densidad del campo de sitios; la fija el escenario |
 | `swarm_markers_source` | — | [cadena] | [EP] | procedencia del campo de sitios del escenario |
-| `rain_suppresses_swarming` | sí | [booleano] | [P] | 0 parejas por enjambre en el pico de lluvias |
 
 **No son claves configurables**: `male_offer_factor` (antes `cap(s)`) es **derivado**
 —1 para un sitio del campo, `local_swarm_male_offer_factor` para un enjambre local— y
@@ -2314,7 +2305,7 @@ implementación es **0 (arnés) → 1 (línea base) → 4 (esquema) → 2, 3, 5,
 | Paso 5 — cascada y movimiento | `species.<fila>.co2_activation_radius_m`, `olfactory_radius_m`, `visual_radius_m`, `terminal_radius_m`, `flight_speed_ms`, `exploration_range_m`, `exploration_step_m`, `exploration_step_correlation`, `casting_probability`, `casting_angle_deg`, `plume_memory_s`, `anemotaxis_rule`, `wind_reference`, `wind_block_threshold_ms`, `daily_move_capacity_m`, `directed_flight_budget_h`; `integration.phase_duration_hours`, `integration.dt_terminal_s`, `integration.dt_olfactory_s`, `integration.landing_speed_mm_s`, `integration.landing_speed_hold_s` |
 | Paso 6 — estado fisiológico y seca | `arrested_daily_survival`, `gonotrophic_arrest_prob_dry`, `species.<fila>.aestivation_supported` |
 | Paso 7 — acuático por celda | `contracts.habitat` ("4.0") |
-| Paso 8 — machos y cupos | bloque `mating:` completo (`p_mate_male_fraction`, `p_mate_pairs_per_individual`, `p_mate_size_exponent`, `male_swarm_reference_size`, `swarm_min_separation_m`, `swarm_capture_radius_m`, `swarm_olfactory_radius_m`, `swarm_visual_radius_m`, `swarm_attraction_weight`, `swarm_attraction_size_exponent`, `local_swarm_male_offer_factor`, `male_move_capacity_m`, `male_females_per_night_max`, `swarm_duration_min`, `swarm_start_min_after_sunset`, `swarm_height_m`, `swarm_markers_per_km2`, `swarm_markers_source`, `rain_suppresses_swarming`) y `species.<fila>.male_ratio`, `male_daily_survival` |
+| Paso 8 — machos y cupos | bloque `mating:` completo (`p_mate_male_fraction`, `p_mate_pairs_per_individual`, `p_mate_size_exponent`, `male_swarm_reference_size`, `swarm_min_separation_m`, `swarm_capture_radius_m`, `swarm_olfactory_radius_m`, `swarm_visual_radius_m`, `swarm_attraction_weight`, `swarm_attraction_size_exponent`, `local_swarm_male_offer_factor`, `male_move_capacity_m`, `male_females_per_night_max`, `swarm_markers_per_km2`, `swarm_markers_source`) y `species.<fila>.male_ratio`, `male_daily_survival` |
 | Paso 9 — sitio de oviposición | ninguna clave nueva; retira `oviposition.scale_m` |
 | Paso 10 — escenarios | sólo overrides de escenario de las claves anteriores |
 | Paso 11 — contratos y consumidores | `contracts.cogs_state` ("5.0") |
@@ -3699,9 +3690,8 @@ se publica en el documento ABM, apéndice «Scenario harness», generada por
         `swarm_capture_radius_m`, `swarm_olfactory_radius_m`, `swarm_visual_radius_m`,
         `swarm_attraction_weight`, `swarm_attraction_size_exponent`,
         `local_swarm_male_offer_factor`, `male_move_capacity_m`,
-        `male_females_per_night_max`, `swarm_duration_min`,
-        `swarm_start_min_after_sunset`, `swarm_height_m`, `swarm_markers_per_km2`,
-        `swarm_markers_source`, `rain_suppresses_swarming`);
+        `male_females_per_night_max`, `swarm_markers_per_km2`,
+        `swarm_markers_source`);
     *   ~~clave de manifiesto `slots_per_cell`~~ — **no se crea** (decisión 2a de §15.0: sin `SLOTS_PER_CELL`);
     *   **todas** las claves por especie de la tabla de §12 — movimiento y sensorial
         (`co2_activation_radius_m`, `olfactory_radius_m`, `visual_radius_m`,
