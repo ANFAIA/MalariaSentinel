@@ -1475,6 +1475,21 @@ void MosquitoSubmodel::assign_pending_males(const AOI& aoi) {
 // declared in the configuration and NOT consumed here: the plan gives no rain threshold
 // and a male already pairs at most once a night (the cap of 3 never binds).
 // K-8: insemination is recorded; it gates neither oviposition nor biting (Paso 3 is deferred).
+double swarm_pairing_probability(const MatingCfg& mc, int64_t M, int64_t M_disp,
+                                 size_t n_present) {
+    if (mc.pairing_rule == "male_detection") {
+        // Each free male detects the female with probability q; she is inseminated if at
+        // least one of them does. The males are not consumed here: conflicts (two females
+        // drawing the same male) are resolved by the pairing draw below.
+        return 1.0 - std::pow(1.0 - mc.male_detection_q, static_cast<double>(M_disp));
+    }
+    // "quota": cupos(s) = M_disp x p_mate_male_fraction x (M / reference)^(-exponent)   (§8.5)
+    const double cupos = static_cast<double>(M_disp) * mc.p_mate_male_fraction *
+        std::pow(static_cast<double>(M) / mc.male_swarm_reference_size, -mc.p_mate_size_exponent);
+    // p(inseminated | present) = 1 - exp(-cupos / max(1, |present|))
+    return 1.0 - std::exp(-cupos / std::max(1.0, static_cast<double>(n_present)));
+}
+
 void MosquitoSubmodel::swarm_night_pass(int64_t day_idx) {
     mating_events_today_.clear();
     DailyStats& st = last_day_stats_;
@@ -1484,7 +1499,7 @@ void MosquitoSubmodel::swarm_night_pass(int64_t day_idx) {
     st.n_sites_turnover = 0;
     st.n_swarm_arrivals = 0;
 
-    const MatingCfg& mc = load_config().mating;
+    const MatingCfg& mc = mating_override_ ? *mating_override_ : load_config().mating;
     const SwarmSiteField& field = *swarm_field_;
     const size_t nsites = field.size();
     std::vector<int64_t> M(nsites, 0), M_disp(nsites, 0);
@@ -1584,12 +1599,8 @@ void MosquitoSubmodel::swarm_night_pass(int64_t day_idx) {
         std::vector<size_t>& males = males_of[a];
         std::sort(females.begin(), females.end(), by_uid);
         std::sort(males.begin(), males.end(), by_uid);
-        // cupos(s) = M_disp x p_mate_male_fraction x (M / reference)^(-exponent)   (§8.5)
-        const double cupos = static_cast<double>(M_disp[k]) * mc.p_mate_male_fraction *
-            std::pow(static_cast<double>(M[k]) / mc.male_swarm_reference_size,
-                     -mc.p_mate_size_exponent);
-        // p(inseminated | present) = 1 - exp(-cupos / max(1, |present|))
-        const double p_f = 1.0 - std::exp(-cupos / std::max(1.0, static_cast<double>(females.size())));
+        // p(inseminated | present): quota rule (§8.1, §8.5) or male-detection rule (§8.1 new).
+        const double p_f = swarm_pairing_probability(mc, M[k], M_disp[k], females.size());
         Prng rng = agent_stream(swarm_seed_ ^ mix_day(static_cast<uint64_t>(day_idx)),
                                 static_cast<int64_t>(field.at(k).id), 2);
         std::vector<size_t> winners;

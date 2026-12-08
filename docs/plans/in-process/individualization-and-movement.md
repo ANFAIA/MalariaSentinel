@@ -1342,6 +1342,18 @@ cada noche, dentro de la ventana de enjambre:
         picar o buscar otro sitio); los machos no emparejados incrementan nights_uninseminated
 ```
 
+**Regla alternativa de apareamiento (`mating.pairing_rule: male_detection`, en implementación).**
+En lugar del cupo agregado, cada hembra presente en el disco del sitio queda inseminada
+esta noche con probabilidad `p = 1 − (1 − q)^M_disp(s)`, donde `q` = `mating.male_detection_q`
+es la capacidad de detección de **cada macho sin inseminar** sobre una hembra que llega
+(fisiología del oído del macho: Feugère et al. 2021). `M_disp` se toma al inicio de la noche
+y no se decrementa dentro de la noche; la atracción del enjambre (`M(s)`, con los machos ya
+inseminados) se decide en la cascada, antes del apareamiento, así que un macho inseminado
+sigue sosteniendo las llegadas. `q` = 0,00706 se calibra con Diabaté 2009 (47 de 455 hembras,
+94 enjambres, mediana 13 machos, log-normal σ = 0,7); banda 0,0064–0,0077 para σ entre 0,5 y 0,9.
+El valor por defecto sigue siendo `quota` hasta aprobar el cambio. Prueba 1:1 del estudio de
+2009: `MatingRule.Diabate2009ReplicaOnTheEngine`.
+
 **El apareamiento ya no es un estado.** El valor `MATE_SEEKING` del enum
 `GonotrophicState` (`gonotrophic_cycle.hpp:28-40`) **se retira** (§3, §15, Paso 3): el
 apareamiento es un **evento de la cascada** (la hembra llega al disco del sitio durante

@@ -1,0 +1,88 @@
+{
+ "scenario": "E41",
+ "replicas": 10,
+ "seeds": [
+  20262041,
+  20262042,
+  20262043,
+  20262044,
+  20262045,
+  20262046,
+  20262047,
+  20262048,
+  20262049,
+  20262050
+ ],
+ "rows": [
+  {
+   "variant": "md_default",
+   "first_mating_fraction": 0.466,
+   "first_mating_of_mated": 0.9877,
+   "first_bite": 53.4,
+   "first_mating": 46.6,
+   "swarm_arrivals": 54.2,
+   "mated_females": 47.2,
+   "swarm_fraction": 0.4481
+  },
+  {
+   "variant": "md_w0.25",
+   "first_mating_fraction": 0.181,
+   "first_mating_of_mated": 0.9607,
+   "first_bite": 81.9,
+   "first_mating": 18.1,
+   "swarm_arrivals": 23.0,
+   "mated_females": 19.1,
+   "swarm_fraction": 0.1902
+  },
+  {
+   "variant": "md_w4",
+   "first_mating_fraction": 0.732,
+   "first_mating_of_mated": 0.995,
+   "first_bite": 26.8,
+   "first_mating": 73.2,
+   "swarm_arrivals": 83.5,
+   "mated_females": 73.6,
+   "swarm_fraction": 0.6912
+  },
+  {
+   "variant": "md_q0.0064",
+   "first_mating_fraction": 0.44,
+   "first_mating_of_mated": 0.989,
+   "first_bite": 56.0,
+   "first_mating": 44.0,
+   "swarm_arrivals": 54.3,
+   "mated_females": 44.5,
+   "swarm_fraction": 0.4485
+  },
+  {
+   "variant": "md_q0.0077",
+   "first_mating_fraction": 0.48,
+   "first_mating_of_mated": 0.9882,
+   "first_bite": 52.0,
+   "first_mating": 48.0,
+   "swarm_arrivals": 54.2,
+   "mated_females": 48.6,
+   "swarm_fraction": 0.4481
+  },
+  {
+   "variant": "md_males1500",
+   "first_mating_fraction": 0.521,
+   "first_mating_of_mated": 0.9655,
+   "first_bite": 47.9,
+   "first_mating": 52.1,
+   "swarm_arrivals": 54.7,
+   "mated_females": 54.2,
+   "swarm_fraction": 0.4546
+  },
+  {
+   "variant": "md_males3000",
+   "first_mating_fraction": 0.521,
+   "first_mating_of_mated": 0.9748,
+   "first_bite": 47.9,
+   "first_mating": 52.1,
+   "swarm_arrivals": 53.7,
+   "mated_females": 53.5,
+   "swarm_fraction": 0.4451
+  }
+ ]
+}

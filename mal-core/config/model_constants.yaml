@@ -419,6 +419,8 @@ mating:   # capa macho y apareamiento (plan §8, §12): oferta de cupos por enja
   p_mate_pairs_per_individual: 0.167   # [pares/individuo] pares por individuo de ambos sexos y enjambre; cota de sensibilidad 0,084–0,25 (Ouédraogo 2025), no comparable con p_mate_male_fraction [M]
   p_mate_size_exponent: 0.0   # [adimensional] exponente de la ley de eficiencia por tamaño de enjambre; banda 0–1 [EP]
   male_swarm_reference_size: 100.0   # [machos/enjambre] tamaño de referencia de la ley de eficiencia [EP]
+  pairing_rule: "quota"   # [string] regla de apareamiento por sitio: "quota" (cupo agregado por sitio, plan §8.1 vigente) o "male_detection" (cada hembra presente queda inseminada con prob. 1 − (1 − q)^M_disp, plan §8.1 nuevo); se mantiene "quota" hasta aprobar el cambio [EP]
+  male_detection_q: 0.00706   # [probabilidad por macho y hembra] capacidad de detección del macho sobre una hembra que llega al enjambre; calibrada con Diabaté 2009 (47 de 455 hembras inseminadas, 94 enjambres, mediana 13 machos, log-normal σ = 0,7, diseño de MatingRule.Diabate2009ReplicaOnTheEngine); banda 0,0064–0,0077 para σ entre 0,5 y 0,9 [EP]
   swarm_min_separation_m: 11.0   # [m] separación mínima entre marcadores del campo de sitios (disco de Poisson); 11,32 m del mismo compuesto (Ouédraogo 2025) [M]
   swarm_capture_radius_m: 5.0   # [m] disco alrededor del marcador donde una hembra cuenta como presente; banda 2–5,5 (media separación mínima) [EP]
   swarm_olfactory_radius_m: 30.0   # [m] tramo olfativo del enjambre en la cascada (§4.1, etapa 8c); banda 10–70; no hay medida de distancia máxima (Mozūraitis 2020 ensaya hasta 2,9 m) [EP]

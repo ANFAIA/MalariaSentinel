@@ -9,6 +9,7 @@
 // of `mating.swarm_capture_radius_m`, which is what the night pass reads.
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <memory>
@@ -313,6 +314,94 @@ TEST(MatingNight, SwarmSizeIsTheAggregateOverTheAssignedMales) {
         return sum / 120.0;
     };
     EXPECT_NEAR(pairs_with_male_offset(0.0), pairs_with_male_offset(40.0), 0.5);
+}
+
+// ---- Pairing rule "male_detection" (plan §8.1, new) -------------------------------------
+
+TEST(MatingRule, ProbabilityFormulasForBothRules) {
+    MatingCfg quota = load_config().mating;
+    quota.pairing_rule = "quota";
+    MatingCfg md = quota;
+    md.pairing_rule = "male_detection";
+    md.male_detection_q = 0.01;
+    // male_detection: 1 - (1 - q)^M_disp, whatever the number of females present
+    EXPECT_NEAR(swarm_pairing_probability(md, 13, 13, 1), 1.0 - std::pow(0.99, 13.0), 1e-12);
+    EXPECT_NEAR(swarm_pairing_probability(md, 13, 13, 100), 1.0 - std::pow(0.99, 13.0), 1e-12);
+    EXPECT_NEAR(swarm_pairing_probability(md, 500, 0, 5), 0.0, 1e-12);   // no free male, no pair
+    // quota: cupos = M_disp x p x (M/ref)^(-e), shared by the females present
+    const double cupos = 100.0 * quota.p_mate_male_fraction *
+        std::pow(100.0 / quota.male_swarm_reference_size, -quota.p_mate_size_exponent);
+    EXPECT_NEAR(swarm_pairing_probability(quota, 100, 100, 100), 1.0 - std::exp(-cupos / 100.0), 1e-12);
+    EXPECT_NEAR(swarm_pairing_probability(quota, 100, 100, 2), 1.0 - std::exp(-cupos / 2.0), 1e-12);
+}
+
+TEST(MatingRule, MaleDetectionOneFemaleAgainstThirteenMales) {
+    // Diabaté 2009 design in miniature: one tethered female inside a swarm of 13 free males.
+    MatingCfg md = load_config().mating;
+    md.pairing_rule = "male_detection";
+    const double expected = 1.0 - std::pow(1.0 - md.male_detection_q, 13.0);
+    int mated = 0;
+    const int kTrials = 3000;
+    for (int t = 0; t < kTrials; ++t) {
+        std::vector<ScenarioAgent> v = swarm_population(1, 0);
+        for (int i = 0; i < 13; ++i) v.push_back(agent(kX0, kY0, AdultSex::MALE, 0));
+        Rig r(v, kOneSite, 7000 + t);
+        r.sub.set_mating_override(md);
+        r.sub.swarm_night_pass(0);
+        mated += static_cast<int>(r.sub.last_day_stats().n_matings);
+    }
+    EXPECT_NEAR(static_cast<double>(mated) / kTrials, expected, 0.02);
+}
+
+TEST(MatingRule, Diabate2009ReplicaOnTheEngine) {
+    // 1:1 replica of Diabaté et al. 2009: 455 tethered females released into 94 M-form
+    // swarms; 47 (10,33 %) inseminated. Swarm sizes: log-normal with median 13 males and
+    // σ = 0,7 (the paper reports 5–74), taken at stratified quantiles so the design is
+    // deterministic; 79 swarms receive 5 females and 15 receive 4 (total 455).
+    MatingCfg md = load_config().mating;
+    md.pairing_rule = "male_detection";
+    const double q = md.male_detection_q;
+    const int kSites = 94;
+    auto phi = [](double z) { return 0.5 * std::erfc(-z / std::sqrt(2.0)); };
+    std::vector<int> M(kSites), n(kSites);
+    std::vector<SwarmSite> sites;
+    double expected = 0.0;
+    for (int i = 0; i < kSites; ++i) {
+        const double u = (i + 0.5) / kSites;
+        double lo = -8.0, hi = 8.0;
+        for (int it = 0; it < 80; ++it) {
+            const double mid = 0.5 * (lo + hi);
+            if (phi(mid) < u) lo = mid; else hi = mid;
+        }
+        const double z = 0.5 * (lo + hi);
+        M[i] = std::clamp(static_cast<int>(std::lround(13.0 * std::exp(0.7 * z))), 5, 74);
+        n[i] = i < 79 ? 5 : 4;
+        expected += n[i] * (1.0 - std::pow(1.0 - q, M[i]));
+        sites.push_back({i, kX0 + 25.0 * (i % 10), kY0 + 25.0 * (i / 10), "firewood_pile"});
+    }
+    // The configured q reproduces the paper's fraction (calibration check, absolute ±0,001).
+    EXPECT_NEAR(expected / 455.0, 47.0 / 455.0, 0.001);
+
+    double sum = 0.0;
+    const int kTrials = 150;
+    for (int t = 0; t < kTrials; ++t) {
+        std::vector<ScenarioAgent> v;
+        for (int i = 0; i < kSites; ++i) {
+            const double sx = kX0 + 25.0 * (i % 10), sy = kY0 + 25.0 * (i / 10);
+            for (int j = 0; j < n[i]; ++j) {
+                const double a = 6.2831853 * j / n[i];
+                v.push_back(agent(sx + 3.0 * std::cos(a), sy + 3.0 * std::sin(a), AdultSex::FEMALE));
+            }
+            for (int j = 0; j < M[i]; ++j) v.push_back(agent(sx, sy, AdultSex::MALE, i));
+        }
+        Rig r(v, sites, 9000 + t);
+        r.sub.set_mating_override(md);
+        r.sub.swarm_night_pass(0);
+        sum += static_cast<double>(r.sub.last_day_stats().n_matings);
+    }
+    const double mean = sum / kTrials;
+    EXPECT_NEAR(mean, expected, 2.5);   // about 5 standard errors of the mean over 150 trials
+    EXPECT_NEAR(mean / 455.0, 47.0 / 455.0, 0.012);
 }
 
 // ---- the male's own survival ----------------------------------------------

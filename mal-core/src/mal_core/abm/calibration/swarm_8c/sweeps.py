@@ -28,6 +28,7 @@ E42_METRICS = ["uninseminated_fraction_d1", "uninseminated_fraction_d3", "uninse
                "mated_after_bite_fraction", "tail_bites_mean"]
 OLF_TOP = {"mating.swarm_olfactory_radius_m": 70.0, "mating.swarm_visual_radius_m": 20.0}
 FREE = {"mating.p_mate_male_fraction": 1.0}
+MD = {"mating.pairing_rule": "male_detection"}
 
 
 def _v(label: str, **cfg: float) -> dict[str, Any]:
@@ -52,6 +53,17 @@ def grids() -> dict[str, tuple[str, list[dict[str, Any]], list[str]]]:
         "e41_quota_and_survival": ("E41", [_v(f"pm{f}", **{"mating.p_mate_male_fraction": f}) for f in (0.0625, 0.072, 0.0815)]
                                    + [_v(f"surv{s}", **{"species.coluzzii.male_daily_survival": s}) for s in (0.679, 0.773, 0.867, 1.0)],
                                    E41_METRICS),
+        # E41 with the male-detection rule (plan §8.1, new): the quota is off, the female's
+        # chance is 1 - (1 - q)^M_disp. q = 0.00706 (Diabaté 2009) is the default; the weight
+        # and the male count are the same levers as in the quota rule.
+        "e41_male_detection": ("E41", [
+            _v("md_default", **MD),
+            _v("md_w0.25", **MD, **{w: 0.25}), _v("md_w4", **MD, **{w: 4.0}),
+            _v("md_q0.0064", **MD, **{"mating.male_detection_q": 0.0064}),
+            _v("md_q0.0077", **MD, **{"mating.male_detection_q": 0.0077}),
+            _males("E41", "md_males1500", 1500, **MD),
+            _males("E41", "md_males3000", 3000, **MD),
+        ], E41_METRICS),
         # E42: what moves the queue of the closed cohort
         "e42_queue": ("E42", [
             _v("base"), _v("free_quota", **FREE),
