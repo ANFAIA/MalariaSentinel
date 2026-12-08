@@ -128,6 +128,10 @@ Las atribuciones requeridas por cada licencia se detallan a continuación.
 | 113 | Hinze A, Lantz J, Hill SR, Ignell R. Mosquito Host Seeking in 3D Using a Versatile Climate-Controlled Wind Tunnel System. *Frontiers in Behavioral Neuroscience* (2021) 15:643693 | **CC BY 4.0** (Frontiers Open Access) | [10.3389/fnbeh.2021.643693](https://doi.org/10.3389/fnbeh.2021.643693) |
 | 114 | Sawadogo SP, Diabaté A, Toé HK, et al. Effects of age and size on *Anopheles gambiae* s.s. male mosquito mating success. *Journal of Medical Entomology* (2013) 50(2):285–293 | **© Entomological Society of America** — Reproducido bajo fair use para investigación académica | [10.1603/ME12041](https://doi.org/10.1603/ME12041) |
 | 115 | Dao A, Adamou A, Yaro AS, Maïga HM, Kassogue Y, Traoré SF, Lehmann T. Assessment of alternative mating strategies in *Anopheles gambiae*: does mating occur indoors? *Journal of Medical Entomology* (2008) 45(4):643–652 | **© Oxford University Press** — Reproducido bajo fair use para investigación académica | [academic.oup.com/jme/article/45/4/643/882944](https://academic.oup.com/jme/article/45/4/643/882944) |
+| 116 | Tripet F, Touré YT, Dolo G, Lanzaro GC. Frequency of multiple inseminations in field-collected *Anopheles gambiae* females revealed by DNA analysis of transferred sperm. *American Journal of Tropical Medicine and Hygiene* (2003) 68(1):1–5 | not verified (AJTMH) | — |
+| 117 | Bascuñán P, Gabrieli P, Mameli E, Catteruccia F. Mating-regulated atrial proteases control reinsemination rates in *Anopheles gambiae* females. *Scientific Reports* (2020) 10:21974 | not verified (Sci Rep) | [10.1038/s41598-020-78967-y](https://doi.org/10.1038/s41598-020-78967-y) |
+| 118 | Ekechukwu NE. The genetics and ecology of male reproductive investments in the malaria mosquito *Anopheles gambiae* s.s. PhD thesis, Keele University (2015) | thesis, copyright Keele University | — |
+| 119 | Diabaté A, Tripet F. Targeting male mosquito mating behaviour for malaria control. *Parasites & Vectors* (2015) 8:347 | **CC BY 4.0** | [10.1186/s13071-015-0961-8](https://doi.org/10.1186/s13071-015-0961-8) |
 ---
 
 ## Notas sobre las licencias

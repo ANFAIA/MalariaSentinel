@@ -451,7 +451,7 @@ for d = 0 .. D-1:
             if landed: BLOOD_FED, bite event on that person
         ASSIGN SWARM SITES                   # males born or seeded today, in id order
         DISPERSE ADULTS                      # windborne migration only
-        MATE AT THE SWARM                    # per site: quota, females in the disc, pairs
+        MATE AT THE SWARM                    # per site: males detect the females in the disc; pairs
         SURVIVE ADULTS                       # daily survival draw
         ARRIVALS: for each pool with batches today
             N <- live larvae + today's batches; p <- s0 K/(K+N); create sub-cohorts
@@ -729,8 +729,8 @@ The model has three kinds of interaction:
 
 There is no direct mosquito--mosquito interaction, no communication, and
 no human behavioural response. The only coupling between mosquitoes is the
-mating quota of a swarm site: the males of a site offer a number of pairs per
-night and the females present in its disc share it (Section~\ref{sec:swarm}). People move only between two states per phase (at home, at home plus a fixed displacement), so the interaction surface is the layout of the
+mating at a swarm site: the males of a site detect the females present in its disc, and each
+male can pair with a few females per night (Section~\ref{sec:swarm}). People move only between two states per phase (at home, at home plus a fixed displacement), so the interaction surface is the layout of the
 people of each phase and the flight of the mosquito.
 
 \subsection{Stochasticity}
@@ -789,7 +789,7 @@ and is retired with it (Appendix~A.5).
 
 No collectives are represented as entities. The model has no herds, schools,
 households, villages, or social groups. A swarm is only the nightly count of the
-males assigned to a site, and its size enters the mating quota of that site. A ``pool'' is a
+males assigned to a site, and its size enters the probability that a female present in its disc is inseminated. A ``pool'' is a
 modeler-defined water body; a ``cohort'' is a bookkeeping aggregate of
 immatures; a ``grid cell'' is a modeler-defined spatial unit; a
 ``phase-specific host grid'' is a derived field. None of these is an
@@ -2099,21 +2099,35 @@ reach and $n_s$ the males already assigned to $s$; the option \emph{loose} has w
 flies to it and stays there for life (Kaiser et al.\ 2021 [P]: 8 days of fidelity). A female has no
 site: she is an autonomous agent.
 
-\textbf{The swarm night.} Once per day, after the flights: for each site, $M(s)$ is the number of
-males assigned and $M_\mathrm{disp}(s)$ those not yet inseminated; the quota is
-\begin{equation}\label{eq:quota}
-\mathrm{cupos}(s)=M_\mathrm{disp}(s)\;\mskey{mating.p_mate_male_fraction}\;
-\left(\frac{M(s)}{\mskey{mating.male_swarm_reference_size}}\right)^{-\mskey{mating.p_mate_size_exponent}},
+\textbf{The swarm night.} Once per day, after the flights, for each site $s$: $M(s)$ is the number
+of males assigned to it, inseminated or not (an inseminated male stays in the swarm and keeps its
+attraction). Each female not yet inseminated within \mskey{mating.swarm_capture_radius_m}\,m of the
+site is inseminated with probability
+\begin{equation}\label{eq:detection}
+p(s)=1-\left(1-q_\mathrm{det}\right)^{M(s)}, \qquad q_\mathrm{det}=\mskey{mating.male_detection_q},
 \end{equation}
-with $0.072\pm0.0095$ of the males of a swarm mating per night (Diabat\'e et al.\ 2011 [P],
-\emph{A.~gambiae} s.s.); the pairs per individual of both sexes of Ou\'edraogo et al.\ 2025 [M]
-are another unit and only a sensitivity bound. The females present are the not-inseminated
-females within \mskey{mating.swarm_capture_radius_m}\,m of the site; each of them is
-inseminated with probability $1-\exp(-\mathrm{cupos}(s)/\max(1,n_\mathrm{present}))$, at most one
-pair per male and night, and the pairs are formed between those females and males drawn without
-replacement. Paired males and females are \code{inseminated}; the sperm lasts for life (a single
-insemination, no caducity); everyone else counts one more night in \code{nights_uninseminated}
-(retry without expiry). Inseminated males stay in $M(s)$ but offer no quota.
+where $q_\mathrm{det}$ is the probability that one male detects one arriving female, so each male of
+the swarm is an independent chance. The symbol is not the $q$ of the animal round (Section~\ref{sec:cascade}).
+$q_\mathrm{det}$ is calibrated on Diabat\'e et al.\ 2009 [P]: 47 of 455 tethered females were
+inseminated in 94 \emph{A.~gambiae} swarms (median 13 males; log-normal sizes with $\sigma=0.7$ give
+$q_\mathrm{det}=0.00706$; the band is 0.0064--0.0077 for $\sigma$ between 0.5 and 0.9) [EP].
+The 0.072 of the males that pair per night (Diabat\'e et al.\ 2011 [P]) is not an input of the rule:
+it is an output that the model should reproduce.
+
+Each male has \mskey{mating.male_females_per_night_max} slots per night. A female takes one slot,
+drawn without replacement among all the slots of the swarm, so no male pairs with more females than
+that in one night. The cap is taken from Ekechukwu \& Tripet 2019 (pp.~2 and 7), who cite three
+females per night from Ekechukwu et al.\ 2015 (\emph{G3}, laboratory hybrids); the thesis of Ekechukwu
+2015 reports three (the Kil stock), five (Giglioli \& Mason 1966) and ten (Okanda et al.\ 2002) in the
+laboratory. No field value exists [M]. Males have no insemination state and no lifetime limit: they swarm
+on several consecutive nights (Ekechukwu \& Tripet 2019; Diabat\'e \& Tripet 2015), and Tripet et al.\
+2003 report more than five matings in a short period, limited by the two mating plugs they can produce
+in it.
+
+Paired females are \code{inseminated}. The sperm lasts for life, so a female is inseminated once
+(monandry: Tripet et al.\ 2003 [P], 6 of 237 sampled females carried the sperm of two males, 2.5\,\%;
+Bascu\~n\'an et al.\ 2020 [P], 6.25--6.67\,\% of control females remate in the laboratory). Everyone else
+counts one more night in \code{nights_uninseminated} (retry without expiry).
 
 \textbf{How the female arrives.} The females present are not read from a position at the end of the day:
 they are the not-inseminated females whose flight of the swarm window (EVENING) reached the capture disc
@@ -2126,7 +2140,7 @@ falls back to the position inside the disc.
 does not gate oviposition or biting (a not-inseminated female may keep biting; the gating belongs to
 the gonotrophic cycle, deferred, and the state \code{MATE\_SEEKING} is not touched). A female that
 digests or is gravid does not fly to a site. The rain
-suppression, the window times, the height of the swarm and the cap of females per male are keys of the
+suppression, the window times and the height of the swarm are keys of the
 configuration that no code reads (reserved, as the plan lists them in the \code{mating:} block). The accumulation of
 males in few sites (the positive feedback of $1+n_s$) is only measured, not corrected; in 150 days over the Accra test AOI
 the largest swarm stays below about 200 males and no run shows a monotonic growth of both the occupied sites and the
@@ -2134,16 +2148,18 @@ concentration (the Gini index over all sites is close to 1 because most sites ar
 with the population, which was still growing):
 the cohort log carries the occupied sites, the sites at or above the reference size, the
 largest swarm, the Gini index and the turnover per day (study E43). The fraction of females that mate
-before their first bite is not set: it is the observable of E41 (Charlwood et al.\ 2003: 49\,\% before and 51\,\% after
-the first meal, \emph{A.~gambiae} s.s.; Stone et al.\ 2011 found mating rare before a meal, in a mesocosm with sugar,
-which the model does not have), and the weight of the swarm is the lever that
-calibrates it, but only with a free quota: with the quota of Diabat\'e et al.\ the pairs cap the fraction at
-about 0.17 for any weight from 1 upwards, and the number of males is what lifts it; with a free quota the weight
-0.9 gives 0.49 and the default 1 gives 0.52. A female that bites first digests for days and does not return to a
-swarm, so over the mated females only the fraction that mated first is 0.9 or more. The queue of not inseminated females
-is emergent (E42) and larger than the plan expected (87\,\% not inseminated after fourteen nights in the village
-scenario; 96\,\% in the long run with 400 markers per km$^2$): it is set by the quota, by the reach of the female in the evening phase
-and by the single chance she has per gonotrophic cycle, not by the weights.
+before their first bite is not set: it is the observable of E41 (Charlwood et al.\ 2003: 49\,\% before and
+51\,\% after the first meal, \emph{A.~gambiae} s.s.; Stone et al.\ 2011 found mating rare before a meal, in a
+mesocosm with sugar, which the model does not have). With the detection rule and $q_\mathrm{det}=0.00706$,
+the default weight of the swarm gives 0.466 (ten replicas); weight 0.25 gives 0.18, weight 4 gives 0.73; with
+1500 males at the site it gives 0.52. The per-male rate of Diabat\'e et al.\ 2011 is not reproduced in E41:
+E41 has 100 females, about five of which arrive per night, so the females are the limit, not the males
+(Section~\ref{sec:swarm}, rule of the swarm night). A female that bites first digests for days and does
+not return to a swarm, so over the mated females only the fraction that mated first is 0.9 or more.
+
+The queue of not inseminated females (E42) was measured under the quota rule, before the detection rule
+replaced it: 87\,\% not inseminated after fourteen nights in the village scenario and 96\,\% in the long
+run with 400 markers per km$^2$. Those figures are historical and have not been run again.
 
 \begin{longtable}{@{}L{4.6cm}L{3.2cm}L{1.0cm}L{1.3cm}L{3.5cm}@{}}
 \caption{Parameters of the swarm as a source of stimulus.}\label{tab:swarmstimulus}\\
