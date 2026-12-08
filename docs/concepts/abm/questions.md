@@ -349,12 +349,16 @@ limitation must the document state?**
   density `mating.swarm_markers_per_km2` [EP]) is read from `swarm_sites.json` or generated
   from the seed. A male chooses a site within 50 m [EP] when he appears, with weight
   (females in reach) x (1 + males already there) against a "loose" option, and stays at
-  it; he has his own survival (0.773 [M, Epopa 2017]). Each night a site offers
-  `M_disp x 0.072 x (M/100)^-exponent` pairs [P, Diabaté 2011] shared by the females
-  that reached its 5 m disc in the swarm window (the swarm stimulus of the cascade, Q29).
+  it; he has his own survival (0.773 [M, Epopa 2017]). Each night, each female that reached
+  the 5 m disc of a site in the swarm window (the swarm stimulus of the cascade, Q29) is
+  inseminated with probability `1 - (1 - q_det)^M`, where `M` is the number of males of the
+  site and `q_det` = `mating.male_detection_q` (0.00706, calibrated to Diabaté et al. 2009).
+  Each male has `male_females_per_night_max` = 3 slots a night (laboratory sources, Ekechukwu
+  & Tripet 2019; [M] in the field); a female takes a slot drawn without replacement, and only
+  females become `inseminated` (monandry: Tripet et al. 2003 [P]).
   Not yet: insemination does not gate oviposition or biting, a female that digests or is
-  gravid does not fly to a site, and the rain suppression, the window times, the swarm height and the cap of females per male
-  are reserved keys that no code reads. The accumulation of males in few sites is measured
+  gravid does not fly to a site, and the rain suppression, the window times and the swarm height
+  are keys that no code reads. The accumulation of males in few sites is measured
   (study E43: 150 days over the Accra test AOI, no monotonic growth, largest swarm under
   about 200 males), not corrected. The default density of 1 marker per km2 is a placeholder:
   it leaves about 99 % of the males without a site (1, 18, 55 and 95 % with a site at 1, 25,
@@ -389,7 +393,7 @@ limitation must the document state?**
   which studies An. funestus and An. arabiensis and is not a cohort curve; the cohort references
   are Charlwood et al. 2003 (49 % mated on the second night before feeding) and Dao et al. 2008
   (38-69 % inseminated in traps). The 4 % at 400 markers per km2 of E43 was measured under the
-  quota rule and has not been run again.
+  quota rule, before the detection rule, and has not been run again.
 
 **29. How do people move, and what does the cascade see of it?**
 
