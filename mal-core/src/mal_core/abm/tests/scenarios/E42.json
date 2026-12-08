@@ -329,19 +329,11 @@
    ]
   },
   {
-   "label": "quota_free",
-   "config_overrides": {
-    "species.coluzzii.p_animal": 0.0,
-    "mating.p_mate_male_fraction": 1.0
-   }
-  },
-  {
-   "label": "reach_top_quota_free",
+   "label": "reach_top",
    "config_overrides": {
     "species.coluzzii.p_animal": 0.0,
     "mating.swarm_olfactory_radius_m": 70.0,
-    "mating.swarm_visual_radius_m": 20.0,
-    "mating.p_mate_male_fraction": 1.0
+    "mating.swarm_visual_radius_m": 20.0
    }
   }
  ],

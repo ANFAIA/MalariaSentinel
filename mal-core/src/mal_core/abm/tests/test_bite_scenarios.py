@@ -359,8 +359,11 @@ def test_e41_report_first_action_depends_on_the_weight_of_the_swarm(synthetic_ao
 
 @needs_binary
 def test_e42_report_the_queue_of_uninseminated_females(synthetic_aoi):
-    """REPORT (Paso 8c, E42). The queue is emergent: in the village some females mate, in the pool
-    with no swarm site within swarm_olfactory_radius_m nobody does (but by chance)."""
+    """REPORT (Paso 8c, E42; plan 4.1 and 8.1). The queue of a cohort of newly emerged females
+    (all seeded at age 0, so the day of the run is the age of the female). It reports, it does not
+    gate: the references are in the catalogue entry. What it checks is the mechanism: in the village
+    some females mate; with no swarm site within swarm_olfactory_radius_m nobody does; and the queue
+    depends on the reach of the females (the variant with the bands at their top mates more)."""
     pvs, report = _swarm_run("E42")
     assert h.exit_code(report) == 0
     by = {pv.variant: pv.aggregate for pv in pvs}
@@ -368,10 +371,9 @@ def test_e42_report_the_queue_of_uninseminated_females(synthetic_aoi):
     assert by["village"]["uninseminated_fraction_d14"]["mean"] < 1.0
     assert by["isolated_pool"]["swarm_arrivals"]["mean"] <= 1.0
     assert by["isolated_pool"]["uninseminated_fraction_d14"]["mean"] > by["village"]["uninseminated_fraction_d14"]["mean"]
-    # The queue is set by the quota and by the reach of the females, not by the rest (diagnosis, 10 replicas):
-    assert by["quota_free"]["uninseminated_fraction_d14"]["mean"] < by["village"]["uninseminated_fraction_d14"]["mean"]
-    assert (by["reach_top_quota_free"]["uninseminated_fraction_d14"]["mean"]
-            < by["quota_free"]["uninseminated_fraction_d14"]["mean"])
+    # The reach of the females is the lever of the queue under the male-detection rule (plan 8.1):
+    assert by["reach_top"]["mated_females"]["mean"] > by["village"]["mated_females"]["mean"]
+    assert by["reach_top"]["uninseminated_fraction_d14"]["mean"] < by["village"]["uninseminated_fraction_d14"]["mean"]
     out = h.CHECK_DIR / "E42_queue_report.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({k: {m: v["mean"] for m, v in a.items() if m.startswith(("unins", "mated", "bites", "tail", "swarm"))}

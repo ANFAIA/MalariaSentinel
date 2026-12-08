@@ -1266,49 +1266,72 @@ E41:
     the house or the swarm marker.
 
 E42:
-  title: "Queue of not inseminated females"
+  title: "Queue of not inseminated females (cohort by age)"
   purpose: >-
-    Reports the queue of females that remain not inseminated in a village with a field of swarm
-    markers: how many are left each night, how many bites they make while waiting and whether some
-    bite first and mate later. The queue is emergent (plan section 4.1): it comes out of the
-    geometry and of the window, there is no rule of queue. It is a report.
+    Measures how many females of one cohort of newly emerged, host-seeking females stay
+    uninseminated in a village with a field of swarm markers, day by day, and what they do while
+    they wait (bites). The cohort is seeded at age 0 and nothing else is seeded, so the day of the
+    run is the age of the female: the day-k value is the fraction of the females alive at age k
+    that are not inseminated, with the number alive next to it. It is a report, not a gate: no
+    number of the model is compared with a threshold here, and the references are read in the
+    expected field. The queue is emergent (plan section 4.1 and 8.1): it comes out of the male
+    detection rule, the reach of the females and the window; there is no rule of queue.
   setup: >-
-    A village: 150 host-seeking females over a disc of 120 m radius, 300 males over a disc of 60
-    m, six swarm sites on a grid (40 m apart), twenty people over a disc of 100 m, fourteen
-    days, ten seeds, species.coluzzii.p_animal = 0. Variant isolated_pool: the females and the
-    people are 350 m east of the sites, beyond swarm_olfactory_radius_m. Diagnosis variants:
-    quota_free (p_mate_male_fraction = 1) and reach_top_quota_free (the same with the olfactory and
-    visual bands at the top of their bands, 70 and 20 m). The sweeps (weights, radii, males, quota,
-    survival) are in calibration/swarm_8c.
+    A village: 150 host-seeking females at age 0 over a disc of 120 m radius, 300 males at age 0
+    over a disc of 60 m, six swarm sites on a grid (40 m apart), twenty people over a disc of 100
+    m, fourteen days, ten seeds (20262042 to 20262051), species.coluzzii.p_animal = 0. The swarm
+    uses the male detection rule of plan section 8.1: each female in the capture disc is
+    inseminated with probability 1 - (1 - q)^M, q = mating.male_detection_q = 0.00706. Variant
+    isolated_pool: the females and the people are 350 m east of the sites, beyond
+    swarm_olfactory_radius_m (no site in reach). Variant reach_top: the olfactory and visual bands
+    at the top of their bands (70 m and 20 m). The sweeps of the calibration are in
+    calibration/swarm_8c.
   implies: >-
-    The queue measures how much of the mating the model leaves to chance: with the swarm 30 m
-    olfactory band most females never sense a site and queue; a pool with no site in range gives
-    the longest queue. A queue that grows with the weight or that contradicts the almost-all
-    inseminated of Nambunga 2021 is a reason to review the radii [EP].
+    The field says the cohort mates early. Charlwood et al. 2003 (Malaria J 2:9, Sao Tome,
+    Anopheles gambiae): 49 % of the females mated on the second night after emergence before
+    feeding and 51 % on the third night after feeding; the newly emerged females fed on the
+    second night and became gonotrophically active on the third [P, one site]. Dao et al. 2008
+    (J Med Entomol 45:643, Niono, Mali, M form, wild females of all ages): insemination in entry
+    and exit traps 38 to 69 percent; unfed females 20 to 46 percent; about 88 percent of the
+    matings in outdoor swarms and about 12 percent indoors (estimate) [P, field, mixed ages].
+    Bimbile Somda et al. 2018 (PLoS ONE 13:e0205966, Burkina Faso, An. arabiensis): 98.5 percent
+    of 1,439 dissected females inseminated; 2.97 percent of the females caught in copula had fed
+    [P, dissection, all ages]. So a cohort that is still 90 percent or more uninseminated after
+    the first week is far from the cohort timing of Charlwood, and a field population at 38 to 98
+    percent inseminated is not reproduced by a queue of 92 percent on day 14. The calibration of
+    q is calibrated against Diabate et al. 2009 (Proc R Soc B 276:4215: 47 of 455 tethered virgin
+    females released into 94 M-form swarms were inseminated, a lower bound on the arrival at a
+    swarm) [M, calibrated in the engine].
   expected: >-
-    Report. The not inseminated fraction of the females at nights 1, 3, 7 and 14, the mean
-    number of bites before the mating, the fraction of mated females that bit first, the mean
-    bites of the females still not inseminated at the end and the arrivals. The plan expects a
-    small queue in a village; the report states what the model gives. The comparison with the
-    literature is of a different quantity: Nambunga et al. 2021 (about 60 to 90 percent
-    inseminated in huts, 78 to 93 in village houses) is a prevalence in wild-caught females of
-    all ages, not the curve of a closed cohort of newly emerged females.
+    Report. The expectation is not a single number. The references describe a cohort that is
+    largely inseminated within two to three nights and a field population that is 38 to 98
+    percent inseminated; the report states the distance and does not hide it. Known gaps that
+    make the comparison partial and that belong to a separate plan, not to this scenario: (1) the
+    engine does not track the age of adult females (stage_age is days in the current stage and is
+    never advanced for the adults), so the age of this report is the day of the run; (2) the males
+    are not aged and attend the swarm from their first night, while Sawadogo et al. 2013 (J Med
+    Entomol 50:285) find that 86 to 90 percent of the males caught in swarms are older than four
+    days and that insemination peaks with males of four to eight days; (3) there is no
+    pre-emergence phase (no warm-up): males and females are both seeded on day 0 and the males
+    receive their site on day 1; (4) no indoor mating (Dao 2008 estimates about 12 percent of the
+    matings). Nambunga et al. 2021 (Parasites and Vectors 14:514) is not a reference for An.
+    gambiae: it studies An. funestus and An. arabiensis, and its 60 to 90 percent are indoor
+    values, not the curve of a closed cohort; it is not used here as a target.
   closes: 'none'
   executable_today: 'full'
   today: >-
-    In the village 92 percent of the females are not inseminated after the first night and 87
-    percent after fourteen, with 15 pairs and a queue that bites 2.5 times; with the pool 350 m
-    from the sites nobody mates. The queue is larger than the plan expects, and in-band
-    parameters do not close it: with a free quota 83 percent after the first night and 68 after
-    fourteen; with the bands at their top and a free quota 60 and 39; with 1500 males and the real
-    quota 86 and 72. The causes are three, all outside the weight: the quota (300 x 0.072 = 21.6
-    pairs per night for 150 females), the reach of the females (29 percent of them reach a site
-    in the evening: the flight of the EVENING phase is 0.255 of a 590 m budget and the band is 30
-    m) and the single chance (a female that bites in the evening digests for days and does not
-    fly to a swarm: 2 nights of 14 are open to her)
+    Ten replicas on the engine compiled from this branch (male detection rule). Village: 94.8
+    percent of the females uninseminated on day 1, 94.4 on day 3, 93.0 on day 7 and 91.6 on day 14;
+    8.7 of the 150 females mated in fourteen days; swarm_arrivals 44.3 (female nights in a capture
+    disc, about three a night); the females still uninseminated at the end bite 2.5 times; 8.4
+    percent of the mated females had bitten before mating. Isolated pool: 100 percent uninseminated
+    and no mating. Reach at the top of the bands: 86.7 percent on day 1 and 84.3 on day 14, 21.5
+    mated, 109.7 arrivals. The reach of the females is the lever in this version; the quota that
+    the earlier version used to explain the queue no longer exists (commit 5ce15b3 replaced it by
+    the male detection rule), so the quota variants were removed.
   verified_now:
-    - "The scenario expands into four variants and its configuration overrides name existing keys"
-    - "REPORT: the queue metrics are written for the four variants and the queue shrinks with a free quota and with the reach at the top of its band"
+    - "The scenario expands into three variants and its configuration overrides name existing keys"
+    - "REPORT: the queue metrics are written for the three variants; the isolated pool has no mating; the reach variant mates more than the village and leaves fewer females uninseminated"
   gif: >-
     The standard transmission GIF. For E42 look for the females that stay far from the markers
-    and for the bites they make.
+    and for the bites they make while they wait.
