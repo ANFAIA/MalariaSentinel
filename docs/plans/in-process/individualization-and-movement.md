@@ -1352,7 +1352,13 @@ es la capacidad de detección de **cada macho sin inseminar** sobre una hembra q
 (fisiología del oído del macho: Feugère et al. 2021). `M_disp` se toma al inicio de la noche
 y no se decrementa dentro de la noche; la atracción del enjambre (`M(s)`, con los machos ya
 inseminados) se decide en la cascada, antes del apareamiento, así que un macho inseminado
-sigue sosteniendo las llegadas. `q` = 0,00706 se calibra con Diabaté 2009 (47 de 455 hembras,
+sigue sosteniendo las llegadas. Cada macho tiene `male_females_per_night_max` = 3 huecos por
+noche; una hembra toma un hueco de un macho sorteado sin reemplazo entre todos los huecos, así
+que ningún macho supera 3 parejas por noche. Los machos **no** tienen estado de inseminado: pueden
+aparearse en noches siguientes. Sólo las hembras quedan inseminadas (monandria: Tripet et al. 2003,
+2,5 % de apareamientos múltiples en campo; Bascuñán et al. 2020, 6–7 % de recópula en laboratorio).
+El tope de 3 es de laboratorio (Ekechukwu & Tripet 2019; Ekechukwu 2015 PhD) y sin medida de campo [M].
+`q` = 0,00706 se calibra con Diabaté 2009 (47 de 455 hembras,
 94 enjambres, mediana 13 machos, log-normal σ = 0,7); banda 0,0064–0,0077 para σ entre 0,5 y 0,9.
 Prueba 1:1 del estudio de 2009: `MatingRule.Diabate2009ReplicaOnTheEngine`.
 

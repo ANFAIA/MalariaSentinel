@@ -637,7 +637,7 @@ struct MatingCfg {
     double local_swarm_male_offer_factor = 0.0;
     /// [m/día] alcance diario del macho hacia un sitio de enjambre; banda 40–100 [EP] (`mating.male_move_capacity_m`).
     double male_move_capacity_m = 0.0;
-    /// [hembras/macho/noche] máximo de hembras por macho y noche (citado, no medido: Ekechukwu & Tripet 2019) [M] (`mating.male_females_per_night_max`).
+    /// [hembras/macho/noche] máximo de hembras por macho y noche: 3 (Ekechukwu & Tripet 2019, citando a Ekechukwu et al. 2015 G3, laboratorio); en tesis 3, 5 y 10 en laboratorio; sin medida de campo [M] (`mating.male_females_per_night_max`).
     int male_females_per_night_max = 0;
     /// [marcadores/km²] densidad del campo de sitios; sin medición publicada, la fija el escenario [EP] (`mating.swarm_markers_per_km2`).
     double swarm_markers_per_km2 = 0.0;

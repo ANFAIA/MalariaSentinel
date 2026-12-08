@@ -1470,14 +1470,27 @@ void MosquitoSubmodel::assign_pending_males(const AOI& aoi) {
 // PLAN-DEVIATION (Paso 8b): the plan evaluates the presence of a female during the swarm
 // window (18:05-18:45); the day loop has no clock inside the window until the cascade carries
 // the swarm stimulus (step 8c), so presence is read from the female's position at the end
-// of her flight of the day. `male_females_per_night_max` is declared in the configuration
-// and NOT consumed here: a male already pairs at most once a night (the cap of 3 never binds).
+// of her flight of the day.
 // K-8: insemination is recorded; it gates neither oviposition nor biting (Paso 3 is deferred).
-double swarm_pairing_probability(const MatingCfg& mc, int64_t M_disp) {
-    // Each free male detects the female with probability q; she is inseminated if at
-    // least one of them does. The males are not consumed here: conflicts (two females
-    // drawing the same male) are resolved by the pairing draw in swarm_night_pass.
-    return 1.0 - std::pow(1.0 - mc.male_detection_q, static_cast<double>(M_disp));
+//
+// Pairing rules (plan §8.1), with their sources:
+//  - Female monandry: a female is inseminated once. Tripet et al. 2003 (field, Mali): 6 of
+//    237 sampled females carried sperm from two males (2.5 %); Charlwood et al. 2003: females
+//    do not return to the swarm after mating. Bascuñán et al. 2020 (lab): 6–7 % of control
+//    females remate. So `inseminated` is kept for females, and only for them.
+//  - Male limit per night: up to `male_females_per_night_max` females (3) per male and night.
+//    Ekechukwu & Tripet 2019 (p. 2, p. 7) cite 3 females per night from Ekechukwu et al. 2015
+//    (G3, lab hybrids); Ekechukwu 2015 PhD gives 3 (Kil stock), 5 (Giglioli & Mason 1966) and
+//    10 (Okanda et al. 2002) in the lab. No field value exists, so the cap is [M].
+//  - No lifetime limit for males: they swarm on several consecutive nights (Ekechukwu & Tripet
+//    2019, p. 2; Diabaté & Tripet 2015, p. 2). Tripet et al. 2003 (p. 3) report that males can
+//    mate more than five times in a short period but produce only two mating plugs in it: the
+//    limit is per short period, and the cap above is its per-night form.
+//  - Detection: each male that is still free (has a slot left tonight) detects a female that
+//    arrives with probability q, the per-male, per-female probability calibrated in Diabaté
+//    2009. So p = 1 − (1 − q)^M, with M = all males of the site alive tonight.
+double swarm_pairing_probability(const MatingCfg& mc, int64_t M) {
+    return 1.0 - std::pow(1.0 - mc.male_detection_q, static_cast<double>(M));
 }
 
 void MosquitoSubmodel::swarm_night_pass(int64_t day_idx) {
@@ -1492,7 +1505,7 @@ void MosquitoSubmodel::swarm_night_pass(int64_t day_idx) {
     const MatingCfg& mc = load_config().mating;
     const SwarmSiteField& field = *swarm_field_;
     const size_t nsites = field.size();
-    std::vector<int64_t> M(nsites, 0), M_disp(nsites, 0);
+    std::vector<int64_t> M(nsites, 0);
     std::vector<std::vector<size_t>> present(nsites);   // females in the disc of each site
     std::unordered_map<int64_t, int32_t> arrivals;      // uid -> site index, from today's flights
     arrivals.reserve(swarm_presence_today_.size());
@@ -1511,7 +1524,6 @@ void MosquitoSubmodel::swarm_night_pass(int64_t day_idx) {
             const int64_t k = field.index_of(sid);
             if (k < 0) { ++st.n_males_no_site; continue; }
             ++M[static_cast<size_t>(k)];
-            if (soa_.inseminated[si] == 0) ++M_disp[static_cast<size_t>(k)];
         } else if (soa_.inseminated[si] == 0) {
             ++st.n_females_uninseminated;
             if (nsites > 0) {
@@ -1565,7 +1577,7 @@ void MosquitoSubmodel::swarm_night_pass(int64_t day_idx) {
     std::vector<int32_t> slot(nsites, -1);
     std::vector<size_t> active;
     for (size_t k = 0; k < nsites; ++k) {
-        if (M_disp[k] > 0 && !present[k].empty()) {
+        if (M[k] > 0 && !present[k].empty()) {
             slot[k] = static_cast<int32_t>(active.size());
             active.push_back(k);
         }
@@ -1574,7 +1586,7 @@ void MosquitoSubmodel::swarm_night_pass(int64_t day_idx) {
     if (!active.empty()) {
         for (int64_t i = 0; i < soa_.n_alive; ++i) {
             const size_t si = static_cast<size_t>(i);
-            if (soa_.stage[si] != 1 || soa_.sex[si] != 0 || soa_.inseminated[si] != 0) continue;
+            if (soa_.stage[si] != 1 || soa_.sex[si] != 0) continue;
             if (soa_.swarm_site_id[si] < 0) continue;
             const int64_t k = field.index_of(soa_.swarm_site_id[si]);
             if (k >= 0 && slot[static_cast<size_t>(k)] >= 0) {
@@ -1589,26 +1601,28 @@ void MosquitoSubmodel::swarm_night_pass(int64_t day_idx) {
         std::vector<size_t>& males = males_of[a];
         std::sort(females.begin(), females.end(), by_uid);
         std::sort(males.begin(), males.end(), by_uid);
-        // p(inseminated | present): quota rule (§8.1, §8.5) or male-detection rule (§8.1 new).
-        const double p_f = swarm_pairing_probability(mc, M_disp[k]);
+        // p(female inseminated | present) = 1 − (1 − q)^M (§8.1); every male of the site counts.
+        const double p_f = swarm_pairing_probability(mc, M[k]);
         Prng rng = agent_stream(swarm_seed_ ^ mix_day(static_cast<uint64_t>(day_idx)),
                                 static_cast<int64_t>(field.at(k).id), 2);
         std::vector<size_t> winners;
         for (const size_t f : females) {
             if (rng.uniform_double() < p_f) winners.push_back(f);
         }
-        // A male pairs at most once a night: at most M_disp pairs (the quota is
-        // an expectation; a tiny swarm cannot exceed its males).
-        if (winners.size() > males.size()) winners.resize(males.size());
-        // Pick the males without replacement (partial Fisher-Yates over the id order).
+        // Slots: each male has `male_females_per_night_max` slots tonight. A female takes one
+        // slot of a male drawn without replacement among the slots, so no male exceeds the cap.
+        const size_t cap = static_cast<size_t>(std::max(0, mc.male_females_per_night_max));
+        std::vector<size_t> slots;
+        slots.reserve(males.size() * cap);
+        for (const size_t m : males) for (size_t c = 0; c < cap; ++c) slots.push_back(m);
+        if (winners.size() > slots.size()) winners.resize(slots.size());
         for (size_t j = 0; j < winners.size(); ++j) {
             const size_t pick = j + static_cast<size_t>(
-                rng.uniform_double() * static_cast<double>(males.size() - j));
-            std::swap(males[j], males[std::min(pick, males.size() - 1)]);
-            const size_t m = males[j];
+                rng.uniform_double() * static_cast<double>(slots.size() - j));
+            std::swap(slots[j], slots[std::min(pick, slots.size() - 1)]);
+            const size_t m = slots[j];
             const size_t f = winners[j];
-            soa_.inseminated[m] = 1;
-            soa_.inseminated[f] = 1;
+            soa_.inseminated[f] = 1;   // females only: monandry. Males keep their slots tomorrow.
             MatingEvent ev;
             ev.day = static_cast<int32_t>(day_idx + 1);
             ev.male_uid = soa_.uid[m];
@@ -1619,12 +1633,11 @@ void MosquitoSubmodel::swarm_night_pass(int64_t day_idx) {
         st.n_matings += static_cast<int64_t>(winners.size());
     }
 
-    // Retry without expiry (§8.6): whoever is still not inseminated counts another
-    // night (the male only if he attends a site tonight; the sperm lasts for life).
+    // Retry without expiry (§8.6): every female not yet inseminated counts another night
+    // (the sperm lasts for life). Males have no insemination state, so they do not count.
     for (int64_t i = 0; i < soa_.n_alive; ++i) {
         const size_t si = static_cast<size_t>(i);
-        if (soa_.stage[si] != 1 || soa_.inseminated[si] != 0) continue;
-        if (soa_.sex[si] == 0 && soa_.swarm_site_id[si] < 0) continue;
+        if (soa_.stage[si] != 1 || soa_.sex[si] != 1 || soa_.inseminated[si] != 0) continue;
         if (soa_.nights_uninseminated[si] < std::numeric_limits<int16_t>::max()) {
             ++soa_.nights_uninseminated[si];
         }

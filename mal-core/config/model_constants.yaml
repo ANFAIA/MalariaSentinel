@@ -429,7 +429,7 @@ mating:   # capa macho y apareamiento (plan §8, §12): oferta de cupos por enja
   swarm_loose_weight: 1.0   # [adimensional] w_suelto: peso de la opción «suelto» frente a hembras_alcanzables × (1 + machos_asignados) en la asignación de sitio (§8.2) [EP]
   local_swarm_male_offer_factor: 0.0   # [fracción] factor de oferta masculina de un enjambre local sin marcador (Kaiser 2021) [EP]
   male_move_capacity_m: 50.0   # [m/día] alcance diario del macho hacia un sitio de enjambre; banda 40–100 [EP]
-  male_females_per_night_max: 3   # [hembras/macho/noche] máximo de hembras por macho y noche (citado, no medido: Ekechukwu & Tripet 2019) [M]; RESERVADA: sin consumidor (un macho se empareja a lo sumo una vez por noche, el tope no se alcanza); el plan la lista en el bloque mating: (§12)
+  male_females_per_night_max: 3   # [hembras/macho/noche] máximo de hembras por macho y noche. Ekechukwu & Tripet 2019 (p. 2 y 7) citan 3 de Ekechukwu et al. 2015 (G3, híbridos de laboratorio); Ekechukwu 2015 PhD: 3 (cepa Kil), 5 (Giglioli & Mason 1966) y 10 (Okanda et al. 2002), todos de laboratorio. Sin medida de campo [M]. Tope por macho, sin límite de vida (Ekechukwu & Tripet 2019 p. 2; Tripet et al. 2003 p. 3).
   swarm_markers_per_km2: 1.0   # [marcadores/km²] densidad del campo de sitios; sin medición publicada, la fija el escenario [EP]
   swarm_markers_source: "engineering prior"   # [string] procedencia del campo de sitios; la fija el escenario [EP]
 

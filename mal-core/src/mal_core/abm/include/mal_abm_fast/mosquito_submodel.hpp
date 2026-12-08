@@ -132,9 +132,9 @@ struct RoundStats {
 };
 
 // Probability that a female present in a site's capture disc is inseminated tonight
-// (plan §8.1): p = 1 − (1 − q)^M_disp, where M_disp = males of the site not yet
-// inseminated at the start of the night and q = mating.male_detection_q.
-double swarm_pairing_probability(const MatingCfg& mc, int64_t M_disp);
+// (plan §8.1): p = 1 − (1 − q)^M, with M = all males of the site alive tonight and
+// q = mating.male_detection_q. The justification of the rule is in mosquito_submodel.cpp.
+double swarm_pairing_probability(const MatingCfg& mc, int64_t M);
 
 class MosquitoSubmodel {
 public:
@@ -281,7 +281,7 @@ public:
     // male flies to the site: his displacement never exceeds `male_move_capacity_m`.
     void assign_pending_males(const AOI& aoi);
 
-    // Paso 8 (plan §8.1): the night of the swarm window. Rebuilds M(s) and M_disp(s)
+    // Paso 8 (plan §8.1): the night of the swarm window. Rebuilds M(s)
     // from the males, takes the females inside each site disc, draws the pairs and
     // records the day's diagnostics. Called once per day by advance_day().
     void swarm_night_pass(int64_t day_idx);

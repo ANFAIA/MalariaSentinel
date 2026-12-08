@@ -67,8 +67,10 @@ struct MosquitoSoA {
     // `male_move_capacity_m`, or loose): he does not reproduce and does not die
     // for it; kSwarmSitePending (-2) = born/seeded and not assigned yet. A female
     // has no site (decision F revised): always -1. `inseminated` and
-    // `nights_uninseminated` apply to both sexes; the sperm lasts for life, so
-    // `inseminated` never returns to 0.
+    // `nights_uninseminated` and `inseminated` are used by females only: a female is
+    // inseminated once (monandry, the sperm lasts for life, `inseminated` never returns
+    // to 0). Males have no insemination state: they pair up to male_females_per_night_max
+    // females each night (plan §8.1).
     std::vector<int32_t>  swarm_site_id;
     std::vector<uint8_t>  inseminated;
     std::vector<int16_t>  nights_uninseminated;

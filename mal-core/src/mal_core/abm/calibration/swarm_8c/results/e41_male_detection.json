@@ -17,11 +17,11 @@
   {
    "variant": "md_default",
    "first_mating_fraction": 0.466,
-   "first_mating_of_mated": 0.9877,
+   "first_mating_of_mated": 0.9859,
    "first_bite": 53.4,
    "first_mating": 46.6,
    "swarm_arrivals": 54.2,
-   "mated_females": 47.2,
+   "mated_females": 47.3,
    "swarm_fraction": 0.4481
   },
   {
@@ -47,21 +47,21 @@
   {
    "variant": "md_q0.0064",
    "first_mating_fraction": 0.44,
-   "first_mating_of_mated": 0.989,
+   "first_mating_of_mated": 0.9848,
    "first_bite": 56.0,
    "first_mating": 44.0,
    "swarm_arrivals": 54.3,
-   "mated_females": 44.5,
+   "mated_females": 44.7,
    "swarm_fraction": 0.4485
   },
   {
    "variant": "md_q0.0077",
    "first_mating_fraction": 0.48,
-   "first_mating_of_mated": 0.9882,
+   "first_mating_of_mated": 0.9833,
    "first_bite": 52.0,
    "first_mating": 48.0,
    "swarm_arrivals": 54.2,
-   "mated_females": 48.6,
+   "mated_females": 48.9,
    "swarm_fraction": 0.4481
   },
   {
@@ -77,11 +77,11 @@
   {
    "variant": "md_males3000",
    "first_mating_fraction": 0.521,
-   "first_mating_of_mated": 0.9748,
+   "first_mating_of_mated": 0.973,
    "first_bite": 47.9,
    "first_mating": 52.1,
    "swarm_arrivals": 53.7,
-   "mated_females": 53.5,
+   "mated_females": 53.6,
    "swarm_fraction": 0.4451
   }
  ]

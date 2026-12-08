@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <vector>
 
@@ -269,33 +270,41 @@ TEST(MatingNight, RetryWithoutExpiryAndSpermLastsForLife) {
     }
 }
 
-TEST(MatingNight, InseminatedMalesStayInTheSwarmButOfferNoQuota) {
-    std::vector<ScenarioAgent> v = swarm_population(50, 0);
-    for (int i = 0; i < 100; ++i) {
-        ScenarioAgent m = agent(kX0, kY0, AdultSex::MALE, 0);
-        m.inseminated = true;   // already mated: counts in M(s), not in M_disp(s)
-        v.push_back(m);
+TEST(MatingNight, MaleCapIsThreePerNightAndHasNoLifetimeLimit) {
+    // One male and 1500 females in the disc: about 1500 p ≈ 10 females would be detected,
+    // but the male has only male_females_per_night_max (3) slots, so he pairs exactly 3.
+    const int cap = load_config().mating.male_females_per_night_max;
+    for (int t = 0; t < 20; ++t) {
+        std::vector<ScenarioAgent> v = swarm_population(1500, 0);
+        v.push_back(agent(kX0, kY0, AdultSex::MALE, 0));
+        Rig r(v, kOneSite, 4000 + t);
+        r.sub.swarm_night_pass(0);
+        EXPECT_EQ(r.sub.last_day_stats().n_matings, cap);
+        std::map<int64_t, int> per_male;
+        for (const auto& e : r.sub.mating_events_today()) ++per_male[e.male_uid];
+        ASSERT_EQ(per_male.size(), 1u);
+        EXPECT_EQ(per_male.begin()->second, cap);
+        // The male is not marked as inseminated: he is available again the next night.
+        for (int64_t i = 0; i < r.soa().n_alive; ++i)
+            if (r.soa().sex[static_cast<size_t>(i)] == 0) EXPECT_EQ(r.soa().inseminated[static_cast<size_t>(i)], 0);
     }
-    Rig r(v, kOneSite);
-    r.sub.swarm_night_pass(0);
-    EXPECT_EQ(r.sub.last_day_stats().n_matings, 0);
-    EXPECT_EQ(r.sub.last_day_stats().n_sites_occupied, 1);
-    EXPECT_EQ(r.sub.last_day_stats().swarm_size_max, 100);
 }
 
-TEST(MatingNight, AMalePairsAtMostOncePerNightAndPairsAreRecordedOnce) {
-    // 3 males, 50 females in the disc: quotas 3 x 0,072 ~ 0,2, pairs can never exceed 3.
+TEST(MatingNight, AMalePairsAtMostTheCapPerNightAndPairsAreRecordedOnce) {
+    // 3 males, 50 females in the disc: no male may exceed male_females_per_night_max pairs.
+    const int cap = load_config().mating.male_females_per_night_max;
     for (int t = 0; t < 60; ++t) {
         std::vector<ScenarioAgent> v = swarm_population(50, 0);
         for (int i = 0; i < 3; ++i) v.push_back(agent(kX0, kY0, AdultSex::MALE, 0));
         Rig r(v, kOneSite, 900 + t);
         r.sub.swarm_night_pass(0);
-        EXPECT_LE(r.sub.last_day_stats().n_matings, 3);
-        std::vector<int64_t> males, females;
-        for (const auto& e : r.sub.mating_events_today()) { males.push_back(e.male_uid); females.push_back(e.female_uid); }
-        std::sort(males.begin(), males.end()); std::sort(females.begin(), females.end());
-        EXPECT_EQ(std::adjacent_find(males.begin(), males.end()), males.end());
-        EXPECT_EQ(std::adjacent_find(females.begin(), females.end()), females.end());
+        EXPECT_LE(r.sub.last_day_stats().n_matings, 3 * cap);
+        std::map<int64_t, int> per_male;
+        std::vector<int64_t> females;
+        for (const auto& e : r.sub.mating_events_today()) { ++per_male[e.male_uid]; females.push_back(e.female_uid); }
+        for (const auto& kv : per_male) EXPECT_LE(kv.second, cap);
+        std::sort(females.begin(), females.end());
+        EXPECT_EQ(std::adjacent_find(females.begin(), females.end()), females.end());   // one pair per female
     }
 }
 
