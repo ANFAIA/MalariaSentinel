@@ -1957,8 +1957,13 @@ The swarm start and duration are not keys of the model: the window is the EVENIN
 of the EVENING phase is a small share of the daily budget, shorter than the window the plan describes). Reaching the capture disc ends the
 flight of the phase: she is \emph{present} at the site, and that is all the presence the swarm night
 reads (Section~\ref{sec:swarm}); the other phases of the day continue from the disc and she may
-still bite. Only females that fly the cascade (HOST\_SEEKING) can reach a site; a female that digests
-a meal or is gravid does not fly it in this step. In the approximate mode a female without a human
+still bite. A female that is not inseminated reaches a site in every state in which she is not looking for
+a place to lay: host seeking (the full cascade, people and swarm), and teneral, mate seeking, blood fed,
+resting, egg maturing or gravid (the swarm window alone, with the same cascade and radii, no meal and no
+change of state; Charlwood et al.\ 2003: the females that fed first as virgins mate the next night; Stone et al.\ 2011:
+blood-fed females are inseminated more than unfed ones). Both types of flight explore at random when no source is in
+band, so a female that bit away from the swarm finds it only by chance
+(\mbox{PLAN-DEVIATION}: the plan gives the swarm to ``the females that are not inseminated''). In the approximate mode a female without a human
 round flies the window towards the swarm alone (the people are not her stimuli, since she made no human
 round); the trained model $q$ must be run again, because the swarm changes who lands (the version of the
 cascade is raised).
@@ -2139,7 +2144,7 @@ falls back to the position inside the disc.
 \textbf{What this step does not do.} Insemination is recorded but
 does not gate oviposition or biting (a not-inseminated female may keep biting; the gating belongs to
 the gonotrophic cycle, deferred, and the state \code{MATE\_SEEKING} is not touched). A female that
-digests or is gravid does not fly to a site. The rain
+The rain
 suppression, the window times and the height of the swarm are keys of the
 configuration that no code reads (reserved, as the plan lists them in the \code{mating:} block). The accumulation of
 males in few sites (the positive feedback of $1+n_s$) is only measured, not corrected; in 150 days over the Accra test AOI
@@ -2148,18 +2153,26 @@ concentration (the Gini index over all sites is close to 1 because most sites ar
 with the population, which was still growing):
 the cohort log carries the occupied sites, the sites at or above the reference size, the
 largest swarm, the Gini index and the turnover per day (study E43). The fraction of females that mate
-before their first bite is not set: it is the observable of E41 (Charlwood et al.\ 2003: 49\,\% before and
-51\,\% after the first meal, \emph{A.~gambiae} s.s.; Stone et al.\ 2011 found mating rare before a meal, in a
-mesocosm with sugar, which the model does not have). With the detection rule and $q_\mathrm{det}=0.00706$,
+before their first bite is not set: it is the observable of E41 (Charlwood et al.\ 2003 read both ways in one paper: 49\,\% of the females taking a first blood meal were virgins, and
+the abstract gives 49\,\% mated before feeding and 51\,\% after; of the females caught in copula 43\,\% had fed as virgins;
+\emph{A.~gambiae} s.s.; Stone et al.\ 2011 found mating rare before a meal, in a
+mesocosm with sugar, which the model does not have, and the females that had taken blood inseminated more). With the detection rule and $q_\mathrm{det}=0.00706$,
 the default weight of the swarm gives 0.466 (ten replicas); weight 0.25 gives 0.18, weight 4 gives 0.73; with
 1500 males at the site it gives 0.52. The per-male rate of Diabat\'e et al.\ 2011 is not reproduced in E41:
 E41 has 100 females, about five of which arrive per night, so the females are the limit, not the males
-(Section~\ref{sec:swarm}, rule of the swarm night). A female that bites first digests for days and does
-not return to a swarm, so over the mated females only the fraction that mated first is 0.9 or more.
+(Section~\ref{sec:swarm}, rule of the swarm night). A female that bites first returns to the swarm on a later
+evening (the swarm-only flight of the females that are not host seeking) and mates if she reaches the disc;
+over the mated females the fraction that mated before their first bite is 0.79 by default (0.51 with weight 0.25,
+0.92 with weight 4), against 0.57 of the 198 females that Charlwood et al.\ 2003 caught in copula. The house and the
+swarm of E41 are 50 m apart, outside the 30\,m band of the swarm, so the return depends on the exploration of the flight.
 
-The queue of not inseminated females (E42) was measured under the quota rule, before the detection rule
-replaced it: 87\,\% not inseminated after fourteen nights in the village scenario and 96\,\% in the long
-run with 400 markers per km$^2$. Those figures are historical and have not been run again.
+The queue of not inseminated females (E42), with the detection rule and the swarm-only flight of the females
+that are not host seeking, is 95\,\% not inseminated after the first night in the village scenario, 68\,\% after
+seven and 64\,\% after fourteen (35.9 of 150 females mated; 75\,\% of the mated had bitten first); 42\,\% after fourteen
+with the bands of the swarm at the top of their bands. Without the swarm-only flight it was 92\,\% after fourteen.
+The long run with 400 markers per km$^2$ (96\,\% not inseminated, E43) was measured under the quota rule and has
+not been run again. The females that digest explore at random in the swarm window as the host-seeking ones do, so part of
+these matings are by chance.
 
 \begin{longtable}{@{}L{4.6cm}L{3.2cm}L{1.0cm}L{1.3cm}L{3.5cm}@{}}
 \caption{Parameters of the swarm as a source of stimulus.}\label{tab:swarmstimulus}\\

@@ -356,8 +356,7 @@ limitation must the document state?**
   Each male has `male_females_per_night_max` = 3 slots a night (laboratory sources, Ekechukwu
   & Tripet 2019; [M] in the field); a female takes a slot drawn without replacement, and only
   females become `inseminated` (monandry: Tripet et al. 2003 [P]).
-  Not yet: insemination does not gate oviposition or biting, a female that digests or is
-  gravid does not fly to a site, and the rain suppression, the window times and the swarm height
+  Not yet: insemination does not gate oviposition or biting, and the rain suppression, the window times and the swarm height
   are keys that no code reads. The accumulation of males in few sites is measured
   (study E43: 150 days over the Accra test AOI, no monotonic growth, largest swarm under
   about 200 males), not corrected. The default density of 1 marker per km2 is a placeholder:
@@ -382,13 +381,17 @@ limitation must the document state?**
   inseminated has the swarm among her candidates, and only in the swarm window; with no
   clock inside a phase the window is the EVENING phase (a deviation, documented). Reaching the
   disc is the presence the night reads. How many mate before their first bite is not set:
-  E41 reports it against Charlwood 2003 (49 % before, 51 % after; Stone 2011, in a
-  mesocosm with sugar, is the contrary bound), E40 gates the competition rule and E42
-  reports the queue of the not inseminated. Measured with the male detection rule (10 replicas,
-  commit 5ce15b3): the fraction that mates first is 0.466 at the default weight, against the 0.49
-  of Charlwood 2003, so the default is kept [EP]. The males detect a female with q = 0.00706, a
-  value calibrated to Diabate et al. 2009. The queue of E42 (92 % not inseminated after 14 nights
-  in the village; 84 % with the reach at the top of its bands) is limited by the number of females
+  E41 reports it against Charlwood 2003 (about half: 49 % of the first-feeding
+  females were virgins, 43 % of the females in copula had fed first; the paper states the 49 and
+  the 51 both ways; Stone 2011, in a mesocosm with sugar, is the contrary bound), E40 gates the
+  competition rule and E42 reports the queue of the not inseminated. Measured with the male
+  detection rule (10 replicas): the fraction that mates first is 0.466 at the default weight, which
+  follows w / (w + pref.human) x (1 - (1 - q)^M), so the default is kept [EP]. Over the mated
+  females 0.79 had not bitten yet (Charlwood 2003: 0.57 in copula): a female that bit first flies
+  the swarm window alone on later evenings and mates if she chances on the disc. The males detect a female with q = 0.00706, a
+  value calibrated to Diabate et al. 2009. The queue of E42 (64 % not inseminated after 14 nights
+  in the village, 92 % without the swarm-only flight of the digesting females; 42 % with the
+  reach at the top of its bands) is limited by the number of females
   that reach a site in the window, not by the weights. It is not the prevalence of Nambunga 2021,
   which studies An. funestus and An. arabiensis and is not a cohort curve; the cohort references
   are Charlwood et al. 2003 (49 % mated on the second night before feeding) and Dao et al. 2008

@@ -161,7 +161,9 @@ The calibration sweeps of E41/E42 and the E43 long run over an AOI are in `calib
 `kCascadeVersion` is `cascade-paso8c-v1`: the swarm changes who lands, so a trained model q has
 to be run again. Runs with no swarm field, or whose females are all inseminated, fly exactly as
 before (the regression golden changed only by the new `n_swarm_arrivals` key and the version
-string). Not done here: a female that digests a meal or is gravid does not fly to a site;
+string). A female that is not inseminated and is not host seeking (teneral, mate seeking, blood fed,
+resting, egg maturing, gravid) flies the swarm window alone each evening (`swarm_only_pass` in
+`cascade_feeding_pass`); the golden of the `mobility` cases was recorded again for it. Not done here:
 `MATE_SEEKING` and the gating of oviposition and biting by insemination are untouched.
 
 ### Building one package (`build/<pkg>`)
