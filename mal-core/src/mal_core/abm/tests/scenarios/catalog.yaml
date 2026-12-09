@@ -1219,51 +1219,65 @@ E40:
     No transmission GIF is the object of this scenario.
 
 E41:
-  title: "Bite first or mate first (Charlwood 2003, 49 / 51)"
+  title: "Bite first or mate first (Charlwood 2003)"
   purpose: >-
     Reports, for freshly emerged females between a house and a swarm, which comes first: the
-    bite or the mating. It is the observable against which swarm_attraction_weight is calibrated:
-    Charlwood et al. 2003 found 49 percent of Anopheles gambiae s.s. females mated before the
-    first blood meal and 51 percent after; Stone et al. 2011 (mesocosm with sugar) found mating
-    rarely before a meal, which stays as the contrary bound. It is a report, not a gate: the
-    number depends on a weight that is an engineering prior [EP].
+    bite or the mating, and how many of the females that end up mated had bitten before. It is
+    the observable against which swarm_attraction_weight is read. Charlwood et al. 2003 (Sao Tome
+    and Principe, An. gambiae M form) give two numbers that point the same way but not at the same
+    quantity: 49 percent of the females that take a first blood meal are virgins (Table 1; the
+    sites range from 0.31 to 0.60), and of 198 females caught in copula 86 (43 percent) had fed as
+    virgins, so 57 percent mated before their first meal. The abstract and the discussion state the
+    49 and the 51 the other way round (49 percent mated before feeding), so the reference is
+    "about half", not a decimal. Stone et al. 2011 (laboratory mesocosm) found mating rare before a
+    meal, but a sugar meal counts as a meal there and the model has no sugar; they also found the
+    females that had taken blood inseminated MORE (71 against 41 percent). It is a report, not a
+    gate: the number depends on a weight that is an engineering prior [EP].
   setup: >-
-    One hundred host-seeking females at one point, a house of three people 25 m to the west and
-    one swarm site 25 m to the east with 300 males assigned to it, ten days, ten seeds,
-    species.coluzzii.p_animal = 0. Variants: default (the real quota, 300 x 0.072 = 21.6 pairs
-    per night); quota_free (p_mate_male_fraction = 1, so that every female that arrives mates and
-    the result reads the attraction and not the quota); quota_free_w0_25, quota_free_w0_9 and
-    quota_free_w4 (swarm_attraction_weight 0.25, 0.9 and 4); males1500 (the real quota with 1500
-    males at the site). The sweeps of the calibration (nine weights, five male counts, the
-    quota and the male survival) are in calibration/swarm_8c.
+    One hundred host-seeking females at one point, a house of three people 25 m to the west of it
+    and one swarm site 25 m to the east with 300 males assigned to it (the house and the swarm are
+    therefore 50 m apart, outside the 30 m olfactory band of the swarm), ten days, ten seeds,
+    species.coluzzii.p_animal = 0. Variants: default (weight 1, male_detection_q 0.00706);
+    w0_25 and w4 (swarm_attraction_weight 0.25 and 4); q_low and q_high (male_detection_q 0.0064
+    and 0.0077, the band of Diabate 2009 for a log-normal sigma between 0.5 and 0.9); males1500
+    (1500 males at the site). The sweeps of the calibration, with seven variants and 10
+    replicas, are in calibration/swarm_8c.
   implies: >-
-    With the quota of the plan the number of pairs, not the attraction, limits the mating, and
-    the bite comes first for most females: from w = 1 up the fraction stays at 0.17 (0.16 with
-    w = 32) because it is capped by the pairs (about 17 for 100 females); only the number of males
-    lifts it (0.46 with 1500 males). With a free quota the split reads the weight, and
-    Charlwood 2003 (0.49) is met by w = 0.9 (0.489) and, within the noise of ten replicas, by the
-    default w = 1 (0.52). A weight that reproduces 49 / 51 is a calibration of an engineering
-    prior, not a measurement of the attraction of the swarm. The fraction over the MATED females
-    only, which is how Charlwood counts, is 0.89-0.97 in every variant: a female that bites first
-    goes into digestion and does not return to a swarm within the ten days (no aquatic site closes
-    her cycle), so the model has almost no female that mates after the first meal.
+    The first night decides the first action: in the EVENING phase the house and the swarm are
+    both in the olfactory band and a roulette sends the female to the swarm with probability
+    w / (w + pref.human); at the swarm she is inseminated with probability 1 - (1 - q)^M. The
+    fraction that mates first is therefore close to w / (w + 0.99) x (1 - (1 - q)^M), within 0.03
+    (0.443 for the default, measured 0.466). The weight is the lever; q moves it by 0.02 inside its
+    band; past about a thousand males the insemination probability is 1 and more males change
+    nothing. A female that bit first is not lost to the swarm: not host seeking, she flies the
+    swarm window alone each evening (same cascade, same radii), and she mates if she reaches the
+    disc. The house is 50 m from the swarm, so she starts outside its band and reaches it only by
+    chance (the exploration of her flight), which is why the fraction of the mated that mated first
+    is 0.79 and not the 0.5 that a female inside the band would give; with weight 0.25 it is 0.51.
+    A weight that reproduces "about half" is a calibration of an engineering prior, not a
+    measurement of the attraction of the swarm.
   expected: >-
     Report. For each female the first of her first landing on a person and her mating, with the
     mating of a night placed in the EVENING phase. The fraction that mates first (over the
-    females that bite or mate, and over the mated ones) is reported next to the 0.49 of Charlwood
-    2003. No threshold.
+    females that bite or mate, and over the mated ones) is reported next to the references above.
+    Asserted are the mechanism (the fraction grows with the weight, follows the closed form within
+    0.04, moves little with q and saturates with the males) and that some of the mated females had
+    bitten first; not the 0.49.
   closes: 'none'
   executable_today: 'full'
   today: >-
-    The fraction that mates first is 0.17 with the real quota and 0.52 with a free quota and
-    weight 1 (0.21 with weight 0.25, 0.49 with weight 0.9, 0.81 with weight 4; ten seeds); with
-    1500 males and the real quota it is 0.46
+    Ten replicas, male detection rule and swarm-only flight of the females that are not host
+    seeking. The fraction that mates first is 0.466 by default, 0.181 with weight 0.25, 0.732 with
+    weight 4, 0.44 and 0.48 with q at the ends of its band, 0.521 with 1500 males. Over the mated
+    females the fraction that mated before their first bite is 0.79 by default (0.51 with weight
+    0.25, 0.92 with weight 4); Charlwood 2003 gives 0.57 in the females caught in copula. Before the
+    swarm-only flight (the engine filtered the swarm to the host-seeking state) it was 0.99
   verified_now:
     - "The scenario expands into six variants and its configuration overrides name existing keys"
-    - "REPORT: the first action of every female is classified, the fraction that mates first grows with swarm_attraction_weight, the real quota caps it and the males lift it, and the free-quota weights 0.9 and 1 are within 0.08 of Charlwood 2003"
+    - "REPORT: the first action of every female is classified, the fraction that mates first follows w / (w + pref.human) x (1 - (1 - q)^M) within 0.04, grows with swarm_attraction_weight, saturates with the males, and the females that bit first mate on a later night"
   gif: >-
     The standard transmission GIF. For E41 look for the females leaving the common point towards
-    the house or the swarm marker.
+    the house or the swarm marker, and for the ones that come back to the swarm on a later evening.
 
 E42:
   title: "Queue of not inseminated females (cohort by age)"
@@ -1284,13 +1298,17 @@ E42:
     inseminated with probability 1 - (1 - q)^M, q = mating.male_detection_q = 0.00706. Variant
     isolated_pool: the females and the people are 350 m east of the sites, beyond
     swarm_olfactory_radius_m (no site in reach). Variant reach_top: the olfactory and visual bands
-    at the top of their bands (70 m and 20 m). The sweeps of the calibration are in
+    at the top of their bands (70 m and 20 m). A female that is not inseminated flies the swarm
+    window every evening in any state in which she is not looking for a place to lay (host seeking,
+    and also teneral, blood fed, resting, egg maturing, gravid: the swarm-only flight of the
+    cascade), so a female that bit comes back to the swarm. The sweeps of the calibration are in
     calibration/swarm_8c.
   implies: >-
     The field says the cohort mates early. Charlwood et al. 2003 (Malaria J 2:9, Sao Tome,
-    Anopheles gambiae): 49 % of the females mated on the second night after emergence before
-    feeding and 51 % on the third night after feeding; the newly emerged females fed on the
-    second night and became gonotrophically active on the third [P, one site]. Dao et al. 2008
+    Anopheles gambiae): about half of the females mated on the second night after emergence before
+    feeding and half on the third night after feeding (the paper states the 49 and the 51 both
+    ways; 43 % of the 198 females caught in copula had fed as virgins); all the newly emerged
+    females fed on the second night and became gonotrophically active on the third [P, one site]. Dao et al. 2008
     (J Med Entomol 45:643, Niono, Mali, M form, wild females of all ages): insemination in entry
     and exit traps 38 to 69 percent; unfed females 20 to 46 percent; about 88 percent of the
     matings in outdoor swarms and about 12 percent indoors (estimate) [P, field, mixed ages].
@@ -1298,7 +1316,7 @@ E42:
     of 1,439 dissected females inseminated; 2.97 percent of the females caught in copula had fed
     [P, dissection, all ages]. So a cohort that is still 90 percent or more uninseminated after
     the first week is far from the cohort timing of Charlwood, and a field population at 38 to 98
-    percent inseminated is not reproduced by a queue of 92 percent on day 14. The calibration of
+    percent inseminated is not reproduced by a queue of 64 percent on day 14. The calibration of
     q is calibrated against Diabate et al. 2009 (Proc R Soc B 276:4215: 47 of 455 tethered virgin
     females released into 94 M-form swarms were inseminated, a lower bound on the arrival at a
     swarm) [M, calibrated in the engine].
@@ -1320,18 +1338,22 @@ E42:
   closes: 'none'
   executable_today: 'full'
   today: >-
-    Ten replicas on the engine compiled from this branch (male detection rule). Village: 94.8
-    percent of the females uninseminated on day 1, 94.4 on day 3, 93.0 on day 7 and 91.6 on day 14;
-    8.7 of the 150 females mated in fourteen days; swarm_arrivals 44.3 (female nights in a capture
-    disc, about three a night); the females still uninseminated at the end bite 2.5 times; 8.4
-    percent of the mated females had bitten before mating. Isolated pool: 100 percent uninseminated
-    and no mating. Reach at the top of the bands: 86.7 percent on day 1 and 84.3 on day 14, 21.5
-    mated, 109.7 arrivals. The reach of the females is the lever in this version; the quota that
-    the earlier version used to explain the queue no longer exists (commit 5ce15b3 replaced it by
-    the male detection rule), so the quota variants were removed.
+    Ten replicas, male detection rule and swarm-only flight of the females that are not host
+    seeking, on the synthetic AOI rebuilt for the session (the isolated pool is sensitive to it).
+    Village: 94.6 percent of the females uninseminated on day 1, 80.3 on day 3, 67.5 on day 7 and
+    64.1 on day 14; 35.9 of the 150 females mated in fourteen days (8.7 before the swarm-only
+    flight); swarm_arrivals 306.5 (female nights in a capture disc); 75 percent of the mated
+    females had bitten before mating (8 percent before); the females still uninseminated at the end
+    bite 2.0 times. Isolated pool: 100 percent uninseminated on day 1 and 95.5 on day 14, 2.5
+    mated, 18.3 arrivals (the males choose their site by the females they reach on day 1, so the
+    sites in reach of the few females that start near them hold the males; the others are empty).
+    Reach at the top of the bands: 85.4 percent on day 1 and 41.6 on day 14, 63.0 mated, 496
+    arrivals. The reach of the females is the lever; the digesting females that wander in the
+    swarm window explore at random like the host-seeking ones, so part of the matings of the
+    cohort are by chance.
   verified_now:
     - "The scenario expands into three variants and its configuration overrides name existing keys"
-    - "REPORT: the queue metrics are written for the three variants; the isolated pool has no mating; the reach variant mates more than the village and leaves fewer females uninseminated"
+    - "REPORT: the queue metrics are written for the three variants; the isolated pool mates less than a tenth of the village; the reach variant mates more than the village and leaves fewer females uninseminated"
   gif: >-
     The standard transmission GIF. For E42 look for the females that stay far from the markers
     and for the bites they make while they wait.

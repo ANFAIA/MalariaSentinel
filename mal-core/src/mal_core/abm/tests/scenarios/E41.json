@@ -75,34 +75,31 @@
       }
     },
     {
-      "label": "quota_free",
+      "label": "w0_25",
       "config_overrides": {
         "species.coluzzii.p_animal": 0.0,
-        "mating.p_mate_male_fraction": 1.0
-      }
-    },
-    {
-      "label": "quota_free_w0_25",
-      "config_overrides": {
-        "species.coluzzii.p_animal": 0.0,
-        "mating.p_mate_male_fraction": 1.0,
         "mating.swarm_attraction_weight": 0.25
       }
     },
     {
-      "label": "quota_free_w4",
+      "label": "w4",
       "config_overrides": {
         "species.coluzzii.p_animal": 0.0,
-        "mating.p_mate_male_fraction": 1.0,
         "mating.swarm_attraction_weight": 4.0
       }
     },
     {
-      "label": "quota_free_w0_9",
+      "label": "q_low",
       "config_overrides": {
         "species.coluzzii.p_animal": 0.0,
-        "mating.p_mate_male_fraction": 1.0,
-        "mating.swarm_attraction_weight": 0.9
+        "mating.male_detection_q": 0.0064
+      }
+    },
+    {
+      "label": "q_high",
+      "config_overrides": {
+        "species.coluzzii.p_animal": 0.0,
+        "mating.male_detection_q": 0.0077
       }
     },
     {

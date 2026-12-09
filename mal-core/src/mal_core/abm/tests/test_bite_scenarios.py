@@ -336,25 +336,38 @@ def test_e40_gate_depth_of_band_tie_roulette_and_swarm_window(synthetic_aoi):
 
 @needs_binary
 def test_e41_report_first_action_depends_on_the_weight_of_the_swarm(synthetic_aoi):
-    """REPORT (Paso 8c, E41). The fraction of females that mate before their first bite
-    grows with swarm_attraction_weight; with the real quota the mating is limited by the pairs
-    (the quota, not the weight, sets the number, and more males lift it). The Charlwood 2003
-    target (0.49) is a calibration reference, not asserted, but with a free quota the
-    weight 0.9 and the default 1.0 land within 0.08 of it (10 replicas)."""
+    """REPORT (Paso 8c, E41; plan 4.1 and 8.1). The night-1 choice of a newly emerged female between a
+    house and a swarm is ONE roulette (swarm with probability w / (w + pref.human)) followed by the
+    insemination of the female at the swarm (1 - (1 - q)^M). The fraction that mates before its first
+    bite must follow that product; it grows with swarm_attraction_weight, it moves little with
+    male_detection_q inside its band and it saturates with the number of males. A female that bit first
+    does come back to the swarm on a later night (the swarm-only flight of the females that are not
+    host seeking), so not every mating is a first action. The 0.49 of Charlwood 2003 is a reference
+    (and its own paper reads it both ways, see the catalogue), not asserted."""
     pvs, report = _swarm_run("E41")
     assert h.exit_code(report) == 0
     by = {pv.variant: pv.aggregate for pv in pvs}
     frac = {k: by[k]["first_mating_fraction"]["mean"] for k in by}
-    assert frac["quota_free_w0_25"] < frac["quota_free"] < frac["quota_free_w4"]
-    assert frac["default"] < frac["quota_free"]                          # the quota limits the mating
-    assert frac["males1500"] > frac["default"] + 0.15                    # the lever with the real quota is the males
-    assert abs(frac["quota_free_w0_9"] - 0.49) < 0.08 and abs(frac["quota_free"] - 0.49) < 0.08
+    of_mated = {k: by[k]["first_mating_of_mated"]["mean"] for k in by}
+    # The weight is the lever of the night-1 choice:
+    assert frac["w0_25"] < frac["default"] < frac["w4"]
+    # q inside its band (Diabate 2009, sigma 0.5-0.9) and the males past saturation move it little:
+    assert frac["q_low"] <= frac["default"] + 0.01 and frac["default"] <= frac["q_high"] + 0.01
+    assert frac["males1500"] - frac["default"] < 0.1
+    # The closed form of the choice (pref.human 0.99, q 0.00706, 300 males; the keys of the variants):
+    for label, w, q, m in (("default", 1.0, 0.00706, 300), ("w0_25", 0.25, 0.00706, 300), ("w4", 4.0, 0.00706, 300),
+                           ("q_low", 1.0, 0.0064, 300), ("q_high", 1.0, 0.0077, 300), ("males1500", 1.0, 0.00706, 1500)):
+        expected = w / (w + 0.99) * (1.0 - (1.0 - q) ** m)
+        assert abs(frac[label] - expected) < 0.04, (label, frac[label], expected)
+    # A female that bit first mates on a later night: not every mating is a first action.
+    assert of_mated["default"] < 0.9
+    assert by["default"]["mated_after_bite_fraction"]["mean"] > 0.1
     out = h.CHECK_DIR / "E41_first_action_report.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({"first_mating_fraction": frac,
-                               "first_mating_of_mated": {k: by[k]["first_mating_of_mated"]["mean"] for k in by},
-                               "charlwood_2003_mated_before_first_meal": 0.49,
-                               "stone_2011": "mating rarely before a meal (laboratory, contrary bound)"}, indent=2))
+    out.write_text(json.dumps({"first_mating_fraction": frac, "first_mating_of_mated": of_mated,
+                               "charlwood_2003_first_feeding_virgin_fraction_table1": 0.49,
+                               "charlwood_2003_copulating_mated_before_feeding": 112 / 198,
+                               "stone_2011": "mating rarely before a meal (laboratory, sugar counted as a meal)"}, indent=2))
 
 
 @needs_binary
@@ -369,7 +382,11 @@ def test_e42_report_the_queue_of_uninseminated_females(synthetic_aoi):
     by = {pv.variant: pv.aggregate for pv in pvs}
     assert by["village"]["mated_females"]["mean"] > 0
     assert by["village"]["uninseminated_fraction_d14"]["mean"] < 1.0
-    assert by["isolated_pool"]["swarm_arrivals"]["mean"] <= 1.0
+    # Pool beyond the olfactory band of every site: the mating falls by an order of magnitude. It is not zero:
+    # the females are spread over 120 m, a few start near a site (and the males choose their site by the females
+    # they reach on day 1), and the females that bit wander in the swarm window and some reach a site. Arrivals
+    # are not asserted either: they land on sites that mostly have no male.
+    assert by["isolated_pool"]["mated_females"]["mean"] < 0.1 * by["village"]["mated_females"]["mean"]
     assert by["isolated_pool"]["uninseminated_fraction_d14"]["mean"] > by["village"]["uninseminated_fraction_d14"]["mean"]
     # The reach of the females is the lever of the queue under the male-detection rule (plan 8.1):
     assert by["reach_top"]["mated_females"]["mean"] > by["village"]["mated_females"]["mean"]
