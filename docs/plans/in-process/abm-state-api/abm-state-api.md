@@ -1,112 +1,287 @@
 # API de estado del ABM (lectura, control de ejecución y edición)
 
-Estado: **borrador v0** · rama `sim/abm-state-api` · worktree `MalariaSentinel-api`
+Estado: **borrador v1 (ATDD)** · rama `sim/abm-state-api` · worktree `MalariaSentinel-api`
+Método: EGM + ATDD. Primero se fija el comportamiento observable (escenarios de aceptación). Módulos, clases y ficheros se derivan después, de los tests que fallen. La capa 1 (§4) queda **congelada** cuando el autor la apruebe.
 
-## 1. Objetivo
+## 1. Contexto y objetivo
 
-Una única API de bajo nivel, en C++, para observar y (más adelante) modificar el
-estado del ABM. Es el único punto de entrada de:
+Una única API de bajo nivel, en C++, para observar y (más adelante) modificar el estado del ABM. Es el único punto de entrada de: (1) los escenarios E00…E42, (2) la generación de GIF, (3) la depuración, (4) a futuro, un visualizador en directo con zoom e interacción.
 
-1. los escenarios (E00…E42),
-2. la generación de GIF,
-3. la depuración,
-4. a futuro, un visualizador en directo con zoom e interacción.
+Hoy cada consumidor lee por una vía distinta (ver `p0-inventario-fuentes.md`). El harness de escenarios ni siquiera lee el motor: lanza el binario y lee ficheros, así que solo ve lo que esos ficheros escriben. Con una sola fuente, los escenarios miden con más detalle y quien revisa el ABM puede abrir la caja negra.
 
-Hoy cada consumidor lee por una vía distinta (GIF, `transmission_debug.jsonl`,
-`cohort.json`, `aquatic.json`, `*.observed.json`, Parquet de `--debug`, COG de
-estado). El objetivo es una sola fuente. Con ella los escenarios pueden medir
-con más detalle y quien revisa el ABM puede abrir la caja negra.
-
-## 2. Decisiones ya tomadas
+## 2. Decisiones tomadas (autor)
 
 | Tema | Decisión |
 |---|---|
-| Transporte inicial | Biblioteca C++ en proceso + binding **pybind11**. Sin red en las primeras fases. |
-| Python | Solo para lo que no sea camino caliente; el acceso masivo se hace en C++ y se entrega en bloques (arrays/buffers), no objeto a objeto. |
-| Primer entregable | **Solo lectura** (P0 + P1). Nada de modificación hasta que la lectura esté validada. |
-| Parada | Requisito de primer nivel: parar la ejecución en una frontera de día. |
-| Coste sin uso | Mínimo: benchmark < 1 % de regresión con la API apagada. |
-| Ubicación del plan | Este documento (`docs/plans/in-process/`). |
+| Transporte inicial | Biblioteca C++ en proceso + binding pybind11. Sin red hasta P5. |
+| Python | Solo fuera del camino caliente; lecturas masivas por bloques, no objeto a objeto. |
+| Primer entregable | Solo lectura (P0 + P1). Nada de modificación hasta validar la lectura. |
+| Parada | Requisito de primer nivel: parar en la frontera de día, nunca a mitad de día. Permite arrancar y parar en el día X. |
+| Coste sin uso | Mínimo; se mide (S12). |
+| Fuera de alcance | Los problemas internos de cada escenario E00…E42, hasta que exista la API. |
 
-## 3. Control de ejecución: parar en el día X
+## 3. Hechos establecidos leyendo el código (cierre de P0)
 
-Según el diseño del motor, cada día depende del anterior, así que la frontera
-de día es el único punto de parada seguro. No se para a mitad de día porque
-rompería la ejecución en paralelo.
+Base `main` a3881af. Lectura estática; nada ejecutado.
 
-Primitivas:
+1. **La frontera de día es una barrera real.** `Engine::step()` (`engine.cpp:382`) avanza un día y devuelve. El paralelismo son regiones `#pragma omp parallel for` dentro del paso (`mosquito_submodel.cpp:1259, 1301, 1329, 1336, 1365`), que terminan con la barrera implícita de OpenMP. No hay `std::thread` ni `std::async` en `src/` ni `include/`. El `multirate_scheduler` son subpasos horarios dentro del día. Conclusión: entre dos llamadas a `step()` no hay trabajo activo, y ahí se puede pausar y leer sin cerrojos. (Los rollouts paralelos son motores independientes, `main.cpp:1094`.)
+2. **La configuración es un singleton inmutable.** `load_config()` devuelve `static const ModelConfig` (`config.cc:1209`), con 75 llamadas en 14 ficheros de `src/` y `include/`. Consecuencias: (a) cambiar constantes en ejecución (P4) no es una escritura simple: exige que el motor tenga su propia copia de la configuración; (b) hoy es imposible tener constantes distintas por rollout en el mismo proceso. Es una decisión de diseño que el autor debe tomar (ver §7, D1).
+3. **Algunos "datos que faltan" son del modelo, no de la API.** `first_cycle_target_ul`, `blood_meal_refractory_days` y `blood_meal_target_ul` se leen de la configuración y se vuelcan en `config_dump.cpp`, pero ningún otro fichero de `src/` o `include/` los usa. `MosquitoSoA` no tiene campo de volumen de sangre. Por tanto lo que E04/E06 esperan sobre volumen de sangre no existe en el motor: es un cambio de modelo, fuera de esta API.
+4. **Otros "datos que faltan" sí existen y no se exponen.** `BiteEvent` ya trae `mosquito_uid` y `human_id` por picadura (`bite_ledger.hpp:33`). `HumanSoA` tiene todos los humanos, pero el Parquet omite los susceptibles. El Parquet solo vuelca adultos. Esto sí lo resuelve la API.
+5. **Los índices no son estables; los IDs sí.** Al morir un mosquito se intercambia con el último (`mosquito_submodel.cpp:154`). La API debe exponer `uid` (mosquito), `human_id` (humano) y el id de charca, nunca la posición en el array.
+6. **`age_days` del Parquet es `stage_age`** (días en la etapa actual, `debug_parquet_writer.cpp:208`; `mosquito_submodel.cpp:292`), no la edad desde el nacimiento. Hay que decidir qué quiere medir E42 antes de nombrar el campo (D3).
 
-- `pause_now()`: se pide la parada; el motor termina el día en curso y se
-  detiene al pasar al siguiente. Nunca a mitad de día.
-- `pause_at(day)` / `pause_in(n_days)`: parada programada. `pause_in(3)` para
-  al terminar el tercer día desde ahora.
-- `run_until(day)`: arranca (o continúa) y se detiene en la frontera del día X.
-  Permite inicializar, ejecutar hasta X, inspeccionar y editar.
-- `resume()` / `step(n_days=1)`: continuar.
-- Mientras está parado, el estado es coherente (ningún hilo trabajando), de modo
-  que lecturas y, más adelante, escrituras son seguras sin cerrojos adicionales.
+## 4. Escenarios de aceptación (capa 1, Gherkin)
 
-Implementación prevista: una comprobación de un entero atómico por día (no por
-agente), en el bucle de días. Con la API apagada es una comparación por día.
-Punto a verificar: cómo interactúan `flight_threads` y `multirate_scheduler`
-con la frontera de día (hay que confirmar que el fin de día es una barrera
-real para todos los hilos y subpasos).
+Reglas: sin tecnología (nada de ficheros, formatos, clases). Es un sistema estocástico: cada escenario fija la semilla en el Given y afirma igualdades exactas solo donde el determinismo lo garantiza (misma semilla, mismo resultado), y propiedades o cotas en el resto. Ejecución de referencia: un escenario pequeño y fijo "campo con 2 charcas, 1 enjambre, 20 mosquitos adultos y 10 humanos", semilla 7, 30 días.
 
-## 4. Arquitectura
+### Parada en la frontera de día
 
-- **StateView** (solo lectura, pull): consultas por entidad (mosquitos, humanos,
-  charcas, swarms, celdas) con IDs estables, y agregados. Se lee en bloques
-  columnares (struct-of-arrays) para no pagar por objeto.
-- **Events** (suscripción por máscara de bits): picaduras, puestas, muertes,
-  cambios de estado. Sin suscriptores, coste casi nulo.
-- **Control** (fase posterior): cola de comandos aplicada en la frontera de día
-  (constantes, alta/baja/edición de entidades). Cada comando se registra en el
-  manifiesto de la ejecución para que sea reproducible.
-- **Adaptador de red** (fase final, solo con `--serve`): WebSocket/gRPC fino
-  sobre la misma API, con agregación y niveles de detalle en servidor para el
-  zoom.
-- Los GIF, los volcados de depuración y los informes de escenarios pasan a ser
-  consumidores de StateView/Events, no escritores paralelos.
+**S1 — Parar en el día X**
+```
+Dado el campo de referencia sin empezar, con semilla 7
+Cuando pido ejecutar hasta el día 5
+Entonces la ejecución se detiene con 5 días completados
+  Y todos los mosquitos vivos muestran la misma fecha de simulación
+  Y ningún mosquito ni humano refleja un día a medias
+```
 
-## 5. Fases
+**S2 — Parar dentro de N días**
+```
+Dado el campo de referencia detenido tras 2 días completados
+Cuando pido parar dentro de 3 días y continúo
+Entonces la ejecución se detiene con 5 días completados
+```
 
-| Fase | Contenido | Puerta de salida |
-|---|---|---|
-| P0 | Inventario de fuentes actuales y de los datos que los escenarios no pueden leer (apéndice A). IDs estables (riesgo E08). | Lista cerrada de campos y entidades. |
-| P1 | StateView de solo lectura + binding pybind11 + parada en día X (`pause_*`, `run_until`). | Benchmark < 1 % con API apagada; salidas existentes idénticas (pin dorado `test_scenarios.py:428`). |
-| P2 | Migrar GIF y volcados de depuración a la API. | Mismos GIF y ficheros byte a byte. |
-| P3 | Migrar los escenarios (harness) a la API; métricas antes `pending` pasan a observables. | Escenarios existentes sin cambio de veredicto, o cambios explicados. |
-| P4 | Control: constantes y edición de entidades, comandos registrados. | Ejecución reproducible reaplicando el registro. |
-| P5 | Adaptador de red y visualizador en directo. | Por definir. |
+**S3 — Parar ya espera al fin del día en curso**
+```
+Dado el campo de referencia en marcha
+Cuando pido parar ya mientras se está calculando un día
+Entonces la ejecución se detiene con un número entero de días completados
+  Y ese número es el del día que estaba en curso
+  Y el estado leído es el del final de ese día
+```
 
-## 6. Riesgos
+**S4 — Parar y reanudar no cambia el resultado**
+```
+Dado el campo de referencia con semilla 7
+Cuando lo ejecuto hasta el día 10 de una vez
+  Y por otro lado lo ejecuto hasta el día 5, lo dejo detenido, y continúo hasta el día 10
+Entonces el estado completo en el día 10 es idéntico en ambos casos
+```
 
-- IDs de entidad estables bajo reordenación y muertes (E08 lo necesita).
-- Parada y paralelismo: `flight_threads`, `multirate_scheduler`.
-- Coste del binding si se accede objeto a objeto desde Python: obliga a lecturas por bloques.
-- Estabilidad de ABI entre C++ y el binding.
-- Cambios de la API que alteren la salida por accidente: protegido por el pin dorado.
+**S5 — Parar más allá del final**
+```
+Dado el campo de referencia con una duración de 30 días
+Cuando pido ejecutar hasta el día 45
+Entonces la ejecución termina en el día 30
+  Y avisa de que el día pedido no se alcanzó porque la simulación acabó
+```
 
-## 7. Fuera de alcance por ahora
+**S6 — Parar en un día ya pasado**
+```
+Dado el campo de referencia detenido tras 8 días completados
+Cuando pido ejecutar hasta el día 5
+Entonces la petición se rechaza con el motivo "el día 5 ya pasó"
+  Y el estado no cambia
+```
 
-Los problemas internos de cada escenario (E00…E42). Se retoman cuando la API
-exista. Los informes por escenario quedan como entrada del apéndice A.
+### Lectura del estado
 
-## 8. Independiente de la API, se anota para después
+**S7 — Leer el estado solo en un punto coherente**
+```
+Dado el campo de referencia en marcha, a mitad del cálculo de un día
+Cuando pido el estado
+Entonces recibo el estado del último día completado, nunca valores a medias
+```
 
-`pending` cuenta como pasado en `harness.py` (`exit_code`), y 15+ gates tienen
-`expectations: []` y pasan vacíos. Son defectos del harness, no de la API.
+**S8 — Observar no altera la simulación**
+```
+Dado el campo de referencia con semilla 7
+Cuando lo ejecuto 30 días leyendo todo el estado cada día
+  Y por otro lado lo ejecuto 30 días sin leer nada
+Entonces el estado final es idéntico en ambos casos
+```
 
-## Apéndice A. Datos que los escenarios necesitan y no pueden leer hoy
+**S9 — Un mosquito conserva su identidad**
+```
+Dado el campo de referencia y un mosquito M identificado en el día 3
+Cuando otros mosquitos mueren y nacen entre los días 3 y 10
+Entonces M, si sigue vivo, se lee con el mismo identificador y sus propios datos
+  Y ningún otro mosquito se lee con el identificador de M
+```
 
-Fuente: sección 6 de cada informe en `informes-escenarios/` (salida de agentes
-Haiku; sin verificar salvo lo que se cita con fichero y línea). Ejemplos ya
-detectados: `age_days = 0` en E42; sin volumen de sangre en E04/E06; sin
-`ovarian_stage` en E12; sin IDs de humano ni picaduras por persona en E08; sin
-sitios de swarm ni ITN en E15/E16; `first_cycle_target_ul` y
-`blood_meal_refractory_days` leídos pero sin uso. P0 consolida la lista completa.
+**S10 — Un mosquito muerto deja de leerse**
+```
+Dado un mosquito M que muere en el día 6
+Cuando leo el estado tras el día 6
+Entonces M no aparece entre los vivos
+  Y pedir a M por su identificador responde "no existe o ha muerto", sin error de fallo
+```
 
-## Apéndice B. Informes por escenario
+**S11 — Todos los humanos son legibles**
+```
+Dado el campo de referencia con 10 humanos, 2 infectados
+Cuando leo los humanos
+Entonces recibo los 10, con su identificador, su estado (susceptible, expuesto, infectado, recuperado) y su posición
+```
 
-`informes-escenarios/` (32 ficheros). Insumo para pulir cada escenario una vez
-exista la API; no son parte del diseño.
+**S12 — Quién picó a quién**
+```
+Dado el campo de referencia tras 10 días
+Cuando leo las picaduras del día 7
+Entonces cada picadura indica el mosquito, la persona (o animal), el día, el momento del día y el lugar
+  Y la suma de picaduras por persona coincide con el total de picaduras a humanos de ese día
+```
+
+**S13 — Charcas y su contenido**
+```
+Dado el campo de referencia tras 10 días
+Cuando leo las charcas
+Entonces cada charca indica posición, estado del agua y cuántos huevos, larvas y pupas contiene
+  Y la suma sobre todas las charcas coincide con el total de inmaduros del recuento diario
+```
+
+**S14 — Enjambres**
+```
+Dado el campo de referencia
+Cuando leo los enjambres
+Entonces cada uno indica su posición, su capacidad y cuántos machos lo ocupan
+  Y la ocupación nunca supera la capacidad
+```
+
+**S15 — Campos de un mosquito adulto**
+```
+Dado un mosquito adulto en el campo de referencia
+Cuando lo leo
+Entonces recibo, como mínimo: sexo, posición, edad en la etapa, estado del ciclo gonotrófico, ciclos completados, estado de infección y progreso de incubación, charca objetivo, y enjambre si es macho
+```
+
+**S16 — Mundo vacío**
+```
+Dado un campo sin mosquitos
+Cuando leo mosquitos, picaduras y enjambres
+Entonces cada lectura devuelve una lista vacía, no un error
+```
+
+**S17 — Filtrar para no leerlo todo**
+```
+Dado el campo de referencia con 20.000 mosquitos (carga mayor)
+Cuando pido solo las hembras grávidas de la zona norte
+Entonces recibo exactamente ese subconjunto
+  Y no se me entregan los demás
+```
+
+### Una sola fuente
+
+**S18 — GIF, depuración y escenarios ven lo mismo**
+```
+Dado el campo de referencia tras 10 días con semilla 7
+Cuando cuento las hembras adultas leyendo el estado
+  Y las cuento en el volcado de depuración
+  Y las cuento en el GIF de población
+Entonces los tres números son iguales
+```
+
+**S19 — Migrar un consumidor no cambia lo que produce**
+```
+Dado una ejecución de referencia con semilla 7
+Cuando el GIF y los volcados de depuración se generan leyendo por la API
+Entonces son idénticos, byte a byte, a los de la versión anterior
+```
+
+**S20 — Coste sin uso**
+```
+Dado el campo de referencia de carga mayor, repetido 5 veces
+Cuando se ejecuta sin que nadie use la API
+Entonces el tiempo mediano es como máximo un 1 % mayor que el de la versión anterior a la API
+```
+Nota: es una cota estadística. Hay que fijar la máquina y la metodología (D4).
+
+### Control (fase posterior; se listan para no cerrarse puertas, no se implementan en P1)
+
+**S21 — Cambiar una constante estando detenido**
+```
+Dado el campo de referencia detenido tras 5 días
+Cuando cambio la tasa de mortalidad adulta y continúo
+Entonces el cambio rige desde el día 6
+  Y el cambio queda registrado con su día
+  Y repetir la ejecución aplicando ese registro da el mismo resultado
+```
+
+**S22 — Añadir y quitar entidades estando detenido**
+```
+Dado el campo de referencia detenido tras 5 días
+Cuando añado un mosquito, quito una charca y edito un enjambre
+Entonces la siguiente lectura refleja los tres cambios
+  Y un mosquito añadido recibe un identificador nuevo que nunca se había usado
+```
+
+### Trazabilidad requisito → escenario
+
+| Requisito | Escenarios |
+|---|---|
+| Parar en día X / dentro de N días / ya, sin partir un día | S1, S2, S3, S5, S6 |
+| Parar y reanudar es transparente | S4 |
+| Leer solo en punto coherente | S7 |
+| Observar no cambia el resultado | S8 |
+| Identidad estable de entidades | S9, S10 |
+| Humanos, picaduras, charcas, enjambres, mosquito completo | S11–S15 |
+| Casos límite (vacío, volumen) | S16, S17 |
+| Una sola fuente para GIF, depuración y escenarios | S18, S19 |
+| Coste mínimo sin uso | S20 |
+| Control (P4) | S21, S22 |
+
+Sin escenario, a propósito: el visualizador en directo y la red (P5); no son verificables hasta tener una definición de qué ve un usuario.
+
+## 5. Vocabulario DSL (capa 2, solo firmas)
+
+Acciones: `given_reference_field(seed, days)`, `given_empty_field()`, `given_run_stopped_after(days)`, `when_run_until(day)`, `when_stop_in(n_days)`, `when_stop_now()`, `when_continue()`, `when_read_<mosquitoes|humans|bites|pools|swarms>(filter?)`, `when_read_one(mosquito_id)`, `when_change_constant(name, value)`, `when_add/remove/edit(entity)`.
+Aserciones: `then_completed_days(n)`, `then_all_entities_share_date()`, `then_state_equal(a, b)`, `then_same_identity(id)`, `then_not_found(id)`, `then_sum_matches(reading, daily_total)`, `then_rejected(reason)`, `then_empty()`, `then_gif_equals(a, b)`, `then_median_time_within(percent)`.
+
+## 6. Controladores y simuladores (capa 3) — opciones
+
+El motor es C++ y el binding es pybind11. Las dos opciones son defendibles; las capas 1 y 2 no cambian con la elección.
+
+| Opción | Cómo | Ventajas | Inconvenientes |
+|---|---|---|---|
+| A. Pruebas en pytest vía pybind11 | Los escenarios corren en Python contra el binding. | Es el mismo camino que usarán los escenarios E00…E42; ejercita el binding. | Si el binding falla, no se sabe si falla el motor o el binding; hay que cuidar el coste de copias. |
+| B. Pruebas en C++ (GoogleTest, ya en `tests/CMakeLists.txt`) | Los escenarios corren en C++ contra la API. | Prueba el núcleo sin binding; rápido. | No prueba la vía Python; hay que duplicar el vocabulario para Python. |
+
+Recomendación: **A para los escenarios de aceptación** (es el camino real de consumo) **y B para S4, S8 y S20** (comparaciones de estado completo y tiempos, donde el binding estorba). Decisión D2.
+
+## 7. Decisiones pendientes del autor
+
+- **D1 — Constantes en ejecución.** La configuración es un singleton inmutable (§3.2). Opciones: (a) la API solo permite fijar constantes antes de empezar (sin cambio de arquitectura; descarta S21 tal cual); (b) cada motor tiene su propia copia y el motor la lee de ahí (cambia 75 llamadas en 14 ficheros; habilita S21 y constantes por rollout). Recomendación: (a) en P1–P3 y decidir (b) al llegar a P4, con S21 como guía.
+- **D2 — Capa 3** (§6).
+- **D3 — Qué es "edad".** `stage_age` (días en la etapa) frente a edad desde el nacimiento. Condiciona S15 y E42.
+- **D4 — Metodología del coste (S20).** Máquina, nº de repeticiones, umbral (1 % es muy estricto frente al ruido; quizá 2 % con intervalo de confianza).
+- **D5 — Pausa con varios rollouts.** La pausa es por motor (rollout), no global. Confirmar.
+- **D6 — Datos que son cambio de modelo** (volumen de sangre, etc., §3.3): se sacan de esta API y se anotan como trabajo aparte de los escenarios correspondientes.
+
+## 8. Esqueleto mínimo (walking skeleton)
+
+**S1 (parar en el día X)** más lectura de **un** mosquito (S15 reducido a sexo y posición). Cruza las cuatro capas: un escenario en lenguaje de dominio, el DSL `given_reference_field` / `when_run_until` / `when_read_one`, el controlador pybind11 y el motor con una frontera de día que se puede pedir parar. Si funciona, la tubería queda probada de punta a punta.
+
+## 9. Fuera de alcance
+
+Los problemas internos de cada escenario E00…E42; el cambio de modelo del volumen de sangre; la red y el visualizador (P5); la corrección de los defectos del harness (`pending` contado como pasado, gates vacíos) como trabajo aparte, salvo que el autor pida adelantarlos.
+
+## 10. Fases (orientativas; se derivan de los escenarios)
+
+| Fase | Escenarios que la cierran |
+|---|---|
+| P1 (solo lectura y parada) | S1–S17 |
+| P2 (migrar GIF y depuración) | S18, S19 |
+| P3 (migrar el harness de escenarios) | S18 sobre el harness; los E00…E42 usan la API |
+| P4 (control) | S21, S22 |
+| P5 (red y visualizador) | por definir |
+| Transversal | S20 en cada fase |
+
+## 11. Registro de cambios de la especificación
+
+(vacío; se llena tras la aprobación de la capa 1)
+
+## Apéndice A. Análisis de escenarios y datos que faltan
+
+`analisis-escenarios.md` y `informes-escenarios/` (salida de agentes, sin verificar salvo lo citado). Hechos 3.3 y 3.4 los clasifican en "cambio de modelo" y "expuesto pero no volcado".

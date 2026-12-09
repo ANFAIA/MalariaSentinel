@@ -45,15 +45,11 @@ Lo que el análisis de escenarios echaba en falta cuadra con huecos de esta tabl
 - Charcas y swarms: `PoolRuntime` y `swarm_site_field` se construyen desde el `ScenarioSpec`; editarlos en ejecución requiere ver sus índices de búsqueda (`pool_search_index`).
 - Aplicar siempre en la frontera de día y registrar en el manifiesto.
 
-## 5. Preguntas abiertas para cerrar P0
+## 5. Preguntas abiertas (cerradas el 2026-12-09; detalle en `abm-state-api.md` §3)
 
-1. ¿`advance_day` es síncrono de principio a fin (sin trabajo diferido de otros hilos)? Comprobarlo leyendo `mosquito_submodel.cpp`.
-2. ¿Es `load_config()` un singleton global? Condiciona P4 y también la pausa (leer constantes mientras está parado).
-3. ¿Qué campos faltantes de los informes son datos que el motor **no calcula** (p. ej. volumen de sangre) frente a datos que calcula y no vuelca? Separarlos: lo primero es cambio de modelo, no de API.
-4. Rollouts en paralelo (OpenMP, `main.cpp:1094`): una API de pausa es por `Engine`, no global. Decidir si el control se define por rollout.
-5. Tamaño: volcar todos los inmaduros por día puede ser muy grande; la API debe ofrecer filtros y rangos desde el inicio.
-6. Ejecutar `git grep` de los accesos a `agents()`/`soa()` fuera de los consumidores listados, para no dejar lecturas laterales.
-
-## 6. Siguiente paso propuesto
-
-Cerrar las preguntas 1–3 leyendo código (sin ejecutar), y con ello fijar la lista de entidades y campos de P1. Después, diseño de la interfaz `StateView` y de la parada (`pause_*`, `run_until`) como un bucle de días reutilizable que sustituya al de `main.cpp`.
+1. `advance_day` es síncrono: solo regiones OpenMP con barrera implícita, sin `std::thread`. Cerrada.
+2. `load_config()` es un singleton `static const` con 75 llamadas: cambiar constantes en ejecución exige una copia por motor (decisión D1). Cerrada como hecho; la decisión sigue abierta.
+3. Los parámetros de volumen de sangre se leen y no se usan, y no hay campo de volumen en el mosquito: es cambio de modelo. Las picaduras por persona sí existen en `BiteEvent`. Cerrada.
+4. Pausa por rollout (motores independientes): propuesta, pendiente de confirmar (D5).
+5. Tamaño de las lecturas: filtros desde el inicio (escenario S17).
+6. Lecturas laterales de `agents()`/`soa()`: pendiente; se hace al inicio de P1.
