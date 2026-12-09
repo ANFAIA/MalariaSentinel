@@ -157,7 +157,7 @@ citation:
 | finding | findings | why it is noise |
 |---|---|---|
 | `scoring/questions.md` and `training/questions.md`: `abm/tests/calibration` | 2 | the documents state that the path **does not exist** — it is an assertion of absence, quoted as such |
-| `ingest`, `prediction`, `scoring`, `training`, `download` `questions.md`: `docs/plans/in-process/spec-retirement-ledger.md` | 5 | the retirement ledger was written later on the branch (`9b3d8b2`); at the commit the citation named a document in flight |
+| `ingest`, `prediction`, `scoring`, `training`, `download` `questions.md`: `docs/plans/completed/spec-retirement-ledger.md` | 5 | the retirement ledger was written later on the branch (`9b3d8b2`); at the commit the citation named a document in flight |
 | `prediction/questions.md`: `mal-core/tests/test_spec_retirement_prediction.py` | 1 | the same: the test was written later on the branch (`9b3d8b2`) |
 | `prediction/questions.md`: `docs/concepts/prediction/prediction.tex` | 1 | the document itself was written by the next commit (`86c9da0`): the citation named a document in flight |
 

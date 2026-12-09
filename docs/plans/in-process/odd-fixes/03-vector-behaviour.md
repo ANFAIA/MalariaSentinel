@@ -1,6 +1,12 @@
 # 03 — Vector behaviour: dispersal kernel, starvation, fauna as a cue, gonotrophic timings
 
-> **Status**: pending (2026-11-17). This document holds **only work that has not been
+*   **Estado verificado (2026-12-07)**, contra la rama `sim/integracion-individualizacion` (`fc9634c`); ningún documento está completo:
+    *   3.1 OBSOLETO: el kernel gaussiano ya no existe (el ODD conserva un párrafo desfasado en §7.7).
+    *   3.2 PARCIAL: `starvation_days: 7` sin referencia ni definición clara del reloj; solo E02 lo ejercita.
+    *   3.3 PARCIAL: no hay campo de atracción de fauna por área; el ODD no registra explícitamente su ausencia.
+    *   3.4 PENDIENTE: duraciones gonotróficas constantes, sin función de temperatura.
+
+> **Status**: parcial; el estado real por sección está en «Estado verificado (2026-12-07)». Antes: pending (2026-11-17). This document holds **only work that has not been
 > done**. The movement law itself — the four-tranche sensory cascade, the two-band
 > micro-integrator, the per-species radii and speeds, the multipicadura and probing
 > machine, the mating layer and the dry-season arrest — is designed in

@@ -1,7 +1,7 @@
 """Checks migrated from the retired abm specification.
 
 The spec is gone; the facts live in the code, in the C++ tests and in
-this file. See docs/plans/in-process/spec-retirement-ledger.md for the
+this file. See docs/plans/completed/spec-retirement-ledger.md for the
 row that maps each assertion to this test.
 """
 from __future__ import annotations

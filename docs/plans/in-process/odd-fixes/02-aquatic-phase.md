@@ -1,6 +1,13 @@
 # 02 — Aquatic phase: desiccation, washout, and the initial development of seeded cohorts
 
-> **Status**: pending (2026-11-17). This document holds **only work that has not been
+*   **Estado verificado (2026-12-07)**, contra la rama `sim/integracion-individualizacion` (`fc9634c`); ningún documento está completo:
+    *   2.1 CUMPLIDO: desecación por charca con tests (`test_desiccation.cpp`).
+    *   2.2 OBSOLETO: el umbral de 40 mm se sustituyó por la pérdida graduada ℓ(R).
+    *   2.3 CUMPLIDO: desecación y lavado son excluyentes por estado de charca.
+    *   2.4 PARCIAL: la semántica está en el ODD, pero las fracciones sembradas están fijas en `pool_runtime.cpp:231-236`, no en el YAML.
+    *   2.5 PENDIENTE: `last_larval_instar` sigue global, no por especie.
+
+> **Status**: parcial; el estado real por sección está en «Estado verificado (2026-12-07)». Antes: pending (2026-11-17). This document holds **only work that has not been
 > done**. The parts already covered by other plans are not repeated here: the
 > per-cell registry, the removal of the `patch_id` vocabulary and the mother-position
 > payload live in `docs/plans/in-process/individualization-and-movement.md` (§9), and

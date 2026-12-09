@@ -1,6 +1,13 @@
 # 04 — Transmission semantics and Ross–Macdonald coherence
 
-> **Status**: pending (2026-11-17). This document holds **only work that has not been
+*   **Estado verificado (2026-12-07)**, contra la rama `sim/integracion-individualizacion` (`fc9634c`); ningún documento está completo:
+    *   4.1 PARCIAL: la regla está en el ODD, pero ningún escenario o test la afirma.
+    *   4.2 PENDIENTE: no hay análisis de factibilidad del EIP.
+    *   4.3 CUMPLIDO: `E_H` no es infeccioso (`mosquito_submodel.cpp`).
+    *   4.4 PENDIENTE: no hay tabla ecuación por ecuación con Ross-Macdonald.
+    *   4.5 PENDIENTE: falta la nota de alcance (trabajo futuro).
+
+> **Status**: parcial; el estado real por sección está en «Estado verificado (2026-12-07)». Antes: pending (2026-11-17). This document holds **only work that has not been
 > done**. The bite ledger, the individual transmission events and the human individual
 > layer are designed in `docs/plans/in-process/individualization-and-movement.md`
 > (§2, §6, §11); what remains here is the **semantics of the transmission layer

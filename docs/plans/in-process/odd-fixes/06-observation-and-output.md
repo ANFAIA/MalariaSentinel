@@ -1,6 +1,12 @@
 # 06 — Observation and output: one artifact, honest fields, one source of truth
 
-> **Status**: pending (2026-11-17). This document holds **only work that has not been
+*   **Estado verificado (2026-12-07)**, contra la rama `sim/integracion-individualizacion` (`fc9634c`); ningún documento está completo:
+    *   6.1 PENDIENTE: el ODD aún lista dos artefactos de diagnóstico acuático.
+    *   6.2 PENDIENTE: `abm_params_hash` sigue en `"sha256:pending"` (`output_contract.hpp:59`).
+    *   6.3 PENDIENTE: `eip_frac` sigue calculándose como `post_n_adults / post_mort_n_alive` y d3 lo consume.
+    *   6.4 CUMPLIDO: copias más test de paridad (`test_config_loader.py::test_cxx_dump_raw_parity`).
+
+> **Status**: parcial; el estado real por sección está en «Estado verificado (2026-12-07)». Antes: pending (2026-11-17). This document holds **only work that has not been
 > done**. The shape of the run's artifacts — the individual state (per mosquito and
 > per person), the bite and mating ledgers, the aquatic sidecar, the state COG with a
 > single band (contract 5.0), the band deprecation at 4.1, and the rule that a reader

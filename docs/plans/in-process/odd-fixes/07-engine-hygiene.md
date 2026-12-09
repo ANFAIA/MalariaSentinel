@@ -1,8 +1,18 @@
 # 07 — Engine hygiene: dead paths, duplicated state, one type for one column
 
+*   **Estado verificado (2026-12-07)**, contra la rama `sim/integracion-individualizacion` (`fc9634c`); ningún documento está completo:
+    *   7.1 PARCIAL: la rama de respaldo ya no existe, pero `--hosts` sigue opcional y sin paisaje el motor sale en silencio.
+    *   7.2 PENDIENTE: población inicial vacía sin aborto ni caso de harness.
+    *   7.3 PARCIAL: el tope de 731 días sigue.
+    *   7.4 PENDIENTE: el modo `host-weighted` sigue activo y sin justificar.
+    *   7.5 CUMPLIDO en código: ya no existe el constructor round-robin (el ODD aún dice que sobrevive).
+    *   7.6 PENDIENTE: `multirate_scheduler` sigue presente.
+    *   7.7 OBSOLETO: cada cantidad de estado se lista una vez.
+    *   7.8 OBSOLETO: el GeoPackage de parches se retiró.
+
 *   **Nota de estado (2026-12-01):** las claves y piezas que este documento cita (`k_ref`, `oviposition.scale_m`, `habitat_patches`, `candidate_min`, `habitat_potential`, `patch_id`) están sustituidas por el registro de charcas de `charcas-individuales.md`; las referencias que siguen son históricas.
 
-> **Status**: pending (2026-11-17). This document holds **only work that has not been
+> **Status**: parcial; el estado real por sección está en «Estado verificado (2026-12-07)». Antes: pending (2026-11-17). This document holds **only work that has not been
 > done**. The parts already covered by other plans are not repeated here: the removal
 > of the cell-attraction field, the retirement of `update_patch_id` and
 > `dispersal.snap_radius_m`, and the per-cell aquatic registry live in

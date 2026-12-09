@@ -1,8 +1,17 @@
 # 01 — Habitat and environment: species coherence, potential terms, sea and salinity
 
+*   **Estado verificado (2026-12-07)**, contra la rama `sim/integracion-individualizacion` (`fc9634c`); ningún documento está completo:
+    *   1.1 PARCIAL: el motor usa los pesos de la fila neutra (`pool_oviposition.cpp:57`); el ODD lo declara límite y L10 fija una especie por corrida.
+    *   1.2 PARCIAL: `urban.beta_urban` y `urban.rain_pools_built_damage` siguen sin etiqueta [EP] ni ancla; el ODD aún describe `rain_pools_built_damage × built`.
+    *   1.3 PENDIENTE: no hay decisión sobre el agua almacenada por humanos.
+    *   1.4 CUMPLIDO: el registro de charcas se genera una vez (ODD).
+    *   1.5 OBSOLETO: una sola fuente de cobertura (conteos 100 m); `habitat_potential` fuera de la ruta del motor.
+    *   1.6 PARCIAL: existe `sea_mask`, pero no hay influencia costera sobre celdas vecinas ni test del Golfo de Guinea; el ODD se contradice (líneas 1141–1145 frente a A.14).
+    *   1.7 CUMPLIDO (opción b): sin salinidad en el producto de Ghana, todas las celdas son dulces.
+
 *   **Nota de estado (2026-12-01):** las claves y piezas que este documento cita (`k_ref`, `oviposition.scale_m`, `habitat_patches`, `candidate_min`, `habitat_potential`, `patch_id`) están sustituidas por el registro de charcas de `charcas-individuales.md`; las referencias que siguen son históricas.
 
-> **Status**: pending (2026-11-17). This document holds **only work that has not been
+> **Status**: parcial; el estado real por sección está en «Estado verificado (2026-12-07)». Antes: pending (2026-11-17). This document holds **only work that has not been
 > done**. The parts already covered by other plans are not repeated here: they live in
 > `docs/plans/in-process/individualization-and-movement.md` (§9 — the aquatic state
 > becomes a per-cell registry, "patch" becomes an eligibility filter, one source of

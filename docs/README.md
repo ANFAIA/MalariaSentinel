@@ -21,7 +21,7 @@ design plans, and the project website (served from this directory).
   generated at build time from `mal-core/config/model_constants.yaml`; prose
   carries only what survives a refactor. Build with `tools/build_concepts.sh`.
 - **Contract facts** (band names, sentinels, contract versions, sidecar keys)
-  live in the code and in the tests that pin them. `plans/in-process/spec-retirement-ledger.md`
+  live in the code and in the tests that pin them. `plans/completed/spec-retirement-ledger.md`
   is the audit trail of the nine per-domain specs that were retired in favour
   of the conceptual documents.
 - **Plans** move from `plans/in-process/` to `plans/completed/` when the

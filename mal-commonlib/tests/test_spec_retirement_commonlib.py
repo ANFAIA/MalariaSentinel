@@ -1,7 +1,7 @@
 """Checks migrated from the retired commonlib specification.
 
 The spec is gone; the facts live in the code and in this file. See
-docs/plans/in-process/spec-retirement-ledger.md for the row that maps
+docs/plans/completed/spec-retirement-ledger.md for the row that maps
 each assertion to this test.
 """
 from __future__ import annotations

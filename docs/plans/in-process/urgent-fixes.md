@@ -1,4 +1,13 @@
-# Urgent fixes: eight defects the conceptual documentation layer uncovered
+# Urgent fixes: sixteen defects the conceptual documentation layer uncovered
+
+*   **Estado verificado (2026-12-07)**, contra `sim/integracion-individualizacion` (`fc9634c`), solo lectura: **14 presentes, 1 cerrado por documentación, 1 obsoleto**; ningún defecto tiene commit de arreglo ni el test que pide su «Acceptance».
+    *   **Presentes:** U1–U10, U13, U14, U15 y U16. U8 está medio resuelto: las tres claves se documentan como «loaded, never used» (`config.hpp`, `params-ingest.tex`) pero no se borraron, y `contracts.env_nc` sigue «Declared only».
+    *   **U11 obsoleto:** el gate de movilidad se retiró en `9a77e07`.
+    *   **U12 cerrado por documentación:** se retiró la fórmula falsa (`coordinator.hpp:83-85`), pero `gamma_t` sigue sin aplicarse (`coordinator.cpp:93`); el criterio admitía «implement or remove».
+    *   **U13:** hoy el defecto es que `pluvial.cold_start_z` se carga (`config.cc:556`) y no lo consume el motor; `z_` arranca en ceros (`coordinator.cpp:46`).
+    *   **Líneas citadas desfasadas:** U7 (`hosts.py` hoy 129–134), U14 (`d19:43`, `d20:52`), U6 (`registry.py` ~95), U1 (`dataset.py` ~74–87).
+    *   **Orden por impacto científico:** U7 (clase urbana invertida; el 97,8 % del AOI de Ghana se lee como urbano; `ghana_host_static.nc` conserva el plano invertido hasta reingestar; `test_spec_retirement_ingest.py` fija la reclasificación errónea); U1, U15 y U2 (el surrogate ve cero canales de entorno y se entrena y predice en rejillas distintas); U3; U6 y U9 (pasan a críticos si el surrogate entra en producción); U4 y U5; U13; U10, U14 y U16.
+    *   **Pendiente:** se abordarán cuando esta rama se abra como PR a `main`. La frase «the work happens on another branch» (más abajo) ya no describe nada.
 
 *   **Nota de estado (2026-12-01):** las claves y piezas que este documento cita (`k_ref`, `oviposition.scale_m`, `habitat_patches`, `candidate_min`, `habitat_potential`, `patch_id`) están sustituidas por el registro de charcas de `charcas-individuales.md`; las referencias que siguen son históricas.
 
