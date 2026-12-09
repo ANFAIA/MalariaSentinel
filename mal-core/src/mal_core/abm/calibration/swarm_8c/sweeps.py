@@ -71,7 +71,6 @@ def grids() -> dict[str, tuple[str, list[dict[str, Any]], list[str]]]:
             _v("olf70_vis20", **OLF_TOP), _v("olf50_vis15", **{"mating.swarm_olfactory_radius_m": 50.0, "mating.swarm_visual_radius_m": 15.0}),
             _v("olf10_vis1", **{"mating.swarm_olfactory_radius_m": 10.0, "mating.swarm_visual_radius_m": 1.0}),
             _v("olf70_vis20_free", **OLF_TOP, **FREE), _v("olf70_vis20_w3", **OLF_TOP, **{w: 3.0}),
-            _v("capture5_5", **{"mating.swarm_capture_radius_m": 5.5}),
             _v("pm0.0815", **{"mating.p_mate_male_fraction": 0.0815}),
             _v("male_survival1", **{"species.coluzzii.male_daily_survival": 1.0}),
             _males("E42", "males1500", 1500), _males("E42", "males1500_free", 1500, **FREE),

@@ -560,7 +560,7 @@ E13:
   expected: >-
     The supply is computable: M_disp(s) x 'p_mate_male_fraction' = 100 x 0.072 = 7.2
     pairs per night [P]. The demand is NOT: the females present are those inside the
-    disc of 'swarm_capture_radius_m' (5 m) during the window, which comes out of the
+    disc of 'swarm_capture_radius_m' (0.7 m) during the window, which comes out of the
     perception cascade (the swarm as a source of stimulus, step 8c). The scenario therefore MEASURES the curve of
     uninseminated females per night (`females_uninseminated_by_day` in the cohort
     log, written to runs/_check_current/E13_mating_report.json) and publishes it as
@@ -571,7 +571,7 @@ E13:
   executable_today: 'seeding-only'
   today: >-
     Runs through the male layer (step 8b) and the swarm stimulus of the cascade (step 8c): the
-    females that sense the site within the 30 m olfactory band of the swarm fly to its 5 m
+    females that sense the site within the 30 m olfactory band of the swarm fly to its 0.7 m
     capture disc in the swarm window, so there are pairs on the first night (the females that
     started within about 30 m of the site). Later nights have few arrivals because the females
     leave the site area with their daily flight; the curve is the reference, not a result to

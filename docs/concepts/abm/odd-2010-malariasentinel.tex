@@ -1919,8 +1919,9 @@ which a female detects a swarm). A site is sensed in the \emph{olfactory} band w
 human olfactory radius in the field), in the \emph{visual} band within
 \mskey{mating.swarm_visual_radius_m}\,m (the marker and the swarm; the order of magnitude of the
 visual detection of objects of tens of centimetres) and is \emph{captured} within
-\mskey{mating.swarm_capture_radius_m}\,m, half the minimum separation of the markers, so that two discs
-never overlap. There is no CO$_2$ band (the male is no relevant source) and no acoustic band (the
+\mskey{mating.swarm_capture_radius_m}\,m, the pairing zone $Z$: the swarm radius \mskey{mating.swarm_radius_m}\,m
+plus the male--female detection distance \mskey{mating.male_female_detection_distance_m}\,m (Feugère et al.\ 2021;
+Iacomelli et al.\ 2026). There is no CO$_2$ band (the male is no relevant source) and no acoustic band (the
 female does not respond to the sound of the swarm up to 48\,dB; Feug\`ere et al.\ 2021 bound the
 sound range to 0.8\,m, inside the visual band). Mozu\={r}aitis et al.\ 2020 show that the blend of five odours of the swarm
 attracts virgin females and raises mating, but in a Y-olfactometer with 15\,cm arms and in semi-field
@@ -2021,9 +2022,9 @@ success she becomes EXPOSED with EIP progress 0.
 
 \textbf{The Gaussian local-dispersal kernel no longer exists.} The only
 displacement of a female is her flight in the perception cascade (Section above) and
-the windborne jump below. A male moves once, when he is assigned to a swarm site
-(Section~\ref{sec:swarm}), by at most \mskey{mating.male_move_capacity_m}\,m, and then
-stays at the site; a male without a site does not move.
+the windborne jump below. A loose male searches by flight (Section~\ref{sec:swarm}): in the evening window he flies with the same
+perception cascade as a female, stimulated only by swarms, and enters the first open swarm that senses him
+(occupancy below its capacity); after entering, he does not move again.
 
 If a wind field is supplied, gravid females and females in
 OVIPOSITION\_SEEKING may additionally migrate by wind. The wind path is
@@ -2081,28 +2082,24 @@ and is not part of the delivered Ghana product.
 \textbf{Swarm-site field.} The sites are a static, persistent field (Somers et al.\ 2022;
 Diabat\'e et al.\ 2009, 2011), resolved once per run and read from the artefact
 \code{swarm_sites.json}: a JSON list of \code{\{id, x_m, y_m, marker_type\}} in projected
-metres of the AOI (manifest key \code{swarm_sites}). When no file is given, the engine
-generates it with a hard-core Poisson-disk process: $\mathrm{round}(\rho A)$ markers,
-$\rho=\mskey{mating.swarm_markers_per_km2}$\,km$^{-2}$ [EP], no two closer than
-\mskey{mating.swarm_min_separation_m}\,m (Ou\'edraogo et al.\ 2025, 11.32\,m [M]), with a seed derived
-from \code{--seed}; the file is written beside the output. With a male reach of
-\mskey{mating.male_move_capacity_m}\,m the share of males that find a site is about
-$1-\exp(-\rho\pi r^2)$: with the default density only about 1\,\% of the males have a site, and in
-the long run over the Accra test AOI the share is 1, 18, 55 and 95\,\% for 1, 25, 100 and 400 markers per km$^2$
-(\code{calibration/swarm\_8c/results/e43\_accra-coastal-test.json}); the default is a placeholder, not a
-calibration. The marker type (firewood pile,
+metres of the AOI (manifest key \code{swarm_sites}). When no file is given, the engine generates a pure Poisson field: the number of markers is a Poisson draw
+with mean $\rho A$, $\rho=\mskey{mating.swarm_markers_per_km2}$\,km$^{-2}$ [P: Diabat\'e et al.\ 2011, fig.~1, 190 swarms
+in 760 $\times$ 340\,m], positions uniform in the AOI and no minimum separation
+(\mskey{mating.swarm_min_separation_m}\,m, a pure Poisson process); the file is written beside the output.
+Each swarm $s$ has a capacity $K(s)$, the most males it admits, drawn once per run from a log-normal with
+mean \mskey{mating.swarm_size_peak_mean}, standard deviation \mskey{mating.swarm_size_peak_sd} and truncated at
+\mskey{mating.swarm_size_peak_max_observed} males (Diabat\'e et al.\ 2011, fig.~3A) [P]. The density is a
+parameter of the scenario: the swarm field is not calibrated against a Ghana or Accra survey. The marker type (firewood pile,
 refuse heap, well) is a label: it explains none of the variance of the swarm size (Diabat\'e
 et al.\ 2011 [P]). There are no data of Ghana for this field.
 
-\textbf{Assignment at birth.} A male emerges at the position of the mother's pool. On the day he
-appears, in order of \code{uid} and with a stream of his own, he considers the sites within
-\mskey{mating.male_move_capacity_m}\,m [EP] and chooses site $s$ with weight
-$H_s\,(1+n_s)$, where $H_s$ is the number of adult females not yet inseminated within that
-reach and $n_s$ the males already assigned to $s$; the option \emph{loose} has weight
-\mskey{mating.swarm_loose_weight} [EP]. A male with no site within reach, or loose, keeps
-\code{swarm_site_id}$=-1$: he does not reproduce and does not die for it. A male with a site
-flies to it and stays there for life (Kaiser et al.\ 2021 [P]: 8 days of fidelity). A female has no
-site: she is an autonomous agent.
+\textbf{Search and entry.} A male emerges loose at the position of the mother's pool and does not reproduce
+while loose. In the evening window he flies with the same phase and perception cascade as a female; the only
+stimulus is a swarm, sensed in the olfactory band (\mskey{mating.swarm_olfactory_radius_m}\,m), the visual band
+(\mskey{mating.swarm_visual_radius_m}\,m) and the capture zone (\mskey{mating.swarm_capture_radius_m}\,m). A swarm whose
+occupancy has reached $K(s)$ gives no stimulus. A male whose flight ends inside a swarm with occupancy below
+$K(s)$ enters it (\code{swarm_site_id}$=s$) and stays counted in it. In the swarm he dies with the male survival
+of the species (\mskey{species.coluzzii.male_daily_survival} per day). A female has no site: she is an autonomous agent.
 
 \textbf{The swarm night.} Once per day, after the flights, for each site $s$: $M(s)$ is the number
 of males assigned to it, inseminated or not (an inseminated male stays in the swarm and keeps its
@@ -2146,13 +2143,9 @@ does not gate oviposition or biting (a not-inseminated female may keep biting; t
 the gonotrophic cycle, deferred, and the state \code{MATE\_SEEKING} is not touched). A female that
 The rain
 suppression, the window times and the height of the swarm are keys of the
-configuration that no code reads (reserved, as the plan lists them in the \code{mating:} block). The accumulation of
-males in few sites (the positive feedback of $1+n_s$) is only measured, not corrected; in 150 days over the Accra test AOI
-the largest swarm stays below about 200 males and no run shows a monotonic growth of both the occupied sites and the
-concentration (the Gini index over all sites is close to 1 because most sites are empty, and the occupied sites grow
-with the population, which was still growing):
-the cohort log carries the occupied sites, the sites at or above the reference size, the
-largest swarm, the Gini index and the turnover per day (study E43). The fraction of females that mate
+configuration that no code reads (reserved, as the plan lists them in the \code{mating:} block). Occupancy is limited only by $K(s)$: there is no site-choice weight and no feedback beyond the capacity.
+The cohort log carries the occupied sites, the sites at or above the reference size, the largest swarm,
+the Gini index and the turnover per day (study E43). The fraction of females that mate
 before their first bite is not set: it is the observable of E41 (Charlwood et al.\ 2003 read both ways in one paper: 49\,\% of the females taking a first blood meal were virgins, and
 the abstract gives 49\,\% mated before feeding and 51\,\% after; of the females caught in copula 43\,\% had fed as virgins;
 \emph{A.~gambiae} s.s.; Stone et al.\ 2011 found mating rare before a meal, in a
@@ -2188,7 +2181,7 @@ these matings are by chance.
 \endlastfoot
 \bcode{mating.swarm_olfactory_radius_m} & olfactory band of the swarm & m & \mskey{mating.swarm_olfactory_radius_m} & [EP], band 10--70; no measured maximum distance \\
 \bcode{mating.swarm_visual_radius_m} & visual band of the swarm & m & \mskey{mating.swarm_visual_radius_m} & [EP], band 1--20 \\
-\bcode{mating.swarm_capture_radius_m} & capture disc: presence & m & \mskey{mating.swarm_capture_radius_m} & [EP], band 2--5.5 \\
+\bcode{mating.swarm_capture_radius_m} & pairing zone $Z$: presence and landing & m & \mskey{mating.swarm_capture_radius_m} & swarm radius + detection distance (Feugère et al.\ 2021; Iacomelli et al.\ 2026) \\
 \bcode{mating.swarm_attraction_weight} & $w_\mathrm{swarm}$ against $\pi_\mathrm{human}$ & -- & \mskey{mating.swarm_attraction_weight} & [EP], band 0.1--3; calibrated in E41 \\
 \bcode{mating.swarm_attraction_size_exponent} & $\beta$ of $(M/M_\mathrm{ref})^\beta$ & -- & \mskey{mating.swarm_attraction_size_exponent} & [EP], band 0--1 \\
 \end{longtable}

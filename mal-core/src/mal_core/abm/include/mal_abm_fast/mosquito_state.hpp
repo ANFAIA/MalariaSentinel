@@ -63,9 +63,8 @@ struct MosquitoSoA {
     std::vector<uint8_t>  has_heading;     // 0 before the first exploration step
 
     // Paso 8 (male layer, plan §8). `swarm_site_id`: the id of the swarm site a MALE
-    // is assigned to at birth (§8.2); kNoSwarmSite (-1) = no site (none within
-    // `male_move_capacity_m`, or loose): he does not reproduce and does not die
-    // for it; kSwarmSitePending (-2) = born/seeded and not assigned yet. A female
+    // is in (§8.2); kNoSwarmSite (-1) = loose: he searches by flight (male_swarm_flight_pass)
+    // and does not reproduce; kSwarmSitePending (-2) = born/seeded, still loose (set at birth). A female
     // has no site (decision F revised): always -1. `inseminated` and
     // `nights_uninseminated` and `inseminated` are used by females only: a female is
     // inseminated once (monandry, the sperm lasts for life, `inseminated` never returns
