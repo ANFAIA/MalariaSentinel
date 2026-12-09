@@ -2,7 +2,7 @@
 
 Estado: **borrador v2 (ATDD), listo para revisión Goldfish** · rama `sim/abm-state-api` · worktree `MalariaSentinel-api`
 Método: EGM + ATDD. Primero el comportamiento observable (escenarios de aceptación, §5). Módulos, clases y ficheros se derivan después, de los tests que fallen. La capa 1 queda **congelada** cuando el autor la apruebe tras la revisión.
-Las decisiones D1–D11 están cerradas (§3). Los puntos marcados **[PROPUESTO]** en §5 son comportamientos que el catálogo no determina y que el autor debe aprobar al congelar.
+Las decisiones D1–D11 están cerradas (§3). Los puntos marcados **[PROPUESTO]** en §5 son comportamientos que el catálogo no determina y que el autor debe aprobar al congelar. Estado v2.1: incorpora la verificación de S21, las reglas de límites y el nuevo criterio de prueba de las ediciones.
 
 ## 1. Contexto y objetivo
 
@@ -10,7 +10,7 @@ Una única API de bajo nivel, en C++, para observar y modificar el estado del AB
 
 Hoy cada consumidor lee por una vía distinta, y el harness de escenarios lanza el binario y lee ficheros, así que solo ve lo que esos ficheros escriben. Con una sola fuente, los escenarios miden con más detalle y quien revisa el ABM puede abrir la caja negra.
 
-Material de apoyo (en esta carpeta): `p0-inventario-fuentes.md`, `catalogo/01…09` (catálogo del ABM por familia; salida de agentes, verificada por muestreo donde se indica), `analisis-escenarios.md` e `informes-escenarios/` (revisión de los 32 escenarios actuales).
+Material de apoyo (en esta carpeta): `p0-inventario-fuentes.md`, `catalogo/01…10` (catálogo del ABM por familia y efecto de editar cada campo; salida de agentes, verificada por muestreo donde se indica), `analisis-escenarios.md` e `informes-escenarios/` (revisión de los 32 escenarios actuales).
 
 ## 2. Hechos del código que condicionan el diseño
 
@@ -28,6 +28,7 @@ Base `main` a3881af; lectura estática. Detalle y citas en `catalogo/`.
 10. **Solo los humanos tienen índice por celda.** Mosquitos, charcas y enjambres tienen celda pero no índice; no hay "todo lo que hay en la celda" (`catalogo/07`).
 11. **El forzamiento diario (lluvia, temperatura, salinidad, viento) se recarga cada día** y sobrescribe cualquier edición; solo z es estado persistente.
 12. **Datos de un solo día:** el registro de picaduras se vacía al inicio del día siguiente.
+13. **Dos convenciones de celda conviven** (verificado, ver S21). La métrica (SoA de mosquitos `row/col`, charcas, humanos, `xy_to_cell`) y la lineal en grados (rejilla de densidad de adultos del COG y semillas de siembra: `coordinator.cpp:119-124, 189-193`, `mosquito_submodel.cpp:1715-1734`). En un campo pequeño coinciden; en uno del tamaño de Ghana difieren hasta 5 columnas en los extremos (cálculo en S21). La orientación norte-sur es coherente entre clima y anfitriones (fila 0 = norte).
 
 ## 3. Decisiones (cerradas)
 
@@ -39,7 +40,7 @@ Base `main` a3881af; lectura estática. Detalle y citas en `catalogo/`.
 | D4 | Coste con la API sin uso: hasta un **2 %** (mediana de varias repeticiones; máquina y método fijados). |
 | D5 | La pausa y el control son **por motor**; cada rollout es un motor. |
 | D6 | Las constantes sin uso en el motor se exponen en solo lectura. El volumen de sangre por mosquito no existe: cambio de modelo, fuera de esta API. |
-| D7 | **(b)** Al editar, las trayectorias pueden divergir de la ejecución sin edición. Los escenarios de edición se comprueban **por propiedades con varias semillas**; solo S4 y S10 (sin edición) y la repetición con el mismo registro de ediciones (S40) exigen igualdad exacta. Flujo de azar por mosquito queda como mejora futura independiente. |
+| D7 | **(b)** y criterio de prueba de las ediciones: tras editar **no se compara el comportamiento posterior con el de una ejecución sin editar** (cambiará). Se comprueba que (1) la edición **persiste de ahí en adelante** (lo añadido sigue añadido, lo quitado sigue quitado, lo editado continúa desde el valor nuevo) y (2) la edición **cambia algo medible** en el elemento editado o su entorno, con pruebas forzadas (S32–S41). Las lecturas, en cambio, **no modifican nada** (S10). Solo S4, S10 y S40 (repetir el mismo registro) exigen igualdad exacta. Flujo de azar por mosquito queda como mejora futura independiente. |
 | D8 | Charcas y cohortes reciben **id estable** antes de P4. En P1 la lectura expone el índice actual marcado "no estable entre ediciones". |
 | D9 | Si `step()` lanza, el motor queda **"roto"**: rechaza más `step()` y edición, permite leer (el estado se marca como del día fallido). |
 | D10 | Convención única: **días completados** (0 antes del primer paso), en lecturas e instantáneas. |
@@ -64,17 +65,18 @@ Consecuencia de D2 y D11 sobre el alcance: esta rama incluye un **módulo pybind
 | Una sola fuente (GIF, depuración, escenarios) | S24, S25 |
 | Coste mínimo sin uso | S26 |
 | Editar constantes (por tipo) | S27–S31 |
-| Editar mosquitos, humanos, charcas, cohortes, enjambres | S32–S38 |
+| Editar mosquitos, humanos, charcas, cohortes, enjambres (persistencia y efecto) | S32–S38 |
+| Ningún límite se supera | S43 |
 | Editar el forzamiento | S39 |
 | Reproducir un registro de ediciones | S40 |
-| Efecto de las ediciones (propiedades) | S41 |
+| Efecto de las ediciones (propiedades forzadas) | S41 |
 | Rechazos (negativos) | S42 |
 
 Sin escenario, a propósito: el visualizador en directo y la red (P5), que no son verificables sin definir qué ve un usuario; la validación de valores (D11); los datos que son cambio de modelo.
 
 ## 5. Escenarios de aceptación (capa 1, Gherkin)
 
-Reglas: sin tecnología (nada de ficheros, formatos ni clases del motor). Sistema estocástico: cada escenario fija la semilla en el Given; se exige igualdad exacta solo donde el determinismo la garantiza, y propiedades o cotas en el resto (D7). **Campo de referencia:** 2 charcas, 1 enjambre, 20 mosquitos adultos y 10 humanos, semilla 7, 30 días. **Campo de carga mayor:** el mismo con 20.000 mosquitos.
+Reglas: sin tecnología (nada de ficheros, formatos ni clases del motor). Sistema estocástico: cada escenario fija la semilla en el Given; se exige igualdad exacta solo donde el determinismo la garantiza, y propiedades o cotas en el resto (D7). **Reglas de edición:** (1) una edición se prueba por persistencia y por efecto medible, no por igualdad con la ejecución sin editar (D7). (2) **Ningún límite se supera:** una edición individual que lo superaría se rechaza con error; una inserción en lote (p. ej. varios machos en un enjambre) se aplica hasta el límite e informa de cuántos no se aplicaron [PROPUESTO: el autor aceptó error o parada parcial; esta es la regla concreta]. (3) Quitar una entidad quita también todo lo que contiene. **Campo de referencia:** 2 charcas, 1 enjambre, 20 mosquitos adultos y 10 humanos, semilla 7, 30 días. **Campo de carga mayor:** el mismo con 20.000 mosquitos.
 
 ### Binding
 
@@ -242,10 +244,9 @@ Entonces cada cohorte indica charca, día de llegada, etapa, estadio y número d
 Dado el campo de referencia
 Cuando leo los enjambres
 Entonces cada uno indica identificador, posición, capacidad y ocupación de la última noche
-  Y en un campo con enjambres generados por el motor, la ocupación nunca supera la capacidad
-  Y en un campo sembrado con más machos asignados que la capacidad, la lectura muestra la ocupación real
-    y marca el sitio como "sobre capacidad" [PROPUESTO]
+  Y la ocupación nunca supera la capacidad
 ```
+Hoy una siembra explícita puede superar la capacidad (`mosquito_submodel.cpp:304-307` no lo comprueba): con la regla de límites (§5) esa siembra se rechaza o se limita (S43). Es un cambio de comportamiento del motor a incluir en P1.
 
 **S19 — Constantes**
 ```
@@ -274,11 +275,13 @@ La celda es la unidad de filtrado y de agregación. La numeración de filas (la 
 
 **S21 — Una entidad se encuentra en la celda donde está**
 ```
-Dado un mosquito, un humano, una charca y un enjambre en posiciones conocidas
+Dado un campo del tamaño de Ghana (unos 551 × 779 celdas) con un mosquito, un humano, una charca y un enjambre
+  en posiciones conocidas, incluidas las cercanas a los bordes este y norte
 Cuando pido la celda de cada posición y luego lo que hay en esa celda
 Entonces cada entidad aparece en la celda que contiene su posición
+  Y la rejilla de densidad de adultos asigna cada mosquito a esa misma celda
 ```
-Comprueba que mosquitos, humanos, charcas y enjambres usan la misma convención de celda (hay indicios de inconsistencias de orientación en algunos datos de entorno: ver `catalogo/07`, sin verificar).
+**Verificado (2026-12-09).** (a) La orientación norte-sur es **coherente**: en los datos reales de Ghana el edificado del clima y la población de anfitriones solo se correlacionan (0,575) con las filas en el mismo orden; con una de ellas invertida la correlación es −0,03; el anfitrión tiene `y` descendente (fila 0 = norte) y el clima se normaliza a fila 0 = norte con la inversión de `env_reader`. (Queda sin comprobar directamente el comportamiento de GDAL sobre el NetCDF del clima, que no tiene georreferencia.) (b) Las dos convenciones de celda **sí difieren**: cálculo con la AOI de Ghana (bbox −3,5 / 4,5 / 1,5 / 11,5; 1 km; W = 551, H = 779): la columna métrica menos la lineal es +2 a +4 a latitud 4,6; 0 a 8,0; −3 a −5 a 11,4. Las filas coinciden. La causa es que la métrica usa cos(latitud del punto) y la lineal usa el cos de la latitud central. Por eso el campo de referencia de 8 × 8 no lo detecta y este escenario exige un campo ancho. Hoy el escenario **fallaría** en la rejilla de densidad (COG): la API debe fijar la convención métrica como única y la rejilla de densidad y las semillas deben adoptarla, o el desfase debe documentarse como defecto conocido [decisión del autor].
 
 **S22 — Combinar filtros**
 ```
@@ -325,25 +328,25 @@ Entonces el tiempo mediano es como máximo un 2 % mayor que el de la versión an
 
 **S27 — Cambiar una constante numérica estando detenido**
 ```
-Dado el campo de referencia detenido tras 5 días
-Cuando cambio la tasa de mortalidad adulta y continúo
-Entonces el cambio rige desde el día 6
-  Y se lee el nuevo valor
+Dado el campo de referencia detenido tras 5 días, con 20 semillas
+Cuando subo mucho la mortalidad adulta y continúo
+Entonces la lectura de esa constante da el valor nuevo en todos los días siguientes
   Y el cambio queda registrado con su día
+  Y, en media sobre las semillas, hay menos adultos vivos al día 15 que sin el cambio
 ```
 
 **S28 — Cambiar una constante entera y una booleana**
 ```
 Dado el campo de referencia detenido
-Cuando cambio una constante entera y otra booleana y las leo
-Entonces se leen los nuevos valores con su tipo
+Cuando cambio una constante entera y otra booleana, continúo 3 días y las leo
+Entonces se leen los nuevos valores, con su tipo, en cada uno de esos días
 ```
 
 **S29 — Cambiar una lista**
 ```
 Dado el campo de referencia detenido
 Cuando sustituyo una lista de constantes (p. ej. las horas de cada fase del día) por otra de la misma longitud
-Entonces se lee la lista nueva entera
+Entonces se lee la lista nueva entera, también tras continuar 3 días
   Y el cambio se aplica de una sola vez (nunca queda a medias)
 ```
 
@@ -351,18 +354,20 @@ Entonces se lee la lista nueva entera
 ```
 Dado el campo de referencia detenido
 Cuando cambio una constante de la fila de la especie activa y continúo
-Entonces el comportamiento posterior refleja el valor nuevo
+Entonces se lee el valor nuevo
+  Y el comportamiento posterior lo refleja (las copias internas de parámetros de especie, cascada, charcas
+    y transmisión se actualizan)
   Y las constantes de otras especies no cambian
 ```
-Cubre que las copias internas (parámetros de especie, cascada, charcas, transmisión) se actualizan.
 
-**S31 — Una constante sin uso se edita y no cambia nada**
+**S31 — Una constante sin uso se edita y persiste, sin efecto**
 ```
 Dado una constante que el motor no usa
 Cuando la cambio y continúo 10 días, con la misma semilla
-Entonces la lectura devuelve el valor nuevo
+Entonces la lectura devuelve el valor nuevo todos los días
   Y el estado del día 10 es idéntico al de la ejecución sin cambio
 ```
+Es el caso en que la ausencia de efecto es lo correcto.
 
 ### Control: entidades (P4)
 
@@ -373,80 +378,112 @@ Cuando añado una hembra con posición, estado y edad indicados
 Entonces hay 21 mosquitos
   Y el nuevo recibe un identificador que no se había usado nunca
   Y se lee con exactamente los valores indicados, con posición y celda coherentes
+  Y sigue existiendo en los días siguientes, avanzando desde esos valores (su edad crece un día por día)
+Dado, con 20 semillas, una hembra grávida añadida junto a una charca (la puesta no exige inseminación en el modelo actual)
+Entonces, en media sobre las semillas, esa charca recibe huevos de ella en los 3 días siguientes
+  Y ese efecto no ocurre sin añadirla
 ```
 
 **S33 — Quitar un mosquito**
 ```
 Dado el campo de referencia detenido con el mosquito M
 Cuando quito M
-Entonces M deja de leerse y el recuento baja en uno
-  Y los demás conservan sus identificadores y sus datos
+Entonces M deja de leerse, el recuento baja en uno y los demás conservan su identificador y sus datos
+  Y M no vuelve a aparecer en ningún día posterior, ni su identificador se reutiliza
 ```
 
 **S34 — Editar un mosquito**
 ```
 Dado el campo de referencia detenido con una hembra H
 Cuando cambio su posición, su estado gonotrófico y su estado de infección
-Entonces se lee con los valores nuevos
-  Y su celda corresponde a su posición nueva
+Entonces se lee con los valores nuevos y su celda corresponde a su posición nueva
   Y si la dejo "expuesta" su progreso de incubación es 0
+  Y, al día siguiente, H se lee dentro de su alcance de vuelo diario desde la posición nueva,
+    no desde la antigua [PROPUESTO: el alcance es una constante del modelo]
 ```
+Qué campos tienen efecto posterior, cuáles son derivados y cuáles inertes lo fija `catalogo/10-efecto-de-editar.md`: los inertes (p. ej. `feeding_success`) solo se comprueban por persistencia.
 
 **S35 — Editar personas**
 ```
 Dado el campo de referencia detenido
 Cuando cambio el estado de una persona a infectada y muevo a otra a una celda distinta
-Entonces se leen los nuevos valores
+Entonces se leen los nuevos valores en los días siguientes
   Y la persona movida se encuentra al filtrar por su celda nueva y no por la antigua
+  Y, con 20 semillas, la persona pasada a infectada reaparece como recuperada o susceptible
+    al cabo de su periodo (sus temporizadores avanzan desde el valor nuevo)
 Cuando añado una persona
-Entonces recibe un identificador nuevo y se lee con sus valores
+Entonces recibe un identificador nuevo, se lee con sus valores y existe en los días siguientes
 ```
-Quitar personas: ver **[PROPUESTO]** al final de §5.
+Quitar personas: ver [PROPUESTO] al final de §5.
 
 **S36 — Charcas**
 ```
 Dado el campo de referencia detenido
 Cuando añado una charca con posición, área y tipo
-Entonces aparece con un identificador estable y se encuentra al filtrar por su celda
+Entonces aparece con identificador estable, se encuentra al filtrar por su celda y sigue existiendo después
+  Y, con 20 semillas, una hembra grávida colocada junto a ella pone huevos en ella
 Cuando cambio su área
-Entonces se lee el área nueva
-Cuando quito una charca vacía de inmaduros
-Entonces deja de leerse y las demás conservan su identificador
-Cuando intento quitar una charca con inmaduros dentro
-Entonces se rechaza con el motivo "la charca contiene inmaduros" [PROPUESTO]
+Entonces se lee el área nueva en los días siguientes
+Cuando quito una charca con huevos, larvas y pupas dentro
+Entonces se quita con todo lo que contiene (todas sus cohortes)
+  Y no vuelve a leerse en ningún día posterior, ni recibe huevos, ni emergen mosquitos de ella
+  Y las hembras que la tenían como destino pierden ese destino
+  Y las demás charcas conservan su identificador
 ```
 
 **S37 — Cohortes**
 ```
 Dado el campo de referencia detenido, con una charca y una cohorte de 100 larvas
 Cuando añado una cohorte de 50 huevos en esa charca
-Entonces la charca suma 50 huevos más, y la suma por etapas sigue coincidiendo con las estadísticas
+Entonces la charca suma 50 huevos más, la suma por etapas sigue coincidiendo con las estadísticas
+  y la cohorte sigue en los días siguientes, avanzando de etapa según el modelo
 Cuando cambio el número de individuos de una cohorte
-Entonces la suma por etapas refleja el cambio
+Entonces la suma por etapas refleja el cambio y lo mantiene hasta que el modelo la modifique
 Cuando quito una cohorte
-Entonces deja de leerse y la suma baja en esa cantidad
+Entonces deja de leerse, la suma baja en esa cantidad y no reaparece
 ```
 
 **S38 — Enjambres**
 ```
 Dado el campo de referencia detenido
 Cuando añado un enjambre con posición y capacidad
-Entonces aparece con identificador estable
+Entonces aparece con identificador estable y sigue existiendo después
 Cuando cambio su capacidad
-Entonces se lee la nueva
+Entonces se lee la nueva y la ocupación nunca la supera
 Cuando quito un enjambre con machos dentro
-Entonces esos machos quedan "sueltos" (sin sitio) y se leen así [PROPUESTO]
+Entonces esos machos quedan "sueltos" (sin sitio) y se leen así ese día
+  Y el enjambre no vuelve a leerse en ningún día posterior
+  Y, con 20 semillas, esos machos vuelan cada día y, a los 30 días, cada uno está en otro enjambre
+    o ha muerto; ninguno permanece suelto
 ```
+Hoy un macho cuyo sitio desaparece queda **atrapado** (no vuela ni aparea) por conservar un identificador inexistente (`catalogo/10`, hallazgo 3): la API debe ponerlo en "suelto". Un macho suelto vuela cada día y, según la estimación del agente (sin verificar), casi ninguno sobrevive 10 días; por eso el plazo es 30.
 
-**S39 — Forzamiento del día siguiente**
+**S39 — Forzamiento editado**
 ```
 Dado el campo de referencia detenido tras 5 días
-Cuando fijo la lluvia del día 6 a un valor concreto y continúo
-Entonces la lluvia leída del día 6 es ese valor
-  Y la del día 7 vuelve a ser la del clima original [PROPUESTO]
+Cuando fijo la lluvia de la celda (fila 3, columna 4) a un valor concreto desde el día 6
+Entonces la lluvia leída en esa celda es ese valor en el día 6 y en todos los días siguientes
+  Y no se recarga del clima original
+  Y, con 20 semillas, la humedad de esa celda difiere de la ejecución sin edición en los días siguientes
 ```
+La edición se mantiene hasta que se cambie de nuevo o se retire explícitamente. Requiere una **capa de sobreescritura persistente** nueva: hoy el motor recarga el clima cada día y sobrescribe cualquier edición (`catalogo/10`, §1.6).
 
-### Control: registro y propiedades (P4)
+### Control: límites, registro y rechazos (P4)
+
+**S43 — Ningún límite se supera**
+```
+Dado un enjambre de capacidad 10 con 8 machos
+Cuando asigno 5 machos más de golpe
+Entonces se asignan 2 y se informa de que 3 no se aplicaron por el límite
+Cuando asigno 1 macho cuando hay 10
+Entonces se rechaza con el motivo "capacidad superada" y la ocupación sigue en 10
+Dado un campo sembrado con 15 machos asignados a un enjambre de capacidad 10
+Entonces la siembra se rechaza o se limita a 10 con aviso (no se admite sobrepasar)
+Cuando intento añadir un mosquito que supera la población máxima
+Entonces se rechaza con "población máxima"
+Cuando intento colocar una entidad fuera de la rejilla
+Entonces se rechaza con "fuera del mapa"
+```
 
 **S40 — Repetir un registro de ediciones da el mismo resultado**
 ```
@@ -454,16 +491,17 @@ Dado el campo de referencia con semilla 7 y un registro de ediciones aplicadas e
 Cuando repito la ejecución aplicando ese registro
 Entonces el estado final es idéntico al de la ejecución original
 ```
-Es la única igualdad exacta tras editar (D7): se compara con la repetición, nunca con la ejecución sin edición.
+Es la única igualdad exacta tras editar: se compara con la repetición, nunca con la ejecución sin edición.
 
-**S41 — Una edición produce el efecto esperado, por propiedades**
+**S41 — Una edición cambia el sistema, por propiedades forzadas**
 ```
-Dado el campo de referencia, con 20 semillas distintas
+Dado el campo de referencia, con 20 semillas
 Cuando, en el día 5, añado 100 hembras infecciosas
 Entonces, en media sobre las semillas, las infecciones humanas al día 30 son mayores que sin añadirlas
 Cuando, en el día 5, quito una charca
-Entonces ningún mosquito vuelve a poner huevos en ella
+Entonces ningún mosquito pone huevos en ella en el resto de la ejecución
 ```
+Resume el criterio de D7: se mide que la edición se mantiene y que el sistema cambia, no que lo demás sea idéntico.
 
 **S42 — Rechazos**
 ```
@@ -482,12 +520,12 @@ Los valores fuera de rango o las sumas incorrectas no se comprueban aquí (D11).
 
 ### Comportamientos propuestos que el autor debe aprobar al congelar
 
-1. **S18:** una siembra explícita puede superar la capacidad de un sitio; se muestra tal cual y se marca "sobre capacidad".
-2. **S36:** quitar una charca con inmaduros se rechaza.
-3. **S38:** al quitar un enjambre, sus machos quedan sueltos.
-4. **S39:** el forzamiento editado vale solo para el día indicado.
-5. **Quitar personas:** el identificador de un humano incluye su "slot" en la celda; compactar slots cambia el identificador y el sexo y desplazamiento de otras personas (`catalogo/03`). Propuesta: **no permitir quitar personas** en esta rama (solo añadir y editar), hasta definir identificadores que no dependan del slot.
-6. **S15:** las picaduras solo existen para el último día completado.
+1. **Límites en lote vs. individual (§5):** un lote se aplica hasta el límite e informa del resto; una edición individual se rechaza.
+2. **Siembra explícita que supera una capacidad (S43):** se rechaza o se limita; hoy el motor la admite. Cambio de comportamiento del motor.
+3. **Quitar personas:** el identificador de un humano incluye su "slot" en la celda; compactar slots cambia el identificador y el sexo y desplazamiento de otras personas (`catalogo/03`). Propuesta: **no permitir quitar personas** en esta rama (solo añadir y editar), hasta definir identificadores que no dependan del slot.
+4. **S15:** las picaduras solo existen para el último día completado.
+5. **S34:** "alcance de vuelo diario" como medida de persistencia de una posición editada.
+6. **S21:** la convención métrica de celda es la única; la rejilla de densidad y las semillas la adoptan, o el desfase se documenta como defecto conocido.
 
 ## 6. Vocabulario DSL (capa 2, solo firmas)
 
@@ -510,7 +548,7 @@ Todo en Python a través del binding pybind11 (D2). Una prueba que pasa en C++ p
 | P2 | Migrar GIF y volcados de depuración a la API. | S24, S25 |
 | P3 | Migrar el harness de escenarios a la API; las métricas `pending` pasan a observables. | S24 sobre el harness; E00…E42 usando la API |
 | P3b | Ids estables para charcas y cohortes (D8). | previo a P4; S16, S17 con ids estables |
-| P4 | Control: copia de la configuración por motor (D1); edición de constantes y entidades; registro de ediciones. | S27–S42 |
+| P4 | Control: copia de la configuración por motor (D1); edición de constantes y entidades; límites; registro de ediciones. | S27–S43 |
 | P5 | Red y visualizador. | por definir |
 | Transversal | S26 en cada fase. | |
 
@@ -534,5 +572,15 @@ Todo en Python a través del binding pybind11 (D2). Una prueba que pasa en C++ p
 | 2026-12-09 | S21–S22 (v1) → S27–S42 | dos escenarios de control | un escenario por tipo de dato y de objeto, con rechazos | Decisión del autor; catálogo |
 | 2026-12-09 | S7, S8 | no existían | fallo del motor y convención de día | D9, D10 |
 | 2026-12-09 | S42 | "valor fuera de rango" rechazado | solo errores estructurales | D11 aplazada |
+
+| 2026-12-09 | S18 | ocupación mostrada "sobre capacidad" si la siembra supera K | nunca se supera la capacidad (S43) | Decisión del autor |
+| 2026-12-09 | S21 | una celda por posición, en campo pequeño | campo ancho; verificada la desviación lineal/métrica | Verificación |
+| 2026-12-09 | S36 | quitar charca con inmaduros se rechaza | se quita con todo lo que contiene | Decisión del autor |
+| 2026-12-09 | S38 | machos sueltos | machos sueltos y buscan otro enjambre o mueren | Decisión del autor |
+| 2026-12-09 | S39 | forzamiento solo ese día | se mantiene de ahí en adelante | Decisión del autor |
+| 2026-12-09 | S27–S41 | comparación de efecto sobre el resto | persistencia + cambio medible forzado | Decisión del autor (D7) |
+| 2026-12-09 | S43 | no existía | límites | Decisión del autor |
+| 2026-12-09 | S32, S36 | hembra "inseminada y grávida" | hembra grávida (la puesta no exige inseminación) | `catalogo/10` |
+| 2026-12-09 | S38 | machos buscan en "días siguientes" | a los 30 días están en otro enjambre o muertos; hoy quedan atrapados sin la API | `catalogo/10` |
 
 Tras la aprobación de la capa 1, todo cambio nuevo se anota aquí con fecha, escenario, antes/después y motivo.
