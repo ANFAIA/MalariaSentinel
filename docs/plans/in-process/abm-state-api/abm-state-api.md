@@ -288,6 +288,16 @@ Aserciones: `then_completed_days(n)`, `then_all_entities_share_date()`, `then_st
 
 **Nota D5.** Una ejecución puede lanzar varios rollouts a la vez (`main.cpp:1094`): cada uno es un motor independiente con su propio día actual. "Pausar en el día 5" tiene que decir de qué motor habla. Si fuera global, habría que esperar a que todos acabasen el día, y cada uno va a su ritmo. Por eso la pausa y el control son de un motor, y los escenarios (un rollout) no lo notan. Si algún día se quiere una pausa para todos, se construye encima como "pausa a cada uno".
 
+### Decisiones D7–D11 (ronda tras el catálogo)
+
+| Id | Decisión | Estado |
+|---|---|---|
+| D7 | Reproducibilidad al editar: el orden de los mosquitos en el array fija el flujo de azar compartido; editar cambia las trayectorias. Opciones: (a) preservar el orden, (b) aceptar que diverjan y comprobar por propiedades con varias semillas, (c) un flujo de azar por mosquito derivado de `uid` y día. | **Pendiente** (el autor pidió el coste real de (c)) |
+| D8 | Dar ids estables a charcas y cohortes, como cambio previo a P4. En P1 la lectura expone el índice actual marcado como no estable entre ediciones. | **Aceptada** |
+| D9 | Si `step()` lanza, la API marca el motor como "roto": rechaza más `step()` y permite seguir leyendo (el estado queda marcado como del día fallido). Escenario nuevo en §4. | **Aceptada (opción a)** |
+| D10 | Convención de día única: "días completados" (0 antes del primer paso), tanto en lecturas como en instantáneas. | **Aceptada** |
+| D11 | Validación de constantes al editar. Queda **fuera de esta rama**: se resolverá en otra rama que convierte el ABM en un binding Python↔C++ sin CLI (toda ejecución pasa por Python y por el validador existente). Aquí no se hace nada. | **Aplazada** |
+
 ## 7b. Catálogo del ABM (pendiente; condiciona S13–S22)
 
 Los escenarios de lectura y edición no deben nombrar clases del motor, pero **solo pueden afirmar lo que esas clases tienen**. Antes de fijar S13–S22 se hace una lectura profunda y se escribe un catálogo:
