@@ -1,8 +1,8 @@
 # API de estado del ABM (lectura, control de ejecución y edición)
 
-Estado: **borrador v2 (ATDD), listo para revisión Goldfish** · rama `sim/abm-state-api` · worktree `MalariaSentinel-api`
+Estado: **borrador v2.2 (ATDD), aprobado por el autor; en revisión Goldfish** · rama `sim/abm-state-api` · worktree `MalariaSentinel-api`
 Método: EGM + ATDD. Primero el comportamiento observable (escenarios de aceptación, §5). Módulos, clases y ficheros se derivan después, de los tests que fallen. La capa 1 queda **congelada** cuando el autor la apruebe tras la revisión.
-Las decisiones D1–D11 están cerradas (§3). Los puntos marcados **[PROPUESTO]** en §5 son comportamientos que el catálogo no determina y que el autor debe aprobar al congelar. Estado v2.1: incorpora la verificación de S21, las reglas de límites y el nuevo criterio de prueba de las ediciones.
+Las decisiones D1–D11 están cerradas (§3). Los comportamientos que el catálogo no determinaba (límites, quitar personas, convención de celda, etc.) fueron aprobados por el autor el 2026-12-09 (§5, "Comportamientos aprobados"). Esta versión incorpora la verificación de S21, las reglas de límites, el criterio de prueba de las ediciones y la prueba dura de S21 y S38.
 
 ## 1. Contexto y objetivo
 
@@ -76,7 +76,7 @@ Sin escenario, a propósito: el visualizador en directo y la red (P5), que no so
 
 ## 5. Escenarios de aceptación (capa 1, Gherkin)
 
-Reglas: sin tecnología (nada de ficheros, formatos ni clases del motor). Sistema estocástico: cada escenario fija la semilla en el Given; se exige igualdad exacta solo donde el determinismo la garantiza, y propiedades o cotas en el resto (D7). **Reglas de edición:** (1) una edición se prueba por persistencia y por efecto medible, no por igualdad con la ejecución sin editar (D7). (2) **Ningún límite se supera:** una edición individual que lo superaría se rechaza con error; una inserción en lote (p. ej. varios machos en un enjambre) se aplica hasta el límite e informa de cuántos no se aplicaron [PROPUESTO: el autor aceptó error o parada parcial; esta es la regla concreta]. (3) Quitar una entidad quita también todo lo que contiene. **Campo de referencia:** 2 charcas, 1 enjambre, 20 mosquitos adultos y 10 humanos, semilla 7, 30 días. **Campo de carga mayor:** el mismo con 20.000 mosquitos.
+Reglas: sin tecnología (nada de ficheros, formatos ni clases del motor). Sistema estocástico: cada escenario fija la semilla en el Given; se exige igualdad exacta solo donde el determinismo la garantiza, y propiedades o cotas en el resto (D7). **Reglas de edición:** (1) una edición se prueba por persistencia y por efecto medible, no por igualdad con la ejecución sin editar (D7). (2) **Ningún límite se supera:** una edición individual que lo superaría se rechaza con error; una inserción en lote (p. ej. varios machos en un enjambre) se aplica hasta el límite e informa de cuántos no se aplicaron. (3) Quitar una entidad quita también todo lo que contiene. **Campo de referencia:** 2 charcas, 1 enjambre, 20 mosquitos adultos y 10 humanos, semilla 7, 30 días. **Campo de carga mayor:** el mismo con 20.000 mosquitos.
 
 ### Binding
 
@@ -281,7 +281,7 @@ Cuando pido la celda de cada posición y luego lo que hay en esa celda
 Entonces cada entidad aparece en la celda que contiene su posición
   Y la rejilla de densidad de adultos asigna cada mosquito a esa misma celda
 ```
-**Verificado (2026-12-09).** (a) La orientación norte-sur es **coherente**: en los datos reales de Ghana el edificado del clima y la población de anfitriones solo se correlacionan (0,575) con las filas en el mismo orden; con una de ellas invertida la correlación es −0,03; el anfitrión tiene `y` descendente (fila 0 = norte) y el clima se normaliza a fila 0 = norte con la inversión de `env_reader`. (Queda sin comprobar directamente el comportamiento de GDAL sobre el NetCDF del clima, que no tiene georreferencia.) (b) Las dos convenciones de celda **sí difieren**: cálculo con la AOI de Ghana (bbox −3,5 / 4,5 / 1,5 / 11,5; 1 km; W = 551, H = 779): la columna métrica menos la lineal es +2 a +4 a latitud 4,6; 0 a 8,0; −3 a −5 a 11,4. Las filas coinciden. La causa es que la métrica usa cos(latitud del punto) y la lineal usa el cos de la latitud central. Por eso el campo de referencia de 8 × 8 no lo detecta y este escenario exige un campo ancho. Hoy el escenario **fallaría** en la rejilla de densidad (COG): la API debe fijar la convención métrica como única y la rejilla de densidad y las semillas deben adoptarla, o el desfase debe documentarse como defecto conocido [decisión del autor].
+**Verificado (2026-12-09).** (a) La orientación norte-sur es **coherente**: en los datos reales de Ghana el edificado del clima y la población de anfitriones solo se correlacionan (0,575) con las filas en el mismo orden; con una de ellas invertida la correlación es −0,03; el anfitrión tiene `y` descendente (fila 0 = norte) y el clima se normaliza a fila 0 = norte con la inversión de `env_reader`. (Queda sin comprobar directamente el comportamiento de GDAL sobre el NetCDF del clima, que no tiene georreferencia.) (b) Las dos convenciones de celda **sí difieren**: cálculo con la AOI de Ghana (bbox −3,5 / 4,5 / 1,5 / 11,5; 1 km; W = 551, H = 779): la columna métrica menos la lineal es +2 a +4 a latitud 4,6; 0 a 8,0; −3 a −5 a 11,4. Las filas coinciden. La causa es que la métrica usa cos(latitud del punto) y la lineal usa el cos de la latitud central. Por eso el campo de referencia de 8 × 8 no lo detecta y este escenario exige un campo ancho. Hoy el escenario **fallaría** en la rejilla de densidad (COG). **S21 es una prueba dura (decisión del autor):** si para que pase hay que cambiar el sistema de celdas del motor, se cambia. La convención métrica (la del estado de mosquitos, charcas y humanos) pasa a ser la **única**: la rejilla de densidad de adultos y las semillas de siembra deben adoptarla (P1). Así el escenario revisa tanto lo que se construye como lo que hay debajo.
 
 **S22 — Combinar filtros**
 ```
@@ -399,7 +399,7 @@ Cuando cambio su posición, su estado gonotrófico y su estado de infección
 Entonces se lee con los valores nuevos y su celda corresponde a su posición nueva
   Y si la dejo "expuesta" su progreso de incubación es 0
   Y, al día siguiente, H se lee dentro de su alcance de vuelo diario desde la posición nueva,
-    no desde la antigua [PROPUESTO: el alcance es una constante del modelo]
+    no desde la antigua
 ```
 Qué campos tienen efecto posterior, cuáles son derivados y cuáles inertes lo fija `catalogo/10-efecto-de-editar.md`: los inertes (p. ej. `feeding_success`) solo se comprueban por persistencia.
 
@@ -414,7 +414,7 @@ Entonces se leen los nuevos valores en los días siguientes
 Cuando añado una persona
 Entonces recibe un identificador nuevo, se lee con sus valores y existe en los días siguientes
 ```
-Quitar personas: ver [PROPUESTO] al final de §5.
+Quitar personas: ver al final de §5.
 
 **S36 — Charcas**
 ```
@@ -453,10 +453,13 @@ Entonces se lee la nueva y la ocupación nunca la supera
 Cuando quito un enjambre con machos dentro
 Entonces esos machos quedan "sueltos" (sin sitio) y se leen así ese día
   Y el enjambre no vuelve a leerse en ningún día posterior
-  Y, con 20 semillas, esos machos vuelan cada día y, a los 30 días, cada uno está en otro enjambre
-    o ha muerto; ninguno permanece suelto
+Cuando continúo 1 o 2 días, con 20 semillas
+Entonces todos los machos que siguen vivos se leen en una posición distinta de la que tenían (han volado)
+  Y cada uno está en otro enjambre o suelto, buscando
+  Y los que han muerto ya no se leen
+  Y ninguno permanece quieto "atrapado" en el sitio que ya no existe
 ```
-Hoy un macho cuyo sitio desaparece queda **atrapado** (no vuela ni aparea) por conservar un identificador inexistente (`catalogo/10`, hallazgo 3): la API debe ponerlo en "suelto". Un macho suelto vuela cada día y, según la estimación del agente (sin verificar), casi ninguno sobrevive 10 días; por eso el plazo es 30.
+El vuelo es **obligatorio**: al salir de su enjambre, el macho busca otro. Se comprueba a los 1–2 días y no al cabo de un mes (a los 30 días casi todos habrían muerto y no se demostraría nada). Hoy un macho cuyo sitio desaparece queda **atrapado** (no vuela ni aparea) por conservar un identificador inexistente (`catalogo/10`, hallazgo 3): la API debe ponerlo en "suelto". Un macho suelto vuela cada día.
 
 **S39 — Forzamiento editado**
 ```
@@ -478,7 +481,7 @@ Entonces se asignan 2 y se informa de que 3 no se aplicaron por el límite
 Cuando asigno 1 macho cuando hay 10
 Entonces se rechaza con el motivo "capacidad superada" y la ocupación sigue en 10
 Dado un campo sembrado con 15 machos asignados a un enjambre de capacidad 10
-Entonces la siembra se rechaza o se limita a 10 con aviso (no se admite sobrepasar)
+Entonces la siembra se rechaza con el motivo "capacidad superada" (no se admite sobrepasar)
 Cuando intento añadir un mosquito que supera la población máxima
 Entonces se rechaza con "población máxima"
 Cuando intento colocar una entidad fuera de la rejilla
@@ -518,14 +521,15 @@ Entonces se rechaza con "solo se edita con la ejecución detenida" o "el motor e
 ```
 Los valores fuera de rango o las sumas incorrectas no se comprueban aquí (D11).
 
-### Comportamientos propuestos que el autor debe aprobar al congelar
+### Comportamientos aprobados por el autor (2026-12-09)
 
-1. **Límites en lote vs. individual (§5):** un lote se aplica hasta el límite e informa del resto; una edición individual se rechaza.
-2. **Siembra explícita que supera una capacidad (S43):** se rechaza o se limita; hoy el motor la admite. Cambio de comportamiento del motor.
-3. **Quitar personas:** el identificador de un humano incluye su "slot" en la celda; compactar slots cambia el identificador y el sexo y desplazamiento de otras personas (`catalogo/03`). Propuesta: **no permitir quitar personas** en esta rama (solo añadir y editar), hasta definir identificadores que no dependan del slot.
+1. **Límites:** un lote se aplica hasta el límite e informa del resto; una edición individual se rechaza (S43).
+2. **Siembra explícita que supera una capacidad:** se rechaza (S43). Hoy el motor la admite; es un cambio de comportamiento a incluir en P1.
+3. **Quitar personas:** **no se permite** en esta rama (solo añadir y editar). El identificador de un humano incluye su "slot" en la celda; compactar cambia identificadores y el sexo y desplazamiento de otras personas (`catalogo/03`). Se retomará con identificadores que no dependan del slot.
 4. **S15:** las picaduras solo existen para el último día completado.
-5. **S34:** "alcance de vuelo diario" como medida de persistencia de una posición editada.
-6. **S21:** la convención métrica de celda es la única; la rejilla de densidad y las semillas la adoptan, o el desfase se documenta como defecto conocido.
+5. **S34:** la posición editada se comprueba contra el "alcance de vuelo diario", definido como la distancia máxima que el modelo permite recorrer en un día (dato leído del modelo, no fijado en el escenario).
+6. **S21:** una única convención métrica de celda; la rejilla de densidad y las semillas la adoptan (P1).
+7. **S38:** al quitar un enjambre sus machos quedan sueltos y vuelan en busca de otro; se comprueba a 1–2 días.
 
 ## 6. Vocabulario DSL (capa 2, solo firmas)
 
@@ -544,11 +548,11 @@ Todo en Python a través del binding pybind11 (D2). Una prueba que pasa en C++ p
 
 | Fase | Contenido | Escenarios que la cierran |
 |---|---|---|
-| P1 | Módulo pybind11 mínimo y aditivo; parada y lectura; `born_day`; índice por celda; convención de día; motor "roto". | S0–S23 |
+| P1 | Módulo pybind11 mínimo y aditivo; parada y lectura; `born_day`; índice por celda; convención de día; motor "roto"; **convención única de celda (rejilla de densidad y semillas pasan a la métrica)**; el motor rechaza la siembra por encima de la capacidad. | S0–S23 |
 | P2 | Migrar GIF y volcados de depuración a la API. | S24, S25 |
 | P3 | Migrar el harness de escenarios a la API; las métricas `pending` pasan a observables. | S24 sobre el harness; E00…E42 usando la API |
 | P3b | Ids estables para charcas y cohortes (D8). | previo a P4; S16, S17 con ids estables |
-| P4 | Control: copia de la configuración por motor (D1); edición de constantes y entidades; límites; registro de ediciones. | S27–S43 |
+| P4 | Control: copia de la configuración por motor (D1); capa de sobreescritura persistente del forzamiento; edición de constantes y entidades (un macho cuyo sitio se quita pasa a suelto); límites; registro de ediciones. | S27–S43 |
 | P5 | Red y visualizador. | por definir |
 | Transversal | S26 en cada fase. | |
 
@@ -582,5 +586,9 @@ Todo en Python a través del binding pybind11 (D2). Una prueba que pasa en C++ p
 | 2026-12-09 | S43 | no existía | límites | Decisión del autor |
 | 2026-12-09 | S32, S36 | hembra "inseminada y grávida" | hembra grávida (la puesta no exige inseminación) | `catalogo/10` |
 | 2026-12-09 | S38 | machos buscan en "días siguientes" | a los 30 días están en otro enjambre o muertos; hoy quedan atrapados sin la API | `catalogo/10` |
+| 2026-12-09 | S21 | convención métrica o documentar el desfase | prueba dura: convención métrica única; se cambia lo que haga falta | Decisión del autor |
+| 2026-12-09 | S38 | a los 30 días están en otro enjambre o muertos | a 1–2 días los vivos han volado | Decisión del autor |
+| 2026-12-09 | S43 | siembra se rechaza o se limita | se rechaza | Decisión del autor |
+| 2026-12-09 | §5 | seis comportamientos propuestos | aprobados | Decisión del autor |
 
 Tras la aprobación de la capa 1, todo cambio nuevo se anota aquí con fecha, escenario, antes/después y motivo.
