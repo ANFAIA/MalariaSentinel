@@ -1,5 +1,6 @@
 var searchData=
 [
-  ['update_5fhabitat_5fday_0',['update_habitat_day',['../classmal__abm__fast_1_1_coordinator_model.html#a58f0dda85f550ba5082fdf12ddb369dd',1,'mal_abm_fast::CoordinatorModel']]],
-  ['update_5fz_5fstep_1',['update_z_step',['../namespacemal__abm__fast.html#affcf5c98bae3ea165b1821c4a9feeae8',1,'mal_abm_fast']]]
+  ['z_0',['z',['../classmal__abm__fast_1_1_coordinator_model.html#a1ea1c9492f87d7214ecd2355f29afa9b',1,'mal_abm_fast::CoordinatorModel']]],
+  ['z_5fgrid_1',['z_grid',['../classmal__abm__fast_1_1_coordinator_model.html#a3908c74ee7a1f64b98cd9c8f291b43a6',1,'mal_abm_fast::CoordinatorModel']]],
+  ['zone_5fid_5fof_5fhabitat_2',['zone_id_of_habitat',['../namespacemal__abm__fast.html#aff619e83cb8cd7cbbe276dec4011b38e',1,'mal_abm_fast']]]
 ];

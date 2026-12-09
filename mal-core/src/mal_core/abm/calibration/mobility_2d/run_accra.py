@@ -25,6 +25,7 @@ CONSTANTS = ROOT / "mal-core" / "config" / "model_constants.yaml"
 
 
 def main() -> int:
+    """Run one arm of the full Accra AOI with the mobility mechanism on or off and print one JSON line."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", type=Path, required=True)
     ap.add_argument("--arm", choices=("control", "treatment", "treatment_oracle"), required=True)

@@ -1,4 +1,5 @@
 var searchData=
 [
-  ['j_5fview_0',['J_view',['../classmal__abm__fast_1_1_coordinator_model.html#a66887c7194c3c5af93d16947f3114f83',1,'mal_abm_fast::CoordinatorModel']]]
+  ['kearthradiusm_0',['kEarthRadiusM',['../namespacemal__abm__fast.html#a2a659b2f45ebf4987bdc8604e3ec6001',1,'mal_abm_fast']]],
+  ['kmetresperdeglat_1',['kMetresPerDegLat',['../namespacemal__abm__fast.html#a5e69a74b1b466122377cc64830c8c797',1,'mal_abm_fast']]]
 ];

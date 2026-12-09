@@ -25,6 +25,7 @@ def ece(k_truth: np.ndarray, k: np.ndarray, q: np.ndarray, bins: int = 10) -> fl
 
 
 def reliability(k_truth: np.ndarray, k: np.ndarray, q: np.ndarray, bins: int = 10) -> list[dict]:
+    """Reliability table: the mean predicted probability against the observed fraction in each probability bin."""
     idx = np.minimum((np.clip(q, 0.0, 1.0) * bins).astype(int), bins - 1)
     rows = []
     for b in range(bins):

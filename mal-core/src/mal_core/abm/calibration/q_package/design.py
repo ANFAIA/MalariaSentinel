@@ -52,6 +52,7 @@ def latin_hypercube(n: int, d: int, rng: np.random.Generator) -> np.ndarray:
 
 @dataclass(frozen=True)
 class LayoutSpec:
+    """One layout of the calibration design: partition, species, density, clustering and wind."""
     layout_id: str
     partition: str                 # train | test_lhs | test_accra
     species: str
@@ -65,10 +66,12 @@ class LayoutSpec:
     k: int = 30                    # females per position (K of the soft label)
 
     def to_dict(self) -> dict:
+        """The layout as a plain dict, for the JSON design files."""
         return asdict(self)
 
 
 def wind_from_unit(u: float) -> float:
+    """Map a unit draw to a wind speed in m/s: zero below WIND_OFF_BELOW, linear up to WIND_MAX_MS."""
     return 0.0 if u < WIND_OFF_BELOW else WIND_MAX_MS * (u - WIND_OFF_BELOW) / (1.0 - WIND_OFF_BELOW)
 
 
@@ -121,12 +124,15 @@ def hash_name(name: str) -> int:
 
 
 def expected_people(density_per_km2: float, window_m: float = WINDOW_M) -> int:
+    """Expected number of people in a square window of side window_m at the given density (at least 2)."""
     return max(2, int(round(density_per_km2 * (window_m / 1000.0) ** 2)))
 
 
 def km2(window_m: float = WINDOW_M) -> float:
+    """Area in km2 of a square window of side window_m."""
     return (window_m / 1000.0) ** 2
 
 
 def log10_density(d: float) -> float:
+    """Base-10 logarithm of a density, floored at 1e-9 to avoid the logarithm of zero."""
     return math.log10(max(d, 1e-9))

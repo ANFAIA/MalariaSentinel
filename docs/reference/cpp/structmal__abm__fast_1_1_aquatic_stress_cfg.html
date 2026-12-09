@@ -120,9 +120,9 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:ac7f2abcf03f9cd9ef6fca271d606821f" id="r_ac7f2abcf03f9cd9ef6fca271d606821f"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#ac7f2abcf03f9cd9ef6fca271d606821f">desicc_grace_days</a> = 0.0</td></tr>
 <tr class="memitem:a2c8f2be678a5592e1bd9495ba55cfb5e" id="r_a2c8f2be678a5592e1bd9495ba55cfb5e"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a2c8f2be678a5592e1bd9495ba55cfb5e">desicc_base_daily</a> = 0.0</td></tr>
 <tr class="memitem:a2696d014799af3b6c1619b51708d5c36" id="r_a2696d014799af3b6c1619b51708d5c36"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a2696d014799af3b6c1619b51708d5c36">desicc_ramp_decay</a> = 0.0</td></tr>
-<tr class="memitem:a7df70f44092f5c343c6d74374cf603c9" id="r_a7df70f44092f5c343c6d74374cf603c9"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a7df70f44092f5c343c6d74374cf603c9">wash_threshold_mm</a> = 0.0</td></tr>
-<tr class="memitem:ace10cac76b6dad7f6652f49c39cd5441" id="r_ace10cac76b6dad7f6652f49c39cd5441"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#ace10cac76b6dad7f6652f49c39cd5441">wash_fraction_max</a> = 0.0</td></tr>
 <tr class="memitem:a86032cec0463b0137dc44d6a8c82c5c0" id="r_a86032cec0463b0137dc44d6a8c82c5c0"><td class="memItemLeft">int&#160;</td><td class="memItemRight"><a class="el" href="#a86032cec0463b0137dc44d6a8c82c5c0">vulnerable_instar_max</a> = 0</td></tr>
+<tr class="memitem:a67236d8157df38aede143e57b4438626" id="r_a67236d8157df38aede143e57b4438626"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a67236d8157df38aede143e57b4438626">desicc_late_grace_days</a> = 0.0</td></tr>
+<tr class="memitem:a4d571a73fb0662d1188ebdd7faba39ba" id="r_a4d571a73fb0662d1188ebdd7faba39ba"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a4d571a73fb0662d1188ebdd7faba39ba">desicc_late_daily</a> = 0.0</td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Stressors applied to the aquatic cohorts of a patch: desiccation driven by the habitat-dry streak and washout driven by heavy rain (<span class="tt">aquatic_stress:</span> section of model_constants.yaml). </p>
@@ -157,6 +157,36 @@ Public Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a4d571a73fb0662d1188ebdd7faba39ba" name="a4d571a73fb0662d1188ebdd7faba39ba"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4d571a73fb0662d1188ebdd7faba39ba">&#9670;&#160;</a></span>desicc_late_daily</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">double mal_abm_fast::AquaticStressCfg::desicc_late_daily = 0.0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Daily mortality (1/d) of L3-L4 and pupae in a dry pool after the grace (<span class="tt">aquatic_stress.desicc_late_daily</span>). </p>
+
+</div>
+</div>
+<a id="a67236d8157df38aede143e57b4438626" name="a67236d8157df38aede143e57b4438626"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a67236d8157df38aede143e57b4438626">&#9670;&#160;</a></span>desicc_late_grace_days</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">double mal_abm_fast::AquaticStressCfg::desicc_late_grace_days = 0.0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Dry days of grace (d) before L3-L4 and pupae start to die in a dry pool (<span class="tt">aquatic_stress.desicc_late_grace_days</span>). </p>
+
+</div>
+</div>
 <a id="a2696d014799af3b6c1619b51708d5c36" name="a2696d014799af3b6c1619b51708d5c36"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a2696d014799af3b6c1619b51708d5c36">&#9670;&#160;</a></span>desicc_ramp_decay</h2>
 
@@ -184,36 +214,6 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Highest larval instar (index) still vulnerable to desiccation; instars above it are not affected by the desiccation stressor (<span class="tt">aquatic_stress.vulnerable_instar_max</span>). </p>
-
-</div>
-</div>
-<a id="ace10cac76b6dad7f6652f49c39cd5441" name="ace10cac76b6dad7f6652f49c39cd5441"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ace10cac76b6dad7f6652f49c39cd5441">&#9670;&#160;</a></span>wash_fraction_max</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">double mal_abm_fast::AquaticStressCfg::wash_fraction_max = 0.0</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-<p>Maximum fraction (in [0,1]) of a patch's aquatic cohorts that a single heavy-rain event can wash out (<span class="tt">aquatic_stress.wash_fraction_max</span>). </p>
-
-</div>
-</div>
-<a id="a7df70f44092f5c343c6d74374cf603c9" name="a7df70f44092f5c343c6d74374cf603c9"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a7df70f44092f5c343c6d74374cf603c9">&#9670;&#160;</a></span>wash_threshold_mm</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">double mal_abm_fast::AquaticStressCfg::wash_threshold_mm = 0.0</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-<p>Daily rainfall (mm) at or above which heavy rain washes aquatic cohorts out of their patches (<span class="tt">aquatic_stress.wash_threshold_mm</span>). </p>
 
 </div>
 </div>

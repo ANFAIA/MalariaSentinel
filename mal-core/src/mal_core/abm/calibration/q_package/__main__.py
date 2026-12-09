@@ -8,6 +8,7 @@ from .pipeline import run_package
 
 
 def main() -> None:
+    """Command-line entry point of the q-calibration package."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", required=True, help="output directory (dataset, sweep, models, report.json)")
     ap.add_argument("--aoi-src", default="runs/synthetic/accra-synth-10x10",

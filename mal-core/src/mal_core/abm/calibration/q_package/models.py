@@ -59,6 +59,7 @@ class FeatureSet:
 
     @property
     def names(self) -> list[str]:
+        """Feature names of the feature set: log counts per radius, the nearest distance, and the optional crowd, wind and animal terms."""
         out = [f"ln_n_{r}" for r in RADII if r <= self.radius] + ["d_near"]
         if self.crowd:
             out.append("crowd")
@@ -70,6 +71,7 @@ class FeatureSet:
 
     @property
     def label(self) -> str:
+        """Short label of the feature set, such as R50+wind+animals."""
         return f"R{self.radius}" + ("+wind" if self.wind else "") + ("+animals" if self.animals else "")
 
 
@@ -86,15 +88,18 @@ def log_loss(k_truth: np.ndarray, k: np.ndarray, q: np.ndarray) -> float:
 
 
 class Model:
+    """Base class of the round models: a fitted probability of a female round bite given the features."""
     family = "base"
     n_params = 0
 
     def predict(self, df: pd.DataFrame) -> np.ndarray:
+        """Predicted probability for each row of df. Implemented by each family."""
         raise NotImplementedError
 
 
 @dataclass
 class Logistic(Model):
+    """Logistic round model: standardised features and an intercept, fitted by weighted log-loss."""
     fs: FeatureSet
     l2: float = 1e-4
     family = "logistic"
@@ -105,9 +110,11 @@ class Logistic(Model):
 
     @property
     def n_params(self) -> int:  # type: ignore[override]
+        """Number of fitted parameters: the intercept plus one per feature."""
         return len(self.fs.names) + 1
 
     def fit(self, df: pd.DataFrame) -> "Logistic":
+        """Fit the standardised logistic regression to the per-query proportions by weighted log-loss."""
         x = feature_columns(df, self.fs.names, float(self.fs.radius))
         self.mean = x.mean(axis=0)
         self.scale = np.where(x.std(axis=0) > 1e-9, x.std(axis=0), 1.0)
@@ -116,6 +123,7 @@ class Logistic(Model):
         w = df["k"].to_numpy(float)
 
         def loss(theta: np.ndarray) -> tuple[float, np.ndarray]:
+            """Weighted log-loss and its gradient for the logistic fit."""
             b, c = theta[0], theta[1:]
             s = b + z @ c
             q = 1.0 / (1.0 + np.exp(-np.clip(s, -40, 40)))
@@ -130,6 +138,7 @@ class Logistic(Model):
         return self
 
     def predict(self, df: pd.DataFrame) -> np.ndarray:
+        """Predicted probability from the standardised features through the logistic link."""
         z = (feature_columns(df, self.fs.names, float(self.fs.radius)) - self.mean) / self.scale
         return 1.0 / (1.0 + np.exp(-np.clip(self.intercept + z @ self.coef, -40, 40)))
 
@@ -146,6 +155,7 @@ class Logistic(Model):
 
 @dataclass
 class Tree(Model):
+    """Regression-tree round model: a depth-limited tree fitted to the per-query proportions."""
     fs: FeatureSet
     max_depth: int = 5
     min_leaf_frac: float = 0.005
@@ -154,9 +164,11 @@ class Tree(Model):
 
     @property
     def n_params(self) -> int:  # type: ignore[override]
+        """Number of leaves of the fitted tree, or 0 before fitting."""
         return int(self._tree.get_n_leaves()) if self._tree is not None else 0
 
     def fit(self, df: pd.DataFrame) -> "Tree":
+        """Fit a depth-limited regression tree to the per-query proportions."""
         from sklearn.tree import DecisionTreeRegressor
 
         x = feature_columns(df, self.fs.names, float(self.fs.radius))
@@ -167,6 +179,7 @@ class Tree(Model):
         return self
 
     def predict(self, df: pd.DataFrame) -> np.ndarray:
+        """Predicted probability from the tree, clipped to the open interval (EPS, 1 - EPS)."""
         return np.clip(self._tree.predict(feature_columns(df, self.fs.names, float(self.fs.radius))), EPS, 1 - EPS)
 
     def to_json(self, *, model_id: str, species: str, cascade_version: str, cascade_hash: str,
@@ -199,6 +212,7 @@ class Table(Model):
 
     @property
     def n_params(self) -> int:  # type: ignore[override]
+        """Number of cells of the lookup table."""
         return len(self._cells)
 
     def _keys(self, df: pd.DataFrame) -> list[np.ndarray]:
@@ -215,6 +229,7 @@ class Table(Model):
         return keys
 
     def fit(self, df: pd.DataFrame) -> "Table":
+        """Fit the lookup table: cells by radius count, distance and optional animal terciles, with the marginal rate as fallback."""
         if self.fs.animals:
             self._edges["animals"] = np.quantile(df["animals_km2"].to_numpy(float), [1 / 3, 2 / 3])
         k_t, k = df["k_truth"].to_numpy(float), df["k"].to_numpy(float)
@@ -236,6 +251,7 @@ class Table(Model):
         return self
 
     def predict(self, df: pd.DataFrame) -> np.ndarray:
+        """Predicted probability by lookup. A cell never seen backs off to the longest known prefix of its key."""
         keys = list(zip(*self._keys(df)))
         out = np.empty(len(df))
         for i, key in enumerate(keys):
@@ -253,6 +269,7 @@ FAMILIES = ("table", "logistic", "tree")
 
 
 def fit_family(family: str, fs: FeatureSet, df: pd.DataFrame, **kw: Any) -> Model:
+    """Fit a model of the given family (logistic, tree or table) on the training rows."""
     if family == "logistic":
         return Logistic(fs, **kw).fit(df)
     if family == "tree":
@@ -263,6 +280,7 @@ def fit_family(family: str, fs: FeatureSet, df: pd.DataFrame, **kw: Any) -> Mode
 
 
 def save_model_json(model: Model, path: str, **meta: Any) -> None:
+    """Write a model to a JSON file."""
     from pathlib import Path
 
     Path(path).write_text(json.dumps(model.to_json(**meta), indent=2) + "\n")

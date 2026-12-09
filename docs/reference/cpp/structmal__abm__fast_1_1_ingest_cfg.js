@@ -1,6 +1,5 @@
 var structmal__abm__fast_1_1_ingest_cfg =
 [
-    [ "candidate_min_ingest", "structmal__abm__fast_1_1_ingest_cfg.html#a930590461ccb95da6b6dcb0fa57f7b21", null ],
     [ "cell_size_hint_m", "structmal__abm__fast_1_1_ingest_cfg.html#a5e4940eab036192d6147241e6686fa97", null ],
     [ "coastline_buffer_m", "structmal__abm__fast_1_1_ingest_cfg.html#aee2fdfd734271e96676f49cdab76e0a4", null ],
     [ "coastline_resolution", "structmal__abm__fast_1_1_ingest_cfg.html#a7778ffc9c26c3ff19abed3ad376d3877", null ],

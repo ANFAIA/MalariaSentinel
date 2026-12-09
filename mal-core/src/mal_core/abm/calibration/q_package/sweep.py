@@ -22,6 +22,7 @@ def grid() -> list[FeatureSet]:
 
 
 def group_folds(layout_ids: np.ndarray, n_folds: int = 5, seed: int = 0) -> list[np.ndarray]:
+    """Split the layouts into n_folds folds by layout id, so that a layout never appears in both train and test."""
     ids = np.unique(layout_ids)
     rng = np.random.default_rng(seed)
     rng.shuffle(ids)
@@ -42,6 +43,7 @@ def cv_log_loss(family: str, fs: FeatureSet, train: pd.DataFrame, n_folds: int =
 
 @dataclass
 class Point:
+    """One evaluated point of the sweep: feature set, family, cross-validated log-loss and parameter count."""
     group: str
     fs: FeatureSet
     family: str
@@ -53,6 +55,7 @@ class Point:
 
 def evaluate_point(group: str, fs: FeatureSet, train: pd.DataFrame, tests: dict[str, pd.DataFrame],
                    families: tuple[str, ...] = FAMILIES, boot: int = 0) -> list[Point]:
+    """Evaluate every family for one feature set: cross-validated log-loss, then the fit on the full train set."""
     out = []
     for fam in families:
         cv = cv_log_loss(fam, fs, train)

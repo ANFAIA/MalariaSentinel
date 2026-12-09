@@ -39,11 +39,13 @@ def _git_commit() -> str:
 
 
 def species_parameters(rows: tuple[str, ...]) -> dict[str, Any]:
+    """Species rows of the model constants YAML, for the given rows."""
     cfg = yaml.safe_load(CONSTANTS_YAML.read_text())
     return {r: cfg["species"][r] for r in rows}
 
 
 def dataset_digest(df: pd.DataFrame) -> str:
+    """Short SHA-1 digest of a dataset, ignoring the layout id, to tie a model to its data."""
     h = hashlib.sha1()
     h.update(pd.util.hash_pandas_object(df.drop(columns=["layout_id"]), index=False).to_numpy().tobytes())
     return h.hexdigest()[:10]
@@ -54,6 +56,7 @@ def run_package(out: str | Path, *, aoi_src: str | Path, n_train: int = 1200, n_
                 k: int = 30,
                 pilot_seeds: int = 10, agg_seeds: int = 6, agg_females: int = agg.AGG_FEMALES, boot: int = 200, skip_aggregate: bool = False,
                 species_rows: tuple[str, ...] = design.SPECIES_ROWS) -> dict[str, Any]:
+    """Run the whole q-calibration package into out: design, runs, sweep, models and report."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     t_start = time.perf_counter()

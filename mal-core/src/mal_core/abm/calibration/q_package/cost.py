@@ -20,12 +20,14 @@ HEADLINE_DENSITY = 2339.0   # mean of the populated cells of the test AOI (D-A t
 
 
 def run_bench(wind_nc: str | Path | None = None, binary: Path = BENCH) -> list[dict]:
+    """Run the cost benchmark binary and return its JSON rows, one per query configuration."""
     cmd = [str(binary)] + ([str(wind_nc)] if wind_nc else [])
     out = subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
     return [json.loads(line) for line in out.splitlines() if line.startswith("{")]
 
 
 def cost_ns(fs: FeatureSet, bench: list[dict], density: float = HEADLINE_DENSITY) -> float:
+    """Nanoseconds per query of the benchmark row that matches a feature set at the headline density."""
     people = [b for b in bench if b["kind"] == "people" and b["density_per_km2"] == density
               and b["radius_m"] == fs.radius and b["crowd"] == fs.crowd]
     if not people:

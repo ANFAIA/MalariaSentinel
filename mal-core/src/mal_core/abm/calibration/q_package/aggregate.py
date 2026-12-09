@@ -32,6 +32,7 @@ def _scenario(ws: Workspace, seed: int, n_females: int, *, inseminated: bool, ac
 
 
 def bites_per_female_day(manifest: dict) -> float:
+    """Human meals per female-day, from the rounds block of a run manifest."""
     r = manifest["rounds"]
     return r["human_meals"] / max(1, r["female_days"])
 

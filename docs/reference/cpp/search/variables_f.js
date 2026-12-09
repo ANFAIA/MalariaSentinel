@@ -1,13 +1,21 @@
 var searchData=
 [
-  ['patch_5fid_0',['patch_id',['../structmal__abm__fast_1_1_patch_state.html#a0f3e9b3a944949147b2d8a6446447181',1,'mal_abm_fast::PatchState::patch_id'],['../structmal__abm__fast_1_1_habitat_patch.html#ade08fd564e00618e3ef8b632a4c755ff',1,'mal_abm_fast::HabitatPatch::patch_id']]],
-  ['persistent_5favailability_1',['persistent_availability',['../structmal__abm__fast_1_1_capacity_cfg.html#a81dac3fe9c1ebffc2a58e0c0c23d5f90',1,'mal_abm_fast::CapacityCfg']]],
-  ['persistent_5fzone_2',['persistent_zone',['../structmal__abm__fast_1_1_habitat_cfg.html#a25925236ad0254e619c2b6aeb0f109bb',1,'mal_abm_fast::HabitatCfg']]],
-  ['pluvial_3',['pluvial',['../structmal__abm__fast_1_1_model_config.html#ad4ce54d343c9922ec672b8a0e15a9968',1,'mal_abm_fast::ModelConfig']]],
-  ['potential_4',['potential',['../structmal__abm__fast_1_1_habitat_patch.html#abbc50847d2ea1fd83a4aa8e6894fb7e8',1,'mal_abm_fast::HabitatPatch']]],
-  ['pref_5',['pref',['../structmal__abm__fast_1_1_species_row.html#ae673610eba412ce33296fb01dec752e7',1,'mal_abm_fast::SpeciesRow']]],
-  ['pupa_5fdaily_5fmort_6',['pupa_daily_mort',['../structmal__abm__fast_1_1_aquatic_stages_cfg.html#a5ece120aaa74ca00b290962acf5b9a1b',1,'mal_abm_fast::AquaticStagesCfg']]],
-  ['pupa_5fdevelopment_5fscale_7',['pupa_development_scale',['../structmal__abm__fast_1_1_thermal_cfg.html#ad9146dd167d8e0d08bfbc430aad9b8e8',1,'mal_abm_fast::ThermalCfg']]],
-  ['pupa_5fdevelopment_5ftmax_5fc_8',['pupa_development_tmax_c',['../structmal__abm__fast_1_1_thermal_cfg.html#ae3a299534aabf8df0eb667cf35c8c9a0',1,'mal_abm_fast::ThermalCfg']]],
-  ['pupa_5fdevelopment_5ftmin_5fc_9',['pupa_development_tmin_c',['../structmal__abm__fast_1_1_thermal_cfg.html#aa835de53195187bb247c75b041da8fd4',1,'mal_abm_fast::ThermalCfg']]]
+  ['p_5fanimal_0',['p_animal',['../structmal__abm__fast_1_1_species_row.html#abcb81a3dffb18131a46650e5756bdcb0',1,'mal_abm_fast::SpeciesRow']]],
+  ['p_5fmate_5fmale_5ffraction_1',['p_mate_male_fraction',['../structmal__abm__fast_1_1_mating_cfg.html#a08b5fc264a036dfb2d36bcbe7094dd01',1,'mal_abm_fast::MatingCfg']]],
+  ['p_5fmate_5fpairs_5fper_5findividual_2',['p_mate_pairs_per_individual',['../structmal__abm__fast_1_1_mating_cfg.html#ad75f487c6c841893b4012c5d29f5b3de',1,'mal_abm_fast::MatingCfg']]],
+  ['p_5fmate_5fsize_5fexponent_3',['p_mate_size_exponent',['../structmal__abm__fast_1_1_mating_cfg.html#a617f25f7cad44c099f5b23ccd53dfbd8',1,'mal_abm_fast::MatingCfg']]],
+  ['pairs_5fintercept_4',['pairs_intercept',['../structmal__abm__fast_1_1_mating_cfg.html#aa0ea079beb13696a39b22a7c06253229',1,'mal_abm_fast::MatingCfg']]],
+  ['pairs_5fper_5fmale_5fslope_5',['pairs_per_male_slope',['../structmal__abm__fast_1_1_mating_cfg.html#aee6f9346cb662c980c1d39b7f10e3b87',1,'mal_abm_fast::MatingCfg']]],
+  ['perception_5fradius_5fm_6',['perception_radius_m',['../structmal__abm__fast_1_1_oviposition_cfg.html#aae1b52c9e57648e79d91da82a6dcc475',1,'mal_abm_fast::OvipositionCfg']]],
+  ['persistent_5fzone_7',['persistent_zone',['../structmal__abm__fast_1_1_habitat_cfg.html#a25925236ad0254e619c2b6aeb0f109bb',1,'mal_abm_fast::HabitatCfg']]],
+  ['phase_5fduration_5fhours_8',['phase_duration_hours',['../structmal__abm__fast_1_1_integration_cfg.html#ade061c9c1176bb736024283d0981c7cd',1,'mal_abm_fast::IntegrationCfg']]],
+  ['plume_5fmemory_5fs_9',['plume_memory_s',['../structmal__abm__fast_1_1_species_row.html#a5e0b7500561f762129249fd50be8917f',1,'mal_abm_fast::SpeciesRow::plume_memory_s'],['../structmal__abm__fast_1_1_integration_cfg.html#aab02cdf06d16c059ecd076a422e2a7f3',1,'mal_abm_fast::IntegrationCfg::plume_memory_s']]],
+  ['pluvial_10',['pluvial',['../structmal__abm__fast_1_1_model_config.html#ad4ce54d343c9922ec672b8a0e15a9968',1,'mal_abm_fast::ModelConfig']]],
+  ['pools_11',['pools',['../structmal__abm__fast_1_1_model_config.html#ae4de028eb1868ebbf9bb02efa64ddfda',1,'mal_abm_fast::ModelConfig']]],
+  ['pref_12',['pref',['../structmal__abm__fast_1_1_species_row.html#ae673610eba412ce33296fb01dec752e7',1,'mal_abm_fast::SpeciesRow']]],
+  ['pupa_5fdaily_5fmort_13',['pupa_daily_mort',['../structmal__abm__fast_1_1_aquatic_stages_cfg.html#a5ece120aaa74ca00b290962acf5b9a1b',1,'mal_abm_fast::AquaticStagesCfg']]],
+  ['pupa_5fdevelopment_5fscale_14',['pupa_development_scale',['../structmal__abm__fast_1_1_thermal_cfg.html#ad9146dd167d8e0d08bfbc430aad9b8e8',1,'mal_abm_fast::ThermalCfg']]],
+  ['pupa_5fdevelopment_5ftmax_5fc_15',['pupa_development_tmax_c',['../structmal__abm__fast_1_1_thermal_cfg.html#ae3a299534aabf8df0eb667cf35c8c9a0',1,'mal_abm_fast::ThermalCfg']]],
+  ['pupa_5fdevelopment_5ftmin_5fc_16',['pupa_development_tmin_c',['../structmal__abm__fast_1_1_thermal_cfg.html#aa835de53195187bb247c75b041da8fd4',1,'mal_abm_fast::ThermalCfg']]],
+  ['pupa_5fratio_17',['pupa_ratio',['../structmal__abm__fast_1_1_rain_loss_cfg.html#a06dda2a057992fa44a6819a293c37d21',1,'mal_abm_fast::RainLossCfg']]]
 ];

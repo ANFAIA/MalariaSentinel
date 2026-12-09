@@ -23,10 +23,12 @@ OLFACTORY_M = 50.0                        # cascade.olfactory_radius_m (the lock
 
 
 def stem(seed: int) -> str:
+    """Stem of the output files of one seed: the file prefix of that run."""
     return f"accra-coastal-test_abm_seed{seed:04d}"
 
 
 def bites_of(d: Path, seed: int) -> pd.DataFrame:
+    """Bite table of one seed, read from the run directory."""
     return pd.read_parquet(d / f"{stem(seed)}_bites.parquet")
 
 
@@ -44,6 +46,7 @@ def cost_of(seed_dir: Path, arm: str) -> dict:
 
 
 def concentration(bites: pd.DataFrame) -> dict:
+    """Human and animal bites of one bite table, with the human count and the animal count."""
     h = bites[bites["host"] == "HUMAN"]
     n = len(h)
     out: dict = {"human_bites": n, "animal_bites": int(len(bites) - n)}
@@ -73,6 +76,7 @@ def concentration(bites: pd.DataFrame) -> dict:
 
 
 def lock_trace(path: Path) -> dict:
+    """Read the lock trace of one run (events S, C and L: search, contact and lock) into one table per event."""
     cols = {"S": ["ev", "day", "phase", "uid", "d_nearest", "person"],
             "C": ["ev", "day", "phase", "uid", "d_prev", "d_now"],
             "L": ["ev", "day", "phase", "uid", "d_start", "person"]}
@@ -112,6 +116,7 @@ def lock_trace(path: Path) -> dict:
 
 
 def main() -> int:
+    """Compare the control and treatment arms of the Accra mobility run and write the summary JSON."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", type=Path, required=True, help="<runs>/<seed>/<arm>/ and <runs>/<seed>/<arm>.out|.time")
     ap.add_argument("--out", type=Path, required=True)

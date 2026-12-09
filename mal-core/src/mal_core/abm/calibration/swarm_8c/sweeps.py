@@ -40,6 +40,7 @@ def _males(scenario: str, label: str, n: int, **cfg: float) -> dict[str, Any]:
 
 
 def grids() -> dict[str, tuple[str, list[dict[str, Any]], list[str]]]:
+    """The sweep grids: name mapped to (scenario, variants, metrics). The quota grids are kept for reference."""
     w = "mating.swarm_attraction_weight"
     return {
         # OBSOLETE since the male-detection rule replaced the quota: p_mate_male_fraction is
@@ -80,6 +81,7 @@ def grids() -> dict[str, tuple[str, list[dict[str, Any]], list[str]]]:
 
 
 def run(name: str, base_seed: int | None = None) -> list[dict[str, Any]]:
+    """Run one named sweep over 10 seeds and return the rows of each variant."""
     scenario, variants, metrics = grids()[name]
     spec = copy.deepcopy(h.load_spec(scenario))
     first = spec["seeds"][0]

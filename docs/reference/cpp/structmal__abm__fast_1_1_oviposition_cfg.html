@@ -117,72 +117,43 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('structmal__abm
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
-<tr class="memitem:a20841116760c443a3fce301b2a81949e" id="r_a20841116760c443a3fce301b2a81949e"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a20841116760c443a3fce301b2a81949e">scale_m</a> = 0.0</td></tr>
-<tr class="memitem:ad992a13c63018f569ba7d2943ea5ddc4" id="r_ad992a13c63018f569ba7d2943ea5ddc4"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#ad992a13c63018f569ba7d2943ea5ddc4">detect_range_m</a> = 0.0</td></tr>
-<tr class="memitem:a19bd9e7efe31029fcd8cf82809794ddd" id="r_a19bd9e7efe31029fcd8cf82809794ddd"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a19bd9e7efe31029fcd8cf82809794ddd">step_m</a> = 0.0</td></tr>
-<tr class="memitem:a770f97a3751893cbeb779659c2366a4f" id="r_a770f97a3751893cbeb779659c2366a4f"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a770f97a3751893cbeb779659c2366a4f">min_attraction</a> = 0.0</td></tr>
 <tr class="memitem:a7e54e3faa4eccc72fc01ad63b2cd0ada" id="r_a7e54e3faa4eccc72fc01ad63b2cd0ada"><td class="memItemLeft">int&#160;</td><td class="memItemRight"><a class="el" href="#a7e54e3faa4eccc72fc01ad63b2cd0ada">timeout_days</a> = 0</td></tr>
+<tr class="memitem:aae1b52c9e57648e79d91da82a6dcc475" id="r_aae1b52c9e57648e79d91da82a6dcc475"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#aae1b52c9e57648e79d91da82a6dcc475">perception_radius_m</a> = 0.0</td></tr>
+<tr class="memitem:ab3b074431d2cca64ce598e3ec26c0de8" id="r_ab3b074431d2cca64ce598e3ec26c0de8"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#ab3b074431d2cca64ce598e3ec26c0de8">edge_weight</a> = 0.0</td></tr>
+<tr class="memitem:a86e4b55e122e5320621f0f6f43e5e5d9" id="r_a86e4b55e122e5320621f0f6f43e5e5d9"><td class="memItemLeft"><a id="a86e4b55e122e5320621f0f6f43e5e5d9" name="a86e4b55e122e5320621f0f6f43e5e5d9"></a>
+double&#160;</td><td class="memItemRight"><b>none_weight</b> = 0.0</td></tr>
+<tr class="memdesc:a86e4b55e122e5320621f0f6f43e5e5d9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Weight W_0 of the "none" option in the choice (<span class="tt">oviposition.none_weight</span>). <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Search for a breeding site: the attraction plume and the geometry of the search (<span class="tt">oviposition:</span> section of model_constants.yaml). </p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
-<a id="ad992a13c63018f569ba7d2943ea5ddc4" name="ad992a13c63018f569ba7d2943ea5ddc4"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ad992a13c63018f569ba7d2943ea5ddc4">&#9670;&#160;</a></span>detect_range_m</h2>
+<a id="ab3b074431d2cca64ce598e3ec26c0de8" name="ab3b074431d2cca64ce598e3ec26c0de8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab3b074431d2cca64ce598e3ec26c0de8">&#9670;&#160;</a></span>edge_weight</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">double mal_abm_fast::OvipositionCfg::detect_range_m = 0.0</td>
+          <td class="memname">double mal_abm_fast::OvipositionCfg::edge_weight = 0.0</td>
         </tr>
       </table>
 </div><div class="memdoc">
-<p>Detection radius (m) within which a breeding site is visible to the oviposition kernel (<span class="tt">oviposition.detect_range_m</span>). </p>
+<p>Weight (in (0,1]) of a pool at distance r_p relative to one at distance 0; fixes the decay scale s = r_p/ln(1/edge_weight) (<span class="tt">oviposition.edge_weight</span>). </p>
 
 </div>
 </div>
-<a id="a770f97a3751893cbeb779659c2366a4f" name="a770f97a3751893cbeb779659c2366a4f"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a770f97a3751893cbeb779659c2366a4f">&#9670;&#160;</a></span>min_attraction</h2>
+<a id="aae1b52c9e57648e79d91da82a6dcc475" name="aae1b52c9e57648e79d91da82a6dcc475"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aae1b52c9e57648e79d91da82a6dcc475">&#9670;&#160;</a></span>perception_radius_m</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">double mal_abm_fast::OvipositionCfg::min_attraction = 0.0</td>
+          <td class="memname">double mal_abm_fast::OvipositionCfg::perception_radius_m = 0.0</td>
         </tr>
       </table>
 </div><div class="memdoc">
-<p>Minimum attraction (dimensionless) a breeding site must have for it to be accepted (<span class="tt">oviposition.min_attraction</span>). </p>
-
-</div>
-</div>
-<a id="a20841116760c443a3fce301b2a81949e" name="a20841116760c443a3fce301b2a81949e"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a20841116760c443a3fce301b2a81949e">&#9670;&#160;</a></span>scale_m</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">double mal_abm_fast::OvipositionCfg::scale_m = 0.0</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-<p>Decay length (m) of the oviposition attraction plume around a breeding site (<span class="tt">oviposition.scale_m</span>). </p>
-
-</div>
-</div>
-<a id="a19bd9e7efe31029fcd8cf82809794ddd" name="a19bd9e7efe31029fcd8cf82809794ddd"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a19bd9e7efe31029fcd8cf82809794ddd">&#9670;&#160;</a></span>step_m</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">double mal_abm_fast::OvipositionCfg::step_m = 0.0</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-<p>Length (m) of the step taken while moving towards a breeding site (<span class="tt">oviposition.step_m</span>). </p>
+<p>Perception radius r_p (m) of a gravid female for breeding pools (<span class="tt">oviposition.perception_radius_m</span>). </p>
 
 </div>
 </div>

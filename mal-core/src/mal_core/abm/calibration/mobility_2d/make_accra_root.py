@@ -43,6 +43,7 @@ LC_FEATURE_CLASS = {          # same rule as make_synthetic_aoi.py
 
 
 def build_lc(env: xr.Dataset, bbox: tuple[float, float, float, float], out: Path) -> Path:
+    """Derive the 100 m land-cover fractions of the Accra box from the 1 km env file and write them to out."""
     w, s, e, n = bbox
     h, wd = env.sizes["y"], env.sizes["x"]
     b = BLOCK_DEGREES
@@ -69,6 +70,7 @@ def build_lc(env: xr.Dataset, bbox: tuple[float, float, float, float], out: Path
 
 
 def main() -> int:
+    """Build the Accra data root from the coastal test data: the manifest and the linked inputs."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True, help="data root (the AOI goes in <out>/accra-coastal-test)")

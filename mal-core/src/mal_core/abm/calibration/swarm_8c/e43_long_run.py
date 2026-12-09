@@ -40,6 +40,7 @@ REPO = h.REPO_ROOT
 
 
 def constants_with(density: float, extra: dict[str, float], dest: Path) -> Path:
+    """Write a copy of the model constants with the given swarm density and extra mating keys to dest."""
     text = (REPO / "mal-core" / "config" / "model_constants.yaml").read_text()
     for key, value in {"swarm_markers_per_km2": density, **extra}.items():
         text, n = re.subn(rf"(\n  {key}:\s*)[0-9.]+", rf"\g<1>{value}", text, count=1)
@@ -49,6 +50,7 @@ def constants_with(density: float, extra: dict[str, float], dest: Path) -> Path:
 
 
 def parquet_summary(path: Path, last_days: int = 28) -> dict[str, float]:
+    """Summary of the last days of an agents Parquet: the inseminated fraction of females and the fraction of males with a site."""
     import pyarrow.parquet as pq
 
     a = pq.read_table(path, columns=["day", "sex", "inseminated", "swarm_site_id"]).to_pandas()
@@ -60,6 +62,7 @@ def parquet_summary(path: Path, last_days: int = 28) -> dict[str, float]:
 
 
 def main() -> None:
+    """Run E43: one long run per marker density over the AOI, then write the summary JSON under results/."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--aoi", default="accra-coastal-test")
     ap.add_argument("--days", type=int, default=120)

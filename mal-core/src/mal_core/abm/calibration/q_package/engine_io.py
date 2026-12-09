@@ -75,6 +75,7 @@ class Workspace:
 
     @classmethod
     def create(cls, root: str | Path, aoi_src: str | Path = DEFAULT_AOI_SRC) -> "Workspace":
+        """Create a calibration workspace from the synthetic AOI at aoi_src, under root."""
         ws = cls(Path(root))
         src = Path(aoi_src)
         if not (src / "manifest.json").exists():
@@ -88,6 +89,7 @@ class Workspace:
         return ws
 
     def host_static(self) -> Path:
+        """Path of the host-static NetCDF of this workspace AOI."""
         return self.aoi_dir / f"{AOI_SLUG}_host_static.nc"
 
     def _strong_wind_name(self) -> str:
@@ -151,6 +153,7 @@ def scenario_spec(seed: int, days: int, females: np.ndarray, people: np.ndarray,
 
 @dataclass
 class RunResult:
+    """Result of one engine run: output directory, manifest, wall time and the reference log columns."""
     out_dir: Path
     manifest: dict[str, Any]
     seconds: float
@@ -158,6 +161,7 @@ class RunResult:
 
 
 def read_reference(path: Path) -> dict[str, np.ndarray]:
+    """Read the reference log (one JSON row per query) into arrays of inputs and labels."""
     rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
     n = len(rows)
     inputs = np.zeros((n, len(INPUT_COLUMNS)))
