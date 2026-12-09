@@ -46,7 +46,7 @@ def _message(path: pathlib.Path) -> str:
 def test_canonical_yaml_validates_and_is_typed():
     cfg = validate_model_config()
     assert isinstance(cfg, ModelConfig)
-    assert cfg.version == 4
+    assert cfg.version == 7
     assert isinstance(cfg.pluvial.rain_scale_mm, float)
     assert cfg.pluvial.rain_scale_mm == 2.5
     assert cfg.num_persistent == 3
@@ -125,11 +125,13 @@ _MISSING_CASES = [
     ("integration", "phase_duration_hours"),
     ("integration", "dt_terminal_s"),
     ("mating", "p_mate_male_fraction"),
-    ("mating", "rain_suppresses_swarming"),
     ("species", "coluzzii", "olfactory_radius_m"),
     ("species", "arabiensis", "aestivation_supported"),
     ("wildlife", "class_suitability"),
     ("wildlife", "weights", "habitat"),
+    ("mobility", "out_radius_person_m"),
+    ("mobility", "out_fraction", "EVENING", "male"),
+    ("mobility", "indoor_fraction", "NIGHT"),
 ]
 
 
@@ -567,7 +569,15 @@ def test_paso4_keys_validate_with_plan_values():
     assert cfg.integration.phase_duration_hours == [12.0, 4.0, 6.0, 2.0]
     assert cfg.mating.p_mate_male_fraction == 0.072
     assert cfg.mating.male_females_per_night_max == 3
-    assert cfg.mating.rain_suppresses_swarming is True
+    # Paso 8a: the swarm-site field and the swarm stimulus keys (plan §12 mating block)
+    assert cfg.mating.swarm_min_separation_m == 0.0      # pure Poisson (decision)
+    assert cfg.mating.swarm_capture_radius_m == 0.7      # Z = 0,5 + 0,2 m
+    assert cfg.mating.swarm_olfactory_radius_m == 30.0
+    assert cfg.mating.swarm_visual_radius_m == 10.0
+    assert cfg.mating.swarm_attraction_weight == 1.0
+    assert cfg.mating.swarm_attraction_size_exponent == 0.0
+    assert not hasattr(cfg.mating, "female_attendance_rate")   # retired 2026-12-06 (decision F revised)
+    assert row.male_daily_survival == 0.773
     assert cfg.contracts.habitat == "5.0"
     assert cfg.contracts.cogs_state == "5.0"   # one band (adult_cell_count), W3 step 2
 
@@ -632,13 +642,49 @@ def test_terminal_step_is_finer_than_olfactory(tmp_path):
     assert "dt_terminal_s must be < dt_olfactory_s" in message
 
 
-@pytest.mark.parametrize("key", ["p_mate_male_fraction", "female_attendance_rate"])
+@pytest.mark.parametrize("key", ["p_mate_male_fraction", "p_mate_pairs_per_individual"])
 def test_mating_fractions_in_unit_interval(tmp_path, key):
     def mutate(data):
         data["mating"][key] = 1.5
 
     message = _message(_tmp_yaml(tmp_path, mutate))
     assert f"mating.{key} must be in [0, 1]" in message
+
+
+def test_male_detection_q_is_a_probability(tmp_path):
+    def mutate(data):
+        data["mating"]["male_detection_q"] = 1.2
+
+    message = _message(_tmp_yaml(tmp_path, mutate))
+    assert "mating.male_detection_q must be in [0, 1]" in message
+
+
+def test_male_detection_q_is_loaded():
+    cfg = validate_model_config()
+    assert cfg.mating.male_detection_q == 0.00706
+
+
+def test_swarm_capture_radius_is_the_pairing_zone(tmp_path):
+    def mutate(data):
+        data["mating"]["swarm_capture_radius_m"] = 5.0   # not Z = 0,5 + 0,2
+
+    assert "swarm_capture_radius_m must equal swarm_radius_m" in _message(
+        _tmp_yaml(tmp_path, mutate))
+
+
+def test_swarm_visual_leg_is_inside_the_olfactory_leg(tmp_path):
+    def mutate(data):
+        data["mating"]["swarm_visual_radius_m"] = 40.0
+
+    assert "swarm_visual_radius_m must be < swarm_olfactory_radius_m" in _message(
+        _tmp_yaml(tmp_path, mutate))
+
+
+def test_retired_female_attendance_rate_is_rejected(tmp_path):
+    def mutate(data):
+        data["mating"]["female_attendance_rate"] = 0.1033
+
+    assert "female_attendance_rate" in _message(_tmp_yaml(tmp_path, mutate))
 
 
 def test_habitat_contract_format(tmp_path):
@@ -724,3 +770,62 @@ def test_wildlife_unknown_weight_key_rejected(tmp_path):
     message = _message(_tmp_yaml(tmp_path, mutate))
     assert "wildlife.weights.built" in message
     assert "unrecognized keys" in message
+
+
+# -- Paso 2d: mobility keys (case L of plan individualization-paso-2d) -------
+
+def test_mobility_values_are_the_published_table():
+    cfg = validate_model_config()
+    mob = cfg.mobility
+    assert mob.out_radius_person_m == 1000.0
+    assert mob.male_fraction_default == 0.5
+    assert (mob.out_fraction.DAY.female, mob.out_fraction.DAY.male) == (0.17, 0.23)
+    assert (mob.out_fraction.EVENING.female, mob.out_fraction.EVENING.male) == (0.23, 0.31)
+    assert (mob.out_fraction.NIGHT.female, mob.out_fraction.NIGHT.male) == (0.06, 0.06)
+    assert (mob.out_fraction.DAWN.female, mob.out_fraction.DAWN.male) == (0.07, 0.07)
+    assert (mob.indoor_fraction.DAY, mob.indoor_fraction.EVENING,
+            mob.indoor_fraction.NIGHT, mob.indoor_fraction.DAWN) == (
+                0.53, 0.76, 0.99, 0.97)
+
+
+@pytest.mark.parametrize("path,value,fragment", [
+    (("mobility", "out_radius_person_m"), -1.0, "mobility.out_radius_person_m must be >= 0"),
+    (("mobility", "male_fraction_default"), 1.2, "mobility.male_fraction_default must be in [0, 1]"),
+    (("mobility", "male_fraction_default"), -0.1, "mobility.male_fraction_default must be in [0, 1]"),
+    (("mobility", "out_fraction", "DAY", "female"), 1.5, "mobility.out_fraction.DAY.female must be in [0, 1]"),
+    (("mobility", "out_fraction", "DAWN", "male"), -0.01, "mobility.out_fraction.DAWN.male must be in [0, 1]"),
+    (("mobility", "indoor_fraction", "EVENING"), 1.01, "mobility.indoor_fraction.EVENING must be in [0, 1]"),
+    (("mobility", "indoor_fraction", "DAY"), -0.5, "mobility.indoor_fraction.DAY must be in [0, 1]"),
+])
+def test_mobility_ranges_are_rejected(tmp_path, path, value, fragment):
+    def mutate(data):
+        node = data
+        for key in path[:-1]:
+            node = node[key]
+        node[path[-1]] = value
+
+    assert fragment in _message(_tmp_yaml(tmp_path, mutate))
+
+
+def test_mobility_can_be_switched_off(tmp_path):
+    def mutate(data):
+        data["mobility"]["out_radius_person_m"] = 0.0
+
+    cfg = validate_model_config(_tmp_yaml(tmp_path, mutate))
+    assert cfg.mobility.out_radius_person_m == 0.0
+
+
+def test_mobility_dump_raw_is_flat_and_complete():
+    from mal_core.habitat.config import dump_raw
+
+    raw = dump_raw()
+    keys = {k for k in raw if k.startswith("mobility.")}
+    assert keys == {
+        "mobility.out_radius_person_m", "mobility.male_fraction_default",
+        *{f"mobility.out_fraction.{p}.{s}"
+          for p in ("DAY", "EVENING", "NIGHT", "DAWN")
+          for s in ("female", "male")},
+        *{f"mobility.indoor_fraction.{p}"
+          for p in ("DAY", "EVENING", "NIGHT", "DAWN")},
+    }
+    assert raw["mobility.out_fraction.EVENING.male"] == 0.31

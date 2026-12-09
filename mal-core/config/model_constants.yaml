@@ -3,7 +3,7 @@
 # Toda clave es OBLIGATORIA; loaders fallan listando faltantes. Unidades entre [ ].
 # 'frozen' = contrato; cambiar requiere version-bump + PR de contratos.
 
-version: 4                                # [int] versión del esquema; bump obligatorio en cambio frozen (4: charcas individuales, competencia por área, pérdida por lluvia; 3: individuos humanos, cascada de movimiento, sangre, seca, machos)
+version: 7                                # [int] versión del esquema; bump obligatorio en cambio frozen (7: `host_seeking.heuristic_mode` vuelve a "approx" por defecto, con los modelos q entrenados del paquete de calibración (etapa C2); 6: calibración de picaduras (`p_animal`, `heuristic_mode`, radios de animal) y capa de machos con enjambres (Paso 8); 5: movilidad cotidiana por fase y sexo, bloque `mobility`; 4: charcas individuales, competencia por área, pérdida por lluvia; 3: individuos humanos, cascada de movimiento, sangre, seca, machos)
 
 contracts:              # contratos congelados de entrada/salida (plan §9.3)
   env_nc: "3.0"         # [string] contrato del env NC (entrada habitat; daily_nc.py)
@@ -57,6 +57,7 @@ species:
               wetland_pluvial: 0.00, open_pluvial: 0.25, crop_pluvial: 0.05}   # [fracción] afinidad por tipo de hábitat (Σ=1.00)
     activity_weights: [0.0, 0.255, 0.48, 0.265]         # [fracción] perfil horario por fase DAY/EVENING/NIGHT/DAWN (Σ=1.00); Akuoko 2024 (coluzzii, n=935): EE 18-22 h 25,5 %, LE 22-04 h 48,0 %, EM 04-06 h 26,5 %; DAY = 0 por falta de dato [P]
     pref: {human: 0.99, cattle: 0.005, goat: 0.003, sheep: 0.001, wildlife: 0.001}  # [fracción] preferencia por tipo de hospedador (Σ=1.00)
+    p_animal: 0.60   # [fracción] P_animal: probabilidad de que una ronda humana se reparta a un animal (fase 2, plan calibracion-picaduras §3); PLAN-DEVIATION: el plan v8 no da valores, se toma P_animal = 1 − h con las h propuestas por el plan anterior; h = 0,40 (Abdulai 2026, suma de celdas de coluzzii: 59 de 147); ajuste en E28, no validación [EP]
     salinity_opt_ppt: 0.0                               # [psu] salinidad óptima (factor = 1)
     salinity_hi_tol_ppt: 30.0                           # [psu] tolerancia máxima; por encima no cría
     salinity_slope: 0.08                                # [psu⁻¹] decaimiento del factor de salinidad
@@ -92,6 +93,7 @@ species:
               wetland_pluvial: 0.00, open_pluvial: 0.65, crop_pluvial: 0.10}   # [fracción] afinidad por tipo de hábitat (Σ=1.00)
     activity_weights: [0.02, 0.10, 0.80, 0.08]          # [fracción] actividad por fase DAY/EVENING/NIGHT/DAWN (Σ=1.00); forma nocturna de Akuoko 2024, pesos = engineering prior
     pref: {human: 0.99, cattle: 0.005, goat: 0.003, sheep: 0.001, wildlife: 0.001}  # [fracción] preferencia por tipo de hospedador (Σ=1.00)
+    p_animal: 0.58   # [fracción] P_animal (fase 2); h = 1 − P_animal = 0,42 (Abdulai 2026, gambiae s.s. sabana: 11 de 26, n pequeño); ajuste en E28, no validación [EP]
     salinity_opt_ppt: 0.0                               # [psu] salinidad óptima (factor = 1)
     salinity_hi_tol_ppt: 20.0                           # [psu] tolerancia máxima; por encima no cría
     salinity_slope: 0.12     # [psu⁻¹] decaimiento del factor de salinidad (más abrupto que coluzzii)
@@ -127,6 +129,7 @@ species:
               wetland_pluvial: 0.00, open_pluvial: 0.10, crop_pluvial: 0.05}   # [fracción] afinidad por tipo de hábitat (Σ=1.00)
     activity_weights: [0.02, 0.10, 0.80, 0.08]          # [fracción] actividad por fase DAY/EVENING/NIGHT/DAWN (Σ=1.00); forma nocturna de Akuoko 2024, pesos = engineering prior
     pref: {human: 0.99, cattle: 0.005, goat: 0.003, sheep: 0.001, wildlife: 0.001}  # [fracción] preferencia por tipo de hospedador (Σ=1.00)
+    p_animal: 0.11   # [fracción] P_animal (fase 2); h = 1 − P_animal = 0,89; EP (parámetro estimado): la fuente de h no está verificada en el repo (Osae 2015 solo dice exclusivamente antropofágico); se mantiene provisional hasta tener fuente, ajuste en E28 [EP]
     salinity_opt_ppt: 0.0                               # [psu] salinidad óptima (factor = 1)
     salinity_hi_tol_ppt: 15.0                           # [psu] tolerancia máxima; por encima no cría
     salinity_slope: 0.15                                # [psu⁻¹] decaimiento del factor de salinidad
@@ -162,6 +165,7 @@ species:
               wetland_pluvial: 0.00, open_pluvial: 0.55, crop_pluvial: 0.10}   # [fracción] afinidad por tipo de hábitat (Σ=1.00)
     activity_weights: [0.02, 0.10, 0.80, 0.08]          # [fracción] actividad por fase DAY/EVENING/NIGHT/DAWN (Σ=1.00); forma nocturna de Akuoko 2024, pesos = engineering prior
     pref: {human: 0.50, cattle: 0.20, goat: 0.15, sheep: 0.10, wildlife: 0.05}  # [fracción] preferencia por tipo de hospedador (Σ=1.00)
+    p_animal: 0.68   # [fracción] P_animal (fase 2); h = 1 − P_animal = 0,32 (Ashine 2024: mediana de HBI en interiores 32,0, Etiopía, no Ghana); ajuste en E28 [EP]
     salinity_opt_ppt: 0.0                               # [psu] salinidad óptima (factor = 1)
     salinity_hi_tol_ppt: 15.0                           # [psu] tolerancia máxima; por encima no cría
     salinity_slope: 0.15                                # [psu⁻¹] decaimiento del factor de salinidad
@@ -198,6 +202,7 @@ species:
               wetland_pluvial: 0.00, open_pluvial: 0.40, crop_pluvial: 0.05}   # [fracción] afinidad por tipo de hábitat (= neutral)
     activity_weights: [0.02, 0.10, 0.80, 0.08]          # [fracción] actividad por fase DAY/EVENING/NIGHT/DAWN (Σ=1.00); fila dormant, pesos copiados de gambiae_ss = engineering prior (sin datos propios)
     pref: {human: 0.99, cattle: 0.005, goat: 0.003, sheep: 0.001, wildlife: 0.001}  # [fracción] preferencia por tipo de hospedador (Σ=1.00)
+    p_animal: 0.01   # [fracción] P_animal (fase 2); sin h de campo: = 1 − pref.human de la fila, no calibrado [EP]
     salinity_opt_ppt: 0.0                               # [psu] salinidad óptima (factor = 1)
     salinity_hi_tol_ppt: 38.0   # [psu] tolerancia máxima (sobre marine PSD)
     salinity_slope: 0.02        # [psu⁻¹] decaimiento más suave de todas las filas
@@ -233,6 +238,7 @@ species:
               wetland_pluvial: 0.00, open_pluvial: 0.40, crop_pluvial: 0.05}   # [fracción] afinidad por tipo de hábitat (= neutral)
     activity_weights: [0.02, 0.10, 0.80, 0.08]          # [fracción] actividad por fase DAY/EVENING/NIGHT/DAWN (Σ=1.00); fila dormant, pesos copiados de gambiae_ss = engineering prior (sin datos propios)
     pref: {human: 0.70, cattle: 0.15, goat: 0.05, sheep: 0.05, wildlife: 0.05}  # [fracción] preferencia por tipo de hospedador (Σ=1.00)
+    p_animal: 0.30   # [fracción] P_animal (fase 2); sin h de campo: = 1 − pref.human de la fila, no calibrado [EP]
     salinity_opt_ppt: 0.0                               # [psu] salinidad óptima (factor = 1)
     salinity_hi_tol_ppt: 20.0                           # [psu] tolerancia máxima; por encima no cría
     salinity_slope: 0.15                                # [psu⁻¹] decaimiento del factor de salinidad
@@ -380,6 +386,18 @@ host_seeking:   # inanición y modificadores de atracción; la cascada de percep
   # literales replicados en C++)
   indoor_fraction_urban: 0.72     # [fracción] endofilia urbana (An. gambiae)
   indoor_fraction_rural: 0.30     # [fracción] endofilia rural
+  # Picaduras no humanas (plan individualization-calibracion-picaduras, mecanismo de dos fases).
+  # "approx" (decisión 19, por defecto) sortea la ronda humana con el modelo q entrenado del paquete de
+  # calibración (mal_core.abm.calibration.q_package; ficheros en config/round_models/<fila>.json) y falla
+  # sin modelo o con un modelo entrenado para otra especie o cascada; "oracle" decide la ronda con la
+  # cascada completa (calibración, y corridas sin movilidad, para las que no hay modelo).
+  # Peso de una cabeza de cada clase animal en el número único de animales de una celda: w_k = 1
+  # (S3, L4), constante kAnimalHeadWeight de animal_feeding.hpp fijada por test (no es clave).
+  # wildlife_host_proxy no se cuenta (L8): la sección `wildlife` de este fichero sigue sin consumirse.
+  heuristic_mode: "approx"        # [categórico] modo de la heurística de la fase 1: "approx" (modelo q entrenado) u "oracle" (cascada completa); queda registrado en el manifiesto de la corrida [EP]
+  animal_search_radius_m: 50.0    # [m] R_a: radio de búsqueda de animal de la hembra sin personas (D-F, λ = ρ·π·R_a²); supuesto S2, sin dato de distancia para la fauna simulada [EP]
+  animal_jump_radius_m: 50.0      # [m] radio del salto hacia el animal en la fase 2 (disco uniforme); sensibilidad 30 m [EP]
+  animal_ratio_reference: 0.406   # [adimensional] r̄: razón animales/personas de referencia (AOI de calibración, celdas pobladas, sin wildlife_host_proxy) del multiplicador m = r_c/r̄ [EP]
 
 oviposition:
   timeout_days: 7        # [días] timeout de búsqueda de criadero
@@ -397,20 +415,28 @@ integration:   # integración temporal del movimiento (plan §5, §12): fases de
   landing_speed_hold_s: 3.0   # [s] tiempo que se mantiene el gate de aterrizaje (Hinze 2021) [P]
 
 mating:   # capa macho y apareamiento (plan §8, §12): oferta de cupos por enjambre
-  p_mate_male_fraction: 0.072   # [fracción] fracción de machos del enjambre que se aparean por noche (0,072 ± 0,0095, Diabaté 2011) [P]
+  p_mate_male_fraction: 0.072   # [fracción] RESERVADA: sin consumidor desde la regla de detección (plan §8.1); era la fracción del cupo agregado (0,072 ± 0,0095, Diabaté 2011) [P]
   p_mate_pairs_per_individual: 0.167   # [pares/individuo] pares por individuo de ambos sexos y enjambre; cota de sensibilidad 0,084–0,25 (Ouédraogo 2025), no comparable con p_mate_male_fraction [M]
-  p_mate_size_exponent: 0.0   # [adimensional] exponente de la ley de eficiencia por tamaño de enjambre; banda 0–1 [EP]
+  p_mate_size_exponent: 0.0   # [adimensional] RESERVADA: sin consumidor desde la regla de detección; era el exponente del cupo agregado; banda 0–1 [EP]
   male_swarm_reference_size: 100.0   # [machos/enjambre] tamaño de referencia de la ley de eficiencia [EP]
-  female_attendance_rate: 0.1033   # [fracción] probabilidad de que una hembra presente esté en posición de cópula (47/455, Diabaté 2009) [P]
+  male_detection_q: 0.00706   # [probabilidad por macho y hembra] capacidad de detección del macho sobre una hembra que llega al enjambre; calibrada con Diabaté 2009 (47 de 455 hembras inseminadas, 94 enjambres, mediana 13 machos, log-normal σ = 0,7, diseño de MatingRule.Diabate2009ReplicaOnTheEngine); banda 0,0064–0,0077 para σ entre 0,5 y 0,9 [EP]
+  swarm_min_separation_m: 0.0   # [m] separación mínima entre marcadores. 0 = proceso de Poisson puro, sin núcleo duro (decisión del autor). Con un valor > 0 sería un disco de Poisson (Ouédraogo 2025, 11,32 m, [M]).
+  swarm_capture_radius_m: 0.7   # [m] zona de presencia y de aterrizaje del macho y la hembra: Z = swarm_radius_m + male_female_detection_distance_m (0,5 + 0,2). Decisión del autor (presencia a 0,7 m). Se fija aquí y se comprueba en la validación.
+  swarm_olfactory_radius_m: 30.0   # [m] tramo olfativo del enjambre en la cascada de vuelo de la hembra (§4.1, etapa 8c). Respaldo: olor humano natural atrae An. arabiensis hasta ~30 m (Lorenz et al. 2013, Parasit Vectors 6:131, doi:10.1186/1756-3305-6-131; nota Busquedas/alcance_sensorial_anopheles.md); banda 10–70 [EP]. No interviene en H[s] (ver swarm_radius_m y male_female_detection_distance_m).
+  swarm_visual_radius_m: 10.0   # [m] tramo visual del enjambre en la cascada (§4.1, etapa 8c); banda 1–20 [EP]
+  swarm_attraction_weight: 1.0   # [adimensional] w_enjambre de la ruleta frente a pref.human en empate de tramo (etapa 8c); banda 0,1–3; se calibra con el 49/51 de Charlwood 2003 [EP]
+  swarm_attraction_size_exponent: 0.0   # [adimensional] β de (M/male_swarm_reference_size)^β sobre w_enjambre (etapa 8c); banda 0–1 (Diabaté 2011) [EP]
   local_swarm_male_offer_factor: 0.0   # [fracción] factor de oferta masculina de un enjambre local sin marcador (Kaiser 2021) [EP]
-  male_move_capacity_m: 50.0   # [m/día] alcance diario del macho hacia un sitio de enjambre; banda 40–100 [EP]
-  male_females_per_night_max: 3   # [hembras/macho/noche] máximo de hembras por macho y noche (citado, no medido: Ekechukwu & Tripet 2019) [M]
-  swarm_duration_min: 28.3   # [min] duración del enjambre; banda 19–39 (Bimbilé Somda 2018) [P]
-  swarm_start_min_after_sunset: 5.0   # [min] inicio del enjambre tras la puesta de sol (Bimbilé Somda 2018) [P]
-  swarm_height_m: 2.87   # [m] altura del enjambre (2,87 ± 0,20, Ouédraogo 2025) [M]
-  swarm_markers_per_km2: 1.0   # [marcadores/km²] densidad del campo de sitios; sin medición publicada, la fija el escenario [EP]
+  male_females_per_night_max: 3   # [hembras/macho/noche] máximo de hembras por macho y noche. Ekechukwu & Tripet 2019 (p. 2 y 7) citan 3 de Ekechukwu et al. 2015 (G3, híbridos de laboratorio); Ekechukwu 2015 PhD: 3 (cepa Kil), 5 (Giglioli & Mason 1966) y 10 (Okanda et al. 2002), todos de laboratorio. Sin medida de campo [M]. Tope por macho, sin límite de vida (Ekechukwu & Tripet 2019 p. 2; Tripet et al. 2003 p. 3).
+  swarm_markers_per_km2: 775.0   # [enjambres/km²] densidad general del campo de sitios, uniforme en el AOI. [P] Diabaté et al. 2011, BMC Evol Biol 11:184, doi:10.1186/1471-2148-11-184, fig. 1: 190 enjambres mapeados en la aldea de Sokourani (Malí); 190 / 775 = 0,245 km². Verificación pendiente: el recuadro de la fig. 1 (760 m × 340 m = 0,258 km²) da 736 enjambres/km². [EP] la generalización del núcleo de la aldea a todo el AOI es decisión del autor, sin datos fuera de aldeas. Calibrable.
   swarm_markers_source: "engineering prior"   # [string] procedencia del campo de sitios; la fija el escenario [EP]
-  rain_suppresses_swarming: true   # [booleano] la lluvia suprime el enjambre (0 parejas por enjambre en el pico de lluvias) [P]
+  swarm_size_peak_mean: 240.0   # [machos] media del tamaño pico de enjambre. [P] Diabaté et al. 2011, BMC Evol Biol 11:184, doi:10.1186/1471-2148-11-184, fig. 3A (μ = 240). La distribución no es normal (KS D = 0,15, P < 0,01): se usa como resumen y como diagnóstico de calibración, no como muestreo normal.
+  swarm_size_peak_sd: 188.0   # [machos] desviación típica del tamaño pico de enjambre. [P] Diabaté et al. 2011, fig. 3A (σ = 188); mismo origen que swarm_size_peak_mean.
+  swarm_size_peak_max_observed: 940.0   # [machos] máximo observado del tamaño pico. [P] Diabaté et al. 2011, fig. 3A (lectura visual del eje x, ±20 machos). Es un máximo observado, no un tope biológico.
+  pairs_per_male_slope: 0.072   # [cópulas/macho/noche] pendiente de cópulas por enjambre frente a machos. [P] Diabaté et al. 2011, Table 3 (estimate 0,072, SE 0,0095; ver también texto y fig. 5A, R² = 0,48). Es la probabilidad media de cópula por macho y noche.
+  pairs_intercept: 4.1   # [cópulas/enjambre] intercepto de la regresión cópulas = 4,1 + 0,072·machos. [P] Diabaté et al. 2011, fig. 5A (ecuación lineal en azul).
+  swarm_radius_m: 0.5   # [m] radio del enjambre que contiene al 95 % de los machos (envolvente, no el radio medio). [P] Feugère et al. 2021, J R Soc Interface 18:20210121, doi:10.1098/rsif.2021.0121, sección 3.5: 0,5 ± 0,1 m para 1 000 machos (0,20 m para el 50 %) y 0,6 ± 0,1 m para 10 000 (extrapolación de datos de campo de Manoukis et al. 2009). Corroboración de laboratorio: Iacomelli et al. 2026, Sci Rep 16:36672, doi:10.1038/s41598-026-59111-8, radio de grupo 0,19–0,45 m (80–400 machos). Banda 0,2–0,6 m [P]. El valor de Feugère se extrapola a enjambres pequeños; para 240 machos (mediana de Diabaté) no hay medida directa.
+  male_female_detection_distance_m: 0.2   # [m] distancia a la que un macho detecta a una hembra en vuelo (detección auditiva de pareja, de cerca). [P] Iacomelli et al. 2026, doi:10.1038/s41598-026-59111-8: «la distancia de audición de los mosquitos es del orden de 10–20 cm» (citando Göpfert & Robert 2000, Proc R Soc B 267). Feugère et al. 2021 (doi:10.1098/rsif.2021.0121), introducción: «de pocos cm a ~0,1 m». Banda 0,1–0,2 m [P]. Fuente contraria NO adoptada: Baeshen et al. 2022 (doi:10.1093/jme/tjab157) cita a Charlwood & Jones 1979 para respuesta de machos a tonos de vuelo de hembras a 5–30 m; no es distancia de detección de pareja, y no se ha leído el original.
 
 aquatic_stages:
   egg_daily_mort: 0.08        # [1/día] mortalidad diaria de huevo; engineering prior (Giglioli no es verificable en papers/; Depinay 2004 local da ~0.99 de supervivencia diaria, ≈0.01 de mortalidad, diferencia documentada)
@@ -446,3 +472,28 @@ rain_loss:    # pérdida de larvas por lluvia (plan charcas-individuales, TP §6
 cohort:       # subcohortes por charca y día de llegada (plan charcas-individuales, TP §5)
   merge_tolerance: 0.02       # [fracción de etapa] δ_fus: diferencia máxima de desarrollo para fusionar subcohortes [EP]
   merge_lnp_tolerance: 0.05   # [adimensional] diferencia máxima de ln p para fusionar subcohortes [EP]
+
+mobility:     # movilidad cotidiana de las personas por fase y sexo (plan individualization-paso-2d, § 4.4): dos estados por persona y fase (en casa / en casa + desplazamiento fijo); apagado con out_radius_person_m = 0 o con las ocho out_fraction en 0
+  out_radius_person_m: 1000.0   # [m] radio R del disco uniforme del desplazamiento fijo de cada persona (D-3 A, desplazamiento medio 2R/3 = 667 m); orden de magnitud respaldado por Hast 2019, Tabla 3 (1,4–2,4 km recorridos por noche, 0,7–1,2 km de desplazamiento si es ida y vuelta) y Vazquez-Prokopec 2013 (81 % de los movimientos a < 1 km) [A]/[EP], prior a calibrar (D-2)
+  male_fraction_default: 0.50   # [fracción] fracción de hombres si la celda no tiene dato de WorldPop (host_static.nc sin human_male_fraction) [EP]
+  # Fracción de personas fuera de casa por fase y sexo: out_fraction.<FASE>.<sexo> (plan § 4.4 y § 5.1). Las fases son DAY 06-18 h, EVENING 18-22 h, NIGHT 22-04 h, DAWN 04-06 h.
+  # EVENING, NIGHT y DAWN: lectura de píxeles (± 1 punto) de la figura 2 de Odero 2024 (Malar J 23:66, Busia, Kenia, 328 personas), media de las franjas horarias de la fase [P]; DAY: inferencia de Hast 2019 (Int J Health Geogr 18:19, Nchelenge, Zambia) y Searle 2017 (R Soc Open Sci 4:170046, Choma, Zambia) [I]. Todos son priors a calibrar (Kenia y Zambia, no Ghana).
+  out_fraction:
+    DAY:
+      female: 0.17      # [fracción de mujeres] punto medio 0,20 entre Searle (0,15) y Hast (0,25), repartido por sexo con el cociente 3,5 h / 2,5 h de Hast [I]
+      male: 0.23        # [fracción de hombres] ídem [I]
+    EVENING:
+      female: 0.23      # [fracción de mujeres] Odero 2024, fig. 2: (48,1 + 21,9 + 13,8 + 7,0)/4 = 22,7 % [P]
+      male: 0.31        # [fracción de hombres] Odero 2024, fig. 2: (63,5 + 31,7 + 21,1 + 9,5)/4 = 31,4 % [P]
+    NIGHT:
+      female: 0.06      # [fracción de mujeres] Odero 2024, fig. 2, media de 22-04 h, ambos sexos 5,7 %; sin separar por sexo (diferencia dentro del error de lectura) [P]
+      male: 0.06        # [fracción de hombres] ídem [P]
+    DAWN:
+      female: 0.07      # [fracción de mujeres] Odero 2024, fig. 2, media de 04-05 y 05-06 h, ambos sexos 7,2 % [P]
+      male: 0.07        # [fracción de hombres] ídem [P]
+  # Fracción de las personas en casa que están dentro de la vivienda (indoor_mask, D-14 A): Odero 2024, figura 5 (proporción fuera de la vivienda por hora, lectura de píxeles ± 0,02), media por fase; quien está fuera de casa cuenta 0.
+  indoor_fraction:
+    DAY: 0.53           # [fracción] sólo se observaron 06-07 h (0,24 fuera) y 17-18 h (0,70 fuera): media 0,47 fuera [I, débil]
+    EVENING: 0.76       # [fracción] 0,24 fuera de la vivienda (media de 18-22 h) [P]
+    NIGHT: 0.99         # [fracción] 0,005 fuera de la vivienda (media de 22-04 h) [P]
+    DAWN: 0.97          # [fracción] 0,03 fuera de la vivienda (media de 04-06 h) [P]

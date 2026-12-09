@@ -119,7 +119,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('structmal__abm
 Public Attributes</h2></td></tr>
 <tr class="memitem:a10c91ba76f649976210b18120f76ab42" id="r_a10c91ba76f649976210b18120f76ab42"><td class="memItemLeft"><a id="a10c91ba76f649976210b18120f76ab42" name="a10c91ba76f649976210b18120f76ab42"></a>
 std::vector&lt; float &gt;&#160;</td><td class="memItemRight"><b>data</b></td></tr>
-<tr class="memdesc:a10c91ba76f649976210b18120f76ab42"><td class="mdescLeft">&#160;</td><td class="mdescRight">Row-major float32 adult counts, h * w entries (band 1). <br /></td></tr>
+<tr class="memdesc:a10c91ba76f649976210b18120f76ab42"><td class="mdescLeft">&#160;</td><td class="mdescRight">Row-major float32 adult counts, h * w entries. <br /></td></tr>
 <tr class="memitem:aa16f6e449b1260c3541d829323641f8b" id="r_aa16f6e449b1260c3541d829323641f8b"><td class="memItemLeft"><a id="aa16f6e449b1260c3541d829323641f8b" name="aa16f6e449b1260c3541d829323641f8b"></a>
 int32_t&#160;</td><td class="memItemRight"><b>h</b> = 0</td></tr>
 <tr class="memdesc:aa16f6e449b1260c3541d829323641f8b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Number of grid rows. <br /></td></tr>
@@ -128,7 +128,7 @@ int32_t&#160;</td><td class="memItemRight"><b>w</b> = 0</td></tr>
 <tr class="memdesc:a4151ebe7a60fb9c9dea3e8a7fcfd7132"><td class="mdescLeft">&#160;</td><td class="mdescRight">Number of grid columns. <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>Two-band adult count grid (raw per-cell adult counts, contract 4.0). Row-major float32 layout matching GDAL/rasterio conventions. </p>
+<div class="textblock"><p>The per-cell adult count grid of the state COG (band <span class="tt">adult_cell_count</span>, contract 5.0): raw counts, row-major float32, GDAL/rasterio layout. </p>
 </div><hr/>The documentation for this struct was generated from the following file:<ul>
 <li>mal-core/src/mal_core/abm/include/mal_abm_fast/<a class="el" href="wire_8hpp_source.html">wire.hpp</a></li>
 </ul>

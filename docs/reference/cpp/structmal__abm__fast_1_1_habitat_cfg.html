@@ -126,59 +126,13 @@ std::map&lt; std::string, std::string &gt;&#160;</td><td class="memItemRight"><b
 <tr class="memitem:aa76642632b231340c32f30a8f0615f7e" id="r_aa76642632b231340c32f30a8f0615f7e"><td class="memItemLeft"><a id="aa76642632b231340c32f30a8f0615f7e" name="aa76642632b231340c32f30a8f0615f7e"></a>
 size_t&#160;</td><td class="memItemRight"><b>num_persistent</b> = 0</td></tr>
 <tr class="memdesc:aa76642632b231340c32f30a8f0615f7e"><td class="mdescLeft">&#160;</td><td class="mdescRight">DERIVED at load. <br /></td></tr>
-<tr class="memitem:a25925236ad0254e619c2b6aeb0f109bb" id="r_a25925236ad0254e619c2b6aeb0f109bb"><td class="memItemLeft">std::array&lt; bool, kNumZoneId &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a25925236ad0254e619c2b6aeb0f109bb">persistent_zone</a> {}</td></tr>
-<tr class="memitem:a922fa7d539ad6df6dfd5a9ecf53b3a9a" id="r_a922fa7d539ad6df6dfd5a9ecf53b3a9a"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a922fa7d539ad6df6dfd5a9ecf53b3a9a">activation_min_engine</a> = 0.0</td></tr>
-<tr class="memitem:adca5c3bc884d494e92676f64ddae6e46" id="r_adca5c3bc884d494e92676f64ddae6e46"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#adca5c3bc884d494e92676f64ddae6e46">candidate_min_engine</a> = 0.0</td></tr>
+<tr class="memitem:a25925236ad0254e619c2b6aeb0f109bb" id="r_a25925236ad0254e619c2b6aeb0f109bb"><td class="memItemLeft"><a id="a25925236ad0254e619c2b6aeb0f109bb" name="a25925236ad0254e619c2b6aeb0f109bb"></a>
+std::array&lt; bool, kNumZoneId &gt;&#160;</td><td class="memItemRight"><b>persistent_zone</b> {}</td></tr>
+<tr class="memdesc:a25925236ad0254e619c2b6aeb0f109bb"><td class="mdescLeft">&#160;</td><td class="mdescRight">ZoneId→dynamics==persistent. <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Habitat configuration. The loader fills two instances of it: the <span class="tt">habitat_types:</span> section (the habitat taxonomy and the persistent vs. pluvial dynamics of each type) and the <span class="tt">habitat:</span> section (the engine-side activation and candidate thresholds). </p>
-</div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
-<a id="a922fa7d539ad6df6dfd5a9ecf53b3a9a" name="a922fa7d539ad6df6dfd5a9ecf53b3a9a"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a922fa7d539ad6df6dfd5a9ecf53b3a9a">&#9670;&#160;</a></span>activation_min_engine</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">double mal_abm_fast::HabitatCfg::activation_min_engine = 0.0</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-<p>Habitat-accuracy index S above which a cell counts as a live (activated) patch; below it the cell counts as habitat-dry and its aquatic cohorts desiccate (<span class="tt">habitat.activation_min_engine</span>). </p>
-
-</div>
-</div>
-<a id="adca5c3bc884d494e92676f64ddae6e46" name="adca5c3bc884d494e92676f64ddae6e46"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#adca5c3bc884d494e92676f64ddae6e46">&#9670;&#160;</a></span>candidate_min_engine</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">double mal_abm_fast::HabitatCfg::candidate_min_engine = 0.0</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-<p>Minimum habitat potential S a cell must reach to become a candidate patch at all — the union of the coordinator's candidate filter and the habitat engine's feature floor (<span class="tt">habitat.candidate_min_engine</span>). Distinct from ingest.candidate_min_ingest, which the ingest census applies instead. </p>
-
-</div>
-</div>
-<a id="a25925236ad0254e619c2b6aeb0f109bb" name="a25925236ad0254e619c2b6aeb0f109bb"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a25925236ad0254e619c2b6aeb0f109bb">&#9670;&#160;</a></span>persistent_zone</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">std::array&lt;bool, kNumZoneId&gt; mal_abm_fast::HabitatCfg::persistent_zone {}</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-<p>ZoneId→dynamics==persistent </p>
-
-</div>
-</div>
-<hr/>The documentation for this struct was generated from the following file:<ul>
+</div><hr/>The documentation for this struct was generated from the following file:<ul>
 <li>mal-core/src/mal_core/abm/include/mal_abm_fast/<a class="el" href="config_8hpp_source.html">config.hpp</a></li>
 </ul>
 </div><!-- contents -->

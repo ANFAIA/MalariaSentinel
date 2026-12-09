@@ -1,3 +1,24 @@
+- API on the grid: `set_mobility`, `is_out` (= `is_away`), `position`,
+  `displacement`, `is_indoor`, `fill_indoor_mask(day)` and, in F2, `set_phase(phase, day)`:
+  it writes `cur_x/cur_y = position(...)` and rebuilds the bin index (`build_spatial_index`),
+  so `nearest_to_segment`, `track_step` and the flights are unchanged. `set_phase(kPhaseHome)`
+  restores `cur = home` and only marks the index stale (`index_stale()`); a debug build asserts in
+  `nearest_to_segment` that it is not. `rebuild_cell_index_()` (population changed) drops the index
+  of the phase too (R-9). `index_builds()` counts the rebuilds.
+- Phase-major flight loop (`MosquitoSubmodel::cascade_feeding_pass`, only when
+  `MobilityConfig::enabled()`): `fill_indoor_mask(day)`, `set_phase(DAY)` (the index `q` and the
+  oracle read at the start of the day: `round_people_index()` is the same grid, rebuilt in place),
+  then for each phase with flight time `set_phase(p)` and all the pending females fly it in parallel;
+  the `FlightState` of every female is kept between phases (no `kBatch` split), the bite event
+  carries `position(person, phase, day)` and the cell of the home, and `set_phase(HOME)` ends
+  the flight. In `approx` mode only the females that will fly a person round are flown (the two
+  streams that decide it are read in a pre-pass). Output with the mechanism off is byte-identical
+  (`tools/abm_regression.py check --threads 1 4 8`, cases `plain`, `transmission`, `windy`, `rollouts`
+  run with the radius at 0; `mobility` and `mobility_windy` pin the mechanism on).
+  The `cascade_version` of the run manifest is `cascade-paso5-v1+mobility-2d` when it is on.
+- Tests: `tests/test_human_routines.cpp` (all the cases of the plan, A to S) and, for E27,
+  `tests/test_bite_scenarios.py`; the E00 bytes with the mechanism off in `tests/test_scenarios.py`.
+
 # mal-abm-fast — C++ ABM Engine
 
 Fast C++20 agent-based model engine for the **MalariaSentinel Centinela**. It
@@ -15,6 +36,7 @@ top-level `mal-abm-fast/` package no longer exists).
 | Path | Purpose |
 |---|---|
 | `include/mal_abm_fast/*.hpp` | Public C++ headers (params, wire, prng, eip, climate, pool_* (registry, world, search index, cohort bank, oviposition, runtime), mosquito/human state, host_cascade, coordinator, engine, output_contract, env_reader, aoi, species_params…) |
+| `include/mal_abm_fast/mobility_hash.hpp` | Daily mobility of people: hash, sex, displacement, away mask, position, indoor bit (pure functions) |
 | `src/*.cpp` | Implementations (engine loop, host landscape, aquatic cohorts, transmission, wind field, seeding |
 | `src/main.cpp` | CLI entry point (CLI11) — `run` subcommand, 50+ flags |
 | `tests/test_*.cpp` | GoogleTest suites (climate, coordinator, eip, engine, env_reader, gonotrophic, host_cascade…) |
@@ -67,6 +89,83 @@ New unit tests: `test_pool_registry`, `test_pool_search_index`,
 `test_gravid_search`, `test_exploration` (female). Scenarios E20-E22 and E24-E26 (there is no E23) live in
 `tests/scenarios/` and are described in the plan (TP section 10).
 
+## Non-human bites (plan `individualization-calibracion-picaduras`, stages C1 and C2)
+
+A host-seeking female no longer draws a host class at the start of the day. The day
+runs in two phases (`mosquito_submodel.cpp`, `cascade_feeding_pass`; the pure rules
+are in `animal_feeding.hpp`, the phase-1 interface and the trained models in `round_model.hpp`):
+
+1. **Phase 1, is there a human round?** `host_seeking.heuristic_mode` (or
+   `--heuristic-mode`): `oracle` flies the full cascade and takes "she landed" as the
+   human round (and records the truth, with the raw inputs of `q`, in `--debug`'s
+   `_rounds_reference.jsonl`); the split of phase 2 is drawn only for the ones that landed.
+   `approx` (the default, decision 19) reverses the order (option 4, author's decision 2026-12-07):
+   the split to an animal is drawn first, for everyone; a split female reads a trained model `q`
+   (`mal_core.abm.calibration.q_package`, `TrainedRoundModel`) only to decide whether that animal
+   round exists (`U < q`) and jumps without flying; a female not split flies the full cascade
+   (phase-major with the mobility, swarm included) and the landing decides, with no `q`. The
+   model is the tree R50+wind chosen by the author (the people within 50 m, the nearest
+   distance, the bin density, the local wind); a logistic regression is also loadable. It is read
+   from `--round-model <file>` or `--round-model-dir <dir>/<species>.json` (the wrapper passes
+   `mal-core/config/round_models/` unless told otherwise) and refused unless trained for this
+   species, this cascade version (with or without the daily mobility) and this hash of the cascade
+   parameters. `approx` with no model stops the run with an explicit error; a run with the daily
+   mobility off has no model and runs the `oracle`.
+2. **Phase 2, person or animal?** With a human round, `P_c = min(1, p_animal * m)`
+   sends it to an animal (`species.<row>.p_animal`, `m` = animals-per-person ratio of the
+   cell over `host_seeking.animal_ratio_reference`): a jump of a uniform disc
+   (`host_seeking.animal_jump_radius_m`) and a meal on `HostType::OTHER`.
+3. **D-F, no human round.** She bites an animal of her cell with probability
+   `1 - exp(-rho * pi * R_a^2)` (`host_seeking.animal_search_radius_m`); assumption S1: finding
+   an animal is biting it.
+
+Every run writes `<stem>_run_manifest.json` (mode, model, cascade version and parameter hash, seeds,
+counters of the rounds); `--debug` also writes `<stem>_rounds_reference.jsonl`. The scenarios
+are E28 (adjustment of `p_animal` against the field human fraction) and E-DF (smoke
+gate of the cycle with animals and no people); E27 (mobility, informative) measures the
+concentration of the human bites with the daily mobility off and on.
+
+Limitations of the plan (section 8 bis), all of them stated in the ABM document
+(`docs/concepts/abm/odd-2010-malariasentinel.tex`) and the ones tied to code in `animal_feeding.hpp`:
+L1 (S1, a found animal is bitten), L2 (animals have no position: search by cell),
+L3 (static density), L4 (every head weighs one, the chicken dominates; pinned by
+`test_animal_feeding.cpp`), L5 (the attraction data are trap captures), L6 (the cycle constants
+have no cited source), L7 (no feedback of livestock on the vector), L8 (wildlife is not counted;
+the `wildlife` section is not consumed), L9 (licence of Gillies and Wilkes 1972), L10 (one species per
+run: `species.default_species`), L11 (no validation against the field; `p_animal` is adjusted,
+not validated), L12 (the oracle is expensive: calibration only).
+
+### The male layer (swarm sites, Paso 8)
+
+| File | Role |
+|---|---|
+| `include/mal_abm_fast/swarm_site_field.hpp`, `src/swarm_site_field.cpp` | The static swarm-site field: hard-core Poisson-disk generator (seed from `--seed`, minimum separation `mating.swarm_min_separation_m` = 11 m, density `mating.swarm_markers_per_km2`), the spatial index, and the artefact `swarm_sites.json` (a JSON list of `{id, x_m, y_m, marker_type}` in projected metres of the AOI). |
+| `src/coordinator.cpp` | `load_swarm_field`: resolves the field once per run (scenario sites, else `--swarm-sites`, else none) and caches it. |
+| `src/mosquito_submodel.cpp` | `assign_pending_males` (site chosen at birth, weight females in reach x (1 + males assigned), loose option), `swarm_night_pass` (M(s), M_disp(s), quotas, pairing draw, retry without expiry, E43 diagnostics) and the male's own survival (`species.<row>.male_daily_survival`). |
+
+`--swarm-sites <file>` (wrapper: manifest key `swarm_sites`, optional) pins the field of the
+AOI; without it the binary generates one per run and writes `swarm_sites.json` beside
+`--output`. `register_swarm_sites(aoi, file)` (`mal_core.download.catalog`) declares it in the
+manifest. Tests: `test_swarm_site_field`, `test_mating`, `test_swarm_stimulus`; scenarios E13
+(report), E40 (gate), E41 and E42 (reports).
+
+The calibration sweeps of E41/E42 and the E43 long run over an AOI are in `calibration/swarm_8c/` (`sweeps.py`, `e43_long_run.py`, results in `results/`).
+
+### The swarm as a source of stimulus (Paso 8c)
+
+| File | Role |
+|---|---|
+| `include/mal_abm_fast/host_cascade.hpp`, `src/host_cascade.cpp` | `SwarmStimulus` (the site field and the keys `mating.swarm_*`) and its use in `fly_phase`: the swarm is a second source next to the people, with an olfactory band (`swarm_olfactory_radius_m`), a visual band (`swarm_visual_radius_m`) and the capture disc (`swarm_capture_radius_m`), all [EP]. Person and swarm compete by DEPTH of band; on a tie, a roulette `pref.human` against `swarm_attraction_weight x (M/ref)^beta`; the target is kept until the band is lost or something deeper appears. Reaching the capture disc ends the phase (`PhaseOutcome::swarm_site`). |
+| `src/mosquito_submodel.cpp` | `cascade_feeding_pass` builds the stimulus once per day and gives it to the females that are not inseminated; the window is the EVENING phase (PLAN-DEVIATION: there is no clock inside a phase). `swarm_night_pass` reads the presence from those arrivals (`swarm_presence_today_`) and counts them in `n_swarm_arrivals` of the cohort log. In `approx` mode a female without a human round flies the window towards the swarm alone. |
+
+`kCascadeVersion` is `cascade-paso8c-v1`: the swarm changes who lands, so a trained model q has
+to be run again. Runs with no swarm field, or whose females are all inseminated, fly exactly as
+before (the regression golden changed only by the new `n_swarm_arrivals` key and the version
+string). A female that is not inseminated and is not host seeking (teneral, mate seeking, blood fed,
+resting, egg maturing, gravid) flies the swarm window alone each evening (`swarm_only_pass` in
+`cascade_feeding_pass`); the golden of the `mobility` cases was recorded again for it. Not done here:
+`MATE_SEEKING` and the gating of oviposition and biting by insemination are untouched.
+
 ### Building one package (`build/<pkg>`)
 
 Packages are built in parallel by different agents, so each one has its own
@@ -97,6 +196,34 @@ ctest --test-dir mal-core/src/mal_core/abm/build/<pkg> -R 'PoolRegistry|PoolSear
 tests and `pools_dump` at once (the integrator's gate). The Python side of the
 pool design is tested with
 `uv run --project mal-core pytest mal-core/tests/test_pools_mirror.py`.
+
+## Daily mobility of people (plan `individualization-paso-2d`, steps F1 and F2)
+
+People have a sex and a fixed displacement, and in each phase of each day a
+fraction of them is away from home. Everything is a pure function of
+`(seed, human_id, phase, day, sex)` through one hash (`include/mal_abm_fast/mobility_hash.hpp`:
+`u01`, `male_of`, `displacement_of`, `is_out_of`, `position_of`, `is_indoor_of`), so
+nothing depends on insertion order or thread count and nothing is stored per
+person except `HumanSoA::male` and `HumanSoA::indoor_mask` (bit `p` = at home and
+inside the dwelling in phase `p`).
+
+- Configuration: the `mobility:` block of `mal-core/config/model_constants.yaml`
+  (`out_radius_person_m`, `male_fraction_default`, `out_fraction.<PHASE>.<sex>`,
+  `indoor_fraction.<PHASE>`), loaded into `ModelConfig::mobility` and, as floats,
+  into `MobilityConfig` (`make_mobility_config`). Ranges are validated only in
+  Python (`config_validation.py`). With `out_radius_person_m = 0` or all
+  `out_fraction` at 0 the mechanism is off: `is_out` is always false.
+- Sex: `HumanCompartmentGrid::init(..., seed, male_fraction)` takes the fraction of
+  men per cell (`human_male_fraction` of `host_static.nc`, from WorldPop R2024B via
+  the `worldpop_agesex` loader; `HostCell::male_fraction`,
+  `Engine::residential_male_fraction_grid()`). An empty grid, or a `host_static.nc`
+  without the variable, means `mobility.male_fraction_default`.
+- API on the grid: `set_mobility`, `is_out` (= `is_away`), `position`,
+  `displacement`, `is_indoor`, `fill_indoor_mask(day)`. **Nothing in the engine
+  reads them yet**: `cur_x/cur_y` stay at the home, so a run is byte-identical to
+  the one without this block. The phase-major flight loop (`set_phase`) is F2.
+- Tests: `tests/test_human_routines.cpp` (cases B, C, D, E, F, G, H, L, M, Q, R, S
+  of the plan; A, I, J, K, N and P are F2).
 
 ## Build
 

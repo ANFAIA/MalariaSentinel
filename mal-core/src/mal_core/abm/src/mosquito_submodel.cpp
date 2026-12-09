@@ -22,6 +22,8 @@
 #include "mal_abm_fast/mosquito_submodel.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cassert>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -42,6 +44,8 @@
 #include "mal_abm_fast/human_state.hpp"
 #include "mal_abm_fast/transmission.hpp"
 #include "mal_abm_fast/host_cascade.hpp"
+#include "mal_abm_fast/animal_feeding.hpp"
+#include "mal_abm_fast/config.hpp"
 #include "mal_abm_fast/pool_runtime.hpp"
 
 namespace mal_abm_fast {
@@ -160,6 +164,9 @@ inline void swap_with_last(MosquitoSoA& soa, int64_t i, int64_t n) {
     std::swap(soa.days_searched[i],     soa.days_searched[n - 1]);
     std::swap(soa.walk_heading[i],      soa.walk_heading[n - 1]);
     std::swap(soa.has_heading[i],       soa.has_heading[n - 1]);
+    std::swap(soa.swarm_site_id[i],     soa.swarm_site_id[n - 1]);
+    std::swap(soa.inseminated[i],       soa.inseminated[n - 1]);
+    std::swap(soa.nights_uninseminated[i], soa.nights_uninseminated[n - 1]);
 }
 
 // Trim every SoA vector to `new_size` (the new live range after a
@@ -187,6 +194,9 @@ inline void trim_soa(MosquitoSoA& soa, size_t new_size) {
     soa.days_searched.resize(new_size);
     soa.walk_heading.resize(new_size);
     soa.has_heading.resize(new_size);
+    soa.swarm_site_id.resize(new_size);
+    soa.inseminated.resize(new_size);
+    soa.nights_uninseminated.resize(new_size);
 }
 
 // The pool-route fields of a newly appended agent.
@@ -195,6 +205,28 @@ inline void push_pool_fields(MosquitoSoA& soa, uint32_t pool_id) {
     soa.days_searched.push_back(0);
     soa.walk_heading.push_back(0.0f);
     soa.has_heading.push_back(0);
+}
+
+// The male-layer fields of a newly appended agent (plan §8): a male is born
+// without an assigned site (the assignment pass of the day resolves it); a
+// female never has one.
+inline void push_mating_fields(MosquitoSoA& soa, int32_t site_id, bool inseminated) {
+    soa.swarm_site_id.push_back(site_id);
+    soa.inseminated.push_back(inseminated ? 1 : 0);
+    soa.nights_uninseminated.push_back(0);
+}
+
+// Avalanche of the day index: the pairing stream of a night depends on the day.
+inline uint64_t mix_day(uint64_t day) {
+    uint64_t st = day + 1;
+    return splitmix64(st);
+}
+
+// Deterministic stream of one agent and one purpose (plan §8.2: seeded RNG,
+// assignment in id order). Independent of the SoA order and of the main stream.
+inline Prng agent_stream(uint64_t seed, int64_t uid, uint64_t salt) {
+    uint64_t st = seed ^ (static_cast<uint64_t>(uid) * 0x9E3779B97F4A7C15ULL) ^ (salt << 40);
+    return Prng(splitmix64(st));
 }
 
 }  // namespace
@@ -234,7 +266,7 @@ MosquitoSubmodel::MosquitoSubmodel(const std::vector<SeedInstruction>& adults,
 
     for (const auto& inst : adults) {
         for (int32_t j = 0; j < inst.n_adults; ++j) {
-            const uint8_t sex = (rng_.uniform_double() < 0.5) ? 0 : 1;
+            const uint8_t sex = (rng_.uniform_double() < species_params_.male_ratio) ? 0 : 1;
             push_adult_(soa_.next_uid++, inst.row, inst.col, sex,
                         static_cast<float>(inst.lon), static_cast<float>(inst.lat),
                         std::numeric_limits<float>::quiet_NaN(),
@@ -269,6 +301,10 @@ void MosquitoSubmodel::seed_scenario(
         soa_.pos_y.push_back(static_cast<float>(a.y));
         soa_.cascade_stage.push_back(0);
         push_pool_fields(soa_, kNoPool);
+        // A seeded male with no declared site is "born today": the assignment
+        // rule draws his site on day 1. A female has no site.
+        push_mating_fields(soa_, a.sex == AdultSex::MALE ? a.swarm_site_id : kNoSwarmSite,
+                           a.inseminated);
     }
     // Aquatic cohorts of a scenario are pools (the engine seeds them into the
     // pool bank); the spec validator rejects an aquatic entry without a pool.
@@ -335,6 +371,17 @@ void MosquitoSubmodel::advance_day(const AOI& aoi) {
 
     // -- G4: gonotrophic cycle (females only) --
     init_positions(aoi);
+    // Paso 8: the males born (or seeded) today choose their swarm site.
+    const int64_t n_assigned_today = [&]() {
+        int64_t n = 0;
+        for (int64_t i = 0; i < soa_.n_alive; ++i) {
+            const size_t si = static_cast<size_t>(i);
+            if (soa_.stage[si] == 1 && soa_.sex[si] == 0 &&
+                soa_.swarm_site_id[si] == kSwarmSitePending) ++n;
+        }
+        return n;
+    }();
+    assign_pending_males(aoi);
     bite_ledger_.reset_day();
     int64_t n_feeding_attempts = 0;
     int64_t n_successful_feeds = 0;
@@ -384,6 +431,12 @@ void MosquitoSubmodel::advance_day(const AOI& aoi) {
     // 4. Adult dispersal (windborne migration only when the cascade moves the
     //    adults: the Gaussian kernel is retired, plan §4)
     adult_dispersal(aoi);
+
+    // 4b. Paso 8: the swarm window of the night (before mortality: tonight's
+    //     males and females are the ones alive after the day's flight).
+    male_swarm_flight_pass(aoi, day_idx);
+    swarm_night_pass(day_idx);
+    last_day_stats_.n_males_assigned = n_assigned_today;
 
     // 5. Adult mortality
     adult_mortality();
@@ -505,6 +558,7 @@ void MosquitoSubmodel::push_adult_(int64_t uid, int32_t row, int32_t col, uint8_
     soa_.pos_y.push_back(pos_y);
     soa_.cascade_stage.push_back(0);
     push_pool_fields(soa_, pool_id);
+    push_mating_fields(soa_, sex == 0 ? kSwarmSitePending : kNoSwarmSite, false);
 }
 
 void MosquitoSubmodel::set_position_(size_t si, const AOI& aoi, double x, double y) {
@@ -528,7 +582,7 @@ int64_t MosquitoSubmodel::emerge_from_pools_(const AOI& aoi) {
     for (const Emergence& ev : pools_->bank().collect_emergence()) {
         const Pool& pool = pools_->world().pool(ev.pool_id);
         for (uint32_t k = 0; k < ev.n; ++k) {
-            const uint8_t sex = (rng_.uniform_double() < 0.5) ? 0 : 1;
+            const uint8_t sex = (rng_.uniform_double() < species_params_.male_ratio) ? 0 : 1;
             push_adult_(soa_.next_uid++, 0, 0, sex, 0.0f, 0.0f, 0.0f, 0.0f, ev.pool_id);
             const size_t si = soa_.uid.size() - 1;
             set_position_(si, aoi, pool.x, pool.y);
@@ -696,28 +750,131 @@ void MosquitoSubmodel::init_positions(const AOI& aoi) {
     }
 }
 
+void MosquitoSubmodel::validate_heuristic() const {
+    if (heuristic_mode_ == HeuristicMode::APPROX && round_model_ == nullptr) {
+        throw std::runtime_error(
+            "host_seeking.heuristic_mode = 'approx' needs the trained model q of the "
+            "calibration package (plan individualization-calibracion-picaduras, stage C2), "
+            "and none is registered: pass --round-model <file> or --round-model-dir <dir> "
+            "(a <dir>/<species>.json written by mal_core.abm.calibration.q_package), or use "
+            "heuristic_mode = 'oracle' (the full cascade decides the human round).");
+    }
+}
+
+// PLAN-DEVIATION: the plan's pseudo-code (section 3) writes one "U" for the phase 1
+// test (U < q) and for the phase 2 test (U < P_animal * m). Reusing one number would
+// make the two decisions dependent, so each decision has its own stream.
+//
+// Random streams of one female-day, next to the flight phases 0..3 of the cascade
+// (stream_of(si, phase)). Every one is a function of (uid, day, stream) only, so
+// the result does not depend on the number of threads, and `approx` and `oracle`
+// draw the SAME numbers for the same female-day (common random numbers, decision
+// 20): any difference between the modes comes from the heuristic, not from noise.
+namespace {
+constexpr int kStreamRound = 8;    // phase 1 draw, U < q (approx)
+constexpr int kStreamSplit = 9;    // phase 2 draw, U < P_animal * m
+constexpr int kStreamForage = 10;  // D-F draw, U < 1 - exp(-lambda)
+constexpr int kStreamJump = 11;    // jump to the animal: U1, U2
+}  // namespace
+
 void MosquitoSubmodel::cascade_feeding_pass(
     const AOI& aoi, int64_t day_idx,
     int64_t& n_attempts, int64_t& n_feeds)
 {
+    // Two-phase mechanism of the non-human bites (plan individualization-calibracion-
+    // picaduras, section 3). The day no longer starts with a human / non-human
+    // draw: the old "animal day" (pref_human draw, no flight, livestock of the
+    // cell) is gone. Phase 1 decides whether there is a human round; phase 2 splits
+    // a human round between a person and an animal; a female without a human round
+    // looks for an animal in her cell (D-F).
+    validate_heuristic();
     const HumanCompartmentGrid& hg = *human_grid_;
     const double width_m  = static_cast<double>(aoi.cells_per_side()) * aoi.resolution_m;
     const double height_m = static_cast<double>(cells_per_side_h(aoi)) * aoi.resolution_m;
     const int32_t W = hg.w();
     const int32_t hour0 = 6;   // the day starts at 06:00 (plan §12.2)
 
+    const auto& hsc = load_config().host_seeking;
+    const double search_radius_m = hsc.animal_search_radius_m;   // R_a (D-F, S2)
+    const double jump_radius_m   = hsc.animal_jump_radius_m;     // decision 4
+    const double ratio_ref       = hsc.animal_ratio_reference;   // r-bar (D-E)
+    const double cell_area_m2    = static_cast<double>(aoi.resolution_m) *
+                                   static_cast<double>(aoi.resolution_m);
+    const double p_animal        = static_cast<double>(species_params_.p_animal);
+    const bool   oracle          = heuristic_mode_ == HeuristicMode::ORACLE;
+    // Seam for individualization-paso-2d (phase 2): the index the heuristic
+    // queries is the one of the phase in course, never the home one.
+    const HumanCompartmentGrid* round_index = round_people_index();
+    // Paso 2d (F2): with the daily mobility on, the day flies PHASE-MAJOR (all the
+    // females in phase DAY, then all in EVENING, ...) so the people index can be
+    // rebuilt once per phase. Off, the code below is the one-female-at-a-time loop.
+    const bool mobile = hg.mobility().enabled();
+    HumanCompartmentGrid* mgrid = human_grid_mut_;
+    if (mobile && mgrid == nullptr) {
+        throw std::runtime_error(
+            "mobility is on but the submodel only has a read-only people grid "
+            "(set_human_compartment_grid(HumanCompartmentGrid*) is needed to move the people)");
+    }
+    const RoundModel* qmodel = round_model_.get();
+    const std::shared_ptr<const RoundModel> keep_alive = round_model_;
+
+    // Paso 8c (plan §4.1): the male swarm is a second source of stimulus of the cascade for
+    // the females that are not inseminated. The keys are the [EP] ones of `mating:`.
+    swarm_presence_today_.clear();
+    const MatingCfg& mating_cfg = load_config().mating;
+    std::vector<int64_t> swarm_sizes;                   // M(s) by site index (only when beta != 0)
+    SwarmStimulus swarm;
+    swarm.field = swarm_field_.get();
+    swarm.olfactory_radius_m = mating_cfg.swarm_olfactory_radius_m;
+    swarm.visual_radius_m = mating_cfg.swarm_visual_radius_m;
+    swarm.capture_radius_m = mating_cfg.swarm_capture_radius_m;
+    swarm.weight = mating_cfg.swarm_attraction_weight;
+    swarm.size_exponent = mating_cfg.swarm_attraction_size_exponent;
+    swarm.reference_size = mating_cfg.male_swarm_reference_size;
+    swarm.person_weight = static_cast<double>(species_params_.pref_human);
+    swarm.window_phase = kEveningPhase;
+    const bool swarm_on = swarm.usable();
+    if (swarm_on && swarm.size_exponent != 0.0) {
+        swarm_sizes.assign(swarm_field_->size(), 0);
+        for (int64_t i = 0; i < soa_.n_alive; ++i) {
+            const size_t si = static_cast<size_t>(i);
+            if (soa_.stage[si] != 1 || soa_.sex[si] != 0 || soa_.swarm_site_id[si] < 0) continue;
+            const int64_t k = swarm_field_->index_of(soa_.swarm_site_id[si]);
+            if (k >= 0) ++swarm_sizes[static_cast<size_t>(k)];
+        }
+        swarm.sizes = &swarm_sizes;
+    }
+    SwarmStimulus swarm_only = swarm;                   // a female without a human round (approx)
+    swarm_only.swarm_only = true;
+
     // Two passes over batches of host-seeking females (plan rendimiento-abm 1a).
     // A flight only reads the people and the wind and draws from streams of her
-    // own (uid, day, phase), so pass 1 flies them in parallel. Pass 2 applies
-    // the meals serially in SoA order: the ledger, the transmission draws (shared
-    // rng_) and the events keep the order of a serial loop, and the result does
-    // not depend on the number of threads.
+    // own (uid, day, phase), so pass 1 decides and flies them in parallel. Pass 2
+    // applies the meals serially in SoA order: the ledger, the transmission draws
+    // (shared rng_) and the events keep the order of a serial loop, and the result
+    // does not depend on the number of threads.
+    enum class Kind : uint8_t { NONE, PERSON, ANIMAL_JUMP, FORAGE_BITE };
     struct Flown {
         int64_t i = 0;                   // SoA index
         FlightState fs;
         PhaseOutcome out;
         int phase = -1;                  // phase in which she landed, -1 = did not
-        bool animal = false;             // animal day: no flight
+        int32_t swarm_site = -1;         // Paso 8c: site whose capture disc she reached, -1 = none
+        Kind kind = Kind::NONE;
+        bool human_round = false;        // phase 1 answer
+        bool oracle_truth = false;       // the full cascade landed (oracle mode)
+        float x0 = 0.0f, y0 = 0.0f;      // position at the start of the round
+        float q = -1.0f;                 // q of the model, -1 = no model
+        double jump_x = 0.0, jump_y = 0.0;
+        int32_t bite_row = -1, bite_col = -1;   // cell of the animal bitten
+        // Phase-major day (mobility on): the cascade was flown by the phase loop,
+        // and q was evaluated at the start of the day, over the DAY index.
+        bool pre_flown = false;
+        bool q_ready = false;
+        double q_pre = -1.0;
+        RoundInputs inputs;              // reference log: raw inputs of q at the start of the round
+        bool has_inputs = false;
+        bool split = false;              // approx: the split to an animal was drawn (phase-major pre-pass and fly agree)
     };
     constexpr size_t kBatch = 100'000;
     std::vector<Flown> batch;
@@ -730,85 +887,290 @@ void MosquitoSubmodel::cascade_feeding_pass(
         return Prng(splitmix64(st));
     };
 
-    auto fly = [&](Flown& f) {
-        const size_t si = static_cast<size_t>(f.i);
-        // Host class of the day: the preference enters the DRAW, not the gradient.
-        Prng pick = stream_of(si, 7);
-        if (pick.uniform_double() >= static_cast<double>(species_params_.pref_human) &&
-            host_landscape_ != nullptr) {
-            f.animal = true;
-            return;
-        }
-        FlightState& fs = f.fs;
-        fs.x = soa_.pos_x[si];
-        fs.y = soa_.pos_y[si];
+    // Mid-point hour of each phase (the day starts at `hour0`), for the wind.
+    std::array<double, PHASE_WEIGHT_COUNT> phase_mid_h{};
+    {
         double clock_h = static_cast<double>(hour0);
         for (int p = 0; p < PHASE_WEIGHT_COUNT; ++p) {
             const double dur = cascade_.phase_duration_hours[static_cast<size_t>(p)];
-            const double mid_h = clock_h + dur / 2.0;
+            phase_mid_h[static_cast<size_t>(p)] = clock_h + dur / 2.0;
             clock_h += dur;
-            if (cascade_.phase_flight_seconds(p) <= 0.0) continue;
-            WindSample w;
-            if (wind_field_) {
-                const LonLat ll = xy_to_lonlat(aoi, fs.x, fs.y);
-                const WindVector wv = wind_field_->wind_at(
-                    ll.lon, ll.lat, current_day_index_,
-                    static_cast<int>(std::fmod(mid_h, 24.0)));
-                w.u = wv.u;
-                w.v = wv.v;
-            }
-            Prng rng = stream_of(si, p);
-            const PhaseOutcome out = fly_phase(
-                cascade_, hg, fs, p, w, width_m, height_m, rng);
-            if (out.landed) {
-                f.out = out;
-                f.phase = p;
-                break;                               // fed: no more flight today
-            }
         }
+    }
+
+    // Wind at a metric position, at the mid-hour of phase `p` (0 = none without a field).
+    auto wind_at_xy = [&](double x, double y, int p) -> WindSample {
+        WindSample w;
+        if (wind_field_) {
+            const LonLat ll = xy_to_lonlat(aoi, x, y);
+            const WindVector wv = wind_field_->wind_at(
+                ll.lon, ll.lat, current_day_index_,
+                static_cast<int>(std::fmod(phase_mid_h[static_cast<size_t>(p)], 24.0)));
+            w.u = wv.u;
+            w.v = wv.v;
+        }
+        return w;
+    };
+
+    // One phase of flight of the cascade from `f.fs`; true when she landed.
+    // Paso 8c: the swarm is among her candidates only if she is not inseminated (§4.1);
+    // `only_swarm` flies the swarm window alone (approx, no human round).
+    auto cascade_step = [&](Flown& f, int p, bool only_swarm = false) -> bool {
+        const size_t si = static_cast<size_t>(f.i);
+        FlightState& fs = f.fs;
+        if (cascade_.phase_flight_seconds(p) <= 0.0) return false;
+        if (only_swarm && p != swarm.window_phase) return false;
+        const SwarmStimulus* stimulus = (swarm_on && soa_.inseminated[si] == 0)
+            ? (only_swarm ? &swarm_only : &swarm) : nullptr;
+        const WindSample w = wind_at_xy(fs.x, fs.y, p);
+        Prng rng = stream_of(si, p);
+        const PhaseOutcome out = fly_phase(
+            cascade_, hg, fs, p, w, width_m, height_m, rng, stimulus);
+        if (out.swarm_site >= 0) f.swarm_site = out.swarm_site;   // present at the swarm
+        if (out.landed) {
+            f.out = out;
+            f.phase = p;
+            return true;                             // fed: no more flight today
+        }
+        return false;
+    };
+
+    // The cascade of the day: the four phases of flight from `f.fs` (already
+    // done by the phase-major loop when `f.pre_flown`).
+    auto fly_cascade = [&](Flown& f, bool only_swarm = false) {
+        if (f.pre_flown) return;
+        for (int p = 0; p < PHASE_WEIGHT_COUNT; ++p) {
+            if (cascade_step(f, p, only_swarm)) break;
+        }
+    };
+
+    // Animals of the cell and its people, from the host landscape. Without a
+    // landscape there are no animals (L2, L8: wildlife_host_proxy is not counted).
+    auto cell_hosts = [&](int32_t row, int32_t col, double& heads, double& people) {
+        heads = 0.0;
+        people = 0.0;
+        if (host_landscape_ == nullptr) return;
+        const HostCell hc = host_landscape_->at(row, col);
+        heads = animal_heads(hc);
+        people = static_cast<double>(hc.humans_present);
+    };
+
+    // The inputs of q at the start of the round: the people of the index in force (the
+    // phase in course), the wind at the female in phase DAY and the animals of her cell.
+    // `scan_radius_m` / `want_crowd` bound the scan (the model's own; the reference log
+    // reads the whole vocabulary).
+    auto inputs_at = [&](size_t si, double x, double y, double scan_radius_m, bool want_crowd,
+                         RoundInputs& in) {
+        double heads = 0.0, people = 0.0;
+        cell_hosts(soa_.row[si], soa_.col[si], heads, people);
+        compute_round_inputs(round_index, x, y, wind_at_xy(x, y, 0),
+                             animal_density_per_m2(heads, cell_area_m2) * 1.0e6,
+                             scan_radius_m, want_crowd, in);
+    };
+
+    // q of the model at the start of the round (-1 = no model).
+    auto q_at = [&](size_t si, double x, double y) -> double {
+        if (qmodel == nullptr) return -1.0;
+        RoundContext ctx;
+        ctx.x = x;
+        ctx.y = y;
+        ctx.species = species_params_.id;
+        ctx.people = round_index;
+        ctx.wind = wind_at_xy(x, y, 0);
+        double heads = 0.0, people = 0.0;
+        cell_hosts(soa_.row[si], soa_.col[si], heads, people);
+        ctx.animals_per_km2 = animal_density_per_m2(heads, cell_area_m2) * 1.0e6;
+        return std::clamp(qmodel->q(ctx), 0.0, 1.0);
+    };
+
+    // THE decision of phase 1 and phase 2 of one female-day, in one place: `fly` and the
+    // phase-major pre-pass of the mobile day both call these two, so the pre-pass flies
+    // exactly the females `fly` sends to a person (approx, plan section 6).
+    //   round_draw  phase 1: is there a human round? (U < q)
+    //   split_draw  phase 2: a human round goes to an animal? (U < P_c = min(1, P_animal m))
+    auto round_draw = [&](size_t si, double q) -> bool {
+        Prng rq = stream_of(si, kStreamRound);
+        return rq.uniform_double() < q;
+    };
+    auto split_draw = [&](size_t si) -> bool {
+        double heads = 0.0, people = 0.0;
+        cell_hosts(soa_.row[si], soa_.col[si], heads, people);
+        const double p_c = animal_split_probability(
+            p_animal, animal_multiplier(heads, people, ratio_ref));
+        Prng rs = stream_of(si, kStreamSplit);
+        return rs.uniform_double() < p_c;
+    };
+
+    auto fly = [&](Flown& f) {
+        const size_t si = static_cast<size_t>(f.i);
+        FlightState& fs = f.fs;
+        if (!f.pre_flown) {
+            fs.x = soa_.pos_x[si];
+            fs.y = soa_.pos_y[si];
+        }
+        FlightState start = fs;
+        if (f.pre_flown) {                   // `fs` is where the day ended, not where it began
+            start = FlightState{};
+            start.x = soa_.pos_x[si];
+            start.y = soa_.pos_y[si];
+        }
+        f.x0 = static_cast<float>(start.x);
+        f.y0 = static_cast<float>(start.y);
+        if (record_reference_ && !f.has_inputs) {   // the static day reads the home index, now
+            inputs_at(si, start.x, start.y, kRoundMaxRadiusM, true, f.inputs);
+            f.has_inputs = true;
+        }
+
+        // (with the mobility on, q was evaluated at the start of the day over the
+        // DAY index: the index is not that of any phase by now)
+        auto model_q = [&]() -> double {
+            return f.q_ready ? f.q_pre : q_at(si, start.x, start.y);
+        };
+        // The meal on an animal: jump from where the day started (a flown cascade is discarded,
+        // so both modes jump from the same point), eat, and the day ends. No position for the
+        // animal itself (L2).
+        auto do_jump = [&]() {
+            Prng rj = stream_of(si, kStreamJump);
+            const double u1 = rj.uniform_double();
+            const double u2 = rj.uniform_double();
+            const JumpOffset off = animal_jump_offset(u1, u2, jump_radius_m);
+            fs = start;
+            f.out = PhaseOutcome{};
+            f.phase = -1;
+            f.jump_x = std::clamp(start.x + off.dx, 0.0, std::nextafter(width_m, 0.0));
+            f.jump_y = std::clamp(start.y + off.dy, 0.0, std::nextafter(height_m, 0.0));
+            f.kind = Kind::ANIMAL_JUMP;
+        };
+        // D-F: no human meal. The female looks for an animal in her cell (where she is: the end of
+        // her flight, or the start when she did not fly).
+        auto do_forage = [&]() {
+            int32_t r = 0, c = 0;
+            xy_to_cell(aoi, fs.x, fs.y, r, c);
+            double heads = 0.0, people = 0.0;
+            cell_hosts(r, c, heads, people);
+            const double rho = animal_density_per_m2(heads, cell_area_m2);
+            // ASSUMPTION S1 (L1): finding an animal means biting it, with probability 1.
+            const double p_find = animal_encounter_probability(rho, search_radius_m);
+            Prng rf = stream_of(si, kStreamForage);
+            if (rf.uniform_double() < p_find) {
+                f.kind = Kind::FORAGE_BITE;
+                f.bite_row = r;
+                f.bite_col = c;
+            }
+        };
+
+        if (oracle) {
+            // The full cascade is the truth: the human round is "she landed"; the split of phase 2
+            // is drawn only for the females that landed.
+            fly_cascade(f);
+            const bool human_round = f.phase >= 0;
+            f.oracle_truth = human_round;
+            f.q = static_cast<float>(model_q());     // reference pair (q, truth), if a model exists
+            f.human_round = human_round;
+            if (human_round) {
+                if (split_draw(si)) { do_jump(); return; }
+                f.kind = Kind::PERSON;
+                return;
+            }
+            do_forage();
+            return;
+        }
+
+        // approx (option 4 of the author, stage C2): the SPLIT is drawn FIRST, for everyone.
+        //   split to an animal: q only decides whether that round exists (U < q). If it does, the
+        //     meal is the animal jump and NO cascade is flown; if not, there is no human round: D-F.
+        //   not split: the full cascade flies (phase-major with the mobility on, swarm included) and
+        //     the landing decides, q is not used. Landing on a person = a meal; not landing = D-F.
+        // Expected: humans (1 - P_c) P(land), animals P_c q ~ P_c P(land), as in the oracle. Common
+        // random numbers: the split stream is the oracle's (so the same females split) and the
+        // cascade streams are the oracle's (so a non-split female lands exactly where the oracle's
+        // does); the draw U < q of a split female has its own stream (kStreamRound), which the oracle
+        // does not read, so for her the two modes agree in distribution, not draw by draw.
+        f.split = split_draw(si);
+        if (f.split) {
+            const double q = model_q();
+            f.q = static_cast<float>(q);
+            if (round_draw(si, q)) {
+                f.human_round = true;
+                do_jump();
+                return;
+            }
+            // No round: she does not fly the cascade, but a candidate of the swarm still flies the
+            // swarm window towards it alone (the people are not among her stimuli there).
+            if (swarm_on && soa_.inseminated[si] == 0) fly_cascade(f, true);
+            do_forage();
+            return;
+        }
+        fly_cascade(f);                       // no-op when the phase-major pre-pass already flew her
+        f.human_round = f.phase >= 0;
+        if (f.human_round) { f.kind = Kind::PERSON; return; }
+        do_forage();
+    };
+
+    // A meal on an animal (HostType::OTHER): the same meal as on a person (same
+    // state change; the volume rule comes with the blood accumulation, decision 7).
+    auto feed_animal = [&](size_t si, int32_t row, int32_t col, double x, double y) {
+        bite_ledger_.record_attempt(row, col, HostType::OTHER);
+        soa_.gonotrophic_state[si] = static_cast<uint8_t>(GonotrophicState::BLOOD_FED);
+        soa_.gonotrophic_timer[si] = 0;
+        soa_.feeding_success[si] = 1;
+        ++n_feeds;
+        record_female_feed(si, soa_, HostType::OTHER, row, col,
+                           bite_ledger_, human_grid_, transmission_params_, rng_);
+        BiteEvent ev;
+        ev.day = static_cast<int32_t>(day_idx);
+        ev.phase = 0;
+        ev.mosquito_uid = soa_.uid[si];
+        ev.host = HostType::OTHER;
+        ev.row = row;
+        ev.col = col;
+        ev.x = static_cast<float>(x);
+        ev.y = static_cast<float>(y);
+        bite_ledger_.record_event(ev);
     };
 
     auto apply = [&](const Flown& f) {
         const int64_t i = f.i;
         const size_t si = static_cast<size_t>(i);
         ++n_attempts;
-
-        if (f.animal) {
-            // Animals have no individuals yet (Paso 2c): an animal day feeds on
-            // the livestock of the current cell, with no flight.
-            Prng pick = stream_of(si, 7);
-            (void)pick.uniform_double();             // the host-class draw
-            const HostCell hc = host_landscape_->at(soa_.row[si], soa_.col[si]);
-            const double nc = hc.cattle_present, ng = hc.goats_present, ns = hc.sheep_present;
-            const double tot = nc + ng + ns;
-            if (tot > 0.0) {
-                const double u = pick.uniform_double() * tot;
-                const HostType host = (u < nc) ? HostType::CATTLE
-                                    : (u < nc + ng) ? HostType::GOAT : HostType::SHEEP;
-                bite_ledger_.record_attempt(soa_.row[si], soa_.col[si], host);
-                soa_.gonotrophic_state[si] = static_cast<uint8_t>(GonotrophicState::BLOOD_FED);
-                soa_.gonotrophic_timer[si] = 0;
-                soa_.feeding_success[si] = 1;
-                ++n_feeds;
-                record_female_feed(si, soa_, host, soa_.row[si], soa_.col[si],
-                                   bite_ledger_, human_grid_, transmission_params_, rng_);
-                BiteEvent ev;
-                ev.day = static_cast<int32_t>(day_idx);
-                ev.phase = 0;
-                ev.mosquito_uid = soa_.uid[si];
-                ev.host = host;
-                ev.row = soa_.row[si];
-                ev.col = soa_.col[si];
-                ev.x = soa_.pos_x[si];
-                ev.y = soa_.pos_y[si];
-                bite_ledger_.record_event(ev);
-            }
-            return;
+        ++round_stats_.female_days;
+        if (f.human_round) ++round_stats_.human_rounds; else ++round_stats_.no_human_rounds;
+        if (f.oracle_truth) ++round_stats_.oracle_human_rounds;
+        if (record_reference_) {
+            RoundRecord rec;
+            rec.uid = soa_.uid[si];
+            rec.day = static_cast<int32_t>(day_idx);
+            rec.x = f.x0;
+            rec.y = f.y0;
+            rec.truth = f.oracle_truth ? 1 : 0;
+            rec.q = f.q;
+            rec.inputs = f.inputs;
+            reference_.push_back(rec);
         }
 
-        const FlightState& fs = f.fs;
-        if (f.phase >= 0) {
+        if (f.swarm_site >= 0) swarm_presence_today_.emplace_back(soa_.uid[si], f.swarm_site);
+
+        FlightState fs = f.fs;
+        if (f.kind == Kind::ANIMAL_JUMP) {
+            ++round_stats_.split_animal;
+            round_stats_.jump_distance_sum_m += std::hypot(f.jump_x - f.x0, f.jump_y - f.y0);
+            fs.x = f.jump_x;
+            fs.y = f.jump_y;
+            int32_t r = 0, c = 0;
+            xy_to_cell(aoi, fs.x, fs.y, r, c);
+            feed_animal(si, r, c, fs.x, fs.y);
+        } else if (f.kind == Kind::FORAGE_BITE) {
+            ++round_stats_.df_encounters;
+            feed_animal(si, f.bite_row, f.bite_col, fs.x, fs.y);
+        } else if (f.kind == Kind::NONE) {
+            ++round_stats_.df_misses;
+        } else {                                      // Kind::PERSON
+            ++round_stats_.split_person;
+        }
+
+        if (f.kind == Kind::PERSON && f.phase >= 0) {
             // Landed on a person: the meal is on THAT person.
+            ++round_stats_.human_meals;
             const size_t pi = static_cast<size_t>(f.out.person);
             const int32_t cell = hg.people().cell_id[pi];
             const int32_t prow = cell / W, pcol = cell % W;
@@ -833,8 +1195,16 @@ void MosquitoSubmodel::cascade_feeding_pass(
             ev.host = HostType::HUMAN;
             ev.row = prow;
             ev.col = pcol;
-            ev.x = hg.people().cur_x[pi];
-            ev.y = hg.people().cur_y[pi];
+            if (mobile) {
+                // `cur_x/cur_y` is home by now (set_phase(HOME)): the person was where
+                // the phase of the landing put her (§4.1).
+                const auto pos = hg.position(pi, f.phase, day_idx);
+                ev.x = pos.first;
+                ev.y = pos.second;
+            } else {
+                ev.x = hg.people().cur_x[pi];
+                ev.y = hg.people().cur_y[pi];
+            }
             ev.infectious_vector = was_inf;
             ev.vector_infected = was_sus && soa_.vector_state[si] ==
                 static_cast<uint8_t>(VectorTransmissionState::EXPOSED);
@@ -854,6 +1224,132 @@ void MosquitoSubmodel::cascade_feeding_pass(
         soa_.lat[si] = static_cast<float>(ll.lat);
     };
 
+    // A female that is not inseminated and is not looking for a host (a teneral, one digesting a
+    // meal, one maturing eggs) still goes to the swarm: nothing in the biology ties the mating to
+    // the host-seeking state (Charlwood et al. 2003: the females that fed first as virgins mate the
+    // next night; Stone et al. 2011: blood-fed females are inseminated MORE than unfed ones).
+    // She flies the swarm window alone (the people are not among her stimuli, she does not feed,
+    // her state does not change, she is not counted in the round statistics), with the same
+    // cascade, radii and streams as a host-seeking female. A female looking for an oviposition
+    // site is not a candidate: she has her own walk. PLAN-DEVIATION: the plan (§4.1) gives the swarm
+    // to "the females that are not inseminated" without naming a state; the engine's filter on
+    // HOST_SEEKING had made it the only state that could mate.
+    auto swarm_only_pass = [&]() {
+        if (!swarm_on) return;
+        std::vector<Flown> sb;
+        for (int64_t k = 0; k < soa_.n_alive; ++k) {
+            const size_t si = static_cast<size_t>(k);
+            if (soa_.stage[si] != 1 || soa_.sex[si] != 1 || soa_.inseminated[si] != 0) continue;
+            if (std::isnan(soa_.pos_x[si]) || std::isnan(soa_.pos_y[si])) continue;
+            switch (static_cast<GonotrophicState>(soa_.gonotrophic_state[si])) {
+                case GonotrophicState::TENERAL:
+                case GonotrophicState::MATE_SEEKING:
+                case GonotrophicState::BLOOD_FED:
+                case GonotrophicState::RESTING:
+                case GonotrophicState::EGG_MATURING:
+                case GonotrophicState::GRAVID:
+                    break;
+                default:
+                    continue;
+            }
+            sb.emplace_back();
+            sb.back().i = k;
+        }
+        const int64_t n = static_cast<int64_t>(sb.size());
+#pragma omp parallel for schedule(dynamic, 64) num_threads(flight_threads_) if (flight_threads_ > 1)
+        for (int64_t k = 0; k < n; ++k) {
+            Flown& f = sb[static_cast<size_t>(k)];
+            const size_t si = static_cast<size_t>(f.i);
+            f.fs.x = soa_.pos_x[si];
+            f.fs.y = soa_.pos_y[si];
+            cascade_step(f, swarm.window_phase, true);
+        }
+        for (const Flown& f : sb) {
+            const size_t si = static_cast<size_t>(f.i);
+            if (f.swarm_site >= 0) swarm_presence_today_.emplace_back(soa_.uid[si], f.swarm_site);
+            soa_.pos_x[si] = static_cast<float>(f.fs.x);
+            soa_.pos_y[si] = static_cast<float>(f.fs.y);
+            soa_.cascade_stage[si] = static_cast<uint8_t>(f.fs.stage);
+            int32_t r, c;
+            xy_to_cell(aoi, f.fs.x, f.fs.y, r, c);
+            soa_.row[si] = r;
+            soa_.col[si] = c;
+            const LonLat ll = xy_to_lonlat(aoi, f.fs.x, f.fs.y);
+            soa_.lon[si] = static_cast<float>(ll.lon);
+            soa_.lat[si] = static_cast<float>(ll.lat);
+        }
+    };
+    swarm_only_pass();
+
+    if (mobile) {
+        // Phase-major day (plan individualization-paso-2d, §4.1, D-8 A, R-11): the
+        // state of every flight is kept between phases, so the day is NOT split in
+        // batches of kBatch (that would repeat the four index rebuilds per batch).
+        mgrid->fill_indoor_mask(day_idx, flight_threads_);
+        for (int64_t k = 0; k < soa_.n_alive; ++k) {
+            const size_t si = static_cast<size_t>(k);
+            if (soa_.stage[si] != 1 || soa_.sex[si] != 1) continue;
+            if (static_cast<GonotrophicState>(soa_.gonotrophic_state[si]) !=
+                GonotrophicState::HOST_SEEKING) continue;
+            batch.emplace_back();
+            batch.back().i = k;
+        }
+        const int64_t n = static_cast<int64_t>(batch.size());
+        // The start of the day: the people are where phase DAY puts them; q is
+        // read over that index, and who will fly is decided.
+        mgrid->set_phase(0, day_idx, flight_threads_);
+#pragma omp parallel for schedule(dynamic, 64) num_threads(flight_threads_) if (flight_threads_ > 1)
+        for (int64_t k = 0; k < n; ++k) {
+            Flown& f = batch[static_cast<size_t>(k)];
+            const size_t si = static_cast<size_t>(f.i);
+            f.fs.x = soa_.pos_x[si];
+            f.fs.y = soa_.pos_y[si];
+            if (record_reference_) {
+                inputs_at(si, f.fs.x, f.fs.y, kRoundMaxRadiusM, true, f.inputs);
+                f.has_inputs = true;
+            }
+            if (oracle) {
+                f.q_pre = q_at(si, f.fs.x, f.fs.y);
+                f.q_ready = true;
+                f.pre_flown = true;          // the full cascade is the truth for everyone
+                continue;
+            }
+            // approx: the cascade is flown for the females NOT split to an animal: the SAME decision
+            // `fly` takes (split_draw, same stream). q is read only for the females that split.
+            f.split = split_draw(si);
+            f.pre_flown = !f.split;
+            if (f.split) {
+                f.q_pre = q_at(si, f.fs.x, f.fs.y);
+                f.q_ready = true;
+            }
+        }
+        for (int p = 0; p < PHASE_WEIGHT_COUNT; ++p) {
+            if (cascade_.phase_flight_seconds(p) <= 0.0) continue;
+            mgrid->set_phase(p, day_idx, flight_threads_);   // the flights below only read
+#pragma omp parallel for schedule(dynamic, 64) num_threads(flight_threads_) if (flight_threads_ > 1)
+            for (int64_t k = 0; k < n; ++k) {
+                Flown& f = batch[static_cast<size_t>(k)];
+                if (f.pre_flown && f.phase < 0) cascade_step(f, p);
+            }
+        }
+        mgrid->set_phase(HumanCompartmentGrid::kPhaseHome, day_idx);
+#pragma omp parallel for schedule(dynamic, 64) num_threads(flight_threads_) if (flight_threads_ > 1)
+        for (int64_t k = 0; k < n; ++k) fly(batch[static_cast<size_t>(k)]);
+        // approx: the pre-pass flew exactly the females `fly` sends to a person (both take the
+        // decision from round_draw / split_draw). A disagreement is a bug, never a result.
+        if (!oracle) {
+            for (const Flown& f : batch) {
+                if (f.pre_flown == f.split) {
+                    throw std::logic_error(
+                        "phase-major pre-flight disagrees with the round decision (uid " +
+                        std::to_string(soa_.uid[static_cast<size_t>(f.i)]) + ")");
+                }
+            }
+        }
+        for (const Flown& f : batch) apply(f);
+        return;
+    }
+
     int64_t next = 0;
     while (next < soa_.n_alive) {
         batch.clear();
@@ -870,6 +1366,291 @@ void MosquitoSubmodel::cascade_feeding_pass(
         for (int64_t k = 0; k < n; ++k) fly(batch[static_cast<size_t>(k)]);
         for (const Flown& f : batch) apply(f);
     }
+}
+
+// ---------------------------------------------------------------------------
+// Paso 8: male layer (plan §8) — site assignment at birth and the swarm night
+// ---------------------------------------------------------------------------
+
+// Male layer (decision of the swarm design). A male is LOOSE until he enters a swarm: he
+// does not reproduce while loose, and he searches for a swarm with room by the same flight
+// as a female (cascade, swarm-only, window phase; male_swarm_flight_pass). He enters a swarm
+// only if its occupancy is below its capacity K(s); from then on he is one count in M(s),
+// and he dies with the daily survival of the males like every adult. Males seeded by a
+// scenario keep their explicit site.
+void MosquitoSubmodel::set_swarm_field(std::shared_ptr<const SwarmSiteField> field, uint64_t seed) {
+    swarm_field_ = std::move(field);
+    swarm_seed_ = seed;
+    const MatingCfg& mc = load_config().mating;
+    const SwarmSizeLaw law{mc.swarm_size_peak_mean, mc.swarm_size_peak_sd, mc.swarm_size_peak_max_observed};
+    // The capacities come from their own stream of the field's seed (the sites are the same
+    // for every seed of the field; only K(s) depends on the substream).
+    swarm_capacity_ = swarm_field_->empty()
+        ? std::vector<int64_t>{}
+        : draw_swarm_capacities(swarm_field_->size(), seed ^ 0x6B6D6178ULL, law);   // 'kmax'
+}
+
+void MosquitoSubmodel::assign_pending_males(const AOI& /*aoi*/) {
+    // A male born or seeded today (kSwarmSitePending) starts LOOSE: no choice is made
+    // here. His search is the flight of male_swarm_flight_pass (tonight's window).
+    for (int64_t i = 0; i < soa_.n_alive; ++i) {
+        const size_t si = static_cast<size_t>(i);
+        if (soa_.stage[si] != 1 || soa_.sex[si] != 0) continue;
+        if (soa_.swarm_site_id[si] == kSwarmSitePending) {
+            soa_.swarm_site_id[si] = kNoSwarmSite;
+            soa_.inseminated[si] = 0;
+            soa_.nights_uninseminated[si] = 0;
+        }
+    }
+}
+
+void MosquitoSubmodel::male_swarm_flight_pass(const AOI& aoi, int64_t day_idx) {
+    if (!swarm_field_ || swarm_field_->empty() || !human_grid_ || !cascade_enabled()) return;
+    const MatingCfg& mc = load_config().mating;
+    const SwarmSiteField& field = *swarm_field_;
+    const size_t nsites = field.size();
+    if (swarm_capacity_.size() != nsites) return;   // capacities drawn by set_swarm_field
+
+    // Occupancy tonight: the males already at a site (they count for the capacity).
+    std::vector<int64_t> occupancy(nsites, 0);
+    for (int64_t i = 0; i < soa_.n_alive; ++i) {
+        const size_t si = static_cast<size_t>(i);
+        if (soa_.stage[si] != 1 || soa_.sex[si] != 0 || soa_.swarm_site_id[si] < 0) continue;
+        const int64_t k = field.index_of(soa_.swarm_site_id[si]);
+        if (k >= 0) ++occupancy[static_cast<size_t>(k)];
+    }
+
+    // The male's stimulus is the female's (same radii, same swarm-only cascade), except that
+    // a full swarm is no stimulus (`capacity`) and the stimulus is the swarm alone (no people).
+    SwarmStimulus st;
+    st.field = &field;
+    st.olfactory_radius_m = mc.swarm_olfactory_radius_m;
+    st.visual_radius_m = mc.swarm_visual_radius_m;
+    st.capture_radius_m = mc.swarm_capture_radius_m;   // Z: the male lands at 0.7 m
+    st.weight = mc.swarm_attraction_weight;
+    st.window_phase = kEveningPhase;
+    st.swarm_only = true;
+    st.occupancy = &occupancy;
+    st.capacity = &swarm_capacity_;
+    if (!st.usable()) return;
+
+    const HumanCompartmentGrid& hg = *human_grid_;
+    const double width_m  = static_cast<double>(aoi.cells_per_side()) * aoi.resolution_m;
+    const double height_m = static_cast<double>(cells_per_side_h(aoi)) * aoi.resolution_m;
+    // Mid-hour of the window phase, for the wind (the day starts at 06:00).
+    double mid_h = 6.0;
+    for (int p = 0; p < kEveningPhase; ++p) mid_h += cascade_.phase_duration_hours[static_cast<size_t>(p)];
+    mid_h += cascade_.phase_duration_hours[static_cast<size_t>(kEveningPhase)] / 2.0;
+
+    for (int64_t i = 0; i < soa_.n_alive; ++i) {
+        const size_t si = static_cast<size_t>(i);
+        if (soa_.stage[si] != 1 || soa_.sex[si] != 0 || soa_.swarm_site_id[si] != kNoSwarmSite) continue;
+        if (std::isnan(soa_.pos_x[si])) continue;
+
+        FlightState fs;
+        fs.x = soa_.pos_x[si];
+        fs.y = soa_.pos_y[si];
+        uint64_t seed = micro_seed_ ^ (static_cast<uint64_t>(soa_.uid[si]) * 0x9E3779B97F4A7C15ULL) ^
+                        (static_cast<uint64_t>(day_idx) << 20) ^ 0x6D616C65ULL;   // 'male' tag
+        Prng rng(splitmix64(seed));
+
+        WindSample w;
+        if (wind_field_) {
+            const LonLat ll = xy_to_lonlat(aoi, fs.x, fs.y);
+            const WindVector wv = wind_field_->wind_at(
+                ll.lon, ll.lat, current_day_index_,
+                static_cast<int>(std::fmod(mid_h, 24.0)));
+            w.u = wv.u;
+            w.v = wv.v;
+        }
+        const PhaseOutcome out = fly_phase(cascade_, hg, fs, kEveningPhase, w,
+                                           width_m, height_m, rng, &st);
+        if (out.swarm_site >= 0) {
+            const size_t k = static_cast<size_t>(out.swarm_site);
+            if (occupancy[k] < swarm_capacity_[k]) {    // the swarm has room: he enters
+                ++occupancy[k];
+                const SwarmSite& site = field.at(k);
+                soa_.swarm_site_id[si] = site.id;
+                set_position_(si, aoi, site.x_m, site.y_m);
+                continue;
+            }
+        }
+        set_position_(si, aoi, fs.x, fs.y);   // loose: he keeps the position where he landed or stopped
+    }
+}
+
+// K-8: insemination is recorded; it gates neither oviposition nor biting (Paso 3 is deferred).
+//
+// Pairing rules (plan §8.1), with their sources:
+//  - Female monandry: a female is inseminated once. Tripet et al. 2003 (field, Mali): 6 of
+//    237 sampled females carried sperm from two males (2.5 %); Charlwood et al. 2003: females
+//    do not return to the swarm after mating. Bascuñán et al. 2020 (lab): 6–7 % of control
+//    females remate. So `inseminated` is kept for females, and only for them.
+//  - Male limit per night: up to `male_females_per_night_max` females (3) per male and night.
+//    Ekechukwu & Tripet 2019 (p. 2, p. 7) cite 3 females per night from Ekechukwu et al. 2015
+//    (G3, lab hybrids); Ekechukwu 2015 PhD gives 3 (Kil stock), 5 (Giglioli & Mason 1966) and
+//    10 (Okanda et al. 2002) in the lab. No field value exists, so the cap is [M].
+//  - No lifetime limit for males: they swarm on several consecutive nights (Ekechukwu & Tripet
+//    2019, p. 2; Diabaté & Tripet 2015, p. 2). Tripet et al. 2003 (p. 3) report that males can
+//    mate more than five times in a short period but produce only two mating plugs in it: the
+//    limit is per short period, and the cap above is its per-night form.
+//  - Detection: each male that is still free (has a slot left tonight) detects a female that
+//    arrives with probability q, the per-male, per-female probability calibrated in Diabaté
+//    2009. So p = 1 − (1 − q)^M, with M = all males of the site alive tonight.
+double swarm_pairing_probability(const MatingCfg& mc, int64_t M) {
+    return 1.0 - std::pow(1.0 - mc.male_detection_q, static_cast<double>(M));
+}
+
+void MosquitoSubmodel::swarm_night_pass(int64_t day_idx) {
+    mating_events_today_.clear();
+    DailyStats& st = last_day_stats_;
+    st.n_males_no_site = st.n_females_uninseminated = st.n_matings = 0;
+    st.n_sites_occupied = st.n_sites_above_reference = st.swarm_size_max = 0;
+    st.swarm_gini = 0.0;
+    st.n_sites_turnover = 0;
+    st.n_swarm_arrivals = 0;
+
+    const MatingCfg& mc = load_config().mating;
+    const SwarmSiteField& field = *swarm_field_;
+    const size_t nsites = field.size();
+    std::vector<int64_t> M(nsites, 0);
+    std::vector<std::vector<size_t>> present(nsites);   // females in the disc of each site
+    std::unordered_map<int64_t, int32_t> arrivals;      // uid -> site index, from today's flights
+    arrivals.reserve(swarm_presence_today_.size());
+    for (const auto& a : swarm_presence_today_) arrivals.emplace(a.first, a.second);
+    swarm_presence_today_.clear();
+
+    // Attendance: every male attends his site; the swarm is the aggregate per site.
+    // Presence of the females: inside the capture disc (decision F revised: no
+    // attendance rate, no site of her own).
+    for (int64_t i = 0; i < soa_.n_alive; ++i) {
+        const size_t si = static_cast<size_t>(i);
+        if (soa_.stage[si] != 1) continue;
+        if (soa_.sex[si] == 0) {
+            const int32_t sid = soa_.swarm_site_id[si];
+            if (sid < 0) { ++st.n_males_no_site; continue; }
+            const int64_t k = field.index_of(sid);
+            if (k < 0) { ++st.n_males_no_site; continue; }
+            ++M[static_cast<size_t>(k)];
+        } else if (soa_.inseminated[si] == 0) {
+            ++st.n_females_uninseminated;
+            if (nsites > 0) {
+                // Presence is EMERGENT (§8.1, Paso 8c): with the cascade, a female is present
+                // when her flight of the swarm window reached the capture disc; without the
+                // cascade nothing flies, and presence is her position inside the disc (8b).
+                int32_t k = -1;
+                if (cascade_enabled()) {
+                    const auto it = arrivals.find(soa_.uid[si]);
+                    if (it != arrivals.end()) k = it->second;
+                } else if (!std::isnan(soa_.pos_x[si])) {
+                    k = field.nearest_within(soa_.pos_x[si], soa_.pos_y[si],
+                                             mc.swarm_capture_radius_m);
+                }
+                if (k >= 0) {
+                    present[static_cast<size_t>(k)].push_back(si);
+                    ++st.n_swarm_arrivals;
+                }
+            }
+        }
+    }
+
+    // Per-site diagnostics (E43, §8.7): occupancy, size, concentration, turnover.
+    if (nsites > 0) {
+        std::vector<double> sizes(nsites);
+        for (size_t k = 0; k < nsites; ++k) {
+            sizes[k] = static_cast<double>(M[k]);
+            if (M[k] > 0) ++st.n_sites_occupied;
+            if (static_cast<double>(M[k]) >= mc.male_swarm_reference_size) ++st.n_sites_above_reference;
+            st.swarm_size_max = std::max(st.swarm_size_max, M[k]);
+        }
+        std::sort(sizes.begin(), sizes.end());
+        double cum = 0.0, weighted = 0.0;
+        for (size_t k = 0; k < nsites; ++k) {
+            cum += sizes[k];
+            weighted += static_cast<double>(k + 1) * sizes[k];
+        }
+        if (cum > 0.0) {
+            const double n = static_cast<double>(nsites);
+            st.swarm_gini = (2.0 * weighted) / (n * cum) - (n + 1.0) / n;
+        }
+        if (prev_site_occupied_.size() != nsites) prev_site_occupied_.assign(nsites, 0);
+        for (size_t k = 0; k < nsites; ++k) {
+            const uint8_t occ = M[k] > 0 ? 1 : 0;
+            if (occ != prev_site_occupied_[k]) ++st.n_sites_turnover;
+            prev_site_occupied_[k] = occ;
+        }
+    }
+
+    // Pairs: only the sites with an offer and with at least one female present.
+    std::vector<int32_t> slot(nsites, -1);
+    std::vector<size_t> active;
+    for (size_t k = 0; k < nsites; ++k) {
+        if (M[k] > 0 && !present[k].empty()) {
+            slot[k] = static_cast<int32_t>(active.size());
+            active.push_back(k);
+        }
+    }
+    std::vector<std::vector<size_t>> males_of(active.size());
+    if (!active.empty()) {
+        for (int64_t i = 0; i < soa_.n_alive; ++i) {
+            const size_t si = static_cast<size_t>(i);
+            if (soa_.stage[si] != 1 || soa_.sex[si] != 0) continue;
+            if (soa_.swarm_site_id[si] < 0) continue;
+            const int64_t k = field.index_of(soa_.swarm_site_id[si]);
+            if (k >= 0 && slot[static_cast<size_t>(k)] >= 0) {
+                males_of[static_cast<size_t>(slot[static_cast<size_t>(k)])].push_back(si);
+            }
+        }
+    }
+    auto by_uid = [&](size_t a, size_t b) { return soa_.uid[a] < soa_.uid[b]; };
+    for (size_t a = 0; a < active.size(); ++a) {
+        const size_t k = active[a];
+        std::vector<size_t>& females = present[k];
+        std::vector<size_t>& males = males_of[a];
+        std::sort(females.begin(), females.end(), by_uid);
+        std::sort(males.begin(), males.end(), by_uid);
+        // p(female inseminated | present) = 1 − (1 − q)^M (§8.1); every male of the site counts.
+        const double p_f = swarm_pairing_probability(mc, M[k]);
+        Prng rng = agent_stream(swarm_seed_ ^ mix_day(static_cast<uint64_t>(day_idx)),
+                                static_cast<int64_t>(field.at(k).id), 2);
+        std::vector<size_t> winners;
+        for (const size_t f : females) {
+            if (rng.uniform_double() < p_f) winners.push_back(f);
+        }
+        // Slots: each male has `male_females_per_night_max` slots tonight. A female takes one
+        // slot of a male drawn without replacement among the slots, so no male exceeds the cap.
+        const size_t cap = static_cast<size_t>(std::max(0, mc.male_females_per_night_max));
+        std::vector<size_t> slots;
+        slots.reserve(males.size() * cap);
+        for (const size_t m : males) for (size_t c = 0; c < cap; ++c) slots.push_back(m);
+        if (winners.size() > slots.size()) winners.resize(slots.size());
+        for (size_t j = 0; j < winners.size(); ++j) {
+            const size_t pick = j + static_cast<size_t>(
+                rng.uniform_double() * static_cast<double>(slots.size() - j));
+            std::swap(slots[j], slots[std::min(pick, slots.size() - 1)]);
+            const size_t m = slots[j];
+            const size_t f = winners[j];
+            soa_.inseminated[f] = 1;   // females only: monandry. Males keep their slots tomorrow.
+            MatingEvent ev;
+            ev.day = static_cast<int32_t>(day_idx + 1);
+            ev.male_uid = soa_.uid[m];
+            ev.female_uid = soa_.uid[f];
+            ev.swarm_site_id = field.at(k).id;
+            mating_events_today_.push_back(ev);
+        }
+        st.n_matings += static_cast<int64_t>(winners.size());
+    }
+
+    // Retry without expiry (§8.6): every female not yet inseminated counts another night
+    // (the sperm lasts for life). Males have no insemination state, so they do not count.
+    for (int64_t i = 0; i < soa_.n_alive; ++i) {
+        const size_t si = static_cast<size_t>(i);
+        if (soa_.stage[si] != 1 || soa_.sex[si] != 1 || soa_.inseminated[si] != 0) continue;
+        if (soa_.nights_uninseminated[si] < std::numeric_limits<int16_t>::max()) {
+            ++soa_.nights_uninseminated[si];
+        }
+    }
+    st.n_females_uninseminated -= st.n_matings;
 }
 
 // ---------------------------------------------------------------------------
@@ -896,13 +1677,17 @@ void MosquitoSubmodel::adult_mortality() {
         if (soa_.stage[si] == 1) {
             const size_t idx = static_cast<size_t>(soa_.row[si]) * static_cast<size_t>(grid_w)
                              + static_cast<size_t>(soa_.col[si]);
-            double p_d = basal;
+            // Paso 8 (plan §8.6): the male has his own survival (0,773 ± 0,094,
+            // Epopa 2017 [M]), separate from the female's; the thermal curve is shared.
+            const double sex_basal =
+                (soa_.sex[si] == 0) ? species_params_.male_daily_survival : basal;
+            double p_d = sex_basal;
             if (temp != nullptr && idx < grid_size) {
                 // A cell without a finite temperature reads 25 C, as ClimateEngine::temp_at
                 // does (the committed pool route): the thermal curve applies to every cell.
                 double T = static_cast<double>(temp[idx]);
                 if (!std::isfinite(T)) T = 25.0;
-                p_d = basal * std::exp(-((T - opt_c) * (T - opt_c)) / two_sigma_sq);
+                p_d = sex_basal * std::exp(-((T - opt_c) * (T - opt_c)) / two_sigma_sq);
             }
             if (p_d < ADULT_MORT_FLOOR()) p_d = ADULT_MORT_FLOOR();
             if (p_d > ADULT_MORT_CAP())   p_d = ADULT_MORT_CAP();

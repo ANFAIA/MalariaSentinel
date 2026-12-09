@@ -140,6 +140,32 @@ public:
 
     // Threads of the host-seeking flight pass (does not change results).
     void set_flight_threads(int n) { sub_->set_flight_threads(n); }
+
+    // Non-human biting (plan individualization-calibracion-picaduras). The mode
+    // starts as `host_seeking.heuristic_mode` of the YAML; the CLI may override
+    // it. `approx` needs a registered model q (stage C2): validate_heuristic()
+    // throws a clear error without one.
+    void set_heuristic_mode(HeuristicMode m) { sub_->set_heuristic_mode(m); }
+    void set_round_model(std::shared_ptr<const RoundModel> m) { sub_->set_round_model(std::move(m)); }
+    /// Loads the trained model q (a JSON of the calibration package) and registers it. Throws
+    /// std::runtime_error unless it was trained for THIS run: the species row, the version of the
+    /// cascade (with or without the daily mobility) and the hash of the cascade's parameters must
+    /// match (plan section 6, point 10: a trained q is valid for ONE cascade).
+    void load_round_model(const std::string& path);
+    /// The same, from `<dir>/<species row>.json`.
+    void load_round_model_dir(const std::string& dir);
+    /// Version of the cascade this run flies (mobility on or off).
+    const char* cascade_version() const;
+    void set_record_reference(bool on) { sub_->set_record_reference(on); }
+    void validate_heuristic() const { sub_->validate_heuristic(); }
+    HeuristicMode heuristic_mode() const { return sub_->heuristic_mode(); }
+    const SpeciesParams& species_params() const { return species_params_; }
+    /// Writes the run manifest of the non-human biting mechanism
+    /// (`<stem>_run_manifest.json`): the mode, the model, the cascade version,
+    /// the seeds and the counters of the rounds.
+    void write_run_manifest(const std::string& path, uint64_t seed) const;
+    /// Writes the reference log (one JSON line per female-day) when it was on.
+    void write_reference_log(const std::string& path) const;
     int64_t max_population() const { return max_population_; }
 
 private:
@@ -155,6 +181,9 @@ private:
     // Extract per-cell residential human grid from the loaded HostLandscape
     // (row-major, length h*w). Empty when no landscape is loaded.
     std::vector<float> residential_human_grid() const;
+    // Same for the fraction of men per cell (`human_male_fraction`); empty when
+    // no landscape is loaded (the people grid then uses the default fraction).
+    std::vector<float> residential_male_fraction_grid() const;
 
     std::unique_ptr<HumanCompartmentGrid>   people_only_;   // people when transmission is off
     AOI                                     aoi_;
@@ -173,8 +202,10 @@ private:
     std::unique_ptr<WindField>              wind_field_;
 
     // M7.8: active species + params.
+    // The species of the run is the `species.default_species` row of the YAML
+    // (coluzzii by default); a scenario's config_overrides can change it.
     SpeciesParams species_params_ =
-        species_params_for(MosquitoSpeciesId::ANOPHELES_COLUZZII);
+        species_params_for(species_id_from_row_name(load_config().species.default_species));
 
     // M7.4: SEIR-SEI Transmission Model
     TransmissionParams                      transmission_params_;

@@ -401,6 +401,7 @@ OUTPUT
     int         month       = 6;
     int         seed        = 1;
     std::string scenario_path;   // --scenario <file.json> (plan 13.2)
+    std::string swarm_sites_path;   // --swarm-sites <swarm_sites.json> (plan §8.2, Paso 8)
     int         days        = 30;
     int         warmup_bands = 0;
     int         n_rollouts  = 1;
@@ -442,6 +443,9 @@ OUTPUT
         mal_abm_fast::load_config().transmission;
     bool   enable_transmission          = false;
     bool   debug_files                  = false;   // --debug (Paso 2b)
+    std::string heuristic_mode_arg;                // --heuristic-mode ("" = the YAML's)
+    std::string round_model_arg;                   // --round-model (a trained q, JSON)
+    std::string round_model_dir_arg;               // --round-model-dir (<dir>/<species>.json)
     float  beta_hv = static_cast<float>(transmission_cfg.beta_hv);
     float  beta_vh = static_cast<float>(transmission_cfg.beta_vh);
     int    human_incubation_days = transmission_cfg.human_incubation_days;
@@ -555,6 +559,13 @@ OUTPUT
                     "Forces SCENARIO seeding, human seeding 'none' and "
                     "initial human prevalence 0. Its seed and days must equal "
                     "--seed and --days; requires --n-rollouts 1.");
+
+    run->add_option("--swarm-sites", swarm_sites_path,
+                    "swarm_sites.json: the static swarm-site field (a JSON list of "
+                    "{id, x_m, y_m, marker_type} in projected metres of the AOI; "
+                    "manifest key 'swarm_sites'). Without it the field is generated "
+                    "from mating.swarm_markers_per_km2 with a seed derived from --seed "
+                    "and written to swarm_sites.json beside --output.");
 
     // ─── Seeding ─────────────────────────────────────────────────────────
     run->add_option("--seeding-mode", seeding_mode,
@@ -673,6 +684,25 @@ OUTPUT
         ->group("Output & Debug");
 
     // ─── Transmission (SEIR-SEI) ─────────────────────────────────────────
+    run->add_option("--heuristic-mode", heuristic_mode_arg,
+                    "Phase 1 of the non-human bites (plan "
+                    "individualization-calibracion-picaduras): 'oracle' lets the "
+                    "full perception cascade decide the human round and records the "
+                    "reference truth (expensive: calibration only); 'approx' uses "
+                    "the trained model q of the calibration package (needs "
+                    "--round-model or --round-model-dir; refused without one). "
+                    "Default: host_seeking.heuristic_mode of the YAML. The mode is "
+                    "recorded in <stem>_run_manifest.json.")
+        ->check(CLI::IsMember({"approx", "oracle"}))
+        ->group("Output & Debug");
+    run->add_option("--round-model", round_model_arg,
+                    "Trained model q (JSON written by mal_core.abm.calibration.q_package). "
+                    "Refused unless it was trained for this run's species and cascade.")
+        ->group("Output & Debug");
+    run->add_option("--round-model-dir", round_model_dir_arg,
+                    "Directory holding one trained model per species, <dir>/<species>.json "
+                    "(used when --round-model is not given). Env fallback: MAL_ROUND_MODEL_DIR.")
+        ->group("Output & Debug");
     run->add_flag("--debug", debug_files,
                   "Write the per-day debug Parquet files next to the output "
                   "(<stem>_agents, _humans [E/I/R only], _bites, _mating). "
@@ -869,6 +899,46 @@ OUTPUT
         return EXIT_FAILURE;
     }
 
+    // -- Swarm-site field (plan §8.2, Paso 8): resolved ONCE per run, shared by every
+    // rollout. A file given with --swarm-sites wins; a scenario that declares its
+    // own sites carries them; otherwise the field is generated (hard-core Poisson
+    // disk, explicit seed derived from the master seed) and written beside the output.
+    seeding_config.swarm_sites_path = swarm_sites_path;
+    if (swarm_sites_path.empty() &&
+        !(seeding_config.scenario && !seeding_config.scenario->swarm_sites.empty())) {
+        const auto& mating = mal_abm_fast::load_config().mating;
+        // A scenario is the whole population: it gets a field only when it asks for one.
+        const double density = seeding_config.scenario
+            ? seeding_config.scenario->swarm_markers_per_km2.value_or(0.0)
+            : mating.swarm_markers_per_km2;
+        if (density > 0.0) {
+            const double width_m  = static_cast<double>(aoi.cells_per_side()) * aoi.resolution_m;
+            const double height_m = static_cast<double>(mal_abm_fast::cells_per_side_h(aoi)) * aoi.resolution_m;
+            const uint64_t field_seed = mal_abm_fast::derive_substream_seed(
+                static_cast<uint64_t>(seed), "swarm_sites");
+            const auto gen = mal_abm_fast::generate_swarm_sites(
+                width_m, height_m, density, mating.swarm_min_separation_m, field_seed);
+            std::filesystem::path out_dir = std::filesystem::path(output_path).parent_path();
+            if (out_dir.empty()) out_dir = ".";
+            const std::string file = (out_dir / "swarm_sites.json").string();
+            try {
+                mal_abm_fast::write_swarm_sites_json(file, gen.sites);
+            } catch (const std::exception& e) {
+                std::cerr << "abm_run: " << e.what() << "\n";
+                return EXIT_FAILURE;
+            }
+            seeding_config.swarm_sites_path = file;
+            std::cout << "abm_run: generated " << gen.sites.size() << " swarm sites ("
+                      << density << " per km2, min separation "
+                      << mating.swarm_min_separation_m << " m, source '"
+                      << mating.swarm_markers_source << "') -> " << file << "\n";
+            if (gen.saturated) {
+                std::cerr << "abm_run: WARNING the separation left no room for the "
+                          << gen.target << " sites asked for; the field is saturated\n";
+            }
+        }
+    }
+
     // -- start_date: 1st of (year, month) ------------------------------
     // std::chrono::year/month/day are C++20. If a non-valid date is
     // given (e.g. month=13 from the caller side-stepping CLI11's
@@ -1053,6 +1123,29 @@ OUTPUT
         auto& engine = *engine_ptr;
         engine.set_max_population(max_population);
         engine.set_flight_threads(flight_threads);
+        if (!heuristic_mode_arg.empty()) {
+            engine.set_heuristic_mode(mal_abm_fast::parse_heuristic_mode(heuristic_mode_arg));
+        }
+        engine.set_record_reference(debug_files);
+        try {
+            // The model q is loaded whenever one is given (also in oracle mode: the reference
+            // log then holds the pairs (q, truth) the package scores).
+            if (!round_model_arg.empty()) {
+                engine.load_round_model(round_model_arg);
+            } else {
+                std::string dir = round_model_dir_arg;
+                if (dir.empty()) {
+                    if (const char* env = std::getenv("MAL_ROUND_MODEL_DIR")) dir = env;
+                }
+                if (!dir.empty() && engine.heuristic_mode() == mal_abm_fast::HeuristicMode::APPROX) {
+                    engine.load_round_model_dir(dir);
+                }
+            }
+            engine.validate_heuristic();     // fail fast: approx needs the model q
+        } catch (const std::exception& e) {
+            std::cerr << "abm_run: " << e.what() << "\n";
+            std::exit(EXIT_FAILURE);
+        }
 
         // -- debug instrumentation (M7.0 population-crash investigation)
         // When the user passes --debug-population, the submodel emits
@@ -1324,6 +1417,16 @@ OUTPUT
                     << ", \"n_births\": " << s.n_births
                     << ", \"n_deaths\": " << s.n_deaths
                     << ", \"n_maturation\": " << s.n_maturation
+                    << ", \"n_males_no_site\": " << s.n_males_no_site
+                    << ", \"n_females_uninseminated\": " << s.n_females_uninseminated
+                    << ", \"n_matings\": " << s.n_matings
+                    << ", \"n_swarm_arrivals\": " << s.n_swarm_arrivals
+                    << ", \"n_males_assigned\": " << s.n_males_assigned
+                    << ", \"n_sites_occupied\": " << s.n_sites_occupied
+                    << ", \"n_sites_above_reference\": " << s.n_sites_above_reference
+                    << ", \"swarm_size_max\": " << s.swarm_size_max
+                    << ", \"swarm_gini\": " << std::fixed << std::setprecision(4) << s.swarm_gini
+                    << ", \"n_sites_turnover\": " << s.n_sites_turnover
                     << ", \"eip_frac\": " << std::fixed << std::setprecision(4) << s.eip_frac
                     << "}";
                 if (di + 1 < stats_history.size()) ofs << ",";
@@ -1374,6 +1477,16 @@ OUTPUT
                 std::filesystem::path metrics(rollout_path);
                 metrics.replace_extension("");
                 engine.write_pool_metrics(metrics.string() + "_pool_metrics.json");
+            }
+            {
+                // Run manifest of the non-human bites (mode, model, cascade
+                // version, seeds, round counters); the reference log with --debug.
+                std::filesystem::path stem(rollout_path);
+                stem.replace_extension("");
+                engine.write_run_manifest(stem.string() + "_run_manifest.json", seed_rollout);
+                if (debug_files) {
+                    engine.write_reference_log(stem.string() + "_rounds_reference.jsonl");
+                }
             }
 
             // Final transmission snapshot (M7.4)

@@ -1,0 +1,148 @@
+{
+  "id": "E41",
+  "mode": "report",
+  "seed": 20262041,
+  "days": 10,
+  "replicas": 10,
+  "seeds": [
+    20262041,
+    20262042,
+    20262043,
+    20262044,
+    20262045,
+    20262046,
+    20262047,
+    20262048,
+    20262049,
+    20262050
+  ],
+  "agents": [],
+  "aquatic": [],
+  "humans": [
+    {
+      "x": 5475.0,
+      "y": 5500.0,
+      "state": "SUSCEPTIBLE",
+      "timer": 0
+    },
+    {
+      "x": 5475.0,
+      "y": 5504.0,
+      "state": "SUSCEPTIBLE",
+      "timer": 0
+    },
+    {
+      "x": 5472.0,
+      "y": 5496.0,
+      "state": "SUSCEPTIBLE",
+      "timer": 0
+    }
+  ],
+  "livestock": [],
+  "overrides": {},
+  "agents_generate": [
+    {
+      "count": 100,
+      "x": 5500.0,
+      "y": 5500.0,
+      "sex": "FEMALE",
+      "state": "HOST_SEEKING",
+      "age_days": 0
+    },
+    {
+      "count": 300,
+      "x": 5525.0,
+      "y": 5500.0,
+      "spread_m": 4.0,
+      "sex": "MALE",
+      "age_days": 0,
+      "swarm_site_id": 0
+    }
+  ],
+  "swarm_sites": [
+    {
+      "id": 0,
+      "x_m": 5525.0,
+      "y_m": 5500.0,
+      "marker_type": "firewood_pile"
+    }
+  ],
+  "variants": [
+    {
+      "label": "default",
+      "config_overrides": {
+        "species.coluzzii.p_animal": 0.0
+      }
+    },
+    {
+      "label": "w0_25",
+      "config_overrides": {
+        "species.coluzzii.p_animal": 0.0,
+        "mating.swarm_attraction_weight": 0.25
+      }
+    },
+    {
+      "label": "w4",
+      "config_overrides": {
+        "species.coluzzii.p_animal": 0.0,
+        "mating.swarm_attraction_weight": 4.0
+      }
+    },
+    {
+      "label": "q_low",
+      "config_overrides": {
+        "species.coluzzii.p_animal": 0.0,
+        "mating.male_detection_q": 0.0064
+      }
+    },
+    {
+      "label": "q_high",
+      "config_overrides": {
+        "species.coluzzii.p_animal": 0.0,
+        "mating.male_detection_q": 0.0077
+      }
+    },
+    {
+      "label": "males1500",
+      "config_overrides": {
+        "species.coluzzii.p_animal": 0.0
+      },
+      "agents_generate": [
+        {
+          "count": 100,
+          "x": 5500.0,
+          "y": 5500.0,
+          "sex": "FEMALE",
+          "state": "HOST_SEEKING",
+          "age_days": 0
+        },
+        {
+          "count": 1500,
+          "x": 5525.0,
+          "y": 5500.0,
+          "spread_m": 4.0,
+          "sex": "MALE",
+          "age_days": 0,
+          "swarm_site_id": 0
+        }
+      ]
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "report_only",
+      "applies_when": "pools_enabled",
+      "metrics": [
+        "first_bite",
+        "first_mating",
+        "first_mating_fraction",
+        "swarm_arrivals",
+        "mated_females",
+        "first_mating_of_mated"
+      ]
+    }
+  ],
+  "config_overrides": {
+    "species.coluzzii.p_animal": 0.0
+  }
+}

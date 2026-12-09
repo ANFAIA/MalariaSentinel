@@ -62,24 +62,27 @@ E01:
     reflect the old cell-scale contact rule instead of individual distance. In the
     field a female does not find a host she cannot sense.
   expected: >-
-    The female starts outside the activation band, so she cannot bite on the first
-    nights: no successful meal in the first three days. Over ten days the walk
-    (590 m of path per day) may bring her within 100 m of the person; then, and
-    only then, the cascade activates, tracks the plume and lands. With seed
-    20261117 she activates on day 4 and bites on day 5, which the first three
-    days of the previous design could not show. No oviposition, since there is
-    no breeding site. A female that never finds a host dies of starvation after
-    host_seeking.starvation_days (7) days; that is checked in E02.
+    The female starts outside the activation band, so she cannot bite a person on
+    the first nights: no successful human meal in the first three days. Over ten
+    days the walk (590 m of path per day) may bring her within 100 m of the person;
+    then, and only then, the cascade activates, tracks the plume and lands. No
+    oviposition, since there is no breeding site. With no human round a female
+    looks for an animal in her cell (the D-F rule of the non-human bites, plan
+    individualization-calibracion-picaduras): with seed 20261117 she bites animals
+    and the contact with the person (day 5 of the design before D-F) is not reached.
+    E02 checks that she is not starved while animals are in reach.
   closes: 'Step 5'
   executable_today: 'seeding-only'
   today: >-
-    The female flies the perception cascade: no bite in the first three days,
-    activation on day 4 and a bite on the identified person on day 5; the bite is
-    on the seeded person, not on a cell aggregate
+    The female flies the perception cascade: no human bite in the first three days;
+    with no human round she bites an animal of her cell (D-F), and with seed
+    20261117 no human bite follows in ten days (the activation on day 4 and the bite
+    on day 5 of the design before D-F no longer happen); a human bite, when it
+    happens, is on the seeded person, not on a cell aggregate
   verified_now:
     - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
     - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
-    - "GATE (Step 5): no successful bite in the first three days; the female is never pinned to her cell (her net displacement stays within the 590 m daily path budget)"
+    - "GATE (Step 5): no successful human bite in the first three days; the female is never pinned to her cell (her net displacement stays within the 590 m daily path budget)"
     - "GIF baseline pin: three simulated days give a ten-frame GIF (the GIF unit is the day)"
   gif: >-
     The standard transmission GIF: one frame per simulated day, cells in
@@ -118,13 +121,14 @@ E02:
   closes: 'none'
   executable_today: 'seeding-only'
   today: >-
-    The female never reaches a person 2 km away, has no meal in ten days and dies
-    of starvation on day 8 (the starvation timer reaches host_seeking.starvation_days
-    = 7)
+    The female never reaches a person 2 km away and has no human meal in ten days.
+    With no human round she looks for an animal in her cell (D-F, assumption S1) and
+    bites one on the first day, so she does not starve; she dies on day 7 of this
+    seed, not before host_seeking.starvation_days (7)
   verified_now:
     - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
     - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
-    - "GATE (Step 5): no bite in ten days, and the death of the female is a starvation death: not before day host_seeking.starvation_days (7)"
+    - "GATE (Step 5): no human bite in ten days, and the female does not die before day host_seeking.starvation_days (7); animal bites of the D-F rule do not count as human bites"
     - "Net displacement between consecutive days never exceeds the 590 m daily path budget (read from the debug agents file)"
   gif: >-
     The standard transmission GIF: one frame per simulated day, cells in
@@ -536,16 +540,17 @@ E12:
 E13:
   title: "Males and mating supply at one swarm site"
   purpose: >-
-    Reports the mating supply one swarm site can offer and how many females remain
-    uninseminated after three nights. It is a report, not a gate, because the
-    plan derives its band by hand from the supply formula before the code is
-    written.
+    Reports the mating supply one swarm site can offer and the curve of females that
+    remain uninseminated, night by night. It is a report, not a gate: since the
+    attendance rate of the females was retired (decision F revised), the demand is
+    emergent (the females that enter the capture disc of the site during the swarm
+    window) and the plan states no analytic figure for it.
   setup: >-
     Equal numbers of freshly emerged females and males in a single 1 square km
-    cell, all of whom can reach one swarm site, so every male and female is
-    assigned to it. Some males may stay loose, and the scenario measures how many.
-    The swarm marker density is meant to be fixed in the scenario; the JSON does
-    not yet carry it, and the value enters with Step 8.
+    cell and ONE swarm site (declared in the scenario as '$.swarm_sites', id 0) within
+    reach of the males. The males choose the site with weight (females in reach) x
+    (1 + males already assigned) against the loose option of weight 1, so a few may
+    stay loose. The females have no site (decision F revised).
   implies: >-
     If the supply is far from the formula, the mating model is inconsistent with
     the published rates and the uninseminated share is wrong, which matters for
@@ -553,24 +558,31 @@ E13:
     before accepting the swarm model. Because the male count sets the number of
     pairs, a mismatch appears here first.
   expected: >-
-    Report band from the formula in section 8.1. Supply per site per night equals
-    the male count times 'p_mate_male_fraction' = 0.072 [P]; for 100 males that is
-    7.2 pairs. Females present equal the female count times
-    'female_attendance_rate' = 0.1033 [P]; for 100 females that is 10.33. The
-    probability that a female is inseminated is 0.1033 x (1 - exp(-7.2/10.33)) =
-    0.0518, so about 85.2 percent of females remain uninseminated after three
-    nights [EP]. That figure is a lower bound, because available males decrease as
-    they mate. The earlier published band of 22.3 to 52.8 percent is withdrawn
-    because it cannot be derived from the formula; the implementer computes the
-    report tolerance from this arithmetic.
+    The supply is computable: M_disp(s) x 'p_mate_male_fraction' = 100 x 0.072 = 7.2
+    pairs per night [P]. The demand is NOT: the females present are those inside the
+    disc of 'swarm_capture_radius_m' (0.7 m) during the window, which comes out of the
+    perception cascade (the swarm as a source of stimulus, step 8c). The scenario therefore MEASURES the curve of
+    uninseminated females per night (`females_uninseminated_by_day` in the cohort
+    log, written to runs/_check_current/E13_mating_report.json) and publishes it as
+    the reference of the alarm; Nambunga 2021 (about 60 percent to about 90 percent
+    inseminated in one night) is only an orientation. The earlier published band of
+    22.3 to 52.8 percent is withdrawn (another unit).
   closes: 'none'
   executable_today: 'seeding-only'
   today: >-
-    Not meaningful yet: depends on Step 8 (male site assignment and swarm supply).
+    Runs through the male layer (step 8b) and the swarm stimulus of the cascade (step 8c): the
+    females that sense the site within the 30 m olfactory band of the swarm fly to its 0.7 m
+    capture disc in the swarm window, so there are pairs on the first night (the females that
+    started within about 30 m of the site). Later nights have few arrivals because the females
+    leave the site area with their daily flight; the curve is the reference, not a result to
+    tune. The mechanism is also exercised by ctest (test_mating with females placed in the disc,
+    test_swarm_stimulus with arrival by attraction).
   verified_now:
     - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
     - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
     - "Seed sensitivity: two master seeds give different mortality among the 200 seeded adults, so the sub-streams really derive from the single seed"
+    - "Male layer: at least 90 percent of the males choose the site (the rest stay loose), the females keep swarm_site_id = -1, the uninseminated curve never rises by more than the births (none here) and the pairs of the debug mating file equal the sum of the nightly pairs"
+    - "Swarm stimulus (step 8c): females arrive at the capture disc by attraction on the first night (arrivals greater than zero) and the pairs of that night are formed from the females present"
   gif: >-
     The standard transmission GIF: one frame per simulated day, cells in
     neutral grey, a one-cell scale bar, people as 1-pixel dots coloured by
@@ -1019,3 +1031,329 @@ E26:
     - "The harness evaluates its expectations only when the pool route is on"
   gif: >-
     No transmission GIF is the object of this scenario.
+
+E28:
+  title: "Adjustment of P_animal against the field human fraction (objective B)"
+  purpose: >-
+    Adjusts, species by species, the probability P_animal that a human round is
+    split to an animal in phase 2 of the non-human bite mechanism, so that the
+    fraction of human meals among the meals of a human round reproduces the field
+    human blood index h of that species. It is an ADJUSTMENT, not a validation:
+    the field value is used to fix the parameter, so it cannot validate it. Plan
+    individualization-calibracion-picaduras, decision 16 and the rule of two
+    objectives (section 5).
+  setup: >-
+    One thousand host-seeking females at the centre of cell (row 8, column 4) of
+    the synthetic 10 by 10 AOI, whose animals-to-people ratio is 1.04 times the
+    reference ratio of D-E, so the multiplier of the density is close to 1; three
+    susceptible people 5 m from them, so that the full cascade (heuristic_mode =
+    oracle) lands on a person in every human round. One day, five seeds. One
+    variant per species row (coluzzii, gambiae_ss, funestus, arabiensis; the run
+    species is species.default_species), and two report-only variants that change
+    the radius of the jump to the animal to 30 and to 50 m (the sensitivity of
+    decision 4).
+  implies: >-
+    A pass means that, for each species, the conditional human fraction h =
+    human meals / (human meals + animal meals of phase 2) falls within 0.05 of the
+    field value. It says nothing about the realism of the cascade or of the rule
+    (limitation L11), and it is circular by design: P_animal was set from the same
+    field values (objective B is an adjustment). The bites of the D-F rule, which
+    have no human round, are not part of h (plan section 4).
+  expected: >-
+    Gate on h per species, with the field values of the plan: coluzzii 0.40
+    (Abdulai et al. 2026, sum of the coluzzii cells, 59 of 147 [P]), gambiae_ss
+    0.42 (Abdulai et al. 2026, savanna, 11 of 26, small n [P]), funestus 0.89
+    (source not verified in the repository; Osae et al. 2015 report exclusively
+    anthropophagic [EP]), arabiensis 0.32 (Ashine et al. 2024, median indoor HBI of
+    32.0, Ethiopia, not Ghana [P]); band plus or minus 0.05 [EP], an engineering
+    choice because the plan does not fix the numeric width of the field range.
+    Report: for each species the fraction of human rounds, the non-human fraction
+    of all meals, and the 30 m and 50 m mean jump distance (expected 2R/3, that is
+    20 and 33 m, of a uniform disc).
+  closes: 'Calibration of the non-human bites (objective B)'
+  executable_today: 'full'
+  today: >-
+    h is 0.39 (coluzzii), 0.41 (gambiae_ss), 0.88 (funestus) and 0.30 (arabiensis)
+    in the five-seed mean, inside the band; the mean jump is 19.7 m for a 30 m
+    radius and 32.9 m for a 50 m one
+  verified_now:
+    - "The scenario expands into six variants and its configuration overrides name existing keys"
+    - "GATE: the conditional human fraction of each species is within 0.05 of the field value"
+    - "REPORT: mean jump distance 2R/3 of a uniform disc for 30 and 50 m"
+    - "Conversion rule (C++ test): in the rounds that the oracle calls human, the fraction that goes to an animal is P_animal times the multiplier of the cell"
+  gif: >-
+    No transmission GIF is the object of this scenario.
+
+E27:
+  title: "Concentration of the bites with the daily mobility of people (informative)"
+  purpose: >-
+    Measures whether letting the people move changes how concentrated the human
+    bites are. The concentration s is the share of the human bites that fall on
+    the ten most bitten people. With fixed people the females that start from one
+    point converge on the same nearest person (s about 0.58 in the Accra reference
+    run); with the daily mobility the person nearest to the point changes from one
+    phase and day to the next, which should spread the bites. It is a measurement,
+    not an acceptance criterion: the criterion of the mechanism is that it
+    reproduces the published fractions and that, switched off, the run is
+    byte-identical (plan individualization-paso-2d, sections 2 and 7.3).
+  setup: >-
+    The synthetic AOI of 10 by 10 km with N = 100 000 people drawn uniformly (density
+    1e-3 per square metre, about 31 people within the 100 m carbon dioxide radius of a
+    point), a new layout for every replica; one thousand host-seeking females at the
+    centre of the AOI and 800 pools in the square kilometre around that point under
+    5 mm of rain a day, so that new females keep emerging from it; 30 days. Ten
+    replicas (seeds 20261202 to 20261211). Two arms: control (mobility.out_radius_person_m = 0,
+    the mechanism off) and treatment (the shipped constants: four phases, R = 1 000 m,
+    the out fractions of the table of section 4.4). PLAN-DEVIATION: the plan says "a fixed pool";
+    one pool alone gives no stream of emerging females in a run this short, so the
+    females are seeded at the point and the pool is a square kilometre of generated
+    pools around it, like E-DF.
+  implies: >-
+    The pre-registered readings are informative. Plan section 7.3: a descent
+    s_treatment < s_control is predicted; if the difference is within two standard
+    deviations of s_control across the replicas (sigma_c) there is no descent and the
+    cause is investigated with measurement F; s_treatment must not exceed s_control
+    + 2 sigma_c. The delivery brief of this phase adds the reading s_treatment >=
+    0.9 s_control. A result outside them does not stop the step. The study is a
+    zero-order one: the density of people near a point is the same in both arms, only
+    WHO is nearest changes.
+  expected: >-
+    Report only. Precondition: s_control >= 0.50, otherwise E27 is marked not valid and
+    repeated with another N. Reported per arm: s, the human bites, the people bitten
+    and the share of the bites on a person who was away from the cell of her home. The
+    study file adds s_control, s_treatment, sigma_c and the two readings.
+  closes: 'Paso 2d, F3 (concentration of the bites)'
+  executable_today: 'full'
+  today: >-
+    In the ten replicas s_control is 0.928 (sigma_c 0.017) and s_treatment 0.862 (a
+    descent of 0.066, about 3.9 sigma_c; the ratio 0.93 is above 0.9); 33 people
+    are bitten in the control and 48 in the treatment, and 10 percent of the bites of the
+    treatment fall outside the cell of the home of the person bitten
+  verified_now:
+    - "The scenario expands into two arms, draws the people per replica and sends no harness key to the engine"
+    - "REPORT: s, human bites, people bitten and the share of bites away from the home cell, per arm"
+    - "The precondition s_control >= 0.50 holds"
+  gif: >-
+    No transmission GIF is the object of this scenario.
+
+E-DF:
+  title: "Smoke gate of the cycle with animals and no people (D-F)"
+  purpose: >-
+    Checks that a female with no people in reach runs the whole gonotrophic cycle
+    on animals: she bites an animal of her cell (rule D-F), lays eggs in a pool,
+    and the eggs hatch into larvae. It is a gate of smoke (does the cycle run from
+    end to end?), not a test of the biology.
+  setup: >-
+    One cell of the synthetic AOI (row 8, column 4) with its animals of
+    host_static and no people at all; 800 candidate pools generated in the cell;
+    five millimetres of rain every day for fourteen days, so the pools form and
+    fill; one hundred host-seeking females at the centre of the cell. Fixed seed
+    20262099.
+  implies: >-
+    A pass means that D-F, the blood meal on an animal, the gonotrophic cycle, the
+    search of a pool, oviposition and hatching are connected: eggs and then larvae
+    appear. It does not check intervals, number of clutches or any realism, and the
+    constants of the cycle have no cited source in the repository (limitation L6,
+    assumption S5). The animal bites assume that finding an animal is biting it
+    (assumption S1, limitation L1), which overestimates the bites where the density
+    is high.
+  expected: >-
+    Gate, binary: eggs greater than zero and larvae greater than zero at some day of
+    the run (the maximum over the days). PLAN-DEVIATION: the plan says "at the end
+    of the run", but the eggs of a clutch hatch the next day, so on the last day
+    they can be zero; the maximum over the days reads the plan's own remark ("it is
+    enough that they appear").
+  closes: 'D-F smoke gate'
+  executable_today: 'full'
+  today: >-
+    The hundred females bite animals on the first day, the first clutch (3 743 eggs)
+    appears on day 7 and hatches into 3 449 larvae on day 8
+  verified_now:
+    - "The scenario file expands, generates one hundred females and respects the frozen schema"
+    - "GATE: the maximum of eggs and of larvae over the days is greater than zero"
+  gif: >-
+    No transmission GIF is the object of this scenario.
+
+E40:
+  title: "Person against swarm: depth of band, tie roulette and swarm window"
+  purpose: >-
+    Checks the rule of competition of the two types of source of stimulus of the perception
+    cascade (plan individualization-and-movement section 4.1, option A): a person and a male
+    swarm. The source whose band is DEEPER wins (contact, visual, olfactory, CO2); on a tie of
+    band a roulette with weights pref.human for the person and swarm_attraction_weight for the
+    swarm decides; the swarm is a candidate only for a female that is not inseminated and only
+    in the swarm window. It verifies the rule, not the value of the weight, which is an
+    engineering prior [EP] calibrated in E41.
+  setup: >-
+    Ten thousand host-seeking, not inseminated females at one point of the synthetic AOI, one
+    person and one swarm site (no males: the stimulus does not depend on them), one day, three
+    seeds, species.coluzzii.p_animal = 0 so that no landing is split to an animal. The whole
+    daily flight budget is placed in the EVENING phase (activity weights 0, 1, 0, 0), the
+    phase that holds the swarm window, so that every female completes her approach. Variants:
+    tie (person and swarm 25 m away on opposite sides, both in the olfactory band, weight 1);
+    tie_w3 (the same with swarm_attraction_weight 3); depth_swarm_visual (swarm 8 m away in the
+    visual band, person 40 m away in the olfactory band); depth_person_visual (person 0.3 m
+    away in the visual band, swarm 20 m away in the olfactory band); outside_window (all the
+    flight in the NIGHT phase); inseminated (the females are already inseminated).
+  implies: >-
+    A pass means the cascade chooses its target by the depth of the band and, on a tie, with
+    the stated probabilities, and that the swarm is not a candidate outside the window or for an
+    inseminated female. It says nothing about the realism of the distances: no study measures
+    the distance from which a female detects a swarm (olfactory 30 m and visual 10 m are
+    [EP]).
+  expected: >-
+    Gate. The fraction of females that go to the swarm, arrivals / (arrivals + landings on a
+    person in the EVENING phase), is w / (w + pref.human) on a tie (0.5025 with w = 1 and
+    pref.human = 0.99; 0.7519 with w = 3), within 0.015 of the mean of three seeds (the
+    binomial standard error of 30 000 draws is 0.003); 1 when the swarm is in a deeper band;
+    0 when the person is in a deeper band; no arrival at all outside the window; 0 for an
+    inseminated female.
+  closes: 'Step 8c (swarm as a source of stimulus)'
+  executable_today: 'full'
+  today: >-
+    Tie 0.504 (target 0.503) and 0.753 (target 0.752); every other variant at its exact value
+  verified_now:
+    - "The scenario expands into six variants and its configuration overrides name existing keys"
+    - "GATE: the tie fraction, the two depth variants, the window variant and the inseminated variant meet their targets"
+  gif: >-
+    No transmission GIF is the object of this scenario.
+
+E41:
+  title: "Bite first or mate first (Charlwood 2003)"
+  purpose: >-
+    Reports, for freshly emerged females between a house and a swarm, which comes first: the
+    bite or the mating, and how many of the females that end up mated had bitten before. It is
+    the observable against which swarm_attraction_weight is read. Charlwood et al. 2003 (Sao Tome
+    and Principe, An. gambiae M form) give two numbers that point the same way but not at the same
+    quantity: 49 percent of the females that take a first blood meal are virgins (Table 1; the
+    sites range from 0.31 to 0.60), and of 198 females caught in copula 86 (43 percent) had fed as
+    virgins, so 57 percent mated before their first meal. The abstract and the discussion state the
+    49 and the 51 the other way round (49 percent mated before feeding), so the reference is
+    "about half", not a decimal. Stone et al. 2011 (laboratory mesocosm) found mating rare before a
+    meal, but a sugar meal counts as a meal there and the model has no sugar; they also found the
+    females that had taken blood inseminated MORE (71 against 41 percent). It is a report, not a
+    gate: the number depends on a weight that is an engineering prior [EP].
+  setup: >-
+    One hundred host-seeking females at one point, a house of three people 25 m to the west of it
+    and one swarm site 25 m to the east with 300 males assigned to it (the house and the swarm are
+    therefore 50 m apart, outside the 30 m olfactory band of the swarm), ten days, ten seeds,
+    species.coluzzii.p_animal = 0. Variants: default (weight 1, male_detection_q 0.00706);
+    w0_25 and w4 (swarm_attraction_weight 0.25 and 4); q_low and q_high (male_detection_q 0.0064
+    and 0.0077, the band of Diabate 2009 for a log-normal sigma between 0.5 and 0.9); males1500
+    (1500 males at the site). The sweeps of the calibration, with seven variants and 10
+    replicas, are in calibration/swarm_8c.
+  implies: >-
+    The first night decides the first action: in the EVENING phase the house and the swarm are
+    both in the olfactory band and a roulette sends the female to the swarm with probability
+    w / (w + pref.human); at the swarm she is inseminated with probability 1 - (1 - q)^M. The
+    fraction that mates first is therefore close to w / (w + 0.99) x (1 - (1 - q)^M), within 0.03
+    (0.443 for the default, measured 0.466). The weight is the lever; q moves it by 0.02 inside its
+    band; past about a thousand males the insemination probability is 1 and more males change
+    nothing. A female that bit first is not lost to the swarm: not host seeking, she flies the
+    swarm window alone each evening (same cascade, same radii), and she mates if she reaches the
+    disc. The house is 50 m from the swarm, so she starts outside its band and reaches it only by
+    chance (the exploration of her flight), which is why the fraction of the mated that mated first
+    is 0.79 and not the 0.5 that a female inside the band would give; with weight 0.25 it is 0.51.
+    A weight that reproduces "about half" is a calibration of an engineering prior, not a
+    measurement of the attraction of the swarm.
+  expected: >-
+    Report. For each female the first of her first landing on a person and her mating, with the
+    mating of a night placed in the EVENING phase. The fraction that mates first (over the
+    females that bite or mate, and over the mated ones) is reported next to the references above.
+    Asserted are the mechanism (the fraction grows with the weight, follows the closed form within
+    0.04, moves little with q and saturates with the males) and that some of the mated females had
+    bitten first; not the 0.49.
+  closes: 'none'
+  executable_today: 'full'
+  today: >-
+    Ten replicas, male detection rule and swarm-only flight of the females that are not host
+    seeking. The fraction that mates first is 0.466 by default, 0.181 with weight 0.25, 0.732 with
+    weight 4, 0.44 and 0.48 with q at the ends of its band, 0.521 with 1500 males. Over the mated
+    females the fraction that mated before their first bite is 0.79 by default (0.51 with weight
+    0.25, 0.92 with weight 4); Charlwood 2003 gives 0.57 in the females caught in copula. Before the
+    swarm-only flight (the engine filtered the swarm to the host-seeking state) it was 0.99
+  verified_now:
+    - "The scenario expands into six variants and its configuration overrides name existing keys"
+    - "REPORT: the first action of every female is classified, the fraction that mates first follows w / (w + pref.human) x (1 - (1 - q)^M) within 0.04, grows with swarm_attraction_weight, saturates with the males, and the females that bit first mate on a later night"
+  gif: >-
+    The standard transmission GIF. For E41 look for the females leaving the common point towards
+    the house or the swarm marker, and for the ones that come back to the swarm on a later evening.
+
+E42:
+  title: "Queue of not inseminated females (cohort by age)"
+  purpose: >-
+    Measures how many females of one cohort of newly emerged, host-seeking females stay
+    uninseminated in a village with a field of swarm markers, day by day, and what they do while
+    they wait (bites). The cohort is seeded at age 0 and nothing else is seeded, so the day of the
+    run is the age of the female: the day-k value is the fraction of the females alive at age k
+    that are not inseminated, with the number alive next to it. It is a report, not a gate: no
+    number of the model is compared with a threshold here, and the references are read in the
+    expected field. The queue is emergent (plan section 4.1 and 8.1): it comes out of the male
+    detection rule, the reach of the females and the window; there is no rule of queue.
+  setup: >-
+    A village: 150 host-seeking females at age 0 over a disc of 120 m radius, 300 males at age 0
+    over a disc of 60 m, six swarm sites on a grid (40 m apart), twenty people over a disc of 100
+    m, fourteen days, ten seeds (20262042 to 20262051), species.coluzzii.p_animal = 0. The swarm
+    uses the male detection rule of plan section 8.1: each female in the capture disc is
+    inseminated with probability 1 - (1 - q)^M, q = mating.male_detection_q = 0.00706. Variant
+    isolated_pool: the females and the people are 350 m east of the sites, beyond
+    swarm_olfactory_radius_m (no site in reach). Variant reach_top: the olfactory and visual bands
+    at the top of their bands (70 m and 20 m). A female that is not inseminated flies the swarm
+    window every evening in any state in which she is not looking for a place to lay (host seeking,
+    and also teneral, blood fed, resting, egg maturing, gravid: the swarm-only flight of the
+    cascade), so a female that bit comes back to the swarm. The sweeps of the calibration are in
+    calibration/swarm_8c.
+  implies: >-
+    The field says the cohort mates early. Charlwood et al. 2003 (Malaria J 2:9, Sao Tome,
+    Anopheles gambiae): about half of the females mated on the second night after emergence before
+    feeding and half on the third night after feeding (the paper states the 49 and the 51 both
+    ways; 43 % of the 198 females caught in copula had fed as virgins); all the newly emerged
+    females fed on the second night and became gonotrophically active on the third [P, one site]. Dao et al. 2008
+    (J Med Entomol 45:643, Niono, Mali, M form, wild females of all ages): insemination in entry
+    and exit traps 38 to 69 percent; unfed females 20 to 46 percent; about 88 percent of the
+    matings in outdoor swarms and about 12 percent indoors (estimate) [P, field, mixed ages].
+    Bimbile Somda et al. 2018 (PLoS ONE 13:e0205966, Burkina Faso, An. arabiensis): 98.5 percent
+    of 1,439 dissected females inseminated; 2.97 percent of the females caught in copula had fed
+    [P, dissection, all ages]. So a cohort that is still 90 percent or more uninseminated after
+    the first week is far from the cohort timing of Charlwood, and a field population at 38 to 98
+    percent inseminated is not reproduced by a queue of 64 percent on day 14. The calibration of
+    q is calibrated against Diabate et al. 2009 (Proc R Soc B 276:4215: 47 of 455 tethered virgin
+    females released into 94 M-form swarms were inseminated, a lower bound on the arrival at a
+    swarm) [M, calibrated in the engine].
+  expected: >-
+    Report. The expectation is not a single number. The references describe a cohort that is
+    largely inseminated within two to three nights and a field population that is 38 to 98
+    percent inseminated; the report states the distance and does not hide it. Known gaps that
+    make the comparison partial and that belong to a separate plan, not to this scenario: (1) the
+    engine does not track the age of adult females (stage_age is days in the current stage and is
+    never advanced for the adults), so the age of this report is the day of the run; (2) the males
+    are not aged and attend the swarm from their first night, while Sawadogo et al. 2013 (J Med
+    Entomol 50:285) find that 86 to 90 percent of the males caught in swarms are older than four
+    days and that insemination peaks with males of four to eight days; (3) there is no
+    pre-emergence phase (no warm-up): males and females are both seeded on day 0 and the males
+    receive their site on day 1; (4) no indoor mating (Dao 2008 estimates about 12 percent of the
+    matings). Nambunga et al. 2021 (Parasites and Vectors 14:514) is not a reference for An.
+    gambiae: it studies An. funestus and An. arabiensis, and its 60 to 90 percent are indoor
+    values, not the curve of a closed cohort; it is not used here as a target.
+  closes: 'none'
+  executable_today: 'full'
+  today: >-
+    Ten replicas, male detection rule and swarm-only flight of the females that are not host
+    seeking, on the synthetic AOI rebuilt for the session (the isolated pool is sensitive to it).
+    Village: 94.6 percent of the females uninseminated on day 1, 80.3 on day 3, 67.5 on day 7 and
+    64.1 on day 14; 35.9 of the 150 females mated in fourteen days (8.7 before the swarm-only
+    flight); swarm_arrivals 306.5 (female nights in a capture disc); 75 percent of the mated
+    females had bitten before mating (8 percent before); the females still uninseminated at the end
+    bite 2.0 times. Isolated pool: 100 percent uninseminated on day 1 and 95.5 on day 14, 2.5
+    mated, 18.3 arrivals (the males choose their site by the females they reach on day 1, so the
+    sites in reach of the few females that start near them hold the males; the others are empty).
+    Reach at the top of the bands: 85.4 percent on day 1 and 41.6 on day 14, 63.0 mated, 496
+    arrivals. The reach of the females is the lever; the digesting females that wander in the
+    swarm window explore at random like the host-seeking ones, so part of the matings of the
+    cohort are by chance.
+  verified_now:
+    - "The scenario expands into three variants and its configuration overrides name existing keys"
+    - "REPORT: the queue metrics are written for the three variants; the isolated pool mates less than a tenth of the village; the reach variant mates more than the village and leaves fewer females uninseminated"
+  gif: >-
+    The standard transmission GIF. For E42 look for the females that stay far from the markers
+    and for the bites they make while they wait.

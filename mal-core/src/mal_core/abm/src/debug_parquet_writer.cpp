@@ -108,6 +108,9 @@ struct DebugParquetWriter::Impl {
     std::vector<float> a_x, a_y; std::vector<int32_t> a_row, a_col, a_age;
     std::vector<std::string> a_gono, a_stage, a_vec; 
     bool pools = false; std::vector<int64_t> a_pool;   // pool route only
+    std::vector<int32_t> a_site, a_nights; std::vector<uint8_t> a_insem;   // male layer (Paso 8)
+    // mating events
+    std::vector<int32_t> m_day, m_site; std::vector<int64_t> m_male, m_female;
     // humans
     std::vector<int32_t> h_day; std::vector<int64_t> h_id; std::vector<float> h_x, h_y;
     std::vector<int32_t> h_cell, h_timer; std::vector<std::string> h_state;
@@ -149,6 +152,9 @@ void DebugParquetWriter::record_day(const Engine& engine, int day) {
         m.a_stage.emplace_back(cascade_stage_name(static_cast<CascadeStage>(
             si < soa.cascade_stage.size() ? soa.cascade_stage[si] : 0)));
         m.a_vec.emplace_back(vector_name(soa.vector_state[si]));
+        m.a_site.push_back(soa.swarm_site_id[si]);
+        m.a_insem.push_back(soa.inseminated[si]);
+        m.a_nights.push_back(soa.nights_uninseminated[si]);
         if (engine.pools() != nullptr) {
             m.pools = true;
             const uint32_t pid = soa.target_pool_id[si];
@@ -167,6 +173,12 @@ void DebugParquetWriter::record_day(const Engine& engine, int day) {
             m.h_timer.push_back(p.timer[i]);
             m.h_state.emplace_back(human_name(p.state[i]));
         }
+    }
+    for (const MatingEvent& e : engine.submodel().mating_events_today()) {
+        m.m_day.push_back(day);
+        m.m_male.push_back(e.male_uid);
+        m.m_female.push_back(e.female_uid);
+        m.m_site.push_back(e.swarm_site_id);
     }
     for (const BiteEvent& e : engine.submodel().bite_ledger().events_today()) {
         m.b_day.push_back(day);
@@ -196,13 +208,18 @@ std::vector<std::string> DebugParquetWriter::finish() {
             arrow::field("col", arrow::int32()), arrow::field("age_days", arrow::int32()),
             arrow::field("gonotrophic_state", arrow::utf8()),
             arrow::field("cascade_stage", arrow::utf8()),
-            arrow::field("vector_state", arrow::utf8())});
+            arrow::field("vector_state", arrow::utf8()),
+            arrow::field("swarm_site_id", arrow::int32()),
+            arrow::field("inseminated", arrow::boolean()),
+            arrow::field("nights_uninseminated", arrow::int32())});
         auto t = arrow::Table::Make(schema, {
             column<arrow::Int32Builder>(m.a_day), column<arrow::Int64Builder>(m.a_uid),
             column<arrow::Int8Builder>(m.a_sex), column<arrow::FloatBuilder>(m.a_x),
             column<arrow::FloatBuilder>(m.a_y), column<arrow::Int32Builder>(m.a_row),
             column<arrow::Int32Builder>(m.a_col), column<arrow::Int32Builder>(m.a_age),
-            str_column(m.a_gono), str_column(m.a_stage), str_column(m.a_vec)});
+            str_column(m.a_gono), str_column(m.a_stage), str_column(m.a_vec),
+            column<arrow::Int32Builder>(m.a_site), bool_column(m.a_insem),
+            column<arrow::Int32Builder>(m.a_nights)});
         if (m.pools) {
             auto added = t->AddColumn(
                 t->num_columns(), arrow::field("pool_id", arrow::int64()),
@@ -249,15 +266,16 @@ std::vector<std::string> DebugParquetWriter::finish() {
         paths.push_back(m.stem + "_bites.parquet");
         write_table(paths.back(), t);
     }
-    {   // mating: schema only until the male layer exists (Paso 8)
+    {   // mating: one row per pair formed at a swarm site (Paso 8)
         auto schema = arrow::schema({
             arrow::field("day", arrow::int32()), arrow::field("male_uid", arrow::int64()),
             arrow::field("female_uid", arrow::int64()), arrow::field("swarm_site_id", arrow::int32()),
             arrow::field("inseminated", arrow::boolean())});
-        std::vector<int32_t> e32; std::vector<int64_t> e64; std::vector<uint8_t> eb;
+        const std::vector<uint8_t> all_inseminated(m.m_day.size(), 1);   // every row is a pair
         auto t = arrow::Table::Make(schema, {
-            column<arrow::Int32Builder>(e32), column<arrow::Int64Builder>(e64),
-            column<arrow::Int64Builder>(e64), column<arrow::Int32Builder>(e32), bool_column(eb)});
+            column<arrow::Int32Builder>(m.m_day), column<arrow::Int64Builder>(m.m_male),
+            column<arrow::Int64Builder>(m.m_female), column<arrow::Int32Builder>(m.m_site),
+            bool_column(all_inseminated)});
         paths.push_back(m.stem + "_mating.parquet");
         write_table(paths.back(), t);
     }

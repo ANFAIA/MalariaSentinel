@@ -58,6 +58,10 @@
 \expandafter\def\csname ms@k@habitat_types.dynamics.wetland_persistent\endcsname{"persistent"}
 \expandafter\def\csname ms@k@habitat_types.dynamics.wetland_pluvial\endcsname{"pluvial"}
 \expandafter\def\csname ms@k@habitat_types.types\endcsname{"surface\_persistent, wetland\_persistent, urban\_persistent, wetland\_pluvial, open\_pluvial, crop\_pluvial"}
+\expandafter\def\csname ms@k@host_seeking.animal_jump_radius_m\endcsname{50.0}
+\expandafter\def\csname ms@k@host_seeking.animal_ratio_reference\endcsname{0.406}
+\expandafter\def\csname ms@k@host_seeking.animal_search_radius_m\endcsname{50.0}
+\expandafter\def\csname ms@k@host_seeking.heuristic_mode\endcsname{"approx"}
 \expandafter\def\csname ms@k@host_seeking.indoor_attraction_add\endcsname{0.72}
 \expandafter\def\csname ms@k@host_seeking.indoor_fraction_rural\endcsname{0.3}
 \expandafter\def\csname ms@k@host_seeking.indoor_fraction_urban\endcsname{0.72}
@@ -86,20 +90,42 @@
 \expandafter\def\csname ms@k@integration.plume_memory_s\endcsname{0.7}
 \expandafter\def\csname ms@k@larva.capacity_per_m2\endcsname{1605.0}
 \expandafter\def\csname ms@k@larva.survival_s0\endcsname{0.532}
-\expandafter\def\csname ms@k@mating.female_attendance_rate\endcsname{0.1033}
 \expandafter\def\csname ms@k@mating.local_swarm_male_offer_factor\endcsname{0.0}
+\expandafter\def\csname ms@k@mating.male_detection_q\endcsname{0.00706}
+\expandafter\def\csname ms@k@mating.male_female_detection_distance_m\endcsname{0.2}
 \expandafter\def\csname ms@k@mating.male_females_per_night_max\endcsname{3}
-\expandafter\def\csname ms@k@mating.male_move_capacity_m\endcsname{50.0}
 \expandafter\def\csname ms@k@mating.male_swarm_reference_size\endcsname{100.0}
 \expandafter\def\csname ms@k@mating.p_mate_male_fraction\endcsname{0.072}
 \expandafter\def\csname ms@k@mating.p_mate_pairs_per_individual\endcsname{0.167}
 \expandafter\def\csname ms@k@mating.p_mate_size_exponent\endcsname{0.0}
-\expandafter\def\csname ms@k@mating.rain_suppresses_swarming\endcsname{true}
-\expandafter\def\csname ms@k@mating.swarm_duration_min\endcsname{28.3}
-\expandafter\def\csname ms@k@mating.swarm_height_m\endcsname{2.87}
-\expandafter\def\csname ms@k@mating.swarm_markers_per_km2\endcsname{1.0}
+\expandafter\def\csname ms@k@mating.pairs_intercept\endcsname{4.1}
+\expandafter\def\csname ms@k@mating.pairs_per_male_slope\endcsname{0.072}
+\expandafter\def\csname ms@k@mating.swarm_attraction_size_exponent\endcsname{0.0}
+\expandafter\def\csname ms@k@mating.swarm_attraction_weight\endcsname{1.0}
+\expandafter\def\csname ms@k@mating.swarm_capture_radius_m\endcsname{0.7}
+\expandafter\def\csname ms@k@mating.swarm_markers_per_km2\endcsname{775.0}
 \expandafter\def\csname ms@k@mating.swarm_markers_source\endcsname{"engineering prior"}
-\expandafter\def\csname ms@k@mating.swarm_start_min_after_sunset\endcsname{5.0}
+\expandafter\def\csname ms@k@mating.swarm_min_separation_m\endcsname{0.0}
+\expandafter\def\csname ms@k@mating.swarm_olfactory_radius_m\endcsname{30.0}
+\expandafter\def\csname ms@k@mating.swarm_radius_m\endcsname{0.5}
+\expandafter\def\csname ms@k@mating.swarm_size_peak_max_observed\endcsname{940.0}
+\expandafter\def\csname ms@k@mating.swarm_size_peak_mean\endcsname{240.0}
+\expandafter\def\csname ms@k@mating.swarm_size_peak_sd\endcsname{188.0}
+\expandafter\def\csname ms@k@mating.swarm_visual_radius_m\endcsname{10.0}
+\expandafter\def\csname ms@k@mobility.indoor_fraction.DAWN\endcsname{0.97}
+\expandafter\def\csname ms@k@mobility.indoor_fraction.DAY\endcsname{0.53}
+\expandafter\def\csname ms@k@mobility.indoor_fraction.EVENING\endcsname{0.76}
+\expandafter\def\csname ms@k@mobility.indoor_fraction.NIGHT\endcsname{0.99}
+\expandafter\def\csname ms@k@mobility.male_fraction_default\endcsname{0.5}
+\expandafter\def\csname ms@k@mobility.out_fraction.DAWN.female\endcsname{0.07}
+\expandafter\def\csname ms@k@mobility.out_fraction.DAWN.male\endcsname{0.07}
+\expandafter\def\csname ms@k@mobility.out_fraction.DAY.female\endcsname{0.17}
+\expandafter\def\csname ms@k@mobility.out_fraction.DAY.male\endcsname{0.23}
+\expandafter\def\csname ms@k@mobility.out_fraction.EVENING.female\endcsname{0.23}
+\expandafter\def\csname ms@k@mobility.out_fraction.EVENING.male\endcsname{0.31}
+\expandafter\def\csname ms@k@mobility.out_fraction.NIGHT.female\endcsname{0.06}
+\expandafter\def\csname ms@k@mobility.out_fraction.NIGHT.male\endcsname{0.06}
+\expandafter\def\csname ms@k@mobility.out_radius_person_m\endcsname{1000.0}
 \expandafter\def\csname ms@k@oviposition.edge_weight\endcsname{0.3}
 \expandafter\def\csname ms@k@oviposition.none_weight\endcsname{0.3}
 \expandafter\def\csname ms@k@oviposition.perception_radius_m\endcsname{70.0}
@@ -148,6 +174,7 @@
 \expandafter\def\csname ms@k@species.arabiensis.male_ratio\endcsname{0.5}
 \expandafter\def\csname ms@k@species.arabiensis.meal_size_min_ul\endcsname{0.1}
 \expandafter\def\csname ms@k@species.arabiensis.olfactory_radius_m\endcsname{50.0}
+\expandafter\def\csname ms@k@species.arabiensis.p_animal\endcsname{0.68}
 \expandafter\def\csname ms@k@species.arabiensis.plume_memory_s\endcsname{0.7}
 \expandafter\def\csname ms@k@species.arabiensis.pref.cattle\endcsname{0.2}
 \expandafter\def\csname ms@k@species.arabiensis.pref.goat\endcsname{0.15}
@@ -190,6 +217,7 @@
 \expandafter\def\csname ms@k@species.coluzzii.male_ratio\endcsname{0.5}
 \expandafter\def\csname ms@k@species.coluzzii.meal_size_min_ul\endcsname{0.1}
 \expandafter\def\csname ms@k@species.coluzzii.olfactory_radius_m\endcsname{50.0}
+\expandafter\def\csname ms@k@species.coluzzii.p_animal\endcsname{0.6}
 \expandafter\def\csname ms@k@species.coluzzii.plume_memory_s\endcsname{0.7}
 \expandafter\def\csname ms@k@species.coluzzii.pref.cattle\endcsname{0.005}
 \expandafter\def\csname ms@k@species.coluzzii.pref.goat\endcsname{0.003}
@@ -233,6 +261,7 @@
 \expandafter\def\csname ms@k@species.funestus.male_ratio\endcsname{0.5}
 \expandafter\def\csname ms@k@species.funestus.meal_size_min_ul\endcsname{0.1}
 \expandafter\def\csname ms@k@species.funestus.olfactory_radius_m\endcsname{50.0}
+\expandafter\def\csname ms@k@species.funestus.p_animal\endcsname{0.11}
 \expandafter\def\csname ms@k@species.funestus.plume_memory_s\endcsname{0.7}
 \expandafter\def\csname ms@k@species.funestus.pref.cattle\endcsname{0.005}
 \expandafter\def\csname ms@k@species.funestus.pref.goat\endcsname{0.003}
@@ -275,6 +304,7 @@
 \expandafter\def\csname ms@k@species.gambiae_ss.male_ratio\endcsname{0.5}
 \expandafter\def\csname ms@k@species.gambiae_ss.meal_size_min_ul\endcsname{0.1}
 \expandafter\def\csname ms@k@species.gambiae_ss.olfactory_radius_m\endcsname{50.0}
+\expandafter\def\csname ms@k@species.gambiae_ss.p_animal\endcsname{0.58}
 \expandafter\def\csname ms@k@species.gambiae_ss.plume_memory_s\endcsname{0.7}
 \expandafter\def\csname ms@k@species.gambiae_ss.pref.cattle\endcsname{0.005}
 \expandafter\def\csname ms@k@species.gambiae_ss.pref.goat\endcsname{0.003}
@@ -317,6 +347,7 @@
 \expandafter\def\csname ms@k@species.melas.male_ratio\endcsname{0.5}
 \expandafter\def\csname ms@k@species.melas.meal_size_min_ul\endcsname{0.1}
 \expandafter\def\csname ms@k@species.melas.olfactory_radius_m\endcsname{50.0}
+\expandafter\def\csname ms@k@species.melas.p_animal\endcsname{0.01}
 \expandafter\def\csname ms@k@species.melas.plume_memory_s\endcsname{0.7}
 \expandafter\def\csname ms@k@species.melas.pref.cattle\endcsname{0.005}
 \expandafter\def\csname ms@k@species.melas.pref.goat\endcsname{0.003}
@@ -365,6 +396,7 @@
 \expandafter\def\csname ms@k@species.stephensi.male_ratio\endcsname{0.5}
 \expandafter\def\csname ms@k@species.stephensi.meal_size_min_ul\endcsname{0.1}
 \expandafter\def\csname ms@k@species.stephensi.olfactory_radius_m\endcsname{50.0}
+\expandafter\def\csname ms@k@species.stephensi.p_animal\endcsname{0.3}
 \expandafter\def\csname ms@k@species.stephensi.plume_memory_s\endcsname{0.7}
 \expandafter\def\csname ms@k@species.stephensi.pref.cattle\endcsname{0.15}
 \expandafter\def\csname ms@k@species.stephensi.pref.goat\endcsname{0.05}
@@ -406,7 +438,7 @@
 \expandafter\def\csname ms@k@transmission.initial_vector_infected_frac\endcsname{0.0}
 \expandafter\def\csname ms@k@urban.beta_urban\endcsname{0.75}
 \expandafter\def\csname ms@k@urban.rain_pools_built_damage\endcsname{0.3}
-\expandafter\def\csname ms@k@version\endcsname{4}
+\expandafter\def\csname ms@k@version\endcsname{7}
 \expandafter\def\csname ms@k@wildlife.class_suitability.bare\endcsname{0.2}
 \expandafter\def\csname ms@k@wildlife.class_suitability.built\endcsname{0.05}
 \expandafter\def\csname ms@k@wildlife.class_suitability.crops\endcsname{0.3}

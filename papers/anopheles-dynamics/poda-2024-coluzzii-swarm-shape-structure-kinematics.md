@@ -80,3 +80,10 @@ wall-escape behaviour and by the small arena; the paper's own model is a
 
 CC BY-NC 4.0 (© 2024 Poda et al; iScience — non-commercial reuse only).
 Open-access copy: https://pmc.ncbi.nlm.nih.gov/articles/PMC11546533/
+
+## Caveat added 2026-12-06 (full text re-read)
+
+The measurements are of **male** swarms. That females use the ground marker and sunset
+horizon to join the swarm is stated by the authors as an **assumption** ("on the assumption
+that both male and female mosquitoes use swarm markers", refs 20, 21, 23), not as a result.
+Do not cite this paper for a female detection distance.

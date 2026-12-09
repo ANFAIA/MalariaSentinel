@@ -474,7 +474,9 @@ ScenarioSpec load_scenario_spec(const std::string& path) {
                 "livestock", "overrides", "variants", "expectations",
                 // pool route (plan charcas-individuales, DIP section 2)
                 "pools", "z_fixed", "rain_series_mm", "rain_sample", "salinity_psu",
-                "females", "observe_from_day"},
+                "females", "observe_from_day",
+                // male layer (plan §8, Paso 8)
+                "swarm_sites", "swarm_markers_per_km2"},
                path, "$");
 
     ScenarioSpec spec;
@@ -513,7 +515,8 @@ ScenarioSpec load_scenario_spec(const std::string& path) {
     for (size_t i = 0; i < root.at("agents").size(); ++i) {
         const std::string where = "$.agents[" + std::to_string(i) + "]";
         const Json& a = root.at("agents")[i];
-        check_keys(a, {"x", "y", "sex", "state", "age_days", "infective"}, path, where);
+        check_keys(a, {"x", "y", "sex", "state", "age_days", "infective", "swarm_site_id",
+                       "inseminated"}, path, where);
         ScenarioAgent ag;
         ag.x = number_field(a, "x", path, where);
         ag.y = number_field(a, "y", path, where);
@@ -534,6 +537,20 @@ ScenarioSpec load_scenario_spec(const std::string& path) {
                 scenario_fail(path, where + ".infective", "must be a boolean");
             }
             ag.infective = a.at("infective").get<bool>();
+        }
+        if (a.contains("swarm_site_id")) {
+            const auto& v = a.at("swarm_site_id");
+            if (!v.is_number_integer() || v.get<int64_t>() < -1) {
+                scenario_fail(path, where + ".swarm_site_id",
+                              "must be an integer >= -1 (-1 = no site)");
+            }
+            ag.swarm_site_id = static_cast<int32_t>(v.get<int64_t>());
+        }
+        if (a.contains("inseminated")) {
+            if (!a.at("inseminated").is_boolean()) {
+                scenario_fail(path, where + ".inseminated", "must be a boolean");
+            }
+            ag.inseminated = a.at("inseminated").get<bool>();
         }
         spec.agents.push_back(ag);
     }
@@ -715,6 +732,53 @@ ScenarioSpec load_scenario_spec(const std::string& path) {
             else scenario_fail(path, where + ".state", "must be 'gravid' or 'host_seeking'");
             spec.agents.push_back(ag);
             ++spec.n_females;
+        }
+    }
+    // -- male layer (plan §8, Paso 8): the explicit swarm sites of the scenario
+    // (same entries as the swarm_sites.json artefact) and, alternatively, the
+    // density of a field generated for it.
+    if (root.contains("swarm_sites")) {
+        if (!root.at("swarm_sites").is_array()) {
+            scenario_fail(path, "$.swarm_sites", "must be an array");
+        }
+        std::set<int32_t> sids;
+        for (size_t i = 0; i < root.at("swarm_sites").size(); ++i) {
+            const std::string where = "$.swarm_sites[" + std::to_string(i) + "]";
+            const Json& sj = root.at("swarm_sites")[i];
+            check_keys(sj, {"id", "x_m", "y_m", "marker_type"}, path, where);
+            SwarmSite st;
+            const double id = number_field(sj, "id", path, where);
+            if (id < 0.0 || id != std::floor(id)) {
+                scenario_fail(path, where + ".id", "must be a non-negative integer");
+            }
+            st.id = static_cast<int32_t>(id);
+            st.x_m = number_field(sj, "x_m", path, where);
+            st.y_m = number_field(sj, "y_m", path, where);
+            if (!sj.contains("marker_type") || !sj.at("marker_type").is_string()) {
+                scenario_fail(path, where + ".marker_type", "required string");
+            }
+            st.marker_type = sj.at("marker_type").get<std::string>();
+            if (!sids.insert(st.id).second) scenario_fail(path, where + ".id", "repeated id");
+            spec.swarm_sites.push_back(std::move(st));
+        }
+    }
+    if (root.contains("swarm_markers_per_km2")) {
+        if (root.contains("swarm_sites")) {
+            scenario_fail(path, "$.swarm_markers_per_km2", "excludes swarm_sites");
+        }
+        const double d = number_field(root, "swarm_markers_per_km2", path, "$");
+        if (d < 0.0) scenario_fail(path, "$.swarm_markers_per_km2", "must be >= 0");
+        spec.swarm_markers_per_km2 = d;
+    }
+    if (!spec.swarm_sites.empty()) {
+        std::set<int32_t> known;
+        for (const auto& st : spec.swarm_sites) known.insert(st.id);
+        for (size_t i = 0; i < spec.agents.size(); ++i) {
+            const int32_t sid = spec.agents[i].swarm_site_id;
+            if (sid >= 0 && known.count(sid) == 0) {
+                scenario_fail(path, "$.agents[" + std::to_string(i) + "].swarm_site_id",
+                              "site " + std::to_string(sid) + " is not in $.swarm_sites");
+            }
         }
     }
     if (root.contains("observe_from_day")) {

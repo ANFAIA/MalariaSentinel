@@ -9,6 +9,9 @@ from typing import Any
 
 log = logging.getLogger(__name__)
 
+# The trained models q of the calibration package, one `<species row>.json` each (stage C2).
+DEFAULT_ROUND_MODEL_DIR = Path(__file__).resolve().parents[3] / "config" / "round_models"
+
 class CppAbmWrapper:
     """Thin Python wrapper that drives the compiled C++ ABM binary.
 
@@ -144,6 +147,9 @@ def run_abm_from_manifest(
     ``scenario:<id>``) and is forwarded to the binary as ``--scenario``. It is
     looked up by id only; an undeclared id is an explicit error.
 
+    The optional manifest key ``swarm_sites`` (the static swarm-site field, plan §8.2)
+    is forwarded as ``--swarm-sites``; without it the binary generates the field.
+
     ``use_lc_artifact`` forwards the 100 m land-cover class-count artefact
     (manifest key ``lc_class_fractions_100m``, contract ``habitat`` 5.0) as
     ``--lc-class-fractions``, after validating that it exists and carries the
@@ -159,7 +165,9 @@ def run_abm_from_manifest(
     and vector seeding/exposure/EIP event counts. This is distinct from the
     legacy ``emit_transmission_log`` daily summary JSON.
     """
-    from mal_core.download.catalog import INGEST_ARTIFACTS, resolve, resolve_scenario
+    from mal_core.download.catalog import (
+        INGEST_ARTIFACTS, resolve, resolve_scenario, resolve_swarm_sites,
+    )
     from mal_core.download.manifest import validate_completeness
 
     data_root = Path(data_root) if data_root else None
@@ -266,6 +274,12 @@ def run_abm_from_manifest(
         flags["wind_field"] = wind_path
     if scenario_path is not None:
         flags["scenario"] = str(scenario_path)
+    # Swarm-site field (plan §8.2): optional manifest key ``swarm_sites``. Declared =
+    # the AOI's persistent field, passed as ``--swarm-sites``; undeclared = the binary
+    # generates one per run and writes ``swarm_sites.json`` beside the output.
+    swarm_sites_path = resolve_swarm_sites(aoi, data_dir=data_dir, data_root=data_root)
+    if swarm_sites_path is not None:
+        flags["swarm_sites"] = str(swarm_sites_path)
 
     # Native in-process GIF (plan 04). `gif` arrives in three shapes:
     #   None/False   -> no GIF
@@ -292,6 +306,14 @@ def run_abm_from_manifest(
         value = kwargs.pop(key, None)
         if value is not None:
             flags[key] = value
+
+    # Non-human bites, phase 1 (plan individualization-calibracion-picaduras, stage C2): the
+    # default heuristic mode is `approx`, which needs the trained model q of the calibration
+    # package. Unless the caller names a model (`round_model`, `round_model_dir`) or runs the
+    # `oracle`, the shipped models of the species are passed.
+    if (kwargs.get("heuristic_mode") != "oracle" and "round_model" not in kwargs
+            and "round_model_dir" not in kwargs and DEFAULT_ROUND_MODEL_DIR.is_dir()):
+        flags["round_model_dir"] = str(DEFAULT_ROUND_MODEL_DIR)
 
     flags.update(kwargs)
 

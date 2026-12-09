@@ -1,0 +1,203 @@
+{
+  "id": "E28",
+  "mode": "gate",
+  "seed": 20262028,
+  "days": 1,
+  "replicas": 5,
+  "seeds": [
+    20262028,
+    20262029,
+    20262030,
+    20262031,
+    20262032
+  ],
+  "agents_generate": {
+    "count": 1000,
+    "x": 4500.0,
+    "y": 1500.0,
+    "sex": "FEMALE",
+    "state": "HOST_SEEKING",
+    "age_days": 0
+  },
+  "agents": [],
+  "aquatic": [],
+  "humans": [
+    {
+      "x": 4505.0,
+      "y": 1500.0,
+      "state": "SUSCEPTIBLE",
+      "timer": 0
+    },
+    {
+      "x": 4495.0,
+      "y": 1500.0,
+      "state": "SUSCEPTIBLE",
+      "timer": 0
+    },
+    {
+      "x": 4500.0,
+      "y": 1505.0,
+      "state": "SUSCEPTIBLE",
+      "timer": 0
+    }
+  ],
+  "livestock": [],
+  "overrides": {},
+  "tolerances": {
+    "h_given_human_round_abs": 0.05
+  },
+  "variants": [
+    {
+      "label": "coluzzii",
+      "config_overrides": {
+        "species.default_species": "coluzzii",
+        "host_seeking.heuristic_mode": "oracle"
+      }
+    },
+    {
+      "label": "gambiae_ss",
+      "config_overrides": {
+        "species.default_species": "gambiae_ss",
+        "host_seeking.heuristic_mode": "oracle"
+      }
+    },
+    {
+      "label": "funestus",
+      "config_overrides": {
+        "species.default_species": "funestus",
+        "host_seeking.heuristic_mode": "oracle"
+      }
+    },
+    {
+      "label": "arabiensis",
+      "config_overrides": {
+        "species.default_species": "arabiensis",
+        "host_seeking.heuristic_mode": "oracle"
+      }
+    },
+    {
+      "label": "jump30",
+      "config_overrides": {
+        "host_seeking.animal_jump_radius_m": 30.0,
+        "host_seeking.heuristic_mode": "oracle"
+      }
+    },
+    {
+      "label": "jump50",
+      "config_overrides": {
+        "host_seeking.animal_jump_radius_m": 50.0,
+        "host_seeking.heuristic_mode": "oracle"
+      }
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "metric_target",
+      "applies_when": "pools_enabled",
+      "variant": "coluzzii",
+      "metric": "h_given_human_round",
+      "target": 0.4,
+      "tol": 0.05
+    },
+    {
+      "kind": "metric_target",
+      "applies_when": "pools_enabled",
+      "variant": "gambiae_ss",
+      "metric": "h_given_human_round",
+      "target": 0.42,
+      "tol": 0.05
+    },
+    {
+      "kind": "metric_target",
+      "applies_when": "pools_enabled",
+      "variant": "funestus",
+      "metric": "h_given_human_round",
+      "target": 0.89,
+      "tol": 0.05
+    },
+    {
+      "kind": "metric_target",
+      "applies_when": "pools_enabled",
+      "variant": "arabiensis",
+      "metric": "h_given_human_round",
+      "target": 0.32,
+      "tol": 0.05
+    },
+    {
+      "kind": "report_only",
+      "applies_when": "pools_enabled",
+      "variant": "coluzzii",
+      "metrics": [
+        "h_given_human_round",
+        "human_round_fraction",
+        "non_human_meal_fraction",
+        "female_days",
+        "split_animal",
+        "human_meals",
+        "df_encounters"
+      ]
+    },
+    {
+      "kind": "report_only",
+      "applies_when": "pools_enabled",
+      "variant": "gambiae_ss",
+      "metrics": [
+        "h_given_human_round",
+        "human_round_fraction",
+        "non_human_meal_fraction",
+        "female_days",
+        "split_animal",
+        "human_meals",
+        "df_encounters"
+      ]
+    },
+    {
+      "kind": "report_only",
+      "applies_when": "pools_enabled",
+      "variant": "funestus",
+      "metrics": [
+        "h_given_human_round",
+        "human_round_fraction",
+        "non_human_meal_fraction",
+        "female_days",
+        "split_animal",
+        "human_meals",
+        "df_encounters"
+      ]
+    },
+    {
+      "kind": "report_only",
+      "applies_when": "pools_enabled",
+      "variant": "arabiensis",
+      "metrics": [
+        "h_given_human_round",
+        "human_round_fraction",
+        "non_human_meal_fraction",
+        "female_days",
+        "split_animal",
+        "human_meals",
+        "df_encounters"
+      ]
+    },
+    {
+      "kind": "report_only",
+      "applies_when": "pools_enabled",
+      "variant": "jump30",
+      "metrics": [
+        "mean_jump_distance_m",
+        "h_given_human_round",
+        "split_animal"
+      ]
+    },
+    {
+      "kind": "report_only",
+      "applies_when": "pools_enabled",
+      "variant": "jump50",
+      "metrics": [
+        "mean_jump_distance_m",
+        "h_given_human_round",
+        "split_animal"
+      ]
+    }
+  ]
+}

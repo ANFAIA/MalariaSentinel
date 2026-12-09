@@ -19,6 +19,7 @@
 
 #include "gonotrophic_cycle.hpp"
 #include "pool_oviposition.hpp"
+#include "swarm_site_field.hpp"
 
 namespace mal_abm_fast {
 
@@ -60,6 +61,18 @@ struct MosquitoSoA {
     std::vector<int16_t>  days_searched;   // gravid search days with no pool chosen
     std::vector<float>    walk_heading;    // exploration heading (rad)
     std::vector<uint8_t>  has_heading;     // 0 before the first exploration step
+
+    // Paso 8 (male layer, plan §8). `swarm_site_id`: the id of the swarm site a MALE
+    // is in (§8.2); kNoSwarmSite (-1) = loose: he searches by flight (male_swarm_flight_pass)
+    // and does not reproduce; kSwarmSitePending (-2) = born/seeded, still loose (set at birth). A female
+    // has no site (decision F revised): always -1. `inseminated` and
+    // `nights_uninseminated` and `inseminated` are used by females only: a female is
+    // inseminated once (monandry, the sperm lasts for life, `inseminated` never returns
+    // to 0). Males have no insemination state: they pair up to male_females_per_night_max
+    // females each night (plan §8.1).
+    std::vector<int32_t>  swarm_site_id;
+    std::vector<uint8_t>  inseminated;
+    std::vector<int16_t>  nights_uninseminated;
 
     int64_t n_alive  = 0;   // valid prefix length of all SoA vectors
     int64_t next_uid = 0;   // next unique_id to allocate

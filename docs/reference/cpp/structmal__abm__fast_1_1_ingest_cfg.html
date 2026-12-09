@@ -128,7 +128,6 @@ std::string&#160;</td><td class="memItemRight"><b>coastline_resolution</b> = &qu
 double&#160;</td><td class="memItemRight"><b>sea_water_floor</b> = 0.05</td></tr>
 <tr class="memdesc:a7e3116a969c946dfb5bf84adde0dad15"><td class="mdescLeft">&#160;</td><td class="mdescRight">Land fraction below which an <a class="el" href="structmal__abm__fast_1_1_a_o_i.html">AOI</a> cell counts as water. <br /></td></tr>
 <tr class="memitem:a5e4940eab036192d6147241e6686fa97" id="r_a5e4940eab036192d6147241e6686fa97"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a5e4940eab036192d6147241e6686fa97">cell_size_hint_m</a> = 0.0</td></tr>
-<tr class="memitem:a930590461ccb95da6b6dcb0fa57f7b21" id="r_a930590461ccb95da6b6dcb0fa57f7b21"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a930590461ccb95da6b6dcb0fa57f7b21">candidate_min_ingest</a> = 0.0</td></tr>
 <tr class="memitem:a34b8c0210e33a677343a58a98f096ae3" id="r_a34b8c0210e33a677343a58a98f096ae3"><td class="memItemLeft">int&#160;</td><td class="memItemRight"><a class="el" href="#a34b8c0210e33a677343a58a98f096ae3">min_dilation_radius_cells</a> = 0</td></tr>
 <tr class="memitem:aca791017adaacc123b1e95cee19e0314" id="r_aca791017adaacc123b1e95cee19e0314"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#aca791017adaacc123b1e95cee19e0314">fill_frac_valid_max</a> = 0.0</td></tr>
 <tr class="memitem:a08966404a9023775d155c4c5dd9c74c2" id="r_a08966404a9023775d155c4c5dd9c74c2"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a08966404a9023775d155c4c5dd9c74c2">ocean_mask_threshold</a> = 0.0</td></tr>
@@ -140,21 +139,6 @@ double&#160;</td><td class="memItemRight"><b>sea_water_floor</b> = 0.05</td></tr
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Input-side constants of the ingest stage: the NoData sentinel, the coastal band and the masking/threshold rules applied while the environment NetCDF is written. Several of them are consumed by the Python writer, not by the engine (<span class="tt">ingest:</span> section of model_constants.yaml). </p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
-<a id="a930590461ccb95da6b6dcb0fa57f7b21" name="a930590461ccb95da6b6dcb0fa57f7b21"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a930590461ccb95da6b6dcb0fa57f7b21">&#9670;&#160;</a></span>candidate_min_ingest</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">double mal_abm_fast::IngestCfg::candidate_min_ingest = 0.0</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-<p>Habitat-potential floor (index) applied by the ingest census when it marks candidate patches — a deliberately different role from habitat.candidate_min_engine, which the engine applies afterwards (<span class="tt">ingest.candidate_min_ingest</span>). </p>
-
-</div>
-</div>
 <a id="a5e4940eab036192d6147241e6686fa97" name="a5e4940eab036192d6147241e6686fa97"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a5e4940eab036192d6147241e6686fa97">&#9670;&#160;</a></span>cell_size_hint_m</h2>
 

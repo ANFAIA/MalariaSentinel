@@ -227,6 +227,16 @@ void HostLandscape::load_from_nc(const std::string& path, const AOI& aoi) {
         return raw_f;
     };
 
+    // human_male_fraction (plan individualization-paso-2d, §4.6): a file that
+    // predates it has no such variable; filling it with zeros, as the other
+    // variables do, would leave the whole population female (R-15).
+    std::vector<float> male_frac;
+    if (subdatasets.find("human_male_fraction") != subdatasets.end()) {
+        male_frac = read_float_var("human_male_fraction");
+    } else {
+        male_frac.assign(static_cast<size_t>(h_) * static_cast<size_t>(w_),
+                         static_cast<float>(load_config().mobility.male_fraction_default));
+    }
     std::vector<float> human      = read_float_var("human");
     std::vector<float> cattle     = read_float_var("cattle");
     std::vector<float> goats      = read_float_var("goats");
@@ -243,6 +253,7 @@ void HostLandscape::load_from_nc(const std::string& path, const AOI& aoi) {
     for (size_t i = 0; i < n; ++i) {
         HostCell& c = cells_[i];
         c.humans_present  = human[i];
+        c.male_fraction   = male_frac[i];
         c.cattle_present  = cattle[i];
         c.goats_present   = goats[i];
         c.sheep_present   = sheep[i];
@@ -330,6 +341,18 @@ HostLandscape HostLandscape::make_effective(
         }
     }
     return eff;
+}
+
+HostLandscape HostLandscape::from_cells(int32_t h, int32_t w, std::vector<HostCell> cells) {
+    if (h <= 0 || w <= 0 || cells.size() != static_cast<size_t>(h) * static_cast<size_t>(w)) {
+        throw std::runtime_error("host_landscape: from_cells needs h*w cells");
+    }
+    HostLandscape out;
+    out.h_ = h;
+    out.w_ = w;
+    out.has_data_ = true;
+    out.cells_ = std::move(cells);
+    return out;
 }
 
 }  // namespace mal_abm_fast

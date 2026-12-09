@@ -57,6 +57,12 @@ struct SpeciesParams {
     float pref_wildlife =
         static_cast<float>(detail::default_species_row().pref[4]);
 
+    // P_animal: probability that a human round is split to an animal in
+    // phase 2 of the two-phase mechanism (h = 1 - P_animal); a per-species
+    // value ADJUSTED in E28 against field h, not validated.
+    float p_animal =
+        static_cast<float>(detail::default_species_row().p_animal);
+
     // Salinity response (psu). salinity_suitability() below maps a psu
     // value to a habitat-fitness multiplier in [0,1].
     float salinity_opt_ppt =
@@ -65,6 +71,13 @@ struct SpeciesParams {
         static_cast<float>(detail::default_species_row().salinity_hi_tol_ppt);
     float salinity_slope =
         static_cast<float>(detail::default_species_row().salinity_slope);
+
+    // Male layer (Paso 8): fraction of males at emergence and the male's own daily
+    // survival (0,773 ± 0,094, Epopa 2017 [M]), separate from the female's.
+    double male_ratio =
+        detail::default_species_row().male_ratio;
+    double male_daily_survival =
+        detail::default_species_row().male_daily_survival;
 
     // Legacy API mirror of gonotrophic.cycle_duration_days (no runtime
     // consumer; B8 closed in task-01). Kept for compatibility; removal
@@ -75,6 +88,11 @@ struct SpeciesParams {
 
 /// Name of the `species.<row>` of model_constants.yaml of a species id.
 std::string species_row_name(MosquitoSpeciesId id);
+
+/// Inverse of species_row_name: the id of the `species:` row called `name`
+/// (`default_species` selects the species of the run). Throws
+/// std::invalid_argument for a name that is not one of the six rows.
+MosquitoSpeciesId species_id_from_row_name(const std::string& name);
 
 /// Registry: returns the canonical parameter set for a species id.
 /// MVP instantiates only ANOPHELES_COLUZZII.

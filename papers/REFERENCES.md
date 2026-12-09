@@ -126,6 +126,12 @@ Las atribuciones requeridas por cada licencia se detallan a continuación.
 | 111 | Gary RE, Cannon JW, Foster WA. Effect of sugar on male *Anopheles gambiae* mating performance, as modified by temperature, space, and body size. *Parasites & Vectors* (2009) 2:19 | **CC BY 4.0** (BMC Open Access) | [10.1186/1756-3305-2-19](https://doi.org/10.1186/1756-3305-2-19) |
 | 112 | Batista EPA, Mapua SA, Ngowo H, Matowo NS, Melo EF, Paixão KS, Eiras AE, Okumu FO. Videographic analysis of flight behaviours of host-seeking *Anopheles arabiensis* towards BG-Malaria trap. *PLoS ONE* (2019) 14(12):e0220563 | **CC BY 4.0** (PLOS Open Access) | [10.1371/journal.pone.0220563](https://doi.org/10.1371/journal.pone.0220563) |
 | 113 | Hinze A, Lantz J, Hill SR, Ignell R. Mosquito Host Seeking in 3D Using a Versatile Climate-Controlled Wind Tunnel System. *Frontiers in Behavioral Neuroscience* (2021) 15:643693 | **CC BY 4.0** (Frontiers Open Access) | [10.3389/fnbeh.2021.643693](https://doi.org/10.3389/fnbeh.2021.643693) |
+| 114 | Sawadogo SP, Diabaté A, Toé HK, et al. Effects of age and size on *Anopheles gambiae* s.s. male mosquito mating success. *Journal of Medical Entomology* (2013) 50(2):285–293 | **© Entomological Society of America** — Reproducido bajo fair use para investigación académica | [10.1603/ME12041](https://doi.org/10.1603/ME12041) |
+| 115 | Dao A, Adamou A, Yaro AS, Maïga HM, Kassogue Y, Traoré SF, Lehmann T. Assessment of alternative mating strategies in *Anopheles gambiae*: does mating occur indoors? *Journal of Medical Entomology* (2008) 45(4):643–652 | **© Oxford University Press** — Reproducido bajo fair use para investigación académica | [academic.oup.com/jme/article/45/4/643/882944](https://academic.oup.com/jme/article/45/4/643/882944) |
+| 116 | Tripet F, Touré YT, Dolo G, Lanzaro GC. Frequency of multiple inseminations in field-collected *Anopheles gambiae* females revealed by DNA analysis of transferred sperm. *American Journal of Tropical Medicine and Hygiene* (2003) 68(1):1–5 | not verified (AJTMH) | — |
+| 117 | Bascuñán P, Gabrieli P, Mameli E, Catteruccia F. Mating-regulated atrial proteases control reinsemination rates in *Anopheles gambiae* females. *Scientific Reports* (2020) 10:21974 | not verified (Sci Rep) | [10.1038/s41598-020-78967-y](https://doi.org/10.1038/s41598-020-78967-y) |
+| 118 | Ekechukwu NE. The genetics and ecology of male reproductive investments in the malaria mosquito *Anopheles gambiae* s.s. PhD thesis, Keele University (2015) | thesis, copyright Keele University | — |
+| 119 | Diabaté A, Tripet F. Targeting male mosquito mating behaviour for malaria control. *Parasites & Vectors* (2015) 8:347 | **CC BY 4.0** | [10.1186/s13071-015-0961-8](https://doi.org/10.1186/s13071-015-0961-8) |
 ---
 
 ## Notas sobre las licencias
@@ -198,6 +204,10 @@ Papers sobre biología, ecología y dinámica poblacional de los vectores *Anoph
 - **Saarman 2019** — Self-marking unit MRR Tanzania (CC-BY 4.0) [Paper 16]
 - **Thomas 2013** — Dispersión rural Gambia (CC-BY 4.0) [Paper 17]
 - **Agyekum 2022** — Datos Ghana temperatura inmaduros (© Wiley — fair use) [Paper 18]
+- **Mozūraitis 2020** — Feromona de agregación del enjambre, atracción de hembras (© Springer Nature — fair use) → `mozuraitis-2020-…md`
+- **Nambunga 2021** — Apareamiento dentro y fuera de las viviendas (CC-BY 4.0) → `nambunga-2021-…md`
+- **Baeshen 2022** — Revisión del comportamiento de enjambre (licencia no verificada; resumen propio) → `baeshen-2022-…md`
+- **Stone 2011** — Compromiso supervivencia/reproducción en hembras vírgenes (© Elsevier — fair use) → `stone-2011-…md`
 - **Ouédraogo 2024** — Desarrollo acuático Burkina Faso (CC-BY 4.0) [Paper 19]
 - **Diallo 2026** — Continuous MRR Mali (CC-BY 4.0 — preprint) [Paper 20]
 - **biting-rate-eip-gonotrophic-parameters-reference.md** — Nota interna: tasa de picadura (a), EIP (Detinova 111/(T−16)), ciclo gonotrófico, supervivencia y valores usados por ABMs (Eckhoff 2011, Griffin 2010, Bomblies 2008, Smith & McKenzie 2004). Fuentes web compiladas (Malar J, PLoS, Nat Comms, WRR).

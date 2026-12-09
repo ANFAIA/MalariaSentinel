@@ -76,6 +76,12 @@ system**, and it is the paper that decides the male-module question:
    `bimbile-somda-2018-arabiensis-swarming-mating-burkina-faso.md`: 98.47 % of
    females caught in copula were inseminated and only 2.97 % were blood fed).
 
+**Reference check (PDF read in this work):** ref. 23 = Tripet et al. 2003 (`tripet-2003-multiple-insemination-field-gambiae-mali.md`);
+ref. 24 = Ekechukwu et al. 2015, *G3*, "Heterosis increases fertility, fecundity and survival in laboratory-produced hybrid
+males of the malaria mosquito *Anopheles coluzzii*"; ref. 25 = Diabaté et al. 2011, "Spatial distribution and male mating
+success of *Anopheles gambiae* swarms". The "more than three females per night" statement is on p. 2 and the "~3 females
+per night" statement on p. 7; ref. 24 is cited on p. 2 in the passage on the cost of male investment.
+
 **Caveats:** laboratory, colonised Mopti strain, cage mating (1:2), Keele insectary;
 sperm transfer is not the same as realised fertilisation; the two headline numbers
 (~3 females/male/night; ~7 % of males pairing per night) are **quoted from other

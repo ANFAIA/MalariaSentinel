@@ -119,6 +119,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('structmal__abm
 Public Attributes</h2></td></tr>
 <tr class="memitem:aaeefae8b739ade584b2f425e5456e3c3" id="r_aaeefae8b739ade584b2f425e5456e3c3"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#aaeefae8b739ade584b2f425e5456e3c3">env_nc</a></td></tr>
 <tr class="memitem:aec895ada887dee2b220598e217c63e85" id="r_aec895ada887dee2b220598e217c63e85"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#aec895ada887dee2b220598e217c63e85">cogs_state</a></td></tr>
+<tr class="memitem:a05365b4d960fe9e7cb5c68dffa7e6f97" id="r_a05365b4d960fe9e7cb5c68dffa7e6f97"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a05365b4d960fe9e7cb5c68dffa7e6f97">habitat</a></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Frozen input/output contract versions, mirroring the <span class="tt">contracts:</span> section of model_constants.yaml. </p>
@@ -150,6 +151,21 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Version string of the environment NetCDF input contract; the value the ingest writer stamps on the file it produces (<span class="tt">contracts.env_nc</span>). Declared only: no code compares the file's attribute against it. </p>
+
+</div>
+</div>
+<a id="a05365b4d960fe9e7cb5c68dffa7e6f97" name="a05365b4d960fe9e7cb5c68dffa7e6f97"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a05365b4d960fe9e7cb5c68dffa7e6f97">&#9670;&#160;</a></span>habitat</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string mal_abm_fast::ContractsCfg::habitat</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Version string of the per-cell habitat registry contract; declared by Paso 4 and consumed from Paso 7 (<span class="tt">contracts.habitat</span>). </p>
 
 </div>
 </div>

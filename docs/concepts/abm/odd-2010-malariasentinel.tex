@@ -226,8 +226,9 @@ indoor residual spraying, larviciding), drugs or vaccination, mosquito
 genetics or insecticide resistance, evolution or learning, human
 demography (births, deaths, migration of the SEIR population), water
 balance or depth-resolved hydrology, or sub-daily mosquito flight.
-People do not move in this version: each person stays at a fixed position, and
-the mosquito flies to the person.
+People move in a minimal way: each person is, in each phase of the day, at home or
+at a fixed displacement from it (the daily mobility, with no paths and no trips between days),
+and the mosquito flies to where the person is in that phase.
 A single mosquito species is active per run (the default is
 \emph{An.\ coluzzii}); parameter rows for six species exist, of which
 two (\emph{An.\ melas}, \emph{An.\ stephensi}) are dormant.
@@ -298,8 +299,10 @@ reported here as a project claim, not as a model fact
   fraction, an indoor fraction, a residential fraction, and a binary
   urbanicity. These are attributes of the environment, not agents.
 
-\item[Collectives.] There are no emergent collectives: no herds, swarms,
-  households, or social groups. ``Pool'', ``cohort'', ``grid cell'', and
+\item[Collectives.] There are no emergent collectives: no herds,
+  households, or social groups. A \emph{swarm} is not an entity either: it is
+  the aggregate, per swarm site and per night, of the males assigned to that site
+  (Section~\ref{sec:swarm}). ``Pool'', ``cohort'', ``grid cell'', and
   ``phase-specific host grid'' are modeler-defined aggregates.
 \end{description}
 
@@ -356,6 +359,9 @@ Pool & $A_j$, $\xi_j$, type, position & static: fixed by the registry seed; area
 Grid cell & $z$ & state: $[0,1]$; pluvial state \\
  & class counts of the 100\,m blocks & static input: nine counts per block (Section~6) \\
  & rainfall, air temperature, salinity & forcing: mm\,d$^{-1}$, $^\circ$C, psu; daily \\
+Human individual & \code{human_id}, home position & static: identifier $(\text{cell}\ll 32)\,|\,\text{slot}$ and metres from the south-west corner; the position in the engine stays the home until the phase loop moves people \\
+ & \code{male} & static: 1 = male, 0 = female (a mosquito's \code{sex} 1 is female); drawn from the fraction of men of the home cell, or declared by a scenario person \\
+ & \code{indoor_mask} & derived: one byte, bit $p$ set when the person is at home and inside the dwelling in phase $p$ (DAY, EVENING, NIGHT, DAWN) of the day in progress; filled for day 0 when the population is built, read by nobody yet \\
 Human grid & $S_H,E_H,I_H,R_H$ & persons per cell; $R_H$ is zero when immunity is disabled \\
  & population & static input: persons per cell; constant \\
  & incidence & daily output: new $E_H$ per day, persons \\
@@ -366,6 +372,7 @@ Human grid & $S_H,E_H,I_H,R_H$ & persons per cell; $R_H$ is zero when immunity i
 Host cell & humans, cattle, goats, sheep, pigs, chickens & animals or persons per cell \\
  & wildlife proxy & index in $[0,1]$; 0 when no data \\
  & building fraction, indoor fraction, residential fraction & $[0,1]$ \\
+ & fraction of men & $[0,1]$; WorldPop age and sex structure, per cell; \mskey{mobility.male_fraction_default} when the host file has none \\
  & urbanicity, urban class & 1 = urban / 0 = rural; GHS-SMOD class code \\
 \end{longtable}
 
@@ -442,7 +449,9 @@ for d = 0 .. D-1:
             for phase in DAY, EVENING, NIGHT, DAWN (flight-time budget per day):
                 fly the cascade towards the nearest person; stop when she lands
             if landed: BLOOD_FED, bite event on that person
+        ASSIGN SWARM SITES                   # males born or seeded today, in id order
         DISPERSE ADULTS                      # windborne migration only
+        MATE AT THE SWARM                    # per site: males detect the females in the disc; pairs
         SURVIVE ADULTS                       # daily survival draw
         ARRIVALS: for each pool with batches today
             N <- live larvae + today's batches; p <- s0 K/(K+N); create sub-cohorts
@@ -718,10 +727,11 @@ The model has three kinds of interaction:
   attracts many females, and the resulting bites are concentrated there.
 \end{enumerate}
 
-There is no direct mosquito--mosquito interaction, no competition for
-mating (mating is instantaneous and not modelled), no communication, and
-no human behavioural response. People do not move, so the interaction surface is the fixed layout of
-the people and the flight of the mosquito.
+There is no direct mosquito--mosquito interaction, no communication, and
+no human behavioural response. The only coupling between mosquitoes is the
+mating at a swarm site: the males of a site detect the females present in its disc, and each
+male can pair with a few females per night (Section~\ref{sec:swarm}). People move only between two states per phase (at home, at home plus a fixed displacement), so the interaction surface is the layout of the
+people of each phase and the flight of the mosquito.
 
 \subsection{Stochasticity}
 
@@ -777,8 +787,9 @@ and is retired with it (Appendix~A.5).
 
 \subsection{Collectives}
 
-No collectives are represented. The model has no herds, swarms, schools,
-households, villages, or social groups as entities. A ``pool'' is a
+No collectives are represented as entities. The model has no herds, schools,
+households, villages, or social groups. A swarm is only the nightly count of the
+males assigned to a site, and its size enters the probability that a female present in its disc is inseminated. A ``pool'' is a
 modeler-defined water body; a ``cohort'' is a bookkeeping aggregate of
 immatures; a ``grid cell'' is a modeler-defined spatial unit; a
 ``phase-specific host grid'' is a derived field. None of these is an
@@ -838,10 +849,13 @@ error, and no virtual ecologist. The observation layer is:
 \item \textbf{Debug Parquet files} (\code{--debug}, optional, independent of
   \code{--scenario} and of the GIF; the size is the user's): \code{_agents} (one row
   per adult per day: position in metres, gonotrophic state, cascade stage, vector
-  state), \code{_humans} (one row per person per day, only people in E, I or R),
+  state, \code{swarm_site_id}, \code{inseminated} and \code{nights_uninseminated}), \code{_humans} (one row per person per day, only people in E, I or R),
   \code{_bites} (one row per blood meal: mosquito, person, phase, position,
   whether the vector was infectious, whether the bite infected the vector, whether it
-  exposed the person) and \code{_mating} (empty until the male layer).
+  exposed the person) and \code{_mating} (one row per pair formed at a swarm site:
+  day, male, female, site). The per-day cohort log also carries the male-layer
+  diagnostics: males without a site, females not inseminated, pairs, occupied sites,
+  sites at or above the reference size, largest swarm, Gini index and turnover.
 \end{itemize}
 
 The state is written at the end of the requested horizon and, optionally,
@@ -960,6 +974,46 @@ evenly over the \mskey{transmission.human_infectious_days} days of the infectiou
 declared humans replace the host-grid population: only they exist, at
 their declared positions. The human population does not change during
 the run.
+
+\textbf{Sex and daily mobility of people.} Every person has a sex and a fixed displacement, both
+pure functions of the seed and the identifier (one hash, \code{mobility_hash.hpp}; there is no
+random stream, so neither depends on insertion order or on the number of threads). The person is a man
+with probability equal to the fraction of men of the home cell (WorldPop age and sex structures, release R2024B
+[P]); a cell without that datum uses \mskey{mobility.male_fraction_default} [EP]. Between the 2\,377 cells of Accra with people the fraction of men has an interquartile range of 0.7 points (1.0 weighted by population; mean 0.4956), so the value per cell adds little over the national one there. The displacement is a point uniform in a disc of radius
+\mskey{mobility.out_radius_person_m}\,m around the home (mean displacement two thirds of the radius) [A]; the radius is an order of
+magnitude supported by Hast 2019 (1.4--2.4\,km walked per night, so $0.7$--$1.2$\,km if the trip is out and back [I]) and Vazquez-Prokopec 2013
+(81\,\% of movements under 1\,km) [P], and the destination is a prior to calibrate: it is the same in every phase and day. In each
+of the four phases of the day (DAY, EVENING, NIGHT, DAWN) a fraction of the people is away, at home plus the displacement reflected at the AOI
+border; the others are at home. Which people are away is redrawn every day (the fraction of the table is met every day, the destination does not
+change) and phases are independent [EP]. The fractions depend on the phase and, in DAY and EVENING only, on the sex:
+\mskey{mobility.out_fraction.DAY.female} and \mskey{mobility.out_fraction.DAY.male} in DAY [I, from Hast 2019 and Searle 2017, Zambia];
+\mskey{mobility.out_fraction.EVENING.female} and \mskey{mobility.out_fraction.EVENING.male} in EVENING, \mskey{mobility.out_fraction.NIGHT.female}
+in NIGHT and \mskey{mobility.out_fraction.DAWN.female} in DAWN [P, read from figure 2 of Odero 2024, Kenya, to one percentage point]. Mobility is off when the
+radius or all the fractions are zero. The \code{indoor_mask} byte records, per phase, whether the person is at home and inside the dwelling: someone
+away counts as not indoors, and someone at home is indoors with probability \mskey{mobility.indoor_fraction.DAY} (DAY, [I]),
+\mskey{mobility.indoor_fraction.EVENING} (EVENING), \mskey{mobility.indoor_fraction.NIGHT} (NIGHT) and \mskey{mobility.indoor_fraction.DAWN} (DAWN) [P, figure 5 of Odero 2024].
+\emph{What reads these functions} (with the mechanism on: \mskey{mobility.out_radius_person_m} and at least one away fraction above zero).
+The flight of the day runs \emph{phase by phase}: at the start of the day the people are put where phase DAY places them and
+the index of the people (the bin grid of the cascade, 25\,m) is rebuilt over those positions; the round model $q$ of an
+approximate round and the full cascade of an oracle round read that index; then, for each phase with flight time (EVENING, NIGHT, DAWN, and
+DAY if its weight is positive), the people are moved to the positions of the phase, the index is rebuilt (four rebuilds a day in
+all) and every female still searching flies that phase, in parallel; the state of each flight (position, heading, locked person) is kept between
+phases, so the day is not split in batches of females. A female who landed stops flying for the day. When the flights end the people go
+home (\code{set_phase(HOME)}: the positions return to the house and the index is only marked stale, and a debug build refuses to query a stale
+index), the bites are applied in one serial pass and the \code{indoor_mask} of the day is refilled. A bite event records the
+\emph{position of the person in the phase of the landing} but the \emph{cell of her home} (infection, incidence and the transmission
+bookkeeping stay in the home cell), so the position of an event can lie outside its cell. A female locked on a person who in the next
+phase is farther than the olfactory radius loses the lock at her first step of that phase and goes back to activation (the current rule of the
+cascade; nothing was added for it). The result does not depend on the order or on the number of threads: each female draws from a stream keyed by
+her identifier, the day and the phase, and the people of a phase are a pure function of the seed. With the mechanism off no person is ever
+moved, the index is built once and the run is byte-identical to the run without mobility (scenario regression of \code{tools/abm_regression.py}
+and the E00 hashes). The cost measured on 5.8 million people (62 by 57 cells) and 34\,756 females that all fly every day: 0.8\,s of wall time per day on
+one thread above the run without mobility, 0.3\,s per day on eight (the positions are written over
+\code{cur_x/cur_y} and the index is rebuilt in place). Measured on the whole engine in the Accra AOI (5.64 million people, about 41\,000 females seeded
+uniformly, 60 days, five seeds, the control being the same run with \mskey{mobility.out_radius_person_m} at 0): 15 s more of wall time (10--18 s) and 73\,MB more of peak memory
+(52--98\,MB, against a threshold of 100\,MB). The version of the cascade written in the run manifest gains the suffix
+\code{+mobility-2d} when the mechanism is on, because the same cascade over moving people gives another result and a model $q$ trained with fixed people is
+not valid for it. Scenario E27 measures the concentration of the human bites with and without the mechanism and is informative, not a gate. In those Accra runs the share of the bites on the ten most bitten people falls from 0.027 (sd 0.003) to 0.0185 (sd 0.0017) with the same cascade mode, and 28\,\% of the bites fall outside the cell of the home of the person bitten; of the locks carried from one phase to the next, 27\,\% are lost because the person moved. The values come from Kenya and Zambia, not from Ghana, and are priors to calibrate.
 
 \textbf{Outbreak seeding.} If transmission is enabled and the human
 seeding mode is \code{random-viable} (the default), the model waits until
@@ -1693,7 +1747,7 @@ reach only explores and repeats the draw daily, so the fraction that lays
 within the timeout is an output of the density of pools, $r_p$, $W_0$ and the
 exploration range (reported by scenario E25, without threshold).
 
-\subsection{Seek hosts and feed}
+\subsection{Seek hosts and feed}\label{sec:cascade}
 
 When the run has individual people (transmission enabled, or a host
 landscape, or declared scenario humans), every HOST\_SEEKING female flies
@@ -1706,13 +1760,114 @@ without host data still produces a gonotrophic cycle.
 south-west corner of the AOI; its cell and its lon/lat are derived from it.
 Adults seeded or emerged without a position take the centre of their cell.
 
-\textbf{Host class of the day.} Once per female per day a draw against the
-human preference $\pi_{\text{human}}=\mskey{species.coluzzii.pref.human}$
-(\emph{An.\ coluzzii}) chooses the host class. The preference enters the draw,
-not a gradient. An animal day feeds on the livestock of the current cell (cattle, goats and sheep, proportional to their
-counts) without flight, because animals have no individuals yet.
+\textbf{Bites on animals: a mechanism of two phases.} The day no longer begins
+with a draw of the host class, and the old ``animal day'' (a meal on the
+livestock of the cell with no flight) is gone. The mechanism has two phases and
+a rule for the female with no people in reach; it follows the plan
+\emph{individualization-calibracion-picaduras} (stages C1 and C2).
+\begin{itemize}
+\item \emph{Phase 1, is there a human round?} The key
+  \mskey{host_seeking.heuristic_mode} selects who answers. In mode
+  \texttt{oracle} the full cascade below decides: the round is human if she
+  lands on a person; the truth is recorded for the calibration (one record
+  per female and day with \code{--debug}) and the mode is written to the run
+  manifest \code{<stem>_run_manifest.json} with the version of the cascade and
+  the seeds. In mode \texttt{approx} (\textbf{the default}, decision 19:
+  \mskey{host_seeking.heuristic_mode}) the order of the draws is reversed (option 4, chosen by the author on 2026-12-07): the
+  split to an animal of phase~2 is drawn \emph{first}, for every female; the cascade flies only for the females \emph{not} split, and the
+  landing decides, with no $q$. A trained model $q(x)$ of the position of the female and of the people around her is read only
+  for the females that split, and only to decide whether that animal round exists ($U<q$). The model is a small tree
+  (the author's choice, decision D-B; a logistic regression is also loadable) over the people within the radii of the plan's table D-A, the distance to the
+  nearest person, the local density in the 25\,m bins, and the local wind (the chosen point is the radius 50\,m with the wind;
+  the animal density did not help); it is written by the calibration package
+  (\code{mal_core.abm.calibration.q_package}), loaded with \code{--round-model} or \code{--round-model-dir}, and \emph{refused} unless it was
+  trained for the species of the run, the version of the cascade (with or without the daily mobility) and the hash of the parameters of the
+  cascade. Without a model \texttt{approx} stops the run with an explicit error instead of inventing a $q$, and a run with the daily mobility
+  off, for which there is no model, runs the oracle. With the mobility on, the split is taken once, by the same function in the pre-pass that flies the
+  phases and in the female's own pass, so the females that fly are exactly the ones that are not split.
+  Expected meals: humans $(1-P_c)\,P(\text{land})$, animals $P_c\,q\approx P_c\,P(\text{land})$, as in the oracle. The oracle is expensive (every
+  female flies the whole cascade) and approx saves only the flights of the females split to an animal: it is for calibration and for checking the
+  approximation (limitation L12). Both modes draw the same random numbers for the same female and day: the same females split, and the
+  females not split land exactly where the oracle's do; only the draw $U<q$ of a split female has no counterpart in the oracle.
+\item \emph{Phase 2, person or animal?} The probability that
+  the round goes to an animal is
+  $P_c=\min\!\big(1,\;P_{\text{animal}}\,m_c\big)$, with
+  $P_{\text{animal}}=\mskey{species.coluzzii.p_animal}$ for \emph{An.\ coluzzii}
+  (\code{species.<row>.p_animal}; the human fraction of the round is then
+  $h=1-P_c$) and the density multiplier $m_c=r_c/\bar r$, where $r_c$ is the
+  number of animals per person of her cell in the host landscape and
+  $\bar r=\mskey{host_seeking.animal_ratio_reference}$ is the ratio of the
+  calibration AOI. A cell with no animals has $m_c=0$. In the oracle the split is drawn only for the females that landed; in \texttt{approx}
+  for all of them (see above). In an animal round she
+  jumps to a point uniform in a disc of radius
+  \mskey{host_seeking.animal_jump_radius_m}\,m ($r=R\sqrt{U_1}$,
+  $\theta=2\pi U_2$), takes a normal meal on \code{HostType::OTHER}
+  (the same change of state as a human meal) and her day ends. In a person round
+  the meal is the cascade's.
+\item \emph{Female with no people (rule D-F).} If the round is not human she looks
+  for an animal in her cell and finds one with probability
+  $1-e^{-\lambda}$, $\lambda=\rho\,\pi R_a^2$, where $\rho$ is the animal
+  density of the cell in animals per m$^2$ and
+  $R_a=\mskey{host_seeking.animal_search_radius_m}$\,m. If she finds it she bites
+  it. If not, there is no bite in that round.
+\end{itemize}
+The animals of a cell are the heads of cattle, goats, sheep, pigs and chickens of
+the host landscape, in one number, with the same weight $w_k=1$ for every class
+(a constant of the code, fixed by a test). \code{wildlife_host_proxy} is an
+index in $[0,1]$ and not a count: it is not summed, and the \code{wildlife}
+section of the constants is not consumed by the engine.
 
-\textbf{The cascade.} On a human day the female senses the \emph{nearest person}
+\textbf{Assumptions and limitations of the non-human bites} (plan section 8~bis).
+\begin{description}
+\item[S1 and L1.] A female that finds an animal bites it (probability one). There
+  is no datum of bite per encounter without people; the rule overestimates the bites
+  where the density is high (a cell of the median density of the calibration AOI,
+  816 heads per km$^2$, gives $\lambda\approx6.4$ and $1-e^{-\lambda}\approx0.998$;
+  the plan's example, $\lambda\approx2.7$ and $0.93$, is a density of 344 heads per km$^2$).
+  \emph{[assumption]}
+\item[S2 and L2.] The search radius and the jump are 50\,m, a disc (the olfactory radius
+  is 50\,m; Gillies and Wilkes 1972 give trap-capture reaches, not bite reaches).
+  Animals have no individual position: the search is by cell, with no distance
+  and no wind. \emph{[engineering estimate]}
+\item[L3.] The animal density is static (\code{host_static.nc} does not change in time).
+\item[S3, S4 and L4.] Every head weighs one: there are no measured human:animal ratios
+  for goat, sheep, pig or chicken (the trap ratios of Killeen 2001 for
+  \emph{An.\ gambiae} s.s., about 48, and of Meza 2019 for \emph{An.\ arabiensis},
+  about 1.0, and \emph{An.\ funestus} s.s., about 3.1, are trap captures with
+  calf bait). The chicken is 83.5\,\% of the heads of the calibration AOI and
+  dominates $\lambda$.
+\item[L5.] The literature on attraction to animals measures trap captures, not bites
+  (Gillies and Wilkes 1972; Killeen 2001; Meza 2019); it is not used to calibrate.
+  Kemibala (2020, semi-field choice test) and Busula (2015, olfactometer) say
+  that \emph{An.\ gambiae} s.s.\ and \emph{An.\ arabiensis} prefer people to
+  goats or cattle, not by how much in the field.
+\item[S5 and L6.] The constants of the gonotrophic cycle have no cited source in the
+  repository: scenario E-DF checks that the cycle runs from end to end, not that its
+  biology is right.
+\item[L7.] There is no feedback of livestock on the mosquito population (Chan 2022 finds more
+  livestock with fewer mosquitoes; the model does not represent it).
+\item[L8.] Wildlife is outside the model.
+\item[L9.] The PDF of Gillies and Wilkes (1972) stays outside the repository (licence).
+\item[L10.] One species per run (\mskey{species.default_species}): the fractions of different
+  species are not mixed in one run.
+\item[L11.] The heuristic inherits the errors of the cascade, and nothing here validates
+  the cascade against the field. The only field datum used, the human fraction $h$ of each
+  species, \emph{adjusts} $P_{\text{animal}}$ (scenario E28); an adjustment cannot
+  validate itself. Values: coluzzii 0.40 (Abdulai et al.\ 2026, 59 of 147, Ghana),
+  gambiae s.s.\ 0.42 (the same source, 11 of 26, small $n$), funestus 0.89 (source not
+  verified in the repository), arabiensis 0.32 (Ashine et al.\ 2024, median indoor HBI,
+  Ethiopia). \emph{[published, per species; the rest of the rule is engineering]}
+\item[L12.] The oracle mode is expensive: calibration only.
+\item[L13 (resolved by the reorder).] With the first design of \texttt{approx} (the round drawn with $q$, then the cascade flown) the expected
+  human meals were $q\cdot P(\text{land})$ and the bites fell by half under a wind that blocks the advance. In the current design the cascade decides the
+  landing of every female not split to an animal and $q$ governs only the animal round, so that bias does not exist; what remains is the error of $q$
+  itself on the animal bites (the package reports it; ECE criterion not met for \emph{An.\ coluzzii}, see the report).
+\item[L14 (resolved by the reorder).] The females that are not split fly the full cascade, with the swarm among her stimuli when she is not
+  inseminated, so the swarm no longer escapes $q$. $q$ is still trained on inseminated females: for an uninseminated female that is split the swarm
+  competition in the evening phase is not in $q$ (a small effect at the default swarm weight, measured in the engine by the package).
+\end{description}
+
+\textbf{The cascade.} In the oracle mode, and in a person round of the approximate mode, the female senses the \emph{nearest person}
 through bands of distance (values of \emph{An.\ coluzzii}):
 \begin{itemize}
 \item \emph{exploration}: no person within the CO$_2$ activation radius
@@ -1746,7 +1901,8 @@ over a clock of \mskey{integration.phase_duration_hours}\,h per phase starting a
 \mskey{species.coluzzii.wind_block_threshold_ms}\,m\,s$^{-1}$; without a wind field the rule is inactive. The random stream of each female and phase is derived from her
 \code{uid}, the day and the phase, so the order of the traversal does not
 change the result. A female who lands is skipped for the rest of the day; one who does not remains
-in HOST\_SEEKING.
+in HOST\_SEEKING. With the daily mobility of people on, the four phases are flown for all the females one phase after the other, over the
+index of the people of that phase (see the daily mobility paragraph above).
 
 \textbf{People are found by distance.} The person is identified: the bite is
 recorded as an event (mosquito, person, phase, position, whether the vector was
@@ -1754,6 +1910,64 @@ infectious, whether the bite exposed the person) and the pickup and the
 human infection use that person. A dense settlement therefore concentrates the
 bites on the people nearest to where the adults are, which is a property of
 the nearest-person rule.
+
+\textbf{The swarm is a second source of stimulus (Paso 8c).} The cascade has no second movement
+system for the female that looks for a mate: the male swarm is one more source, next to the people,
+and the female senses it through bands of its own (all [EP]: no study measures the distance from
+which a female detects a swarm). A site is sensed in the \emph{olfactory} band within
+\mskey{mating.swarm_olfactory_radius_m}\,m (the aggregation odour of the males; the copied value is the
+human olfactory radius in the field), in the \emph{visual} band within
+\mskey{mating.swarm_visual_radius_m}\,m (the marker and the swarm; the order of magnitude of the
+visual detection of objects of tens of centimetres) and is \emph{captured} within
+\mskey{mating.swarm_capture_radius_m}\,m, the pairing zone $Z$: the swarm radius \mskey{mating.swarm_radius_m}\,m
+plus the male--female detection distance \mskey{mating.male_female_detection_distance_m}\,m (Feugère et al.\ 2021;
+Iacomelli et al.\ 2026). There is no CO$_2$ band (the male is no relevant source) and no acoustic band (the
+female does not respond to the sound of the swarm up to 48\,dB; Feug\`ere et al.\ 2021 bound the
+sound range to 0.8\,m, inside the visual band). Mozu\={r}aitis et al.\ 2020 show that the blend of five odours of the swarm
+attracts virgin females and raises mating, but in a Y-olfactometer with 15\,cm arms and in semi-field
+cages 2.9\,m wide, not at 30\,m; the review of \emph{J.\ Med.\ Entomol.} 2021 says that the
+long-range pheromones are presumed and not shown; Poda et al.\ 2024 measure the kinematics of
+males, and that females use the visual marker is their assumption; Nambunga et al.\ 2021 find the
+inseminated fraction rising from about 60\,\% to about 90\,\% during the night in huts, with some
+mating inside the houses. The radii and the weight below are calibration levers, not data.
+
+\emph{Competition between a person and a swarm (depth of band).} The female compares the band
+reached by the nearest candidate of each type, measured with $d_{\min}$ of the swept segment as for
+the people: contact (capture for a swarm) $>$ visual $>$ olfactory $>$ CO$_2$ $>$ nothing. Only the
+type whose band is \emph{deeper} counts. On a tie of band a roulette decides the type with
+probability $w_i/\sum w$, where a person weighs the preference $\pi_\mathrm{human}$ of the species
+(\mskey{species.coluzzii.pref.human}; the human / animal split is drawn at the landing, as before) and a
+swarm weighs $w_\mathrm{swarm}\,(M(s)/M_\mathrm{ref})^{\beta}$ with
+$w_\mathrm{swarm}=$\mskey{mating.swarm_attraction_weight} [EP] and
+$\beta=$\mskey{mating.swarm_attraction_size_exponent} [EP] (the exponent is zero; Diabat\'e et al.\ 2011 support that large swarms
+attract more, and $M_\mathrm{ref}=$\mskey{mating.male_swarm_reference_size}). Among the people the rule is unchanged. Among
+several sites the nearest with a positive weight is the candidate. The choice is a
+\emph{commitment}: she keeps her target until she loses its band, an event happens (a meal or arrival at
+the capture disc) or the budget of the day ends, and she draws again only when a deeper band appears
+(a swarm within the visual band while she tracks a person at the olfactory band wins). A step that
+sweeps into the olfactory band of a site is cut just past the entry, as for a person, and the
+competition is decided at that point. There is no decay of the attraction with age (no study
+measures it) and no cap on the bites of a virgin female: she may keep biting (K-8).
+
+\emph{The window and the candidate.} The swarm is a candidate \emph{only} for a female that is not
+inseminated and only in the swarm window (the EVENING phase); outside it, or when she is
+inseminated, $w_\mathrm{swarm}=0$ and her flight is the one of the people alone, bit by bit. The day
+has no clock inside a phase, so the window is the \emph{EVENING phase} (the phase that holds sunset; the phases last \mskey{integration.phase_duration_hours}\,h from 06:00): the flight of a
+female in EVENING is her flight in the window, and the flights of the other phases are not.
+The swarm start and duration are not keys of the model: the window is the EVENING phase (PLAN-DEVIATION: with the activity weights \mskey{species.coluzzii.activity_weights} the flight
+of the EVENING phase is a small share of the daily budget, shorter than the window the plan describes). Reaching the capture disc ends the
+flight of the phase: she is \emph{present} at the site, and that is all the presence the swarm night
+reads (Section~\ref{sec:swarm}); the other phases of the day continue from the disc and she may
+still bite. A female that is not inseminated reaches a site in every state in which she is not looking for
+a place to lay: host seeking (the full cascade, people and swarm), and teneral, mate seeking, blood fed,
+resting, egg maturing or gravid (the swarm window alone, with the same cascade and radii, no meal and no
+change of state; Charlwood et al.\ 2003: the females that fed first as virgins mate the next night; Stone et al.\ 2011:
+blood-fed females are inseminated more than unfed ones). Both types of flight explore at random when no source is in
+band, so a female that bit away from the swarm finds it only by chance
+(\mbox{PLAN-DEVIATION}: the plan gives the swarm to ``the females that are not inseminated''). In the approximate mode a female without a human
+round flies the window towards the swarm alone (the people are not her stimuli, since she made no human
+round); the trained model $q$ must be run again, because the swarm changes who lands (the version of the
+cascade is raised).
 
 \textbf{Starvation.} The HOST\_SEEKING timer is incremented once per daily
 update. A female that reaches \mskey{host_seeking.starvation_days} days without a blood meal dies. The timer
@@ -1796,14 +2010,21 @@ success she becomes EXPOSED with EIP progress 0.
 \bcode{integration.phase_duration_hours} & phase clock & h & \mskey{integration.phase_duration_hours} & engineering prior \\
 \bcode{integration.dt_olfactory_s}, \bcode{integration.dt_terminal_s} & micro-steps & s & \mskey{integration.dt_olfactory_s}, \mskey{integration.dt_terminal_s} & engineering prior (25\,Hz terminal) \\
 \bcode{species.<row>.activity_weights} & phase profile [DAY, EVENING, NIGHT, DAWN] & -- & \mskey{species.coluzzii.activity_weights} & \emph{An.\ coluzzii} bins of Akuoko (2024) re-derived for the clock \\
-\bcode{species.<row>.pref} & host preference $\pi_k$ & -- & \mskey{species.coluzzii.pref.human}, \mskey{species.coluzzii.pref.cattle}, \mskey{species.coluzzii.pref.goat}, \mskey{species.coluzzii.pref.sheep}, \mskey{species.coluzzii.pref.wildlife} & \emph{An.\ coluzzii} row; model attraction weights, not observed HBI \\
+\bcode{species.<row>.pref} & host preference $\pi_k$ & -- & \mskey{species.coluzzii.pref.human}, \mskey{species.coluzzii.pref.cattle}, \mskey{species.coluzzii.pref.goat}, \mskey{species.coluzzii.pref.sheep}, \mskey{species.coluzzii.pref.wildlife} & \emph{An.\ coluzzii} row; model attraction weights, not observed HBI; in the cascade they no longer decide the host class (the weights of the seeding only) \\
+\bcode{species.<row>.p_animal} & probability that a human round goes to an animal, $P_{\text{animal}}$ & -- & \mskey{species.coluzzii.p_animal} & $1-h$ of the field (Abdulai 2026); adjusted in E28, not validated; \emph{An.\ coluzzii} row \\
+\bcode{host_seeking.heuristic_mode} & phase 1 of the non-human bites & -- & \mskey{host_seeking.heuristic_mode} & engineering choice; \texttt{approx} by default (decision 19), \texttt{oracle} for the calibration \\
+\bcode{host_seeking.animal_search_radius_m} & $R_a$ of the rule D-F & m & \mskey{host_seeking.animal_search_radius_m} & engineering estimate (assumption S2) \\
+\bcode{host_seeking.animal_jump_radius_m} & radius of the jump to the animal & m & \mskey{host_seeking.animal_jump_radius_m} & engineering estimate; sensitivity 30\,m \\
+\bcode{host_seeking.animal_ratio_reference} & $\bar r$, reference animals-per-person ratio & -- & \mskey{host_seeking.animal_ratio_reference} & calibration AOI, populated cells \\
 \end{longtable}
 
 \subsection{Disperse adults}
 
 \textbf{The Gaussian local-dispersal kernel no longer exists.} The only
 displacement of a female is her flight in the perception cascade (Section above) and
-the windborne jump below; males do not move until the male layer.
+the windborne jump below. A loose male searches by flight (Section~\ref{sec:swarm}): in the evening window he flies with the same
+perception cascade as a female, stimulated only by swarms, and enters the first open swarm that senses him
+(occupancy below its capacity); after entering, he does not move again.
 
 If a wind field is supplied, gravid females and females in
 OVIPOSITION\_SEEKING may additionally migrate by wind. The wind path is
@@ -1856,6 +2077,115 @@ wind path represents the well-documented long-distance transport of
 mosquitoes in the Sahel; it is optional because it requires a wind field
 and is not part of the delivered Ghana product.
 
+\subsection{Assign swarm sites and mate at the swarm}\label{sec:swarm}
+
+\textbf{Swarm-site field.} The sites are a static, persistent field (Somers et al.\ 2022;
+Diabat\'e et al.\ 2009, 2011), resolved once per run and read from the artefact
+\code{swarm_sites.json}: a JSON list of \code{\{id, x_m, y_m, marker_type\}} in projected
+metres of the AOI (manifest key \code{swarm_sites}). When no file is given, the engine generates a pure Poisson field: the number of markers is a Poisson draw
+with mean $\rho A$, $\rho=\mskey{mating.swarm_markers_per_km2}$\,km$^{-2}$ [P: Diabat\'e et al.\ 2011, fig.~1, 190 swarms
+in 760 $\times$ 340\,m], positions uniform in the AOI and no minimum separation
+(\mskey{mating.swarm_min_separation_m}\,m, a pure Poisson process); the file is written beside the output.
+Each swarm $s$ has a capacity $K(s)$, the most males it admits, drawn once per run from a log-normal with
+mean \mskey{mating.swarm_size_peak_mean}, standard deviation \mskey{mating.swarm_size_peak_sd} and truncated at
+\mskey{mating.swarm_size_peak_max_observed} males (Diabat\'e et al.\ 2011, fig.~3A) [P]. The density is a
+parameter of the scenario: the swarm field is not calibrated against a Ghana or Accra survey. The marker type (firewood pile,
+refuse heap, well) is a label: it explains none of the variance of the swarm size (Diabat\'e
+et al.\ 2011 [P]). There are no data of Ghana for this field.
+
+\textbf{Search and entry.} A male emerges loose at the position of the mother's pool and does not reproduce
+while loose. In the evening window he flies with the same phase and perception cascade as a female; the only
+stimulus is a swarm, sensed in the olfactory band (\mskey{mating.swarm_olfactory_radius_m}\,m), the visual band
+(\mskey{mating.swarm_visual_radius_m}\,m) and the capture zone (\mskey{mating.swarm_capture_radius_m}\,m). A swarm whose
+occupancy has reached $K(s)$ gives no stimulus. A male whose flight ends inside a swarm with occupancy below
+$K(s)$ enters it (\code{swarm_site_id}$=s$) and stays counted in it. In the swarm he dies with the male survival
+of the species (\mskey{species.coluzzii.male_daily_survival} per day). A female has no site: she is an autonomous agent.
+
+\textbf{The swarm night.} Once per day, after the flights, for each site $s$: $M(s)$ is the number
+of males assigned to it, inseminated or not (an inseminated male stays in the swarm and keeps its
+attraction). Each female not yet inseminated within \mskey{mating.swarm_capture_radius_m}\,m of the
+site is inseminated with probability
+\begin{equation}\label{eq:detection}
+p(s)=1-\left(1-q_\mathrm{det}\right)^{M(s)}, \qquad q_\mathrm{det}=\mskey{mating.male_detection_q},
+\end{equation}
+where $q_\mathrm{det}$ is the probability that one male detects one arriving female, so each male of
+the swarm is an independent chance. The symbol is not the $q$ of the animal round (Section~\ref{sec:cascade}).
+$q_\mathrm{det}$ is calibrated on Diabat\'e et al.\ 2009 [P]: 47 of 455 tethered females were
+inseminated in 94 \emph{A.~gambiae} swarms (median 13 males; log-normal sizes with $\sigma=0.7$ give
+$q_\mathrm{det}=0.00706$; the band is 0.0064--0.0077 for $\sigma$ between 0.5 and 0.9) [EP].
+The 0.072 of the males that pair per night (Diabat\'e et al.\ 2011 [P]) is not an input of the rule:
+it is an output that the model should reproduce.
+
+Each male has \mskey{mating.male_females_per_night_max} slots per night. A female takes one slot,
+drawn without replacement among all the slots of the swarm, so no male pairs with more females than
+that in one night. The cap is taken from Ekechukwu \& Tripet 2019 (pp.~2 and 7), who cite three
+females per night from Ekechukwu et al.\ 2015 (\emph{G3}, laboratory hybrids); the thesis of Ekechukwu
+2015 reports three (the Kil stock), five (Giglioli \& Mason 1966) and ten (Okanda et al.\ 2002) in the
+laboratory. No field value exists [M]. Males have no insemination state and no lifetime limit: they swarm
+on several consecutive nights (Ekechukwu \& Tripet 2019; Diabat\'e \& Tripet 2015), and Tripet et al.\
+2003 report more than five matings in a short period, limited by the two mating plugs they can produce
+in it.
+
+Paired females are \code{inseminated}. The sperm lasts for life, so a female is inseminated once
+(monandry: Tripet et al.\ 2003 [P], 6 of 237 sampled females carried the sperm of two males, 2.5\,\%;
+Bascu\~n\'an et al.\ 2020 [P], 6.25--6.67\,\% of control females remate in the laboratory). Everyone else
+counts one more night in \code{nights_uninseminated} (retry without expiry).
+
+\textbf{How the female arrives.} The females present are not read from a position at the end of the day:
+they are the not-inseminated females whose flight of the swarm window (EVENING) reached the capture disc
+of the site (\mskey{mating.swarm_capture_radius_m}\,m), by the swarm stimulus of the perception cascade
+(Section~\ref{sec:cascade} above). The cohort log records the arrivals of the day
+(\code{n_swarm_arrivals}). Where the cascade does not run (no people grid) nothing flies, and presence
+falls back to the position inside the disc.
+
+\textbf{What this step does not do.} Insemination is recorded but
+does not gate oviposition or biting (a not-inseminated female may keep biting; the gating belongs to
+the gonotrophic cycle, deferred, and the state \code{MATE\_SEEKING} is not touched). A female that
+The rain
+suppression, the window times and the height of the swarm are keys of the
+configuration that no code reads (reserved, as the plan lists them in the \code{mating:} block). Occupancy is limited only by $K(s)$: there is no site-choice weight and no feedback beyond the capacity.
+The cohort log carries the occupied sites, the sites at or above the reference size, the largest swarm,
+the Gini index and the turnover per day (study E43). The fraction of females that mate
+before their first bite is not set: it is the observable of E41 (Charlwood et al.\ 2003 read both ways in one paper: 49\,\% of the females taking a first blood meal were virgins, and
+the abstract gives 49\,\% mated before feeding and 51\,\% after; of the females caught in copula 43\,\% had fed as virgins;
+\emph{A.~gambiae} s.s.; Stone et al.\ 2011 found mating rare before a meal, in a
+mesocosm with sugar, which the model does not have, and the females that had taken blood inseminated more). With the detection rule and $q_\mathrm{det}=0.00706$,
+the default weight of the swarm gives 0.466 (ten replicas); weight 0.25 gives 0.18, weight 4 gives 0.73; with
+1500 males at the site it gives 0.52. The per-male rate of Diabat\'e et al.\ 2011 is not reproduced in E41:
+E41 has 100 females, about five of which arrive per night, so the females are the limit, not the males
+(Section~\ref{sec:swarm}, rule of the swarm night). A female that bites first returns to the swarm on a later
+evening (the swarm-only flight of the females that are not host seeking) and mates if she reaches the disc;
+over the mated females the fraction that mated before their first bite is 0.79 by default (0.51 with weight 0.25,
+0.92 with weight 4), against 0.57 of the 198 females that Charlwood et al.\ 2003 caught in copula. The house and the
+swarm of E41 are 50 m apart, outside the 30\,m band of the swarm, so the return depends on the exploration of the flight.
+
+The queue of not inseminated females (E42), with the detection rule and the swarm-only flight of the females
+that are not host seeking, is 95\,\% not inseminated after the first night in the village scenario, 68\,\% after
+seven and 64\,\% after fourteen (35.9 of 150 females mated; 75\,\% of the mated had bitten first); 42\,\% after fourteen
+with the bands of the swarm at the top of their bands. Without the swarm-only flight it was 92\,\% after fourteen.
+The long run with 400 markers per km$^2$ (96\,\% not inseminated, E43) was measured under the quota rule and has
+not been run again. The females that digest explore at random in the swarm window as the host-seeking ones do, so part of
+these matings are by chance.
+
+\begin{longtable}{@{}L{4.6cm}L{3.2cm}L{1.0cm}L{1.3cm}L{3.5cm}@{}}
+\caption{Parameters of the swarm as a source of stimulus.}\label{tab:swarmstimulus}\\
+\toprule
+\textbf{Parameter} & \textbf{Meaning} & \textbf{Unit} & \textbf{Value} & \textbf{Provenance} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Parameter} & \textbf{Meaning} & \textbf{Unit} & \textbf{Value} & \textbf{Provenance} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+\bcode{mating.swarm_olfactory_radius_m} & olfactory band of the swarm & m & \mskey{mating.swarm_olfactory_radius_m} & [EP], band 10--70; no measured maximum distance \\
+\bcode{mating.swarm_visual_radius_m} & visual band of the swarm & m & \mskey{mating.swarm_visual_radius_m} & [EP], band 1--20 \\
+\bcode{mating.swarm_capture_radius_m} & pairing zone $Z$: presence and landing & m & \mskey{mating.swarm_capture_radius_m} & swarm radius + detection distance (Feugère et al.\ 2021; Iacomelli et al.\ 2026) \\
+\bcode{mating.swarm_attraction_weight} & $w_\mathrm{swarm}$ against $\pi_\mathrm{human}$ & -- & \mskey{mating.swarm_attraction_weight} & [EP], band 0.1--3; calibrated in E41 \\
+\bcode{mating.swarm_attraction_size_exponent} & $\beta$ of $(M/M_\mathrm{ref})^\beta$ & -- & \mskey{mating.swarm_attraction_size_exponent} & [EP], band 0--1 \\
+\end{longtable}
+
 \subsection{Survive adults}
 
 Each adult draws a uniform random number and survives with probability
@@ -1869,7 +2199,10 @@ temperature grid at the adult's $(r,c)$ (the adult survival loop of
 25\,$^\circ$C, as in the climate lookup. Only an adult outside the grid, or
 with no grid at all, gets the bare basal value
 \mskey{adults.daily_mort_basal} with no Gaussian term, and the clamp leaves
-that value unchanged. The survival draw is independent of sex,
+that value unchanged. A \emph{male} uses his own basal survival,
+\mskey{species.coluzzii.male_daily_survival} (Epopa et al.\ 2017 [M]), in place of
+\mskey{adults.daily_mort_basal}, with the same thermal curve and clamp; it does not depend
+on whether he has a site. The survival draw is otherwise independent of
 age, gonotrophic
 state, and infection state; there is no senescence, no insecticide, and
 no host-defense mortality. The function is named

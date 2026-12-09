@@ -137,6 +137,11 @@ struct SpeciesRow {
     std::array<double, 4> activity_weights{};   ///< [DAY, EVENING, NIGHT, DAWN] Σ=1
     std::array<double, 5> pref{};               ///< HostType order (human, cattle,
                                                 //  goat, sheep, wildlife→OTHER)
+    /// [fracción] P_animal: probability that a human round is split to an
+    /// animal in phase 2 of the two-phase mechanism (plan
+    /// individualization-calibracion-picaduras §3); h = 1 − P_animal. It is
+    /// ADJUSTED in E28 against the field h, not validated (`species.<name>.p_animal`).
+    double p_animal = 0.0;
     /// Salinity (psu) at which the species' breeding-suitability multiplier
     /// equals 1 (`species.<name>.salinity_opt_ppt`).
     double salinity_opt_ppt = 0.0;
@@ -471,6 +476,21 @@ struct HostSeekingCfg {
     /// Indoor fraction (in [0,1]) assigned to rural cells of the host
     /// landscape (`host_seeking.indoor_fraction_rural`).
     double indoor_fraction_rural = 0.0;
+    /// Phase-1 heuristic of the two-phase non-human biting mechanism:
+    /// "approx" (the default, decision 19: the trained model q of the calibration
+    /// package, stage C2; refused without a model) or "oracle" (the full cascade
+    /// decides the human round; calibration and mobility-off runs). Recorded in
+    /// the run manifest (`host_seeking.heuristic_mode`).
+    std::string heuristic_mode;
+    /// [m] R_a, search radius of a female without people (D-F:
+    /// lambda = rho_cell * pi * R_a^2; assumption S2) (`host_seeking.animal_search_radius_m`).
+    double animal_search_radius_m = 0.0;
+    /// [m] Radius of the uniform-disc jump towards the animal in phase 2
+    /// (`host_seeking.animal_jump_radius_m`).
+    double animal_jump_radius_m = 0.0;
+    /// [dimensionless] r-bar, reference animals/people ratio of the density
+    /// multiplier m = r_c / r-bar (`host_seeking.animal_ratio_reference`).
+    double animal_ratio_reference = 0.0;
 };
 
 /// Search for a breeding site: the attraction plume and the geometry of
@@ -597,27 +617,58 @@ struct MatingCfg {
     double p_mate_size_exponent = 0.0;
     /// [machos/enjambre] tamaño de referencia de la ley de eficiencia [EP] (`mating.male_swarm_reference_size`).
     double male_swarm_reference_size = 0.0;
-    /// [fracción] probabilidad de que una hembra presente esté en posición de cópula (47/455, Diabaté 2009) [P] (`mating.female_attendance_rate`).
-    double female_attendance_rate = 0.0;
+    /// [probabilidad por macho y hembra] capacidad de detección del macho sobre una hembra que llega al enjambre; calibrada con Diabaté 2009 [EP] (`mating.male_detection_q`).
+    double male_detection_q = 0.0;
+    /// [m] separación mínima entre marcadores del campo de sitios (disco de Poisson); 11,32 m del mismo compuesto (Ouédraogo 2025) [M] (`mating.swarm_min_separation_m`).
+    double swarm_min_separation_m = 0.0;
+    /// [m] zona de presencia y de aterrizaje (Z = radio del enjambre + distancia de detección; Feugère 2021, Iacomelli 2026) (`mating.swarm_capture_radius_m`).
+    double swarm_capture_radius_m = 0.0;
+    /// [m] tramo olfativo del enjambre en la cascada (§4.1, etapa 8c); banda 10–70 [EP] (`mating.swarm_olfactory_radius_m`).
+    double swarm_olfactory_radius_m = 0.0;
+    /// [m] tramo visual del enjambre en la cascada (§4.1, etapa 8c); banda 1–20 [EP] (`mating.swarm_visual_radius_m`).
+    double swarm_visual_radius_m = 0.0;
+    /// [adimensional] w_enjambre de la ruleta frente a pref.human en empate (etapa 8c); banda 0,1–3 [EP] (`mating.swarm_attraction_weight`).
+    double swarm_attraction_weight = 0.0;
+    /// [adimensional] β de (M/male_swarm_reference_size)^β sobre w_enjambre (etapa 8c); banda 0–1 [EP] (`mating.swarm_attraction_size_exponent`).
+    double swarm_attraction_size_exponent = 0.0;
     /// [fracción] factor de oferta masculina de un enjambre local sin marcador (Kaiser 2021) [EP] (`mating.local_swarm_male_offer_factor`).
     double local_swarm_male_offer_factor = 0.0;
-    /// [m/día] alcance diario del macho hacia un sitio de enjambre; banda 40–100 [EP] (`mating.male_move_capacity_m`).
-    double male_move_capacity_m = 0.0;
-    /// [hembras/macho/noche] máximo de hembras por macho y noche (citado, no medido: Ekechukwu & Tripet 2019) [M] (`mating.male_females_per_night_max`).
+    /// [hembras/macho/noche] máximo de hembras por macho y noche: 3 (Ekechukwu & Tripet 2019, citando a Ekechukwu et al. 2015 G3, laboratorio); en tesis 3, 5 y 10 en laboratorio; sin medida de campo [M] (`mating.male_females_per_night_max`).
     int male_females_per_night_max = 0;
-    /// [min] duración del enjambre; banda 19–39 (Bimbilé Somda 2018) [P] (`mating.swarm_duration_min`).
-    double swarm_duration_min = 0.0;
-    /// [min] inicio del enjambre tras la puesta de sol (Bimbilé Somda 2018) [P] (`mating.swarm_start_min_after_sunset`).
-    double swarm_start_min_after_sunset = 0.0;
-    /// [m] altura del enjambre (2,87 ± 0,20, Ouédraogo 2025) [M] (`mating.swarm_height_m`).
-    double swarm_height_m = 0.0;
-    /// [marcadores/km²] densidad del campo de sitios; sin medición publicada, la fija el escenario [EP] (`mating.swarm_markers_per_km2`).
+    /// [enjambres/km²] densidad general del campo de sitios, uniforme en el AOI. [P] Diabaté et al. 2011, BMC Evol Biol 11:184 (doi:10.1186/1471-2148-11-184), fig. 1: 190 enjambres en 760 × 340 m (la figura da 736/km²; 775 implica 0,245 km², pendiente de verificar). [EP] la generalización del núcleo de aldea a todo el AOI es decisión del autor (`mating.swarm_markers_per_km2`).
     double swarm_markers_per_km2 = 0.0;
     /// [string] procedencia del campo de sitios; la fija el escenario [EP] (`mating.swarm_markers_source`).
     std::string swarm_markers_source;
-    /// [booleano] la lluvia suprime el enjambre (0 parejas por enjambre en el pico de lluvias) [P] (`mating.rain_suppresses_swarming`).
-    bool rain_suppresses_swarming = false;
+    /// [machos] media del tamaño pico de enjambre. [P] Diabaté et al. 2011, BMC Evol Biol 11:184 (doi:10.1186/1471-2148-11-184), fig. 3A (μ = 240). No normal (KS D = 0,15): resumen y diagnóstico, no muestreo normal (`mating.swarm_size_peak_mean`).
+    double swarm_size_peak_mean = 0.0;
+    /// [machos] desviación típica del tamaño pico. [P] Diabaté et al. 2011, fig. 3A (σ = 188) (`mating.swarm_size_peak_sd`).
+    double swarm_size_peak_sd = 0.0;
+    /// [machos] máximo observado del tamaño pico. [P] Diabaté et al. 2011, fig. 3A (±20 por lectura visual). Máximo observado, no tope biológico (`mating.swarm_size_peak_max_observed`).
+    double swarm_size_peak_max_observed = 0.0;
+    /// [cópulas/macho/noche] pendiente cópulas-machos. [P] Diabaté et al. 2011, Table 3 (0,072, SE 0,0095) (`mating.pairs_per_male_slope`).
+    double pairs_per_male_slope = 0.0;
+    /// [cópulas/enjambre] intercepto de cópulas = 4,1 + 0,072·machos. [P] Diabaté et al. 2011, fig. 5A (`mating.pairs_intercept`).
+    double pairs_intercept = 0.0;
+    /// [m] radio del enjambre (95 % de los machos). [P] Feugère et al. 2021, doi:10.1098/rsif.2021.0121, sección 3.5 (0,5 m para 1 000 machos); corroborado por Iacomelli et al. 2026, doi:10.1038/s41598-026-59111-8 (0,19–0,45 m) (`mating.swarm_radius_m`).
+    double swarm_radius_m = 0.0;
+    /// [m] distancia a la que un macho detecta a una hembra en vuelo. [P] Iacomelli et al. 2026 (10–20 cm, citando a Göpfert & Robert 2000); Feugère et al. 2021 (pocos cm a ~0,1 m) (`mating.male_female_detection_distance_m`).
+    double male_female_detection_distance_m = 0.0;
 };
+/// Daily mobility of people by phase and sex (`mobility:` section; plan
+/// individualization-paso-2d, section 4.4). Phase order DAY, EVENING, NIGHT,
+/// DAWN (the order of `activity_weights`); sex order 0 = female, 1 = male.
+/// Ranges are validated in Python only (config_validation.py).
+struct MobilityCfg {
+    /// [m] radius R of the uniform-disc displacement (`mobility.out_radius_person_m`).
+    double out_radius_person_m = 0.0;
+    /// [fraction] male fraction when a cell has no WorldPop value (`mobility.male_fraction_default`).
+    double male_fraction_default = 0.0;
+    /// [fraction] people away from home, `[phase][sex]` (`mobility.out_fraction.<PHASE>.<sex>`).
+    std::array<std::array<double, 2>, 4> out_fraction{};
+    /// [fraction] people at home that are inside the dwelling, per phase (`mobility.indoor_fraction.<PHASE>`).
+    std::array<double, 4> indoor_fraction{};
+};
+
 /// The whole parsed and validated model configuration: one member per
 /// top-level section of model_constants.yaml.
 struct ModelConfig {
@@ -679,6 +730,8 @@ struct ModelConfig {
     /// The `gonotrophic:` section — blood-feeding and egg-batch
     /// parameters.
     GonotrophicCfg gonotrophic;
+    /// The `mobility:` section — daily mobility of people by phase and sex.
+    MobilityCfg mobility;
 };
 
 /// Parse + validate the model constants YAML (singleton; loads once).

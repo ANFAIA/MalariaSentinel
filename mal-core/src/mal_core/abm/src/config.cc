@@ -649,6 +649,9 @@ ModelConfig parse_config_file(const std::string& path) {
                 }
             }
         }
+        out.p_animal = L.num(
+            L.key(row, std::string("species.") + name, "p_animal"),
+            std::string("species.") + name + ".p_animal");
         out.co2_activation_radius_m = L.num(
             L.key(row, std::string("species.") + name, "co2_activation_radius_m"),
             std::string("species.") + name + ".co2_activation_radius_m");
@@ -789,26 +792,42 @@ ModelConfig parse_config_file(const std::string& path) {
         L.key(mat, "mating", "p_mate_size_exponent"), "mating.p_mate_size_exponent");
     cfg.mating.male_swarm_reference_size = L.num(
         L.key(mat, "mating", "male_swarm_reference_size"), "mating.male_swarm_reference_size");
-    cfg.mating.female_attendance_rate = L.num(
-        L.key(mat, "mating", "female_attendance_rate"), "mating.female_attendance_rate");
+    cfg.mating.male_detection_q = L.num(
+        L.key(mat, "mating", "male_detection_q"), "mating.male_detection_q");
+    cfg.mating.swarm_min_separation_m = L.num(
+        L.key(mat, "mating", "swarm_min_separation_m"), "mating.swarm_min_separation_m");
+    cfg.mating.swarm_capture_radius_m = L.num(
+        L.key(mat, "mating", "swarm_capture_radius_m"), "mating.swarm_capture_radius_m");
+    cfg.mating.swarm_olfactory_radius_m = L.num(
+        L.key(mat, "mating", "swarm_olfactory_radius_m"), "mating.swarm_olfactory_radius_m");
+    cfg.mating.swarm_visual_radius_m = L.num(
+        L.key(mat, "mating", "swarm_visual_radius_m"), "mating.swarm_visual_radius_m");
+    cfg.mating.swarm_attraction_weight = L.num(
+        L.key(mat, "mating", "swarm_attraction_weight"), "mating.swarm_attraction_weight");
+    cfg.mating.swarm_attraction_size_exponent = L.num(
+        L.key(mat, "mating", "swarm_attraction_size_exponent"), "mating.swarm_attraction_size_exponent");
     cfg.mating.local_swarm_male_offer_factor = L.num(
         L.key(mat, "mating", "local_swarm_male_offer_factor"), "mating.local_swarm_male_offer_factor");
-    cfg.mating.male_move_capacity_m = L.num(
-        L.key(mat, "mating", "male_move_capacity_m"), "mating.male_move_capacity_m");
     cfg.mating.male_females_per_night_max = L.integer(
         L.key(mat, "mating", "male_females_per_night_max"), "mating.male_females_per_night_max");
-    cfg.mating.swarm_duration_min = L.num(
-        L.key(mat, "mating", "swarm_duration_min"), "mating.swarm_duration_min");
-    cfg.mating.swarm_start_min_after_sunset = L.num(
-        L.key(mat, "mating", "swarm_start_min_after_sunset"), "mating.swarm_start_min_after_sunset");
-    cfg.mating.swarm_height_m = L.num(
-        L.key(mat, "mating", "swarm_height_m"), "mating.swarm_height_m");
     cfg.mating.swarm_markers_per_km2 = L.num(
         L.key(mat, "mating", "swarm_markers_per_km2"), "mating.swarm_markers_per_km2");
     cfg.mating.swarm_markers_source = L.str(
         L.key(mat, "mating", "swarm_markers_source"), "mating.swarm_markers_source");
-    cfg.mating.rain_suppresses_swarming = L.boolean(
-        L.key(mat, "mating", "rain_suppresses_swarming"), "mating.rain_suppresses_swarming");
+    cfg.mating.swarm_size_peak_mean = L.num(
+        L.key(mat, "mating", "swarm_size_peak_mean"), "mating.swarm_size_peak_mean");
+    cfg.mating.swarm_size_peak_sd = L.num(
+        L.key(mat, "mating", "swarm_size_peak_sd"), "mating.swarm_size_peak_sd");
+    cfg.mating.swarm_size_peak_max_observed = L.num(
+        L.key(mat, "mating", "swarm_size_peak_max_observed"), "mating.swarm_size_peak_max_observed");
+    cfg.mating.pairs_per_male_slope = L.num(
+        L.key(mat, "mating", "pairs_per_male_slope"), "mating.pairs_per_male_slope");
+    cfg.mating.pairs_intercept = L.num(
+        L.key(mat, "mating", "pairs_intercept"), "mating.pairs_intercept");
+    cfg.mating.swarm_radius_m = L.num(
+        L.key(mat, "mating", "swarm_radius_m"), "mating.swarm_radius_m");
+    cfg.mating.male_female_detection_distance_m = L.num(
+        L.key(mat, "mating", "male_female_detection_distance_m"), "mating.male_female_detection_distance_m");
 
     // -- geodesy -------------------------------------------------------------
     const YNode* geo = L.section(&root, "geodesy");
@@ -940,6 +959,24 @@ ModelConfig parse_config_file(const std::string& path) {
     cfg.host_seeking.indoor_fraction_rural = L.num(
         L.key(hs, "host_seeking", "indoor_fraction_rural"),
         "host_seeking.indoor_fraction_rural");
+    cfg.host_seeking.heuristic_mode = L.str(
+        L.key(hs, "host_seeking", "heuristic_mode"),
+        "host_seeking.heuristic_mode");
+    if (cfg.host_seeking.heuristic_mode != "approx" &&
+        cfg.host_seeking.heuristic_mode != "oracle") {
+        L.bad_type.push_back(
+            "host_seeking.heuristic_mode (expected 'approx' or 'oracle', got '" +
+            cfg.host_seeking.heuristic_mode + "')");
+    }
+    cfg.host_seeking.animal_search_radius_m = L.num(
+        L.key(hs, "host_seeking", "animal_search_radius_m"),
+        "host_seeking.animal_search_radius_m");
+    cfg.host_seeking.animal_jump_radius_m = L.num(
+        L.key(hs, "host_seeking", "animal_jump_radius_m"),
+        "host_seeking.animal_jump_radius_m");
+    cfg.host_seeking.animal_ratio_reference = L.num(
+        L.key(hs, "host_seeking", "animal_ratio_reference"),
+        "host_seeking.animal_ratio_reference");
 
     // -- oviposition ---------------------------------------------------------
     const YNode* ov = L.section(&root, "oviposition");
@@ -1065,6 +1102,33 @@ ModelConfig parse_config_file(const std::string& path) {
     cfg.gonotrophic.resting_duration_days = L.num(
         L.key(gon, "gonotrophic", "resting_duration_days"),
         "gonotrophic.resting_duration_days");
+
+    // -- mobility (plan individualization-paso-2d, section 4.4) --------------
+    // Phase order DAY, EVENING, NIGHT, DAWN; sex order female, male.
+    const YNode* mob = L.section(&root, "mobility");
+    cfg.mobility.out_radius_person_m = L.num(
+        L.key(mob, "mobility", "out_radius_person_m"), "mobility.out_radius_person_m");
+    cfg.mobility.male_fraction_default = L.num(
+        L.key(mob, "mobility", "male_fraction_default"), "mobility.male_fraction_default");
+    {
+        static const char* const kPhases[4] = {"DAY", "EVENING", "NIGHT", "DAWN"};
+        static const char* const kSexes[2] = {"female", "male"};
+        const YNode* outf = L.key(mob, "mobility", "out_fraction");
+        const YNode* indf = L.key(mob, "mobility", "indoor_fraction");
+        for (size_t p = 0; p < 4; ++p) {
+            const std::string pname = kPhases[p];
+            const YNode* row = L.key(outf, "mobility.out_fraction", kPhases[p]);
+            for (size_t x = 0; x < 2; ++x) {
+                const std::string dotted =
+                    "mobility.out_fraction." + pname + "." + kSexes[x];
+                cfg.mobility.out_fraction[p][x] =
+                    L.num(L.key(row, "mobility.out_fraction." + pname, kSexes[x]), dotted);
+            }
+            cfg.mobility.indoor_fraction[p] = L.num(
+                L.key(indf, "mobility.indoor_fraction", kPhases[p]),
+                "mobility.indoor_fraction." + pname);
+        }
+    }
 
     L.raise();
 

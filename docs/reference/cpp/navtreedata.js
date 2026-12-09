@@ -31,6 +31,7 @@ var NAVTREE =
         [ "All", "namespacemembers.html", null ],
         [ "Functions", "namespacemembers_func.html", null ],
         [ "Variables", "namespacemembers_vars.html", null ],
+        [ "Typedefs", "namespacemembers_type.html", null ],
         [ "Enumerations", "namespacemembers_enum.html", null ]
       ] ]
     ] ],
@@ -40,7 +41,7 @@ var NAVTREE =
       [ "Class Members", "functions.html", [
         [ "All", "functions.html", "functions_dup" ],
         [ "Functions", "functions_func.html", null ],
-        [ "Variables", "functions_vars.html", null ]
+        [ "Variables", "functions_vars.html", "functions_vars" ]
       ] ]
     ] ],
     [ "Files", "files.html", [
@@ -52,8 +53,8 @@ var NAVTREE =
 var NAVTREEINDEX =
 [
 "annotated.html",
-"structmal__abm__fast_1_1_dispersal_cfg.html#a3c5c1bca41a2559a10ca540ea5f2f3a6",
-"structmal__abm__fast_1_1_runtime_overrides.html#adbc436cc449953b94d955d4993b2be08"
+"structmal__abm__fast_1_1_eip_cfg.html#a42217a7358b44f323f9d22f479c5d504",
+"structmal__abm__fast_1_1_pluvial_cfg.html#afc379c76121082041cd49fa2d00fba64"
 ];
 
 const SYNCONMSG = 'click to disable panel synchronization';

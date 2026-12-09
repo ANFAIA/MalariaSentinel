@@ -1,0 +1,244 @@
+{
+  "id": "E40",
+  "mode": "gate",
+  "seed": 20262040,
+  "days": 1,
+  "replicas": 3,
+  "seeds": [
+    20262040,
+    20262041,
+    20262042
+  ],
+  "agents": [],
+  "aquatic": [],
+  "humans": [
+    {
+      "x": 5475.0,
+      "y": 5500.0,
+      "state": "SUSCEPTIBLE",
+      "timer": 0
+    }
+  ],
+  "livestock": [],
+  "overrides": {},
+  "agents_generate": {
+    "count": 10000,
+    "x": 5500.0,
+    "y": 5500.0,
+    "sex": "FEMALE",
+    "state": "HOST_SEEKING",
+    "age_days": 0
+  },
+  "swarm_sites": [
+    {
+      "id": 0,
+      "x_m": 5525.0,
+      "y_m": 5500.0,
+      "marker_type": "firewood_pile"
+    }
+  ],
+  "variants": [
+    {
+      "label": "tie",
+      "config_overrides": {
+        "species.coluzzii.activity_weights": [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        "species.coluzzii.p_animal": 0.0,
+        "host_seeking.heuristic_mode": "oracle"
+      }
+    },
+    {
+      "label": "tie_w3",
+      "config_overrides": {
+        "species.coluzzii.activity_weights": [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        "mating.swarm_attraction_weight": 3.0,
+        "species.coluzzii.p_animal": 0.0,
+        "host_seeking.heuristic_mode": "oracle"
+      }
+    },
+    {
+      "label": "depth_swarm_visual",
+      "swarm_sites": [
+        {
+          "id": 0,
+          "x_m": 5508.0,
+          "y_m": 5500.0,
+          "marker_type": "firewood_pile"
+        }
+      ],
+      "humans": [
+        {
+          "x": 5460.0,
+          "y": 5500.0,
+          "state": "SUSCEPTIBLE",
+          "timer": 0
+        }
+      ],
+      "config_overrides": {
+        "species.coluzzii.activity_weights": [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        "species.coluzzii.p_animal": 0.0,
+        "host_seeking.heuristic_mode": "oracle"
+      }
+    },
+    {
+      "label": "depth_person_visual",
+      "swarm_sites": [
+        {
+          "id": 0,
+          "x_m": 5520.0,
+          "y_m": 5500.0,
+          "marker_type": "firewood_pile"
+        }
+      ],
+      "humans": [
+        {
+          "x": 5499.7,
+          "y": 5500.0,
+          "state": "SUSCEPTIBLE",
+          "timer": 0
+        }
+      ],
+      "config_overrides": {
+        "species.coluzzii.activity_weights": [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        "species.coluzzii.p_animal": 0.0,
+        "host_seeking.heuristic_mode": "oracle"
+      }
+    },
+    {
+      "label": "outside_window",
+      "config_overrides": {
+        "species.coluzzii.activity_weights": [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        "species.coluzzii.p_animal": 0.0,
+        "host_seeking.heuristic_mode": "oracle"
+      }
+    },
+    {
+      "label": "inseminated",
+      "agents_generate": {
+        "count": 10000,
+        "x": 5500.0,
+        "y": 5500.0,
+        "sex": "FEMALE",
+        "state": "HOST_SEEKING",
+        "age_days": 0,
+        "inseminated": true
+      },
+      "config_overrides": {
+        "species.coluzzii.activity_weights": [
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        "species.coluzzii.p_animal": 0.0,
+        "host_seeking.heuristic_mode": "oracle"
+      }
+    }
+  ],
+  "expectations": [
+    {
+      "kind": "metric_target",
+      "applies_when": "pools_enabled",
+      "metric": "swarm_fraction",
+      "target_ref": {
+        "tie_swarm_fraction": {
+          "species": "coluzzii",
+          "weight": 1.0
+        }
+      },
+      "tol": 0.015,
+      "variant": "tie"
+    },
+    {
+      "kind": "metric_target",
+      "applies_when": "pools_enabled",
+      "metric": "swarm_fraction",
+      "target_ref": {
+        "tie_swarm_fraction": {
+          "species": "coluzzii",
+          "weight": 3.0
+        }
+      },
+      "tol": 0.015,
+      "variant": "tie_w3"
+    },
+    {
+      "kind": "metric_target",
+      "applies_when": "pools_enabled",
+      "variant": "depth_swarm_visual",
+      "metric": "swarm_fraction",
+      "target": 1.0,
+      "tol": 1e-09
+    },
+    {
+      "kind": "metric_target",
+      "applies_when": "pools_enabled",
+      "variant": "depth_person_visual",
+      "metric": "swarm_fraction",
+      "target": 0.0,
+      "tol": 1e-09
+    },
+    {
+      "kind": "metric_target",
+      "applies_when": "pools_enabled",
+      "variant": "outside_window",
+      "metric": "swarm_arrivals",
+      "target": 0.0,
+      "tol": 0.0
+    },
+    {
+      "kind": "metric_target",
+      "applies_when": "pools_enabled",
+      "variant": "inseminated",
+      "metric": "swarm_fraction",
+      "target": 0.0,
+      "tol": 1e-09
+    },
+    {
+      "kind": "report_only",
+      "applies_when": "pools_enabled",
+      "metrics": [
+        "swarm_arrivals",
+        "human_landings_evening",
+        "swarm_fraction"
+      ]
+    }
+  ],
+  "tolerances": {
+    "swarm_fraction_abs": 0.015
+  },
+  "config_overrides": {
+    "species.coluzzii.activity_weights": [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+    ],
+    "species.coluzzii.p_animal": 0.0,
+    "host_seeking.heuristic_mode": "oracle"
+  }
+}

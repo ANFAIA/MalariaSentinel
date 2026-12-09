@@ -75,7 +75,9 @@ TEST(MalAbmFastMosquitoSubmodel, ThirtyDayRolloutWithPools) {
     auto pools = make_pool_fixture_runtime(aoi, 30);
     MosquitoSubmodel sub(adults_in_pool_cells(30), 42);
     sub.set_pool_runtime(pools.get());
-    for (int day = 0; day < 30; ++day) {
+    // Paso 8: 5 days, not 30: the males live with their own survival (0,773) and the
+    // females of this fixture starve without hosts on day 7.
+    for (int day = 0; day < 5; ++day) {
         run_day(sub, *pools, aoi, day);
     }
     EXPECT_GT(sub.total_agents(), 0);

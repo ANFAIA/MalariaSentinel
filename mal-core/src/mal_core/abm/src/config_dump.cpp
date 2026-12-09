@@ -91,6 +91,7 @@ int main(int argc, char** argv) {
             out["species." + name + ".activity_weights"] =
                 json_of(row.activity_weights);
             out["species." + name + ".pref"] = json_of(row.pref);
+            out["species." + name + ".p_animal"] = row.p_animal;
             out["species." + name + ".salinity_opt_ppt"] =
                 row.salinity_opt_ppt;
             out["species." + name + ".salinity_slope"] = row.salinity_slope;
@@ -175,26 +176,35 @@ int main(int argc, char** argv) {
             cfg.mating.p_mate_size_exponent;
         out["mating.male_swarm_reference_size"] =
             cfg.mating.male_swarm_reference_size;
-        out["mating.female_attendance_rate"] =
-            cfg.mating.female_attendance_rate;
+        out["mating.male_detection_q"] =
+            cfg.mating.male_detection_q;
+        out["mating.swarm_min_separation_m"] =
+            cfg.mating.swarm_min_separation_m;
+        out["mating.swarm_capture_radius_m"] =
+            cfg.mating.swarm_capture_radius_m;
+        out["mating.swarm_olfactory_radius_m"] =
+            cfg.mating.swarm_olfactory_radius_m;
+        out["mating.swarm_visual_radius_m"] =
+            cfg.mating.swarm_visual_radius_m;
+        out["mating.swarm_attraction_weight"] =
+            cfg.mating.swarm_attraction_weight;
+        out["mating.swarm_attraction_size_exponent"] =
+            cfg.mating.swarm_attraction_size_exponent;
         out["mating.local_swarm_male_offer_factor"] =
             cfg.mating.local_swarm_male_offer_factor;
-        out["mating.male_move_capacity_m"] =
-            cfg.mating.male_move_capacity_m;
         out["mating.male_females_per_night_max"] =
             cfg.mating.male_females_per_night_max;
-        out["mating.swarm_duration_min"] =
-            cfg.mating.swarm_duration_min;
-        out["mating.swarm_start_min_after_sunset"] =
-            cfg.mating.swarm_start_min_after_sunset;
-        out["mating.swarm_height_m"] =
-            cfg.mating.swarm_height_m;
         out["mating.swarm_markers_per_km2"] =
             cfg.mating.swarm_markers_per_km2;
         out["mating.swarm_markers_source"] =
             cfg.mating.swarm_markers_source;
-        out["mating.rain_suppresses_swarming"] =
-            cfg.mating.rain_suppresses_swarming;
+        out["mating.swarm_size_peak_mean"] = cfg.mating.swarm_size_peak_mean;
+        out["mating.swarm_size_peak_sd"] = cfg.mating.swarm_size_peak_sd;
+        out["mating.swarm_size_peak_max_observed"] = cfg.mating.swarm_size_peak_max_observed;
+        out["mating.pairs_per_male_slope"] = cfg.mating.pairs_per_male_slope;
+        out["mating.pairs_intercept"] = cfg.mating.pairs_intercept;
+        out["mating.swarm_radius_m"] = cfg.mating.swarm_radius_m;
+        out["mating.male_female_detection_distance_m"] = cfg.mating.male_female_detection_distance_m;
         out["geodesy.earth_radius_m"] = cfg.geodesy.earth_radius_m;
         out["geodesy.metres_per_deg_lat"] = cfg.geodesy.metres_per_deg_lat;
         out["ingest.nodata_sentinel"] = cfg.ingest.nodata_sentinel;
@@ -253,6 +263,13 @@ int main(int argc, char** argv) {
             cfg.host_seeking.indoor_fraction_urban;
         out["host_seeking.indoor_fraction_rural"] =
             cfg.host_seeking.indoor_fraction_rural;
+        out["host_seeking.heuristic_mode"] = cfg.host_seeking.heuristic_mode;
+        out["host_seeking.animal_search_radius_m"] =
+            cfg.host_seeking.animal_search_radius_m;
+        out["host_seeking.animal_jump_radius_m"] =
+            cfg.host_seeking.animal_jump_radius_m;
+        out["host_seeking.animal_ratio_reference"] =
+            cfg.host_seeking.animal_ratio_reference;
         out["oviposition.timeout_days"] = cfg.oviposition.timeout_days;
         out["oviposition.perception_radius_m"] = cfg.oviposition.perception_radius_m;
         out["oviposition.edge_weight"] = cfg.oviposition.edge_weight;
@@ -322,6 +339,20 @@ int main(int argc, char** argv) {
         out["gonotrophic.egg_batch_max"] = cfg.gonotrophic.egg_batch_max;
         out["gonotrophic.resting_duration_days"] =
             cfg.gonotrophic.resting_duration_days;
+        out["mobility.out_radius_person_m"] = cfg.mobility.out_radius_person_m;
+        out["mobility.male_fraction_default"] = cfg.mobility.male_fraction_default;
+        {
+            static const char* const kPhases[4] = {"DAY", "EVENING", "NIGHT", "DAWN"};
+            static const char* const kSexes[2] = {"female", "male"};
+            for (size_t p = 0; p < 4; ++p) {
+                for (size_t x = 0; x < 2; ++x) {
+                    out[std::string("mobility.out_fraction.") + kPhases[p] + "." + kSexes[x]] =
+                        cfg.mobility.out_fraction[p][x];
+                }
+                out[std::string("mobility.indoor_fraction.") + kPhases[p]] =
+                    cfg.mobility.indoor_fraction[p];
+            }
+        }
         std::cout << out.dump() << "\n";
         return 0;
     } catch (const std::exception& e) {

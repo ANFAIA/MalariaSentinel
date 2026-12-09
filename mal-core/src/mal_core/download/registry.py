@@ -82,6 +82,8 @@ def discover_downloaders() -> dict[str, DownloaderSpec]:
                 # redesign's contract (plan 01 §6-§7).
                 # --- host density (ingest/hosts.py) ---
                 "worldpop": ["population"],
+                # fraction of men per cell (Paso 2d, D-13 A); not required by the ABM
+                "worldpop_agesex": ["male_fraction"],
                 "glw": ["cattle", "goats", "sheep", "pigs", "chickens"],
                 "ghsl": ["urban_class"],
                 "buildings": ["building_fraction"],

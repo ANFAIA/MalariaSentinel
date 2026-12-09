@@ -17,6 +17,10 @@
 #include <utility>
 #include <vector>
 
+#include <fstream>
+
+#include <nlohmann/json.hpp>
+
 #include "prng.hpp"
 #include "seeding.hpp"
 #include "wire.hpp"
@@ -108,11 +112,16 @@ void Engine::finish_individuals_(const SeedingConfig& cfg, uint64_t micro_seed) 
         people_only_ = std::make_unique<HumanCompartmentGrid>();
         people_only_->init(h, w, res_h, 12, 20, 180, false, 0.0,
                            static_cast<double>(aoi_.resolution_m),
-                           derive_substream_seed(micro_seed, "human_positions"));
+                           derive_substream_seed(micro_seed, "human_positions"),
+                           residential_male_fraction_grid());
         grid = people_only_.get();
         sub_->set_human_compartment_grid(grid);
     }
     if (grid == nullptr) return;
+
+    // Daily mobility (Paso 2d, F1): sets the sex of the people and `indoor_mask`.
+    // Nothing reads the position or the away mask yet, so the run is unchanged.
+    grid->set_mobility(make_mobility_config(load_config().mobility));
 
     if (spec) {
         std::vector<HumanSeed> people;
@@ -220,6 +229,9 @@ void Engine::init_(uint64_t coord_seed, uint64_t sub_seed, int32_t warmup_bands,
     }
 
     sub_->set_species(species_params_);
+    // Phase 1 of the non-human bites: the mode of the YAML (the CLI may override
+    // it afterwards). An invalid value is already refused by the config loader.
+    sub_->set_heuristic_mode(parse_heuristic_mode(load_config().host_seeking.heuristic_mode));
 
     // -- Optional wind field (M7.6) -----------------------------------------
     if (!wind_field_path.empty()) {
@@ -264,7 +276,8 @@ void Engine::init_(uint64_t coord_seed, uint64_t sub_seed, int32_t warmup_bands,
         transmission_model_ = std::make_unique<TransmissionModel>();
         transmission_model_->init(
             h, w, res_h, transmission_params_, trans_seed,
-            static_cast<double>(aoi_.resolution_m));
+            static_cast<double>(aoi_.resolution_m),
+            residential_male_fraction_grid());
 
         if (transmission_params_.initial_vector_infected_frac > 0.0) {
             transmission_model_->seed_vector_infections(
@@ -272,7 +285,7 @@ void Engine::init_(uint64_t coord_seed, uint64_t sub_seed, int32_t warmup_bands,
                 transmission_params_.initial_vector_infected_frac);
         }
 
-        sub_->set_human_compartment_grid(&transmission_model_->human_grid());
+        sub_->set_human_compartment_grid(&transmission_model_->human_grid_mutable());
         sub_->set_transmission_params(&transmission_model_->params());
         std::cout << "Engine: initialized TransmissionModel (SEIR-SEI)\n";
     }
@@ -282,6 +295,13 @@ void Engine::init_(uint64_t coord_seed, uint64_t sub_seed, int32_t warmup_bands,
     const uint64_t micro_seed = rng.peek_state()[0];
     (void)rng.uniform_double();
     micro_rng_.seed(micro_seed);
+    // Paso 8: the static swarm-site field, resolved once and cached by the coordinator.
+    coord_->load_swarm_field(
+        seeding_config.swarm_sites_path,
+        seeding_config.scenario ? seeding_config.scenario->swarm_sites
+                                : std::vector<SwarmSite>{});
+    sub_->set_swarm_field(coord_->swarm_field(),
+                          derive_substream_seed(micro_seed, "swarm_mating"));
     finish_individuals_(seeding_config, micro_seed);
 }
 
@@ -499,6 +519,20 @@ int64_t Engine::total_agents() const {
     return sub_ ? sub_->total_agents() : 0;
 }
 
+std::vector<float> Engine::residential_male_fraction_grid() const {
+    std::vector<float> out;
+    if (!host_landscape_) return out;
+    const int32_t h = host_landscape_->h();
+    const int32_t w = host_landscape_->w();
+    out.reserve(static_cast<size_t>(h) * static_cast<size_t>(w));
+    for (int32_t r = 0; r < h; ++r) {
+        for (int32_t c = 0; c < w; ++c) {
+            out.push_back(host_landscape_->at(r, c).male_fraction);
+        }
+    }
+    return out;
+}
+
 std::vector<float> Engine::residential_human_grid() const {
     std::vector<float> out;
     if (!host_landscape_) return out;
@@ -511,6 +545,89 @@ std::vector<float> Engine::residential_human_grid() const {
         }
     }
     return out;
+}
+
+const char* Engine::cascade_version() const {
+    return make_mobility_config(load_config().mobility).enabled() ? kCascadeVersionMobility : kCascadeVersion;
+}
+
+void Engine::load_round_model(const std::string& path) {
+    const std::shared_ptr<TrainedRoundModel> m = TrainedRoundModel::from_file(path);
+    const RoundModelMeta& s = m->meta();
+    const std::string row = species_row_name(species_params_.id);
+    auto refuse = [&](const std::string& what) {
+        throw std::runtime_error(
+            "round model '" + path + "' was trained for another run: " + what +
+            ". A trained q is valid for ONE cascade: run the calibration package again "
+            "(mal_core.abm.calibration.q_package).");
+    };
+    if (s.species != row) refuse("species '" + s.species + "', this run is '" + row + "'");
+    if (s.cascade_version != cascade_version()) {
+        refuse("cascade_version '" + s.cascade_version + "', this run is '" + cascade_version() + "'");
+    }
+    const std::string hash = cascade_params_hash(sub_->cascade_params());
+    if (s.cascade_hash != hash) {
+        refuse("cascade_params_hash " + s.cascade_hash + ", this run's cascade is " + hash);
+    }
+    sub_->set_round_model(m);
+}
+
+void Engine::load_round_model_dir(const std::string& dir) {
+    load_round_model(dir + "/" + species_row_name(species_params_.id) + ".json");
+}
+
+void Engine::write_run_manifest(const std::string& path, uint64_t seed) const {
+    // The run manifest of the non-human biting mechanism (plan section 9): what a
+    // trained q needs to be valid for ONE run (the mode, the model, the cascade
+    // version, the seeds) and the counters the E28 gate reads.
+    const auto& hs = load_config().host_seeking;
+    const MosquitoSubmodel& s = *sub_;
+    const RoundStats& r = s.round_stats();
+    nlohmann::json j;
+    j["schema"] = "malaria-sentinel.abm-run-manifest";
+    j["schema_version"] = 1;
+    j["heuristic_mode"] = heuristic_mode_name(s.heuristic_mode());
+    j["heuristic_model"] = s.round_model() ? nlohmann::json(s.round_model()->version())
+                                           : nlohmann::json(nullptr);
+    j["cascade_version"] = cascade_version();
+    j["cascade_params_hash"] = cascade_params_hash(s.cascade_params());
+    j["seed"] = seed;
+    j["micro_seed"] = s.micro_seed();
+    j["species"] = species_row_name(species_params_.id);
+    j["non_human_bites"] = {
+        {"p_animal", species_params_.p_animal},
+        {"animal_search_radius_m", hs.animal_search_radius_m},
+        {"animal_jump_radius_m", hs.animal_jump_radius_m},
+        {"animal_ratio_reference", hs.animal_ratio_reference},
+    };
+    j["rounds"] = {
+        {"female_days", r.female_days},
+        {"human_rounds", r.human_rounds},
+        {"no_human_rounds", r.no_human_rounds},
+        {"split_animal", r.split_animal},
+        {"split_person", r.split_person},
+        {"human_meals", r.human_meals},
+        {"df_encounters", r.df_encounters},
+        {"df_misses", r.df_misses},
+        {"oracle_human_rounds", r.oracle_human_rounds},
+        {"jump_distance_sum_m", r.jump_distance_sum_m},
+    };
+    std::ofstream f(path, std::ios::out | std::ios::trunc);
+    if (!f.is_open()) throw std::runtime_error("cannot write run manifest to " + path);
+    f << j.dump(2) << "\n";
+}
+
+void Engine::write_reference_log(const std::string& path) const {
+    std::ofstream f(path, std::ios::out | std::ios::trunc);
+    if (!f.is_open()) throw std::runtime_error("cannot write reference log to " + path);
+    for (const RoundRecord& rec : sub_->reference_records()) {
+        nlohmann::json j = {{"uid", rec.uid}, {"day", rec.day}, {"x", rec.x},
+                            {"y", rec.y}, {"truth", rec.truth}, {"q", rec.q},
+                            {"n", rec.inputs.n}, {"d", rec.inputs.d_nearest_m},
+                            {"crowd", rec.inputs.crowd}, {"wu", rec.inputs.wind_u},
+                            {"wv", rec.inputs.wind_v}, {"animals_km2", rec.inputs.animals_per_km2}};
+        f << j.dump() << "\n";
+    }
 }
 
 }  // namespace mal_abm_fast

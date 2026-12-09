@@ -122,39 +122,71 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:a4be6c7cb33e9737a85bc51afc8340baa" id="r_a4be6c7cb33e9737a85bc51afc8340baa"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a4be6c7cb33e9737a85bc51afc8340baa">urbanicity_add</a> = 0.0</td></tr>
 <tr class="memitem:adbcfed824f64fc738b56166fe3036632" id="r_adbcfed824f64fc738b56166fe3036632"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#adbcfed824f64fc738b56166fe3036632">indoor_fraction_urban</a> = 0.0</td></tr>
 <tr class="memitem:adc78116f5fbe1e6bd3592c3c3b1305cd" id="r_adc78116f5fbe1e6bd3592c3c3b1305cd"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#adc78116f5fbe1e6bd3592c3c3b1305cd">indoor_fraction_rural</a> = 0.0</td></tr>
-<tr class="memitem:acba0b83299ba31997b962306e438f279" id="r_acba0b83299ba31997b962306e438f279"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#acba0b83299ba31997b962306e438f279">detect_range_m</a> = 0.0</td></tr>
-<tr class="memitem:a81459515a4927f15cd5c482c1cfa5d7d" id="r_a81459515a4927f15cd5c482c1cfa5d7d"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a81459515a4927f15cd5c482c1cfa5d7d">approach_step_m</a> = 0.0</td></tr>
+<tr class="memitem:ae388a193db8b42fba746079f0951227c" id="r_ae388a193db8b42fba746079f0951227c"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#ae388a193db8b42fba746079f0951227c">heuristic_mode</a></td></tr>
+<tr class="memitem:afbf0fb8ef7bf66278599aef6fd4658dd" id="r_afbf0fb8ef7bf66278599aef6fd4658dd"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#afbf0fb8ef7bf66278599aef6fd4658dd">animal_search_radius_m</a> = 0.0</td></tr>
+<tr class="memitem:a46a1b0b9906eb499b47016b20bd6b88d" id="r_a46a1b0b9906eb499b47016b20bd6b88d"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a46a1b0b9906eb499b47016b20bd6b88d">animal_jump_radius_m</a> = 0.0</td></tr>
+<tr class="memitem:a9ee1b6143e8689891460253fc8556af7" id="r_a9ee1b6143e8689891460253fc8556af7"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a9ee1b6143e8689891460253fc8556af7">animal_ratio_reference</a> = 0.0</td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Host-seeking behaviour: the engine-level attraction terms and the detection geometry (<span class="tt">host_seeking:</span> section of model_constants.yaml). The per-species plume scale and radius live in the species rows. </p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
-<a id="a81459515a4927f15cd5c482c1cfa5d7d" name="a81459515a4927f15cd5c482c1cfa5d7d"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a81459515a4927f15cd5c482c1cfa5d7d">&#9670;&#160;</a></span>approach_step_m</h2>
+<a id="a46a1b0b9906eb499b47016b20bd6b88d" name="a46a1b0b9906eb499b47016b20bd6b88d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a46a1b0b9906eb499b47016b20bd6b88d">&#9670;&#160;</a></span>animal_jump_radius_m</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">double mal_abm_fast::HostSeekingCfg::approach_step_m = 0.0</td>
+          <td class="memname">double mal_abm_fast::HostSeekingCfg::animal_jump_radius_m = 0.0</td>
         </tr>
       </table>
 </div><div class="memdoc">
-<p>Length (m) of the step taken while approaching a detected host (<span class="tt">host_seeking.approach_step_m</span>). </p>
+<p>[m] Radius of the uniform-disc jump towards the animal in phase 2 (<span class="tt">host_seeking.animal_jump_radius_m</span>). </p>
 
 </div>
 </div>
-<a id="acba0b83299ba31997b962306e438f279" name="acba0b83299ba31997b962306e438f279"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#acba0b83299ba31997b962306e438f279">&#9670;&#160;</a></span>detect_range_m</h2>
+<a id="a9ee1b6143e8689891460253fc8556af7" name="a9ee1b6143e8689891460253fc8556af7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9ee1b6143e8689891460253fc8556af7">&#9670;&#160;</a></span>animal_ratio_reference</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">double mal_abm_fast::HostSeekingCfg::detect_range_m = 0.0</td>
+          <td class="memname">double mal_abm_fast::HostSeekingCfg::animal_ratio_reference = 0.0</td>
         </tr>
       </table>
 </div><div class="memdoc">
-<p>Detection radius (m) within which the engine's host-seeking kernel can see a host cell (<span class="tt">host_seeking.detect_range_m</span>). A different concept from the per-species attraction-field radius species.&lt;name&gt;.host_seeking_radius_m. </p>
+<p>[dimensionless] r-bar, reference animals/people ratio of the density multiplier m = r_c / r-bar (<span class="tt">host_seeking.animal_ratio_reference</span>). </p>
+
+</div>
+</div>
+<a id="afbf0fb8ef7bf66278599aef6fd4658dd" name="afbf0fb8ef7bf66278599aef6fd4658dd"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afbf0fb8ef7bf66278599aef6fd4658dd">&#9670;&#160;</a></span>animal_search_radius_m</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">double mal_abm_fast::HostSeekingCfg::animal_search_radius_m = 0.0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>[m] R_a, search radius of a female without people (D-F: lambda = rho_cell * pi * R_a^2; assumption S2) (<span class="tt">host_seeking.animal_search_radius_m</span>). </p>
+
+</div>
+</div>
+<a id="ae388a193db8b42fba746079f0951227c" name="ae388a193db8b42fba746079f0951227c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae388a193db8b42fba746079f0951227c">&#9670;&#160;</a></span>heuristic_mode</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string mal_abm_fast::HostSeekingCfg::heuristic_mode</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Phase-1 heuristic of the two-phase non-human biting mechanism: "approx" (the default, decision 19: the trained model q of the calibration package, stage C2; refused without a model) or "oracle" (the full cascade decides the human round; calibration and mobility-off runs). Recorded in the run manifest (<span class="tt">host_seeking.heuristic_mode</span>). </p>
 
 </div>
 </div>

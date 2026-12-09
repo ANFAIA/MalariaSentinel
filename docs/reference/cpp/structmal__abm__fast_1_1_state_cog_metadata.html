@@ -143,7 +143,7 @@ int32_t&#160;</td><td class="memItemRight"><b>n_rollouts</b> = 1</td></tr>
 <tr class="memitem:a304e67c8e8a0e258685a1a524fa49484" id="r_a304e67c8e8a0e258685a1a524fa49484"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a304e67c8e8a0e258685a1a524fa49484">generator_version</a> = <a class="el" href="namespacemal__abm__fast.html#a96342ea098d7aa29187577b949567fbf">GENERATOR_VERSION</a></td></tr>
 <tr class="memitem:a8184c716d277327031d1c50801caf41f" id="r_a8184c716d277327031d1c50801caf41f"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a8184c716d277327031d1c50801caf41f">abm_params_hash</a> = &quot;sha256:pending&quot;</td></tr>
 <tr class="memitem:ad6f6564a789e6ef716d0ac8ab2c806f9" id="r_ad6f6564a789e6ef716d0ac8ab2c806f9"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#ad6f6564a789e6ef716d0ac8ab2c806f9">contract_version</a> = <a class="el" href="namespacemal__abm__fast.html#a8fec20c9e51d5cd54a560c2dbb9faa72">CONTRACT_VERSION</a>()</td></tr>
-<tr class="memitem:ae8ff187dd1851a00aa644d5af5100ffe" id="r_ae8ff187dd1851a00aa644d5af5100ffe"><td class="memItemLeft">std::array&lt; std::string, 2 &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ae8ff187dd1851a00aa644d5af5100ffe">band_names</a></td></tr>
+<tr class="memitem:a527ee74732be9bfc55f8929c1d38cd7e" id="r_a527ee74732be9bfc55f8929c1d38cd7e"><td class="memItemLeft">std::array&lt; std::string, 1 &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a527ee74732be9bfc55f8929c1d38cd7e">band_names</a></td></tr>
 <tr class="memitem:a77f0343af0602a45fc5dce96a72ab760" id="r_a77f0343af0602a45fc5dce96a72ab760"><td class="memItemLeft">float&#160;</td><td class="memItemRight"><a class="el" href="#a77f0343af0602a45fc5dce96a72ab760">nodata</a> = <a class="el" href="namespacemal__abm__fast.html#a07dec5424ef30306ad1affdec5cedfb3">NODATA_SENTINEL</a>()</td></tr>
 <tr class="memitem:a677827de94624dd24591b7a5c248e8fd" id="r_a677827de94624dd24591b7a5c248e8fd"><td class="memItemLeft"><a id="a677827de94624dd24591b7a5c248e8fd" name="a677827de94624dd24591b7a5c248e8fd"></a>
 int32_t&#160;</td><td class="memItemRight"><b>h</b> = 0</td></tr>
@@ -153,7 +153,7 @@ int32_t&#160;</td><td class="memItemRight"><b>w</b> = 0</td></tr>
 <tr class="memdesc:a29877f36fd095f597d0446a19a8525bb"><td class="mdescLeft">&#160;</td><td class="mdescRight">Grid width in cells (columns); written as the sidecar <span class="tt">shape</span>. <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>The metadata blob written into the sidecar JSON. Every field is required; the writer must emit them in this exact order (the <span class="tt"><a class="el" href="#ae8ff187dd1851a00aa644d5af5100ffe">band_names</a></span> are pinned by the parity test). The retired <span class="tt">k_max</span> key removed with contract 4.0 (bands are raw adult counts).</p>
+<div class="textblock"><p>The metadata blob written into the sidecar JSON. Every field is required; the writer must emit them in this exact order (the <span class="tt"><a class="el" href="#a527ee74732be9bfc55f8929c1d38cd7e">band_names</a></span> are pinned by the parity test). The retired <span class="tt">k_max</span> key removed with contract 4.0 (bands are raw adult counts).</p>
 <p>F1.c <span class="tt"><a class="el" href="#a3a149d432f2380afa9f69ee31d2671c0" title="F1.c.">n_rollouts</a></span> and <span class="tt"><a class="el" href="#a91ff3644f577f7a98e8b73e0c3d5a4eb">rollout_index</a></span> (default 1 / 0): added in the F1.c <span class="tt">--n-rollouts</span> change. The single-rollout case (n_rollouts=1, rollout_index=0) is the legacy behaviour: the fields are written but always read as 1 / 0, so the v1.0 sidecars from F1.b are bit-compatible with v1.1 <em>except</em> for the two added keys and the <span class="tt"><a class="el" href="#ad6f6564a789e6ef716d0ac8ab2c806f9">contract_version</a></span> bump (1.0 -&gt; 1.1). </p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a8184c716d277327031d1c50801caf41f" name="a8184c716d277327031d1c50801caf41f"></a>
@@ -171,22 +171,22 @@ int32_t&#160;</td><td class="memItemRight"><b>w</b> = 0</td></tr>
 
 </div>
 </div>
-<a id="ae8ff187dd1851a00aa644d5af5100ffe" name="ae8ff187dd1851a00aa644d5af5100ffe"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ae8ff187dd1851a00aa644d5af5100ffe">&#9670;&#160;</a></span>band_names</h2>
+<a id="a527ee74732be9bfc55f8929c1d38cd7e" name="a527ee74732be9bfc55f8929c1d38cd7e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a527ee74732be9bfc55f8929c1d38cd7e">&#9670;&#160;</a></span>band_names</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">std::array&lt;std::string, 2&gt; mal_abm_fast::StateCogMetadata::band_names</td>
+          <td class="memname">std::array&lt;std::string, 1&gt; mal_abm_fast::StateCogMetadata::band_names</td>
         </tr>
       </table>
 </div><div class="memdoc">
 <b>Initial value:</b><div class="fragment"><div class="line">                               = {</div>
-<div class="line">    <a class="code hl_variable" href="namespacemal__abm__fast.html#a3b9595a4ab0a0c5139e2a0cdeca3affe">STATE_BAND_NAMES</a>[0], <a class="code hl_variable" href="namespacemal__abm__fast.html#a3b9595a4ab0a0c5139e2a0cdeca3affe">STATE_BAND_NAMES</a>[1]</div>
+<div class="line">    <a class="code hl_variable" href="namespacemal__abm__fast.html#a97bc65a48ce6cc4c5f3bfcd6a43c22b5">STATE_BAND_NAMES</a>[0]</div>
 <div class="line">}</div>
-<div class="ttc" id="anamespacemal__abm__fast_html_a3b9595a4ab0a0c5139e2a0cdeca3affe"><div class="ttname"><a href="namespacemal__abm__fast.html#a3b9595a4ab0a0c5139e2a0cdeca3affe">mal_abm_fast::STATE_BAND_NAMES</a></div><div class="ttdeci">constexpr const char * STATE_BAND_NAMES[2]</div><div class="ttdef"><b>Definition</b> wire.hpp:217</div></div>
-</div><!-- fragment --><p>Names of the two COG bands (GDAL band descriptions and sidecar key <span class="tt"><a class="el" href="#ae8ff187dd1851a00aa644d5af5100ffe">band_names</a></span>), in band order: adult_patch_count, adult_cell_count. </p>
+<div class="ttc" id="anamespacemal__abm__fast_html_a97bc65a48ce6cc4c5f3bfcd6a43c22b5"><div class="ttname"><a href="namespacemal__abm__fast.html#a97bc65a48ce6cc4c5f3bfcd6a43c22b5">mal_abm_fast::STATE_BAND_NAMES</a></div><div class="ttdeci">constexpr const char * STATE_BAND_NAMES[1]</div><div class="ttdef"><b>Definition</b> wire.hpp:175</div></div>
+</div><!-- fragment --><p>Names of the COG bands (GDAL band descriptions and sidecar key <span class="tt"><a class="el" href="#a527ee74732be9bfc55f8929c1d38cd7e">band_names</a></span>), in band order: adult_cell_count. </p>
 
 </div>
 </div>

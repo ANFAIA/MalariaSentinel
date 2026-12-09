@@ -19,11 +19,15 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
+#include <optional>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
 
 #include "aoi.hpp"
+#include "mal_abm_fast/config.hpp"
 #include "prng.hpp"
 #include "seeding.hpp"
 #include "wire.hpp"
@@ -33,10 +37,12 @@
 #include "gonotrophic_cycle.hpp"
 #include "host_landscape.hpp"
 #include "multirate_scheduler.hpp"
+#include "swarm_site_field.hpp"
 #include "mal_abm_fast/host_landscape.hpp"
 #include "mal_abm_fast/wind_field.hpp"
 #include "mal_abm_fast/species_params.hpp"
 #include "mal_abm_fast/host_cascade.hpp"
+#include "mal_abm_fast/round_model.hpp"
 
 namespace mal_abm_fast {
 
@@ -70,7 +76,65 @@ struct DailyStats {
     int64_t n_feeding_attempts = 0;
     int64_t n_successful_feeds = 0;
     int64_t n_ovipositions     = 0;  // eggs deposited via gonotrophic cycle
+    // Paso 8: male layer, measured at the night pass of the day (before mortality).
+    int64_t n_males_no_site         = 0;  // live males with no site (loose or none within reach)
+    int64_t n_females_uninseminated = 0;  // live adult females not inseminated yet
+    int64_t n_matings               = 0;  // pairs formed tonight (inseminated females)
+    int64_t n_males_assigned        = 0;  // males assigned to a site today (births + day-1 seeds)
+    int64_t n_sites_occupied        = 0;  // sites with M(s) > 0
+    int64_t n_sites_above_reference = 0;  // sites with M(s) >= male_swarm_reference_size
+    int64_t swarm_size_max          = 0;  // largest M(s)
+    double  swarm_gini              = 0.0;  // Gini index of M(s) over ALL sites (0 = even)
+    int64_t n_sites_turnover        = 0;  // sites whose occupied/empty status changed since yesterday
+    int64_t n_swarm_arrivals        = 0;  // uninseminated females that reached a capture disc in the window (Paso 8c)
 };
+
+/// One pair formed at a swarm site (the rows of the debug `_mating.parquet`).
+struct MatingEvent {
+    int32_t day = 0;            // 1-based simulated day
+    int64_t male_uid = 0;
+    int64_t female_uid = 0;
+    int32_t swarm_site_id = 0;
+};
+
+/// One female-day of the two-phase non-human biting mechanism, kept when the
+/// reference log is on (stage C1 of plan individualization-calibracion-picaduras;
+/// the calibration package of stage C2 reads it). `truth` is the full cascade's
+/// answer to "was there a human round?" (oracle mode only); `q` is the model's
+/// probability for the same round (-1 when no model is registered).
+struct RoundRecord {
+    int64_t uid   = 0;
+    int32_t day   = 0;
+    float   x     = 0.0f;       ///< metric position at the start of the round
+    float   y     = 0.0f;
+    uint8_t truth = 0;
+    float   q     = -1.0f;
+    /// The raw inputs of q at the start of the round (read over the people index of the
+    /// phase in course, with the whole vocabulary of D-A): what the package trains on.
+    RoundInputs inputs;
+};
+
+/// Counters of the two-phase mechanism, accumulated serially (deterministic),
+/// written to the run manifest. They let E28 measure the human fraction CONDITIONAL
+/// on a human round (h = human / (human + animal of phase 2), plan section 4)
+/// apart from the D-F bites, which are not part of it.
+struct RoundStats {
+    int64_t female_days       = 0;   ///< host-seeking females that took part
+    int64_t human_rounds      = 0;   ///< phase 1 said yes (oracle: the cascade landed)
+    int64_t no_human_rounds   = 0;   ///< phase 1 said no -> D-F
+    int64_t split_animal      = 0;   ///< phase 2 -> animal: jump and meal
+    int64_t split_person      = 0;   ///< phase 2 -> person (the cascade's meal)
+    int64_t human_meals       = 0;   ///< meals on a person
+    int64_t df_encounters     = 0;   ///< D-F: found an animal and bit it (S1)
+    int64_t df_misses         = 0;   ///< D-F: no animal found, no bite
+    int64_t oracle_human_rounds = 0; ///< reference truth (oracle mode)
+    double  jump_distance_sum_m = 0.0; ///< sum of the phase-2 jumps (mean = sum / split_animal)
+};
+
+// Probability that a female present in a site's capture disc is inseminated tonight
+// (plan §8.1): p = 1 − (1 − q)^M, with M = all males of the site alive tonight and
+// q = mating.male_detection_q. The justification of the rule is in mosquito_submodel.cpp.
+double swarm_pairing_probability(const MatingCfg& mc, int64_t M);
 
 class MosquitoSubmodel {
 public:
@@ -113,6 +177,41 @@ public:
     // Threads of the flight pass; the results do not depend on it.
     void set_flight_threads(int n) { flight_threads_ = n > 1 ? n : 1; }
     const CascadeParams& cascade_params() const { return cascade_; }
+    uint64_t micro_seed() const { return micro_seed_; }
+
+    // -- Non-human biting: phase 1 heuristic (plan calibracion-picaduras) ----
+    // The mode ("oracle": full cascade; "approx": the model q). `approx` needs a
+    // registered model (stage C2); `validate_heuristic()` throws a clear error
+    // otherwise, and the day pass calls it too.
+    void set_heuristic_mode(HeuristicMode m) { heuristic_mode_ = m; }
+    HeuristicMode heuristic_mode() const { return heuristic_mode_; }
+    void set_round_model(std::shared_ptr<const RoundModel> m) { round_model_ = std::move(m); }
+    const RoundModel* round_model() const { return round_model_.get(); }
+    void validate_heuristic() const;
+    // Keep one RoundRecord per female-day (the reference log; off by default).
+    void set_record_reference(bool on) { record_reference_ = on; }
+    const std::vector<RoundRecord>& reference_records() const { return reference_; }
+    const RoundStats& round_stats() const { return round_stats_; }
+    // The people index a round queries: the index of the PHASE IN COURSE. Seam
+    // for individualization-paso-2d.md (phase 2): once the people move by phase
+    // and the index is rebuilt per phase, this is the one place to change.
+    // With the daily mobility on, `cascade_feeding_pass` moves the SAME grid with
+    // `set_phase` (needs the mutable pointer below), so this pointer always IS
+    // the index of the phase in course; q is read at the start of the day, over DAY.
+    const HumanCompartmentGrid* round_people_index() const { return human_grid_; }
+
+    // Paso 8: the static swarm-site field (non-owning share; the coordinator
+    // caches it) and the seed of the assignment / pairing streams. Without a
+    // field every male is "without site" (-1): he does not reproduce.
+    // Also draws the capacity K(s) of every site (Diabaté 2011 size law, see draw_swarm_capacities).
+    void set_swarm_field(std::shared_ptr<const SwarmSiteField> field, uint64_t seed);
+    const SwarmSiteField* swarm_field() const { return swarm_field_.get(); }
+    // K(s) per site index: the most males the swarm admits. Set by set_swarm_field from the
+    // Diabaté size law; this setter fixes them directly (tests, scenarios with a given K).
+    void set_swarm_capacities(std::vector<int64_t> k) { swarm_capacity_ = std::move(k); }
+    const std::vector<int64_t>& swarm_capacities() const { return swarm_capacity_; }
+    // Pairs formed in the night pass of the last advance_day().
+    const std::vector<MatingEvent>& mating_events_today() const { return mating_events_today_; }
 
     // Read-only access to gonotrophic parameters.
     const GonotrophicParams& gonotrophic_params() const { return gonotrophic_params_; }
@@ -124,7 +223,10 @@ public:
     void set_host_landscape(const HostLandscape* h) { host_landscape_ = h; }
 
     // Transmission (M7.4).
-    void set_human_compartment_grid(const HumanCompartmentGrid* h) { human_grid_ = h; }
+    void set_human_compartment_grid(const HumanCompartmentGrid* h) { human_grid_ = h; human_grid_mut_ = nullptr; }
+    // The mutable form is what the daily mobility (Paso 2d) needs: the flight
+    // loop moves the people with `set_phase`.
+    void set_human_compartment_grid(HumanCompartmentGrid* h) { human_grid_ = h; human_grid_mut_ = h; }
     void set_transmission_params(const TransmissionParams* p) { transmission_params_ = p; }
 
     // Species (M7.8): active species + params. Sets the default species_id
@@ -173,6 +275,19 @@ public:
     // Derive the metric position of adults seeded without one.
     void init_positions(const AOI& aoi);
 
+    // A male born or seeded today (kSwarmSitePending) starts LOOSE (kNoSwarmSite).
+    void assign_pending_males(const AOI& aoi);
+
+    // The males that are loose fly the window of the night with the swarm stimulus of the
+    // females (same radii, swarm only), admitting only the swarms with occupancy < K(s).
+    // A male that lands in an open swarm joins it (one count in M(s)).
+    void male_swarm_flight_pass(const AOI& aoi, int64_t day_idx);
+
+    // Paso 8 (plan §8.1): the night of the swarm window. Rebuilds M(s)
+    // from the males, takes the females inside each site disc, draws the pairs and
+    // records the day's diagnostics. Called once per day by advance_day().
+    void swarm_night_pass(int64_t day_idx);
+
     // -- queries used by the coordinator -----------------------------------
 
     // adult_density_by_cell: vector of (row, col, n_adults) where row/col are
@@ -197,6 +312,16 @@ private:
 
     PoolRuntime* pools_ = nullptr;
 
+    // Paso 8: swarm-site field, its seed and the day's mating events.
+    std::shared_ptr<const SwarmSiteField> swarm_field_ = std::make_shared<SwarmSiteField>();
+    std::vector<int64_t> swarm_capacity_;   // K(s) per site index: the most males a swarm admits
+    uint64_t swarm_seed_ = 0;
+    std::vector<MatingEvent> mating_events_today_;
+    std::vector<uint8_t> prev_site_occupied_;   // occupancy of yesterday, by site index
+    // Paso 8c: (uid, site index) of the females that reached a capture disc in today's
+    // swarm window; written by the cascade, read (and cleared) by swarm_night_pass.
+    std::vector<std::pair<int64_t, int32_t>> swarm_presence_today_;
+
     MosquitoSoA  soa_;
     Prng         rng_;
 
@@ -210,6 +335,13 @@ private:
     // Host landscape (non-owning; Engine owns it).
     const HostLandscape*         host_landscape_ = nullptr;
 
+    // Non-human biting (plan calibracion-picaduras).
+    HeuristicMode                      heuristic_mode_ = HeuristicMode::ORACLE;
+    std::shared_ptr<const RoundModel>  round_model_;
+    bool                               record_reference_ = false;
+    std::vector<RoundRecord>           reference_;
+    RoundStats                         round_stats_;
+
     // Paso 5 cascade state.
     CascadeParams cascade_;
     bool          cascade_set_ = false;
@@ -217,6 +349,7 @@ private:
 
     // Transmission (M7.4 non-owning pointers).
     const HumanCompartmentGrid*  human_grid_             = nullptr;
+    HumanCompartmentGrid*        human_grid_mut_         = nullptr;   // same object, when writable
     int flight_threads_ = 1;
     const TransmissionParams*    transmission_params_    = nullptr;
 

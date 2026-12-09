@@ -455,11 +455,12 @@ the AOI grid.
 \subsection{The host path downloads} \label{sec:hostdownloads}
 
 The host builder does not go through the manifest. It calls the provider loaders directly:
-WorldPop population \src{mal-core/src/mal\_core/ingest/hosts.py:74}, GLW4 livestock
-\src{mal-core/src/mal\_core/ingest/hosts.py:92}, GHS-SMOD urban class
-\src{mal-core/src/mal\_core/ingest/hosts.py:111}, Overture building footprints
-\src{mal-core/src/mal\_core/ingest/hosts.py:146}, and the derived wildlife host proxy
-\src{mal-core/src/mal\_core/ingest/hosts.py:169}. Each of those loaders fetches from its
+WorldPop population \src{mal-core/src/mal\_core/ingest/hosts.py:80}, GLW4 livestock
+\src{mal-core/src/mal\_core/ingest/hosts.py:98}, GHS-SMOD urban class
+\src{mal-core/src/mal\_core/ingest/hosts.py:117}, Overture building footprints
+\src{mal-core/src/mal\_core/ingest/hosts.py:152}, the derived wildlife host proxy
+\src{mal-core/src/mal\_core/ingest/hosts.py:175}, and the WorldPop age and sex structure that gives the
+fraction of men per cell \src{mal-core/src/mal\_core/ingest/hosts.py:196}. Each of those loaders fetches from its
 provider when its cache is cold. So a ``run ingest'' on a machine with an empty cache performs
 network transfers on the host path, and performs none on the environment path. The retired
 specification's claim that ingest never downloads holds only for the environment path
@@ -832,7 +833,11 @@ The host grid is a two-dimensional NetCDF on the same AOI grid, with one plane p
 \src{mal-core/src/mal\_core/ingest/hosts.py:186--213}. The layers are: human population; five
 livestock species --- cattle, goats, sheep, pigs and chickens
 \src{mal-core/src/mal\_core/ingest/hosts.py:33}; the urban class; the building fraction; and the
-wildlife host proxy. A companion JSON file carries per-variable statistics and the grid
+wildlife host proxy. A tenth plane, \code{human\_male\_fraction}, is written when the WorldPop age and sex
+structure loaded: the fraction of men in the cell, in $[0,1]$, from which the engine assigns a sex to every
+person of the cell with that probability (the cells where the rasters hold nobody are filled with
+\mskey{mobility.male_fraction_default}). It is optional: if the loader fails, or the file predates it, the plane is
+absent and the engine uses the same default for every cell. A companion JSON file carries per-variable statistics and the grid
 specification \src{mal-core/src/mal\_core/ingest/hosts.py:208--214}.
 
 \subsection{The aggregation rules, and what each one loses}

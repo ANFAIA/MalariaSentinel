@@ -144,11 +144,40 @@ target_link_libraries(test_host_cascade
 )
 gtest_discover_tests(test_host_cascade DISCOVERY_TIMEOUT 30)
 
+# Non-human bites (plan individualization-calibracion-picaduras, stage C1): the
+# pure rules and the two-phase mechanism of the day pass.
+add_executable(test_animal_feeding test_animal_feeding.cpp)
+target_link_libraries(test_animal_feeding
+    PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_animal_feeding DISCOVERY_TIMEOUT 30)
+
+# Stage C2: the inputs of q, the logistic model and approx end to end.
+add_executable(test_round_model test_round_model.cpp)
+target_link_libraries(test_round_model
+    PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_round_model DISCOVERY_TIMEOUT 30)
+
+# Not a test: the cost per query of q that the calibration package reads (Pareto cost axis).
+add_executable(bench_round_model bench_round_model.cpp)
+target_link_libraries(bench_round_model PRIVATE mal_abm_fast_core mal_abm_fast::warnings)
+
 add_executable(test_human_state test_human_state.cpp)
 target_link_libraries(test_human_state
     PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
 )
 gtest_discover_tests(test_human_state DISCOVERY_TIMEOUT 30)
+
+# Paso 2d (F1): daily mobility of people (sex, displacement, who is away, indoor mask).
+add_executable(test_human_routines test_human_routines.cpp)
+target_compile_definitions(test_human_routines PRIVATE
+    MAL_ABM_TEST_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+)
+target_link_libraries(test_human_routines
+    PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings netCDF::netcdf
+)
+gtest_discover_tests(test_human_routines DISCOVERY_TIMEOUT 30)
 
 # M7.4: Transmission Model (SEIR-SEI).
 add_executable(test_transmission test_transmission.cpp)
@@ -268,3 +297,24 @@ target_link_libraries(test_wind_field
     PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings netCDF::netcdf
 )
 gtest_discover_tests(test_wind_field DISCOVERY_TIMEOUT 30)
+
+# Paso 8a: the static swarm-site field (Poisson disk, artefact swarm_sites.json).
+add_executable(test_swarm_site_field test_swarm_site_field.cpp)
+target_link_libraries(test_swarm_site_field
+    PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_swarm_site_field DISCOVERY_TIMEOUT 30)
+
+# Paso 8b: the male layer (site assignment, swarm nights, quotas, own survival).
+add_executable(test_mating test_mating.cpp)
+target_link_libraries(test_mating
+    PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_mating DISCOVERY_TIMEOUT 30)
+
+# Paso 8c: the swarm as a source of stimulus of the perception cascade (plan §4.1).
+add_executable(test_swarm_stimulus test_swarm_stimulus.cpp)
+target_link_libraries(test_swarm_stimulus
+    PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_swarm_stimulus DISCOVERY_TIMEOUT 30)

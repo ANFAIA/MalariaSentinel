@@ -124,11 +124,91 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:ae673610eba412ce33296fb01dec752e7" id="r_ae673610eba412ce33296fb01dec752e7"><td class="memItemLeft"><a id="ae673610eba412ce33296fb01dec752e7" name="ae673610eba412ce33296fb01dec752e7"></a>
 std::array&lt; double, 5 &gt;&#160;</td><td class="memItemRight"><b>pref</b> {}</td></tr>
 <tr class="memdesc:ae673610eba412ce33296fb01dec752e7"><td class="mdescLeft">&#160;</td><td class="mdescRight">HostType order (human, cattle,. <br /></td></tr>
+<tr class="memitem:abcb81a3dffb18131a46650e5756bdcb0" id="r_abcb81a3dffb18131a46650e5756bdcb0"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#abcb81a3dffb18131a46650e5756bdcb0">p_animal</a> = 0.0</td></tr>
 <tr class="memitem:a59d7111811fb54666434da6b778d7b53" id="r_a59d7111811fb54666434da6b778d7b53"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a59d7111811fb54666434da6b778d7b53">salinity_opt_ppt</a> = 0.0</td></tr>
 <tr class="memitem:a2eef3605e35c98d593c395744a34f022" id="r_a2eef3605e35c98d593c395744a34f022"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a2eef3605e35c98d593c395744a34f022">salinity_hi_tol_ppt</a> = 0.0</td></tr>
 <tr class="memitem:a1a333ca28749c4c23191ff59685fa4df" id="r_a1a333ca28749c4c23191ff59685fa4df"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a1a333ca28749c4c23191ff59685fa4df">salinity_slope</a> = 0.0</td></tr>
-<tr class="memitem:a828af6155142d3ce423aa8af64b82b9f" id="r_a828af6155142d3ce423aa8af64b82b9f"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#a828af6155142d3ce423aa8af64b82b9f">host_seeking_scale_m</a> = 0.0</td></tr>
-<tr class="memitem:ab58e2ba8e69dc621d09475eaf96e93e9" id="r_ab58e2ba8e69dc621d09475eaf96e93e9"><td class="memItemLeft">double&#160;</td><td class="memItemRight"><a class="el" href="#ab58e2ba8e69dc621d09475eaf96e93e9">host_seeking_radius_m</a> = 0.0</td></tr>
+<tr class="memitem:a089a0a2ff9b0d2f88d418ddf1288402a" id="r_a089a0a2ff9b0d2f88d418ddf1288402a"><td class="memItemLeft"><a id="a089a0a2ff9b0d2f88d418ddf1288402a" name="a089a0a2ff9b0d2f88d418ddf1288402a"></a>
+double&#160;</td><td class="memItemRight"><b>co2_activation_radius_m</b> = 0.0</td></tr>
+<tr class="memdesc:a089a0a2ff9b0d2f88d418ddf1288402a"><td class="mdescLeft">&#160;</td><td class="mdescRight">[m] radio de activación por CO₂ (tramo ACTIVACIÓN de la cascada) [P] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#a089a0a2ff9b0d2f88d418ddf1288402a" title="[m] radio de activación por CO₂ (tramo ACTIVACIÓN de la cascada) [P] (species.&lt;name&gt;....">co2_activation_radius_m</a></span>). <br /></td></tr>
+<tr class="memitem:a55946e9d10b97d950d314bafdad3765a" id="r_a55946e9d10b97d950d314bafdad3765a"><td class="memItemLeft"><a id="a55946e9d10b97d950d314bafdad3765a" name="a55946e9d10b97d950d314bafdad3765a"></a>
+double&#160;</td><td class="memItemRight"><b>olfactory_radius_m</b> = 0.0</td></tr>
+<tr class="memdesc:a55946e9d10b97d950d314bafdad3765a"><td class="mdescLeft">&#160;</td><td class="mdescRight">[m] radio de rastreo olfativo de la pluma; banda 30–70 m, punto medio [P] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#a55946e9d10b97d950d314bafdad3765a" title="[m] radio de rastreo olfativo de la pluma; banda 30–70 m, punto medio [P] (species....">olfactory_radius_m</a></span>). <br /></td></tr>
+<tr class="memitem:ae45d0d0ca3b54bcf1a038eae96ffd3e2" id="r_ae45d0d0ca3b54bcf1a038eae96ffd3e2"><td class="memItemLeft"><a id="ae45d0d0ca3b54bcf1a038eae96ffd3e2" name="ae45d0d0ca3b54bcf1a038eae96ffd3e2"></a>
+double&#160;</td><td class="memItemRight"><b>visual_radius_m</b> = 0.0</td></tr>
+<tr class="memdesc:ae45d0d0ca3b54bcf1a038eae96ffd3e2"><td class="mdescLeft">&#160;</td><td class="mdescRight">[m] radio de la banda de aproximación visual; banda 0,25–0,72 m, punto medio [P] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#ae45d0d0ca3b54bcf1a038eae96ffd3e2" title="[m] radio de la banda de aproximación visual; banda 0,25–0,72 m, punto medio [P] (species....">visual_radius_m</a></span>). <br /></td></tr>
+<tr class="memitem:a3fa2d86a6913a7816bd120bfd784bf0b" id="r_a3fa2d86a6913a7816bd120bfd784bf0b"><td class="memItemLeft"><a id="a3fa2d86a6913a7816bd120bfd784bf0b" name="a3fa2d86a6913a7816bd120bfd784bf0b"></a>
+double&#160;</td><td class="memItemRight"><b>terminal_radius_m</b> = 0.0</td></tr>
+<tr class="memdesc:a3fa2d86a6913a7816bd120bfd784bf0b"><td class="mdescLeft">&#160;</td><td class="mdescRight">[m] radio terminal (contacto); banda 0,10–0,20 m, punto medio [P] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#a3fa2d86a6913a7816bd120bfd784bf0b" title="[m] radio terminal (contacto); banda 0,10–0,20 m, punto medio [P] (species.&lt;name&gt;....">terminal_radius_m</a></span>). <br /></td></tr>
+<tr class="memitem:af8fd23342faa8200af5df024cc45839e" id="r_af8fd23342faa8200af5df024cc45839e"><td class="memItemLeft"><a id="af8fd23342faa8200af5df024cc45839e" name="af8fd23342faa8200af5df024cc45839e"></a>
+double&#160;</td><td class="memItemRight"><b>flight_speed_ms</b> = 0.0</td></tr>
+<tr class="memdesc:af8fd23342faa8200af5df024cc45839e"><td class="mdescLeft">&#160;</td><td class="mdescRight">[m/s] velocidad propia de vuelo en busca; banda 0,225–0,45 m/s, punto medio [P] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#af8fd23342faa8200af5df024cc45839e" title="[m/s] velocidad propia de vuelo en busca; banda 0,225–0,45 m/s, punto medio [P] (species....">flight_speed_ms</a></span>). <br /></td></tr>
+<tr class="memitem:ae2b8cdce2b8f2ece8bb86b300463320a" id="r_ae2b8cdce2b8f2ece8bb86b300463320a"><td class="memItemLeft"><a id="ae2b8cdce2b8f2ece8bb86b300463320a" name="ae2b8cdce2b8f2ece8bb86b300463320a"></a>
+double&#160;</td><td class="memItemRight"><b>exploration_range_m</b> = 0.0</td></tr>
+<tr class="memdesc:ae2b8cdce2b8f2ece8bb86b300463320a"><td class="mdescLeft">&#160;</td><td class="mdescRight">[m] radio del disco de exploración (&gt;= co2_activation_radius_m); banda 100–200 m [EP] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#ae2b8cdce2b8f2ece8bb86b300463320a" title="[m] radio del disco de exploración (&gt;= co2_activation_radius_m); banda 100–200 m [EP] (species....">exploration_range_m</a></span>). <br /></td></tr>
+<tr class="memitem:a7dc53a5e1644238e517cc8597a362b18" id="r_a7dc53a5e1644238e517cc8597a362b18"><td class="memItemLeft"><a id="a7dc53a5e1644238e517cc8597a362b18" name="a7dc53a5e1644238e517cc8597a362b18"></a>
+double&#160;</td><td class="memItemRight"><b>exploration_step_m</b> = 0.0</td></tr>
+<tr class="memdesc:a7dc53a5e1644238e517cc8597a362b18"><td class="mdescLeft">&#160;</td><td class="mdescRight">[m] longitud nominal del paso del paseo de exploración [EP] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#a7dc53a5e1644238e517cc8597a362b18" title="[m] longitud nominal del paso del paseo de exploración [EP] (species.&lt;name&gt;.exploration_step_m).">exploration_step_m</a></span>). <br /></td></tr>
+<tr class="memitem:a14fe9cd14ad6d5e33698ce684af2cd49" id="r_a14fe9cd14ad6d5e33698ce684af2cd49"><td class="memItemLeft"><a id="a14fe9cd14ad6d5e33698ce684af2cd49" name="a14fe9cd14ad6d5e33698ce684af2cd49"></a>
+double&#160;</td><td class="memItemRight"><b>exploration_step_correlation</b> = 0.0</td></tr>
+<tr class="memdesc:a14fe9cd14ad6d5e33698ce684af2cd49"><td class="mdescLeft">&#160;</td><td class="mdescRight">[adimensional] correlación paso–paso del paseo de exploración [EP] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#a14fe9cd14ad6d5e33698ce684af2cd49" title="[adimensional] correlación paso–paso del paseo de exploración [EP] (species.&lt;name&gt;....">exploration_step_correlation</a></span>). <br /></td></tr>
+<tr class="memitem:ac5a8cb2ac69e0ea1d0be89ad252e9932" id="r_ac5a8cb2ac69e0ea1d0be89ad252e9932"><td class="memItemLeft"><a id="ac5a8cb2ac69e0ea1d0be89ad252e9932" name="ac5a8cb2ac69e0ea1d0be89ad252e9932"></a>
+double&#160;</td><td class="memItemRight"><b>casting_probability</b> = 0.0</td></tr>
+<tr class="memdesc:ac5a8cb2ac69e0ea1d0be89ad252e9932"><td class="mdescLeft">&#160;</td><td class="mdescRight">[1/paso de rastreo] probabilidad de perder la pluma y pasar a casting [EP] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#ac5a8cb2ac69e0ea1d0be89ad252e9932" title="[1/paso de rastreo] probabilidad de perder la pluma y pasar a casting [EP] (species....">casting_probability</a></span>). <br /></td></tr>
+<tr class="memitem:a3f0b4213ad84bb73e9ca9c976945cc2b" id="r_a3f0b4213ad84bb73e9ca9c976945cc2b"><td class="memItemLeft"><a id="a3f0b4213ad84bb73e9ca9c976945cc2b" name="a3f0b4213ad84bb73e9ca9c976945cc2b"></a>
+double&#160;</td><td class="memItemRight"><b>casting_angle_deg</b> = 0.0</td></tr>
+<tr class="memdesc:a3f0b4213ad84bb73e9ca9c976945cc2b"><td class="mdescLeft">&#160;</td><td class="mdescRight">[°] transversalidad del casting respecto al viento (90 ± 30) [EP] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#a3f0b4213ad84bb73e9ca9c976945cc2b" title="[°] transversalidad del casting respecto al viento (90 ± 30) [EP] (species.&lt;name&gt;....">casting_angle_deg</a></span>). <br /></td></tr>
+<tr class="memitem:a5e0b7500561f762129249fd50be8917f" id="r_a5e0b7500561f762129249fd50be8917f"><td class="memItemLeft"><a id="a5e0b7500561f762129249fd50be8917f" name="a5e0b7500561f762129249fd50be8917f"></a>
+double&#160;</td><td class="memItemRight"><b>plume_memory_s</b> = 0.0</td></tr>
+<tr class="memdesc:a5e0b7500561f762129249fd50be8917f"><td class="mdescLeft">&#160;</td><td class="mdescRight">[s] memoria de la pluma (segmentos de cast, Cummins 2012); banda 0,5–0,9 s, punto medio; la fila manda sobre integration.plume_memory_s [P] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#a5e0b7500561f762129249fd50be8917f" title="[s] memoria de la pluma (segmentos de cast, Cummins 2012); banda 0,5–0,9 s, punto medio; la fila mand...">plume_memory_s</a></span>). <br /></td></tr>
+<tr class="memitem:a5d03d5de6b0a9fc3c79cc253f05cb8c2" id="r_a5d03d5de6b0a9fc3c79cc253f05cb8c2"><td class="memItemLeft"><a id="a5d03d5de6b0a9fc3c79cc253f05cb8c2" name="a5d03d5de6b0a9fc3c79cc253f05cb8c2"></a>
+std::string&#160;</td><td class="memItemRight"><b>anemotaxis_rule</b></td></tr>
+<tr class="memdesc:a5d03d5de6b0a9fc3c79cc253f05cb8c2"><td class="mdescLeft">&#160;</td><td class="mdescRight">[categórico] regla de orientación respecto al viento (contra el viento) [EP] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#a5d03d5de6b0a9fc3c79cc253f05cb8c2" title="[categórico] regla de orientación respecto al viento (contra el viento) [EP] (species....">anemotaxis_rule</a></span>). <br /></td></tr>
+<tr class="memitem:acb8eeedfe4d51a52d6076ee194854f08" id="r_acb8eeedfe4d51a52d6076ee194854f08"><td class="memItemLeft"><a id="acb8eeedfe4d51a52d6076ee194854f08" name="acb8eeedfe4d51a52d6076ee194854f08"></a>
+double&#160;</td><td class="memItemRight"><b>anemotaxis_deviation_deg</b> = 0.0</td></tr>
+<tr class="memdesc:acb8eeedfe4d51a52d6076ee194854f08"><td class="mdescLeft">&#160;</td><td class="mdescRight">[°] desviación máxima respecto a la dirección contra el viento (± grados) [EP] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#acb8eeedfe4d51a52d6076ee194854f08" title="[°] desviación máxima respecto a la dirección contra el viento (± grados) [EP] (species....">anemotaxis_deviation_deg</a></span>). <br /></td></tr>
+<tr class="memitem:a633543a9b8602d8de0fb899b5f879bd3" id="r_a633543a9b8602d8de0fb899b5f879bd3"><td class="memItemLeft"><a id="a633543a9b8602d8de0fb899b5f879bd3" name="a633543a9b8602d8de0fb899b5f879bd3"></a>
+std::string&#160;</td><td class="memItemRight"><b>wind_reference</b></td></tr>
+<tr class="memdesc:a633543a9b8602d8de0fb899b5f879bd3"><td class="mdescLeft">&#160;</td><td class="mdescRight">[string] variables del campo de viento (100 m AGL, ERA5 6-horario); único nivel disponible [M] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#a633543a9b8602d8de0fb899b5f879bd3" title="[string] variables del campo de viento (100 m AGL, ERA5 6-horario); único nivel disponible [M] (speci...">wind_reference</a></span>). <br /></td></tr>
+<tr class="memitem:a92411e8b24706c93a65e380fdd30e2c3" id="r_a92411e8b24706c93a65e380fdd30e2c3"><td class="memItemLeft"><a id="a92411e8b24706c93a65e380fdd30e2c3" name="a92411e8b24706c93a65e380fdd30e2c3"></a>
+double&#160;</td><td class="memItemRight"><b>wind_block_threshold_ms</b> = 0.0</td></tr>
+<tr class="memdesc:a92411e8b24706c93a65e380fdd30e2c3"><td class="mdescLeft">&#160;</td><td class="mdescRight">[m/s] umbral de bloqueo del avance contra el viento; por defecto = flight_speed_ms [EP] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#a92411e8b24706c93a65e380fdd30e2c3" title="[m/s] umbral de bloqueo del avance contra el viento; por defecto = flight_speed_ms [EP] (species....">wind_block_threshold_ms</a></span>). <br /></td></tr>
+<tr class="memitem:a6fcd2895dd9f1f35b19a93d77ea34fb3" id="r_a6fcd2895dd9f1f35b19a93d77ea34fb3"><td class="memItemLeft"><a id="a6fcd2895dd9f1f35b19a93d77ea34fb3" name="a6fcd2895dd9f1f35b19a93d77ea34fb3"></a>
+double&#160;</td><td class="memItemRight"><b>daily_move_capacity_m</b> = 0.0</td></tr>
+<tr class="memdesc:a6fcd2895dd9f1f35b19a93d77ea34fb3"><td class="mdescLeft">&#160;</td><td class="mdescRight">[m] longitud máxima de trayectoria diaria (MDTpD), no desplazamiento neto; media de 486–695 m/día [P] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#a6fcd2895dd9f1f35b19a93d77ea34fb3" title="[m] longitud máxima de trayectoria diaria (MDTpD), no desplazamiento neto; media de 486–695 m/día [P]...">daily_move_capacity_m</a></span>). <br /></td></tr>
+<tr class="memitem:ac07ee1583ed36fdbd53c3ea569fe9386" id="r_ac07ee1583ed36fdbd53c3ea569fe9386"><td class="memItemLeft"><a id="ac07ee1583ed36fdbd53c3ea569fe9386" name="ac07ee1583ed36fdbd53c3ea569fe9386"></a>
+double&#160;</td><td class="memItemRight"><b>directed_flight_budget_h</b> = 0.0</td></tr>
+<tr class="memdesc:ac07ee1583ed36fdbd53c3ea569fe9386"><td class="mdescLeft">&#160;</td><td class="mdescRight">[h] DERIVADO: daily_move_capacity_m / flight_speed_ms / 3600; consumible por día; la fila manda sobre integration.directed_flight_budget_h [EP] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#ac07ee1583ed36fdbd53c3ea569fe9386" title="[h] DERIVADO: daily_move_capacity_m / flight_speed_ms / 3600; consumible por día; la fila manda sobre...">directed_flight_budget_h</a></span>). <br /></td></tr>
+<tr class="memitem:a6e240bf2edbf69bc47d2c9a64ce80c96" id="r_a6e240bf2edbf69bc47d2c9a64ce80c96"><td class="memItemLeft"><a id="a6e240bf2edbf69bc47d2c9a64ce80c96" name="a6e240bf2edbf69bc47d2c9a64ce80c96"></a>
+double&#160;</td><td class="memItemRight"><b>blood_meal_target_ul</b> = 0.0</td></tr>
+<tr class="memdesc:a6e240bf2edbf69bc47d2c9a64ce80c96"><td class="mdescLeft">&#160;</td><td class="mdescRight">[µL] objetivo de una comida completa [EP] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#a6e240bf2edbf69bc47d2c9a64ce80c96" title="[µL] objetivo de una comida completa [EP] (species.&lt;name&gt;.blood_meal_target_ul).">blood_meal_target_ul</a></span>). <br /></td></tr>
+<tr class="memitem:aadaeb447650954788770264d1c8e756d" id="r_aadaeb447650954788770264d1c8e756d"><td class="memItemLeft"><a id="aadaeb447650954788770264d1c8e756d" name="aadaeb447650954788770264d1c8e756d"></a>
+double&#160;</td><td class="memItemRight"><b>first_cycle_target_ul</b> = 0.0</td></tr>
+<tr class="memdesc:aadaeb447650954788770264d1c8e756d"><td class="mdescLeft">&#160;</td><td class="mdescRight">[µL] objetivo de la primera comida (&gt; blood_meal_target_ul: hacen falta dos comidas) [EP] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#aadaeb447650954788770264d1c8e756d" title="[µL] objetivo de la primera comida (&gt; blood_meal_target_ul: hacen falta dos comidas) [EP] (species....">first_cycle_target_ul</a></span>). <br /></td></tr>
+<tr class="memitem:a8e0b077cc63765ba907fb3fed98b74ee" id="r_a8e0b077cc63765ba907fb3fed98b74ee"><td class="memItemLeft"><a id="a8e0b077cc63765ba907fb3fed98b74ee" name="a8e0b077cc63765ba907fb3fed98b74ee"></a>
+double&#160;</td><td class="memItemRight"><b>blood_meal_size_ul</b> = 0.0</td></tr>
+<tr class="memdesc:a8e0b077cc63765ba907fb3fed98b74ee"><td class="mdescLeft">&#160;</td><td class="mdescRight">[µL] media del volumen tomado por comida [EP] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#a8e0b077cc63765ba907fb3fed98b74ee" title="[µL] media del volumen tomado por comida [EP] (species.&lt;name&gt;.blood_meal_size_ul).">blood_meal_size_ul</a></span>). <br /></td></tr>
+<tr class="memitem:a2551093afa6e24a55ae129b027293bca" id="r_a2551093afa6e24a55ae129b027293bca"><td class="memItemLeft"><a id="a2551093afa6e24a55ae129b027293bca" name="a2551093afa6e24a55ae129b027293bca"></a>
+double&#160;</td><td class="memItemRight"><b>meal_size_min_ul</b> = 0.0</td></tr>
+<tr class="memdesc:a2551093afa6e24a55ae129b027293bca"><td class="mdescLeft">&#160;</td><td class="mdescRight">[µL] volumen mínimo de una comida válida [EP] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#a2551093afa6e24a55ae129b027293bca" title="[µL] volumen mínimo de una comida válida [EP] (species.&lt;name&gt;.meal_size_min_ul).">meal_size_min_ul</a></span>). <br /></td></tr>
+<tr class="memitem:a6af473a6dfd33383fe6ac705ca98408a" id="r_a6af473a6dfd33383fe6ac705ca98408a"><td class="memItemLeft"><a id="a6af473a6dfd33383fe6ac705ca98408a" name="a6af473a6dfd33383fe6ac705ca98408a"></a>
+double&#160;</td><td class="memItemRight"><b>blood_meal_refractory_days</b> = 0.0</td></tr>
+<tr class="memdesc:a6af473a6dfd33383fe6ac705ca98408a"><td class="mdescLeft">&#160;</td><td class="mdescRight">[días] ventana postprandial tras alcanzar el objetivo [EP] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#a6af473a6dfd33383fe6ac705ca98408a" title="[días] ventana postprandial tras alcanzar el objetivo [EP] (species.&lt;name&gt;.blood_meal_refractory_days...">blood_meal_refractory_days</a></span>). <br /></td></tr>
+<tr class="memitem:a4ea96a3f34f1fb5fd41e14099c7a14b2" id="r_a4ea96a3f34f1fb5fd41e14099c7a14b2"><td class="memItemLeft"><a id="a4ea96a3f34f1fb5fd41e14099c7a14b2" name="a4ea96a3f34f1fb5fd41e14099c7a14b2"></a>
+double&#160;</td><td class="memItemRight"><b>eggs_per_ul</b> = 0.0</td></tr>
+<tr class="memdesc:a4ea96a3f34f1fb5fd41e14099c7a14b2"><td class="mdescLeft">&#160;</td><td class="mdescRight">[huevos/µL] huevos por µL de sangre acumulada; 0,5 µL dan ≈112 huevos (puesta medida 111,67 ± 5,36) [EP] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#a4ea96a3f34f1fb5fd41e14099c7a14b2" title="[huevos/µL] huevos por µL de sangre acumulada; 0,5 µL dan ≈112 huevos (puesta medida 111,...">eggs_per_ul</a></span>). <br /></td></tr>
+<tr class="memitem:ad3dc1e581a653a9f9627738b0c35ccc9" id="r_ad3dc1e581a653a9f9627738b0c35ccc9"><td class="memItemLeft"><a id="ad3dc1e581a653a9f9627738b0c35ccc9" name="ad3dc1e581a653a9f9627738b0c35ccc9"></a>
+double&#160;</td><td class="memItemRight"><b>arrested_daily_survival</b> = 0.0</td></tr>
+<tr class="memdesc:ad3dc1e581a653a9f9627738b0c35ccc9"><td class="mdescLeft">&#160;</td><td class="mdescRight">[1/día] supervivencia diaria en arresto ovárico; 212·ln(0,986) ⇒ 0,05 a los 212 días de estivación [EP] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#ad3dc1e581a653a9f9627738b0c35ccc9" title="[1/día] supervivencia diaria en arresto ovárico; 212·ln(0,986) ⇒ 0,05 a los 212 días de estivación [E...">arrested_daily_survival</a></span>). <br /></td></tr>
+<tr class="memitem:a5bf4a2f098c0faf092da8c431ed28474" id="r_a5bf4a2f098c0faf092da8c431ed28474"><td class="memItemLeft"><a id="a5bf4a2f098c0faf092da8c431ed28474" name="a5bf4a2f098c0faf092da8c431ed28474"></a>
+bool&#160;</td><td class="memItemRight"><b>aestivation_supported</b> = false</td></tr>
+<tr class="memdesc:a5bf4a2f098c0faf092da8c431ed28474"><td class="mdescLeft">&#160;</td><td class="mdescRight">[booleano] la especie estiva (arresto ovárico); sin evidencia en funestus, melas y stephensi [EP] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#a5bf4a2f098c0faf092da8c431ed28474" title="[booleano] la especie estiva (arresto ovárico); sin evidencia en funestus, melas y stephensi [EP] (sp...">aestivation_supported</a></span>). <br /></td></tr>
+<tr class="memitem:a4a9aff11bee5817e66980076ad2b6646" id="r_a4a9aff11bee5817e66980076ad2b6646"><td class="memItemLeft"><a id="a4a9aff11bee5817e66980076ad2b6646" name="a4a9aff11bee5817e66980076ad2b6646"></a>
+double&#160;</td><td class="memItemRight"><b>male_ratio</b> = 0.0</td></tr>
+<tr class="memdesc:a4a9aff11bee5817e66980076ad2b6646"><td class="mdescLeft">&#160;</td><td class="mdescRight">[fracción] fracción de machos al emerger; neutral por defecto (la evidencia apunta a sesgo macho, Vielma et al. 2026) [EP] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#a4a9aff11bee5817e66980076ad2b6646" title="[fracción] fracción de machos al emerger; neutral por defecto (la evidencia apunta a sesgo macho,...">male_ratio</a></span>). <br /></td></tr>
+<tr class="memitem:aafe711d5317a486fd65c30d2f00e3acd" id="r_aafe711d5317a486fd65c30d2f00e3acd"><td class="memItemLeft"><a id="aafe711d5317a486fd65c30d2f00e3acd" name="aafe711d5317a486fd65c30d2f00e3acd"></a>
+double&#160;</td><td class="memItemRight"><b>male_daily_survival</b> = 0.0</td></tr>
+<tr class="memdesc:aafe711d5317a486fd65c30d2f00e3acd"><td class="mdescLeft">&#160;</td><td class="mdescRight">[1/día] supervivencia diaria del macho (0,773 ± 0,094, Epopa et al. 2017); separada de la hembra [M] (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#aafe711d5317a486fd65c30d2f00e3acd" title="[1/día] supervivencia diaria del macho (0,773 ± 0,094, Epopa et al. 2017); separada de la hembra [M] ...">male_daily_survival</a></span>). <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>One species' row of the <span class="tt">species:</span> section: habitat affinities, daily activity, host preference and the tolerances that shape its range. </p>
@@ -150,36 +230,6 @@ std::array&lt; double, 5 &gt;&#160;</td><td class="memItemRight"><b>pref</b> {}<
 
 </div>
 </div>
-<a id="ab58e2ba8e69dc621d09475eaf96e93e9" name="ab58e2ba8e69dc621d09475eaf96e93e9"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ab58e2ba8e69dc621d09475eaf96e93e9">&#9670;&#160;</a></span>host_seeking_radius_m</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">double mal_abm_fast::SpeciesRow::host_seeking_radius_m = 0.0</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-<p>Radius (m) of the host-seeking attraction field: beyond it a host exerts no attraction at all (<span class="tt">species.&amp;lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&amp;gt;.<a class="el" href="#ab58e2ba8e69dc621d09475eaf96e93e9">host_seeking_radius_m</a></span>). A different concept from host_seeking.detect_range_m, the engine's kernel detection radius. </p>
-
-</div>
-</div>
-<a id="a828af6155142d3ce423aa8af64b82b9f" name="a828af6155142d3ce423aa8af64b82b9f"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a828af6155142d3ce423aa8af64b82b9f">&#9670;&#160;</a></span>host_seeking_scale_m</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">double mal_abm_fast::SpeciesRow::host_seeking_scale_m = 0.0</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-<p>Decay length (m) of the host-seeking attraction plume, i.e. how fast the attraction of a host falls off with distance (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#a828af6155142d3ce423aa8af64b82b9f">host_seeking_scale_m</a></span>). </p>
-
-</div>
-</div>
 <a id="a775beae87953bfc41c6b7ec665f4a76d" name="a775beae87953bfc41c6b7ec665f4a76d"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a775beae87953bfc41c6b7ec665f4a76d">&#9670;&#160;</a></span>name</h2>
 
@@ -192,6 +242,21 @@ std::array&lt; double, 5 &gt;&#160;</td><td class="memItemRight"><b>pref</b> {}<
       </table>
 </div><div class="memdoc">
 <p>Species key as written in the YAML (the map key under <span class="tt">species:</span>); the canonical display name is resolved elsewhere. </p>
+
+</div>
+</div>
+<a id="abcb81a3dffb18131a46650e5756bdcb0" name="abcb81a3dffb18131a46650e5756bdcb0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#abcb81a3dffb18131a46650e5756bdcb0">&#9670;&#160;</a></span>p_animal</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">double mal_abm_fast::SpeciesRow::p_animal = 0.0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>[fracción] P_animal: probability that a human round is split to an animal in phase 2 of the two-phase mechanism (plan individualization-calibracion-picaduras §3); h = 1 − P_animal. It is ADJUSTED in E28 against the field h, not validated (<span class="tt">species.&lt;<a class="el" href="#a775beae87953bfc41c6b7ec665f4a76d">name</a>&gt;.<a class="el" href="#abcb81a3dffb18131a46650e5756bdcb0">p_animal</a></span>). </p>
 
 </div>
 </div>

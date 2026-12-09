@@ -157,6 +157,7 @@ class SpeciesRow(_StrictModel):
     activity_weights: list[float] = Field(
         min_length=ACTIVITY_PHASES, max_length=ACTIVITY_PHASES)
     pref: dict[str, float]
+    p_animal: float
     salinity_opt_ppt: float
     salinity_hi_tol_ppt: float
     salinity_slope: float
@@ -323,6 +324,10 @@ class HostSeeking(_StrictModel):
     urbanicity_add: float
     indoor_fraction_urban: float
     indoor_fraction_rural: float
+    heuristic_mode: str           # "approx" (default, trained q) | "oracle" (full cascade)
+    animal_search_radius_m: float
+    animal_jump_radius_m: float
+    animal_ratio_reference: float
 
 
 class Oviposition(_StrictModel):
@@ -346,21 +351,29 @@ class Integration(_StrictModel):
 
 
 class Mating(_StrictModel):
-    """The male layer: swarm offer, attendance and the swarm-site field."""
+    """The male layer: swarm offer, swarm-site field and the swarm stimulus of the cascade."""
     p_mate_male_fraction: float
     p_mate_pairs_per_individual: float
     p_mate_size_exponent: float
     male_swarm_reference_size: float
-    female_attendance_rate: float
+    male_detection_q: float
+    swarm_min_separation_m: float
+    swarm_capture_radius_m: float
+    swarm_olfactory_radius_m: float
+    swarm_visual_radius_m: float
+    swarm_attraction_weight: float
+    swarm_attraction_size_exponent: float
     local_swarm_male_offer_factor: float
-    male_move_capacity_m: float
     male_females_per_night_max: int
-    swarm_duration_min: float
-    swarm_start_min_after_sunset: float
-    swarm_height_m: float
     swarm_markers_per_km2: float
     swarm_markers_source: str
-    rain_suppresses_swarming: bool
+    swarm_size_peak_mean: float
+    swarm_size_peak_sd: float
+    swarm_size_peak_max_observed: float
+    pairs_per_male_slope: float
+    pairs_intercept: float
+    swarm_radius_m: float
+    male_female_detection_distance_m: float
 
 
 class AquaticStages(_StrictModel):
@@ -408,6 +421,36 @@ class Cohort(_StrictModel):
     merge_lnp_tolerance: float
 
 
+class MobilityPhases(_StrictModel):
+    """One float per phase of the day: DAY, EVENING, NIGHT, DAWN."""
+    DAY: float
+    EVENING: float
+    NIGHT: float
+    DAWN: float
+
+
+class MobilitySexes(_StrictModel):
+    """One float per sex: female and male."""
+    female: float
+    male: float
+
+
+class MobilityOutFraction(_StrictModel):
+    """The fraction of people away from home, per phase of the day and per sex."""
+    DAY: MobilitySexes
+    EVENING: MobilitySexes
+    NIGHT: MobilitySexes
+    DAWN: MobilitySexes
+
+
+class Mobility(_StrictModel):
+    """The daily mobility of people: displacement radius, away fractions per phase and sex, indoor fractions per phase and the fallback male fraction."""
+    out_radius_person_m: float
+    male_fraction_default: float
+    out_fraction: MobilityOutFraction
+    indoor_fraction: MobilityPhases
+
+
 class ModelConfig(_StrictModel):
     """Whole-file schema + cross-section invariants."""
 
@@ -436,6 +479,7 @@ class ModelConfig(_StrictModel):
     cohort: Cohort
     thermal: Thermal
     gonotrophic: Gonotrophic
+    mobility: Mobility
 
     _source_path: pathlib.Path | None = PrivateAttr(default=None)
 
@@ -443,6 +487,28 @@ class ModelConfig(_StrictModel):
     def source_path(self) -> pathlib.Path | None:
         """Path the config was loaded from (set by ``validate_model_config``)."""
         return self._source_path
+
+    def _check_mobility(self, errors: list[str]) -> None:
+        """Ranges of the `mobility` keys (plan individualization-paso-2d, section 4.4)."""
+        mob = self.mobility
+        if mob.out_radius_person_m < 0:
+            errors.append(
+                f"mobility.out_radius_person_m must be >= 0, got {mob.out_radius_person_m!r}")
+        if not (0.0 <= mob.male_fraction_default <= 1.0):
+            errors.append(
+                "mobility.male_fraction_default must be in [0, 1], "
+                f"got {mob.male_fraction_default!r}")
+        for phase in ("DAY", "EVENING", "NIGHT", "DAWN"):
+            value = getattr(mob.indoor_fraction, phase)
+            if not (0.0 <= value <= 1.0):
+                errors.append(
+                    f"mobility.indoor_fraction.{phase} must be in [0, 1], got {value!r}")
+            for sex in ("female", "male"):
+                value = getattr(getattr(mob.out_fraction, phase), sex)
+                if not (0.0 <= value <= 1.0):
+                    errors.append(
+                        f"mobility.out_fraction.{phase}.{sex} must be in [0, 1], "
+                        f"got {value!r}")
 
     def _check_movement_blood_male_keys(self, errors: list[str]) -> None:
         """Invariants of the keys of the movement cascade, blood, dry season, males and mating."""
@@ -462,7 +528,7 @@ class ModelConfig(_StrictModel):
                     errors.append(f"{pre}.{key} must be > 0, got {getattr(row, key)!r}")
             fractions = (
                 "casting_probability", "male_ratio",
-                "male_daily_survival", "arrested_daily_survival")
+                "male_daily_survival", "arrested_daily_survival", "p_animal")
             for key in fractions:
                 if not (0.0 <= getattr(row, key) <= 1.0):
                     errors.append(
@@ -512,6 +578,17 @@ class ModelConfig(_StrictModel):
                 errors.append(
                     f"{pre}.meal_size_min_ul must be <= blood_meal_size_ul")
 
+        hs = self.host_seeking
+        if hs.heuristic_mode not in ("approx", "oracle"):
+            errors.append(
+                "host_seeking.heuristic_mode must be 'approx' or 'oracle', got "
+                f"{hs.heuristic_mode!r}")
+        for key in ("animal_search_radius_m", "animal_jump_radius_m",
+                    "animal_ratio_reference"):
+            if getattr(hs, key) <= 0:
+                errors.append(
+                    f"host_seeking.{key} must be > 0, got {getattr(hs, key)!r}")
+
         integ = self.integration
         if any(d <= 0 for d in integ.phase_duration_hours):
             errors.append("integration.phase_duration_hours must all be > 0")
@@ -532,23 +609,43 @@ class ModelConfig(_StrictModel):
                 "terminal band is the finer one)")
 
         mating = self.mating
+        if not (0.0 <= mating.male_detection_q <= 1.0):
+            errors.append(
+                f"mating.male_detection_q must be in [0, 1], got {mating.male_detection_q!r}")
         for key in ("p_mate_male_fraction", "p_mate_pairs_per_individual",
-                    "female_attendance_rate", "local_swarm_male_offer_factor"):
+                    "local_swarm_male_offer_factor"):
             if not (0.0 <= getattr(mating, key) <= 1.0):
                 errors.append(
                     f"mating.{key} must be in [0, 1], got {getattr(mating, key)!r}")
-        for key in ("male_swarm_reference_size", "male_move_capacity_m",
-                    "swarm_duration_min", "swarm_height_m"):
+        for key in ("male_swarm_reference_size",
+                    "swarm_radius_m", "male_female_detection_distance_m",
+                    "swarm_capture_radius_m", "swarm_olfactory_radius_m",
+                    "swarm_visual_radius_m"):
             if getattr(mating, key) <= 0:
                 errors.append(
                     f"mating.{key} must be > 0, got {getattr(mating, key)!r}")
-        for key in ("p_mate_size_exponent", "swarm_start_min_after_sunset",
-                    "swarm_markers_per_km2"):
+        for key in ("p_mate_size_exponent",
+                    "swarm_markers_per_km2", "swarm_attraction_weight",
+                    "swarm_size_peak_mean", "swarm_size_peak_sd",
+                    "swarm_size_peak_max_observed", "pairs_per_male_slope",
+                    "pairs_intercept",
+                    "swarm_attraction_size_exponent", "swarm_min_separation_m"):
             if getattr(mating, key) < 0:
                 errors.append(
                     f"mating.{key} must be >= 0, got {getattr(mating, key)!r}")
         if mating.male_females_per_night_max < 1:
             errors.append("mating.male_females_per_night_max must be >= 1")
+        # The pairing zone is Z = swarm_radius_m + male_female_detection_distance_m (decision of
+        # the swarm design, Feugère 2021 + Iacomelli 2026): the capture radius is that zone.
+        z = mating.swarm_radius_m + mating.male_female_detection_distance_m
+        if abs(mating.swarm_capture_radius_m - z) > 1e-9:
+            errors.append(
+                f"mating.swarm_capture_radius_m must equal swarm_radius_m + "
+                f"male_female_detection_distance_m ({z}), got {mating.swarm_capture_radius_m!r}")
+        if mating.swarm_visual_radius_m >= mating.swarm_olfactory_radius_m:
+            errors.append(
+                "mating.swarm_visual_radius_m must be < swarm_olfactory_radius_m "
+                "(the visual leg is the inner one)")
 
     @pydantic.model_validator(mode="after")
     def _check_invariants(self) -> "ModelConfig":
@@ -646,6 +743,7 @@ class ModelConfig(_StrictModel):
                         "!= 1.0 (±1e-9)")
 
         self._check_movement_blood_male_keys(errors)
+        self._check_mobility(errors)
 
         expected_mpd = math.pi * self.geodesy.earth_radius_m / 180.0
         if not math.isclose(

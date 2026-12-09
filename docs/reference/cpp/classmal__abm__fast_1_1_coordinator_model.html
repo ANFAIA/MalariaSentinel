@@ -115,128 +115,62 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('classmal__abm_
 
 <p><code>#include &lt;<a class="el" href="coordinator_8hpp_source.html">coordinator.hpp</a>&gt;</code></p>
 <table class="memberdecls">
-<tr class="heading"><td colspan="2"><h2 id="header-nested-classes" class="groupheader"><a id="nested-classes" name="nested-classes"></a>
-Classes</h2></td></tr>
-<tr class="memitem:JetView" id="r_JetView"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structmal__abm__fast_1_1_coordinator_model_1_1_jet_view.html">JetView</a></td></tr>
-</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
-<tr class="memitem:a3185dde8caecb568ba6067a4da8e4a3e" id="r_a3185dde8caecb568ba6067a4da8e4a3e"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a3185dde8caecb568ba6067a4da8e4a3e">CoordinatorModel</a> (<a class="el" href="structmal__abm__fast_1_1_a_o_i.html">AOI</a> aoi, std::shared_ptr&lt; ClimateEngine &gt; climate, <a class="el" href="classmal__abm__fast_1_1_habitat_engine.html">HabitatEngine</a> habitat, int32_t seed, std::chrono::sys_days start_date)</td></tr>
-<tr class="memitem:a14a67d9344d6939f408b3b099873412f" id="r_a14a67d9344d6939f408b3b099873412f"><td class="memItemLeft">const <a class="el" href="structmal__abm__fast_1_1_a_o_i.html">AOI</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a14a67d9344d6939f408b3b099873412f">aoi</a> () const</td></tr>
+<tr class="memitem:a6d3e13389507f17a0c06fe6d056dfab5" id="r_a6d3e13389507f17a0c06fe6d056dfab5"><td class="memItemLeft"><a id="a6d3e13389507f17a0c06fe6d056dfab5" name="a6d3e13389507f17a0c06fe6d056dfab5"></a>
+&#160;</td><td class="memItemRight"><b>CoordinatorModel</b> (<a class="el" href="structmal__abm__fast_1_1_a_o_i.html">AOI</a> aoi, std::shared_ptr&lt; ClimateEngine &gt; climate, int32_t seed, std::chrono::sys_days start_date)</td></tr>
+<tr class="memdesc:a6d3e13389507f17a0c06fe6d056dfab5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Construct a coordinator for (<a class="el" href="structmal__abm__fast_1_1_a_o_i.html">AOI</a>, climate, seed, start date). <br /></td></tr>
+<tr class="memitem:a14a67d9344d6939f408b3b099873412f" id="r_a14a67d9344d6939f408b3b099873412f"><td class="memItemLeft"><a id="a14a67d9344d6939f408b3b099873412f" name="a14a67d9344d6939f408b3b099873412f"></a>
+const <a class="el" href="structmal__abm__fast_1_1_a_o_i.html">AOI</a> &amp;&#160;</td><td class="memItemRight"><b>aoi</b> () const</td></tr>
+<tr class="memdesc:a14a67d9344d6939f408b3b099873412f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The <a class="el" href="structmal__abm__fast_1_1_a_o_i.html">AOI</a> geometry the grids are laid on. <br /></td></tr>
 <tr class="memitem:a61562a0709446035509015757486556c" id="r_a61562a0709446035509015757486556c"><td class="memItemLeft">const ClimateEngine &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a61562a0709446035509015757486556c">climate</a> () const</td></tr>
-<tr class="memitem:a7afbd92d98057236794e4aa77f87063b" id="r_a7afbd92d98057236794e4aa77f87063b"><td class="memItemLeft">const <a class="el" href="classmal__abm__fast_1_1_habitat_engine.html">HabitatEngine</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a7afbd92d98057236794e4aa77f87063b">habitat</a> () const</td></tr>
 <tr class="memitem:aff25a95ac7d1adb238f693da80772e3e" id="r_aff25a95ac7d1adb238f693da80772e3e"><td class="memItemLeft">std::chrono::sys_days&#160;</td><td class="memItemRight"><a class="el" href="#aff25a95ac7d1adb238f693da80772e3e">current_date</a> () const</td></tr>
-<tr class="memitem:afbb16b94ab57c4d389c1fb82216ddf8e" id="r_afbb16b94ab57c4d389c1fb82216ddf8e"><td class="memItemLeft">std::chrono::sys_days &amp;&#160;</td><td class="memItemRight"><a class="el" href="#afbb16b94ab57c4d389c1fb82216ddf8e">current_date</a> ()</td></tr>
+<tr class="memitem:afbb16b94ab57c4d389c1fb82216ddf8e" id="r_afbb16b94ab57c4d389c1fb82216ddf8e"><td class="memItemLeft"><a id="afbb16b94ab57c4d389c1fb82216ddf8e" name="afbb16b94ab57c4d389c1fb82216ddf8e"></a>
+std::chrono::sys_days &amp;&#160;</td><td class="memItemRight"><b>current_date</b> ()</td></tr>
+<tr class="memdesc:afbb16b94ab57c4d389c1fb82216ddf8e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Mutable calendar date of the simulated day. <br /></td></tr>
 <tr class="memitem:a427efb4062db83f0f3724b8a2b931bb9" id="r_a427efb4062db83f0f3724b8a2b931bb9"><td class="memItemLeft">Prng &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a427efb4062db83f0f3724b8a2b931bb9">rng</a> ()</td></tr>
-<tr class="memitem:aa663a2f2e0693e0d1048c319cfd05f76" id="r_aa663a2f2e0693e0d1048c319cfd05f76"><td class="memItemLeft">const std::vector&lt; <a class="el" href="structmal__abm__fast_1_1_patch_state.html">PatchState</a> &gt; &amp;&#160;</td><td class="memItemRight"><a class="el" href="#aa663a2f2e0693e0d1048c319cfd05f76">patch_states_today</a> () const</td></tr>
 <tr class="memitem:aebb07bcdd296461faff445f51463a4b3" id="r_aebb07bcdd296461faff445f51463a4b3"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aebb07bcdd296461faff445f51463a4b3">set_climate_day</a> (int32_t day_index)</td></tr>
 <tr class="memitem:a68531c6df8567304beb928ffd7ef4eda" id="r_a68531c6df8567304beb928ffd7ef4eda"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a68531c6df8567304beb928ffd7ef4eda">warm_up_pluvial</a> (int32_t n_warmup_bands)</td></tr>
-<tr class="memitem:a58f0dda85f550ba5082fdf12ddb369dd" id="r_a58f0dda85f550ba5082fdf12ddb369dd"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a58f0dda85f550ba5082fdf12ddb369dd">update_habitat_day</a> (float gamma_t=0.0f)</td></tr>
-<tr class="memitem:a219f286b24997c9524fe18aaedf01ada" id="r_a219f286b24997c9524fe18aaedf01ada"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a219f286b24997c9524fe18aaedf01ada">set_salinity_hi_tol_ppt</a> (float ppt)</td></tr>
-<tr class="memitem:a7b9c22d23fd8cdb099fc053c309f82ef" id="r_a7b9c22d23fd8cdb099fc053c309f82ef"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a7b9c22d23fd8cdb099fc053c309f82ef">set_host_landscape</a> (const HostLandscape *hosts)</td></tr>
-<tr class="memitem:a257d0b7ca52aa8c0e03a4388d3d082a8" id="r_a257d0b7ca52aa8c0e03a4388d3d082a8"><td class="memItemLeft">float&#160;</td><td class="memItemRight"><a class="el" href="#a257d0b7ca52aa8c0e03a4388d3d082a8">salinity_hi_tol_ppt</a> () const</td></tr>
-<tr class="memitem:a9f85265e4ad94a76ab1bbb6755085cfd" id="r_a9f85265e4ad94a76ab1bbb6755085cfd"><td class="memItemLeft"><a id="a9f85265e4ad94a76ab1bbb6755085cfd" name="a9f85265e4ad94a76ab1bbb6755085cfd"></a>
-void&#160;</td><td class="memItemRight"><b>activate_patches</b> ()</td></tr>
-<tr class="memdesc:a9f85265e4ad94a76ab1bbb6755085cfd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Legacy no-op kept for engine.step() API parity. <br /></td></tr>
-<tr class="memitem:a303b05f578cd9b78136a9761c4faa5f5" id="r_a303b05f578cd9b78136a9761c4faa5f5"><td class="memItemLeft">std::vector&lt; <a class="el" href="structmal__abm__fast_1_1_patch_state.html">PatchState</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a303b05f578cd9b78136a9761c4faa5f5">to_dataframe</a> ()</td></tr>
-<tr class="memitem:ac5d83ff604d8febd3c41806d5398719f" id="r_ac5d83ff604d8febd3c41806d5398719f"><td class="memItemLeft">std::vector&lt; SeedInstruction &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac5d83ff604d8febd3c41806d5398719f">build_seed_instructions</a> (const SeedingConfig &amp;config)</td></tr>
-<tr class="memitem:a333b17c0d06604e39d86837e7aca97e8" id="r_a333b17c0d06604e39d86837e7aca97e8"><td class="memItemLeft">std::vector&lt; SeedInstruction &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a333b17c0d06604e39d86837e7aca97e8">build_uniform_seed_instructions</a> (int32_t n_adults, int32_t n_immatures)</td></tr>
-<tr class="memitem:a66887c7194c3c5af93d16947f3114f83" id="r_a66887c7194c3c5af93d16947f3114f83"><td class="memItemLeft"><a class="el" href="structmal__abm__fast_1_1_coordinator_model_1_1_jet_view.html">JetView</a>&#160;</td><td class="memItemRight"><a class="el" href="#a66887c7194c3c5af93d16947f3114f83">J_view</a> () const</td></tr>
+<tr class="memitem:a16bde3b7e4044747d69ea77ed507c67c" id="r_a16bde3b7e4044747d69ea77ed507c67c"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a16bde3b7e4044747d69ea77ed507c67c">update_habitat_day</a> (float gamma_t=0.0f, const std::vector&lt; float &gt; *rain_override=nullptr)</td></tr>
+<tr class="memitem:a1ea1c9492f87d7214ecd2355f29afa9b" id="r_a1ea1c9492f87d7214ecd2355f29afa9b"><td class="memItemLeft"><a id="a1ea1c9492f87d7214ecd2355f29afa9b" name="a1ea1c9492f87d7214ecd2355f29afa9b"></a>
+const std::vector&lt; float &gt; &amp;&#160;</td><td class="memItemRight"><b>z</b> () const</td></tr>
+<tr class="memdesc:a1ea1c9492f87d7214ecd2355f29afa9b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Moisture index z of every cell after the last update_habitat_day. <br /></td></tr>
 <tr class="memitem:a3908c74ee7a1f64b98cd9c8f291b43a6" id="r_a3908c74ee7a1f64b98cd9c8f291b43a6"><td class="memItemLeft">const std::vector&lt; float &gt; &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a3908c74ee7a1f64b98cd9c8f291b43a6">z_grid</a> () const</td></tr>
-<tr class="memitem:a52f6f7288a6f5909fc7bfdda747e5745" id="r_a52f6f7288a6f5909fc7bfdda747e5745"><td class="memItemLeft"><a class="el" href="structmal__abm__fast_1_1_density_grid.html">DensityGrid</a>&#160;</td><td class="memItemRight"><a class="el" href="#a52f6f7288a6f5909fc7bfdda747e5745">aggregate_density</a> (const MosquitoSubmodel &amp;sub) const</td></tr>
-<tr class="memitem:ae988f49162d76bccea008b7eb901c7af" id="r_ae988f49162d76bccea008b7eb901c7af"><td class="memItemLeft"><a class="el" href="structmal__abm__fast_1_1_suitability_grid.html">SuitabilityGrid</a>&#160;</td><td class="memItemRight"><a class="el" href="#ae988f49162d76bccea008b7eb901c7af">suitability_grid</a> (const MosquitoSubmodel &amp;sub) const</td></tr>
-<tr class="memitem:ab543b5f8d7e00c28641f23661919c685" id="r_ab543b5f8d7e00c28641f23661919c685"><td class="memItemLeft"><a id="ab543b5f8d7e00c28641f23661919c685" name="ab543b5f8d7e00c28641f23661919c685"></a>
-std::string&#160;</td><td class="memItemRight"><b>write_state_cog</b> (const std::string &amp;path, const <a class="el" href="structmal__abm__fast_1_1_density_grid.html">DensityGrid</a> &amp;density, const <a class="el" href="structmal__abm__fast_1_1_suitability_grid.html">SuitabilityGrid</a> &amp;suit, int32_t year, int32_t month, int32_t seed, int32_t n_rollouts=1, int32_t rollout_index=0) const</td></tr>
-<tr class="memdesc:ab543b5f8d7e00c28641f23661919c685"><td class="mdescLeft">&#160;</td><td class="mdescRight">&ndash; output ----------------------------------------------------------&mdash; <br /></td></tr>
+<tr class="memitem:a7b9c22d23fd8cdb099fc053c309f82ef" id="r_a7b9c22d23fd8cdb099fc053c309f82ef"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a7b9c22d23fd8cdb099fc053c309f82ef">set_host_landscape</a> (const HostLandscape *hosts)</td></tr>
+<tr class="memitem:aba68f5ed93eaa2173ec3cd561291f5b6" id="r_aba68f5ed93eaa2173ec3cd561291f5b6"><td class="memItemLeft">std::vector&lt; SeedInstruction &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aba68f5ed93eaa2173ec3cd561291f5b6">build_seed_instructions</a> (const SeedingConfig &amp;config, const std::vector&lt; <a class="el" href="namespacemal__abm__fast.html#a8060a4a537751c6369dd2a8116bd81c0">CellRowCol</a> &gt; &amp;candidates)</td></tr>
+<tr class="memitem:a2ccf84aeaa9bf629ff294eabfe07148a" id="r_a2ccf84aeaa9bf629ff294eabfe07148a"><td class="memItemLeft">std::vector&lt; SeedInstruction &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a2ccf84aeaa9bf629ff294eabfe07148a">build_uniform_seed_instructions</a> (int32_t n_adults, int32_t n_immatures, const std::vector&lt; <a class="el" href="namespacemal__abm__fast.html#a8060a4a537751c6369dd2a8116bd81c0">CellRowCol</a> &gt; &amp;candidates) const</td></tr>
+<tr class="memitem:a2c306daafcd2581401df7ee4b177fbe1" id="r_a2c306daafcd2581401df7ee4b177fbe1"><td class="memItemLeft"><a class="el" href="structmal__abm__fast_1_1_density_grid.html">DensityGrid</a>&#160;</td><td class="memItemRight"><a class="el" href="#a2c306daafcd2581401df7ee4b177fbe1">adult_cell_grid</a> (const MosquitoSubmodel &amp;sub) const</td></tr>
+<tr class="memitem:a0e3afcaa94b47b0315d70b2d12d1ae89" id="r_a0e3afcaa94b47b0315d70b2d12d1ae89"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a0e3afcaa94b47b0315d70b2d12d1ae89">load_swarm_field</a> (const std::string &amp;sites_path, const std::vector&lt; SwarmSite &gt; &amp;explicit_sites)</td></tr>
+<tr class="memitem:a5a81a84884c4bd37e7dd08ff3cc5a8d4" id="r_a5a81a84884c4bd37e7dd08ff3cc5a8d4"><td class="memItemLeft"><a id="a5a81a84884c4bd37e7dd08ff3cc5a8d4" name="a5a81a84884c4bd37e7dd08ff3cc5a8d4"></a>
+const std::shared_ptr&lt; const SwarmSiteField &gt; &amp;&#160;</td><td class="memItemRight"><b>swarm_field</b> () const</td></tr>
+<tr class="memdesc:a5a81a84884c4bd37e7dd08ff3cc5a8d4"><td class="mdescLeft">&#160;</td><td class="mdescRight">The cached field (an empty field until load_swarm_field is called). <br /></td></tr>
+<tr class="memitem:a3299eba6c25830264044ace9a6b7af0e" id="r_a3299eba6c25830264044ace9a6b7af0e"><td class="memItemLeft"><a id="a3299eba6c25830264044ace9a6b7af0e" name="a3299eba6c25830264044ace9a6b7af0e"></a>
+std::string&#160;</td><td class="memItemRight"><b>write_state_cog</b> (const std::string &amp;path, const <a class="el" href="structmal__abm__fast_1_1_density_grid.html">DensityGrid</a> &amp;grid, int32_t year, int32_t month, int32_t seed, int32_t n_rollouts=1, int32_t rollout_index=0) const</td></tr>
+<tr class="memdesc:a3299eba6c25830264044ace9a6b7af0e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Writes the one-band state COG and its sidecar. <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>The engine's spatial façade (the Mesa-Geo half of the ABM). It owns the <a class="el" href="structmal__abm__fast_1_1_a_o_i.html">AOI</a> geometry, the env-NC climate reader, the candidate-patch habitat registry and the per-rollout PRNG, and serves the per-day habitat update, the seeding plans and the state-COG output. </p>
-</div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
-<a id="a3185dde8caecb568ba6067a4da8e4a3e" name="a3185dde8caecb568ba6067a4da8e4a3e"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a3185dde8caecb568ba6067a4da8e4a3e">&#9670;&#160;</a></span>CoordinatorModel()</h2>
+<div class="textblock"><p>The engine's spatial facade: the <a class="el" href="structmal__abm__fast_1_1_a_o_i.html">AOI</a> geometry, the env-NC climate reader, the pluvial state and the per-rollout PRNG, and serves the per-day moisture update, the seeding plans and the state-COG output. </p>
+</div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
+<a id="a2c306daafcd2581401df7ee4b177fbe1" name="a2c306daafcd2581401df7ee4b177fbe1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2c306daafcd2581401df7ee4b177fbe1">&#9670;&#160;</a></span>adult_cell_grid()</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">mal_abm_fast::CoordinatorModel::CoordinatorModel </td>
-          <td>(</td>
-          <td class="paramtype"><a class="el" href="structmal__abm__fast_1_1_a_o_i.html">AOI</a></td>          <td class="paramname"><span class="paramname"><em>aoi</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::shared_ptr&lt; ClimateEngine &gt;</td>          <td class="paramname"><span class="paramname"><em>climate</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype"><a class="el" href="classmal__abm__fast_1_1_habitat_engine.html">HabitatEngine</a></td>          <td class="paramname"><span class="paramname"><em>habitat</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">int32_t</td>          <td class="paramname"><span class="paramname"><em>seed</em></span>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::chrono::sys_days</td>          <td class="paramname"><span class="paramname"><em>start_date</em></span>&#160;)</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-<p>Construct a coordinator for (<a class="el" href="structmal__abm__fast_1_1_a_o_i.html">AOI</a>, climate, habitat, seed, start date). <span class="tt">day_offset</span> is the absolute NC band index of the start date (pluvial warm-up reads bands before it). </p>
-
-</div>
-</div>
-<a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
-<a id="a52f6f7288a6f5909fc7bfdda747e5745" name="a52f6f7288a6f5909fc7bfdda747e5745"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a52f6f7288a6f5909fc7bfdda747e5745">&#9670;&#160;</a></span>aggregate_density()</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname"><a class="el" href="structmal__abm__fast_1_1_density_grid.html">DensityGrid</a> mal_abm_fast::CoordinatorModel::aggregate_density </td>
+          <td class="memname"><a class="el" href="structmal__abm__fast_1_1_density_grid.html">DensityGrid</a> mal_abm_fast::CoordinatorModel::adult_cell_grid </td>
           <td>(</td>
           <td class="paramtype">const MosquitoSubmodel &amp;</td>          <td class="paramname"><span class="paramname"><em>sub</em></span></td><td>)</td>
           <td> const</td>
         </tr>
       </table>
 </div><div class="memdoc">
-<p>&ndash; adult count aggregation -----------------------------------------&mdash;</p>
-<p>Contract 4.0: both grids carry RAW per-cell adult counts (individuals). No K_MAX division, no [0,1] clamp. </p>
+<p>Per-cell count of adults at their current position (the state COG band <span class="tt">adult_cell_count</span>, raw counts; every adult, whatever her sex or state). </p>
 
 </div>
 </div>
-<a id="a14a67d9344d6939f408b3b099873412f" name="a14a67d9344d6939f408b3b099873412f"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a14a67d9344d6939f408b3b099873412f">&#9670;&#160;</a></span>aoi()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">const <a class="el" href="structmal__abm__fast_1_1_a_o_i.html">AOI</a> &amp; mal_abm_fast::CoordinatorModel::aoi </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td> const</td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-<p>Accessors. The Prng is mutable (submodel.advance_day advances it) so <span class="tt"><a class="el" href="#a427efb4062db83f0f3724b8a2b931bb9">rng()</a></span> is non-const. </p>
-
-</div>
-</div>
-<a id="ac5d83ff604d8febd3c41806d5398719f" name="ac5d83ff604d8febd3c41806d5398719f"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ac5d83ff604d8febd3c41806d5398719f">&#9670;&#160;</a></span>build_seed_instructions()</h2>
+<a id="aba68f5ed93eaa2173ec3cd561291f5b6" name="aba68f5ed93eaa2173ec3cd561291f5b6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aba68f5ed93eaa2173ec3cd561291f5b6">&#9670;&#160;</a></span>build_seed_instructions()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -244,17 +178,21 @@ std::string&#160;</td><td class="memItemRight"><b>write_state_cog</b> (const std
         <tr>
           <td class="memname">std::vector&lt; SeedInstruction &gt; mal_abm_fast::CoordinatorModel::build_seed_instructions </td>
           <td>(</td>
-          <td class="paramtype">const SeedingConfig &amp;</td>          <td class="paramname"><span class="paramname"><em>config</em></span></td><td>)</td>
+          <td class="paramtype">const SeedingConfig &amp;</td>          <td class="paramname"><span class="paramname"><em>config</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
           <td></td>
+          <td class="paramtype">const std::vector&lt; <a class="el" href="namespacemal__abm__fast.html#a8060a4a537751c6369dd2a8116bd81c0">CellRowCol</a> &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>candidates</em></span>&#160;)</td>
         </tr>
       </table>
 </div><div class="memdoc">
-<p>Identify viable patches (potential clear of the candidate floor) and build the per-patch seed instructions for the submodel. <span class="tt">config.min_water_frac</span> / <span class="tt">config.min_twi</span> are ignored by the v3.0 contract (retired selectors); viability is potential-based. </p>
+<p>Seeding plan of the detection modes (UNIFORM is built by build_uniform_seed_instructions). <span class="tt">candidates</span> are the cells that hold a breeding pool, in a fixed order. </p>
 
 </div>
 </div>
-<a id="a333b17c0d06604e39d86837e7aca97e8" name="a333b17c0d06604e39d86837e7aca97e8"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a333b17c0d06604e39d86837e7aca97e8">&#9670;&#160;</a></span>build_uniform_seed_instructions()</h2>
+<a id="a2ccf84aeaa9bf629ff294eabfe07148a" name="a2ccf84aeaa9bf629ff294eabfe07148a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2ccf84aeaa9bf629ff294eabfe07148a">&#9670;&#160;</a></span>build_uniform_seed_instructions()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -267,11 +205,16 @@ std::string&#160;</td><td class="memItemRight"><b>write_state_cog</b> (const std
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">int32_t</td>          <td class="paramname"><span class="paramname"><em>n_immatures</em></span>&#160;)</td>
+          <td class="paramtype">int32_t</td>          <td class="paramname"><span class="paramname"><em>n_immatures</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::vector&lt; <a class="el" href="namespacemal__abm__fast.html#a8060a4a537751c6369dd2a8116bd81c0">CellRowCol</a> &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>candidates</em></span>&#160;) const</td>
         </tr>
       </table>
 </div><div class="memdoc">
-<p>UNIFORM-mode seeding: every candidate habitat cell (patch union at day 0) receives the explicit <span class="tt">n_adults</span> + <span class="tt">n_immatures</span> counts (contract 4.0; the retired init_frac × K_MAX product is replaced by direct counts). </p>
+<p>UNIFORM seeding: every candidate cell receives the explicit <span class="tt">n_adults</span> adults and <span class="tt">n_immatures</span> immatures (the immatures go to its pools). </p>
 
 </div>
 </div>
@@ -297,38 +240,12 @@ std::string&#160;</td><td class="memItemRight"><b>write_state_cog</b> (const std
   </tr>
 </table>
 </div><div class="memdoc">
-<p>The env-NC climate reader (daily rainfall, daily air temperature and the static habitat planes); valid for the coordinator's lifetime. </p>
-
-</div>
-</div>
-<a id="afbb16b94ab57c4d389c1fb82216ddf8e" name="afbb16b94ab57c4d389c1fb82216ddf8e"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#afbb16b94ab57c4d389c1fb82216ddf8e">&#9670;&#160;</a></span>current_date() <span class="overload">[1/2]</span></h2>
-
-<div class="memitem">
-<div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">std::chrono::sys_days &amp; mal_abm_fast::CoordinatorModel::current_date </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-<p>Mutable calendar date of the simulated day; the Engine uses it to advance the simulation by one day at the end of each step. </p>
+<p>The env-NC climate reader (daily rainfall and air temperature); valid for the coordinator's lifetime. </p>
 
 </div>
 </div>
 <a id="aff25a95ac7d1adb238f693da80772e3e" name="aff25a95ac7d1adb238f693da80772e3e"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aff25a95ac7d1adb238f693da80772e3e">&#9670;&#160;</a></span>current_date() <span class="overload">[2/2]</span></h2>
+<h2 class="memtitle"><span class="permalink"><a href="#aff25a95ac7d1adb238f693da80772e3e">&#9670;&#160;</a></span>current_date()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -349,85 +266,29 @@ std::string&#160;</td><td class="memItemRight"><b>write_state_cog</b> (const std
   </tr>
 </table>
 </div><div class="memdoc">
-<p>The calendar date (day resolution) of the simulated day. The Engine advances it by one day at the end of every step, so after a step it already holds the date of the <em>next</em> day. </p>
+<p>The calendar date (day resolution) of the simulated day. The Engine advances it by one day at the end of every step. </p>
 
 </div>
 </div>
-<a id="a7afbd92d98057236794e4aa77f87063b" name="a7afbd92d98057236794e4aa77f87063b"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a7afbd92d98057236794e4aa77f87063b">&#9670;&#160;</a></span>habitat()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">const <a class="el" href="classmal__abm__fast_1_1_habitat_engine.html">HabitatEngine</a> &amp; mal_abm_fast::CoordinatorModel::habitat </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td> const</td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-<p>The candidate-patch habitat registry read from the habitat gpkg; valid for the coordinator's lifetime. </p>
-
-</div>
-</div>
-<a id="a66887c7194c3c5af93d16947f3114f83" name="a66887c7194c3c5af93d16947f3114f83"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a66887c7194c3c5af93d16947f3114f83">&#9670;&#160;</a></span>J_view()</h2>
+<a id="a0e3afcaa94b47b0315d70b2d12d1ae89" name="a0e3afcaa94b47b0315d70b2d12d1ae89"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0e3afcaa94b47b0315d70b2d12d1ae89">&#9670;&#160;</a></span>load_swarm_field()</h2>
 
 <div class="memitem">
 <div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname"><a class="el" href="structmal__abm__fast_1_1_coordinator_model_1_1_jet_view.html">JetView</a> mal_abm_fast::CoordinatorModel::J_view </td>
+          <td class="memname">void mal_abm_fast::CoordinatorModel::load_swarm_field </td>
           <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td> const</td>
+          <td class="paramtype">const std::string &amp;</td>          <td class="paramname"><span class="paramname"><em>sites_path</em></span>, </td>
         </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-<p>The read-only per-cell capacity K view for the current day, in absolute Beverton-Holt capacity units (individual-equivalent). </p>
-
-</div>
-</div>
-<a id="aa663a2f2e0693e0d1048c319cfd05f76" name="aa663a2f2e0693e0d1048c319cfd05f76"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aa663a2f2e0693e0d1048c319cfd05f76">&#9670;&#160;</a></span>patch_states_today()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
         <tr>
-          <td class="memname">const std::vector&lt; <a class="el" href="structmal__abm__fast_1_1_patch_state.html">PatchState</a> &gt; &amp; mal_abm_fast::CoordinatorModel::patch_states_today </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td> const</td>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::vector&lt; SwarmSite &gt; &amp;</td>          <td class="paramname"><span class="paramname"><em>explicit_sites</em></span>&#160;)</td>
         </tr>
       </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
 </div><div class="memdoc">
-<p>The per-patch state vector cached by the last <span class="tt"><a class="el" href="#a303b05f578cd9b78136a9761c4faa5f5">to_dataframe()</a></span> call (one <a class="el" href="structmal__abm__fast_1_1_patch_state.html">PatchState</a> per candidate cell); empty until that call runs. </p>
+<p>Swarm-site field of the run (plan §8.2, Paso 8): resolved ONCE and cached, never recomputed per night. Precedence: the sites a scenario declares (<span class="tt">explicit_sites</span>), else the artefact <span class="tt">sites_path</span>; with neither the field is empty (the males have no site). Sites outside the <a class="el" href="structmal__abm__fast_1_1_a_o_i.html">AOI</a> are an error. Throws std::runtime_error on a bad artefact. </p>
 
 </div>
 </div>
@@ -453,33 +314,7 @@ std::string&#160;</td><td class="memItemRight"><b>write_state_cog</b> (const std
   </tr>
 </table>
 </div><div class="memdoc">
-<p>The per-rollout PRNG sub-stream (derived from <span class="tt">--seed</span>). It is advanced by the seeding planners and by <span class="tt">MosquitoSubmodel::advance_day</span>. </p>
-
-</div>
-</div>
-<a id="a257d0b7ca52aa8c0e03a4388d3d082a8" name="a257d0b7ca52aa8c0e03a4388d3d082a8"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a257d0b7ca52aa8c0e03a4388d3d082a8">&#9670;&#160;</a></span>salinity_hi_tol_ppt()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">float mal_abm_fast::CoordinatorModel::salinity_hi_tol_ppt </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td> const</td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-<p>The species salinity high-tolerance in PSU (parts per thousand): patches whose water salinity reaches it cannot breed. </p>
+<p>The per-rollout PRNG sub-stream (derived from <span class="tt">--seed</span>). It is advanced by the seeding planners. </p>
 
 </div>
 </div>
@@ -505,7 +340,7 @@ std::string&#160;</td><td class="memItemRight"><b>write_state_cog</b> (const std
   </tr>
 </table>
 </div><div class="memdoc">
-<p>&ndash; warm-up + per-day habitat update ---------------------------------&mdash; Point the climate engine at the NC band for simulation day <span class="tt">day_index</span> (relative to base_day_). Called by the engine loop. </p>
+<p>Point the climate engine at the NC band for simulation day <span class="tt">day_index</span> (relative to base_day_). Called by the engine loop. </p>
 
 </div>
 </div>
@@ -535,70 +370,8 @@ std::string&#160;</td><td class="memItemRight"><b>write_state_cog</b> (const std
 
 </div>
 </div>
-<a id="a219f286b24997c9524fe18aaedf01ada" name="a219f286b24997c9524fe18aaedf01ada"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a219f286b24997c9524fe18aaedf01ada">&#9670;&#160;</a></span>set_salinity_hi_tol_ppt()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">void mal_abm_fast::CoordinatorModel::set_salinity_hi_tol_ppt </td>
-          <td>(</td>
-          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>ppt</em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-<p>Species salinity high-tolerance (psu). Patches whose water salinity exceeds this cannot breed (activated=false). Engine wires the active species' <span class="tt"><a class="el" href="#a257d0b7ca52aa8c0e03a4388d3d082a8">salinity_hi_tol_ppt</a></span>; the default comes from the default species row. </p>
-
-</div>
-</div>
-<a id="ae988f49162d76bccea008b7eb901c7af" name="ae988f49162d76bccea008b7eb901c7af"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ae988f49162d76bccea008b7eb901c7af">&#9670;&#160;</a></span>suitability_grid()</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname"><a class="el" href="structmal__abm__fast_1_1_suitability_grid.html">SuitabilityGrid</a> mal_abm_fast::CoordinatorModel::suitability_grid </td>
-          <td>(</td>
-          <td class="paramtype">const MosquitoSubmodel &amp;</td>          <td class="paramname"><span class="paramname"><em>sub</em></span></td><td>)</td>
-          <td> const</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-<p>Per-cell raw adult counts at the adults' current position (state COG band 2, <span class="tt">adult_cell_count</span>); counts every adult regardless of sex or physiological state. </p>
-
-</div>
-</div>
-<a id="a303b05f578cd9b78136a9761c4faa5f5" name="a303b05f578cd9b78136a9761c4faa5f5"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a303b05f578cd9b78136a9761c4faa5f5">&#9670;&#160;</a></span>to_dataframe()</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">std::vector&lt; <a class="el" href="structmal__abm__fast_1_1_patch_state.html">PatchState</a> &gt; mal_abm_fast::CoordinatorModel::to_dataframe </td>
-          <td>(</td>
-          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
-          <td></td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-<p>&ndash; per-patch state vector -----------------------------------------&mdash; Build the per-patch <a class="el" href="structmal__abm__fast_1_1_patch_state.html">PatchState</a> vector over candidate cells: the union of the gpkg patches and every grid cell whose static potential clears habitat.candidate_min_engine (contract: candidate-floor based, no TWI/water/urban gates). Stables pid per cell for site fidelity. </p>
-
-</div>
-</div>
-<a id="a58f0dda85f550ba5082fdf12ddb369dd" name="a58f0dda85f550ba5082fdf12ddb369dd"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a58f0dda85f550ba5082fdf12ddb369dd">&#9670;&#160;</a></span>update_habitat_day()</h2>
+<a id="a16bde3b7e4044747d69ea77ed507c67c" name="a16bde3b7e4044747d69ea77ed507c67c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a16bde3b7e4044747d69ea77ed507c67c">&#9670;&#160;</a></span>update_habitat_day()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -606,12 +379,16 @@ std::string&#160;</td><td class="memItemRight"><b>write_state_cog</b> (const std
         <tr>
           <td class="memname">void mal_abm_fast::CoordinatorModel::update_habitat_day </td>
           <td>(</td>
-          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>gamma_t</em></span><span class="paramdefsep"> = </span><span class="paramdefval">0.0f</span></td><td>)</td>
+          <td class="paramtype">float</td>          <td class="paramname"><span class="paramname"><em>gamma_t</em></span><span class="paramdefsep"> = </span><span class="paramdefval">0.0f</span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
           <td></td>
+          <td class="paramtype">const std::vector&lt; float &gt; *</td>          <td class="paramname"><span class="paramname"><em>rain_override</em></span><span class="paramdefsep"> = </span><span class="paramdefval">nullptr</span>&#160;)</td>
         </tr>
       </table>
 </div><div class="memdoc">
-<p>Per-day: advance z with today's rainfall per cell, recompute the species-neutral daily accuracy S[i, t] and capacity K[i, t], and track per-cell dry-day streaks. Call AFTER climate_-&gt;set_day(). <span class="tt">gamma_t</span>: temperature scaling of the pluvial drying memory — tau_eff = pluvial.dry_memory_days * (1 - gamma_T * clamp((T_opt - temp)/T_ref)) when gamma_T &gt; 0. </p>
+<p>Per-day: advance z with today's rainfall per cell. Call AFTER climate_-&gt;set_day(). <span class="tt">gamma_t</span> is reserved (the drying memory is rain-driven). <span class="tt">rain_override</span> (scenario rain) replaces the climate rain. </p>
 
 </div>
 </div>
@@ -629,7 +406,7 @@ std::string&#160;</td><td class="memItemRight"><b>write_state_cog</b> (const std
         </tr>
       </table>
 </div><div class="memdoc">
-<p>Integrate the pluvial state z causally over every env-NC band from <span class="tt">base_day - n_warmup_bands</span> to <span class="tt">base_day - 1</span>, starting from z = 0 at the cold end. Called once by the Engine facade before the daily loop (plan §6.5 warm-up Causal). </p>
+<p>Integrate the pluvial state z causally over every env-NC band from <span class="tt">base_day - n_warmup_bands</span> to <span class="tt">base_day - 1</span>, starting from z = 0 at the cold end. Called once by the Engine before the daily loop. </p>
 
 </div>
 </div>
@@ -655,7 +432,7 @@ std::string&#160;</td><td class="memItemRight"><b>write_state_cog</b> (const std
   </tr>
 </table>
 </div><div class="memdoc">
-<p>Read-only per-cell pluvial state z in [0,1] (plan 04 §2.3 — the GIF inset reads the SAME grid the coordinator integrates, so the inset cannot drift from the engine). Row-major (H,W) matching ClimateEngine::h()/w(); empty until the first <a class="el" href="#a58f0dda85f550ba5082fdf12ddb369dd">update_habitat_day()</a>. </p>
+<p>Read-only per-cell pluvial state z in [0,1] (the GIF inset reads the SAME grid the coordinator integrates). Row-major (H,W). </p>
 
 </div>
 </div>

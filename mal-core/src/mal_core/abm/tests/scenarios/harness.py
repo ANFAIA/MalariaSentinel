@@ -32,10 +32,27 @@ REPO_ROOT = Path(__file__).resolve().parents[6]
 SCENARIOS_DIR = Path(__file__).resolve().parent
 AOI_SLUG = "accra-synth-10x10"
 AOI_BBOX = "-0.2,5.7,-0.10971147034573944,5.789842104336081"
+CELL_M = 1000.0                  # cell side of the synthetic AOI (m)
+GRID_CELLS = 10                  # 10 x 10 cells
 DATA_ROOT = REPO_ROOT / "runs" / "synthetic"
 CHECK_DIR = REPO_ROOT / "runs" / "_check_current"
 ALL_IDS = [f"E{i:02d}" for i in range(20)]      # E00-E19: run on the default route (pools on)
 POOL_IDS = ["E20", "E21", "E22", "E24", "E25", "E26"]   # E23 is retired (plan charcas-individuales)
+# Non-human bites (plan individualization-calibracion-picaduras): E28 adjusts P_animal
+# against the field human fraction h (objective B); E-DF is the smoke gate of the
+# cycle with animals and no people (decision 17).
+# Both run through ``run_pool_scenario`` (replicas, per-variant constants copy).
+BITE_IDS = ["E28", "E-DF"]
+# Daily mobility of people (plan individualization-paso-2d, section 7.3): E27 measures the
+# concentration `s` of the human bites on the ten most bitten people with the mechanism off
+# (control) and on (treatment). Informative, never a gate. Also through ``run_pool_scenario``.
+MOBILITY_IDS = ["E27"]
+
+
+# Swarm as a source of stimulus (plan individualization-and-movement §4.1, Paso 8c): E40 is the
+# gate of the competition person-swarm (depth of band, tie, window); E41 and E42 are reports.
+# They run through ``run_pool_scenario`` with ``debug=True`` (they read the Parquet files).
+SWARM_IDS = ["E40", "E41", "E42"]
 
 # Non-spec keys the harness itself reads from a variant element.
 _VARIANT_ONLY = {"label"}
@@ -48,9 +65,19 @@ _VARIANT_ONLY = {"label"}
 #   config_overrides             dotted model_constants keys applied to a temp copy of the YAML
 #   legacy_overrides            keys that replace the spec's keys on the LEGACY route only
 #                                (value null removes the key); temporary, removed with the legacy code
+#   agents_generate              {count, x, y, sex, state, age_days}: ``count`` identical
+#                                agents appended to ``agents`` (E28, E-DF: a hundred females
+#                                at one point would be a thousand lines of JSON). A LIST of such
+#                                groups is also accepted; a group may carry ``spread_m`` (the
+#                                agents lie on a deterministic sunflower spiral of that radius
+#                                around (x, y)), ``swarm_site_id`` and ``inseminated``
+#   humans_generate              {count, seed, width_m, height_m, state, per_replica}: ``count``
+#                                people uniform over the rectangle, appended to ``humans`` (E27:
+#                                100 000 people). With ``per_replica`` the layout is drawn again
+#                                from the seed of each replica (``run_pool_scenario``).
 HARNESS_KEYS = frozenset({
     "replicas", "seeds", "tolerances", "pools_generate", "rain_series_source",
-    "config_overrides", "legacy_overrides",
+    "config_overrides", "legacy_overrides", "agents_generate", "humans_generate",
 })
 
 
@@ -70,15 +97,83 @@ def load_spec(scenario_id: str, scenarios_dir: Path = SCENARIOS_DIR) -> dict[str
     return spec
 
 
+def _generated_agents(gen: dict[str, Any]) -> list[dict[str, Any]]:
+    """One group of ``agents_generate``: ``count`` agents at (x, y), or on a sunflower
+    spiral of radius ``spread_m`` around it (deterministic, no random draw)."""
+    import math
+
+    base: dict[str, Any] = {"sex": gen.get("sex", "FEMALE"), "age_days": gen.get("age_days", 0)}
+    if base["sex"] == "FEMALE":
+        base["state"] = gen.get("state", "HOST_SEEKING")
+    elif "state" in gen:
+        base["state"] = gen["state"]
+    for key in ("swarm_site_id", "inseminated"):
+        if key in gen:
+            base[key] = gen[key]
+    n, spread = int(gen["count"]), float(gen.get("spread_m", 0.0))
+    golden = math.pi * (3.0 - math.sqrt(5.0))
+    out = []
+    for i in range(n):
+        r = spread * math.sqrt((i + 0.5) / n) if spread > 0.0 else 0.0
+        out.append({"x": round(gen["x"] + r * math.cos(i * golden), 1),
+                    "y": round(gen["y"] + r * math.sin(i * golden), 1), **base})
+    return out
+
+
+def expand_agent_generators(spec: dict[str, Any]) -> dict[str, Any]:
+    """``agents_generate`` -> its agents appended to ``agents``, and the key is
+    dropped; a spec without it is returned as is. The key is one group or a list."""
+    gen = spec.get("agents_generate")
+    if not gen:
+        return spec
+    out = copy.deepcopy(spec)
+    groups = gen if isinstance(gen, list) else [gen]
+    agents = list(out.get("agents", []))
+    for g in groups:
+        agents += _generated_agents(g)
+    out["agents"] = agents
+    del out["agents_generate"]          # expanded once: expanding twice must not double
+    return out
+
+
+def generate_humans(gen: dict[str, Any]) -> list[dict[str, Any]]:
+    """A ``humans_generate`` block -> ``count`` susceptible people uniform over the
+    rectangle [0, width_m) x [0, height_m): a deterministic scenario fixture with its
+    own numpy stream (the engine receives explicit people, as the schema says)."""
+    import numpy as np
+
+    n = int(gen["count"])
+    rng = np.random.default_rng(int(gen["seed"]))
+    xs = rng.random(n) * float(gen["width_m"])
+    ys = rng.random(n) * float(gen["height_m"])
+    state = gen.get("state", "SUSCEPTIBLE")
+    return [{"x": round(float(xs[i]), 3), "y": round(float(ys[i]), 3), "state": state, "timer": 0}
+            for i in range(n)]
+
+
+def expand_human_generators(spec: dict[str, Any]) -> dict[str, Any]:
+    """``humans_generate`` -> people appended to ``humans`` (the key stays: it is
+    a harness key and ``_engine_spec`` removes it). A block flagged ``per_replica``
+    is left for ``run_pool_scenario``, which draws it with each replica's seed."""
+    gen = spec.get("humans_generate")
+    if not gen or gen.get("per_replica") or spec.get("_humans_generated"):
+        return spec
+    out = copy.deepcopy(spec)
+    out["humans"] = list(out.get("humans", [])) + generate_humans(gen)
+    out["_humans_generated"] = True        # expanding twice must not double (harness-only marker)
+    return out
+
+
 def expand_variants(spec: dict[str, Any]) -> list[tuple[str | None, dict[str, Any]]]:
     """One (label, engine-ready spec) per variant; ``[(None, spec)]`` if none.
 
     The engine parser rejects non-empty ``variants`` (seeding.cpp), so the
     harness writes one expanded JSON per variant, with the same seed.
     """
+    spec = expand_human_generators(spec)
     variants = spec.get("variants") or []
     if not variants:
-        return [(None, spec)]
+        return [(None, expand_agent_generators(spec))]
     out = []
     for i, v in enumerate(variants):
         merged = copy.deepcopy(spec)
@@ -88,7 +183,8 @@ def expand_variants(spec: dict[str, Any]) -> list[tuple[str | None, dict[str, An
                 continue
             merged[k] = val
         merged["id"] = spec["id"]
-        out.append((v.get("label", f"v{i}"), merged))
+        # A variant may bring its own ``agents_generate`` (E40, E42): expand after the merge.
+        out.append((v.get("label", f"v{i}"), expand_agent_generators(merged)))
     return out
 
 
@@ -105,6 +201,14 @@ def _collect(out_dir: Path, seed: int) -> dict[str, Any]:
         "alive_by_day": [d["n_alive"] for d in daily],
         "births_by_day": [d["n_births"] for d in daily],
         "deaths_by_day": [d["n_deaths"] for d in daily],
+        # Male layer (Paso 8): per-night diagnostics of the cohort log (plan §8.6, §8.7).
+        "males_no_site_by_day": [d.get("n_males_no_site", 0) for d in daily],
+        "females_uninseminated_by_day": [d.get("n_females_uninseminated", 0) for d in daily],
+        "matings_by_day": [d.get("n_matings", 0) for d in daily],
+        "swarm_sites_occupied_by_day": [d.get("n_sites_occupied", 0) for d in daily],
+        "swarm_gini_by_day": [d.get("swarm_gini", 0.0) for d in daily],
+        # Paso 8c: females that reached a capture disc in the swarm window, per day.
+        "swarm_arrivals_by_day": [d.get("n_swarm_arrivals", 0) for d in daily],
     }
     dbg = out_dir / f"{stem}_transmission_debug.jsonl"
     if dbg.exists():
@@ -122,6 +226,11 @@ def _collect(out_dir: Path, seed: int) -> dict[str, Any]:
                 })
         obs["bites_by_day"] = bites
         obs["human_bites_total"] = sum(b["human_successful"] for b in bites)
+    obs["eggs_by_day"] = [d.get("n_eggs", 0) for d in daily]
+    obs["larvae_by_day"] = [d.get("n_larvae", 0) for d in daily]
+    manifest = out_dir / f"{stem}_run_manifest.json"
+    if manifest.exists():
+        obs["run_manifest"] = json.loads(manifest.read_text())
     # adult cell counts per day from the COG snapshots (band 1 = adult_cell_count, contract 5.0)
     try:
         import rasterio
@@ -136,6 +245,38 @@ def _collect(out_dir: Path, seed: int) -> dict[str, Any]:
     except ImportError:  # pragma: no cover
         pass
     return obs
+
+
+def swarm_accumulation_study(daily: list[dict[str, Any]], week: int = 7) -> dict[str, Any]:
+    """E43 (plan §8.7, K-9): MEASURE whether the males pile up in few sites.
+
+    ``daily`` is the ``daily`` list of a cohort log. Per week (mean of its days) it
+    reports the occupied sites, the sites at or above ``male_swarm_reference_size``,
+    the largest swarm, the Gini index of M(s) over all sites and the turnover (sites
+    whose occupied/empty status changed). Verdict: ``healthy`` = stable or rotating;
+    ``unhealthy`` = the number of occupied sites AND the Gini index grow weekly without
+    a single decrease (monotonic), which is the signal to rebuild the assignment rule.
+    A study, not a gate: nothing here fails a run.
+    """
+    weeks: list[dict[str, float]] = []
+    for w0 in range(0, len(daily) - week + 1, week):
+        chunk = daily[w0:w0 + week]
+        mean = lambda key: sum(d.get(key, 0) for d in chunk) / len(chunk)
+        weeks.append({
+            "first_day": chunk[0]["day"],
+            "sites_occupied": mean("n_sites_occupied"),
+            "sites_above_reference": mean("n_sites_above_reference"),
+            "swarm_size_max": mean("swarm_size_max"),
+            "gini": mean("swarm_gini"),
+            "turnover": mean("n_sites_turnover"),
+        })
+
+    def monotone_up(key: str) -> bool:
+        series = [w[key] for w in weeks]
+        return len(series) >= 3 and all(b > a for a, b in zip(series, series[1:]))
+
+    unhealthy = monotone_up("sites_occupied") and monotone_up("gini")
+    return {"weeks": weeks, "verdict": "unhealthy" if unhealthy else "healthy"}
 
 
 def run_scenario(
@@ -157,7 +298,8 @@ def run_scenario(
     """
     spec = load_spec(scenario_id)
     runs: list[ScenarioRun] = []
-    with _constants_for(legacy, out_root / "_constants"):
+    with _constants_for(legacy, out_root / "_constants"), _spec_constants(
+            spec.get("config_overrides"), out_root / "_constants" / scenario_id):
         for label, eng_spec in expand_variants(spec):
             if seed_override is not None:
                 eng_spec = {**eng_spec, "seed": seed_override}
@@ -173,6 +315,29 @@ def run_scenario(
             run.observed = _collect(out_dir, int(eng_spec["seed"]))
             runs.append(run)
     return runs
+
+
+@contextmanager
+def _spec_constants(config_overrides: dict[str, Any] | None, dest_dir: Path) -> Iterator[None]:
+    """Run the block with a copy of ``model_constants.yaml`` carrying the scenario's
+    ``config_overrides`` (the engine reads it through ``MAL_MODEL_CONSTANTS``). A
+    no-op without overrides, so the scenarios of the default route are unchanged.
+    The previous value of the variable is restored on exit."""
+    if not config_overrides:
+        yield
+        return
+    import os
+
+    consts = write_pool_constants(dest_dir / "model_constants.yaml", config_overrides)
+    previous = os.environ.get("MAL_MODEL_CONSTANTS")
+    os.environ["MAL_MODEL_CONSTANTS"] = str(consts)
+    try:
+        yield
+    finally:
+        if previous is None:
+            os.environ.pop("MAL_MODEL_CONSTANTS", None)
+        else:
+            os.environ["MAL_MODEL_CONSTANTS"] = previous
 
 
 @contextmanager
@@ -385,6 +550,8 @@ def _yaml_scalar(value: Any) -> str:
         return "true" if value else "false"
     if isinstance(value, (int, float)):
         return repr(value)
+    if isinstance(value, list):
+        return "[" + ", ".join(_yaml_scalar(v) for v in value) + "]"
     return f'"{value}"'
 
 
@@ -509,6 +676,7 @@ def _engine_spec(spec: dict[str, Any], legacy: bool) -> dict[str, Any]:
                 out[k] = copy.deepcopy(v)
     for k in HARNESS_KEYS:
         out.pop(k, None)
+    out.pop("_humans_generated", None)
     return out
 
 
@@ -575,6 +743,15 @@ def _target_of(exp: dict[str, Any]) -> float:
         sp = CONFIG["species"]
         name = sp["default_species"] if r.get("species", "default") == "default" else r["species"]
         return salinity_suitability(float(r["psu"]), sp[name])
+    if "tie_swarm_fraction" in ref:
+        # E40: on a tie of band the swarm is chosen with probability w / (w + pref.human).
+        import yaml
+
+        r = ref["tie_swarm_fraction"]
+        cfg = yaml.safe_load(CONSTANTS_YAML.read_text())
+        w = float(r.get("weight", cfg["mating"]["swarm_attraction_weight"]))
+        pref_human = float(cfg["species"][r.get("species", cfg["species"]["default_species"])]["pref"]["human"])
+        return w / (w + pref_human)
     raise ValueError(f"unknown target_ref {ref!r}")
 
 
@@ -652,6 +829,14 @@ def _check(
         return ("pass" if ok else "fail"), {"excess": excess, "target": exp["target"],
                                             "half_width": half}
 
+    if kind == "ratio_at_least_control":
+        # Informative inequality (E27): value / control >= target.
+        if control == 0.0:
+            return "pending", {"reason": "control is zero"}
+        ratio = val / control
+        return ("pass" if ratio >= float(exp["target"]) - 1e-12 else "fail"), {
+            "ratio": ratio, "target": exp["target"]}
+
     if kind == "ratio_to_control":
         if control == 0.0:
             return "pending", {"reason": "control is zero"}
@@ -681,6 +866,141 @@ def _emergence_positions(out_dir: Path, stem: str, n_seeded: int) -> list[list[f
             if uid not in seeded and ("pool_id" not in first.columns or r.pool_id >= 0)]
 
 
+def bite_metrics(obs: dict[str, Any]) -> dict[str, float]:
+    """Metrics of the non-human bites (E28, E-DF) from the run manifest and the
+    cohort log. ``h_given_human_round`` is the human fraction CONDITIONAL on a
+    human round, human / (human + animal of phase 2) (plan section 4): the D-F
+    bites are not part of it, so E28 can set it against the field ``h``."""
+    out: dict[str, float] = {}
+    eggs, larvae = obs.get("eggs_by_day"), obs.get("larvae_by_day")
+    if eggs:
+        out["eggs_end"], out["eggs_max"] = float(eggs[-1]), float(max(eggs))
+    if larvae:
+        out["larvae_end"], out["larvae_max"] = float(larvae[-1]), float(max(larvae))
+    r = (obs.get("run_manifest") or {}).get("rounds")
+    if r:
+        out["female_days"] = float(r["female_days"])
+        out["human_rounds"] = float(r["human_rounds"])
+        out["split_animal"] = float(r["split_animal"])
+        out["human_meals"] = float(r["human_meals"])
+        out["df_encounters"] = float(r["df_encounters"])
+        two_phase = r["human_meals"] + r["split_animal"]
+        if two_phase > 0:
+            out["h_given_human_round"] = r["human_meals"] / two_phase
+        if r["split_animal"] > 0 and "jump_distance_sum_m" in r:
+            out["mean_jump_distance_m"] = r["jump_distance_sum_m"] / r["split_animal"]
+        if r["female_days"] > 0:
+            out["human_round_fraction"] = r["human_rounds"] / r["female_days"]
+        meals = two_phase + r["df_encounters"]
+        if meals > 0:
+            out["non_human_meal_fraction"] = (r["split_animal"] + r["df_encounters"]) / meals
+    return out
+
+
+def concentration_metrics(bites: Any) -> dict[str, float]:
+    """Concentration of the bites on people (E27, plan individualization-paso-2d, section 7.3)
+    from the ``bites.parquet`` frame: ``s_top10`` is the share of the human bites that fall
+    on the ten most bitten people; ``bites_outside_home_cell_fraction`` the share on a
+    person who was not in the cell of her home (she was away)."""
+    import numpy as np
+
+    human = bites[bites["host"] == "HUMAN"]
+    n = len(human)
+    out: dict[str, float] = {"human_bites": float(n)}
+    if n == 0:
+        return out
+    per_person = human.groupby("human_id").size().sort_values(ascending=False)
+    out["people_bitten"] = float(len(per_person))
+    out["s_top10"] = float(per_person.iloc[:10].sum() / n)
+    cell_m = CELL_M
+    col = np.floor(human["x_m"].to_numpy() / cell_m).astype(int)
+    # `row` counts from the northern row; y grows north from the SW corner.
+    row = GRID_CELLS - 1 - np.floor(human["y_m"].to_numpy() / cell_m).astype(int)
+    away = (col != human["col"].to_numpy()) | (row != human["row"].to_numpy())
+    out["bites_outside_home_cell_fraction"] = float(away.mean())
+    return out
+
+
+EVENING_PHASE = 1
+
+
+def swarm_metrics(out_dir: Path, stem: str, obs: dict[str, Any]) -> dict[str, float]:
+    """Metrics of the swarm as a source of stimulus (E40-E42, plan §4.1), from the cohort
+    log and, when the run was made with ``--debug``, the bites, mating and agents Parquet.
+
+    * ``swarm_arrivals``: females that reached a capture disc in the swarm window.
+    * ``human_landings_evening``: landings on a person in the EVENING phase (the phase of the
+      window); ``swarm_fraction`` = arrivals / (arrivals + those landings): who the females
+      went to in the window (E40).
+    * ``first_bite`` / ``first_mating`` / ``first_mating_fraction``: per female, what came first,
+      a bite or the mating (E41); the mating of a night is placed in the EVENING phase.
+      ``first_mating_of_mated`` is the same fraction over the mated females only (the way
+      Charlwood 2003 counts it: of the females with sperm, how many were still unfed).
+    * ``uninseminated_fraction_d<k>``, ``bites_before_mating_mean``, ``mated_after_bite_fraction``,
+      ``tail_bites_mean``: the queue of uninseminated females (E42).
+    """
+    out: dict[str, float] = {}
+    arrivals = float(sum(obs.get("swarm_arrivals_by_day", [])))
+    out["swarm_arrivals"] = arrivals
+    bites_p, mating_p, agents_p = (out_dir / f"{stem}_{k}.parquet" for k in ("bites", "mating", "agents"))
+    if not (bites_p.exists() and mating_p.exists() and agents_p.exists()):
+        return out
+    import pyarrow.parquet as pq
+
+    bites = pq.read_table(bites_p).to_pandas()
+    mating = pq.read_table(mating_p).to_pandas()
+    agents = pq.read_table(agents_p).to_pandas()
+    human = bites[bites["host"] == "HUMAN"]
+    evening = float((human["phase"] == EVENING_PHASE).sum())
+    out["human_landings"] = float(len(human))
+    out["human_landings_evening"] = evening
+    if arrivals + evening > 0:
+        out["swarm_fraction"] = arrivals / (arrivals + evening)
+        out["person_fraction"] = evening / (arrivals + evening)
+    # Per female: the time of the first bite and of the mating, as (day, phase).
+    # Only the landings on people have a time: a meal on an animal (jump, D-F) is outside the phases.
+    bites = human
+    first_bite = {int(u): (int(d), int(p)) for u, d, p in
+                  bites.sort_values(["day", "phase"]).drop_duplicates("mosquito_uid")[
+                      ["mosquito_uid", "day", "phase"]].itertuples(index=False)}
+    mated = {int(f): (int(d), EVENING_PHASE) for f, d in
+             mating.sort_values("day").drop_duplicates("female_uid")[["female_uid", "day"]].itertuples(index=False)}
+    fb = fm = 0
+    for uid in set(first_bite) | set(mated):
+        b, m = first_bite.get(uid), mated.get(uid)
+        if m is not None and (b is None or m <= b):
+            fm += 1
+        else:
+            fb += 1
+    out["first_bite"], out["first_mating"] = float(fb), float(fm)
+    if fb + fm:
+        out["first_mating_fraction"] = fm / (fb + fm)
+    out["mated_females"] = float(len(mated))
+    # Charlwood 2003 reads the mated females only: of those with sperm, how many had not fed yet.
+    mated_before = sum(1 for u, m in mated.items() if first_bite.get(u) is None or m <= first_bite[u])
+    if mated:
+        out["first_mating_of_mated"] = mated_before / len(mated)
+    # E42: the queue.
+    females = agents[agents["sex"] == 1]
+    for k in (1, 3, 7, 14):
+        day = females[females["day"] == k]
+        if len(day):
+            out[f"uninseminated_fraction_d{k}"] = float((~day["inseminated"].astype(bool)).mean())
+    if mated:
+        counts = []
+        for uid, m in mated.items():
+            mine = bites[bites["mosquito_uid"] == uid]
+            counts.append(int(((mine["day"] < m[0]) | ((mine["day"] == m[0]) & (mine["phase"] < m[1]))).sum()))
+        out["bites_before_mating_mean"] = sum(counts) / len(counts)
+        out["mated_after_bite_fraction"] = sum(1 for c in counts if c > 0) / len(counts)
+    last = females[females["day"] == females["day"].max()]
+    tail = last[~last["inseminated"].astype(bool)]
+    if len(tail):
+        per = bites.groupby("mosquito_uid").size()
+        out["tail_bites_mean"] = float(sum(int(per.get(int(u), 0)) for u in tail["uid"]) / len(tail))
+    return out
+
+
 def _collect_pool_observables(out_dir: Path, seed: int, spec: dict[str, Any]) -> dict[str, Any]:
     """Legacy observables plus the pool ones. ``<stem>_pool_metrics.json`` is the
     W2 output (package F): a flat ``{metric: number}`` object per run."""
@@ -688,6 +1008,15 @@ def _collect_pool_observables(out_dir: Path, seed: int, spec: dict[str, Any]) ->
     stem = f"{AOI_SLUG}_abm_seed{seed:04d}"
     metrics = out_dir / f"{stem}_pool_metrics.json"
     obs["metrics"] = json.loads(metrics.read_text()) if metrics.exists() else {}
+    obs["metrics"].update(bite_metrics(obs))
+    bites_file = out_dir / f"{stem}_bites.parquet"
+    if bites_file.exists():
+        import pyarrow.parquet as pq
+
+        obs["metrics"].update(concentration_metrics(pq.read_table(bites_file).to_pandas()))
+
+
+    obs["metrics"].update(swarm_metrics(out_dir, stem, obs))
     pos = _emergence_positions(out_dir, stem, len(spec.get("agents", [])) + len(spec.get("females", [])))
     if pos is not None:
         obs["emergence_positions"] = pos
@@ -747,6 +1076,9 @@ def run_pool_scenario(
                     shutil.rmtree(out_dir)
                 out_dir.mkdir(parents=True)
                 eng = {**prepared, "seed": seed}
+                gen = vspec.get("humans_generate")
+                if gen and gen.get("per_replica"):
+                    eng["humans"] = list(eng.get("humans", [])) + generate_humans({**gen, "seed": seed})
                 _run_engine_once(scenario_id, label, eng, eng, out_dir, data_root,
                                  enable_transmission, month, debug)
                 run = ScenarioRun(scenario_id, label, out_dir, eng)
@@ -760,6 +1092,43 @@ def run_pool_scenario(
         pv.aggregate = aggregate_replicas([r.observed["metrics"] for r in pv.runs])
         out.append(pv)
     return out
+
+
+def mobility_study(pvs: list[PoolVariantRun]) -> dict[str, Any]:
+    """E27 (plan individualization-paso-2d, section 7.3): the concentration ``s`` of the
+    bites per arm, the spread of the control and the pre-registered readings. INFORMATIVE:
+    nothing here fails a run.
+
+    * validity: ``s_control >= 0.50`` (otherwise E27 is marked not valid and repeated with another N);
+    * plan section 7.3: a descent ``s_trat < s_control`` is predicted; ``|diff| <= 2 sigma_c`` is
+      "no descent" (investigate with measurement F) and ``s_trat > s_control + 2 sigma_c`` is outside
+      the prediction (sigma_c = standard deviation of ``s_control`` across the replicas);
+    * the delivery brief of F2: ``s_trat >= 0.9 s_control``.
+    """
+    import statistics
+
+    arms = {(pv.variant or "base"): pv.aggregate.get("s_top10") for pv in pvs}
+    ctl, trt = arms.get("control"), arms.get("treatment")
+    if not ctl or not trt:
+        return {"status": "pending", "reason": "s_top10 not observed in both arms (run with debug and transmission)"}
+    s_c, s_t = float(ctl["mean"]), float(trt["mean"])
+    sigma_c = statistics.stdev(ctl["values"]) if len(ctl["values"]) > 1 else 0.0
+    diff = s_t - s_c
+    if abs(diff) <= 2.0 * sigma_c:
+        reading = "no_descent"
+    elif diff < 0:
+        reading = "descent"
+    else:
+        reading = "above_control"
+    return {
+        "status": "ok",
+        "s_control": s_c, "s_treatment": s_t, "sigma_control": sigma_c,
+        "s_control_per_replica": ctl["values"], "s_treatment_per_replica": trt["values"],
+        "valid_s_control_ge_0.50": s_c >= 0.50,
+        "plan_7_3_reading": reading,
+        "treatment_ge_0.9_control": s_t >= 0.9 * s_c,
+        "ratio_treatment_over_control": (s_t / s_c) if s_c else None,
+    }
 
 
 def write_pool_reports(pvs: list[PoolVariantRun], out_root: Path = CHECK_DIR / "_pools") -> dict[str, Any]:
@@ -777,6 +1146,9 @@ def write_pool_reports(pvs: list[PoolVariantRun], out_root: Path = CHECK_DIR / "
     out_root.mkdir(parents=True, exist_ok=True)
     (out_root / f"{pvs[0].scenario_id}.pools.observed.json").write_text(
         json.dumps(report, indent=2, sort_keys=True))
+    if pvs[0].scenario_id in MOBILITY_IDS:
+        (out_root / f"{pvs[0].scenario_id}.study.json").write_text(
+            json.dumps(mobility_study(pvs), indent=2, sort_keys=True))
     return report
 
 

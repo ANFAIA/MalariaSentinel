@@ -62,6 +62,14 @@ def test_all_outputs_are_callable_with_manifest_key():
                 f"{mod_name}.manifest_keys['{name}']: must be non-empty string")
 
 
+def test_worldpop_agesex_is_optional_for_the_abm():
+    dl = _discover_downloaders()["worldpop_agesex"]
+    assert dl["name"] == "worldpop_agesex"
+    assert dl["name"] != "worldpop"          # the population product keeps its name
+    assert dl["required_for_abm"] == {"male_fraction": False}
+    assert set(dl["outputs"]) == {"male_fraction"} == set(dl["manifest_keys"])
+
+
 def test_unique_names():
     names = [dl["name"] for dl in _discover_downloaders().values()]
     assert len(names) == len(set(names)), f"Duplicate downloader names: {names}"
@@ -84,6 +92,7 @@ def test_registered_set_matches_contract_v3():
         "era5", "chirps", "jrc_gsw", "modis", "worldpop",
         "dynamic_world", "glw", "ghsl", "wildlife", "buildings",
         "coastline", "smap",
+        "worldpop_agesex",   # fraction of men per cell (Paso 2d)
     }
     assert expected <= found, f"Missing downloaders: {expected - found}"
     assert "dem" not in found, "dem loader must be retired"

@@ -68,6 +68,7 @@ STAGE_SECTIONS: dict[str, tuple[str, ...]] = {
         "habitat_types",
         "host_seeking",
         "larva",
+        "mobility",
         "oviposition",
         "pluvial",
         "pools",
@@ -348,6 +349,10 @@ def _readers_of(key: str) -> list[str]:
         used_elsewhere.add(reader)
     if readers & _LOADER_ONLY_FILES:
         field = parts[-1]
+        if parts[0] == "mobility" and len(parts) > 2:
+            # mobility.out_fraction.<PHASE>.<sex>: the C++ field is the map's
+            # name, not the generic "male" / "female" of its last component.
+            field = parts[1]
         for name in _FIELD_USE_INDEX.get(field, set()):
             if name not in _LOADER_ONLY_FILES:
                 used_elsewhere.add(name)
@@ -2182,8 +2187,11 @@ def _scenario_facts(spec: dict[str, Any]) -> list[tuple[str, str]]:
     """Facts that are read from the scenario JSON, never typed in prose."""
     import math
 
-    agents = spec.get("agents", [])
-    n_f = sum(1 for a in agents if a.get("sex") == "FEMALE")
+    agents = list(spec.get("agents", []))
+    gen = spec.get("agents_generate")     # harness key: a group, or a list of groups, of ``count`` agents
+    for group in ([] if not gen else gen if isinstance(gen, list) else [gen]):
+        agents += [group] * int(group["count"])
+    n_f = sum(1 for a in agents if a.get("sex", "FEMALE") == "FEMALE")
     n_m = sum(1 for a in agents if a.get("sex") == "MALE")
     facts = [
         ("Mode", spec["mode"]),
@@ -2236,8 +2244,10 @@ def emit_scenarios() -> str:
     import yaml
 
     catalog = yaml.safe_load((SCENARIO_DIR / "catalog.yaml").read_text())
-    ids = sorted(p.stem for p in SCENARIO_DIR.glob("E[0-9][0-9].json"))
-    if sorted(catalog) != ids:
+    # E00..E28 by number, then the named ones (E-DF, the smoke gate of D-F).
+    ids = sorted(p.stem for p in SCENARIO_DIR.glob("E[0-9][0-9].json")) + sorted(
+        p.stem for p in SCENARIO_DIR.glob("E-*.json"))
+    if sorted(catalog) != sorted(ids):
         _fail(
             "scenario catalogue and scenario files disagree: "
             f"only in catalog {sorted(set(catalog) - set(ids))}, "

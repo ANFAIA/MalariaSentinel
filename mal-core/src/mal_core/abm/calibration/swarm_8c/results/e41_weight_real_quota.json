@@ -1,0 +1,108 @@
+{
+ "scenario": "E41",
+ "replicas": 10,
+ "seeds": [
+  20262041,
+  20262042,
+  20262043,
+  20262044,
+  20262045,
+  20262046,
+  20262047,
+  20262048,
+  20262049,
+  20262050
+ ],
+ "rows": [
+  {
+   "variant": "w0.1",
+   "first_mating_fraction": 0.083,
+   "first_mating_of_mated": 0.8722,
+   "first_bite": 91.7,
+   "first_mating": 8.3,
+   "swarm_arrivals": 11.9,
+   "mated_females": 9.6,
+   "swarm_fraction": 0.098
+  },
+  {
+   "variant": "w0.25",
+   "first_mating_fraction": 0.126,
+   "first_mating_of_mated": 0.9026,
+   "first_bite": 87.4,
+   "first_mating": 12.6,
+   "swarm_arrivals": 23.2,
+   "mated_females": 14.1,
+   "swarm_fraction": 0.1914
+  },
+  {
+   "variant": "w0.5",
+   "first_mating_fraction": 0.146,
+   "first_mating_of_mated": 0.8928,
+   "first_bite": 85.4,
+   "first_mating": 14.6,
+   "swarm_arrivals": 37.7,
+   "mated_females": 16.4,
+   "swarm_fraction": 0.3104
+  },
+  {
+   "variant": "w1",
+   "first_mating_fraction": 0.169,
+   "first_mating_of_mated": 0.8949,
+   "first_bite": 83.1,
+   "first_mating": 16.9,
+   "swarm_arrivals": 55.5,
+   "mated_females": 18.9,
+   "swarm_fraction": 0.4562
+  },
+  {
+   "variant": "w2",
+   "first_mating_fraction": 0.165,
+   "first_mating_of_mated": 0.8922,
+   "first_bite": 83.5,
+   "first_mating": 16.5,
+   "swarm_arrivals": 72.4,
+   "mated_females": 18.5,
+   "swarm_fraction": 0.594
+  },
+  {
+   "variant": "w3",
+   "first_mating_fraction": 0.174,
+   "first_mating_of_mated": 0.8942,
+   "first_bite": 82.6,
+   "first_mating": 17.4,
+   "swarm_arrivals": 79.2,
+   "mated_females": 19.5,
+   "swarm_fraction": 0.6498
+  },
+  {
+   "variant": "w4",
+   "first_mating_fraction": 0.173,
+   "first_mating_of_mated": 0.9003,
+   "first_bite": 82.7,
+   "first_mating": 17.3,
+   "swarm_arrivals": 86.6,
+   "mated_females": 19.3,
+   "swarm_fraction": 0.7117
+  },
+  {
+   "variant": "w8",
+   "first_mating_fraction": 0.167,
+   "first_mating_of_mated": 0.8902,
+   "first_bite": 83.3,
+   "first_mating": 16.7,
+   "swarm_arrivals": 95.6,
+   "mated_females": 18.8,
+   "swarm_fraction": 0.7837
+  },
+  {
+   "variant": "w32",
+   "first_mating_fraction": 0.164,
+   "first_mating_of_mated": 0.8839,
+   "first_bite": 83.6,
+   "first_mating": 16.4,
+   "swarm_arrivals": 102.9,
+   "mated_females": 18.5,
+   "swarm_fraction": 0.8443
+  }
+ ]
+}

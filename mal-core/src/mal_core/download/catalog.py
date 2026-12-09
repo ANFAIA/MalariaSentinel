@@ -92,6 +92,21 @@ SCENARIO_ARTIFACT = IngestArtifact(
     required_for_abm=False,
 )
 SCENARIO_KEY_PREFIX = f"{SCENARIO_ARTIFACT.key}:"
+
+# Swarm-site field of the male layer (plan §8.2, Paso 8): ``swarm_sites.json``, a
+# JSON list of ``{"id", "x_m", "y_m", "marker_type"}`` in projected metres of the
+# AOI. ONE manifest key per AOI (``swarm_sites``) with ``files: {"swarm_sites":
+# "swarm_sites.json"}``. Producer: the ABM binary (``swarm_site_field.cpp``), which
+# generates it deterministically from ``mating.swarm_markers_per_km2`` and an
+# explicit seed and writes it to the run directory; ``register_swarm_sites`` makes
+# it the AOI's persistent field. Optional: its absence means "generate per run".
+SWARM_SITES_ARTIFACT = IngestArtifact(
+    "swarm_sites",
+    "mal_abm_fast.swarm_site_field.generate_swarm_sites",
+    "Static swarm-site field JSON (list of {id, x_m, y_m, marker_type}, projected metres)",
+    required_for_abm=False,
+)
+SWARM_SITES_FILE = "swarm_sites.json"
 _SCENARIO_ID_RE = re.compile(r"^[A-Za-z0-9_\-]+$")
 
 
@@ -237,6 +252,65 @@ def resolve_scenario(
             f"{path}. Regenerate the AOI or fix {Path(dd) / 'manifest.json'}."
         )
     return path
+
+
+def resolve_swarm_sites(
+    aoi: str,
+    *,
+    data_dir: Path | None = None,
+    data_root: Path | None = None,
+    manifest: dict | None = None,
+) -> Path | None:
+    """Path of the AOI's declared swarm-site field, or ``None`` when undeclared.
+
+    Optional by design: without the key the binary generates the field per run.
+    Raises ``FileNotFoundError`` when the key is declared but the file is missing.
+    """
+    dd, datasets = _datasets_for(aoi, data_dir, data_root, manifest)
+    entry = datasets.get(SWARM_SITES_ARTIFACT.key)
+    if entry is None:
+        return None
+    fname = (entry.get("files") or {}).get(SWARM_SITES_ARTIFACT.key)
+    if not fname:
+        raise FileNotFoundError(
+            f"manifest entry '{SWARM_SITES_ARTIFACT.key}' does not declare "
+            f"files['{SWARM_SITES_ARTIFACT.key}'] ({dd}/manifest.json)."
+        )
+    path = Path(dd) / fname
+    if not path.exists():
+        raise FileNotFoundError(
+            f"swarm_sites is declared but its file is missing on disk: {path}."
+        )
+    return path
+
+
+def register_swarm_sites(
+    aoi: str,
+    source: Path | str,
+    *,
+    data_dir: Path | None = None,
+    data_root: Path | None = None,
+) -> Path:
+    """Make ``source`` (a ``swarm_sites.json`` written by a run) the AOI's field.
+
+    Copies it to ``<data dir>/swarm_sites.json`` and declares the manifest key
+    ``swarm_sites``. The field is static and persistent: every later run of the AOI
+    loads this file instead of generating a new one.
+    """
+    import shutil
+
+    dd, _ = _datasets_for(aoi, data_dir, data_root, None)
+    src = Path(source)
+    if not src.is_file():
+        raise FileNotFoundError(f"swarm sites file not found: {src}")
+    json.loads(src.read_text())  # must at least be valid JSON; the binary validates the entries
+    dest = Path(dd) / SWARM_SITES_FILE
+    if src.resolve() != dest.resolve():
+        shutil.copyfile(src, dest)
+    update_dataset(aoi, SWARM_SITES_ARTIFACT.key, None, SWARM_SITES_FILE,
+                   type="static", format="json", required_for_abm=False,
+                   data_root=Path(dd).parent)
+    return dest
 
 
 def resolve_inputs(
@@ -399,6 +473,11 @@ def catalog_status(
         _row("scenario", key,
              f"artifact:{SCENARIO_ARTIFACT.producer.rsplit('.', 1)[-1]}",
              required=SCENARIO_ARTIFACT.required_for_abm)
+    # The swarm-site field is declared once per AOI (``swarm_sites``): one row when present.
+    if SWARM_SITES_ARTIFACT.key in datasets:
+        _row("swarm_sites", SWARM_SITES_ARTIFACT.key,
+             f"artifact:{SWARM_SITES_ARTIFACT.producer.rsplit('.', 1)[-1]}",
+             required=SWARM_SITES_ARTIFACT.required_for_abm)
     return rows
 
 
