@@ -3,7 +3,9 @@
 
 C: concentration ``s`` of the human bites and companions, per arm.
 F: premise of D-4 (the females that start from one point block the nearest person) and the
-   locks lost when the people move, from the lock trace ``MAL_ABM_LOCK_TRACE`` of the engine.
+   locks lost when the people move, from the lock trace that the engine wrote when
+   ``MAL_ABM_LOCK_TRACE`` named a file. That hook was removed from the engine after the
+   measurement; this script only reads traces already taken (the results are in results/).
 
 Usage: analyze_accra.py --runs <dir with control/ treatment_oracle/ treatment/ treatment_trace/ lock.trace> --out <results dir>
 """

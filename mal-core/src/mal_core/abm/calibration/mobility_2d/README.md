@@ -22,8 +22,8 @@ follow the 1 km composition of the cell). To use the real artefact, an Earth Eng
     uv run python mal-core/src/mal_core/abm/calibration/mobility_2d/make_accra_root.py --src <data/accra-coastal-test> --out $ROOT
     # per seed and arm (control | treatment_oracle | treatment); `/usr/bin/time -l` gives the peak RSS
     uv run python .../run_accra.py --root $ROOT --arm control --days 60 --seed 42 --seeding-mode uniform --out <runs>/42/control
-    # the lock trace (measurement F) is written when the engine finds MAL_ABM_LOCK_TRACE
-    MAL_ABM_LOCK_TRACE=<runs>/42/lock.trace uv run python .../run_accra.py --arm treatment ...
+    # measurement F (lock trace): the engine hook MAL_ABM_LOCK_TRACE was removed after the measurement was
+    # taken (its result is in results/); to repeat F, restore the hook from the git history of this directory
     uv run python .../analyze_accra.py --runs <runs> --out results
     uv run python mal-data-explorer/15_male_fraction_dispersion.py --cache-dir <rasters> --host-static <host_static.nc> --out results
 
