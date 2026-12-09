@@ -20,19 +20,26 @@ Material de apoyo en esta carpeta: `p0-inventario-fuentes.md`; `catalogo/01…10
 |---|---|
 | Día completado | Día cuyo cálculo ha terminado entero. Antes del primer paso hay 0. Todas las lecturas e instantáneas cuentan así (D10). |
 | Frontera de día | Instante entre dos días completados. Único punto donde se puede parar, leer o editar. |
-| Detenido | Ejecución parada en una frontera de día, incluida "sin empezar" (día 0). Solo en este estado se lee y se edita. |
+| Detenido | Ejecución parada en una frontera de día, incluida "sin empezar" (día 0). Solo en este estado se lee y se edita. Un motor roto se puede leer pero no editar ni avanzar (D9). |
 | En marcha | Ejecución calculando días. |
 | Motor roto | Estado tras un fallo dentro de un día (D9). |
 | Motor | Una instancia independiente del modelo (un rollout). La pausa y el control son por motor (D5). |
 | Semilla | Entero que fija el azar de una ejecución. Un "par de semillas" es la misma semilla ejecutada con y sin una edición. "20 semillas" son las 1…20. |
-| Estado completo | Conjunto de todas las lecturas de §6 (mosquitos, personas, charcas, cohortes, enjambres, constantes, forzamiento y estadísticas diarias) en un día completado. |
-| Celda | Casilla de la rejilla del área de estudio (fila 0 = norte; índice fila × anchura + columna). Convención única: la métrica (D13). |
+| Estado completo | Conjunto de todas las lecturas de §6 (mosquitos, personas, picaduras del último día, charcas, cohortes, enjambres, constantes, forzamiento, estadísticas diarias y registro de ediciones) en un mismo día completado, indicado en cada escenario. |
+| Celda | Casilla de la rejilla del área de estudio. Origen en la esquina noroeste de la caja; la fila 0 es la del norte y crece hacia el sur; la columna 0 es la del oeste y crece hacia el este; índice = fila × columnas + columna. Cada celda incluye su borde norte y oeste y excluye el sur y el este; fuera de la caja es "fuera del mapa". La posición se da en metros desde ese origen. La función posición→celda es la **métrica** del motor (D13), la que usan hoy mosquitos, charcas y personas (`catalogo/07`); los escenarios fijan en el Dado las celdas esperadas calculadas fuera del motor, para que la prueba no sea circular. |
 | Campo de referencia | 2 charcas, 1 enjambre, 20 mosquitos adultos y 10 personas, semilla 7, 30 días, rejilla de 8 × 8 celdas de 1 km. |
-| Campo ancho | Campo con la rejilla de Ghana (551 × 779 celdas de 1 km; caja oeste −3,5, sur 4,5, este 1,5, norte 11,5) y pocas entidades. |
+| Campo ancho | Campo con clima y la rejilla de Ghana (551 columnas × 779 filas de celdas de 1 km; caja oeste −3,5, sur 4,5, este 1,5, norte 11,5) y pocas entidades. |
 | Campo de carga mayor | El campo de referencia con 20.000 mosquitos. |
 | Alcance diario | Longitud máxima de trayectoria diaria de la especie activa (590 m en el modelo actual; no es desplazamiento neto). |
 | Lote | Inserción de varias entidades en una sola petición. |
 | Límite | Capacidad de un enjambre, población máxima o borde de la rejilla. |
+| Población máxima | Tope de mosquitos adultos vivos, machos incluidos; no cuenta inmaduros. |
+| Especie activa | La especie que el campo usa en la ejecución (una sola por motor). |
+| Transmisión activa | Picaduras que infectan en ambos sentidos habilitadas en la configuración del campo. |
+| Siembra | Colocación inicial de adultos al cargar un escenario (distinta de la semilla del azar). |
+| Forzamiento | Series diarias de lluvia, temperatura y salinidad que alimentan el motor. |
+| Instantánea | Volcado del estado completo de un día, con el número de días completados en su nombre. |
+| Ejecutar | Llamada que **bloquea** hasta que la ejecución queda detenida; solo "parar ya" se emite desde otro hilo (D12). |
 | Suelto, pendiente, en sitio | Estados de un macho respecto de los enjambres: sin sitio y buscando, recién nacido sin asignar, o asignado a un enjambre. |
 | Ocupación de un enjambre | Machos con ese sitio al cerrar la noche, antes de la mortalidad. |
 | Constante sin uso | Constante que se lee y se vuelca pero ningún cálculo del motor consume (inventario por búsqueda de texto; se genera antes de P1a). |
@@ -44,11 +51,11 @@ Material de apoyo en esta carpeta: `p0-inventario-fuentes.md`; `catalogo/01…10
 Base `main` a3881af; lectura estática, sin ejecutar. Detalle y citas en `catalogo/`.
 
 1. **La frontera de día es una barrera real.** `Engine::step()` (`engine.cpp:382`) avanza un día completo. El paralelismo son regiones `omp parallel for` con barrera implícita y no hay `std::thread` (`catalogo/09`). Pausar y leer entre dos `step()` es seguro. No hay hoy ningún binding ni mutex.
-2. **Si `step()` lanza no hay rollback:** el estado queda mutado y la fecha sin avanzar (`engine.cpp:432-438`).
+2. **Si `step()` lanza no hay rollback:** el estado queda mutado y la fecha sin avanzar (`engine.cpp:424-428` población negativa y `432-438` población máxima).
 3. **Hay tres convenciones de día:** base 0 en `DailyStats` y `BiteEvent`, base 1 en `MatingEvent` y días completados en los nombres de instantánea. Antes del primer paso `DailyStats{}` es indistinguible de un día real (`mosquito_submodel.hpp:60-62`). D10 fija la traducción.
 4. **Identidades:** mosquito `uid` (estable); persona `human_id = (celda<<32)|slot` (cambia si la persona cambia de celda o se compactan slots); charca, cohorte y enjambre por índice de vector (no estable: las cohortes se reordenan en cada fusión). Los índices de mosquito cambian al morir otro (swap-remove).
 5. **El azar compartido (orden de índice del array)** vale para mortalidad, migración por viento y transmisión. Vuelo y apareamiento usan flujos por agente (`mosquito_submodel.cpp:884-887, 1453-1455`). Editar cambia el reparto de azar de los demás adultos (D7).
-6. **La configuración es un singleton inmutable** (`load_config()`, 75 llamadas, algunas con referencias `static const` que se congelan en la primera llamada, p. ej. `thermal_responses.hpp:28, 43, 61`), copiada en `SpeciesParams` (dos copias), `CascadeParams`, `PoolParams`, `TransmissionParams`, `GonotrophicParams` y movilidad (dos copias). El C++ no valida valores (`catalogo/08`, `catalogo/10`).
+6. **La configuración es un singleton inmutable** (`load_config()`, 75 llamadas fuera de tests, algunas con referencias `static const` que se congelan en la primera llamada, p. ej. `thermal_responses.hpp:28, 43, 61`), copiada en `SpeciesParams` (dos copias), `CascadeParams`, `PoolParams`, `TransmissionParams`, `GonotrophicParams` y movilidad (dos copias). El C++ no valida valores (`catalogo/08`, `catalogo/10`).
 7. **No existen en el modelo:** volumen de sangre por mosquito, paridad, carga parasitaria, ITN/IRS, edad de las personas, intentos fallidos por mosquito o persona y día de infección por persona. **Existen solo de forma agregada o por pares:** número de cópulas (`MatingEvent`) e intentos de picadura (`bite_ledger.hpp`). La inmunidad humana existe como temporizador si está activada.
 8. **Existen y hoy no se exponen:** personas susceptibles, cohortes de inmaduros (no hay individuos), eventos de picadura por persona, sitios de enjambre, campos gonotróficos y EIP.
 9. **La edad del adulto no existe:** `stage_age` no se incrementa nunca. Se añade `born_day` (D3); para mosquitos sembrados es −`age_days`; para los emergidos, el día de emergencia.
@@ -85,12 +92,13 @@ Base `main` a3881af; lectura estática, sin ejecutar. Detalle y citas en `catalo
 | El binding funciona y no oculta fallos | S0 |
 | Parar en el día X, al cabo de N días, o ya, sin interrumpir un día a medias | S1, S2, S3 |
 | Parar y reanudar es transparente; la ejecución es repetible | S4, S4b |
-| Casos límite de la parada | S5, S6, S45 |
+| Casos límite de la parada | S5, S6, S45a, S45b |
 | Fallo del motor controlado | S7 |
+| Límite parcial en lote (informa, no rechaza) | S43a |
 | Convención de día única | S8 |
 | Leer solo con la ejecución detenida; observar no altera | S9, S10 |
 | Identidad estable de mosquitos | S11, S12 |
-| Leer mosquitos, personas, picaduras, charcas, cohortes, enjambres, constantes | S13–S19 |
+| Leer mosquitos, personas, picaduras, charcas, cohortes, enjambres, constantes | S13a, S13b, S14–S19 |
 | Filtrar y agregar por celdas; convención de celda; mundo vacío | S20–S23b |
 | Una sola fuente (animación, vista de depuración, escenarios) | S24, S25 |
 | Coste mínimo sin uso | S26 |
@@ -103,14 +111,14 @@ Base `main` a3881af; lectura estática, sin ejecutar. Detalle y citas en `catalo
 | Editar el forzamiento | S39 |
 | Reproducir y leer un registro de ediciones | S40 |
 | Efecto de una edición sobre el sistema | S41 |
-| Rechazos (casos de error) | S42a–S42d, S43a–S43e, S46 |
+| Rechazos (casos de error) | S42a–S42f, S43b–S43f, S46 |
 | Aislamiento entre motores (D1, D5) | S44 |
 
 Sin escenario, a propósito: el visualizador en tiempo real y la red (P5); la validación de rangos de constantes (D11); los datos que exigen cambiar el modelo.
 
 ## 6. Escenarios de aceptación (capa 1, Gherkin)
 
-**Reglas.** (1) Sin tecnología: nada de ficheros, formatos, clases ni funciones del motor en el texto Gherkin; las referencias al código van en notas no vinculantes bajo cada escenario. (2) Sistema estocástico: cada escenario fija la semilla en el Dado. La igualdad exacta solo donde el determinismo la garantiza (S4, S4b, S10, S40); el resto, propiedades o cotas (D7). (3) Los motivos de rechazo entre comillas son **literales exactos** (§7). (4) **Ningún límite se supera:** una edición individual que lo superaría se rechaza; un lote se aplica hasta el límite e informa de cuántos no se aplicaron (S43a); una **siembra** de escenario que lo supera se rechaza entera (S43c). (5) Quitar una entidad quita todo lo que contiene. (6) Prioridad de rechazos: motor roto, luego ejecución en marcha, luego el resto. (7) Los escenarios estocásticos declaran cuantificador, ventana temporal y criterio; "20 semillas" son 1…20 y "en media" significa diferencia media sobre pares de semillas con intervalo de confianza del 95 %.
+**Reglas.** (1) Sin tecnología: nada de ficheros, formatos, clases ni funciones del motor en el texto Gherkin; las referencias al código van en notas no vinculantes bajo cada escenario. (2) Sistema estocástico: cada escenario fija la semilla en el Dado. La igualdad exacta solo donde el determinismo la garantiza (S4, S4b, S10, S40); el resto, propiedades o cotas (D7). (3) Los motivos de rechazo entre comillas son **literales exactos** (§7). (4) **Ningún límite se supera:** una edición individual que lo superaría se rechaza; un lote se aplica hasta el límite e informa de cuántos no se aplicaron (S43a); una **siembra** de escenario que lo supera se rechaza entera (S43c). (5) Quitar una entidad quita todo lo que contiene, salvo los machos de un enjambre, que quedan sueltos (S38c). (6) Prioridad de rechazos: motor roto, luego ejecución en marcha, luego el resto. (7) Un escenario encadena varios Cuando/Entonces solo si son una misma conducta sobre el mismo Dado; las conductas independientes van en escenarios separados (sufijo). (8) Los escenarios estocásticos declaran cuantificador, ventana temporal y criterio; "20 semillas" son 1…20 y "en media" significa diferencia media sobre pares de semillas con intervalo de confianza del 95 %.
 
 ### Binding
 
@@ -239,7 +247,7 @@ Entonces M no aparece entre los vivos
 ```
 Nota: el escenario elige M observando la ejecución con esa semilla.
 
-**S13 — Datos de un mosquito adulto**
+**S13a — Datos de un mosquito adulto**
 ```
 Dado un mosquito adulto del campo de referencia
 Cuando lo leo
@@ -250,8 +258,11 @@ Entonces recibo: identificador, sexo, posición en metros y celda (coherentes en
   si es hembra, si está inseminada y las noches sin inseminar
 ```
 ```
-Dado un mosquito nacido en el día 4
-Cuando lo leo en el día 10
+
+**S13b — La edad cuenta desde el nacimiento**
+```
+Dado un mosquito nacido durante el cálculo del día 4 (su nacimiento queda anotado en el día 4)
+Cuando lo leo con 10 días completados
 Entonces su edad es 6
 ```
 No promete volumen de sangre, paridad ni carga parasitaria (no existen).
@@ -376,7 +387,7 @@ Entonces los tres números son iguales
 ```
 Dado una ejecución de referencia con semilla 7, con la referencia regenerada tras P1b
 Cuando la animación y la vista de depuración se generan leyendo por la API
-Entonces son idénticas a las de antes de la migración
+Entonces son idénticas en contenido a las de antes de la migración (no byte a byte: la columna nueva `born_day` puede cambiar los bytes de la vista de depuración)
 ```
 Es un criterio de salida de P2 y **se retira** al demostrar la equivalencia: después las salidas pueden cambiar libremente (anotar en §14). P2 necesita un adaptador entre las bases de día internas (§3.3).
 
@@ -384,7 +395,7 @@ Es un criterio de salida de P2 y **se retira** al demostrar la equivalencia: des
 ```
 Dado el campo de carga mayor, con los mismos hilos y la misma compilación salvo la API
 Cuando se ejecuta sin que nadie lea, edite ni pare, 15 veces alternando con y sin API
-Entonces la mediana del tiempo del bucle de días con API es como máximo un 2 % mayor, con intervalo de confianza del 95 %
+Entonces el límite superior del intervalo de confianza del 95 % del cociente entre las medianas de tiempo del bucle de días (con API entre sin API) es como máximo 1,02
 ```
 "Sin uso" significa ejecutar a través del binding sin lecturas, ediciones ni paradas, frente a la versión anterior a P1a.
 
@@ -392,13 +403,13 @@ Entonces la mediana del tiempo del bucle de días con API es como máximo un 2 %
 
 **S27 — Cambiar una constante numérica estando detenido**
 ```
-Dado el campo de referencia detenido con 5 días completados, con las 20 semillas
+Dado el campo de referencia detenido con 5 días completados, temperatura fija de 25 °C y las 20 semillas
 Cuando bajo la supervivencia diaria base de los adultos de 0,87 a 0,65 y continúo hasta el día 15
 Entonces la lectura de esa constante da 0,65 en todos los días siguientes
   Y el cambio queda anotado en el registro de ediciones con su día
-  Y, por pares de semillas, la diferencia media de adultos vivos al día 15 (sin edición menos con edición) es positiva
+  Y, por pares de semillas, la diferencia media de adultos vivos al día 15 (sin edición menos con edición) es positiva con intervalo de confianza del 95 % que no incluye 0
 ```
-El modelo acota la supervivencia diaria a [0,60; 0,93]: 0,65 queda dentro de ese rango.
+El modelo acota la supervivencia diaria **efectiva** a [0,60; 0,93] y la multiplica por una curva térmica con centro en 25 °C: con 0,65 la cota inferior actúa fuera de unos 19–31 °C. Por eso el Dado fija la temperatura en 25 °C.
 
 **S28 — Cambiar una constante entera y una booleana**
 ```
@@ -418,9 +429,9 @@ Entonces se lee la lista nueva entera, también tras continuar 3 días
 **S30 — Cambiar una constante de una especie**
 ```
 Dado el campo de referencia detenido, con las 20 semillas
-Cuando cambio la supervivencia diaria del macho de la especie activa y continúo hasta el día 15
+Cuando bajo la supervivencia diaria del macho de la especie activa de 0,87 a 0,65, con temperatura fija de 25 °C, y continúo hasta el día 15
 Entonces se lee el valor nuevo
-  Y, por pares de semillas, la diferencia media de machos vivos al día 15 tiene el signo esperado
+  Y, por pares de semillas, la diferencia media de machos vivos al día 15 (sin edición menos con edición) es positiva con intervalo de confianza del 95 % que no incluye 0
   Y las constantes de otras especies no cambian
 ```
 Cubre que las copias internas se actualizan (§3.6).
@@ -434,7 +445,7 @@ Entonces se rechaza con el motivo "solo lectura"
 ```
 Consecuencia de D6.
 
-### Control: entidades (P4)
+### Control: entidades, forzamiento y registro (P4)
 
 **S32a — Añadir un mosquito**
 ```
@@ -450,7 +461,7 @@ Entonces hay 21 mosquitos
 ```
 Dado el campo de referencia detenido con 5 días completados, con las 20 semillas, una charca permanente y temperatura de la celda dentro del rango de puesta
 Cuando añado una hembra grávida en la misma celda que la charca y continúo 3 días
-Entonces, por pares de semillas, la diferencia media de huevos en esa charca (con hembra menos sin hembra) es positiva
+Entonces, por pares de semillas, la diferencia media de huevos presentes en esa charca al final del día 3 (con hembra menos sin hembra) es positiva con intervalo de confianza del 95 % que no incluye 0
 ```
 En el modelo actual la puesta no exige inseminación.
 
@@ -465,7 +476,7 @@ Entonces M deja de leerse y el recuento baja en uno
 
 **S34 — Editar un mosquito**
 ```
-Dado el campo ancho, sin campo de viento, detenido, con una hembra H en una posición A
+Dado el campo ancho con la migración por viento desactivada, detenido, con una hembra H en una posición A
 Cuando muevo H a una posición B situada a más de dos alcances diarios de A
 Entonces H se lee en B, con su celda coherente
   Y al día siguiente H se lee a menos de un alcance diario de B y a más de un alcance diario de A
@@ -493,7 +504,7 @@ Entonces recibe un identificador nuevo, se lee con sus valores y existe en los d
 Dado el campo de referencia detenido, con las 20 semillas
 Cuando añado una charca con posición, área en m² y tipo
 Entonces aparece con identificador estable, se encuentra al filtrar por su celda y sigue existiendo después
-  Y, por pares de semillas, tras añadir también una hembra grávida en esa celda, la diferencia media de huevos en la charca nueva es positiva
+  Y, por pares de semillas, tras añadir también una hembra grávida en esa celda y continuar 3 días, la diferencia media de huevos presentes en la charca nueva (con hembra menos sin hembra) es positiva con intervalo de confianza del 95 % que no incluye 0
 ```
 
 **S36b — Mover o cambiar una charca**
@@ -561,7 +572,7 @@ Entonces se rechaza con el motivo "capacidad superada" y la capacidad sigue en 8
 
 **S38c — Quitar un enjambre deja sueltos a sus machos**
 ```
-Dado el campo de referencia detenido con un enjambre S con 5 machos y otro enjambre S2
+Dado el campo de referencia con un segundo enjambre S2 añadido, detenido, con 5 machos asignados al enjambre S
 Cuando quito S
 Entonces los 5 machos se leen "sueltos" ese día
   Y S no vuelve a leerse en ningún día posterior
@@ -582,10 +593,10 @@ El vuelo es **obligatorio**: al salir de su enjambre el macho busca otro. Se com
 **S39 — Forzamiento editado**
 ```
 Dado el campo ancho con clima (sin serie de lluvia de escenario), detenido con 5 días completados, con las 20 semillas
-Cuando fijo la lluvia de la celda (fila 3, columna 4) a 50 mm por día desde el día 6
+Cuando fijo la lluvia de la celda (fila 3, columna 4) a 50 mm por día desde el día 6 y continúo hasta el día 10
 Entonces la lluvia leída en esa celda es 50 mm en el día 6 y en todos los días siguientes
   Y no se recarga del clima original
-  Y, por pares de semillas, la humedad de esa celda en el día 10 es mayor que sin la edición
+  Y, por pares de semillas, la superficie húmeda de las charcas de esa celda en el día 10 es mayor que sin la edición, con intervalo de confianza del 95 % que no incluye 0
   Y en otro motor del mismo proceso la lluvia de esa celda no cambia
 ```
 La edición se mantiene hasta que se cambie de nuevo. Exige una capa de sobrescritura persistente **por motor** (el clima comparte buffers entre clones). El viento no es editable.
@@ -602,12 +613,12 @@ Es la única igualdad exacta tras editar: se compara con la repetición, nunca c
 
 **S41 — Una edición cambia el sistema de población**
 ```
-Dado el campo de referencia con 200 personas, transmisión activa, población máxima 1.000 y las 20 semillas
-Cuando, en el día 5, añado 100 hembras infecciosas en las celdas de las personas
-Entonces, por pares de semillas, la diferencia media de personas infecciosas al día 30 (con hembras menos sin ellas) es positiva
+Dado el campo de referencia ampliado a 200 personas, transmisión activa, población máxima 1.000 y las 20 semillas
+Cuando, en el día 5, añado 100 hembras infecciosas repartidas por igual entre las celdas que tienen personas
+Entonces, por pares de semillas, la diferencia media de personas infecciosas al día 30 (con hembras menos sin ellas) es positiva con intervalo de confianza del 95 % que no incluye 0
 ```
 
-### Rechazos y límites
+### Rechazos, límites y aislamiento
 
 **S42a — Rechazos sobre constantes**
 ```
@@ -623,7 +634,7 @@ Los valores fuera de rango y las sumas incorrectas no se comprueban aquí (D11).
 
 **S42b — Rechazos sobre mosquitos**
 ```
-Dado el campo de referencia detenido con una hembra H inseminada
+Dado el campo de referencia detenido con una hembra H inseminada (elegida observando la ejecución con semilla 7)
 Cuando intento cambiar su identificador o su sexo
 Entonces se rechaza con el motivo "campo no editable"
 Cuando intento desinseminarla
@@ -641,17 +652,23 @@ Cuando intento añadir una cohorte a una charca ya quitada
 Entonces se rechaza con el motivo "no existe"
 ```
 
-**S42d — Rechazos según el estado de la ejecución**
+**S42d — Rechazo con la ejecución en marcha**
 ```
 Dado el campo de referencia en marcha
 Cuando intento editar
 Entonces se rechaza con el motivo "la ejecución está en marcha"
 ```
 ```
+
+**S42e — Rechazo con el motor roto**
+```
 Dado el campo de referencia con el motor roto
 Cuando intento editar o avanzar
 Entonces se rechaza con el motivo "el motor está roto"
 ```
+```
+
+**S42f — Editar sin empezar se acepta**
 ```
 Dado el campo de referencia sin empezar
 Cuando intento editar
@@ -683,12 +700,15 @@ Entonces la siembra se rechaza entera con el motivo "capacidad superada"
 ```
 Hoy el motor la admite (`mosquito_submodel.cpp:304-307`); cambio de comportamiento en P1b.
 
-**S43d — Población máxima**
+**S43d — Población máxima, individual**
 ```
 Dado el campo de referencia con población máxima 25 y 25 mosquitos
 Cuando intento añadir un mosquito
 Entonces se rechaza con el motivo "población máxima superada"
 ```
+```
+
+**S43f — Población máxima, en lote**
 ```
 Dado el campo de referencia con población máxima 25 y 22 mosquitos
 Cuando añado un lote de 5 mosquitos
@@ -713,12 +733,15 @@ Cuando cambio una constante y la lluvia de una celda solo en el primero
 Entonces el segundo conserva sus valores originales
 ```
 
-**S45 — Casos límite de la ejecución**
+**S45a — Ejecutar hasta el día 0**
 ```
 Dado el campo de referencia sin empezar
 Cuando pido ejecutar hasta el día 0
 Entonces no ocurre nada y quedan 0 días completados
 ```
+```
+
+**S45b — Continuar tras el final**
 ```
 Dado el campo de referencia con la simulación terminada (30 días)
 Cuando pido continuar
@@ -742,7 +765,7 @@ Entonces se rechaza con el motivo "no se permite quitar personas"
 | OUT_OF_MAP | "fuera del mapa" | S20, S43e |
 | CAPACITY_EXCEEDED | "capacidad superada" | S38b, S43b, S43c |
 | POPULATION_MAX | "población máxima superada" | S7, S43d |
-| ENGINE_BROKEN | "el motor está roto" | S7, S42d |
+| ENGINE_BROKEN | "el motor está roto" | S7, S42e |
 | RUN_IN_PROGRESS | "la ejecución está en marcha" | S9, S42d |
 | CONSTANT_NOT_DELETABLE | "las constantes no se borran" | S42a |
 | WRONG_TYPE | "tipo equivocado" | S42a |
@@ -750,7 +773,7 @@ Entonces se rechaza con el motivo "no se permite quitar personas"
 | IMMUTABLE_FIELD | "campo no editable" | S42b |
 | DERIVED_FIELD | "campo derivado" | S42b |
 | DAY_UNAVAILABLE | "ese día ya no está disponible" | S15 |
-| RUN_ENDED | "la simulación terminó" | S45 |
+| RUN_ENDED | "la simulación terminó" | S45b |
 | REMOVE_NOT_SUPPORTED | "no se permite quitar personas" | S46 |
 | (aviso) RUN_ENDED_BEFORE_DAY | código de aviso, no rechazo | S5 |
 
@@ -775,19 +798,19 @@ Todo en Python a través del binding pybind11 (D2). Una prueba que pasa en C++ p
 
 | Fase | Contenido | Escenarios que la cierran |
 |---|---|---|
-| P1a | Módulo pybind11 mínimo y aditivo; parada y lectura; `born_day`; marcador "sin días"; motor roto; índice por celda de mosquitos, charcas y enjambres (con coste cero si no se usa); ocupación por sitio; inventario de constantes sin uso; gancho de prueba para parar dentro de un día. Sin cambiar ninguna salida existente. | S0–S20, S22–S23b, S26, S44, S45 |
+| P1a | Módulo pybind11 mínimo y aditivo; parada y lectura; `born_day`; marcador "sin días"; motor roto; índice por celda de mosquitos, charcas y enjambres (con coste cero si no se usa); ocupación por sitio; inventario de constantes sin uso; gancho de prueba para parar dentro de un día. Sin cambiar ninguna salida existente. | S0–S20, S22–S23b, S26, S45a, S45b |
 | P1b | Convención única métrica de celda (rejilla de densidad, disparo de brote y semillas); el motor rechaza la siembra por encima de la capacidad; regeneración de los golden con diff revisado. | S21, S43c |
 | P2 | Migrar la animación y los volcados de depuración a la API, con adaptador de bases de día. | S24, S25 |
 | P3 | Migrar el harness de escenarios a la API; las métricas `pending` pasan a observables. Los escenarios con constantes por entorno siguen por subproceso hasta P4. | S24 sobre el harness; los 32 escenarios actuales usando la API |
 | P3b | Identificadores estables de charcas, cohortes y enjambres (D8). | previo a P4; S16–S18 con ids estables |
-| P4 | Copia de la configuración por motor (~75 sitios; referencias `static const` incluidas); capa de sobrescritura del forzamiento por motor; edición de constantes y entidades (un macho cuyo sitio se quita pasa a suelto); límites; registro de ediciones. | S27–S43e, S46 |
+| P4 | Copia de la configuración por motor (~75 sitios; referencias `static const` incluidas); capa de sobrescritura del forzamiento por motor; edición de constantes y entidades (un macho cuyo sitio se quita pasa a suelto); límites; registro de ediciones. | S27–S43b, S43d–S43f, S44, S46 |
 | P5 | Red y visualizador en tiempo real. | por definir |
 
 ## 12. Riesgos y alternativas descartadas
 
 Riesgos: (1) un `throw` dentro de una región OpenMP no lo captura el binding (`mosquito_submodel.cpp:1343` y rutas sin verificar). (2) `omp_set_num_threads` y `omp_set_max_active_levels` son globales. (3) la construcción concurrente de motores exige el cerrojo de netCDF. (4) accesores no const que avanzan el azar. (5) el índice por celda es de 16 bits (límite 32 767 celdas por lado). (6) una edición de una constante derivada (p. ej. velocidad de vuelo) deja incoherente su derivado sin error mientras no se valide (D11). (7) quitar un mosquito por swap-remove cambia el flujo de los demás (coherente con D7, escrito aquí). (8) el índice por celda perezoso puede costar aunque no se use si se mantiene en cada movimiento; se mide en S26. (9) añadir `born_day` puede cambiar los bytes de la vista de depuración si vuelca todas las columnas. (10) las estadísticas diarias no se recalculan al editar: las igualdades con ellas se exigen tras el siguiente día completado.
 
-Alternativas descartadas: flujo de azar por mosquito (D7c; mejora futura); rollback por copia diaria del estado (D9b; coste); edición de constantes sobre la configuración global (D1; las copias internas no se actualizarían); mutex por motor en P1 (D12; se difiere a P5); recortar o fusionar escenarios (el autor decidió conservar todos: cada uno prueba algo distinto).
+Alternativas descartadas: flujo de azar por mosquito (alternativa descartada de D7; mejora futura); rollback por copia diaria del estado (alternativa descartada de D9; coste); edición de constantes sobre la configuración global (D1; las copias internas no se actualizarían); mutex por motor en P1 (D12; se difiere a P5); recortar o fusionar escenarios (el autor decidió conservar todos: cada uno prueba algo distinto).
 
 ## 13. Fuera de alcance
 
@@ -801,7 +824,7 @@ Alternativas descartadas: flujo de azar por mosquito (D7c; mejora futura); rollb
 
 ## 14. Registro de cambios de la especificación
 
-Equivalencias de numeración: la v1 tenía S0–S22; la v2 reescribió S11–S22 y amplió a S23–S43; la v3 añade sufijos y S44–S46.
+Equivalencias de numeración: la v1 tenía S1–S22 (sin S0); la v2 añadió S0 y reescribió S11–S22 y S23–S43; la v3 añade sufijos y S44–S46. Las filas de abajo indican la versión del identificador entre paréntesis; sin paréntesis, es la v2.
 
 | Fecha | Escenario | Antes | Después | Motivo |
 |---|---|---|---|---|
@@ -832,5 +855,9 @@ Equivalencias de numeración: la v1 tenía S0–S22; la v2 reescribió S11–S22
 | 2026-12-09 | — | sin S4b, S44, S45, S46 | repetibilidad, aislamiento, límites de ejecución y quitar personas | Revisión (cobertura) |
 | 2026-12-09 | — | sin glosario ni catálogo de motivos | §2 y §7 | Revisión |
 | 2026-12-09 | P1 | una fase | P1a y P1b | D13 (revisión) |
+| 2026-12-09 | S44 | en P1a | en P4 (edita) | Revisión 2 |
+| 2026-12-09 | S13, S42d, S43d, S45 | varios escenarios bajo un encabezado | S13a/b, S42d/e/f, S43d/f, S45a/b | Revisión 2 |
+| 2026-12-09 | S27, S30, S32b, S36a, S39, S41 | "es positiva" | con intervalo de confianza del 95 % y ventana; S27 y S30 con temperatura fija | Revisión 2 |
+| 2026-12-09 | §2 | celda sin definición | origen, orientación, bordes y fórmula | Revisión 2 |
 
 Tras la aprobación de la capa 1, todo cambio nuevo se anota aquí con fecha, escenario, antes/después y motivo.
