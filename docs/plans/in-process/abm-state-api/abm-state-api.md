@@ -1,6 +1,6 @@
 # API de estado del ABM (lectura, control de ejecución y edición)
 
-Estado: **borrador v1 (ATDD)** · rama `sim/abm-state-api` · worktree `MalariaSentinel-api`
+Estado: **borrador v1.1 (ATDD)** — decisiones D1–D6 registradas; los escenarios S13–S22 son provisionales hasta completar el catálogo del ABM (§7b) · rama `sim/abm-state-api` · worktree `MalariaSentinel-api`
 Método: EGM + ATDD. Primero se fija el comportamiento observable (escenarios de aceptación). Módulos, clases y ficheros se derivan después, de los tests que fallen. La capa 1 (§4) queda **congelada** cuando el autor la apruebe.
 
 ## 1. Contexto y objetivo
@@ -34,6 +34,19 @@ Base `main` a3881af. Lectura estática; nada ejecutado.
 ## 4. Escenarios de aceptación (capa 1, Gherkin)
 
 Reglas: sin tecnología (nada de ficheros, formatos, clases). Es un sistema estocástico: cada escenario fija la semilla en el Given y afirma igualdades exactas solo donde el determinismo lo garantiza (misma semilla, mismo resultado), y propiedades o cotas en el resto. Ejecución de referencia: un escenario pequeño y fijo "campo con 2 charcas, 1 enjambre, 20 mosquitos adultos y 10 humanos", semilla 7, 30 días.
+
+### Binding
+
+**S0 — El binding funciona de extremo a extremo**
+```
+Dado el campo de referencia con semilla 7 creado desde Python
+Cuando avanzo 3 días y leo el recuento de mosquitos vivos, la fecha y un mosquito por su identificador
+Entonces el recuento, la fecha y el mosquito leídos desde Python coinciden con los que da el propio motor en esa ejecución
+  Y los tipos de los valores son los esperados (enteros, reales, listas)
+  Y un error del motor llega a Python como error con su mensaje, no como cierre del programa
+  Y los datos leídos no cambian si el motor sigue avanzando (son copias coherentes, no vistas colgantes)
+```
+Es la puerta de todo el resto: si S0 falla, ningún otro escenario es interpretable.
 
 ### Parada en la frontera de día
 
@@ -164,13 +177,20 @@ Cuando leo mosquitos, picaduras y enjambres
 Entonces cada lectura devuelve una lista vacía, no un error
 ```
 
-**S17 — Filtrar para no leerlo todo**
+**S17 — Filtrar por celdas**
 ```
 Dado el campo de referencia con 20.000 mosquitos (carga mayor)
-Cuando pido solo las hembras grávidas de la zona norte
-Entonces recibo exactamente ese subconjunto
-  Y no se me entregan los demás
+Cuando pido todo lo que hay en la celda (fila 3, columna 4)
+Entonces recibo exactamente los mosquitos, humanos, charcas y enjambres situados en esa celda
+  Y ninguno de otras celdas
+Cuando pido un conjunto de celdas
+Entonces recibo la unión de lo que hay en cada una, sin duplicados
+Cuando pido una celda sin nada
+Entonces recibo listas vacías, no un error
+Cuando pido una celda fuera del mapa
+Entonces la petición se rechaza con el motivo "celda fuera del mapa"
 ```
+La celda es la unidad de filtrado y de agregación (la rejilla del AOI): de aquí sale luego la agregación por celdas para zoom. Se puede combinar con otros filtros (p. ej. solo hembras grávidas).
 
 ### Una sola fuente
 
@@ -183,12 +203,13 @@ Cuando cuento las hembras adultas leyendo el estado
 Entonces los tres números son iguales
 ```
 
-**S19 — Migrar un consumidor no cambia lo que produce**
+**S19 — Migrar un consumidor no cambia lo que produce (TEMPORAL)**
 ```
 Dado una ejecución de referencia con semilla 7
 Cuando el GIF y los volcados de depuración se generan leyendo por la API
 Entonces son idénticos, byte a byte, a los de la versión anterior
 ```
+Temporal: sirve para validar la migración. Una vez demostrada la equivalencia se **retira**; después GIF y volcados pueden cambiar libremente sin comparación con el pasado. Se registra su retirada en el §11.
 
 **S20 — Coste sin uso**
 ```
@@ -198,7 +219,16 @@ Entonces el tiempo mediano es como máximo un 1 % mayor que el de la versión an
 ```
 Nota: es una cota estadística. Hay que fijar la máquina y la metodología (D4).
 
-### Control (fase posterior; se listan para no cerrarse puertas, no se implementan en P1)
+**Aviso:** S11–S15 mencionan campos concretos. Quedan **provisionales** hasta contrastarlos con el catálogo (§7b): cada campo que un escenario afirme debe existir hoy en la clase correspondiente y ser legible. Lo que no exista se mueve a "cambio de modelo" o se quita del escenario.
+
+### Control (fase posterior; provisional hasta el catálogo §7b)
+
+Los escenarios S21–S22 siguientes son solo la **forma**. Se amplían con uno por tipo de dato y objeto:
+- constantes: número, entero, booleano, lista, tabla por especie;
+- atributos de objetos que son listas;
+- añadir, editar y quitar: mosquitos, humanos, charcas, enjambres;
+- **negativos**: borrar una constante se rechaza; valor fuera de rango se rechaza; quitar algo que otros referencian se rechaza o se resuelve de forma definida.
+
 
 **S21 — Cambiar una constante estando detenido**
 ```
@@ -239,25 +269,33 @@ Sin escenario, a propósito: el visualizador en directo y la red (P5); no son ve
 Acciones: `given_reference_field(seed, days)`, `given_empty_field()`, `given_run_stopped_after(days)`, `when_run_until(day)`, `when_stop_in(n_days)`, `when_stop_now()`, `when_continue()`, `when_read_<mosquitoes|humans|bites|pools|swarms>(filter?)`, `when_read_one(mosquito_id)`, `when_change_constant(name, value)`, `when_add/remove/edit(entity)`.
 Aserciones: `then_completed_days(n)`, `then_all_entities_share_date()`, `then_state_equal(a, b)`, `then_same_identity(id)`, `then_not_found(id)`, `then_sum_matches(reading, daily_total)`, `then_rejected(reason)`, `then_empty()`, `then_gif_equals(a, b)`, `then_median_time_within(percent)`.
 
-## 6. Controladores y simuladores (capa 3) — opciones
+## 6. Controladores y simuladores (capa 3) — decidido
 
-El motor es C++ y el binding es pybind11. Las dos opciones son defendibles; las capas 1 y 2 no cambian con la elección.
+**Todo se prueba en Python a través del binding pybind11.** Razón (autor): una prueba que pasa en C++ puede fallar a través del binding; probando siempre por el binding se corrige el binding y la prueba a la vez. Consecuencia: se añade el escenario **S0** (ver §4) que valida el propio binding antes que ningún otro. No se usa GoogleTest para estos escenarios; los tests C++ existentes siguen como están. El coste (S20) y las comparaciones de estado completo se miden también desde Python; si el binding distorsiona un tiempo, se mide el bucle de días dentro de C++ y se invoca desde Python.
 
-| Opción | Cómo | Ventajas | Inconvenientes |
-|---|---|---|---|
-| A. Pruebas en pytest vía pybind11 | Los escenarios corren en Python contra el binding. | Es el mismo camino que usarán los escenarios E00…E42; ejercita el binding. | Si el binding falla, no se sabe si falla el motor o el binding; hay que cuidar el coste de copias. |
-| B. Pruebas en C++ (GoogleTest, ya en `tests/CMakeLists.txt`) | Los escenarios corren en C++ contra la API. | Prueba el núcleo sin binding; rápido. | No prueba la vía Python; hay que duplicar el vocabulario para Python. |
+## 7. Decisiones
 
-Recomendación: **A para los escenarios de aceptación** (es el camino real de consumo) **y B para S4, S8 y S20** (comparaciones de estado completo y tiempos, donde el binding estorba). Decisión D2.
+| Id | Decisión | Estado |
+|---|---|---|
+| D1 | Constantes **legibles** desde P1 (todas, usadas o no). **Editables** desde P4, con una copia de la configuración por motor. Hasta P4 la configuración sigue siendo el singleton actual. | Propuesta del asistente, pendiente de confirmar |
+| D2 | Todo en Python vía pybind11, con S0 como primera prueba. | **Decidida** |
+| D3 | El motor **no tiene edad de adulto**: `stage_age` se fija al sembrar o nacer y ningún código la incrementa (solo 5 apariciones en `src/` e `include/`: copiar, intercambiar, redimensionar, sembrar, nacer 0). Por eso el `age_days` del Parquet es siempre el valor de siembra (0 en E42). Opciones: (a) añadir un campo `born_day` y exponer edad = día actual − `born_day`; (b) hacer que `stage_age` se incremente cada día. Recomendación: (a), no altera ningún cálculo. | Pendiente de elegir |
+| D4 | Coste sin uso hasta un **2 %** (mediana de varias repeticiones, máquina y método fijados). | **Decidida** |
+| D5 | La pausa y el control se asocian a **un motor concreto**: cada rollout es un motor y se pausa por separado. | Pendiente de confirmar (explicada abajo) |
+| D6 | Las constantes que existen pero el motor no usa **se exponen en solo lectura**, como todas. Lo que queda fuera es el **estado de volumen de sangre por mosquito**, que no existe en el motor. | Corregida: ver nota |
 
-## 7. Decisiones pendientes del autor
+**Nota D6.** En la versión anterior se dijo "sacar estos valores de la API", y era un error de planteamiento. Las constantes se exponen todas, usadas o no. Lo que no se puede leer es un dato que el motor no calcula: cuánta sangre lleva cada mosquito. Esa es la parte que E04/E06 piden y que exigiría un cambio de modelo.
 
-- **D1 — Constantes en ejecución.** La configuración es un singleton inmutable (§3.2). Opciones: (a) la API solo permite fijar constantes antes de empezar (sin cambio de arquitectura; descarta S21 tal cual); (b) cada motor tiene su propia copia y el motor la lee de ahí (cambia 75 llamadas en 14 ficheros; habilita S21 y constantes por rollout). Recomendación: (a) en P1–P3 y decidir (b) al llegar a P4, con S21 como guía.
-- **D2 — Capa 3** (§6).
-- **D3 — Qué es "edad".** `stage_age` (días en la etapa) frente a edad desde el nacimiento. Condiciona S15 y E42.
-- **D4 — Metodología del coste (S20).** Máquina, nº de repeticiones, umbral (1 % es muy estricto frente al ruido; quizá 2 % con intervalo de confianza).
-- **D5 — Pausa con varios rollouts.** La pausa es por motor (rollout), no global. Confirmar.
-- **D6 — Datos que son cambio de modelo** (volumen de sangre, etc., §3.3): se sacan de esta API y se anotan como trabajo aparte de los escenarios correspondientes.
+**Nota D5.** Una ejecución puede lanzar varios rollouts a la vez (`main.cpp:1094`): cada uno es un motor independiente con su propio día actual. "Pausar en el día 5" tiene que decir de qué motor habla. Si fuera global, habría que esperar a que todos acabasen el día, y cada uno va a su ritmo. Por eso la pausa y el control son de un motor, y los escenarios (un rollout) no lo notan. Si algún día se quiere una pausa para todos, se construye encima como "pausa a cada uno".
+
+## 7b. Catálogo del ABM (pendiente; condiciona S13–S22)
+
+Los escenarios de lectura y edición no deben nombrar clases del motor, pero **solo pueden afirmar lo que esas clases tienen**. Antes de fijar S13–S22 se hace una lectura profunda y se escribe un catálogo:
+
+1. Por cada familia de objetos (mosquito adulto, inmaduros y cohortes, humano, charca, enjambre, picadura, celda y clima, anfitriones animales, viento): sus campos reales, su tipo (escalar, lista, estructura) y si hoy se pueden leer (público o expuesto), con fichero y línea.
+2. Por cada constante de la configuración: tipo (número, entero, booleano, cadena, lista, tabla por especie), si el motor la usa, y si es seguro editarla en ejecución (editar sí; **borrar nunca**: rompe el sistema).
+3. Qué objetos se pueden añadir, quitar y editar sin romper invariantes (longitud de vectores del SoA, índices de búsqueda de charcas, capacidad de enjambres).
+4. A partir del catálogo se redactan los escenarios de lectura (uno por familia) y de edición (uno por tipo de dato y objeto), incluidos los que **deben fallar** (borrar una constante, editar fuera de rango, quitar una charca con huevos).
 
 ## 8. Esqueleto mínimo (walking skeleton)
 
