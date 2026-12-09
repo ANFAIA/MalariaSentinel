@@ -120,6 +120,11 @@ struct SwarmStimulus {
     double size_exponent = 0.0;              ///< beta = `mating.swarm_attraction_size_exponent` [EP]
     double reference_size = 1.0;             ///< `mating.male_swarm_reference_size`
     const std::vector<int64_t>* sizes = nullptr;   ///< M(s) per site index; nullptr = factor 1
+    /// Males (loose or in a site) of each site index tonight, and the capacity K(s) of each: a site with
+    /// occupancy >= capacity is NO stimulus (the males' swarm-only flight; the females are not limited).
+    /// nullptr = no capacity rule (the females' stimulus).
+    const std::vector<int64_t>* occupancy = nullptr;
+    const std::vector<int64_t>* capacity = nullptr;
     double person_weight = 1.0;              ///< pref.human of the species (the person's side of the roulette)
     int    window_phase = kEveningPhase;                 ///< TimePhase that holds the swarm window (EVENING)
     bool   swarm_only = false;               ///< ignore the people (a female without a human round, mode `approx`)

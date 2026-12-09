@@ -224,7 +224,13 @@ def ingest(
         result = build_env_tensor(aoi=aoi, year=year, month=month, output_dir=chosen_data_dir, data_root=chosen_data_dir.parent)
         results["env"] = result
     if what in ("hosts", "all"):
-        result = build_host_dataset(aoi=aoi_obj, output_dir=output_dir)
+        # With --data-dir the hosts file lands in the AOI data dir and is registered in
+        # its data root (as the env artefact is); without it the old behaviour is kept.
+        hosts_dir = data_dir if data_dir else output_dir
+        result = build_host_dataset(
+            aoi=aoi_obj, output_dir=hosts_dir,
+            data_root=hosts_dir.parent if data_dir else None,
+        )
         results["hosts"] = result
 
     typer.echo(f"Ingest results: {list(results.keys())}")

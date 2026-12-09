@@ -570,13 +570,12 @@ def test_paso4_keys_validate_with_plan_values():
     assert cfg.mating.p_mate_male_fraction == 0.072
     assert cfg.mating.male_females_per_night_max == 3
     # Paso 8a: the swarm-site field and the swarm stimulus keys (plan §12 mating block)
-    assert cfg.mating.swarm_min_separation_m == 11.0
-    assert cfg.mating.swarm_capture_radius_m == 5.0
+    assert cfg.mating.swarm_min_separation_m == 0.0      # pure Poisson (decision)
+    assert cfg.mating.swarm_capture_radius_m == 0.7      # Z = 0,5 + 0,2 m
     assert cfg.mating.swarm_olfactory_radius_m == 30.0
     assert cfg.mating.swarm_visual_radius_m == 10.0
     assert cfg.mating.swarm_attraction_weight == 1.0
     assert cfg.mating.swarm_attraction_size_exponent == 0.0
-    assert cfg.mating.swarm_loose_weight == 1.0
     assert not hasattr(cfg.mating, "female_attendance_rate")   # retired 2026-12-06 (decision F revised)
     assert row.male_daily_survival == 0.773
     assert cfg.contracts.habitat == "5.0"
@@ -665,11 +664,11 @@ def test_male_detection_q_is_loaded():
     assert cfg.mating.male_detection_q == 0.00706
 
 
-def test_swarm_capture_discs_cannot_overlap(tmp_path):
+def test_swarm_capture_radius_is_the_pairing_zone(tmp_path):
     def mutate(data):
-        data["mating"]["swarm_capture_radius_m"] = 6.0   # > 11 / 2
+        data["mating"]["swarm_capture_radius_m"] = 5.0   # not Z = 0,5 + 0,2
 
-    assert "swarm_capture_radius_m must be <= swarm_min_separation_m / 2" in _message(
+    assert "swarm_capture_radius_m must equal swarm_radius_m" in _message(
         _tmp_yaml(tmp_path, mutate))
 
 

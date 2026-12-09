@@ -91,12 +91,30 @@ struct SwarmFieldGeneration {
     bool saturated = false;   ///< true when the separation left no room for all of them
 };
 
-/// Poisson-disk field over a width_m x height_m AOI. `density_per_km2` = 0
-/// gives an empty field. Throws std::invalid_argument on a negative density,
-/// a non-positive extent or a non-positive separation.
+/// Field over a width_m x height_m AOI. With `min_separation_m` > 0 it is a
+/// hard-core Poisson-disk process with exactly round(density x area) sites. With
+/// `min_separation_m` = 0 it is a PURE Poisson process: the number of sites is a
+/// Poisson draw with mean density x area, the positions uniform (no hard core).
+/// `density_per_km2` = 0 gives an empty field. Throws std::invalid_argument on a
+/// negative density, a non-positive extent or a negative separation.
 SwarmFieldGeneration generate_swarm_sites(double width_m, double height_m,
                                           double density_per_km2,
                                           double min_separation_m, uint64_t seed);
+
+/// Peak-size law of a swarm (Diabaté et al. 2011, doi:10.1186/1471-2148-11-184, fig. 3A):
+/// mean and SD of the peak number of males, and the largest peak observed (truncation).
+struct SwarmSizeLaw {
+    double mean = 0.0;
+    double sd = 0.0;
+    double max_observed = 0.0;
+};
+
+/// Capacity K(s): the most males the swarm of each of the `n` sites admits. Drawn
+/// from a lognormal with the law's mean and SD (sigma^2 = ln(1 + CV^2),
+/// mu = ln(mean) - sigma^2/2), redrawn while above max_observed. Deterministic in
+/// (n, seed, law). Every capacity is an integer >= 1. Throws std::invalid_argument
+/// when mean or sd is not positive, or max_observed < mean.
+std::vector<int64_t> draw_swarm_capacities(size_t n, uint64_t seed, const SwarmSizeLaw& law);
 
 /// Writes the artefact (a JSON list). Creates the parent directory. Throws
 /// std::runtime_error when the file cannot be written.

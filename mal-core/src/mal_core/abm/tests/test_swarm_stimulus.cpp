@@ -17,6 +17,7 @@
 #include "mal_abm_fast/mosquito_submodel.hpp"
 #include "mal_abm_fast/species_params.hpp"
 #include "mal_abm_fast/swarm_site_field.hpp"
+#include "pool_route_fixture.hpp"
 
 namespace mal_abm_fast {
 namespace {
@@ -79,7 +80,7 @@ TEST(SwarmStimulus, ConfigKeysAreThePlanValues) {
     const MatingCfg& mc = load_config().mating;
     EXPECT_DOUBLE_EQ(mc.swarm_olfactory_radius_m, 30.0);
     EXPECT_DOUBLE_EQ(mc.swarm_visual_radius_m, 10.0);
-    EXPECT_DOUBLE_EQ(mc.swarm_capture_radius_m, 5.0);
+    EXPECT_DOUBLE_EQ(mc.swarm_capture_radius_m, 0.7);
     EXPECT_DOUBLE_EQ(mc.swarm_attraction_weight, 1.0);
     EXPECT_DOUBLE_EQ(mc.swarm_attraction_size_exponent, 0.0);
 }
@@ -332,6 +333,107 @@ TEST(SwarmStimulus, DayPassIsIndependentOfTheNumberOfThreads) {
         return v;
     };
     EXPECT_EQ(run(1), run(4));
+}
+
+
+// ---------------------------------------------------------------------------
+// Male search: a loose male flies the window like a female and enters an OPEN swarm only
+// ---------------------------------------------------------------------------
+
+// The males move through set_position_, which needs the pool runtime of the same AOI.
+struct SearchRig {
+    AOI aoi = mal_abm_fast::testing::make_pool_fixture_aoi();
+    std::unique_ptr<PoolRuntime> pools = mal_abm_fast::testing::make_pool_fixture_runtime(aoi, 30);
+    static constexpr double kSx = 500000.0, kSy = 500000.0;   // the site of the search tests
+    std::unique_ptr<MosquitoSubmodel> sub;
+    std::unique_ptr<HumanCompartmentGrid> grid;
+    int n_resident = 0;
+
+    SearchRig(int n_loose, int n_resident_males, int64_t capacity, double dx = -20.0,
+              uint64_t seed = 77) : n_resident(n_resident_males) {
+        ScenarioSpec spec;
+        spec.id = "male-search"; spec.seed = seed; spec.days = 1;
+        for (int i = 0; i < n_loose; ++i) {
+            ScenarioAgent m;
+            m.x = kSx + dx; m.y = kSy; m.sex = AdultSex::MALE;
+            m.swarm_site_id = kNoSwarmSite;            // loose: searching
+            spec.agents.push_back(m);
+        }
+        for (int i = 0; i < n_resident_males; ++i) {
+            ScenarioAgent m;
+            m.x = kSx; m.y = kSy; m.sex = AdultSex::MALE;
+            m.swarm_site_id = 0;                       // already in the swarm
+            spec.agents.push_back(m);
+        }
+        const AOI a = aoi;
+        auto locate = [a](double x, double y) {
+            ScenarioCell c;
+            xy_to_cell(a, x, y, c.row, c.col);
+            const LonLat ll = xy_to_lonlat(a, x, y);
+            c.lon = ll.lon; c.lat = ll.lat;
+            return c;
+        };
+        sub = std::make_unique<MosquitoSubmodel>(std::vector<SeedInstruction>{}, seed);
+        sub->seed_scenario(spec, locate);
+        sub->set_pool_runtime(pools.get());
+        sub->init_positions(aoi);
+        grid = std::make_unique<HumanCompartmentGrid>();
+        const int32_t H = cells_per_side_h(aoi), W = aoi.cells_per_side();
+        grid->init(H, W, std::vector<float>(static_cast<size_t>(H) * static_cast<size_t>(W), 0.0f),
+                   12, 20, 180, false, 0.0, 1000.0, 5);
+        HumanSeed far; far.x = 100.0; far.y = 100.0;   // one person far away: no stimulus here
+        grid->set_individuals({far});
+        const CascadeParams cp = params();
+        grid->build_spatial_index(cp.co2_activation_radius_m / 4.0);
+        sub->set_human_compartment_grid(grid.get());
+        sub->set_cascade(cp, 424242);
+        sub->set_swarm_field(std::make_shared<SwarmSiteField>(
+            std::vector<SwarmSite>{{0, kSx, kSy, "firewood_pile"}}), 7);
+        sub->set_swarm_capacities({capacity});
+    }
+    void run_window() {
+        sub->male_swarm_flight_pass(aoi, 0);
+        sub->swarm_night_pass(0);
+    }
+    // Males that entered the swarm tonight (the residents excluded).
+    int64_t joined() const {
+        int64_t n = 0;
+        for (int64_t i = 0; i < sub->soa().n_alive; ++i) {
+            const size_t si = static_cast<size_t>(i);
+            if (sub->soa().sex[si] == 0 && sub->soa().swarm_site_id[si] == 0) ++n;
+        }
+        return n - n_resident;
+    }
+};
+
+TEST(MaleSearch, LooseMalesFlyTheWindowAndEnterAnOpenSwarm) {
+    SearchRig r(40, 0, 1000);
+    r.run_window();
+    EXPECT_GT(r.joined(), 0);
+}
+
+TEST(MaleSearch, AFullSwarmAdmitsNoLooseMale) {
+    // 5 residents fill a swarm of capacity 5: the swarm is no stimulus to the 40 loose males.
+    SearchRig r(40, 5, 5);
+    r.run_window();
+    EXPECT_EQ(r.joined(), 0);
+}
+
+TEST(MaleSearch, ASwarmAdmitsNoMoreThanItsCapacity) {
+    SearchRig r(40, 0, 3);
+    r.run_window();
+    EXPECT_LE(r.joined(), 3);
+}
+
+TEST(MaleSearch, TheSearchIsReproducibleForAGivenSeed) {
+    SearchRig a(40, 0, 1000, -20.0, 91), b(40, 0, 1000, -20.0, 91);
+    a.run_window();
+    b.run_window();
+    ASSERT_EQ(a.sub->soa().n_alive, b.sub->soa().n_alive);
+    for (int64_t i = 0; i < a.sub->soa().n_alive; ++i) {
+        EXPECT_EQ(a.sub->soa().swarm_site_id[static_cast<size_t>(i)],
+                  b.sub->soa().swarm_site_id[static_cast<size_t>(i)]);
+    }
 }
 
 }  // namespace

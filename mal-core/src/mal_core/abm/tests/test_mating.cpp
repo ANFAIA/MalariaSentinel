@@ -3,10 +3,9 @@
 // (reach, accumulation weight, loose, no site), the swarm night (M(s), M_disp(s),
 // quotas, the pairing draw), retry without expiry, the male's own survival.
 //
-// The females are placed IN the site disc by the fixtures: the swarm stimulus of
-// the perception cascade (plan §4.1, stage 8c) is not in this step, so nothing
-// makes a female arrive by attraction yet. Presence = position inside the disc
-// of `mating.swarm_capture_radius_m`, which is what the night pass reads.
+// The males' search (loose until they enter) is tested in test_swarm_stimulus.cpp, where the
+// flight runs. Here: the state of the males, the capacities and the night pass.
+// Presence = position inside the disc of `mating.swarm_capture_radius_m` (Z = 0,7 m).
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -77,9 +76,9 @@ struct Rig {
 // 100 females in the disc of a site at (kX0, kY0), `n_males` males 20 m away.
 std::vector<ScenarioAgent> swarm_population(int n_females, int n_males, double male_dx = 20.0) {
     std::vector<ScenarioAgent> v;
-    for (int i = 0; i < n_females; ++i) {   // inside the 5 m capture disc
+    for (int i = 0; i < n_females; ++i) {   // inside the 0.7 m pairing zone (swarm_radius_m + detection distance)
         const double a = 6.2831853 * i / n_females;
-        v.push_back(agent(kX0 + 3.0 * std::cos(a), kY0 + 3.0 * std::sin(a), AdultSex::FEMALE));
+        v.push_back(agent(kX0 + 0.3 * std::cos(a), kY0 + 0.3 * std::sin(a), AdultSex::FEMALE));
     }
     for (int i = 0; i < n_males; ++i) v.push_back(agent(kX0 + male_dx, kY0, AdultSex::MALE));
     return v;
@@ -87,89 +86,36 @@ std::vector<ScenarioAgent> swarm_population(int n_females, int n_males, double m
 
 const std::vector<SwarmSite> kOneSite = {{0, kX0, kY0, "firewood_pile"}};
 
-TEST(MatingAssignment, MaleBornWithinReachChoosesTheSiteAndFliesToIt) {
-    Rig r(swarm_population(100, 60), kOneSite);
-    r.sub.assign_pending_males(r.aoi);
-    int at_site = 0, loose = 0;
-    for (int64_t i = 0; i < r.soa().n_alive; ++i) {
-        const size_t si = static_cast<size_t>(i);
-        if (r.soa().sex[si] != 0) { EXPECT_EQ(r.soa().swarm_site_id[si], kNoSwarmSite) << "a female has no site"; continue; }
-        if (r.soa().swarm_site_id[si] == 0) {
-            ++at_site;
-            // The displacement is within the male budget (50 m/day) and he is AT the site.
-            EXPECT_NEAR(r.soa().pos_x[si], kX0, 1.0);
-            EXPECT_NEAR(r.soa().pos_y[si], kY0, 1.0);
-            EXPECT_LE(20.0, load_config().mating.male_move_capacity_m);
-        } else {
-            EXPECT_EQ(r.soa().swarm_site_id[si], kNoSwarmSite);
-            ++loose;
-        }
-    }
-    // weight(site) = 100 x (1 + n) against w_suelto = 1: loose is rare (~1 % for the first male).
-    EXPECT_GE(at_site, 55);
-    EXPECT_EQ(at_site + loose, 60);
-}
-
-TEST(MatingAssignment, NoSiteWithinReachMeansNoSiteAndNoMovement) {
-    Rig r(swarm_population(100, 40, /*male_dx=*/80.0), kOneSite);   // 80 m > 50 m
+TEST(MatingAssignment, PendingMalesStartLooseAndNotAtASite) {
+    // A male born today is loose: his search is the flight of the window (male_swarm_flight_pass).
+    Rig r(swarm_population(0, 30), kOneSite);
     r.sub.assign_pending_males(r.aoi);
     for (int64_t i = 0; i < r.soa().n_alive; ++i) {
         const size_t si = static_cast<size_t>(i);
-        EXPECT_EQ(r.soa().swarm_site_id[si], kNoSwarmSite);
-        if (r.soa().sex[si] == 0) EXPECT_NEAR(r.soa().pos_x[si], kX0 + 80.0, 1e-3);
+        if (r.soa().sex[si] == 0) EXPECT_EQ(r.soa().swarm_site_id[si], kNoSwarmSite);
     }
 }
 
-TEST(MatingAssignment, WithoutFemalesInReachEveryMaleStaysLoose) {
-    // weight = H x (1 + n) = 0 for H = 0: only the loose option (w_suelto = 1) is left.
-    Rig r(swarm_population(0, 50), kOneSite);
-    r.sub.assign_pending_males(r.aoi);
-    EXPECT_EQ(r.count_site(0), 0);
-}
-
-TEST(MatingAssignment, SitesWithFemalesAttractTheMales) {
-    // Two reachable sites; the females are only around site 1.
-    const std::vector<SwarmSite> two = {{0, kX0 - 30.0, kY0, "well"}, {1, kX0 + 30.0, kY0, "well"}};
-    std::vector<ScenarioAgent> v;
-    for (int i = 0; i < 50; ++i) v.push_back(agent(kX0 + 30.0, kY0 + 2.0, AdultSex::FEMALE));
-    for (int i = 0; i < 40; ++i) v.push_back(agent(kX0, kY0, AdultSex::MALE));
-    Rig r(v, two);
-    r.sub.assign_pending_males(r.aoi);
-    EXPECT_EQ(r.count_site(0), 0);
-    EXPECT_GE(r.count_site(1), 37);   // all but the rare loose
-}
-
-TEST(MatingAssignment, IsReproducibleAndDependsOnTheSeed) {
-    auto run = [&](uint64_t seed) {
-        const std::vector<SwarmSite> two = {{0, kX0 - 20.0, kY0, "well"}, {1, kX0 + 20.0, kY0, "well"}};
-        std::vector<ScenarioAgent> v;
-        for (int i = 0; i < 40; ++i) v.push_back(agent(kX0, kY0 + 1.0, AdultSex::FEMALE));
-        for (int i = 0; i < 80; ++i) v.push_back(agent(kX0, kY0, AdultSex::MALE));
-        Rig r(v, two, seed);
-        r.sub.assign_pending_males(r.aoi);
-        std::vector<int32_t> out;
-        for (int64_t i = 0; i < r.soa().n_alive; ++i) out.push_back(r.soa().swarm_site_id[static_cast<size_t>(i)]);
-        return out;
-    };
-    EXPECT_EQ(run(5), run(5));
-    EXPECT_NE(run(5), run(6));
-}
-
-TEST(MatingAssignment, AccumulationFavoursTheSiteThatAlreadyHasMales) {
-    // Two sites with the same females in reach: weights H x (1 + n) give a rich-get-richer
-    // split, so over many seeds the split is far from even in most runs.
-    int lopsided = 0;
-    for (uint64_t seed = 1; seed <= 20; ++seed) {
-        const std::vector<SwarmSite> two = {{0, kX0 - 15.0, kY0, "well"}, {1, kX0 + 15.0, kY0, "well"}};
-        std::vector<ScenarioAgent> v;
-        for (int i = 0; i < 30; ++i) v.push_back(agent(kX0, kY0 + 1.0, AdultSex::FEMALE));
-        for (int i = 0; i < 100; ++i) v.push_back(agent(kX0, kY0, AdultSex::MALE));
-        Rig r(v, two, seed);
-        r.sub.assign_pending_males(r.aoi);
-        const int a = r.count_site(0), b = r.count_site(1);
-        if (std::abs(a - b) > 20) ++lopsided;
+TEST(SwarmCapacity, DrawnFromTheDiabateLawAndBoundedByTheLargestPeak) {
+    // Diabaté 2011, fig. 3A: mean 240, SD 188, largest peak 940 males.
+    const SwarmSizeLaw law{240.0, 188.0, 940.0};
+    const auto k = draw_swarm_capacities(20000, 12345, law);
+    double sum = 0.0;
+    for (const int64_t v : k) {
+        EXPECT_GE(v, 1);
+        EXPECT_LE(v, 940);
+        sum += static_cast<double>(v);
     }
-    EXPECT_GE(lopsided, 10);
+    // The truncation at 940 removes ~1 % of the lognormal and lowers the mean a little.
+    EXPECT_NEAR(sum / static_cast<double>(k.size()), 240.0, 12.0);
+    // Deterministic in (n, seed, law).
+    EXPECT_EQ(k, draw_swarm_capacities(20000, 12345, law));
+    EXPECT_NE(k, draw_swarm_capacities(20000, 54321, law));
+}
+
+TEST(SwarmCapacity, RejectsAnImpossibleLaw) {
+    EXPECT_THROW(draw_swarm_capacities(3, 1, SwarmSizeLaw{0.0, 1.0, 10.0}), std::invalid_argument);
+    EXPECT_THROW(draw_swarm_capacities(3, 1, SwarmSizeLaw{240.0, 188.0, 100.0}), std::invalid_argument);
 }
 
 TEST(MatingAssignment, ExplicitScenarioSiteIsHonoured) {
@@ -388,7 +334,7 @@ TEST(MatingRule, Diabate2009ReplicaOnTheEngine) {
             const double sx = kX0 + 25.0 * (i % 10), sy = kY0 + 25.0 * (i / 10);
             for (int j = 0; j < n[i]; ++j) {
                 const double a = 6.2831853 * j / n[i];
-                v.push_back(agent(sx + 3.0 * std::cos(a), sy + 3.0 * std::sin(a), AdultSex::FEMALE));
+                v.push_back(agent(sx + 0.3 * std::cos(a), sy + 0.3 * std::sin(a), AdultSex::FEMALE));   // inside Z = 0,7 m
             }
             for (int j = 0; j < M[i]; ++j) v.push_back(agent(sx, sy, AdultSex::MALE, i));
         }

@@ -621,7 +621,7 @@ struct MatingCfg {
     double male_detection_q = 0.0;
     /// [m] separación mínima entre marcadores del campo de sitios (disco de Poisson); 11,32 m del mismo compuesto (Ouédraogo 2025) [M] (`mating.swarm_min_separation_m`).
     double swarm_min_separation_m = 0.0;
-    /// [m] disco alrededor del marcador donde una hembra cuenta como presente; banda 2–5,5 [EP] (`mating.swarm_capture_radius_m`).
+    /// [m] zona de presencia y de aterrizaje (Z = radio del enjambre + distancia de detección; Feugère 2021, Iacomelli 2026) (`mating.swarm_capture_radius_m`).
     double swarm_capture_radius_m = 0.0;
     /// [m] tramo olfativo del enjambre en la cascada (§4.1, etapa 8c); banda 10–70 [EP] (`mating.swarm_olfactory_radius_m`).
     double swarm_olfactory_radius_m = 0.0;
@@ -631,18 +631,28 @@ struct MatingCfg {
     double swarm_attraction_weight = 0.0;
     /// [adimensional] β de (M/male_swarm_reference_size)^β sobre w_enjambre (etapa 8c); banda 0–1 [EP] (`mating.swarm_attraction_size_exponent`).
     double swarm_attraction_size_exponent = 0.0;
-    /// [adimensional] w_suelto: peso de la opción «suelto» en la asignación de sitio (§8.2) [EP] (`mating.swarm_loose_weight`).
-    double swarm_loose_weight = 0.0;
     /// [fracción] factor de oferta masculina de un enjambre local sin marcador (Kaiser 2021) [EP] (`mating.local_swarm_male_offer_factor`).
     double local_swarm_male_offer_factor = 0.0;
-    /// [m/día] alcance diario del macho hacia un sitio de enjambre; banda 40–100 [EP] (`mating.male_move_capacity_m`).
-    double male_move_capacity_m = 0.0;
     /// [hembras/macho/noche] máximo de hembras por macho y noche: 3 (Ekechukwu & Tripet 2019, citando a Ekechukwu et al. 2015 G3, laboratorio); en tesis 3, 5 y 10 en laboratorio; sin medida de campo [M] (`mating.male_females_per_night_max`).
     int male_females_per_night_max = 0;
-    /// [marcadores/km²] densidad del campo de sitios; sin medición publicada, la fija el escenario [EP] (`mating.swarm_markers_per_km2`).
+    /// [enjambres/km²] densidad general del campo de sitios, uniforme en el AOI. [P] Diabaté et al. 2011, BMC Evol Biol 11:184 (doi:10.1186/1471-2148-11-184), fig. 1: 190 enjambres en 760 × 340 m (la figura da 736/km²; 775 implica 0,245 km², pendiente de verificar). [EP] la generalización del núcleo de aldea a todo el AOI es decisión del autor (`mating.swarm_markers_per_km2`).
     double swarm_markers_per_km2 = 0.0;
     /// [string] procedencia del campo de sitios; la fija el escenario [EP] (`mating.swarm_markers_source`).
     std::string swarm_markers_source;
+    /// [machos] media del tamaño pico de enjambre. [P] Diabaté et al. 2011, BMC Evol Biol 11:184 (doi:10.1186/1471-2148-11-184), fig. 3A (μ = 240). No normal (KS D = 0,15): resumen y diagnóstico, no muestreo normal (`mating.swarm_size_peak_mean`).
+    double swarm_size_peak_mean = 0.0;
+    /// [machos] desviación típica del tamaño pico. [P] Diabaté et al. 2011, fig. 3A (σ = 188) (`mating.swarm_size_peak_sd`).
+    double swarm_size_peak_sd = 0.0;
+    /// [machos] máximo observado del tamaño pico. [P] Diabaté et al. 2011, fig. 3A (±20 por lectura visual). Máximo observado, no tope biológico (`mating.swarm_size_peak_max_observed`).
+    double swarm_size_peak_max_observed = 0.0;
+    /// [cópulas/macho/noche] pendiente cópulas-machos. [P] Diabaté et al. 2011, Table 3 (0,072, SE 0,0095) (`mating.pairs_per_male_slope`).
+    double pairs_per_male_slope = 0.0;
+    /// [cópulas/enjambre] intercepto de cópulas = 4,1 + 0,072·machos. [P] Diabaté et al. 2011, fig. 5A (`mating.pairs_intercept`).
+    double pairs_intercept = 0.0;
+    /// [m] radio del enjambre (95 % de los machos). [P] Feugère et al. 2021, doi:10.1098/rsif.2021.0121, sección 3.5 (0,5 m para 1 000 machos); corroborado por Iacomelli et al. 2026, doi:10.1038/s41598-026-59111-8 (0,19–0,45 m) (`mating.swarm_radius_m`).
+    double swarm_radius_m = 0.0;
+    /// [m] distancia a la que un macho detecta a una hembra en vuelo. [P] Iacomelli et al. 2026 (10–20 cm, citando a Göpfert & Robert 2000); Feugère et al. 2021 (pocos cm a ~0,1 m) (`mating.male_female_detection_distance_m`).
+    double male_female_detection_distance_m = 0.0;
 };
 /// Daily mobility of people by phase and sex (`mobility:` section; plan
 /// individualization-paso-2d, section 4.4). Phase order DAY, EVENING, NIGHT,

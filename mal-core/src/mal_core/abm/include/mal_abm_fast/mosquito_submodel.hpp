@@ -203,11 +203,13 @@ public:
     // Paso 8: the static swarm-site field (non-owning share; the coordinator
     // caches it) and the seed of the assignment / pairing streams. Without a
     // field every male is "without site" (-1): he does not reproduce.
-    void set_swarm_field(std::shared_ptr<const SwarmSiteField> field, uint64_t seed) {
-        swarm_field_ = std::move(field);
-        swarm_seed_ = seed;
-    }
+    // Also draws the capacity K(s) of every site (Diabaté 2011 size law, see draw_swarm_capacities).
+    void set_swarm_field(std::shared_ptr<const SwarmSiteField> field, uint64_t seed);
     const SwarmSiteField* swarm_field() const { return swarm_field_.get(); }
+    // K(s) per site index: the most males the swarm admits. Set by set_swarm_field from the
+    // Diabaté size law; this setter fixes them directly (tests, scenarios with a given K).
+    void set_swarm_capacities(std::vector<int64_t> k) { swarm_capacity_ = std::move(k); }
+    const std::vector<int64_t>& swarm_capacities() const { return swarm_capacity_; }
     // Pairs formed in the night pass of the last advance_day().
     const std::vector<MatingEvent>& mating_events_today() const { return mating_events_today_; }
 
@@ -273,13 +275,13 @@ public:
     // Derive the metric position of adults seeded without one.
     void init_positions(const AOI& aoi);
 
-    // Paso 8 (plan §8.2): assigns every male born or seeded today (swarm_site_id
-    // = kSwarmSitePending) to a swarm site, in id order, with his own stream. The
-    // site is drawn among those within `male_move_capacity_m` of the male (the
-    // position of the mother), with weight (females within reach, not inseminated)
-    // x (1 + males already assigned); the option "loose" has weight w_suelto. The
-    // male flies to the site: his displacement never exceeds `male_move_capacity_m`.
+    // A male born or seeded today (kSwarmSitePending) starts LOOSE (kNoSwarmSite).
     void assign_pending_males(const AOI& aoi);
+
+    // The males that are loose fly the window of the night with the swarm stimulus of the
+    // females (same radii, swarm only), admitting only the swarms with occupancy < K(s).
+    // A male that lands in an open swarm joins it (one count in M(s)).
+    void male_swarm_flight_pass(const AOI& aoi, int64_t day_idx);
 
     // Paso 8 (plan §8.1): the night of the swarm window. Rebuilds M(s)
     // from the males, takes the females inside each site disc, draws the pairs and
@@ -312,6 +314,7 @@ private:
 
     // Paso 8: swarm-site field, its seed and the day's mating events.
     std::shared_ptr<const SwarmSiteField> swarm_field_ = std::make_shared<SwarmSiteField>();
+    std::vector<int64_t> swarm_capacity_;   // K(s) per site index: the most males a swarm admits
     uint64_t swarm_seed_ = 0;
     std::vector<MatingEvent> mating_events_today_;
     std::vector<uint8_t> prev_site_occupied_;   // occupancy of yesterday, by site index

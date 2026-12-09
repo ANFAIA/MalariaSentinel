@@ -806,18 +806,28 @@ ModelConfig parse_config_file(const std::string& path) {
         L.key(mat, "mating", "swarm_attraction_weight"), "mating.swarm_attraction_weight");
     cfg.mating.swarm_attraction_size_exponent = L.num(
         L.key(mat, "mating", "swarm_attraction_size_exponent"), "mating.swarm_attraction_size_exponent");
-    cfg.mating.swarm_loose_weight = L.num(
-        L.key(mat, "mating", "swarm_loose_weight"), "mating.swarm_loose_weight");
     cfg.mating.local_swarm_male_offer_factor = L.num(
         L.key(mat, "mating", "local_swarm_male_offer_factor"), "mating.local_swarm_male_offer_factor");
-    cfg.mating.male_move_capacity_m = L.num(
-        L.key(mat, "mating", "male_move_capacity_m"), "mating.male_move_capacity_m");
     cfg.mating.male_females_per_night_max = L.integer(
         L.key(mat, "mating", "male_females_per_night_max"), "mating.male_females_per_night_max");
     cfg.mating.swarm_markers_per_km2 = L.num(
         L.key(mat, "mating", "swarm_markers_per_km2"), "mating.swarm_markers_per_km2");
     cfg.mating.swarm_markers_source = L.str(
         L.key(mat, "mating", "swarm_markers_source"), "mating.swarm_markers_source");
+    cfg.mating.swarm_size_peak_mean = L.num(
+        L.key(mat, "mating", "swarm_size_peak_mean"), "mating.swarm_size_peak_mean");
+    cfg.mating.swarm_size_peak_sd = L.num(
+        L.key(mat, "mating", "swarm_size_peak_sd"), "mating.swarm_size_peak_sd");
+    cfg.mating.swarm_size_peak_max_observed = L.num(
+        L.key(mat, "mating", "swarm_size_peak_max_observed"), "mating.swarm_size_peak_max_observed");
+    cfg.mating.pairs_per_male_slope = L.num(
+        L.key(mat, "mating", "pairs_per_male_slope"), "mating.pairs_per_male_slope");
+    cfg.mating.pairs_intercept = L.num(
+        L.key(mat, "mating", "pairs_intercept"), "mating.pairs_intercept");
+    cfg.mating.swarm_radius_m = L.num(
+        L.key(mat, "mating", "swarm_radius_m"), "mating.swarm_radius_m");
+    cfg.mating.male_female_detection_distance_m = L.num(
+        L.key(mat, "mating", "male_female_detection_distance_m"), "mating.male_female_detection_distance_m");
 
     // -- geodesy -------------------------------------------------------------
     const YNode* geo = L.section(&root, "geodesy");

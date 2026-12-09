@@ -44,6 +44,7 @@ def build_host_dataset(
     skip_buildings: bool = False,
     skip_wildlife: bool = False,
     skip_sex: bool = False,
+    data_root: pathlib.Path | None = None,
 ) -> dict:
     """Build static host density NetCDF for the ABM engine.
 
@@ -250,6 +251,7 @@ def build_host_dataset(
     register_dataset(
         aoi.slug, INGEST_ARTIFACTS["host_static"].key, None,
         str(nc_path.name),
+        data_root=data_root,
         required_for_abm=True,
         variables=["human", "cattle", "goats", "sheep", "pigs",
                     "chickens", "urban_class", "building_fraction",
@@ -270,6 +272,7 @@ def build_host_dataset(
     register_dataset(
         aoi.slug, INGEST_ARTIFACTS["host_manifest"].key, None,
         str(manifest_path.name),
+        data_root=data_root,
     )
     try:
         from mal_commonlib.data.licenses import warn_manifest_limits

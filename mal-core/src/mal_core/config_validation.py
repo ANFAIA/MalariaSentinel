@@ -363,12 +363,17 @@ class Mating(_StrictModel):
     swarm_visual_radius_m: float
     swarm_attraction_weight: float
     swarm_attraction_size_exponent: float
-    swarm_loose_weight: float
     local_swarm_male_offer_factor: float
-    male_move_capacity_m: float
     male_females_per_night_max: int
     swarm_markers_per_km2: float
     swarm_markers_source: str
+    swarm_size_peak_mean: float
+    swarm_size_peak_sd: float
+    swarm_size_peak_max_observed: float
+    pairs_per_male_slope: float
+    pairs_intercept: float
+    swarm_radius_m: float
+    male_female_detection_distance_m: float
 
 
 class AquaticStages(_StrictModel):
@@ -612,8 +617,8 @@ class ModelConfig(_StrictModel):
             if not (0.0 <= getattr(mating, key) <= 1.0):
                 errors.append(
                     f"mating.{key} must be in [0, 1], got {getattr(mating, key)!r}")
-        for key in ("male_swarm_reference_size", "male_move_capacity_m",
-                    "swarm_min_separation_m",
+        for key in ("male_swarm_reference_size",
+                    "swarm_radius_m", "male_female_detection_distance_m",
                     "swarm_capture_radius_m", "swarm_olfactory_radius_m",
                     "swarm_visual_radius_m"):
             if getattr(mating, key) <= 0:
@@ -621,19 +626,22 @@ class ModelConfig(_StrictModel):
                     f"mating.{key} must be > 0, got {getattr(mating, key)!r}")
         for key in ("p_mate_size_exponent",
                     "swarm_markers_per_km2", "swarm_attraction_weight",
-                    "swarm_attraction_size_exponent", "swarm_loose_weight"):
+                    "swarm_size_peak_mean", "swarm_size_peak_sd",
+                    "swarm_size_peak_max_observed", "pairs_per_male_slope",
+                    "pairs_intercept",
+                    "swarm_attraction_size_exponent", "swarm_min_separation_m"):
             if getattr(mating, key) < 0:
                 errors.append(
                     f"mating.{key} must be >= 0, got {getattr(mating, key)!r}")
         if mating.male_females_per_night_max < 1:
             errors.append("mating.male_females_per_night_max must be >= 1")
-        # A female must fall in at most one site disc: two discs of radius r
-        # around markers at least `swarm_min_separation_m` apart are disjoint
-        # when r <= separation / 2.
-        if mating.swarm_capture_radius_m > mating.swarm_min_separation_m / 2.0:
+        # The pairing zone is Z = swarm_radius_m + male_female_detection_distance_m (decision of
+        # the swarm design, Feugère 2021 + Iacomelli 2026): the capture radius is that zone.
+        z = mating.swarm_radius_m + mating.male_female_detection_distance_m
+        if abs(mating.swarm_capture_radius_m - z) > 1e-9:
             errors.append(
-                "mating.swarm_capture_radius_m must be <= swarm_min_separation_m / 2 "
-                "(a female cannot be present at two sites)")
+                f"mating.swarm_capture_radius_m must equal swarm_radius_m + "
+                f"male_female_detection_distance_m ({z}), got {mating.swarm_capture_radius_m!r}")
         if mating.swarm_visual_radius_m >= mating.swarm_olfactory_radius_m:
             errors.append(
                 "mating.swarm_visual_radius_m must be < swarm_olfactory_radius_m "

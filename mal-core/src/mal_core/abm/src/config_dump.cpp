@@ -190,18 +190,21 @@ int main(int argc, char** argv) {
             cfg.mating.swarm_attraction_weight;
         out["mating.swarm_attraction_size_exponent"] =
             cfg.mating.swarm_attraction_size_exponent;
-        out["mating.swarm_loose_weight"] =
-            cfg.mating.swarm_loose_weight;
         out["mating.local_swarm_male_offer_factor"] =
             cfg.mating.local_swarm_male_offer_factor;
-        out["mating.male_move_capacity_m"] =
-            cfg.mating.male_move_capacity_m;
         out["mating.male_females_per_night_max"] =
             cfg.mating.male_females_per_night_max;
         out["mating.swarm_markers_per_km2"] =
             cfg.mating.swarm_markers_per_km2;
         out["mating.swarm_markers_source"] =
             cfg.mating.swarm_markers_source;
+        out["mating.swarm_size_peak_mean"] = cfg.mating.swarm_size_peak_mean;
+        out["mating.swarm_size_peak_sd"] = cfg.mating.swarm_size_peak_sd;
+        out["mating.swarm_size_peak_max_observed"] = cfg.mating.swarm_size_peak_max_observed;
+        out["mating.pairs_per_male_slope"] = cfg.mating.pairs_per_male_slope;
+        out["mating.pairs_intercept"] = cfg.mating.pairs_intercept;
+        out["mating.swarm_radius_m"] = cfg.mating.swarm_radius_m;
+        out["mating.male_female_detection_distance_m"] = cfg.mating.male_female_detection_distance_m;
         out["geodesy.earth_radius_m"] = cfg.geodesy.earth_radius_m;
         out["geodesy.metres_per_deg_lat"] = cfg.geodesy.metres_per_deg_lat;
         out["ingest.nodata_sentinel"] = cfg.ingest.nodata_sentinel;

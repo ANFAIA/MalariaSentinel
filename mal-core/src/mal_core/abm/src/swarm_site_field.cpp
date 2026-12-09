@@ -129,6 +129,49 @@ double SwarmSiteField::min_pair_distance() const {
 // Generation
 // ---------------------------------------------------------------------------
 
+namespace {
+
+// Poisson draw with mean `lambda`. Knuth's product method below 30; above, the
+// normal approximation round(lambda + sqrt(lambda) N(0,1)), clamped at 0.
+int64_t draw_poisson(Prng& rng, double lambda) {
+    if (!(lambda > 0.0)) return 0;
+    if (lambda < 30.0) {
+        const double limit = std::exp(-lambda);
+        int64_t k = 0;
+        double p = 1.0;
+        do {
+            ++k;
+            p *= rng.uniform_double();
+        } while (p > limit);
+        return k - 1;
+    }
+    const double x = std::round(lambda + std::sqrt(lambda) * rng.normal());
+    return x < 0.0 ? 0 : static_cast<int64_t>(x);
+}
+
+}  // namespace
+
+std::vector<int64_t> draw_swarm_capacities(size_t n, uint64_t seed, const SwarmSizeLaw& law) {
+    if (!(law.mean > 0.0) || !(law.sd > 0.0) || !(law.max_observed >= law.mean)) {
+        throw std::invalid_argument(
+            "draw_swarm_capacities: need mean > 0, sd > 0 and max_observed >= mean");
+    }
+    const double cv = law.sd / law.mean;
+    const double sigma = std::sqrt(std::log1p(cv * cv));
+    const double mu = std::log(law.mean) - 0.5 * sigma * sigma;
+    Prng rng(seed);
+    std::vector<int64_t> out(n);
+    for (size_t i = 0; i < n; ++i) {
+        double v = std::exp(mu + sigma * rng.normal());
+        for (int t = 0; t < 1000 && v > law.max_observed; ++t) {
+            v = std::exp(mu + sigma * rng.normal());
+        }
+        if (v > law.max_observed) v = law.max_observed;   // unreachable in practice
+        out[i] = std::max<int64_t>(1, static_cast<int64_t>(std::llround(v)));
+    }
+    return out;
+}
+
 SwarmFieldGeneration generate_swarm_sites(double width_m, double height_m,
                                           double density_per_km2,
                                           double min_separation_m, uint64_t seed) {
@@ -138,14 +181,32 @@ SwarmFieldGeneration generate_swarm_sites(double width_m, double height_m,
     if (density_per_km2 < 0.0) {
         throw std::invalid_argument("generate_swarm_sites: negative density");
     }
-    if (!(min_separation_m > 0.0)) {
-        throw std::invalid_argument("generate_swarm_sites: separation must be > 0");
+    if (!(min_separation_m >= 0.0)) {
+        throw std::invalid_argument("generate_swarm_sites: separation must be >= 0");
     }
     SwarmFieldGeneration out;
-    out.target = static_cast<int64_t>(std::llround(density_per_km2 * width_m * height_m / 1.0e6));
+    const double expected = density_per_km2 * width_m * height_m / 1.0e6;
+    Prng rng(seed);
+
+    if (min_separation_m == 0.0) {
+        // Pure Poisson (decision: no hard core): the count is a Poisson draw.
+        out.target = draw_poisson(rng, expected);
+        out.sites.reserve(static_cast<size_t>(out.target));
+        for (int64_t k = 0; k < out.target; ++k) {
+            SwarmSite s;
+            s.id = static_cast<int32_t>(k);
+            s.x_m = rng.uniform_double() * width_m;
+            s.y_m = rng.uniform_double() * height_m;
+            s.marker_type = kMarkerTypes[static_cast<size_t>(
+                rng.uniform_double() * static_cast<double>(kNMarkerTypes)) % kNMarkerTypes];
+            out.sites.push_back(std::move(s));
+        }
+        return out;
+    }
+
+    out.target = static_cast<int64_t>(std::llround(expected));
     if (out.target <= 0) return out;
 
-    Prng rng(seed);
     // Rejection grid: one bin per `min_separation_m`, so a conflict can only be
     // in the 3 x 3 bins around the candidate.
     const double bin = min_separation_m;

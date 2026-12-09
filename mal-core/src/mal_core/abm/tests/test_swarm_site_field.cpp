@@ -69,7 +69,22 @@ TEST(SwarmSiteField, ZeroDensityIsAnEmptyFieldAndBadArgumentsThrow) {
     EXPECT_TRUE(generate_swarm_sites(1000.0, 1000.0, 0.0, kSep, 1).sites.empty());
     EXPECT_THROW(generate_swarm_sites(1000.0, 1000.0, -1.0, kSep, 1), std::invalid_argument);
     EXPECT_THROW(generate_swarm_sites(0.0, 1000.0, 1.0, kSep, 1), std::invalid_argument);
-    EXPECT_THROW(generate_swarm_sites(1000.0, 1000.0, 1.0, 0.0, 1), std::invalid_argument);
+    EXPECT_THROW(generate_swarm_sites(1000.0, 1000.0, 1.0, -1.0, 1), std::invalid_argument);
+}
+
+TEST(SwarmSiteField, ZeroSeparationIsPurePoissonWithMeanDensityTimesArea) {
+    // 775 per km2 over 4 km2 -> mean 3100 sites; the realised count is a Poisson draw.
+    double sum = 0.0;
+    const int kTrials = 40;
+    for (int t = 0; t < kTrials; ++t) {
+        const auto g = generate_swarm_sites(2000.0, 2000.0, 775.0, 0.0, 100 + static_cast<uint64_t>(t));
+        sum += static_cast<double>(g.sites.size());
+        EXPECT_FALSE(g.saturated);
+    }
+    EXPECT_NEAR(sum / kTrials, 3100.0, 3100.0 * 0.02);
+    // Same seed, same field.
+    EXPECT_EQ(generate_swarm_sites(2000.0, 2000.0, 775.0, 0.0, 7).sites.size(),
+              generate_swarm_sites(2000.0, 2000.0, 775.0, 0.0, 7).sites.size());
 }
 
 TEST(SwarmSiteField, ReportsSaturationWhenTheSeparationLeavesNoRoom) {

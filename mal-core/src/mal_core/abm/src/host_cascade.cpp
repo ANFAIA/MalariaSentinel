@@ -428,6 +428,10 @@ bool redraw_if_deeper(Flight& f) {
 }  // namespace
 
 double SwarmStimulus::site_weight(size_t k) const {
+    if (capacity != nullptr && occupancy != nullptr && k < capacity->size() && k < occupancy->size() &&
+        (*occupancy)[k] >= (*capacity)[k]) {
+        return 0.0;   // a full swarm does not attract a male
+    }
     if (size_exponent == 0.0 || sizes == nullptr || k >= sizes->size() || reference_size <= 0.0) return weight;
     return weight * std::pow(static_cast<double>((*sizes)[k]) / reference_size, size_exponent);
 }
