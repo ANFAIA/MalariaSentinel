@@ -84,6 +84,7 @@ struct Handle {
     std::chrono::sys_days start;
     int32_t max_days = 0;
     int threads = 0;
+    MobilityConfig mobility;
 
     std::atomic<bool> running{false}, stop_req{false}, broken{false};
     std::string broken_msg, broken_text;
@@ -309,6 +310,7 @@ std::unique_ptr<Handle> create_engine(const py::dict& spec) {
         MobilityConfig mc = make_mobility_config(load_config().mobility);
         if (!get<bool>(spec, "mobility", false)) mc.out_radius_person_m = 0.0f;   // the reference field has it off
         g->set_mobility(mc);
+        h->mobility = mc;
     }
     h->engine->set_heuristic_mode(HeuristicMode::ORACLE);
     if (!capacities.empty()) h->engine->submodel_mutable().set_swarm_capacities(capacities);
@@ -586,6 +588,73 @@ void apply_mosquito_fields(Handle& h, int64_t i, const py::dict& c, bool adding)
     if (adding && c.contains("inseminated") && s.sex[i] == 1) s.inseminated[i] = c["inseminated"].cast<bool>() ? 1 : 0;
 }
 
+
+// ---- people (rebuilt in place: the existing people keep their slot, hence their id) ----
+std::vector<HumanSeed> people_seeds(const HumanCompartmentGrid& g) {
+    const HumanSoA& s = g.people();
+    std::vector<HumanSeed> v(s.size());
+    for (size_t i = 0; i < s.size(); ++i) {
+        v[i].x = s.home_x[i]; v[i].y = s.home_y[i];
+        v[i].state = static_cast<HumanState>(s.state[i]);
+        v[i].timer_days = s.timer[i];
+        v[i].male = static_cast<int8_t>(s.male[i]);
+    }
+    return v;
+}
+
+void rebuild_people(Handle& h, const std::vector<HumanSeed>& v) {
+    HumanCompartmentGrid* g = h.engine->human_population_mutable();
+    g->set_individuals(v);
+    g->set_mobility(h.mobility);
+    g->build_spatial_index(h.engine->submodel().cascade_params().co2_activation_radius_m / 4.0);
+}
+
+int64_t person_index(const HumanCompartmentGrid& g, int64_t id) {
+    const HumanSoA& s = g.people();
+    for (size_t i = 0; i < s.size(); ++i) if (s.human_id[i] == id) return static_cast<int64_t>(i);
+    return -1;
+}
+
+HumanState parse_person_state(const std::string& v) {
+    if (v == "susceptible") return HumanState::SUSCEPTIBLE;
+    if (v == "expuesto") return HumanState::EXPOSED;
+    if (v == "infeccioso") return HumanState::INFECTIOUS;
+    if (v == "recuperado") return HumanState::RECOVERED;
+    refuse("WRONG_VALUE", "estado desconocido: " + v);
+}
+
+py::tuple cell_arg(Handle& h, const py::object& o) {
+    auto t = o.cast<std::pair<int, int>>();
+    const AOI& aoi = h.engine->aoi();
+    if (t.first < 0 || t.first >= cells_per_side_h(aoi) || t.second < 0 || t.second >= aoi.cells_per_side())
+        refuse("OUT_OF_MAP", "fuera del mapa");
+    return py::make_tuple(t.first, t.second);
+}
+
+int64_t add_person(Handle& h, const py::dict& d) {
+    HumanCompartmentGrid* g = h.engine->human_population_mutable();
+    const AOI& aoi = h.engine->aoi();
+    HumanSeed p;
+    if (d.contains("home_cell")) {
+        py::tuple c = cell_arg(h, d["home_cell"]);
+        const double res = aoi.resolution_m;
+        p.x = (c[1].cast<int>() + 0.5) * res;
+        p.y = (cells_per_side_h(aoi) - 1 - c[0].cast<int>() + 0.5) * res;
+    } else {
+        p.x = need_number(d, "pos_x_m"); p.y = need_number(d, "pos_y_m");
+        check_inside(h, p.x, p.y);
+    }
+    if (d.contains("sex")) p.male = d["sex"].cast<std::string>() == "male" ? 1 : 0;
+    if (d.contains("state")) p.state = parse_person_state(d["state"].cast<std::string>());
+    std::set<int64_t> before;
+    for (int64_t id : g->people().human_id) before.insert(id);
+    auto seeds = people_seeds(*g);
+    seeds.push_back(p);
+    rebuild_people(h, seeds);
+    for (int64_t id : g->people().human_id) if (!before.count(id)) return id;
+    refuse("ENGINE_FAILED", "the new person was not created");
+}
+
 py::dict add_entity(Handle& h, const std::string& kind, const py::dict& d) {
     h.guard_idle();
     py::dict out;
@@ -608,6 +677,7 @@ py::dict add_entity(Handle& h, const std::string& kind, const py::dict& d) {
         out["id"] = uid;
         return out;
     }
+    if (kind == "persona") { out["id"] = add_person(h, d); return out; }
     refuse("NOT_IMPLEMENTED", "add_entity(" + kind + ")");
 }
 
@@ -620,6 +690,7 @@ void remove_entity(Handle& h, const std::string& kind, int64_t id) {
         sub.api_remove_at(i);
         return;
     }
+    if (kind == "persona") refuse("REMOVE_NOT_SUPPORTED", "");
     refuse("NOT_IMPLEMENTED", "remove_entity(" + kind + ")");
 }
 
@@ -635,6 +706,35 @@ void edit_entity(Handle& h, const std::string& kind, const py::object& ident, co
         const int64_t i = sub.api_index_of(id);
         if (i < 0) refuse("NOT_FOUND", "");
         apply_mosquito_fields(h, i, changes, false);
+        return;
+    }
+    if (kind == "persona") {
+        HumanCompartmentGrid* g = h.engine->human_population_mutable();
+        const int64_t i = person_index(*g, id);
+        if (i < 0) refuse("NOT_FOUND", "");
+        auto seeds = people_seeds(*g);
+        for (auto kv : changes) {
+            const std::string k = kv.first.cast<std::string>();
+            if (k == "id") refuse("IMMUTABLE_FIELD", k);
+            if (k == "cell" || k == "home_x_m" || k == "home_y_m") refuse("DERIVED_FIELD", k);
+        }
+        if (changes.contains("state")) {
+            seeds[i].state = parse_person_state(changes["state"].cast<std::string>());
+            seeds[i].timer_days = 0.0;     // the full period of the new state
+        }
+        if (changes.contains("home_cell")) {
+            // Moving a person is "remove + add": the person gets a new id (plan D15).
+            py::dict nd;
+            nd["home_cell"] = changes["home_cell"];
+            nd["sex"] = seeds[i].male ? "male" : "female";
+            const HumanSeed keep = seeds[i];
+            seeds.erase(seeds.begin() + i);
+            rebuild_people(h, seeds);
+            const int64_t nid = add_person(h, nd);
+            (void)keep; (void)nid;
+            return;
+        }
+        rebuild_people(h, seeds);
         return;
     }
     refuse("NOT_IMPLEMENTED", "edit_entity(" + kind + ")");
