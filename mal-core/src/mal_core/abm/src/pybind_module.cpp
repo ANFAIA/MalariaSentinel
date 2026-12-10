@@ -24,7 +24,10 @@
 #include "mobility_hash.hpp"
 #include "config.hpp"
 #include "mal_abm_fast/config_json.hpp"
+#include <filesystem>
 #include <fstream>
+#include <regex>
+#include <sstream>
 #include <set>
 
 namespace py = pybind11;
@@ -85,6 +88,11 @@ struct Handle {
     int32_t max_days = 0;
     int threads = 0;
     MobilityConfig mobility;
+    ModelConfig cfg;                         // this engine's constants (plan D1, interim)
+    py::list log;                            // edit log (accepted edits only)
+    struct Override { int from_day; int cell; std::string var; double value; };
+    std::vector<Override> overrides;
+    std::string yaml_text;                   // the YAML with this engine's edits, empty until the first edit
     int32_t next_swarm_id = 0;
 
     std::atomic<bool> running{false}, stop_req{false}, broken{false};
@@ -102,6 +110,15 @@ struct Handle {
     ~Handle() { release_all(); }
 
     int completed() const { return (engine->current_date() - start).count(); }
+
+    // One engine computes at a time: its own constants are installed in the process-wide
+    // configuration before each day (interim form of the per-engine copy, plan D1/P4).
+    static std::mutex& cfg_mutex() { static std::mutex m; return m; }
+    void step_locked() {
+        std::lock_guard<std::mutex> lk(cfg_mutex());
+        mutable_config_for_state_api() = cfg;
+        engine->step();
+    }
     void join() { if (worker.joinable()) worker.join(); }
 
     void release_all() {
@@ -123,7 +140,7 @@ struct Handle {
                 cv.wait(lk, [&] { return hold_released; });
             }
             try {
-                engine->step();
+                step_locked();
                 record_day();
             } catch (const std::exception& e) {
                 broken = true; broken_day = next;
@@ -176,7 +193,7 @@ struct Handle {
     // Baseline for the cost scenario: the bare day loop, without the run-control machinery.
     void run_plain(int day) {
         apply_threads();
-        while (completed() < std::min(day, max_days)) engine->step();
+        while (completed() < std::min(day, max_days)) step_locked();
     }
 
     void stop_in(int n) { guard_idle(); stop_target = completed() + n; }
@@ -217,7 +234,14 @@ py::tuple api_cell(const AOI& aoi, double x, double y) {
     return py::make_tuple(H - 1 - from_south, c);
 }
 
+const ModelConfig& pristine_config() {
+    static const ModelConfig p = load_config();   // read once, before any engine installs its own
+    return p;
+}
+
 std::unique_ptr<Handle> create_engine(const py::dict& spec) {
+    std::lock_guard<std::mutex> cfg_lock(Handle::cfg_mutex());
+    mutable_config_for_state_api() = pristine_config();
     AOI aoi;
     const auto bbox = spec["bbox"].cast<std::vector<double>>();   // west, south, east, north
     aoi.west = bbox.at(0); aoi.south = bbox.at(1); aoi.east = bbox.at(2); aoi.north = bbox.at(3);
@@ -321,6 +345,13 @@ std::unique_ptr<Handle> create_engine(const py::dict& spec) {
         g->set_mobility(mc);
         h->mobility = mc;
     }
+    h->cfg = pristine_config();
+    Handle* hp = h.get();
+    h->engine->set_forcing_hook([hp](int32_t day_index, ClimateEngine& c) {
+        for (const auto& o : hp->overrides)
+            if (day_index + 1 >= o.from_day && static_cast<size_t>(o.cell) < c.rain_mutable().size()) c.rain_mutable()[static_cast<size_t>(o.cell)] = static_cast<float>(o.value);
+    });
+    h->log = py::list();
     h->engine->set_heuristic_mode(HeuristicMode::ORACLE);
     if (!capacities.empty()) h->engine->submodel_mutable().set_swarm_capacities(capacities);
     h->next_swarm_id = sid;
@@ -506,6 +537,148 @@ py::list read_stats(Handle& h) {
 
 // The constants of the engine: every parsed key with its value, type and "unused" mark
 // (no engine source reads it). `species.<id>` is also offered as a table.
+
+// Constants of one engine as a flat "dotted.key" -> value JSON, plus the `species.active.<key>`
+// aliases of the active species.
+::nlohmann::json constants_json(const Handle& h) {
+    ::nlohmann::json j = config_to_json(h.cfg);
+    const std::string act = "species." + h.cfg.species.default_species + ".";
+    ::nlohmann::json extra = ::nlohmann::json::object();
+    for (auto it = j.begin(); it != j.end(); ++it)
+        if (it.key().rfind(act, 0) == 0) extra["species.active." + it.key().substr(act.size())] = it.value();
+    for (auto it = extra.begin(); it != extra.end(); ++it) j[it.key()] = it.value();
+    return j;
+}
+
+std::string resolve_alias(const Handle& h, std::string path) {
+    if (path.rfind("species.active.", 0) == 0) path = "species." + h.cfg.species.default_species + "." + path.substr(15);
+    return path;
+}
+
+std::string literal_of(const py::object& v) {
+    std::ostringstream o;
+    if (py::isinstance<py::bool_>(v)) return v.cast<bool>() ? "true" : "false";
+    if (py::isinstance<py::int_>(v)) { o << v.cast<int64_t>(); return o.str(); }
+    if (py::isinstance<py::float_>(v)) { o.precision(17); o << v.cast<double>(); return o.str(); }
+    if (py::isinstance<py::list>(v)) {
+        o << "[";
+        bool first = true;
+        for (auto e : v) { if (!first) o << ", "; first = false; o << literal_of(py::reinterpret_borrow<py::object>(e)); }
+        o << "]";
+        return o.str();
+    }
+    refuse("NOT_IMPLEMENTED", "change_constant(string)");
+}
+
+// Replace the value of the YAML key `path` (nested mappings, indentation = depth) keeping its comment.
+std::string yaml_set(const std::string& text, const std::vector<std::string>& path, const std::string& literal, bool& found) {
+    std::istringstream in(text);
+    std::vector<std::string> lines;
+    for (std::string l; std::getline(in, l);) lines.push_back(l);
+    std::vector<std::pair<int, std::string>> stack;      // (indent, key) of the enclosing mappings
+    static const std::regex key_re(R"(^(\s*)([A-Za-z0-9_\-\.]+):(.*)$)");
+    found = false;
+    for (auto& line : lines) {
+        std::smatch m;
+        if (!std::regex_match(line, m, key_re)) continue;
+        const int indent = static_cast<int>(m[1].str().size());
+        if (!m[1].str().empty() && m[1].str()[0] == '#') continue;
+        while (!stack.empty() && stack.back().first >= indent) stack.pop_back();
+        const std::string key = m[2].str();
+        std::vector<std::string> here;
+        for (auto& e : stack) here.push_back(e.second);
+        here.push_back(key);
+        if (here == path) {
+            const std::string rest = m[3].str();
+            std::string comment;
+            const auto hash = rest.find(" #");
+            if (hash != std::string::npos) comment = rest.substr(hash);
+            line = m[1].str() + key + ": " + literal + (comment.empty() ? "" : "   " + comment.substr(1));
+            found = true;
+            break;
+        }
+        stack.emplace_back(indent, key);
+    }
+    std::ostringstream out;
+    for (auto& l : lines) out << l << "\n";
+    return out.str();
+}
+
+std::string type_of_json(const ::nlohmann::json& v) {
+    if (v.is_boolean()) return "boolean";
+    if (v.is_number_integer()) return "integer";
+    if (v.is_number()) return "number";
+    if (v.is_string()) return "string";
+    return "list";
+}
+
+void log_edit(Handle& h, const std::string& op, const std::string& kind, const py::object& object, const py::dict& values) {
+    py::dict e;
+    e["day"] = h.completed(); e["op"] = op; e["kind"] = kind; e["object"] = object; e["values"] = values;
+    h.log.append(e);
+}
+
+void change_constant(Handle& h, const std::string& raw_path, const py::object& value) {
+    h.guard_idle();
+    const std::string path = resolve_alias(h, raw_path);
+    const auto j = config_to_json(h.cfg);
+    if (!j.contains(path)) refuse("NOT_FOUND", "");
+    // unused constants are read-only
+    static const std::set<std::string> unused = [] {
+        std::set<std::string> u; std::ifstream f(MAL_UNUSED_CONSTANTS_FILE);
+        for (std::string line; std::getline(f, line);) if (!line.empty()) u.insert(line);
+        return u; }();
+    if (unused.count(path)) refuse("READ_ONLY", "");
+    const std::string want = type_of_json(j[path]);
+    const bool is_bool = py::isinstance<py::bool_>(value);
+    const bool is_int = py::isinstance<py::int_>(value) && !is_bool;
+    const bool is_flt = py::isinstance<py::float_>(value);
+    const bool is_list = py::isinstance<py::list>(value);
+    const bool ok = (want == "boolean" && is_bool) || (want == "integer" && is_int) ||
+                    (want == "number" && (is_int || is_flt)) || (want == "list" && is_list) ||
+                    (want == "string" && py::isinstance<py::str>(value));
+    if (!ok) refuse("WRONG_TYPE", "");
+    // locate the YAML source
+    std::ifstream f(resolve_config_path());
+    std::stringstream buf; buf << f.rdbuf();
+    std::vector<std::string> parts;
+    { std::stringstream ss(path); for (std::string p; std::getline(ss, p, '.');) parts.push_back(p); }
+    bool found = false;
+    const std::string edited = yaml_set(h.yaml_text.empty() ? buf.str() : h.yaml_text, parts, literal_of(value), found);
+    if (!found) refuse("NOT_IMPLEMENTED", "change_constant(" + path + ")");
+    const auto tmp = std::filesystem::temp_directory_path() / ("abm_state_cfg_" + std::to_string(reinterpret_cast<uintptr_t>(&h)) + ".yaml");
+    { std::ofstream o(tmp); o << edited; }
+    try { h.cfg = parse_config_file(tmp.string()); } catch (const std::exception& e) { std::filesystem::remove(tmp); refuse("WRONG_VALUE", e.what()); }
+    std::filesystem::remove(tmp);
+    h.yaml_text = edited;
+    py::dict vals; vals["value"] = value;
+    log_edit(h, "change_constant", "constante", py::str(raw_path), vals);
+}
+
+void override_forcing(Handle& h, int day, const py::object& cell, const std::string& var, double value) {
+    h.guard_idle();
+    if (var != "rain_mm") refuse("NOT_FOUND", "");
+    auto t = cell.cast<std::pair<int, int>>();
+    const AOI& aoi = h.engine->aoi();
+    if (t.first < 0 || t.first >= cells_per_side_h(aoi) || t.second < 0 || t.second >= aoi.cells_per_side()) refuse("OUT_OF_MAP", "fuera del mapa");
+    if (day <= h.completed()) refuse("DAY_UNAVAILABLE", "");
+    h.overrides.push_back({day, t.first * aoi.cells_per_side() + t.second, var, value});
+    py::dict vals; vals["value"] = value; vals["day"] = day; vals["variable"] = var;
+    log_edit(h, "override_forcing", "forzamiento", py::make_tuple(t.first, t.second), vals);
+}
+
+double read_forcing(Handle& h, int day, const py::object& cell, const std::string& var) {
+    auto t = cell.cast<std::pair<int, int>>();
+    const AOI& aoi = h.engine->aoi();
+    const int idx = t.first * aoi.cells_per_side() + t.second;
+    double v = std::nan("");
+    bool have = false;
+    for (const auto& o : h.overrides) if (o.cell == idx && o.var == var && day >= o.from_day) { v = o.value; have = true; }
+    if (have) return v;
+    const ClimateEngine& c = h.engine->climate();
+    return c.rain_band(c.base_day() + day - 1)[static_cast<size_t>(idx)];
+}
+
 py::list read_constants(Handle& h) {
     h.guard_readable();
     static const std::set<std::string> unused = [] {
@@ -514,7 +687,7 @@ py::list read_constants(Handle& h) {
         for (std::string line; std::getline(f, line);) if (!line.empty()) u.insert(line);
         return u;
     }();
-    const auto j = config_to_json(load_config());
+    const auto j = constants_json(h);
     py::list out;
     std::map<std::string, py::dict> tables;
     for (auto it = j.begin(); it != j.end(); ++it) {
@@ -532,7 +705,9 @@ py::list read_constants(Handle& h) {
             value = l; type = "list";
         }
         const std::string key = it.key();
-        d["path"] = key; d["value"] = value; d["type"] = type; d["unused"] = unused.count(key) > 0;
+        std::string base = key;
+        if (base.rfind("species.active.", 0) == 0) base = "species." + h.cfg.species.default_species + "." + base.substr(15);
+        d["path"] = key; d["value"] = value; d["type"] = type; d["unused"] = unused.count(base) > 0;
         out.append(d);
         if (key.rfind("species.", 0) == 0) {
             const auto dot = key.find('.', 8);
@@ -847,7 +1022,7 @@ void remove_swarm(Handle& h, int64_t id) {
     h.engine->submodel_mutable().api_set_swarm_sites(std::move(sites), std::move(caps));
 }
 
-py::dict add_entity(Handle& h, const std::string& kind, const py::dict& d) {
+py::dict add_entity_impl(Handle& h, const std::string& kind, const py::dict& d) {
     h.guard_idle();
     py::dict out;
     if (kind == "mosquito") {
@@ -876,7 +1051,7 @@ py::dict add_entity(Handle& h, const std::string& kind, const py::dict& d) {
     refuse("NOT_IMPLEMENTED", "add_entity(" + kind + ")");
 }
 
-void remove_entity(Handle& h, const std::string& kind, int64_t id) {
+void remove_entity_impl(Handle& h, const std::string& kind, int64_t id) {
     h.guard_idle();
     if (kind == "mosquito") {
         MosquitoSubmodel& sub = h.engine->submodel_mutable();
@@ -895,7 +1070,7 @@ void remove_entity(Handle& h, const std::string& kind, int64_t id) {
     refuse("NOT_IMPLEMENTED", "remove_entity(" + kind + ")");
 }
 
-py::dict edit_entity(Handle& h, const std::string& kind, const py::object& ident, const py::dict& changes) {
+py::dict edit_entity_impl(Handle& h, const std::string& kind, const py::object& ident, const py::dict& changes) {
     h.guard_idle();
     if (kind == "constante") {
         if (changes.contains("delete")) refuse("CONSTANT_NOT_DELETABLE", "");
@@ -949,6 +1124,25 @@ py::dict edit_entity(Handle& h, const std::string& kind, const py::object& ident
     refuse("NOT_IMPLEMENTED", "edit_entity(" + kind + ")");
 }
 
+
+py::dict add_entity(Handle& h, const std::string& kind, const py::dict& d) {
+    py::dict out = add_entity_impl(h, kind, d);
+    py::dict vals(d);
+    log_edit(h, "add", kind, out["id"], vals);
+    return out;
+}
+
+void remove_entity(Handle& h, const std::string& kind, int64_t id) {
+    remove_entity_impl(h, kind, id);
+    log_edit(h, "remove", kind, py::int_(id), py::dict());
+}
+
+py::dict edit_entity(Handle& h, const std::string& kind, const py::object& ident, const py::dict& changes) {
+    py::dict out = edit_entity_impl(h, kind, ident, changes);
+    log_edit(h, "edit", kind, ident, py::dict(changes));
+    return out;
+}
+
 // Raw columns of the adult SoA, as the engine stores them (no derived fields): the
 // independent oracle the tests compare the state reading against.
 py::dict raw_adult_columns(const Handle& h) {
@@ -997,6 +1191,10 @@ PYBIND11_MODULE(mal_abm_state, m) {
         .def("read_swarms", &read_swarms)
         .def("read_stats", &read_stats)
         .def("read_constants", &read_constants)
+        .def("change_constant", &change_constant)
+        .def("override_forcing", &override_forcing)
+        .def("read_forcing", &read_forcing)
+        .def("read_edit_log", [](Handle& h) { return py::list(h.log); })
         .def("add_entity", &add_entity)
         .def("remove_entity", &remove_entity)
         .def("edit_entity", &edit_entity)

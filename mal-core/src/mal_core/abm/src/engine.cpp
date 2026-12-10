@@ -383,6 +383,7 @@ void Engine::step() {
     const int32_t day_index = static_cast<int32_t>(
         (current_date_ - start_date_).count());
     coord_->set_climate_day(day_index);
+    if (forcing_hook_) forcing_hook_(day_index, *climate_);
 
     // The pluvial state z advances with today's rainfall. The scenario rain
     // (series or sample) replaces the climate rain when declared.

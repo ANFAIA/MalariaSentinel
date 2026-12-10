@@ -359,6 +359,38 @@ class BindingStateApi(EmptyStateApi):
         e.run_until(30) if interface else e.run_plain(30)
         return time.perf_counter() - t0
 
+    def change_constant(self, engine, path, value):
+        self._call(lambda: self._engines[engine].change_constant(path, value))
+
+    def override_forcing(self, engine, day, cell, variable, value):
+        self._call(lambda: self._engines[engine].override_forcing(day, tuple(cell), variable, float(value)))
+
+    def read_forcing(self, engine, day, cell, variable):
+        return self._call(lambda: self._engines[engine].read_forcing(day, tuple(cell), variable))
+
+    def read_edit_log(self, engine):
+        return [dict(x) for x in self._engines[engine].read_edit_log()]
+
+    def replay_edit_log(self, edit_log, seed, until):
+        """Re-run from scratch applying the log at the day each edit was made."""
+        name = f"replay{len(self._engines)}"
+        self.create_engine(name, profile="reference", seed=seed, days=30)
+        for e in edit_log:
+            self.run_until(name, e["day"])
+            op, kind, obj, vals = e["op"], e["kind"], e["object"], e["values"]
+            if op == "change_constant":
+                self.change_constant(name, obj, vals["value"])
+            elif op == "add":
+                self.add_entity(name, kind, vals)
+            elif op == "remove":
+                self.remove_entity(name, kind, obj)
+            elif op == "edit":
+                self.edit_entity(name, kind, obj, vals)
+            elif op == "override_forcing":
+                self.override_forcing(name, vals["day"], obj, vals["variable"], vals["value"])
+        self.run_until(name, until)
+        return Reply(value={"state": self.state_dump(name)})
+
     def add_entity(self, engine, kind, spec):
         got = self._call(lambda: self._engines[engine].add_entity(kind, dict(spec)))
         return Reply(value=got)

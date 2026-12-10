@@ -18,6 +18,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -72,6 +73,8 @@ public:
 
     // Advance the model by one day (see the file header for the order).
     void step();
+    /// State API: called each day right after the climate slice is loaded, before anything reads it.
+    void set_forcing_hook(std::function<void(int32_t day_index, ClimateEngine&)> hook) { forcing_hook_ = std::move(hook); }
 
     /// Per-day stats from the most recent step() call.
     const DailyStats& last_day_stats() const { return sub_->last_day_stats(); }
@@ -201,6 +204,7 @@ private:
     std::chrono::sys_days                   current_date_;
     std::chrono::sys_days                   start_date_;
     int64_t                                 max_population_ = 0;
+    std::function<void(int32_t, ClimateEngine&)> forcing_hook_;
     // Micro-integrator stream (plan 13.4), consumed by the perception cascade.
     Prng                                    micro_rng_;
 

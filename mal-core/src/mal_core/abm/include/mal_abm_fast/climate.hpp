@@ -37,6 +37,9 @@ public:
     // `rain_daily()[r*w_ + c]`. Lifetime matches the engine.
     const std::vector<float>& rain_daily()  const { return rain_; }
     const std::vector<float>& temp_d()      const { return temp_; }
+    /// State API: forcing overrides edit the current-day arrays in place.
+    std::vector<float>& rain_mutable() { return rain_; }
+    std::vector<float>& temp_mutable() { return temp_; }
     const std::vector<float>& salinity()    const { return salinity_; }
 
     // Static habitat features (contract v3.0). Each is h*w or empty.

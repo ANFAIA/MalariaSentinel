@@ -27,7 +27,10 @@ S22
 S23a
 S23b
 S26
+S27
+S28a
 S3
+S31
 S32a
 S33
 S34b
@@ -47,8 +50,12 @@ S38d
 S38e
 S38f
 S4
+S40a
+S40b
 S41
 S42a
+S42b
+S42c
 S42d
 S42e
 S42f
@@ -66,6 +73,7 @@ S43f
 S43g
 S43h
 S44a
+S44b
 S45a
 S45b
 S46

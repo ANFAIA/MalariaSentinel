@@ -1206,14 +1206,18 @@ std::string resolve_config_path() {
         "config/model_constants.yaml next to the binary");
 }
 
-const ModelConfig& load_config() {
-    static const ModelConfig cfg = []() {
+ModelConfig& mutable_config_for_state_api();   // forward: defined below
+
+ModelConfig& mutable_config_for_state_api() {
+    static ModelConfig cfg = []() {
         const std::string path = resolve_config_path();
         std::clog << "model_constants: " << path << "\n";
         return parse_config_file(path);
     }();
     return cfg;
 }
+
+const ModelConfig& load_config() { return mutable_config_for_state_api(); }
 
 
 

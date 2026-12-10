@@ -741,6 +741,11 @@ const ModelConfig& load_config();
 /// Explicit parse of a given path (tests / config_dump tool).
 ModelConfig parse_config_file(const std::string& path);
 
+/// The process-wide configuration, writable. The state API gives each engine its own copy and
+/// installs it here before every day it computes (plan abm-state-api D1, interim: one engine
+/// computes at a time). Nothing else may write through it.
+ModelConfig& mutable_config_for_state_api();
+
 /// Resolve the constants path: MAL_MODEL_CONSTANTS env override, else a
 /// search upward from the executable directory (bin/config/model_constants.yaml,
 /// ../config/, ../../config/, mal-core/config/). Throws when nothing found.
