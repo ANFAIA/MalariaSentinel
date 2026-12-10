@@ -533,6 +533,113 @@ py::list read_constants(Handle& h) {
     return out;
 }
 
+
+// ---------------------------------------------------------------- editing (P4) ---
+GonotrophicState parse_public_state(const std::string& s) {
+    static const char* n[] = {"teneral", "mate_seeking", "host_seeking", "host_approach", "probing", "fed",
+                              "resting", "egg_maturing", "gravid", "oviposition_seeking", "ovipositing"};
+    for (int i = 0; i < 11; ++i) if (s == n[i]) return static_cast<GonotrophicState>(i);
+    refuse("WRONG_VALUE", "estado desconocido: " + s);
+}
+
+double need_number(const py::dict& d, const char* k) {
+    if (!d.contains(k)) refuse("WRONG_TYPE", std::string("falta ") + k);
+    py::object o = d[k];
+    if (!(py::isinstance<py::float_>(o) || py::isinstance<py::int_>(o)) || py::isinstance<py::bool_>(o)) refuse("WRONG_TYPE", k);
+    return o.cast<double>();
+}
+
+void check_inside(const Handle& h, double x, double y) {
+    const AOI& aoi = h.engine->aoi();
+    const double W = aoi.cells_per_side() * static_cast<double>(aoi.resolution_m);
+    const double H = cells_per_side_h(aoi) * static_cast<double>(aoi.resolution_m);
+    if (!(x >= 0.0 && x < W && y > 0.0 && y <= H)) refuse("OUT_OF_MAP", "fuera del mapa");   // west/north borders in, east/south out (plan §2)
+}
+
+void apply_mosquito_fields(Handle& h, int64_t i, const py::dict& c, bool adding) {
+    MosquitoSoA& s = h.engine->submodel_mutable().soa_mutable();
+    for (auto kv : c) {
+        const std::string k = kv.first.cast<std::string>();
+        if (k == "id" || k == "sex") { if (!adding || k == "id") refuse("IMMUTABLE_FIELD", k); }
+        else if (k == "cell" || k == "swarm_status" || k == "swarm_site_id") refuse("DERIVED_FIELD", k);
+        else if (k == "inseminated") { if (!adding) refuse("IMMUTABLE_FIELD", k); }
+    }
+    if (c.contains("pos_x_m") || c.contains("pos_y_m")) {
+        const double x = c.contains("pos_x_m") ? need_number(c, "pos_x_m") : s.pos_x[i];
+        const double y = c.contains("pos_y_m") ? need_number(c, "pos_y_m") : s.pos_y[i];
+        check_inside(h, x, y);
+        h.engine->submodel_mutable().api_set_position(i, h.engine->aoi(), x, y);
+    }
+    if (c.contains("gonotrophic_state")) {
+        s.gonotrophic_state[i] = static_cast<uint8_t>(parse_public_state(c["gonotrophic_state"].cast<std::string>()));
+        s.gonotrophic_timer[i] = 0;
+    }
+    if (c.contains("infection_state")) {
+        const std::string v = c["infection_state"].cast<std::string>();
+        s.vector_state[i] = v == "infeccioso" ? 2 : (v == "expuesto" ? 1 : 0);
+        s.parasite_eip_progress[i] = 0.0f;
+    }
+    if (c.contains("age_days")) {
+        const int age = static_cast<int>(need_number(c, "age_days"));
+        s.born_day[i] = h.completed() - age;
+    }
+    if (adding && c.contains("inseminated") && s.sex[i] == 1) s.inseminated[i] = c["inseminated"].cast<bool>() ? 1 : 0;
+}
+
+py::dict add_entity(Handle& h, const std::string& kind, const py::dict& d) {
+    h.guard_idle();
+    py::dict out;
+    if (kind == "mosquito") {
+        const std::string sx = d.contains("sex") ? d["sex"].cast<std::string>() : "";
+        if (sx != "female" && sx != "male") refuse("WRONG_TYPE", "sexo");
+        const double x = need_number(d, "pos_x_m"), y = need_number(d, "pos_y_m");
+        check_inside(h, x, y);
+        const int64_t cap = h.engine->max_population();
+        if (cap > 0 && h.engine->submodel().total_agents() >= cap) refuse("POPULATION_MAX", "");
+        MosquitoSubmodel& sub = h.engine->submodel_mutable();
+        const int64_t uid = sub.api_add_adult(h.engine->aoi(), sx == "female" ? 1 : 0, x, y);
+        const int64_t i = sub.api_index_of(uid);
+        MosquitoSoA& s = sub.soa_mutable();
+        s.born_day[i] = h.completed();
+        s.gonotrophic_state[i] = static_cast<uint8_t>(sx == "female" ? GonotrophicState::HOST_SEEKING : GonotrophicState::MATE_SEEKING);
+        py::dict rest;
+        for (auto kv : d) { const std::string k = kv.first.cast<std::string>(); if (k != "sex" && k != "pos_x_m" && k != "pos_y_m") rest[kv.first] = kv.second; }
+        try { apply_mosquito_fields(h, i, rest, true); } catch (...) { sub.api_remove_at(i); throw; }
+        out["id"] = uid;
+        return out;
+    }
+    refuse("NOT_IMPLEMENTED", "add_entity(" + kind + ")");
+}
+
+void remove_entity(Handle& h, const std::string& kind, int64_t id) {
+    h.guard_idle();
+    if (kind == "mosquito") {
+        MosquitoSubmodel& sub = h.engine->submodel_mutable();
+        const int64_t i = sub.api_index_of(id);
+        if (i < 0) refuse("NOT_FOUND", "");
+        sub.api_remove_at(i);
+        return;
+    }
+    refuse("NOT_IMPLEMENTED", "remove_entity(" + kind + ")");
+}
+
+void edit_entity(Handle& h, const std::string& kind, const py::object& ident, const py::dict& changes) {
+    h.guard_idle();
+    if (kind == "constante") {
+        if (changes.contains("delete")) refuse("CONSTANT_NOT_DELETABLE", "");
+        refuse("NOT_IMPLEMENTED", "edit_entity(constante)");
+    }
+    const int64_t id = ident.cast<int64_t>();
+    if (kind == "mosquito") {
+        MosquitoSubmodel& sub = h.engine->submodel_mutable();
+        const int64_t i = sub.api_index_of(id);
+        if (i < 0) refuse("NOT_FOUND", "");
+        apply_mosquito_fields(h, i, changes, false);
+        return;
+    }
+    refuse("NOT_IMPLEMENTED", "edit_entity(" + kind + ")");
+}
+
 // Raw columns of the adult SoA, as the engine stores them (no derived fields): the
 // independent oracle the tests compare the state reading against.
 py::dict raw_adult_columns(const Handle& h) {
@@ -581,6 +688,9 @@ PYBIND11_MODULE(mal_abm_state, m) {
         .def("read_swarms", &read_swarms)
         .def("read_stats", &read_stats)
         .def("read_constants", &read_constants)
+        .def("add_entity", &add_entity)
+        .def("remove_entity", &remove_entity)
+        .def("edit_entity", &edit_entity)
         // Oracle for tests: the engine's own counters, read by another path than read_mosquitos.
         .def("engine_reference", [](const Handle& h) {
             py::dict d;

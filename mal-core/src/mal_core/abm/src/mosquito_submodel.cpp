@@ -565,6 +565,32 @@ void MosquitoSubmodel::push_adult_(int64_t uid, int32_t row, int32_t col, uint8_
     push_mating_fields(soa_, sex == 0 ? kSwarmSitePending : kNoSwarmSite, false);
 }
 
+int64_t MosquitoSubmodel::api_add_adult(const AOI& aoi, uint8_t sex, double x, double y) {
+    const int64_t uid = soa_.next_uid++;
+    push_adult_(uid, 0, 0, sex, 0.0f, 0.0f, 0.0f, 0.0f, kNoPool);
+    const size_t si = soa_.uid.size() - 1;
+    set_position_(si, aoi, x, y);
+    soa_.n_alive = static_cast<int64_t>(soa_.uid.size());
+    return uid;
+}
+
+void MosquitoSubmodel::api_remove_at(int64_t index) {
+    const int64_t n = static_cast<int64_t>(soa_.uid.size());
+    swap_with_last(soa_, index, n);
+    trim_soa(soa_, static_cast<size_t>(n - 1));
+    soa_.n_alive = static_cast<int64_t>(soa_.uid.size());
+}
+
+void MosquitoSubmodel::api_set_position(int64_t index, const AOI& aoi, double x, double y) {
+    set_position_(static_cast<size_t>(index), aoi, x, y);
+}
+
+int64_t MosquitoSubmodel::api_index_of(int64_t uid) const {
+    for (size_t i = 0; i < soa_.uid.size(); ++i)
+        if (soa_.uid[i] == uid && soa_.stage[i] == 1) return static_cast<int64_t>(i);
+    return -1;
+}
+
 void MosquitoSubmodel::set_position_(size_t si, const AOI& aoi, double x, double y) {
     const double wm = pools_->width_m();
     const double hm = pools_->height_m();

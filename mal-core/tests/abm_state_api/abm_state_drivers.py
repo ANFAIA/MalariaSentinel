@@ -172,7 +172,11 @@ class BindingStateApi(EmptyStateApi):
     _TEXT = {
         "RUN_IN_PROGRESS": "la ejecución está en marcha",
         "ENGINE_BROKEN": "el motor está roto", "POPULATION_MAX": "población máxima superada",
-        "RUN_ENDED": "la simulación terminó",
+        "RUN_ENDED": "la simulación terminó", "NOT_FOUND": "no existe", "OUT_OF_MAP": "fuera del mapa",
+        "IMMUTABLE_FIELD": "campo no editable", "DERIVED_FIELD": "campo derivado", "WRONG_TYPE": "tipo equivocado",
+        "CAPACITY_EXCEEDED": "capacidad superada", "READ_ONLY": "solo lectura",
+        "REMOVE_NOT_SUPPORTED": "no se permite quitar personas",
+        "CONSTANT_NOT_DELETABLE": "las constantes no se borran",
     }
 
     def _call(self, fn, day=None):
@@ -183,6 +187,8 @@ class BindingStateApi(EmptyStateApi):
             code, _, msg = str(e).partition(": ")
             if code == "DAY_PASSED":
                 raise Rejected(code, f"el día {day} ya pasó") from e
+            if code == "NOT_IMPLEMENTED":
+                raise NotImplementedError(f"empty SUT: operation '{msg.strip()}' is not implemented yet") from e
             if code in self._TEXT:
                 raise Rejected(code, self._TEXT[code]) from e
             raise Rejected(code if code.isupper() else "ENGINE_FAILED", msg or str(e)) from e
@@ -310,6 +316,16 @@ class BindingStateApi(EmptyStateApi):
         t0 = time.perf_counter()
         e.run_until(30) if interface else e.run_plain(30)
         return time.perf_counter() - t0
+
+    def add_entity(self, engine, kind, spec):
+        got = self._call(lambda: self._engines[engine].add_entity(kind, dict(spec)))
+        return Reply(value=got)
+
+    def remove_entity(self, engine, kind, id):
+        self._call(lambda: self._engines[engine].remove_entity(kind, id))
+
+    def edit_entity(self, engine, kind, id, changes):
+        self._call(lambda: self._engines[engine].edit_entity(kind, id, dict(changes)))
 
     def state_dump(self, engine):
         """Complete state at the last completed day: every reading that is state."""

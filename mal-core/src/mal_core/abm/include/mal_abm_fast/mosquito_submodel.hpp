@@ -243,6 +243,13 @@ public:
     void set_current_month(int m) { current_month_ = m; }
     void set_current_hour(int h) { current_hour_ = h; }
     void set_current_day_index(int d) { current_day_index_ = d; }
+    // -- State API (plan abm-state-api P4): single-adult edits. Only legal while no day
+    // is being computed; the binding enforces that.
+    int64_t api_add_adult(const AOI& aoi, uint8_t sex, double x, double y);
+    void api_remove_at(int64_t index);
+    void api_set_position(int64_t index, const AOI& aoi, double x, double y);
+    int64_t api_index_of(int64_t uid) const;   // -1 when no live adult has that uid
+
     /// Completed days at the end of the day being computed (stamps `born_day` of new adults).
     void set_emerge_day_stamp(int32_t d) { emerge_day_stamp_ = d; }
 
