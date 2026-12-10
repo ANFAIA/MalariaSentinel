@@ -117,6 +117,17 @@ struct Handle {
     void step_locked() {
         std::lock_guard<std::mutex> lk(cfg_mutex());
         mutable_config_for_state_api() = cfg;
+        // The species row is copied once at construction: refresh the fields read from the YAML.
+        MosquitoSubmodel& sub = engine->submodel_mutable();
+        SpeciesParams sp = sub.species_params();
+        const SpeciesParams fresh = species_params_for(sp.id);
+        sp.activity_weights = fresh.activity_weights;
+        sp.pref_human = fresh.pref_human; sp.pref_cattle = fresh.pref_cattle; sp.pref_goat = fresh.pref_goat;
+        sp.pref_sheep = fresh.pref_sheep; sp.pref_wildlife = fresh.pref_wildlife; sp.p_animal = fresh.p_animal;
+        sp.salinity_opt_ppt = fresh.salinity_opt_ppt; sp.salinity_hi_tol_ppt = fresh.salinity_hi_tol_ppt;
+        sp.salinity_slope = fresh.salinity_slope; sp.male_ratio = fresh.male_ratio;
+        sp.male_daily_survival = fresh.male_daily_survival;
+        sub.set_species(sp);
         engine->step();
     }
     void join() { if (worker.joinable()) worker.join(); }

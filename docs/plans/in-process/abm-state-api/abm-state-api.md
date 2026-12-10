@@ -534,7 +534,7 @@ Que sumen lo mismo es una condición de rango y queda fuera (D11).
 **S30 — Cambiar una constante de una especie**
 ```
 Dado el campo de referencia detenido, temperatura fija de 25 °C y las 20 semillas
-Cuando bajo la supervivencia diaria del macho de la especie activa de 0,87 a 0,65 y continúo hasta el día 15
+Cuando bajo la supervivencia diaria del macho de la especie activa de 0,773 a 0,65 y continúo hasta el día 15
 Entonces se lee el valor nuevo
   Y, en media, los machos vivos al día 15 son menos que sin la edición
   Y las constantes de otras especies no cambian
@@ -571,8 +571,8 @@ Entonces se lee con su mismo identificador y su edad es 5
 **S32b — Una hembra añadida cambia el sistema**
 ```
 Dado el campo de referencia detenido con 5 días completados, temperatura fija de 25 °C, una charca permanente y las 20 semillas
-Cuando añado una hembra grávida en la misma celda que la charca y continúo 3 días
-Entonces, en media, los huevos presentes en esa charca al final del día 3 son más que sin la hembra
+Cuando añado una hembra grávida en la misma celda que la charca y continúo 2 días
+Entonces, en media, los huevos presentes en esa charca al final del día 2 son más que sin la hembra
 ```
 En el modelo actual la puesta no exige inseminación.
 
@@ -604,7 +604,7 @@ Qué campos tienen efecto posterior, cuáles son derivados y cuáles inertes lo 
 
 **S35a — Una persona infecciosa se recupera**
 ```
-Dado el campo de referencia detenido, con transmisión activa, la movilidad apagada y la inmunidad desactivada
+Dado el campo de referencia detenido, con transmisión activa, la movilidad apagada y la inmunidad activada
 Cuando cambio el estado de una persona a infecciosa y continúo hasta pasar su periodo infeccioso
 Entonces se lee infecciosa en los días intermedios y "recuperada" al final del periodo
 ```
@@ -636,8 +636,8 @@ Entonces aparece con identificador estable, se encuentra al filtrar por su celda
 **S36e — Una charca añadida recibe huevos**
 ```
 Dado el escenario S36a, con una hembra grávida añadida en la celda de la charca nueva y temperatura fija de 25 °C
-Cuando continúo 3 días
-Entonces, en media, los huevos presentes en la charca nueva al final del día 3 son más que sin la hembra
+Cuando continúo 2 días
+Entonces, en media, los huevos presentes en la charca nueva al final del día 2 son más que sin la hembra
 ```
 
 **S36b — Cambiar el área de una charca**
@@ -1077,5 +1077,8 @@ Equivalencias de numeración: la v1 tenía S1–S22 (sin S0); la v2 añadió S0 
 | 2026-12-10 | capa 1 | v3.2 en revisión | congelada | Aprobación del autor |
 | 2026-12-10 | §8, §9 (capa 2) | lista de firmas previa a construir el arnés | firmas reales; se retira `given_stop_requested_during_day` (S3 usa `given_run_in_progress`) | Revisión Goldfish de capas 2 y 3; no cambia ningún escenario |
 | 2026-12-10 | S29 (test) | la ruta `mobility.phase_hours` | `integration.phase_duration_hours` (la clave real, lista de 4 horas, usada por el motor) | Revisión independiente (subagente): la clave original no existe en el modelo; el autor aprobó aplicar la enmienda si el revisor lo confirmaba |
+| 2026-12-10 | S30 | `species.active.male.daily_mort_basal`, de 0,87 a 0,65 | `species.active.male_daily_survival`, de 0,773 a 0,65 (0,87 es la supervivencia basal del adulto, no la del macho) | Revisión independiente; aprobado por el autor |
+| 2026-12-10 | S35a | `transmission.infectious_period_days`; inmunidad desactivada | `transmission.human_infectious_days`; inmunidad activada (sin inmunidad el estado final es susceptible, `human_state.cpp:652-656`) | Revisión independiente; aprobado por el autor |
+| 2026-12-10 | S32b, S36e | huevos presentes al final del día 3 | al final del día 2 (los huevos eclosionan en dos días; el día 3 ambos brazos dan 0) | Verificación del fixture; aprobado por el autor |
 
 Tras la aprobación de la capa 1, todo cambio nuevo se anota aquí con fecha, escenario, antes/después y motivo.

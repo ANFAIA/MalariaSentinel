@@ -91,7 +91,7 @@ def test_S30_cambiar_una_constante_de_una_especie(w):
     """S30 — Cambiar una constante de una especie
 
     Dado el campo de referencia detenido, temperatura fija de 25 °C y las 20 semillas
-    Cuando bajo la supervivencia diaria del macho de la especie activa de 0,87 a 0,65 y continúo hasta el día 15
+    Cuando bajo la supervivencia diaria del macho de la especie activa de 0,773 a 0,65 y continúo hasta el día 15
     Entonces se lee el valor nuevo
       Y, en media, los machos vivos al día 15 son menos que sin la edición
       Y las constantes de otras especies no cambian
@@ -104,9 +104,9 @@ def test_S30_cambiar_una_constante_de_una_especie(w):
     def run(seed, edited):
         e = given_reference_field(w, seed=seed, name=f"m{seed}{edited}", temperature_c=25.0)
         if edited:
-            when_change_constant(w, "species.active.male.daily_mort_basal", 0.65, engine=e)
+            when_change_constant(w, "species.active.male_daily_survival", 0.65, engine=e)
             then_accepted(w)
-            assert when_read(w, "constantes", {"path": "species.active.male.daily_mort_basal"}, engine=e)["value"] == 0.65
+            assert when_read(w, "constantes", {"path": "species.active.male_daily_survival"}, engine=e)["value"] == 0.65
         when_run_until(w, 15, engine=e)
         if edited:
             for p in others:

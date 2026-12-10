@@ -39,8 +39,8 @@ def test_S32b_una_hembra_anadida_cambia_el_sistema(w):
     """S32b — Una hembra añadida cambia el sistema
 
     Dado el campo de referencia detenido con 5 días completados, temperatura fija de 25 °C, una charca permanente y las 20 semillas
-    Cuando añado una hembra grávida en la misma celda que la charca y continúo 3 días
-    Entonces, en media, los huevos presentes en esa charca al final del día 3 son más que sin la hembra
+    Cuando añado una hembra grávida en la misma celda que la charca y continúo 2 días
+    Entonces, en media, los huevos presentes en esa charca al final del día 2 son más que sin la hembra
     """
     def run(seed, edited):
         e = given_reference_field(w, seed=seed, name=f"g{seed}{edited}", temperature_c=25.0, permanent_pool=True)
@@ -50,7 +50,7 @@ def test_S32b_una_hembra_anadida_cambia_el_sistema(w):
             when_add(w, "mosquito", {"sex": "female", "gonotrophic_state": "gravid",
                                      "pos_x_m": pool["pos_x_m"], "pos_y_m": pool["pos_y_m"]}, engine=e)
             then_accepted(w)
-        when_run_until(w, 8, engine=e)
+        when_run_until(w, 7, engine=e)
         return sum(p["eggs"] for p in when_read(w, "charcas", engine=e)["items"][:1])
     then_mean_difference_over_seed_pairs(run, sign=+1)
 
@@ -139,14 +139,14 @@ def test_S34b_cambiar_el_estado_de_un_mosquito(w):
 def test_S35a_una_persona_infecciosa_se_recupera(w):
     """S35a — Una persona infecciosa se recupera
 
-    Dado el campo de referencia detenido, con transmisión activa, la movilidad apagada y la inmunidad desactivada
+    Dado el campo de referencia detenido, con transmisión activa, la movilidad apagada y la inmunidad activada
     Cuando cambio el estado de una persona a infecciosa y continúo hasta pasar su periodo infeccioso
     Entonces se lee infecciosa en los días intermedios y "recuperada" al final del periodo
     """
-    given_reference_field(w, seed=7, transmission=True, mobility=False, immunity=False)
+    given_reference_field(w, seed=7, transmission=True, mobility=False, immunity=True)
     p = when_read(w, "personas")["items"][0]
     when_edit(w, "persona", p["id"], {"state": "infeccioso"})
-    period = when_read(w, "constantes", {"path": "transmission.infectious_period_days"})["value"]
+    period = when_read(w, "constantes", {"path": "transmission.human_infectious_days"})["value"]
     for d in range(1, period):
         when_run_until(w, d)
         assert when_read_one(w, "persona", p["id"])["state"] == "infeccioso"
@@ -295,8 +295,8 @@ def test_S36e_una_charca_anadida_recibe_huevos(w):
     """S36e — Una charca añadida recibe huevos
 
     Dado el escenario S36a, con una hembra grávida añadida en la celda de la charca nueva y temperatura fija de 25 °C
-    Cuando continúo 3 días
-    Entonces, en media, los huevos presentes en la charca nueva al final del día 3 son más que sin la hembra
+    Cuando continúo 2 días
+    Entonces, en media, los huevos presentes en la charca nueva al final del día 2 son más que sin la hembra
     """
     def run(seed, edited):
         e = given_reference_field(w, seed=seed, name=f"c{seed}{edited}", temperature_c=25.0)
@@ -304,7 +304,7 @@ def test_S36e_una_charca_anadida_recibe_huevos(w):
         if edited:
             when_add(w, "mosquito", {"sex": "female", "gonotrophic_state": "gravid",
                                      "pos_x_m": 4500.0, "pos_y_m": 4500.0}, engine=e)
-        when_run_until(w, 3, engine=e)
+        when_run_until(w, 2, engine=e)
         return next(p["eggs"] for p in when_read(w, "charcas", engine=e)["items"] if p["id"] == r["id"])
     then_mean_difference_over_seed_pairs(run, sign=+1)
 
