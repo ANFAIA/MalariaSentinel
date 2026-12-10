@@ -111,7 +111,7 @@ Base `main` a3881af; lectura estática, sin ejecutar. Detalle y citas en `catalo
 | Filtrar y agregar por celdas; convención de celda; mundo vacío | S20a–S20d, S21a–S21c, S22, S23a, S23b |
 | Una sola fuente (animación, vista de depuración, escenarios) | S24, S25 |
 | Coste mínimo sin uso | S26 |
-| Editar constantes por tipo | S27, S28a, S28b, S29, S30, S31 |
+| Editar constantes por tipo | S27, S28a, S29, S30, S31 |
 | Editar mosquitos | S32a–S32c, S33, S34a, S34b |
 | Editar personas (añadir, editar; quitar no permitido) | S35a–S35c, S46 |
 | Editar charcas (añadir, mover, cambiar, quitar) | S36a–S36e |
@@ -514,13 +514,6 @@ El modelo acota la supervivencia diaria **efectiva** a [0,60; 0,93] y la multipl
 Dado el campo de referencia detenido, y una constante entera marcada "usada" en el inventario de P1a
 Cuando la cambio a otro valor y continúo 3 días
 Entonces se lee el valor nuevo, con su tipo entero, en cada uno de esos días
-```
-
-**S28b — Cambiar una constante booleana**
-```
-Dado el campo de referencia detenido, y una constante booleana marcada "usada" en el inventario de P1a
-Cuando la invierto y continúo 3 días
-Entonces se lee el valor nuevo, con su tipo booleano, en cada uno de esos días
 ```
 
 **S29 — Cambiar una lista**
@@ -1081,5 +1074,6 @@ Equivalencias de numeración: la v1 tenía S1–S22 (sin S0); la v2 añadió S0 
 | 2026-12-10 | S35a | `transmission.infectious_period_days`; inmunidad desactivada | `transmission.human_infectious_days`; inmunidad activada (sin inmunidad el estado final es susceptible, `human_state.cpp:652-656`) | Revisión independiente; aprobado por el autor |
 | 2026-12-10 | S32b, S36e | huevos presentes al final del día 3 | al final del día 2 (los huevos eclosionan en dos días; el día 3 ambos brazos dan 0) | Verificación del fixture; aprobado por el autor |
 | 2026-12-10 | S25 | temporal, pendiente de demostrar | equivalencia demostrada: la animación y la vista de depuración leídas por la vista de estado compartida (`state_view`) dan el mismo contenido que la lectura directa anterior; queda para retirar cuando el autor lo decida | P2 |
+| 2026-12-10 | S28b | cambiar una constante booleana marcada "usada" | retirado: ninguna constante booleana está en uso (la única, `aestivation_supported`, no se lee); si una constante booleana pasa a usarse, se escribe de nuevo | Decisión del autor |
 
 Tras la aprobación de la capa 1, todo cambio nuevo se anota aquí con fecha, escenario, antes/después y motivo.

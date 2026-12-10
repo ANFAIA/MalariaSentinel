@@ -51,23 +51,6 @@ def test_S28a_cambiar_una_constante_entera(w):
         assert c["value"] == old + 1 and c["type"] == "integer"
 
 
-def test_S28b_cambiar_una_constante_booleana(w):
-    """S28b — Cambiar una constante booleana
-
-    Dado el campo de referencia detenido, y una constante booleana marcada "usada" en el inventario de P1a
-    Cuando la invierto y continúo 3 días
-    Entonces se lee el valor nuevo, con su tipo booleano, en cada uno de esos días
-    """
-    given_reference_field(w)
-    path = next(c["path"] for c in constants_inventory(w) if c["type"] == "boolean" and not c["unused"])
-    old = when_read(w, "constantes", {"path": path})["value"]
-    when_change_constant(w, path, not old)
-    for d in (1, 2, 3):
-        when_run_until(w, d)
-        c = when_read(w, "constantes", {"path": path})
-        assert c["value"] is (not old) and c["type"] == "boolean"
-
-
 def test_S29_cambiar_una_lista(w):
     """S29 — Cambiar una lista
 

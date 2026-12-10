@@ -122,3 +122,8 @@ P3 (migrating the scenario harness `abm/tests/scenarios/harness.py` and its 32 s
 ## P3 (alcance real)
 
 De las 70 expectativas de los 32 escenarios solo una estaba `pending`: `emergence_at_pool` de E07, que exigía `--debug`. Ahora se observa por la API (`emergence_positions_via_api`, en un proceso hijo por el conflicto de Arrow) y lo cubre `test_e07_emergence_is_observable_through_the_state_api_without_debug`. El resto del harness sigue por la ruta del manifiesto a propósito: sus tests verifican esa ruta (bytes idénticos, manifiesto, GIF, bandera `--debug`). Línea base del harness en serie: 119 pasan, 1 xfail. `data/accra-coastal-test` es un enlace simbólico local (ignorado por git) al checkout principal. Con `-n` el harness da errores por una carrera al regenerar el AOI sintético: se ejecuta en serie.
+
+
+## Cierre
+
+S28b retirado por decisión del autor (ver §14 del plan). Quedan 103 escenarios; todos en verde.
