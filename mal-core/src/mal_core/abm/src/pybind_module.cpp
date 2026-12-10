@@ -8,8 +8,13 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
+#include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <memory>
+#include <mutex>
+#include <thread>
+#include <omp.h>
 #include <stdexcept>
 #include <string>
 
@@ -54,20 +59,106 @@ const char* state_name(uint8_t s) {
     return "?";
 }
 
+[[noreturn]] void refuse(const std::string& token, const std::string& msg = "") {
+    throw std::runtime_error(token + ": " + msg);
+}
+
+// Engine handle: the run is a loop of whole days. The stop flag is honoured only at a
+// day boundary; the engine is read or edited only while no day is being computed.
 struct Handle {
     std::unique_ptr<Engine> engine;
     std::chrono::sys_days start;
     int32_t max_days = 0;
+    int threads = 0;
+
+    std::atomic<bool> running{false}, stop_req{false}, broken{false};
+    std::string broken_msg, broken_text;
+    int broken_day = 0;
+    std::mutex m;
+    std::condition_variable cv;
+    bool hold_released = true;
+    int hold_day = -1;
+    std::thread worker;
+    int stop_target = -1;
+
+    ~Handle() { release_all(); }
 
     int completed() const { return (engine->current_date() - start).count(); }
+    void join() { if (worker.joinable()) worker.join(); }
 
-    void run_until(int day) {
-        if (day < completed()) {
-            throw std::invalid_argument("day already passed");
-        }
-        const int target = std::min(day, max_days);
-        while (completed() < target) engine->step();
+    void release_all() {
+        { std::lock_guard<std::mutex> lk(m); stop_req = true; hold_released = true; hold_day = -1; }
+        cv.notify_all();
+        join();
     }
+
+    void apply_threads() {
+        if (threads > 0) { omp_set_num_threads(threads); engine->set_flight_threads(threads); }
+    }
+
+    void run_loop(int target) {
+        while (completed() < target && (hold_day != -1 || !stop_req.load())) {
+            const int next = completed() + 1;
+            if (hold_day == next) {
+                std::unique_lock<std::mutex> lk(m);
+                hold_day = -1;
+                cv.wait(lk, [&] { return hold_released; });
+            }
+            try {
+                engine->step();
+            } catch (const std::exception& e) {
+                broken = true; broken_day = next;
+                broken_msg = std::string(e.what()).find("max-population") != std::string::npos
+                                 ? "POPULATION_MAX" : std::string("ENGINE_FAILED");
+                broken_text = e.what();
+                break;
+            }
+        }
+        running = false;
+    }
+
+    void guard_idle() {
+        if (broken) refuse("ENGINE_BROKEN", broken_msg);
+        if (running) refuse("RUN_IN_PROGRESS", "the run is in progress");
+    }
+    void guard_readable() { if (running) refuse("RUN_IN_PROGRESS", "the run is in progress"); }
+
+    // Returns the day reached. `day` beyond the end stops at the end.
+    int run_until(int day) {
+        join();
+        guard_idle();
+        if (day < completed()) refuse("DAY_PASSED", "day already passed");
+        const int target = std::min(day, max_days);
+        stop_req = false; running = true;
+        apply_threads();
+        run_loop(target);
+        if (broken) refuse(broken_msg, broken_text);
+        return completed();
+    }
+
+    void stop_in(int n) { guard_idle(); stop_target = completed() + n; }
+
+    int continue_run(int until) {
+        join();
+        guard_idle();
+        if (completed() >= max_days) refuse("RUN_ENDED", "the simulation ended");
+        int target = until >= 0 ? until : max_days;
+        if (stop_target >= 0) { target = std::min(target, stop_target); stop_target = -1; }
+        return run_until(std::max(target, completed()));
+    }
+
+    void launch(int hold, int until) {
+        join();
+        guard_idle();
+        { std::lock_guard<std::mutex> lk(m); hold_day = hold; hold_released = false; stop_req = false; }
+        running = true;
+        apply_threads();
+        const int target = std::min(until >= 0 ? until : max_days, max_days);
+        worker = std::thread([this, target] { run_loop(target); });
+    }
+    void release_hold() { { std::lock_guard<std::mutex> lk(m); hold_released = true; } cv.notify_all(); }
+    void wait_idle() { join(); }
+    void stop_now() { stop_req = true; }
 };
 
 std::unique_ptr<Handle> create_engine(const py::dict& spec) {
@@ -97,6 +188,29 @@ std::unique_ptr<Handle> create_engine(const py::dict& spec) {
         pool.type = PoolType::Open;
         sc->pools.push_back(pool);
     }
+    for (auto item : get<py::list>(spec, "aquatic", py::list())) {
+        auto a = item.cast<py::dict>();
+        ScenarioAquatic aq;
+        const std::string st = get<std::string>(a, "stage", "egg");
+        aq.stage = st == "pupa" ? AquaticStage::PUPA : (st == "larva" ? AquaticStage::LARVA : AquaticStage::EGG);
+        aq.instar = static_cast<uint8_t>(get<int>(a, "instar", aq.stage == AquaticStage::LARVA ? 1 : 0));
+        aq.development = static_cast<float>(get<double>(a, "development", 0.0));
+        aq.count = a["count"].cast<int64_t>();
+        aq.pool_id = a["pool"].cast<int64_t>();
+        sc->aquatic.push_back(aq);
+    }
+    int32_t sid = 0;
+    std::vector<int64_t> capacities;
+    for (auto item : get<py::list>(spec, "swarm_sites", py::list())) {
+        auto w = item.cast<py::dict>();
+        SwarmSite site;
+        site.id = sid++;
+        site.x_m = w["x"].cast<double>();
+        site.y_m = w["y"].cast<double>();
+        site.marker_type = "state-api";
+        sc->swarm_sites.push_back(site);
+        capacities.push_back(get<int64_t>(w, "capacity", 100));
+    }
     for (auto item : get<py::list>(spec, "adults", py::list())) {
         auto a = item.cast<py::dict>();
         ScenarioAgent ag;
@@ -105,6 +219,7 @@ std::unique_ptr<Handle> create_engine(const py::dict& spec) {
         ag.sex = get<std::string>(a, "sex", "female") == "male" ? AdultSex::MALE : AdultSex::FEMALE;
         ag.state = parse_state(get<std::string>(a, "state", "HOST_SEEKING"));
         ag.age_days = get<int>(a, "age_days", 0);
+        ag.inseminated = get<bool>(a, "inseminated", false);
         sc->agents.push_back(ag);
     }
     for (auto item : get<py::list>(spec, "people", py::list())) {
@@ -125,14 +240,19 @@ std::unique_ptr<Handle> create_engine(const py::dict& spec) {
     auto h = std::make_unique<Handle>();
     h->start = start;
     h->max_days = sc->days;
+    h->threads = get<int>(spec, "threads", 0);
     h->engine = std::make_unique<Engine>(aoi, spec["env_path"].cast<std::string>(), rng, start, 0, cfg,
                                          get<std::string>(spec, "hosts_path", ""), "", TransmissionParams{},
                                          PoolRunOptions{sc->seed, ""});
     h->engine->set_heuristic_mode(HeuristicMode::ORACLE);
+    if (!capacities.empty()) h->engine->submodel_mutable().set_swarm_capacities(capacities);
+    const int64_t cap = get<int64_t>(spec, "population_limit", 0);
+    if (cap > 0) h->engine->set_max_population(cap);
     return h;
 }
 
-py::list read_mosquitos(const Handle& h) {
+py::list read_mosquitos(Handle& h) {
+    h.guard_readable();
     const MosquitoSoA& s = h.engine->submodel().soa();
     const AOI& aoi = h.engine->aoi();
     py::list out;
@@ -149,22 +269,30 @@ py::list read_mosquitos(const Handle& h) {
         m["age_days"] = h.completed() - static_cast<int>(s.born_day[i]);
         m["gonotrophic_state"] = state_name(s.gonotrophic_state[i]);
         m["days_in_state"] = static_cast<int>(s.gonotrophic_timer[i]);
+        m["cycles_completed"] = static_cast<int>(s.gonotrophic_cycles[i]);
+        m["infection_state"] = s.vector_state[i] == 2 ? "infeccioso" : (s.vector_state[i] == 1 ? "expuesto" : "susceptible");
+        m["incubation_progress"] = static_cast<double>(s.parasite_eip_progress[i]);
+        if (s.target_pool_id[i] == kNoPool) m["destination_pool"] = py::none();
+        else m["destination_pool"] = static_cast<int64_t>(s.target_pool_id[i]);
         if (s.sex[i] == 1) {
             m["swarm_status"] = py::none();
             m["swarm_site_id"] = py::none();
             m["inseminated"] = s.inseminated[i] != 0;
+            m["nights_uninseminated"] = static_cast<int>(s.nights_uninseminated[i]);
         } else {
             const int32_t site = s.swarm_site_id[i];
             m["swarm_status"] = site >= 0 ? "en sitio" : (site == kSwarmSitePending ? "pendiente" : "suelto");
             m["swarm_site_id"] = site >= 0 ? py::cast(site) : py::none();
             m["inseminated"] = py::none();
+            m["nights_uninseminated"] = py::none();
         }
         out.append(m);
     }
     return out;
 }
 
-py::list read_people(const Handle& h) {
+py::list read_people(Handle& h) {
+    h.guard_readable();
     py::list out;
     const HumanCompartmentGrid* g = h.engine->human_population();
     if (!g) return out;
@@ -184,18 +312,19 @@ py::list read_people(const Handle& h) {
 // independent oracle the tests compare the state reading against.
 py::dict raw_adult_columns(const Handle& h) {
     const MosquitoSoA& s = h.engine->submodel().soa();
-    py::list uid, sex, x, y, row, col, age, gstate, timer, site, insem;
+    py::list uid, sex, x, y, row, col, age, gstate, timer, site, insem, cyc, inf, eip, pool, nights;
     for (int64_t i = 0; i < s.n_alive; ++i) {
         if (s.stage[i] != 1) continue;
         uid.append(s.uid[i]); sex.append(static_cast<int>(s.sex[i]));
         x.append(static_cast<double>(s.pos_x[i])); y.append(static_cast<double>(s.pos_y[i]));
         row.append(static_cast<int>(s.row[i])); col.append(static_cast<int>(s.col[i]));
         age.append(static_cast<int>(s.born_day[i]));
-        timer.append(static_cast<int>(s.gonotrophic_timer[i])); site.append(static_cast<int>(s.swarm_site_id[i])); insem.append(static_cast<int>(s.inseminated[i])); gstate.append(state_name(s.gonotrophic_state[i]));
+        timer.append(static_cast<int>(s.gonotrophic_timer[i])); site.append(static_cast<int>(s.swarm_site_id[i])); insem.append(static_cast<int>(s.inseminated[i]));
+        cyc.append(static_cast<int>(s.gonotrophic_cycles[i])); inf.append(static_cast<int>(s.vector_state[i])); eip.append(static_cast<double>(s.parasite_eip_progress[i])); pool.append(static_cast<int64_t>(s.target_pool_id[i])); nights.append(static_cast<int>(s.nights_uninseminated[i])); gstate.append(state_name(s.gonotrophic_state[i]));
     }
     py::dict d;
     d["uid"] = uid; d["sex"] = sex; d["x"] = x; d["y"] = y; d["row"] = row; d["col"] = col;
-    d["age"] = age; d["gstate"] = gstate; d["timer"] = timer; d["site"] = site; d["insem"] = insem;
+    d["age"] = age; d["gstate"] = gstate; d["timer"] = timer; d["site"] = site; d["insem"] = insem; d["cyc"] = cyc; d["inf"] = inf; d["eip"] = eip; d["pool"] = pool; d["nights"] = nights;
     return d;
 }
 
@@ -205,15 +334,31 @@ PYBIND11_MODULE(mal_abm_state, m) {
     m.doc() = "State API of the ABM (plan abm-state-api). Walking skeleton: S0a, S1.";
     py::class_<Handle>(m, "Engine")
         .def("run_until", &Handle::run_until, py::arg("day"), py::call_guard<py::gil_scoped_release>())
+        .def("stop_in", &Handle::stop_in)
+        .def("continue_run", &Handle::continue_run, py::arg("until") = -1, py::call_guard<py::gil_scoped_release>())
+        .def("stop_now", &Handle::stop_now)
+        .def("launch", &Handle::launch, py::arg("hold_day"), py::arg("until") = -1)
+        .def("release_hold", &Handle::release_hold)
+        .def("wait_idle", &Handle::wait_idle, py::call_guard<py::gil_scoped_release>())
+        .def("release_all", &Handle::release_all, py::call_guard<py::gil_scoped_release>())
+        .def("is_running", [](const Handle& h) { return h.running.load(); })
+        .def("is_broken", [](const Handle& h) { return h.broken.load(); })
+        .def("broken_day", [](const Handle& h) { return h.broken_day; })
+        .def("max_days", [](const Handle& h) { return h.max_days; })
         .def("completed_days", &Handle::completed)
-        .def("read_mosquitos", [](const Handle& h) { return read_mosquitos(h); })
+        .def("read_mosquitos", &read_mosquitos)
         .def("raw_adult_columns", [](const Handle& h) { return raw_adult_columns(h); })
-        .def("read_people", [](const Handle& h) { return read_people(h); })
+        .def("read_people", &read_people)
         // Oracle for tests: the engine's own counters, read by another path than read_mosquitos.
         .def("engine_reference", [](const Handle& h) {
             py::dict d;
             d["completed_days"] = h.completed();
             d["adults_alive"] = h.engine->last_day_stats().n_adults;
+            d["matings"] = h.engine->last_day_stats().n_matings;
+            d["assigned"] = h.engine->last_day_stats().n_males_assigned;
+            d["occupied"] = h.engine->last_day_stats().n_sites_occupied;
+            d["arrivals"] = h.engine->last_day_stats().n_swarm_arrivals;
+            d["uninsem"] = h.engine->last_day_stats().n_females_uninseminated;
             return d;
         });
     m.def("create_engine", &create_engine, py::arg("spec"));

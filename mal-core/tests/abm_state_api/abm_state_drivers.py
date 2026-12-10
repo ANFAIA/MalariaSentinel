@@ -123,38 +123,98 @@ class BindingStateApi(EmptyStateApi):
             seed=seed, days=days, env_path=str(self._fx / "tiny_env.nc"), bbox=self._BBOX,
             resolution_m=1000,
             pools=[{"x": 2500.0, "y": 2500.0}, {"x": 5500.0, "y": 5500.0}],
-            adults=[{"x": 1500.0 + 300.0 * i, "y": 2000.0 + 200.0 * i,
-                     "sex": "female" if i % 2 else "male"} for i in range(20)],
+            adults=[{"x": 1500.0 + 300.0 * (i % 20), "y": 2000.0 + 200.0 * (i % 20),
+                     "sex": "female" if i % 2 else "male",
+                     "inseminated": bool(i % 2)} for i in range(60)],
+            aquatic=[{"stage": "pupa", "count": 12, "pool": 0, "development": 0.3},
+                     {"stage": "pupa", "count": 8, "pool": 1, "development": 0.0},
+                     {"stage": "larva", "instar": 4, "count": 600, "pool": 0, "development": 0.55},
+                     {"stage": "larva", "instar": 4, "count": 240, "pool": 1, "development": 0.75},
+                     {"stage": "larva", "instar": 3, "count": 60, "pool": 1, "development": 0.7},
+                     {"stage": "larva", "instar": 2, "count": 60, "pool": 0, "development": 0.2},
+                     {"stage": "larva", "instar": 1, "count": 60, "pool": 1, "development": 0.2},
+                     {"stage": "egg", "count": 400, "pool": 0}, {"stage": "egg", "count": 300, "pool": 1}],
+            swarm_sites=[{"x": 2100.0, "y": 2400.0, "capacity": 60}, {"x": 3900.0, "y": 3200.0, "capacity": 60}],
             people=[{"x": 500.0 + 600.0 * i, "y": 900.0 + 500.0 * i} for i in range(10)],
         )
 
     def create_engine(self, name, profile="reference", seed=7, days=30, **options):
-        if options:
+        known = {"population_limit", "threads"}
+        if set(options) - known:
             raise NotImplementedError("empty SUT: operation 'create_engine(options)' is not implemented yet")
-        self._engines[name] = self._m.create_engine(self._spec(profile, seed, days))
+        spec = self._spec(profile, seed, days)
+        spec.update({k: v for k, v in options.items() if k in known})
+        self._engines[name] = self._m.create_engine(spec)
+
+    _TEXT = {
+        "RUN_IN_PROGRESS": "la ejecución está en marcha",
+        "ENGINE_BROKEN": "el motor está roto", "POPULATION_MAX": "población máxima superada",
+        "RUN_ENDED": "la simulación terminó",
+    }
+
+    def _call(self, fn, day=None):
+        """Run a binding call; a refusal comes back as `Rejected` with the §7 text."""
+        try:
+            return fn()
+        except RuntimeError as e:
+            code, _, msg = str(e).partition(": ")
+            if code == "DAY_PASSED":
+                raise Rejected(code, f"el día {day} ya pasó") from e
+            if code in self._TEXT:
+                raise Rejected(code, self._TEXT[code]) from e
+            raise Rejected(code if code.isupper() else "ENGINE_FAILED", msg or str(e)) from e
 
     def completed_days(self, engine):
         return self._engines[engine].completed_days()
 
+    def is_broken(self, engine):
+        return self._engines[engine].is_broken()
+
+    def is_running(self, engine):
+        return self._engines[engine].is_running()
+
     def run_until(self, engine, day):
-        try:
-            self._engines[engine].run_until(day)
-        except ValueError as e:
-            if "already passed" in str(e):
-                raise Rejected("DAY_PASSED", f"el día {day} ya pasó") from e
-            raise
+        e = self._engines[engine]
+        reached = self._call(lambda: e.run_until(day), day)
+        warns = ["RUN_ENDED_BEFORE_DAY"] if reached < day else []
+        return Reply(value=reached, warnings=warns)
+
+    def stop_in(self, engine, n):
+        self._call(lambda: self._engines[engine].stop_in(n))
+
+    def stop_now(self, engine):
+        self._engines[engine].stop_now()
+
+    def continue_run(self, engine, until=None):
+        e = self._engines[engine]
+        reached = self._call(lambda: e.continue_run(-1 if until is None else until))
+        return Reply(value=reached)
+
+    def launch_held(self, engine, day, until=None):
+        self._call(lambda: self._engines[engine].launch(day, -1 if until is None else until))
+
+    def release_hold(self, engine):
+        self._engines[engine].release_hold()
+
+    def wait_idle(self, engine):
+        self._engines[engine].wait_idle()
+
+    def release_all(self):
+        for e in self._engines.values():
+            e.release_all()
 
     def read_state(self, engine, kind, filt, day):
         if filt or day is not None or kind not in ("mosquitos", "personas"):
             raise NotImplementedError(f"empty SUT: operation 'read_state({kind}, filter/day)' is not implemented yet")
         e = self._engines[engine]
-        items = e.read_mosquitos() if kind == "mosquitos" else e.read_people()
-        return {"completed_days": e.completed_days(), "items": items, "mark": None}
+        items = self._call(lambda: e.read_mosquitos() if kind == "mosquitos" else e.read_people())
+        mark = f"fallido durante el día {e.broken_day()}" if e.is_broken() else None
+        return {"completed_days": e.completed_days(), "items": items, "mark": mark}
 
     def read_one(self, engine, kind, id):
         if kind != "mosquito":
             raise NotImplementedError(f"empty SUT: operation 'read_one({kind})' is not implemented yet")
-        for m in self._engines[engine].read_mosquitos():
+        for m in self._call(lambda: self._engines[engine].read_mosquitos()):
             if m["id"] == id:
                 return m
         raise Rejected("NOT_FOUND", "no existe")
@@ -173,7 +233,11 @@ class BindingStateApi(EmptyStateApi):
             recs[uid] = {"id": uid, "sex": "female" if female else "male",
                          "pos_x_m": c["x"][i], "pos_y_m": c["y"][i], "cell": (c["row"][i], c["col"][i]),
                          "age_days": ref["completed_days"] - c["age"][i], "gonotrophic_state": c["gstate"][i],
-                         "days_in_state": c["timer"][i],
+                         "days_in_state": c["timer"][i], "cycles_completed": c["cyc"][i],
+                         "infection_state": {0: "susceptible", 1: "expuesto", 2: "infeccioso"}[c["inf"][i]],
+                         "incubation_progress": c["eip"][i],
+                         "destination_pool": None if c["pool"][i] == 4294967295 else c["pool"][i],
+                         "nights_uninseminated": c["nights"][i] if female else None,
                          "swarm_status": None if female else ("en sitio" if site >= 0 else ("pendiente" if site == -2 else "suelto")),
                          "swarm_site_id": site if (not female and site >= 0) else None,
                          "inseminated": bool(c["insem"][i]) if female else None}
