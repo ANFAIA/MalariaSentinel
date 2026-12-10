@@ -52,3 +52,21 @@ Open items to settle during the green loop (each is a decision, not a bug of the
 - S20c needs an empty cell in the 20.000-mosquito field; if none exists the precondition fails and the scenario needs a decision.
 - Preconditions that depend on the seed-7 run (S11, S12, S13b, S42d/e/g, S43a–c): they fail with a clear message if the seed does not produce them.
 - Reading contract (field names such as `home_x_m`, `swarm_status`, `immatures_total`) lives in `abm_state_drivers.StateApi` and is defined by the first scenario that needs it.
+
+## Green loop status (2026-12-10)
+
+**91 of 104 scenarios green** (`green.txt`); `red_check.py` accepts exactly those and checks that the rest fail. Run the suite in parallel (`pytest -n 6 -k "not S26"`) and S26 alone: it compares run times, so it is unstable under load. `refresh.sh`-style regeneration of `green.txt` is: parallel run, then S26 serially.
+
+Environment notes: the `wide` profile uses a synthetic NetCDF on the Ghana grid (551 × 779, constant climate, zero rain) built in the driver; the real 400 MB file took 165 s and 3 GB per engine and is not needed (only the geometry matters). Each engine now holds its own copy of the constants, installed under a process lock before each day (interim form of plan D1/P4).
+
+### Blocked scenarios (need a decision; layers 1–3 untouched)
+
+| Scenario | Why | Proposed way out |
+|---|---|---|
+| S21b, S21c | The density grid and lat/lon seeding use the linear cell convention; the API uses the metric one. This is phase P1b (single convention, golden regeneration with a reviewed diff). | Do P1b as planned, or defer these two. |
+| S24, S25 | Need the animation and debug-view consumers migrated to the API (phase P2). | Do P2, or defer. |
+| S28b | The inventory has no boolean marked "used" (the only boolean, `aestivation_supported`, is unused). | Amend the scenario to use another type, or make a boolean constant used. |
+| S29 | Names `mobility.phase_hours`; the real key is `integration.phase_duration_hours`. | Amend the path. |
+| S30 | Names `species.active.male.daily_mort_basal`; the real key is `species.active.male_daily_survival`. | Amend the path. |
+| S35a | Names `transmission.infectious_period_days`; the real key is `transmission.human_infectious_days` (20). | Amend the path. |
+| S32b, S32c, S36c, S36e, S37c | Fixture or timing: added female does not live or lay, no pool with immatures and targeting females, no cohort to remove. | Review each fixture; may need a richer reference field. |
