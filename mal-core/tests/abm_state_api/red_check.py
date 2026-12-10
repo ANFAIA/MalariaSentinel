@@ -29,11 +29,13 @@ def _green() -> set[str]:
 def main() -> int:
     green = _green()
     with tempfile.TemporaryDirectory() as tmp:
-        xml = Path(tmp) / "r.xml"
-        subprocess.run([sys.executable, "-m", "pytest", str(HERE), "-q", "-p", "no:cacheprovider",
-                        f"--junitxml={xml}"], capture_output=True, text=True)
-        root = ET.parse(xml).getroot()
-    cases = list(root.iter("testcase"))
+        # Timing scenarios (S26) compare run times: they run alone, the rest in parallel.
+        cases = []
+        for tag, extra in (("par", ["-n", "6", "-k", "not S26"]), ("ser", ["-k", "S26"])):
+            xml = Path(tmp) / f"{tag}.xml"
+            subprocess.run([sys.executable, "-m", "pytest", str(HERE), "-q", "-p", "no:cacheprovider",
+                            f"--junitxml={xml}", *extra], capture_output=True, text=True)
+            cases += list(ET.parse(xml).getroot().iter("testcase"))
     wrong, passed, reached, ops = [], [], [], Counter()
     for c in cases:
         name = c.get("name")

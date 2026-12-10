@@ -255,7 +255,8 @@ std::unique_ptr<Handle> create_engine(const py::dict& spec) {
     sc->mode = "report";
     sc->seed = spec["seed"].cast<uint64_t>();
     sc->days = spec["days"].cast<int>();
-    sc->z_fixed = get<double>(spec, "z_fixed", 1.0);
+    if (spec.contains("z_fixed") && spec["z_fixed"].is_none()) sc->z_fixed.reset();   // moisture follows the climate rain
+    else sc->z_fixed = get<double>(spec, "z_fixed", 1.0);
     uint32_t pid = 0;
     for (auto item : get<py::list>(spec, "pools", py::list())) {
         auto p = item.cast<py::dict>();
@@ -264,7 +265,7 @@ std::unique_ptr<Handle> create_engine(const py::dict& spec) {
         pool.x = p["x"].cast<double>();
         pool.y = p["y"].cast<double>();
         pool.area_m2 = get<double>(p, "area_m2", 100.0);
-        pool.xi = 0.0;
+        pool.xi = get<double>(p, "xi", 0.0);
         pool.type = PoolType::Open;
         sc->pools.push_back(pool);
     }
@@ -1194,6 +1195,7 @@ PYBIND11_MODULE(mal_abm_state, m) {
         .def("change_constant", &change_constant)
         .def("override_forcing", &override_forcing)
         .def("read_forcing", &read_forcing)
+        .def("grid_shape", [](Handle& h) { const AOI& a = h.engine->aoi(); return py::make_tuple(cells_per_side_h(a), a.cells_per_side()); })
         .def("read_edit_log", [](Handle& h) { return py::list(h.log); })
         .def("add_entity", &add_entity)
         .def("remove_entity", &remove_entity)

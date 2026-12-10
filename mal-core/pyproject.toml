@@ -12,6 +12,7 @@ dependencies = [
     "pydantic>=2.7",
     "pyyaml>=6.0",
     "pytest>=9.1.1",
+    "pytest-xdist>=3.6",
 ]
 
 # Optional dependency groups. These are NOT installed by a bare `uv sync`;

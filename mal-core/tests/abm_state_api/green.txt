@@ -23,6 +23,7 @@ S20a
 S20b
 S20c
 S20d
+S21a
 S22
 S23a
 S23b
@@ -33,6 +34,7 @@ S3
 S31
 S32a
 S33
+S34a
 S34b
 S35b
 S35c
@@ -49,6 +51,7 @@ S38c
 S38d
 S38e
 S38f
+S39
 S4
 S40a
 S40b

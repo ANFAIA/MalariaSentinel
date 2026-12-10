@@ -153,23 +153,40 @@ class BindingStateApi(EmptyStateApi):
             # The Ghana field: 551 x 779 cells of 1 km, real climate; nothing seeded but two pools.
             spec.update(env_path=self._wide_env(), bbox=[-3.5, 4.5, 1.5, 11.5], resolution_m=1000,
                         adults=[], aquatic=[], people=[], swarm_sites=[],
-                        pools=[{"x": 100500.0, "y": 400500.0}, {"x": 300500.0, "y": 500500.0}])
+                        pools=[{"x": 100500.0, "y": 400500.0}, {"x": 300500.0, "y": 500500.0},
+                               {"x": 4500.0, "y": 775500.0, "xi": 0.6}, {"x": 4800.0, "y": 775200.0, "xi": 0.6}],
+                        z_fixed=None)   # the last two sit in cell (3, 4)
         return spec
 
-    @staticmethod
-    def _wide_env():
-        """The Ghana environment file (data/ is not versioned: MAL_DATA_ROOT or the main checkout)."""
-        import os
+    def _wide_env(self):
+        """Synthetic environment on the Ghana grid (551 x 779 cells of 1 km): constant climate, a
+        few days. Only the geometry matters to the scenarios that use the wide field."""
+        import tempfile
         from pathlib import Path
 
-        rel = Path("ghana") / "ghana_regional_2024_2024_env.nc"
-        roots = [os.environ.get("MAL_DATA_ROOT")]
-        here = Path(__file__).resolve()
-        roots += [str(p / "data") for p in here.parents] + [str(p.parent / "MalariaSentinel" / "data") for p in here.parents]
-        for r in roots:
-            if r and (Path(r) / rel).exists():
-                return str(Path(r) / rel)
-        raise FileNotFoundError("Ghana environment file not found: set MAL_DATA_ROOT to the data directory")
+        out = Path(tempfile.gettempdir()) / "abm_state_api_env_wide_ghana_v2.nc"
+        if not out.exists():
+            import netCDF4
+            import numpy as np
+
+            tmp = out.with_suffix(".tmp.nc")
+            nt, h, w = 95, 779, 551
+            with netCDF4.Dataset(tmp, "w") as ds:
+                ds.setncatts({"Conventions": "CF-1.8", "title": "synthetic wide field on the Ghana grid",
+                              "aoi_slug": "ghana", "scale": "regional", "contract_version": "3.0"})
+                ds.createDimension("time", nt); ds.createDimension("y", h); ds.createDimension("x", w)
+                t = ds.createVariable("time", "i8", ("time",)); t.units = "days since 2024-01-01 00:00:00"
+                t.calendar = "proleptic_gregorian"; t[:] = np.arange(nt)
+                ds.createVariable("y", "i8", ("y",))[:] = np.arange(h)
+                ds.createVariable("x", "i8", ("x",))[:] = np.arange(w)
+                for name, val in (("rainfall", 0.0), ("air_temp_c", 26.0), ("salinity_ppt", 0.0)):
+                    v = ds.createVariable(name, "f4", ("time", "y", "x"), zlib=True, fill_value=-9999.0)
+                    v[:] = np.full((nt, h, w), val, dtype="f4")
+                for name in ("jrc_persistent", "lc_built", "lc_wetland", "lc_open_plus_water", "lc_crop"):
+                    v = ds.createVariable(name, "f4", ("y", "x"), zlib=True, fill_value=-9999.0)
+                    v[:] = np.zeros((h, w), dtype="f4")
+            tmp.replace(out)
+        return str(out)
 
     def _reference_spec(self, seed: int, days: int) -> dict:
         return dict(
@@ -193,6 +210,8 @@ class BindingStateApi(EmptyStateApi):
         )
 
     def create_engine(self, name, profile="reference", seed=7, days=30, **options):
+        if options.pop("wide", False):
+            profile = "wide"
         known = {"population_limit", "threads", "mobility", "transmission", "immunity"}
         shaped = {"wind_migration", "rain_series", "people", "infectious", "adults", "cohort", "swarm", "second_swarm", "temperature_c",
                   "permanent_pool", "seeding"}
@@ -338,7 +357,7 @@ class BindingStateApi(EmptyStateApi):
 
     def read_cells(self, engine, cells, kinds):
         e = self._engines[engine]
-        rows, cols = 8, 8
+        rows, cols = e.grid_shape()
         for r, c in cells:
             if not (0 <= r < rows and 0 <= c < cols):
                 raise Rejected("OUT_OF_MAP", "fuera del mapa")
