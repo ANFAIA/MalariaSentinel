@@ -866,6 +866,50 @@ def _emergence_positions(out_dir: Path, stem: str, n_seeded: int) -> list[list[f
             if uid not in seeded and ("pool_id" not in first.columns or r.pool_id >= 0)]
 
 
+def emergence_positions_via_api(spec: dict[str, Any]) -> list[list[float]] | None:
+    """(x, y) of every adult that was not seeded, at the first day it exists,
+    read through the state API (``mal_abm_state``) on the synthetic AOI. None
+    when the binding is not built. Runs in a child process: the module links its
+    own Arrow, which cannot share a process with ``pyarrow``."""
+    import subprocess
+    import sys
+
+    build = REPO_ROOT / "mal-core" / "src" / "mal_core" / "abm" / "build" / "src"
+    if not build.is_dir():
+        return None
+    env = DATA_ROOT / AOI_SLUG / f"{AOI_SLUG}_regional_2024_2024_env.nc"
+    s = {
+        "seed": int(spec["seed"]), "days": int(spec["days"]), "env_path": str(env),
+        "bbox": [float(v) for v in AOI_BBOX.split(",")], "resolution_m": int(CELL_M),
+        "pools": [{k: p[k] for k in ("x", "y", "area_m2", "xi") if k in p} for p in spec.get("pools", [])],
+        "aquatic": [{"stage": a["stage"], "count": a["count"], "pool": a["pool_id"],
+                     "development": a.get("development", 0.0), "instar": a.get("instar", 0)}
+                    for a in spec.get("aquatic", [])],
+        "adults": [{"x": a["x"], "y": a["y"], "sex": str(a.get("sex", "female")).lower(),
+                    "state": a.get("state", "HOST_SEEKING")} for a in spec.get("agents", [])],
+        "people": [{"x": p["x"], "y": p["y"]} for p in spec.get("humans", [])],
+        "swarm_sites": [], "z_fixed": spec.get("z_fixed", 1.0),
+    }
+    code = (
+        "import sys, json\n"
+        f"sys.path.insert(0, {str(build)!r})\n"
+        "import mal_abm_state as m\n"
+        "s = json.loads(sys.stdin.read())\n"
+        "n = len(s['adults']); e = m.create_engine(s); first = {}\n"
+        "for d in range(1, s['days'] + 1):\n"
+        "    e.run_until(d)\n"
+        "    for r in e.read_mosquitos():\n"
+        "        first.setdefault(r['id'], [float(r['pos_x_m']), float(r['pos_y_m'])])\n"
+        "print('RESULT' + json.dumps([p for u, p in sorted(first.items()) if u >= n]))\n"
+    )
+    out = subprocess.run([sys.executable, "-c", code], input=json.dumps(s), capture_output=True,
+                         text=True, check=False)
+    for line in out.stdout.splitlines():
+        if line.startswith("RESULT"):
+            return json.loads(line[len("RESULT"):])
+    return None
+
+
 def bite_metrics(obs: dict[str, Any]) -> dict[str, float]:
     """Metrics of the non-human bites (E28, E-DF) from the run manifest and the
     cohort log. ``h_given_human_round`` is the human fraction CONDITIONAL on a
@@ -1018,6 +1062,8 @@ def _collect_pool_observables(out_dir: Path, seed: int, spec: dict[str, Any]) ->
 
     obs["metrics"].update(swarm_metrics(out_dir, stem, obs))
     pos = _emergence_positions(out_dir, stem, len(spec.get("agents", [])) + len(spec.get("females", [])))
+    if pos is None and any(e.get("kind") == "emergence_at_pool" for e in spec.get("expectations", [])):
+        pos = emergence_positions_via_api(spec)   # the state API makes it observable without --debug
     if pos is not None:
         obs["emergence_positions"] = pos
     return obs

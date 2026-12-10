@@ -117,3 +117,8 @@ The animation (`viz.cpp`) and the `--debug` Parquet view (`debug_parquet_writer.
 P3b (stable ids for pools, cohorts and swarms, plan D8) was built inside the binding work: pool ids are kept and flagged removed, cohorts carry a monotonic `uid` (`assign_uids`), swarms have a monotonic id; S16–S18 and the edit scenarios S36–S38 are green on those ids.
 
 P3 (migrating the scenario harness `abm/tests/scenarios/harness.py` and its 32 scenarios to the API) has not been started. The harness tests cannot run in this worktree: they regenerate the synthetic AOI from `data/accra-coastal-test`, which exists only in the main checkout (`test_q_package`, `test_bite_scenarios` and others error for that reason), and `data/` is protected. Needs a decision before starting.
+
+
+## P3 (alcance real)
+
+De las 70 expectativas de los 32 escenarios solo una estaba `pending`: `emergence_at_pool` de E07, que exigía `--debug`. Ahora se observa por la API (`emergence_positions_via_api`, en un proceso hijo por el conflicto de Arrow) y lo cubre `test_e07_emergence_is_observable_through_the_state_api_without_debug`. El resto del harness sigue por la ruta del manifiesto a propósito: sus tests verifican esa ruta (bytes idénticos, manifiesto, GIF, bandera `--debug`). Línea base del harness en serie: 119 pasan, 1 xfail. `data/accra-coastal-test` es un enlace simbólico local (ignorado por git) al checkout principal. Con `-n` el harness da errores por una carrera al regenerar el AOI sintético: se ejecuta en serie.
