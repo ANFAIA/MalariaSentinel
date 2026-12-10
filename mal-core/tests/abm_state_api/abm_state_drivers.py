@@ -117,8 +117,22 @@ class BindingStateApi(EmptyStateApi):
         self._engines: dict[str, Any] = {}
 
     def _spec(self, profile: str, seed: int, days: int) -> dict:
-        if profile != "reference":
+        if profile not in ("reference", "load"):
             raise NotImplementedError(f"empty SUT: operation 'create_engine({profile})' is not implemented yet")
+        spec = self._reference_spec(seed, days)
+        if profile == "load":
+            # Larger load on the same 8 x 8 map, kept inside x 0.4-5.6 km, y 1.2-6.4 km so that
+            # some cells stay empty.
+            spec["adults"] = [{"x": 400.0 + (i * 137) % 5200, "y": 1200.0 + (i * 211) % 5200,
+                               "sex": "female" if i % 2 else "male", "inseminated": bool(i % 2),
+                               "state": "HOST_SEEKING"} for i in range(400)]
+            spec["people"] = [{"x": 450.0 + (i * 173) % 5100, "y": 1250.0 + (i * 229) % 5100} for i in range(60)]
+            spec["pools"] = [{"x": 1500.0 + 900.0 * k, "y": 2000.0 + 700.0 * k} for k in range(5)]
+            spec["aquatic"] = [{"stage": "larva", "instar": 2, "count": 50, "pool": k} for k in range(5)]
+            spec["swarm_sites"] = [{"x": 1800.0 + 800.0 * k, "y": 2600.0 + 600.0 * k, "capacity": 60} for k in range(4)]
+        return spec
+
+    def _reference_spec(self, seed: int, days: int) -> dict:
         return dict(
             seed=seed, days=days, env_path=str(self._fx / "tiny_env.nc"), bbox=self._BBOX,
             resolution_m=1000,
@@ -247,6 +261,23 @@ class BindingStateApi(EmptyStateApi):
             if c["path"] == path:
                 return c
         raise Rejected("NOT_FOUND", "no existe")
+
+    def read_cells(self, engine, cells, kinds):
+        e = self._engines[engine]
+        rows, cols = 8, 8
+        for r, c in cells:
+            if not (0 <= r < rows and 0 <= c < cols):
+                raise Rejected("OUT_OF_MAP", "fuera del mapa")
+        wanted = {tuple(c) for c in cells}
+        out = {}
+        for kind in kinds:
+            seen, items = set(), []
+            for it in self._call(lambda: getattr(e, self._READERS[kind])()):
+                if tuple(it["cell"]) in wanted and it["id"] not in seen:
+                    seen.add(it["id"])
+                    items.append(it)
+            out[kind] = items
+        return out
 
     def state_dump(self, engine):
         """Complete state at the last completed day: every reading that is state."""
