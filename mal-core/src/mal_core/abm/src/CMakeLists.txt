@@ -1,6 +1,7 @@
 # src/CMakeLists.txt — mal_abm_fast core library + CLI binary
 
 add_library(mal_abm_fast_core STATIC
+    config_json.cpp
     env_reader.cpp
     prng.cpp
     eip.cpp
@@ -99,5 +100,6 @@ find_package(Python 3.12 COMPONENTS Interpreter Development.Module QUIET)
 find_package(pybind11 CONFIG QUIET)
 if(pybind11_FOUND AND Python_FOUND)
     pybind11_add_module(mal_abm_state pybind_module.cpp)
+    target_compile_definitions(mal_abm_state PRIVATE MAL_UNUSED_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_unused.txt")
     target_link_libraries(mal_abm_state PRIVATE mal_abm_fast_core mal_abm_fast::warnings)
 endif()

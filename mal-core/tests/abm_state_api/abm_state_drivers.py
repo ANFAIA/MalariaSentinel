@@ -215,16 +215,38 @@ class BindingStateApi(EmptyStateApi):
                 "estadísticas": "read_stats"}
 
     def read_state(self, engine, kind, filt, day):
-        if filt or (day is not None and kind != "picaduras") or kind not in self._READERS:
+        if kind == "constantes":
+            e = self._engines[engine]
+            got = self._read_constant(e, filt)
+            if isinstance(got, list):
+                return {"completed_days": e.completed_days(), "items": got, "mark": None}
+            return got
+        if (set(filt) - {"pool"}) or (day is not None and kind != "picaduras") or kind not in self._READERS:
             raise NotImplementedError(f"empty SUT: operation 'read_state({kind}, filter/day)' is not implemented yet")
         e = self._engines[engine]
         if kind == "picaduras" and day is not None and day != e.completed_days():
             raise Rejected("DAY_UNAVAILABLE", "ese día ya no está disponible")
         items = self._call(lambda: getattr(e, self._READERS[kind])())
+        if "pool" in filt:
+            items = [i for i in items if i.get("pool") == filt["pool"]]
         mark = f"fallido durante el día {e.broken_day()}" if e.is_broken() else None
         if kind == "estadísticas" and not items:
             mark = "sin días"
         return {"completed_days": e.completed_days(), "items": items, "mark": mark}
+
+    def constants_inventory(self):
+        e = next(iter(self._engines.values()), None) or self._m.create_engine(self._spec("reference", 7, 1))
+        return e.read_constants()
+
+    def _read_constant(self, e, filt):
+        items = self._call(e.read_constants)
+        path = filt.get("path")
+        if path is None:
+            return items
+        for c in items:
+            if c["path"] == path:
+                return c
+        raise Rejected("NOT_FOUND", "no existe")
 
     def state_dump(self, engine):
         """Complete state at the last completed day: every reading that is state."""

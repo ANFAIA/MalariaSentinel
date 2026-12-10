@@ -23,6 +23,9 @@
 #include "seeding.hpp"
 #include "mobility_hash.hpp"
 #include "config.hpp"
+#include "mal_abm_fast/config_json.hpp"
+#include <fstream>
+#include <set>
 
 namespace py = pybind11;
 using namespace mal_abm_fast;
@@ -473,6 +476,50 @@ py::list read_stats(Handle& h) {
     return out;
 }
 
+
+// The constants of the engine: every parsed key with its value, type and "unused" mark
+// (no engine source reads it). `species.<id>` is also offered as a table.
+py::list read_constants(Handle& h) {
+    h.guard_readable();
+    static const std::set<std::string> unused = [] {
+        std::set<std::string> u;
+        std::ifstream f(MAL_UNUSED_CONSTANTS_FILE);
+        for (std::string line; std::getline(f, line);) if (!line.empty()) u.insert(line);
+        return u;
+    }();
+    const auto j = config_to_json(load_config());
+    py::list out;
+    std::map<std::string, py::dict> tables;
+    for (auto it = j.begin(); it != j.end(); ++it) {
+        py::dict d;
+        py::object value;
+        std::string type;
+        const auto& v = it.value();
+        if (v.is_boolean()) { value = py::bool_(v.get<bool>()); type = "boolean"; }
+        else if (v.is_number_integer()) { value = py::int_(v.get<int64_t>()); type = "integer"; }
+        else if (v.is_number()) { value = py::float_(v.get<double>()); type = "number"; }
+        else if (v.is_string()) { value = py::str(v.get<std::string>()); type = "string"; }
+        else {
+            py::list l;
+            for (const auto& e : v) l.append(e.is_number_integer() ? py::object(py::int_(e.get<int64_t>())) : py::object(py::float_(e.get<double>())));
+            value = l; type = "list";
+        }
+        const std::string key = it.key();
+        d["path"] = key; d["value"] = value; d["type"] = type; d["unused"] = unused.count(key) > 0;
+        out.append(d);
+        if (key.rfind("species.", 0) == 0) {
+            const auto dot = key.find('.', 8);
+            if (dot != std::string::npos) {
+                const std::string t = key.substr(0, dot);
+                if (!tables.count(t)) { tables[t] = py::dict(); tables[t]["path"] = t; tables[t]["type"] = "table"; tables[t]["unused"] = false; tables[t]["value"] = py::dict(); }
+                tables[t]["value"].cast<py::dict>()[py::str(key.substr(dot + 1))] = value;
+            }
+        }
+    }
+    for (auto& kv : tables) out.append(kv.second);
+    return out;
+}
+
 // Raw columns of the adult SoA, as the engine stores them (no derived fields): the
 // independent oracle the tests compare the state reading against.
 py::dict raw_adult_columns(const Handle& h) {
@@ -519,6 +566,7 @@ PYBIND11_MODULE(mal_abm_state, m) {
         .def("read_cohorts", &read_cohorts)
         .def("read_swarms", &read_swarms)
         .def("read_stats", &read_stats)
+        .def("read_constants", &read_constants)
         // Oracle for tests: the engine's own counters, read by another path than read_mosquitos.
         .def("engine_reference", [](const Handle& h) {
             py::dict d;
