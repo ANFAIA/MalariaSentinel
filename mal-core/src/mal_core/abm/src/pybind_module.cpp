@@ -21,6 +21,8 @@
 #include "engine.hpp"
 #include "aoi.hpp"
 #include "seeding.hpp"
+#include "mobility_hash.hpp"
+#include "config.hpp"
 
 namespace py = pybind11;
 using namespace mal_abm_fast;
@@ -263,6 +265,8 @@ std::unique_ptr<Handle> create_engine(const py::dict& spec) {
         ScenarioHuman hs;
         hs.x = h["x"].cast<double>();
         hs.y = h["y"].cast<double>();
+        hs.state = get<std::string>(h, "state", "SUSCEPTIBLE");
+        hs.timer_days = get<double>(h, "timer_days", 0.0);
         sc->humans.push_back(hs);
     }
     SeedingConfig cfg;
@@ -277,9 +281,19 @@ std::unique_ptr<Handle> create_engine(const py::dict& spec) {
     h->start = start;
     h->max_days = sc->days;
     h->threads = get<int>(spec, "threads", 0);
+    TransmissionParams tp;
+    if (get<bool>(spec, "transmission", false)) {
+        tp.enabled = true;
+        tp.immunity_enabled = get<bool>(spec, "immunity", false);
+    }
     h->engine = std::make_unique<Engine>(aoi, spec["env_path"].cast<std::string>(), rng, start, 0, cfg,
-                                         get<std::string>(spec, "hosts_path", ""), "", TransmissionParams{},
+                                         get<std::string>(spec, "hosts_path", ""), "", tp,
                                          PoolRunOptions{sc->seed, ""});
+    if (HumanCompartmentGrid* g = h->engine->human_population_mutable()) {
+        MobilityConfig mc = make_mobility_config(load_config().mobility);
+        if (!get<bool>(spec, "mobility", false)) mc.out_radius_person_m = 0.0f;   // the reference field has it off
+        g->set_mobility(mc);
+    }
     h->engine->set_heuristic_mode(HeuristicMode::ORACLE);
     if (!capacities.empty()) h->engine->submodel_mutable().set_swarm_capacities(capacities);
     const int64_t cap = get<int64_t>(spec, "population_limit", 0);

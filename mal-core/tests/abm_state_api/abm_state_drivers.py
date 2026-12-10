@@ -140,11 +140,17 @@ class BindingStateApi(EmptyStateApi):
         )
 
     def create_engine(self, name, profile="reference", seed=7, days=30, **options):
-        known = {"population_limit", "threads"}
-        if set(options) - known:
+        known = {"population_limit", "threads", "mobility", "transmission", "immunity"}
+        shaped = {"people", "infectious"}
+        if set(options) - known - shaped:
             raise NotImplementedError("empty SUT: operation 'create_engine(options)' is not implemented yet")
         spec = self._spec(profile, seed, days)
         spec.update({k: v for k, v in options.items() if k in known})
+        if "people" in options or "infectious" in options:
+            n = options.get("people", len(spec["people"]))
+            spec["people"] = [{"x": 500.0 + 600.0 * (i % 12), "y": 900.0 + 500.0 * (i // 12 % 12) + 37.0 * (i % 5),
+                               "state": "INFECTIOUS" if i < options.get("infectious", 0) else "SUSCEPTIBLE",
+                               "timer_days": 5.0 if i < options.get("infectious", 0) else 0.0} for i in range(n)]
         self._engines[name] = self._m.create_engine(spec)
 
     _TEXT = {
@@ -209,9 +215,11 @@ class BindingStateApi(EmptyStateApi):
                 "estadísticas": "read_stats"}
 
     def read_state(self, engine, kind, filt, day):
-        if filt or day is not None or kind not in self._READERS:
+        if filt or (day is not None and kind != "picaduras") or kind not in self._READERS:
             raise NotImplementedError(f"empty SUT: operation 'read_state({kind}, filter/day)' is not implemented yet")
         e = self._engines[engine]
+        if kind == "picaduras" and day is not None and day != e.completed_days():
+            raise Rejected("DAY_UNAVAILABLE", "ese día ya no está disponible")
         items = self._call(lambda: getattr(e, self._READERS[kind])())
         mark = f"fallido durante el día {e.broken_day()}" if e.is_broken() else None
         if kind == "estadísticas" and not items:
@@ -227,6 +235,11 @@ class BindingStateApi(EmptyStateApi):
         return out
 
     def read_one(self, engine, kind, id):
+        if kind == "persona":
+            for p in self._call(lambda: self._engines[engine].read_people()):
+                if p["id"] == id:
+                    return p
+            raise Rejected("NOT_FOUND", "no existe")
         if kind != "mosquito":
             raise NotImplementedError(f"empty SUT: operation 'read_one({kind})' is not implemented yet")
         for m in self._call(lambda: self._engines[engine].read_mosquitos()):
