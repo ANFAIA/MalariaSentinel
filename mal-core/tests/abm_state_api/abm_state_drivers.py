@@ -122,10 +122,11 @@ class BindingStateApi(EmptyStateApi):
         return dict(
             seed=seed, days=days, env_path=str(self._fx / "tiny_env.nc"), bbox=self._BBOX,
             resolution_m=1000,
-            pools=[{"x": 2500.0, "y": 2500.0}, {"x": 5500.0, "y": 5500.0}],
+            pools=[{"x": 2400.0, "y": 2800.0}, {"x": 3200.0, "y": 3400.0}],
             adults=[{"x": 1500.0 + 300.0 * (i % 20), "y": 2000.0 + 200.0 * (i % 20),
                      "sex": "female" if i % 2 else "male",
-                     "inseminated": bool(i % 2)} for i in range(60)],
+                     "inseminated": bool(i % 2),
+                     "state": ("GRAVID", "BLOOD_FED", "RESTING", "HOST_SEEKING", "EGG_MATURING", "BLOOD_FED")[i % 6]} for i in range(60)],
             aquatic=[{"stage": "pupa", "count": 12, "pool": 0, "development": 0.3},
                      {"stage": "pupa", "count": 8, "pool": 1, "development": 0.0},
                      {"stage": "larva", "instar": 4, "count": 600, "pool": 0, "development": 0.55},
@@ -203,13 +204,27 @@ class BindingStateApi(EmptyStateApi):
         for e in self._engines.values():
             e.release_all()
 
+    _READERS = {"mosquitos": "read_mosquitos", "personas": "read_people", "picaduras": "read_bites",
+                "charcas": "read_pools", "cohortes": "read_cohorts", "enjambres": "read_swarms",
+                "estadísticas": "read_stats"}
+
     def read_state(self, engine, kind, filt, day):
-        if filt or day is not None or kind not in ("mosquitos", "personas"):
+        if filt or day is not None or kind not in self._READERS:
             raise NotImplementedError(f"empty SUT: operation 'read_state({kind}, filter/day)' is not implemented yet")
         e = self._engines[engine]
-        items = self._call(lambda: e.read_mosquitos() if kind == "mosquitos" else e.read_people())
+        items = self._call(lambda: getattr(e, self._READERS[kind])())
         mark = f"fallido durante el día {e.broken_day()}" if e.is_broken() else None
+        if kind == "estadísticas" and not items:
+            mark = "sin días"
         return {"completed_days": e.completed_days(), "items": items, "mark": mark}
+
+    def state_dump(self, engine):
+        """Complete state at the last completed day: every reading that is state."""
+        e = self._engines[engine]
+        out = {"completed_days": e.completed_days()}
+        for kind in ("mosquitos", "personas", "picaduras", "charcas", "cohortes", "enjambres", "estadísticas"):
+            out[kind] = self._call(lambda: getattr(e, self._READERS[kind])())
+        return out
 
     def read_one(self, engine, kind, id):
         if kind != "mosquito":

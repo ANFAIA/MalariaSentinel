@@ -17,3 +17,12 @@ S13d
 S44a
 S45a
 S45b
+S3
+S4
+S4b
+S6
+S8a
+S8b
+S10
+S16
+S18

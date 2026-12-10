@@ -39,6 +39,8 @@ GonotrophicState parse_state(const std::string& s) {
     if (s == "RESTING") return GonotrophicState::RESTING;
     if (s == "BLOOD_FED") return GonotrophicState::BLOOD_FED;
     if (s == "MATE_SEEKING") return GonotrophicState::MATE_SEEKING;
+    if (s == "EGG_MATURING") return GonotrophicState::EGG_MATURING;
+    if (s == "OVIPOSITION_SEEKING") return GonotrophicState::OVIPOSITION_SEEKING;
     throw std::invalid_argument("unknown gonotrophic state: " + s);
 }
 
@@ -80,6 +82,8 @@ struct Handle {
     int hold_day = -1;
     std::thread worker;
     int stop_target = -1;
+    struct DayRecord { int day; int64_t adults, births, deaths, immatures, bitten; std::map<std::string, int64_t> pbs; };
+    std::vector<DayRecord> history;
 
     ~Handle() { release_all(); }
 
@@ -106,6 +110,7 @@ struct Handle {
             }
             try {
                 engine->step();
+                record_day();
             } catch (const std::exception& e) {
                 broken = true; broken_day = next;
                 broken_msg = std::string(e.what()).find("max-population") != std::string::npos
@@ -115,6 +120,24 @@ struct Handle {
             }
         }
         running = false;
+    }
+
+    void record_day() {
+        DayRecord r{completed(), 0, 0, 0, 0, 0, {}};
+        const DailyStats& st = engine->last_day_stats();
+        r.adults = st.n_adults; r.births = st.n_births; r.deaths = st.n_deaths;
+        if (const PoolRuntime* pr = engine->pools()) {
+            const auto& b = pr->bank();
+            r.immatures = static_cast<int64_t>(b.total_by_stage(AquaticStage::EGG) + b.total_by_stage(AquaticStage::LARVA) +
+                                               b.total_by_stage(AquaticStage::PUPA));
+        }
+        static const char* pn[] = {"susceptible", "expuesto", "infeccioso", "recuperado"};
+        if (const HumanCompartmentGrid* g = engine->human_population()) {
+            const HumanSoA& hs = g->people();
+            for (size_t i = 0; i < hs.size(); ++i) r.pbs[pn[hs.state[i] < 4 ? hs.state[i] : 0]]++;
+        }
+        for (const auto& e : engine->submodel().bite_ledger().events_today()) if (e.human_id >= 0) r.bitten++;
+        history.push_back(std::move(r));
     }
 
     void guard_idle() {
@@ -302,8 +325,129 @@ py::list read_people(Handle& h) {
         p["id"] = s.human_id[i];
         p["pos_x_m"] = static_cast<double>(s.cur_x[i]);
         p["pos_y_m"] = static_cast<double>(s.cur_y[i]);
-        p["state"] = static_cast<int>(s.state[i]);
+        static const char* pn[] = {"susceptible", "expuesto", "infeccioso", "recuperado"};
+        const uint8_t st = s.state[i];
+        p["state"] = pn[st < 4 ? st : 0];
+        p["days_left"] = st == 0 ? py::object(py::none()) : py::object(py::int_(static_cast<int>(s.timer[i])));
+        p["sex"] = s.male[i] ? "male" : "female";
+        p["home_x_m"] = static_cast<double>(s.home_x[i]);
+        p["home_y_m"] = static_cast<double>(s.home_y[i]);
+        {
+            const int32_t W = h.engine->aoi().cells_per_side();
+            p["home_cell"] = py::make_tuple(s.cell_id[i] / W, s.cell_id[i] % W);
+            int32_t r = 0, c = 0;
+            xy_to_cell(h.engine->aoi(), s.cur_x[i], s.cur_y[i], r, c);
+            p["cell"] = py::make_tuple(r, c);
+        }
         out.append(p);
+    }
+    return out;
+}
+
+
+py::list read_bites(Handle& h) {
+    h.guard_readable();
+    py::list out;
+    for (const auto& e : h.engine->submodel().bite_ledger().events_today()) {
+        py::dict b;
+        b["mosquito"] = e.mosquito_uid;
+        if (e.human_id >= 0) b["person"] = py::cast(e.human_id); else b["person"] = "animal";
+        b["day_phase"] = static_cast<int>(e.phase);
+        b["cell"] = py::make_tuple(e.row, e.col);
+        b["pos_x_m"] = static_cast<double>(e.x);
+        b["pos_y_m"] = static_cast<double>(e.y);
+        b["exposed"] = e.new_infection;
+        out.append(b);
+    }
+    return out;
+}
+
+py::list read_pools(Handle& h) {
+    h.guard_readable();
+    py::list out;
+    const PoolRuntime* pr = h.engine->pools();
+    if (!pr) return out;
+    const IPoolWorld& w = pr->world();
+    const int32_t W = pr->grid_w();
+    static const char* tn[] = {"open", "crop", "urban", "surface", "wetland"};
+    for (size_t i = 0; i < w.size(); ++i) {
+        const Pool& p = w.pool(static_cast<uint32_t>(i));
+        py::dict d;
+        d["id"] = static_cast<int64_t>(p.id);
+        d["pos_x_m"] = static_cast<double>(p.x);
+        d["pos_y_m"] = static_cast<double>(p.y);
+        d["cell"] = py::make_tuple(static_cast<int>(p.cell) / W, static_cast<int>(p.cell) % W);
+        d["area_m2"] = static_cast<double>(p.area_m2);
+        d["type"] = tn[static_cast<int>(p.type)];
+        d["wet"] = w.is_wet(p.id);
+        d["dry_streak_days"] = w.dry_streak_days(p.id);
+        d["eggs"] = static_cast<int64_t>(pr->bank().count_by_stage(p.id, AquaticStage::EGG));
+        d["larvae"] = static_cast<int64_t>(pr->bank().count_by_stage(p.id, AquaticStage::LARVA));
+        d["pupae"] = static_cast<int64_t>(pr->bank().count_by_stage(p.id, AquaticStage::PUPA));
+        out.append(d);
+    }
+    return out;
+}
+
+py::list read_cohorts(Handle& h) {
+    h.guard_readable();
+    py::list out;
+    const PoolRuntime* pr = h.engine->pools();
+    if (!pr) return out;
+    static const char* sn[] = {"huevo", "larva", "pupa"};
+    int64_t i = 0;
+    for (const auto& c : pr->bank().subcohorts()) {
+        const int64_t id = i++;
+        if (c.count <= 0) continue;
+        py::dict d;
+        d["id"] = id;
+        d["pool"] = static_cast<int64_t>(c.pool_id);
+        d["arrival_day"] = c.arrival_day;
+        d["stage"] = sn[static_cast<int>(c.stage)];
+        d["instar"] = static_cast<int>(c.instar);
+        d["n"] = c.count;
+        out.append(d);
+    }
+    return out;
+}
+
+py::list read_swarms(Handle& h) {
+    h.guard_readable();
+    py::list out;
+    const SwarmSiteField* f = h.engine->submodel().swarm_field();
+    if (!f) return out;
+    const MosquitoSoA& s = h.engine->submodel().soa();
+    const auto& caps = h.engine->submodel().swarm_capacities();
+    const auto& sites = f->sites();
+    for (size_t k = 0; k < sites.size(); ++k) {
+        int64_t occ = 0;
+        for (int64_t i = 0; i < s.n_alive; ++i)
+            if (s.stage[i] == 1 && s.sex[i] == 0 && s.swarm_site_id[i] == sites[k].id) ++occ;
+        py::dict d;
+        d["id"] = sites[k].id;
+        d["pos_x_m"] = sites[k].x_m;
+        d["pos_y_m"] = sites[k].y_m;
+        int32_t r = 0, c = 0;
+        xy_to_cell(h.engine->aoi(), sites[k].x_m, sites[k].y_m, r, c);
+        d["cell"] = py::make_tuple(r, c);
+        d["capacity"] = k < caps.size() ? caps[k] : static_cast<int64_t>(0);
+        d["occupancy"] = occ;
+        out.append(d);
+    }
+    return out;
+}
+
+py::list read_stats(Handle& h) {
+    h.guard_readable();
+    py::list out;
+    for (const auto& r : h.history) {
+        py::dict d;
+        d["day"] = r.day; d["adults"] = r.adults; d["births"] = r.births; d["deaths"] = r.deaths;
+        d["immatures_total"] = r.immatures; d["people_bitten"] = r.bitten;
+        py::dict pbs;
+        for (const auto& kv : r.pbs) pbs[py::str(kv.first)] = kv.second;
+        d["people_by_state"] = pbs;
+        out.append(d);
     }
     return out;
 }
@@ -349,6 +493,11 @@ PYBIND11_MODULE(mal_abm_state, m) {
         .def("read_mosquitos", &read_mosquitos)
         .def("raw_adult_columns", [](const Handle& h) { return raw_adult_columns(h); })
         .def("read_people", &read_people)
+        .def("read_bites", &read_bites)
+        .def("read_pools", &read_pools)
+        .def("read_cohorts", &read_cohorts)
+        .def("read_swarms", &read_swarms)
+        .def("read_stats", &read_stats)
         // Oracle for tests: the engine's own counters, read by another path than read_mosquitos.
         .def("engine_reference", [](const Handle& h) {
             py::dict d;
