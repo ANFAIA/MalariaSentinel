@@ -6,7 +6,7 @@ the docstring. Red harness: every test must fail with NotImplementedError from
 the empty SUT. Do not edit these files to make a test pass (ATDD rule).
 """
 from abm_state_dsl import *  # noqa: F401,F403
-from abm_state_dsl import expected_cell  # noqa: F401
+from abm_state_dsl import REFERENCE_GRID, SEEDS_20, expected_cell  # noqa: F401
 
 
 def test_S20a_todo_lo_que_hay_en_una_celda(w):
@@ -17,11 +17,14 @@ def test_S20a_todo_lo_que_hay_en_una_celda(w):
     Entonces recibo exactamente los mosquitos, personas, charcas y enjambres situados en esa celda, y ninguno de otras
     """
     given_load_field(w, seed=7)
-    got = when_read_cells(w, [(3, 4)])
-    for kind, items in got.items():
-        assert all(i["cell"] == (3, 4) for i in items), kind
-    everything = when_read(w, "mosquitos")["items"]
-    assert len(got["mosquitos"]) == sum(1 for m in everything if m["cell"] == (3, 4))
+    cell = (3, 4)
+    got = when_read_cells(w, [cell])
+    for kind in ("mosquitos", "personas", "charcas", "enjambres"):
+        assert all(i["cell"] == cell for i in got[kind]), kind
+        everything = when_read(w, kind)["items"]
+        expect = sorted(i["id"] for i in everything if i["cell"] == cell)
+        assert sorted(i["id"] for i in got[kind]) == expect, kind
+    assert got["mosquitos"], "precondition: the cell holds mosquitos in the load field"
 
 
 def test_S20b_un_conjunto_de_celdas(w):
@@ -48,9 +51,11 @@ def test_S20c_una_celda_vacia(w):
     Entonces recibo listas vacías
     """
     given_load_field(w, seed=7)
-    empty = next(c for c in ((r, k) for r in range(8) for k in range(8))
-                 if not any(when_read_cells(w, [c]).values()))
-    for items in when_read_cells(w, [empty]).values():
+    rows, cols = REFERENCE_GRID
+    empties = [(r, c) for r in range(rows) for c in range(cols)
+               if not any(when_read_cells(w, [(r, c)]).values())]
+    assert empties, "precondition: the load field has at least one empty cell"
+    for items in when_read_cells(w, [empties[0]]).values():
         then_empty(w, items)
 
 
@@ -66,7 +71,7 @@ def test_S20d_una_celda_fuera_de_la_rejilla(w):
     then_rejected(w, "OUT_OF_MAP", "fuera del mapa")
 
 
-def test_S21a_una_entidad_se_encuentra_en_la_celda_donde_esta_pr(w):
+def test_S21a_una_entidad_se_encuentra_en_la_celda_donde_esta_prueba_dura(w):
     """S21a — Una entidad se encuentra en la celda donde está (prueba dura)
 
     Dado el campo ancho con un mosquito, una persona, una charca y un enjambre en posiciones conocidas,
@@ -77,18 +82,30 @@ def test_S21a_una_entidad_se_encuentra_en_la_celda_donde_esta_pr(w):
     """
     rows, cols = 779, 551
     given_wide_field(w, seed=7)
-    # cells near latitude 4.6, 8.0 and 11.4, east and north borders (row = rows-1-floor(y/cell))
-    targets = [(768, 100), (389, 275), (11, 500), (11, 550), (0, 300)]
+    # near latitude 4.6, 8.0 and 11.4 (rows 768, 389, 11), plus east and north borders
+    spots = [(768, 100), (389, 275), (11, 500)]
     placed = []
-    for (r, c) in targets:
+    for (r, c) in spots:
         x, y = (c + 0.5) * 1000.0, (rows - 1 - r + 0.5) * 1000.0
         assert expected_cell(x, y, rows, cols) == (r, c)
-        placed.append(((r, c), when_add(w, "mosquito", {"sex": "female", "pos_x_m": x, "pos_y_m": y})["id"]))
-    for (cell, mid) in placed:
-        here = when_read_cells(w, [cell], kinds=("mosquitos",))["mosquitos"]
-        assert mid in [m["id"] for m in here]
-        assert all(mid not in [m["id"] for m in when_read_cells(w, [o], kinds=("mosquitos",))["mosquitos"]]
-                   for (o, _) in placed if o != cell)
+        placed.append(((r, c), x, y))
+    placed.append(((300, 550), cols * 1000.0 - 1.0, (rows - 1 - 300 + 0.5) * 1000.0))     # east border, inside
+    placed.append(((0, 300), 300500.0, rows * 1000.0))                                    # north border, inside
+    for cell, x, y in placed:
+        assert expected_cell(x, y, rows, cols) == cell
+    ids = {}
+    for cell, x, y in placed:
+        ids[(cell, "mosquitos")] = when_add(w, "mosquito", {"sex": "female", "pos_x_m": x, "pos_y_m": y})["id"]
+        ids[(cell, "personas")] = when_add(w, "persona", {"home_cell": cell, "sex": "female"})["id"]
+        ids[(cell, "charcas")] = when_add(w, "charca", {"pos_x_m": x, "pos_y_m": y, "area_m2": 50.0, "type": "permanent"})["id"]
+        ids[(cell, "enjambres")] = when_add(w, "enjambre", {"pos_x_m": x, "pos_y_m": y, "capacity": 10})["id"]
+    for cell, _, _ in placed:
+        got = when_read_cells(w, [cell])
+        for kind in ("mosquitos", "personas", "charcas", "enjambres"):
+            assert ids[(cell, kind)] in [i["id"] for i in got[kind]], (cell, kind)
+            for other, _, _ in placed:
+                if other != cell:
+                    assert ids[(other, kind)] not in [i["id"] for i in got[kind]], (cell, other, kind)
 
 
 def test_S21b_la_rejilla_de_densidad_cuenta_en_la_misma_celda(w):
@@ -100,11 +117,14 @@ def test_S21b_la_rejilla_de_densidad_cuenta_en_la_misma_celda(w):
     """
     rows, cols = 779, 551
     given_wide_field(w, seed=7)
-    x, y = (275 + 0.5) * 1000.0, (rows - 1 - 389 + 0.5) * 1000.0
-    mid = when_add(w, "mosquito", {"sex": "female", "pos_x_m": x, "pos_y_m": y})["id"]
-    grid = w.sut.read_density_grid(w.main)
-    assert grid[389][275] >= 1
-    assert grid[389][275] == len(when_read_cells(w, [(389, 275)], kinds=("mosquitos",))["mosquitos"])
+    cells = [(768, 100), (389, 275), (11, 500)]
+    for (r, c) in cells:
+        when_add(w, "mosquito", {"sex": "female", "pos_x_m": (c + 0.5) * 1000.0,
+                                 "pos_y_m": (rows - 1 - r + 0.5) * 1000.0})
+    grid = read_density_grid(w)
+    for (r, c) in cells:
+        here = len(when_read_cells(w, [(r, c)], kinds=("mosquitos",))["mosquitos"])
+        assert here >= 1 and grid[r][c] == here, (r, c)
 
 
 def test_S21c_la_siembra_cae_en_la_celda_elegida(w):
@@ -115,12 +135,13 @@ def test_S21c_la_siembra_cae_en_la_celda_elegida(w):
     Entonces cada adulto sembrado se lee en su celda esperada
     """
     rows, cols = 779, 551
-    spec = {"adults": [{"lat": 8.0, "lon": -1.0, "sex": "female", "age_days": 2}]}
+    spec = {"adults": [{"lat": lat, "lon": -1.0, "sex": "female", "age_days": 2} for lat in (4.6, 8.0, 11.4)]}
     given_seeded_field(w, spec, wide=True)
     then_accepted(w)
-    m = when_read(w, "mosquitos")["items"][0]
-    # the expected cell is computed outside the engine from the sown metric position (plan §2)
-    assert m["cell"] == expected_cell(m["pos_x_m"], m["pos_y_m"], rows, cols)
+    for m in when_read(w, "mosquitos")["items"]:
+        # consistency: the cell read is the one containing the sown position, by the independent oracle
+        assert m["cell"] == expected_cell(m["pos_x_m"], m["pos_y_m"], rows, cols)
+    # OPEN (progress file): an oracle lat/lon -> metric cell independent of the engine is pending (P1b).
 
 
 def test_S22_combinar_filtros(w):
@@ -166,7 +187,7 @@ def test_S23b_agregado_por_celdas(w):
         then_sum_matches(w, [c[sex] for c in counts.values()], sum(1 for m in alive if m["sex"] == sex))
 
 
-def test_S24_animacion_vista_de_depuracion_y_escenarios_ven_lo_(w):
+def test_S24_animacion_vista_de_depuracion_y_escenarios_ven_lo_mismo(w):
     """S24 — Animación, vista de depuración y escenarios ven lo mismo
 
     Dado el campo de referencia con 10 días completados y semilla 7
@@ -176,18 +197,20 @@ def test_S24_animacion_vista_de_depuracion_y_escenarios_ven_lo_(w):
     given_reference_field(w, seed=7)
     when_run_until(w, 10)
     n_state = sum(1 for m in when_read(w, "mosquitos")["items"] if m["sex"] == "female")
-    assert n_state == w.sut.debug_view_count(w.main, "female_adults") == w.sut.animation_count(w.main, "female_adults")
+    assert n_state > 0
+    assert n_state == debug_view_count(w, w.main, "female_adults") == animation_count(w, w.main, "female_adults")
 
 
-def test_S25_migrar_un_consumidor_no_cambia_lo_que_produce_temp(w):
+def test_S25_migrar_un_consumidor_no_cambia_lo_que_produce_temporal(w):
     """S25 — Migrar un consumidor no cambia lo que produce (TEMPORAL)
 
     Dado una ejecución de referencia con semilla 7, con la referencia regenerada tras P1b
     Cuando la animación y la vista de depuración se generan leyendo el estado por la interfaz nueva
     Entonces son idénticas en contenido a las de antes de la migración
     """
-    before = w.sut.debug_view_count(None, "reference_output", seed=7, via="legacy")
-    after = w.sut.debug_view_count(None, "reference_output", seed=7, via="state_api")
+    before = consumer_output(w, "animation", 7, "legacy"), consumer_output(w, "debug_view", 7, "legacy")
+    after = consumer_output(w, "animation", 7, "state_api"), consumer_output(w, "debug_view", 7, "state_api")
+    assert all(before) and all(after), "precondition: both consumers produce output"
     then_outputs_equal(w, before, after)
 
 
@@ -198,9 +221,8 @@ def test_S26_coste_sin_uso(w):
     Cuando se ejecuta sin que nadie lea, edite ni pare, 15 veces alternando con y sin interfaz
     Entonces el límite superior del intervalo de confianza del 95 % del cociente entre las medianas de tiempo del bucle de días (con interfaz entre sin interfaz) es como máximo 1,02
     """
-    ratios = []
-    for _ in range(15):
-        with_api = w.sut.time_days_loop(profile="load", seed=7, threads=4, interface=True)
-        without = w.sut.time_days_loop(profile="load", seed=7, threads=4, interface=False)
-        ratios.append(with_api / without)
-    then_ratio_ci_upper_within(ratios, 1.02)
+    with_times, without_times = [], []
+    for _ in range(15):                                  # alternating, to cancel drift
+        with_times.append(time_days_loop(w, "load", 7, 4, with_state_api=True))
+        without_times.append(time_days_loop(w, "load", 7, 4, with_state_api=False))
+    then_median_time_within(with_times, without_times, percent=2.0, ci95=True)

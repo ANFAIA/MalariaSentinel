@@ -6,7 +6,7 @@ the docstring. Red harness: every test must fail with NotImplementedError from
 the empty SUT. Do not edit these files to make a test pass (ATDD rule).
 """
 from abm_state_dsl import *  # noqa: F401,F403
-from abm_state_dsl import expected_cell  # noqa: F401
+from abm_state_dsl import REFERENCE_GRID, SEEDS_20, expected_cell  # noqa: F401
 
 
 def test_S32a_anadir_un_mosquito(w):
@@ -19,18 +19,20 @@ def test_S32a_anadir_un_mosquito(w):
       Y se lee con exactamente los valores indicados, con posición y celda coherentes
     """
     given_reference_field(w)
-    when_run_until(w, 5)
+    seen = set()
+    for d in range(0, 6):
+        when_run_until(w, d)
+        seen |= {m["id"] for m in when_read(w, "mosquitos")["items"]}
     n0 = len(when_read(w, "mosquitos")["items"])
     r = when_add(w, "mosquito", {"sex": "female", "pos_x_m": 3500.0, "pos_y_m": 3500.0,
                                  "gonotrophic_state": "gravid", "age_days": 3})
     then_accepted(w)
-    items = when_read(w, "mosquitos")["items"]
-    assert len(items) == n0 + 1 == 21
-    used_before = {m["id"] for m in when_read(w, "mosquitos", day=5)["items"]} - {r["id"]}
-    assert r["id"] not in used_before
+    assert len(when_read(w, "mosquitos")["items"]) == n0 + 1
+    assert r["id"] not in seen
     m = when_read_one(w, "mosquito", r["id"])
-    assert (m["sex"], m["pos_x_m"], m["pos_y_m"], m["age_days"]) == ("female", 3500.0, 3500.0, 3)
-    assert m["cell"] == expected_cell(3500.0, 3500.0, 8, 8)
+    assert (m["sex"], m["pos_x_m"], m["pos_y_m"], m["age_days"], m["gonotrophic_state"]) == \
+        ("female", 3500.0, 3500.0, 3, "gravid")
+    assert m["cell"] == expected_cell(3500.0, 3500.0, *REFERENCE_GRID)
 
 
 def test_S32b_una_hembra_anadida_cambia_el_sistema(w):
@@ -47,6 +49,7 @@ def test_S32b_una_hembra_anadida_cambia_el_sistema(w):
             pool = when_read(w, "charcas", engine=e)["items"][0]
             when_add(w, "mosquito", {"sex": "female", "gonotrophic_state": "gravid",
                                      "pos_x_m": pool["pos_x_m"], "pos_y_m": pool["pos_y_m"]}, engine=e)
+            then_accepted(w)
         when_run_until(w, 8, engine=e)
         return sum(p["eggs"] for p in when_read(w, "charcas", engine=e)["items"][:1])
     then_mean_difference_over_seed_pairs(run, sign=+1)
@@ -64,7 +67,8 @@ def test_S32c_un_mosquito_anadido_persiste_y_envejece(w):
     r = when_add(w, "mosquito", {"sex": "female", "pos_x_m": 3500.0, "pos_y_m": 3500.0, "age_days": 3})
     when_run_until(w, 7)
     m = when_read_one(w, "mosquito", r["id"])
-    assert m is not None and m["id"] == r["id"] and m["age_days"] == 5
+    assert w.error is None, "precondition: the added female is still alive (choose another seed)"
+    assert m["id"] == r["id"] and m["age_days"] == 5
 
 
 def test_S33_quitar_un_mosquito(w):
@@ -124,9 +128,11 @@ def test_S34b_cambiar_el_estado_de_un_mosquito(w):
     """
     given_reference_field(w, seed=7)
     h = next(m for m in when_read(w, "mosquitos")["items"] if m["sex"] == "female")
-    when_edit(w, "mosquito", h["id"], {"gonotrophic_state": "gravid", "infection_state": "expuesto"})
+    new_state = "gravid" if h["gonotrophic_state"] != "gravid" else "fed"
+    when_edit(w, "mosquito", h["id"], {"gonotrophic_state": new_state, "infection_state": "expuesto"})
+    then_accepted(w)
     m = when_read_one(w, "mosquito", h["id"])
-    assert m["gonotrophic_state"] == "gravid" and m["infection_state"] == "expuesto"
+    assert m["gonotrophic_state"] == new_state and m["infection_state"] == "expuesto"
     assert m["incubation_progress"] == 0
 
 
@@ -156,7 +162,9 @@ def test_S35b_mover_una_persona(w):
     Entonces X recibe un identificador nuevo y el anterior deja de leerse
       Y se encuentra al filtrar por C2 y no por C1
     """
-    given_reference_field(w, seed=7, mobility=False)
+    given_mobility(w, False)
+    given_reference_field(w, seed=7)
+    before = {p["id"] for p in when_read(w, "personas")["items"]}
     x = when_read(w, "personas")["items"][0]
     c1 = x["home_cell"]
     c2 = (0, 0) if c1 != (0, 0) else (7, 7)
@@ -164,9 +172,12 @@ def test_S35b_mover_una_persona(w):
     then_accepted(w)
     when_read_one(w, "persona", x["id"])
     then_rejected(w, "NOT_FOUND", "no existe")
-    here = when_read_cells(w, [c2], kinds=("personas",))["personas"]
-    assert len(here) >= 1 and x["id"] not in [p["id"] for p in here]
-    assert all(p["id"] != x["id"] for p in when_read_cells(w, [c1], kinds=("personas",))["personas"])
+    after = when_read(w, "personas")["items"]
+    new_ids = {p["id"] for p in after} - before
+    assert len(new_ids) == 1
+    new_id = next(iter(new_ids))
+    assert new_id in [p["id"] for p in when_read_cells(w, [c2], kinds=("personas",))["personas"]]
+    assert new_id not in [p["id"] for p in when_read_cells(w, [c1], kinds=("personas",))["personas"]]
 
 
 def test_S35c_anadir_una_persona(w):
@@ -183,6 +194,8 @@ def test_S35c_anadir_una_persona(w):
     then_accepted(w)
     people = when_read(w, "personas")["items"]
     assert len(people) == 11 and r["id"] not in before
+    new = next(p for p in people if p["id"] == r["id"])
+    assert new["home_cell"] == (2, 2) and new["sex"] == "female"
     when_run_until(w, 2)
     assert r["id"] in {p["id"] for p in when_read(w, "personas")["items"]}
 
@@ -197,10 +210,12 @@ def test_S36a_anadir_una_charca(w):
     given_reference_field(w, seed=7)
     r = when_add(w, "charca", {"pos_x_m": 4500.0, "pos_y_m": 4500.0, "area_m2": 50.0, "type": "permanent"})
     then_accepted(w)
-    assert any(p["id"] == r["id"] for p in when_read_cells(w, [expected_cell(4500.0, 4500.0, 8, 8)],
-                                                           kinds=("charcas",))["charcas"])
+    p = when_read_one(w, "charca", r["id"])
+    assert p["area_m2"] == 50.0 and p["type"] == "permanent"
+    assert r["id"] in [q["id"] for q in when_read_cells(w, [expected_cell(4500.0, 4500.0, *REFERENCE_GRID)],
+                                                        kinds=("charcas",))["charcas"]]
     when_run_until(w, 3)
-    assert r["id"] in [p["id"] for p in when_read(w, "charcas")["items"]]
+    assert r["id"] in [q["id"] for q in when_read(w, "charcas")["items"]]
 
 
 def test_S36b_cambiar_el_area_de_una_charca(w):
@@ -232,15 +247,23 @@ def test_S36c_quitar_una_charca(w):
     """
     given_reference_field(w, seed=7)
     when_run_until(w, 5)
-    p = next(q for q in when_read(w, "charcas")["items"] if q["eggs"] + q["larvae"] + q["pupae"] > 0)
-    others = [q["id"] for q in when_read(w, "charcas")["items"] if q["id"] != p["id"]]
-    total_before = when_read(w, "estadísticas")["items"][-1]["immatures_total"]
+    mosq = when_read(w, "mosquitos")["items"]
+    holders = lambda pid: [m["id"] for m in mosq if m["destination_pool"] == pid]
+    pools = when_read(w, "charcas")["items"]
+    p = next((q for q in pools if q["eggs"] + q["larvae"] + q["pupae"] > 0 and holders(q["id"])), None)
+    assert p is not None, "precondition: a pool with immatures and with females that target it"
+    others = {q["id"] for q in pools if q["id"] != p["id"]}
+    immatures = lambda items: sum(q["eggs"] + q["larvae"] + q["pupae"] for q in items)
+    total_before = immatures(pools)
     when_remove(w, "charca", p["id"])
     then_accepted(w)
-    assert p["id"] not in [q["id"] for q in when_read(w, "charcas")["items"]]
+    after = when_read(w, "charcas")["items"]
+    assert p["id"] not in [q["id"] for q in after]
     assert all(c["pool"] != p["id"] for c in when_read(w, "cohortes")["items"])
-    assert all(m["destination_pool"] != p["id"] for m in when_read(w, "mosquitos")["items"])
-    assert [q["id"] for q in when_read(w, "charcas")["items"]] == others
+    assert immatures(after) == total_before - (p["eggs"] + p["larvae"] + p["pupae"])
+    now = {m["id"]: m for m in when_read(w, "mosquitos")["items"]}
+    assert all(now[i]["destination_pool"] in (None, "") for i in holders(p["id"]) if i in now)
+    assert {q["id"] for q in after} == others
     when_run_until(w, 8)
     assert p["id"] not in [q["id"] for q in when_read(w, "charcas")["items"]]
 
@@ -256,13 +279,16 @@ def test_S36d_mover_una_charca(w):
     given_reference_field(w, seed=7)
     when_run_until(w, 5)
     p = next(q for q in when_read(w, "charcas")["items"] if q["eggs"] + q["larvae"] + q["pupae"] > 0)
+    cohorts_before = sorted((c["arrival_day"], c["stage"], c["n"]) for c in when_read(w, "cohortes", {"pool": p["id"]})["items"])
     old = p["cell"]
     new = (0, 0) if old != (0, 0) else (7, 7)
     x, y = (new[1] + 0.5) * 1000.0, (7 - new[0] + 0.5) * 1000.0
     when_edit(w, "charca", p["id"], {"pos_x_m": x, "pos_y_m": y})
+    then_accepted(w)
     assert p["id"] in [q["id"] for q in when_read_cells(w, [new], kinds=("charcas",))["charcas"]]
     assert p["id"] not in [q["id"] for q in when_read_cells(w, [old], kinds=("charcas",))["charcas"]]
-    assert when_read(w, "cohortes", {"pool": p["id"]})["items"], "cohorts must travel with the pool"
+    cohorts_after = sorted((c["arrival_day"], c["stage"], c["n"]) for c in when_read(w, "cohortes", {"pool": p["id"]})["items"])
+    assert cohorts_after == cohorts_before
 
 
 def test_S36e_una_charca_anadida_recibe_huevos(w):
@@ -291,11 +317,13 @@ def test_S37a_anadir_una_cohorte(w):
     Entonces la charca suma 50 huevos más y la suma por etapas sigue coincidiendo con las estadísticas tras el siguiente día completado
     """
     given_reference_field(w, seed=7, cohort={"stage": "larva", "n": 100})
-    pool = when_read(w, "charcas")["items"][0]
-    before = pool["eggs"]
+    big = next(c for c in when_read(w, "cohortes")["items"] if c["stage"] == "larva" and c["n"] == 100)
+    pool = when_read_one(w, "charca", big["pool"])
+    eggs0, larvae0 = pool["eggs"], pool["larvae"]
     when_add(w, "cohorte", {"pool": pool["id"], "stage": "huevo", "n": 50})
     then_accepted(w)
-    assert when_read_one(w, "charca", pool["id"])["eggs"] == before + 50
+    after = when_read_one(w, "charca", pool["id"])
+    assert after["eggs"] == eggs0 + 50 and after["larvae"] == larvae0
     when_run_until(w, 1)
     stats = when_read(w, "estadísticas")["items"][-1]
     then_sum_matches(w, [q["eggs"] + q["larvae"] + q["pupae"] for q in when_read(w, "charcas")["items"]],
@@ -311,9 +339,11 @@ def test_S37b_reducir_una_cohorte(w):
     """
     given_reference_field(w, seed=7, cohort={"stage": "larva", "n": 100})
     c = next(x for x in when_read(w, "cohortes")["items"] if x["n"] == 100)
+    before = when_read_one(w, "charca", c["pool"])["larvae"]
     when_edit(w, "cohorte", c["id"], {"n": 10})
     then_accepted(w)
     assert when_read_one(w, "cohorte", c["id"])["n"] == 10
+    assert when_read_one(w, "charca", c["pool"])["larvae"] == before - 90
 
 
 def test_S37c_quitar_una_cohorte(w):
@@ -331,6 +361,8 @@ def test_S37c_quitar_una_cohorte(w):
     then_accepted(w)
     assert all(x["id"] != c["id"] for x in when_read(w, "cohortes")["items"])
     assert sum(q["eggs"] for q in when_read(w, "charcas")["items"]) == eggs_before - c["n"]
+    when_run_until(w, 4)
+    assert all(x["id"] != c["id"] for x in when_read(w, "cohortes")["items"])
 
 
 def test_S37d_una_cohorte_a_cero_desaparece(w):
@@ -347,7 +379,7 @@ def test_S37d_una_cohorte_a_cero_desaparece(w):
     assert all(x["id"] != c["id"] for x in when_read(w, "cohortes")["items"])
 
 
-def test_S37e_los_individuos_anadidos_siguen_en_los_dias_siguien(w):
+def test_S37e_los_individuos_anadidos_siguen_en_los_dias_siguientes(w):
     """S37e — Los individuos añadidos siguen en los días siguientes
 
     Dado el escenario S37a
@@ -355,13 +387,17 @@ def test_S37e_los_individuos_anadidos_siguen_en_los_dias_siguien(w):
     Entonces los 50 se leen todavía en esa charca (como huevos o ya como larvas), salvo los que hayan muerto
       Y el total no supera 50
     """
-    given_reference_field(w, seed=7, cohort={"stage": "larva", "n": 100})
-    pool = when_read(w, "charcas")["items"][0]
-    base = pool["eggs"] + pool["larvae"]
-    when_add(w, "cohorte", {"pool": pool["id"], "stage": "huevo", "n": 50})
-    when_run_until(w, 1)
-    after = when_read_one(w, "charca", pool["id"])
-    assert after["eggs"] + after["larvae"] <= base + 50
+    def pool_immatures(engine, pid):
+        q = when_read_one(w, "charca", pid, engine=engine)
+        return q["eggs"] + q["larvae"] + q["pupae"]
+    a = given_reference_field(w, seed=7, name="edit", cohort={"stage": "larva", "n": 100})
+    b = given_reference_field(w, seed=7, name="control", cohort={"stage": "larva", "n": 100})
+    pid = next(c for c in when_read(w, "cohortes", engine=a)["items"] if c["n"] == 100)["pool"]
+    when_add(w, "cohorte", {"pool": pid, "stage": "huevo", "n": 50}, engine=a)
+    when_run_until(w, 1, engine=a)
+    when_run_until(w, 1, engine=b)
+    gain = pool_immatures(a, pid) - pool_immatures(b, pid)
+    assert 0 < gain <= 50, f"the added 50 must still be there (minus deaths); gain was {gain}"
 
 
 def test_S38a_anadir_un_enjambre(w):
@@ -390,6 +426,7 @@ def test_S38b_reducir_la_capacidad_sin_pasar_de_la_ocupacion(w):
     """
     given_reference_field(w, seed=7, swarm={"capacity": 10, "males": 6})
     s = when_read(w, "enjambres")["items"][0]
+    assert s["capacity"] == 10 and s["occupancy"] == 6
     when_edit(w, "enjambre", s["id"], {"capacity": 8})
     then_accepted(w)
     assert when_read_one(w, "enjambre", s["id"])["capacity"] == 8
@@ -404,13 +441,17 @@ def test_S38c_quitar_un_enjambre_deja_sueltos_a_sus_machos(w):
       Y S no vuelve a leerse en ningún día posterior
     """
     given_reference_field(w, seed=7, swarm={"capacity": 10, "males": 5}, second_swarm=True)
-    s = when_read(w, "enjambres")["items"][0]
+    swarms = when_read(w, "enjambres")["items"]
+    assert len(swarms) == 2
+    s = next(x for x in swarms if x["occupancy"] == 5)
     members = [m["id"] for m in when_read(w, "mosquitos")["items"] if m.get("swarm_site_id") == s["id"]]
     assert len(members) == 5
     when_remove(w, "enjambre", s["id"])
     then_accepted(w)
     after = {m["id"]: m for m in when_read(w, "mosquitos")["items"]}
     assert all(after[i]["swarm_status"] == "suelto" for i in members)
+    assert s["id"] not in [x["id"] for x in when_read(w, "enjambres")["items"]]
+    when_run_until(w, 1)
     assert s["id"] not in [x["id"] for x in when_read(w, "enjambres")["items"]]
 
 
@@ -423,22 +464,23 @@ def test_S38d_los_machos_sueltos_vuelan_al_dia_siguiente(w):
       Y cada uno está en otro enjambre o suelto
       Y los que han muerto ya no se leen
     """
-    def setup(seed):
-        e = given_reference_field(w, seed=seed, name=f"j{seed}", swarm={"capacity": 10, "males": 5}, second_swarm=True)
-        s = when_read(w, "enjambres", engine=e)["items"][0]
-        members = [m["id"] for m in when_read(w, "mosquitos", engine=e)["items"] if m.get("swarm_site_id") == s["id"]]
-        pos0 = {m["id"]: (m["pos_x_m"], m["pos_y_m"]) for m in when_read(w, "mosquitos", engine=e)["items"]
-                if m["id"] in members}
-        when_remove(w, "enjambre", s["id"], engine=e)
-        return e, members, pos0
+    tested = 0
     for seed in SEEDS_20:
-        e, members, pos0 = setup(seed)
+        e = given_reference_field(w, seed=seed, name=f"j{seed}", swarm={"capacity": 10, "males": 5}, second_swarm=True)
+        s = next(x for x in when_read(w, "enjambres", engine=e)["items"] if x["occupancy"] == 5)
+        items = when_read(w, "mosquitos", engine=e)["items"]
+        members = [m["id"] for m in items if m.get("swarm_site_id") == s["id"]]
+        assert len(members) == 5, "precondition: five males in the swarm to remove"
+        pos0 = {m["id"]: (m["pos_x_m"], m["pos_y_m"]) for m in items if m["id"] in members}
+        when_remove(w, "enjambre", s["id"], engine=e)
         when_run_until(w, 1, engine=e)
         now = {m["id"]: m for m in when_read(w, "mosquitos", engine=e)["items"]}
         for i in members:
-            if i in now:
+            if i in now:                              # the dead are simply not read
+                tested += 1
                 assert (now[i]["pos_x_m"], now[i]["pos_y_m"]) != pos0[i]
-                assert now[i]["swarm_status"] in ("suelto", "en sitio")
+                assert now[i]["swarm_status"] in ("suelto", "en sitio") and now[i].get("swarm_site_id") != s["id"]
+    assert tested > 0, "no male survived to be checked in any seed"
 
 
 def test_S38e_reducir_la_capacidad_por_debajo_de_la_ocupacion(w):
@@ -450,6 +492,7 @@ def test_S38e_reducir_la_capacidad_por_debajo_de_la_ocupacion(w):
     """
     given_reference_field(w, seed=7, swarm={"capacity": 8, "males": 6})
     s = when_read(w, "enjambres")["items"][0]
+    assert s["capacity"] == 8 and s["occupancy"] == 6
     when_edit(w, "enjambre", s["id"], {"capacity": 4})
     then_rejected(w, "CAPACITY_EXCEEDED", "capacidad superada")
     assert when_read_one(w, "enjambre", s["id"])["capacity"] == 8
@@ -462,10 +505,12 @@ def test_S38f_los_machos_sueltos_siguen_volando_el_segundo_dia(w):
     Cuando continúo un día más
     Entonces cada macho que sigue vivo y suelto se lee en una posición distinta de la del día anterior
     """
+    tested = 0
     for seed in SEEDS_20:
         e = given_reference_field(w, seed=seed, name=f"k{seed}", swarm={"capacity": 10, "males": 5}, second_swarm=True)
-        s = when_read(w, "enjambres", engine=e)["items"][0]
+        s = next(x for x in when_read(w, "enjambres", engine=e)["items"] if x["occupancy"] == 5)
         members = [m["id"] for m in when_read(w, "mosquitos", engine=e)["items"] if m.get("swarm_site_id") == s["id"]]
+        assert len(members) == 5, "precondition: five males in the swarm to remove"
         when_remove(w, "enjambre", s["id"], engine=e)
         when_run_until(w, 1, engine=e)
         day1 = {m["id"]: m for m in when_read(w, "mosquitos", engine=e)["items"]}
@@ -473,7 +518,9 @@ def test_S38f_los_machos_sueltos_siguen_volando_el_segundo_dia(w):
         day2 = {m["id"]: m for m in when_read(w, "mosquitos", engine=e)["items"]}
         for i in members:
             if i in day1 and i in day2 and day1[i]["swarm_status"] == "suelto" and day2[i]["swarm_status"] == "suelto":
+                tested += 1
                 assert (day1[i]["pos_x_m"], day1[i]["pos_y_m"]) != (day2[i]["pos_x_m"], day2[i]["pos_y_m"])
+    assert tested > 0, "no male stayed loose for two days in any seed"
 
 
 def test_S39_forzamiento_editado(w):
@@ -495,8 +542,8 @@ def test_S39_forzamiento_editado(w):
         when_run_until(w, 10, engine=e)
         if edited:
             for d in range(6, 11):
-                assert w.sut.read_forcing(e, d, cell, "rain_mm") == 50.0
-        return sum(p["wet_area_m2"] for p in when_read(w, "charcas", {"cells": [cell]}, engine=e)["items"])
+                assert read_forcing(w, e, d, cell, "rain_mm") == 50.0
+        return sum(p["area_m2"] for p in when_read(w, "charcas", {"cells": [cell]}, engine=e)["items"] if p["wet"])
     then_mean_difference_over_seed_pairs(run, sign=+1)
 
 
@@ -514,13 +561,14 @@ def test_S40a_el_registro_anota_cada_edicion(w):
     pool = when_read(w, "charcas")["items"][0]
     when_remove(w, "charca", pool["id"])
     when_run_until(w, 10)
-    log = w.sut.read_edit_log(w.main)
+    log = read_edit_log(w)
     assert len(log) == 2
-    assert [(e["day"], e["op"]) for e in log] == [(3, "change_constant"), (6, "remove_entity")]
-    assert all("object" in e and "values" in e for e in log)
+    assert [e["day"] for e in log] == [3, 6]
+    assert log[0]["object"] == "adults.daily_mort_basal" and 0.80 in log[0]["values"].values()
+    assert log[1]["object"] == pool["id"] and log[1]["kind"] == "charca"
 
 
-def test_S40b_repetir_un_registro_de_ediciones_da_el_mismo_resul(w):
+def test_S40b_repetir_un_registro_de_ediciones_da_el_mismo_resultado(w):
     """S40b — Repetir un registro de ediciones da el mismo resultado
 
     Dado el registro de ediciones de S40a
@@ -533,10 +581,9 @@ def test_S40b_repetir_un_registro_de_ediciones_da_el_mismo_resul(w):
     when_run_until(w, 6)
     when_remove(w, "charca", when_read(w, "charcas")["items"][0]["id"])
     when_run_until(w, 10)
-    original = w.sut.state_dump(w.main)
-    log = w.sut.read_edit_log(w.main)
-    when_replay(w, log, seed=7, until=10)
-    then_state_equal(w, original, w.last)
+    original = dump_state(w)
+    when_replay(w, read_edit_log(w), seed=7, until=10)
+    then_state_equal(w, original, w.last["state"])
 
 
 def test_S41_una_edicion_cambia_el_sistema_de_poblacion(w):
@@ -556,6 +603,7 @@ def test_S41_una_edicion_cambia_el_sistema_de_poblacion(w):
                       "pos_x_m": (cells[i % len(cells)][1] + 0.5) * 1000.0,
                       "pos_y_m": (7 - cells[i % len(cells)][0] + 0.5) * 1000.0} for i in range(100)]
             when_add_batch(w, "mosquito", specs, engine=e)
+            then_accepted(w)
         when_run_until(w, 30, engine=e)
         return sum(1 for p in when_read(w, "personas", engine=e)["items"] if p["state"] == "infeccioso")
     then_mean_difference_over_seed_pairs(run, sign=+1)

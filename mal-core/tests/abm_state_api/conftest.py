@@ -15,6 +15,11 @@ from abm_state_dsl import World  # noqa: E402
 
 
 @pytest.fixture
-def w() -> World:
+def w():
     """A fresh world over the driver returned by `make_sut()`."""
-    return World(sut=make_sut())
+    world = World(sut=make_sut())
+    yield world
+    try:
+        world.sut.release_all()      # release held runs, stop every engine
+    except NotImplementedError:
+        pass

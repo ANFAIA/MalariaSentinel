@@ -6,7 +6,7 @@ the docstring. Red harness: every test must fail with NotImplementedError from
 the empty SUT. Do not edit these files to make a test pass (ATDD rule).
 """
 from abm_state_dsl import *  # noqa: F401,F403
-from abm_state_dsl import expected_cell  # noqa: F401
+from abm_state_dsl import REFERENCE_GRID, SEEDS_20, expected_cell  # noqa: F401
 
 
 def test_S0a_el_binding_devuelve_lo_que_calcula_el_motor(w):
@@ -20,12 +20,14 @@ def test_S0a_el_binding_devuelve_lo_que_calcula_el_motor(w):
     given_reference_field(w, seed=7)
     when_run_until(w, 3)
     state = when_read(w, "mosquitos")
-    ref = w.sut.cli_reference(seed=7, days=3)
-    assert state["completed_days"] == w.sut.completed_days(w.main) == ref["completed_days"] == 3
+    ref = reference_output(w, seed=7, days=3)
+    assert isinstance(state["items"], list)
+    assert state["completed_days"] == completed_days(w) == ref["completed_days"] == 3
     assert len(state["items"]) == ref["adults_alive"]
-    one = when_read_one(w, "mosquito", state["items"][0]["id"])
-    assert one == state["items"][0]
-    assert isinstance(len(state["items"]), int) and isinstance(one["pos_x_m"], float)
+    first = state["items"][0]
+    one = when_read_one(w, "mosquito", first["id"])
+    assert one == ref["mosquitos"][first["id"]]
+    assert isinstance(one["pos_x_m"], float) and isinstance(one["age_days"], int)
     assert isinstance(one["gonotrophic_state"], str)
 
 
@@ -37,10 +39,10 @@ def test_S0b_un_fallo_del_motor_llega_al_cliente_como_error(w):
     Entonces recibe un error con el mensaje del motor
       Y el cliente sigue funcionando
     """
-    given_reference_field(w, seed=7)
-    when_read_one(w, "mosquito", "identificador-que-rompe-el-motor")
-    assert w.error is not None or w.sut.is_broken(w.main) is False
-    assert w.sut.completed_days(w.main) == 0   # the client is still alive and usable
+    given_reference_field(w, seed=7, population_limit=1)
+    when_run_until(w, 10)
+    assert w.error is not None and w.error.text, "the engine's failure must reach the client with its message"
+    assert completed_days(w) >= 0             # the client is still alive and can ask again
 
 
 def test_S0c_lo_leido_es_una_copia(w):
@@ -54,8 +56,9 @@ def test_S0c_lo_leido_es_una_copia(w):
     when_run_until(w, 3)
     saved = when_read(w, "mosquitos")
     when_run_until(w, 5)
-    assert saved["completed_days"] == 3
-    assert when_read(w, "mosquitos")["completed_days"] == 5
+    control = given_reference_field(w, seed=7, name="control3")
+    when_run_until(w, 3, engine=control)
+    assert saved == when_read(w, "mosquitos", engine=control)   # still the day-3 state, whole
 
 
 def test_S1_parar_en_el_dia_x(w):
@@ -95,14 +98,15 @@ def test_S3_parar_ya_espera_al_fin_del_dia_en_curso(w):
       Y el estado completo es idéntico al de ejecutar hasta el día 6 de una vez
     """
     given_reference_field(w)
-    given_stop_requested_during_day(w, 6)          # run held inside day 6, 5 days completed
+    given_run_in_progress(w, 6)                    # 5 days completed, day 6 being computed
     when_stop_now(w)
-    w.sut.release_hold(w.main)
+    when_release_hold(w)
+    when_wait_idle(w)
     then_completed_days(w, 6)
-    stopped = w.sut.state_dump(w.main)
-    other = given_reference_field(w, seed=7, name="ref6")
-    when_run_until(w, 6, engine=other)
-    then_state_equal(w, stopped, w.sut.state_dump(other))
+    stopped = dump_state(w)
+    control = given_reference_field(w, seed=7, name="ref6")
+    when_run_until(w, 6, engine=control)
+    then_state_equal(w, stopped, dump_state(w, control))
 
 
 def test_S4_parar_y_reanudar_no_cambia_el_resultado(w):
@@ -117,7 +121,7 @@ def test_S4_parar_y_reanudar_no_cambia_el_resultado(w):
     when_run_until(w, 10, engine=a)
     when_run_until(w, 5, engine=b)
     when_run_until(w, 10, engine=b)
-    then_state_equal(w, w.sut.state_dump(a), w.sut.state_dump(b))
+    then_state_equal(w, dump_state(w, a), dump_state(w, b))
 
 
 def test_S4b_la_ejecucion_es_repetible(w):
@@ -131,7 +135,7 @@ def test_S4b_la_ejecucion_es_repetible(w):
     for threads in (1, 1, 4):
         e = given_reference_field(w, seed=7, name=f"T{len(dumps)}", threads=threads)
         when_run_until(w, 10, engine=e)
-        dumps.append(w.sut.state_dump(e))
+        dumps.append(dump_state(w, e))
     then_state_equal(w, dumps[0], dumps[1])
     then_state_equal(w, dumps[0], dumps[2])
 
@@ -160,10 +164,10 @@ def test_S6_parar_en_un_dia_ya_pasado(w):
     """
     given_reference_field(w)
     given_run_stopped_after(w, 8)
-    before = w.sut.state_dump(w.main)
+    before = dump_state(w, w.main)
     when_run_until(w, 5)
     then_rejected(w, "DAY_PASSED", "el día 5 ya pasó")
-    then_state_equal(w, before, w.sut.state_dump(w.main))
+    then_state_equal(w, before, dump_state(w, w.main))
 
 
 def test_S7a_un_fallo_deja_el_motor_roto(w):
@@ -175,15 +179,10 @@ def test_S7a_un_fallo_deja_el_motor_roto(w):
       Y quedan 3 días completados
       Y el motor queda roto
     """
-    # the cap is chosen by observing the seed-7 run without a cap: one above day 3's population
-    probe = given_reference_field(w, seed=7, name="probe")
-    when_run_until(w, 3, engine=probe)
-    cap = len(when_read(w, "mosquitos", engine=probe)["items"]) + 1
-    given_reference_field(w, seed=7, name="capped", population_limit=cap)
-    when_run_until(w, 10, engine="capped")
+    name = given_engine_with_cap_exceeded_on_day(w, 4)
     then_rejected(w, "POPULATION_MAX", "población máxima superada")
-    then_completed_days(w, 3, engine="capped")
-    then_engine_broken(w, engine="capped")
+    then_completed_days(w, 3, engine=name)
+    then_engine_broken(w, engine=name)
 
 
 def test_S7b_un_motor_roto_se_puede_leer(w):
@@ -193,10 +192,9 @@ def test_S7b_un_motor_roto_se_puede_leer(w):
     Cuando leo el estado
     Entonces la lectura funciona y lleva la marca "fallido durante el día 4"
     """
-    e = given_reference_field(w, seed=7, population_limit=25)
-    when_run_until(w, 10)
-    then_engine_broken(w)
-    then_readable_while_broken(w, "fallido durante el día 4")
+    name = given_engine_with_cap_exceeded_on_day(w, 4)
+    then_engine_broken(w, engine=name)
+    then_readable_while_broken(w, "fallido durante el día 4", engine=name)
 
 
 def test_S8a_antes_de_empezar(w):
@@ -207,7 +205,7 @@ def test_S8a_antes_de_empezar(w):
     Entonces los días completados son 0 y las estadísticas diarias indican "sin días"
     """
     given_reference_field(w)
-    assert w.sut.completed_days(w.main) == 0
+    assert completed_days(w, w.main) == 0
     stats = when_read(w, "estadísticas")
     assert stats["mark"] == "sin días"
 
@@ -222,8 +220,8 @@ def test_S8b_tras_el_primer_dia(w):
     given_reference_field(w)
     when_run_until(w, 1)
     stats = when_read(w, "estadísticas")
-    snap = w.sut.state_dump(w.main)
-    assert w.sut.completed_days(w.main) == stats["completed_days"] == snap["completed_days"] == 1
+    snap = dump_state(w, w.main)
+    assert completed_days(w, w.main) == stats["completed_days"] == snap["completed_days"] == 1
 
 
 def test_S9a_leer_con_la_ejecucion_en_marcha_se_rechaza(w):
@@ -247,9 +245,10 @@ def test_S9b_leer_con_la_ejecucion_detenida(w):
     Entonces recibo el del día 6
     """
     given_reference_field(w)
-    given_run_in_progress(w, 7)
-    w.sut.release_hold(w.main)
+    given_run_in_progress(w, 6)
     when_stop_now(w)
+    when_release_hold(w)
+    when_wait_idle(w)
     state = when_read(w, "mosquitos")
     assert state["completed_days"] == 6
 
@@ -265,6 +264,6 @@ def test_S10_observar_no_altera_la_simulacion(w):
     b = given_reference_field(w, seed=7, name="B")
     for d in range(1, 31):
         when_run_until(w, d, engine=a)
-        w.sut.state_dump(a)                      # read the full state every day
+        dump_state(w, a)                      # read the full state every day
     when_run_until(w, 30, engine=b)
-    then_state_equal(w, w.sut.state_dump(a), w.sut.state_dump(b))
+    then_state_equal(w, dump_state(w, a), dump_state(w, b))

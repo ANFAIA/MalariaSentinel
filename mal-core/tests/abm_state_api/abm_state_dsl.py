@@ -32,21 +32,40 @@ class World:
     error: Rejected | None = None
     reply: Reply | None = None
     notes: dict[str, Any] = field(default_factory=dict)
+    config: dict[str, Any] = field(default_factory=dict)
 
     @property
     def main(self) -> str:
         return self.engines[0]
 
 
+class Refused:
+    """Returned by an order the API refused. Using it as data fails the test with the
+    refusal, instead of a TypeError (the refusal itself is in `w.error`)."""
+
+    def __init__(self, err: Rejected):
+        self._err = err
+
+    def _boom(self, *_a, **_k):
+        raise AssertionError(f"order was refused, no data to use: {self._err}")
+
+    __getitem__ = __iter__ = __len__ = __bool__ = __eq__ = _boom
+
+
+KINDS = ("mosquitos", "personas", "picaduras", "charcas", "cohortes", "enjambres", "constantes",
+         "forzamiento", "estadísticas", "registro_de_ediciones")
+REFERENCE_GRID = (8, 8)
+
+
 def _attempt(w: World, fn: Callable[[], Any]) -> Any:
-    """Run an order; a refusal is recorded, never raised."""
+    """Run an order; a refusal is recorded in `w.error` and a `Refused` is returned."""
     w.error = None
     try:
         out = fn()
     except Rejected as r:
         w.error = r
         w.last = None
-        return None
+        return Refused(r)
     w.reply = out if isinstance(out, Reply) else None
     w.last = out.value if isinstance(out, Reply) else out
     return w.last
@@ -55,28 +74,28 @@ def _attempt(w: World, fn: Callable[[], Any]) -> Any:
 # ---------------------------------------------------------------- given_ ---
 def given_reference_field(w: World, seed: int = 7, days: int = 30, **options) -> str:
     name = options.pop("name", f"E{len(w.engines)}")
-    w.sut.create_engine(name, profile="reference", seed=seed, days=days, **options)
+    w.sut.create_engine(name, profile="reference", seed=seed, days=days, **{**w.config, **options})
     w.engines.append(name)
     return name
 
 
 def given_wide_field(w: World, seed: int = 7, **options) -> str:
     name = options.pop("name", f"E{len(w.engines)}")
-    w.sut.create_engine(name, profile="wide", seed=seed, **options)
+    w.sut.create_engine(name, profile="wide", seed=seed, **{**w.config, **options})
     w.engines.append(name)
     return name
 
 
 def given_load_field(w: World, seed: int = 7, **options) -> str:
     name = options.pop("name", f"E{len(w.engines)}")
-    w.sut.create_engine(name, profile="load", seed=seed, **options)
+    w.sut.create_engine(name, profile="load", seed=seed, **{**w.config, **options})
     w.engines.append(name)
     return name
 
 
 def given_empty_field(w: World, **options) -> str:
     name = options.pop("name", f"E{len(w.engines)}")
-    w.sut.create_engine(name, profile="empty", seed=7, **options)
+    w.sut.create_engine(name, profile="empty", seed=7, **{**w.config, **options})
     w.engines.append(name)
     return name
 
@@ -89,7 +108,7 @@ def given_engine_pair(w: World, seed: int = 7) -> tuple[str, str]:
 def given_seeded_field(w: World, spec: dict, **options) -> str:
     name = options.pop("name", f"E{len(w.engines)}")
     _attempt(w, lambda: w.sut.create_engine(
-        name, profile="reference", seed=7, seeding=spec, **options))
+        name, profile="reference", seed=7, seeding=spec, **{**w.config, **options}))
     if w.error is None:
         w.engines.append(name)
     return name
@@ -99,17 +118,40 @@ def given_run_stopped_after(w: World, days: int, engine: str | None = None) -> N
     w.sut.run_until(engine or w.main, days)
 
 
-def given_run_in_progress(w: World, day: int, engine: str | None = None) -> None:
+def given_run_in_progress(w: World, day: int, engine: str | None = None,
+                          until: int | None = None) -> None:
     """Launch the run and hold it inside `day`, so the engine is really running."""
-    w.sut.launch_held(engine or w.main, day)
+    w.sut.launch_held(engine or w.main, day, until)
 
 
-def given_stop_requested_during_day(w: World, day: int, engine: str | None = None) -> None:
-    w.sut.launch_held(engine or w.main, day)
+def given_population_limit(w: World, n: int) -> None:
+    w.config["population_limit"] = n
 
 
-def given_population_limit(w: World, n: int, engine: str | None = None) -> None:
-    w.sut.edit_entity(engine or w.main, "run_option", "population_limit", {"value": n})
+def given_transmission_active(w: World) -> None:
+    w.config["transmission"] = True
+
+
+def given_mobility(w: World, on: bool) -> None:
+    w.config["mobility"] = on
+
+
+def given_no_wind_field(w: World) -> None:
+    w.config["wind_migration"] = False
+
+
+def given_engine_with_cap_exceeded_on_day(w: World, day: int, seed: int = 7) -> str:
+    """Engine whose population cap is exceeded while computing `day` (cap chosen by
+    observing the uncapped run), run until it breaks. Returns the engine name."""
+    probe = given_reference_field(w, seed=seed, name=f"probe{len(w.engines)}")
+    when_run_until(w, day - 1, engine=probe)
+    pop_before = len(when_read(w, "mosquitos", engine=probe)["items"])
+    when_run_until(w, day, engine=probe)
+    pop_day = len(when_read(w, "mosquitos", engine=probe)["items"])
+    assert pop_day > pop_before, f"precondition: seed {seed} population does not grow on day {day}"
+    name = given_reference_field(w, seed=seed, name=f"capped{len(w.engines)}", population_limit=pop_before)
+    when_run_until(w, day + 6, engine=name)
+    return name
 
 
 # ----------------------------------------------------------------- when_ ---
@@ -131,6 +173,7 @@ def when_continue(w: World, until: int | None = None, engine: str | None = None)
 
 def when_read(w: World, kind: str, filter: dict | None = None, engine: str | None = None,
               day: int | None = None):
+    assert kind in KINDS, f"unknown reading kind {kind!r}"
     return _attempt(w, lambda: w.sut.read_state(engine or w.main, kind, filter or {}, day))
 
 
@@ -176,6 +219,73 @@ def when_replay(w: World, edit_log, seed: int = 7, until: int | None = None):
     return _attempt(w, lambda: w.sut.replay_edit_log(edit_log, seed, until))
 
 
+def when_release_hold(w: World, engine: str | None = None):
+    return _attempt(w, lambda: w.sut.release_hold(engine or w.main))
+
+
+def when_wait_idle(w: World, engine: str | None = None):
+    return _attempt(w, lambda: w.sut.wait_idle(engine or w.main))
+
+
+def dump_state(w: World, engine: str | None = None):
+    """Complete state of an engine at its last completed day (see glossary 'Estado completo')."""
+    return w.sut.state_dump(engine or w.main)
+
+
+def read_edit_log(w: World, engine: str | None = None):
+    return w.sut.read_edit_log(engine or w.main)
+
+
+def read_forcing(w: World, engine: str, day: int, cell, variable: str):
+    return w.sut.read_forcing(engine, day, cell, variable)
+
+
+def constants_inventory(w: World):
+    return w.sut.constants_inventory()
+
+
+def read_density_grid(w: World, engine: str | None = None):
+    return w.sut.read_density_grid(engine or w.main)
+
+
+def debug_view_count(w: World, engine: str, what: str):
+    return w.sut.debug_view_count(engine, what)
+
+
+def animation_count(w: World, engine: str, what: str):
+    return w.sut.animation_count(engine, what)
+
+
+def consumer_output(w: World, consumer: str, seed: int, via: str):
+    return w.sut.consumer_output(consumer, seed, via)
+
+
+def time_days_loop(w: World, profile: str, seed: int, threads: int, with_state_api: bool) -> float:
+    return w.sut.time_days_loop(profile=profile, seed=seed, threads=threads, interface=with_state_api)
+
+
+def reference_output(w: World, seed: int, days: int):
+    """Independent oracle: what the existing command-line run produces for the same seed."""
+    return w.sut.cli_reference(seed=seed, days=days)
+
+
+def completed_days(w: World, engine: str | None = None) -> int:
+    return w.sut.completed_days(engine or w.main)
+
+
+def different_value(old):
+    """A value of the same type as `old` that differs from it."""
+    if isinstance(old, bool):
+        return not old
+    if isinstance(old, (int, float)):
+        return old + 1
+    if isinstance(old, str):
+        return old + "_x"
+    if isinstance(old, list):
+        return list(reversed(old)) if list(reversed(old)) != old else old + old[:1]
+    return old
+
+
 # ----------------------------------------------------------------- then_ ---
 def then_completed_days(w: World, n: int, engine: str | None = None) -> None:
     got = w.sut.completed_days(engine or w.main)
@@ -189,6 +299,11 @@ def then_all_share_date(w: World, readings: list[dict], n: int) -> None:
 
 def then_state_equal(w: World, a, b) -> None:
     assert a == b, "full states differ"
+
+
+def for_each_seed_pair(run: Callable[[int, bool], float], seeds=SEEDS_20) -> list[float]:
+    """Differences (with edit - without edit) of a magnitude, one per seed."""
+    return [run(s, True) - run(s, False) for s in seeds]
 
 
 def then_same_identity(w: World, before, after) -> None:
@@ -237,7 +352,7 @@ def then_batch_accounting(w: World, applied: int, not_applied: int, reason: str)
 
 def mean_difference_over_seed_pairs(run: Callable[[int, bool], float],
                                     seeds=SEEDS_20) -> tuple[float, float, float]:
-    """Mean (without edit - with edit... see sign) over pairs; returns (mean, lo, hi).
+    """Mean of (with edit - without edit) over seed pairs; returns (mean, lo, hi).
 
     `run(seed, edited)` returns the magnitude. The difference is
     with_edit - without_edit, so a positive mean means the edit raised it.
@@ -259,12 +374,19 @@ def then_mean_difference_over_seed_pairs(run: Callable[[int, bool], float], sign
         assert hi < 0, f"mean diff {m:.3f}, CI [{lo:.3f}, {hi:.3f}] does not exclude 0 (expected <0)"
 
 
-def then_ratio_ci_upper_within(ratios: list[float], limit: float) -> None:
-    n = len(ratios)
-    m = statistics.fmean(ratios)
-    se = statistics.stdev(ratios) / math.sqrt(n)
-    upper = m + _t95(n - 1) * se
-    assert upper <= limit, f"upper CI of ratio {upper:.4f} > {limit}"
+def then_median_time_within(with_times: list[float], without_times: list[float],
+                            percent: float = 2.0, ci95: bool = True) -> None:
+    """Upper bound of the 95 % bootstrap CI of median(with)/median(without) <= 1 + percent/100."""
+    import random
+    rng = random.Random(0)
+    ratios = []
+    for _ in range(2000):
+        a = [rng.choice(with_times) for _ in with_times]
+        b = [rng.choice(without_times) for _ in without_times]
+        ratios.append(statistics.median(a) / statistics.median(b))
+    ratios.sort()
+    upper = ratios[int(0.975 * len(ratios))] if ci95 else statistics.median(with_times) / statistics.median(without_times)
+    assert upper <= 1 + percent / 100.0, f"median ratio upper bound {upper:.4f} > {1 + percent / 100.0}"
 
 
 def then_outputs_equal(w: World, a, b) -> None:

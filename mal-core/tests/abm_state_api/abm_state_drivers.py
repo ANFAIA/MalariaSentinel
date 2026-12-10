@@ -41,8 +41,8 @@ class Reply:
 OPERATIONS: tuple[str, ...] = (
     # engines and run control
     "create_engine", "run_until", "stop_in", "stop_now", "continue_run",
-    "launch_held", "release_hold", "completed_days", "is_running", "is_broken",
-    "cli_reference",
+    "launch_held", "release_hold", "wait_idle", "release_all", "completed_days", "is_running",
+    "is_broken", "cli_reference", "consumer_output",
     # reading
     "read_state", "read_one", "read_cells", "count_by_cell", "read_constant",
     "read_forcing", "read_edit_log", "read_density_grid", "state_dump",
@@ -56,7 +56,20 @@ OPERATIONS: tuple[str, ...] = (
 
 
 class StateApi:
-    """Contract of the layer-3 driver (documentation of the operations)."""
+    """Contract of the layer-3 driver (documentation of the operations).
+
+    Conventions every driver must honour:
+    - `read_state` returns {"completed_days": int, "items": [...], "mark": str|None}.
+    - Every entity read carries "cell" (derived by the API from its position); persons
+      also carry "home_cell", "home_x_m", "home_y_m"; mosquitos "swarm_status",
+      "swarm_site_id"; pools "wet" and "area_m2"; stats "people_by_state",
+      "people_bitten", "immatures_total".
+    - Orders raise `Rejected(code, text)`; batches return `Reply(applied, not_applied, reason)`.
+    - `launch_held(engine, day, until=None)` starts the run in another thread and holds it
+      inside `day` (so the engine is really running) until `release_hold`.
+    - `debug_view_count(engine, what)` counts per consumer; `consumer_output(consumer, seed, via)`
+      returns the full output of "animation" or "debug_view" via "legacy" or "state_api".
+    """
 
     OPERATIONS = OPERATIONS
 

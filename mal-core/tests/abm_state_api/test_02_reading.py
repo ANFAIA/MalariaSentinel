@@ -6,7 +6,7 @@ the docstring. Red harness: every test must fail with NotImplementedError from
 the empty SUT. Do not edit these files to make a test pass (ATDD rule).
 """
 from abm_state_dsl import *  # noqa: F401,F403
-from abm_state_dsl import expected_cell  # noqa: F401
+from abm_state_dsl import REFERENCE_GRID, SEEDS_20, expected_cell  # noqa: F401
 
 
 def test_S11_un_mosquito_conserva_su_identidad(w):
@@ -19,15 +19,17 @@ def test_S11_un_mosquito_conserva_su_identidad(w):
     """
     probe = given_reference_field(w, seed=7, name="probe")
     when_run_until(w, 3, engine=probe)
-    ids3 = {m["id"]: m for m in when_read(w, "mosquitos", engine=probe)["items"]}
+    items3 = when_read(w, "mosquitos", engine=probe)["items"]
     when_run_until(w, 10, engine=probe)
-    ids10 = {m["id"]: m for m in when_read(w, "mosquitos", engine=probe)["items"]}
-    survivors = sorted(set(ids3) & set(ids10))
-    assert survivors, "the seed-7 run must keep at least one mosquito alive from day 3 to 10"
+    items10 = when_read(w, "mosquitos", engine=probe)["items"]
+    ids3 = {m["id"]: m for m in items3}
+    survivors = sorted(set(ids3) & {m["id"] for m in items10})
+    assert survivors, "precondition: the seed-7 run keeps a mosquito alive from day 3 to 10"
     mid = survivors[0]
-    then_same_identity(w, mid, ids10[mid]["id"])
-    assert ids10[mid]["age_days"] == ids3[mid]["age_days"] + 7
-    assert sum(1 for m in ids10.values() if m["id"] == mid) == 1
+    now = next(m for m in items10 if m["id"] == mid)
+    then_same_identity(w, mid, when_read_one(w, "mosquito", mid, engine=probe)["id"])
+    assert now["age_days"] == ids3[mid]["age_days"] + 7
+    assert [m["id"] for m in items10].count(mid) == 1
 
 
 def test_S12_un_mosquito_muerto_deja_de_leerse(w):
@@ -62,14 +64,16 @@ def test_S13a_datos_comunes_de_un_mosquito_adulto(w):
     """
     given_reference_field(w, seed=7)
     when_run_until(w, 5)
-    m = when_read(w, "mosquitos")["items"][0]
-    for k in ("id", "sex", "pos_x_m", "pos_y_m", "cell", "age_days", "gonotrophic_state",
-              "days_in_state", "cycles_completed", "infection_state", "incubation_progress",
-              "destination_pool"):
-        assert k in m, k
-    assert m["infection_state"] in ("susceptible", "expuesto", "infeccioso")
-    rows, cols = w.sut.read_state(w.main, "grid", {}, None)["shape"]
-    assert m["cell"] == expected_cell(m["pos_x_m"], m["pos_y_m"], rows, cols)
+    rows, cols = REFERENCE_GRID
+    for m in when_read(w, "mosquitos")["items"]:
+        for k in ("id", "sex", "pos_x_m", "pos_y_m", "cell", "age_days", "gonotrophic_state",
+                  "days_in_state", "cycles_completed", "infection_state", "incubation_progress",
+                  "destination_pool"):
+            assert k in m, k
+        assert m["sex"] in ("male", "female")
+        assert isinstance(m["cycles_completed"], int)
+        assert m["infection_state"] in ("susceptible", "expuesto", "infeccioso")
+        assert m["cell"] == expected_cell(m["pos_x_m"], m["pos_y_m"], rows, cols)
 
 
 def test_S13b_la_edad_cuenta_desde_el_nacimiento(w):
@@ -79,15 +83,19 @@ def test_S13b_la_edad_cuenta_desde_el_nacimiento(w):
     Cuando lo leo con 10 días completados
     Entonces su edad es 6
     """
-    given_reference_field(w, seed=7)
-    w.sut.run_until(w.main, 4)
-    added = when_add(w, "mosquito", {"sex": "female", "born_day": 4, "pos_x_m": 500.0, "pos_y_m": 500.0})
-    when_run_until(w, 10)
-    m = when_read_one(w, "mosquito", added["id"])
-    assert m["age_days"] == 6
+    probe = given_reference_field(w, seed=7, name="probe")
+    when_run_until(w, 3, engine=probe)
+    ids3 = {m["id"] for m in when_read(w, "mosquitos", engine=probe)["items"]}
+    when_run_until(w, 4, engine=probe)
+    born4 = {m["id"] for m in when_read(w, "mosquitos", engine=probe)["items"]} - ids3
+    when_run_until(w, 10, engine=probe)
+    items10 = {m["id"]: m for m in when_read(w, "mosquitos", engine=probe)["items"]}
+    alive = sorted(born4 & set(items10))
+    assert alive, "precondition: some mosquito born while computing day 4 is alive on day 10"
+    assert items10[alive[0]]["age_days"] == 6
 
 
-def test_S13c_un_macho_informa_de_su_situacion_respecto_de_los_e(w):
+def test_S13c_un_macho_informa_de_su_situacion_respecto_de_los_enjambres(w):
     """S13c — Un macho informa de su situación respecto de los enjambres
 
     Dado un macho del campo de referencia con semilla 7 y 5 días completados
@@ -123,9 +131,11 @@ def test_S14a_todas_las_personas_son_legibles(w):
       días restantes en el estado (vacío si es susceptible), sexo, celda de casa y posición actual
       Y el recuento por estado coincide con el de las estadísticas diarias tras el siguiente día completado
     """
-    given_reference_field(w, seed=7, people=10, infectious=2, mobility=False)
+    given_mobility(w, False)
+    given_reference_field(w, seed=7, people=10, infectious=2)
     people = when_read(w, "personas")["items"]
     assert len(people) == 10
+    assert sum(1 for p in people if p["state"] == "infeccioso") == 2
     for p in people:
         for k in ("id", "state", "days_left", "sex", "home_cell", "pos_x_m", "pos_y_m"):
             assert k in p, k
@@ -138,7 +148,7 @@ def test_S14a_todas_las_personas_son_legibles(w):
     assert by_state == stats["people_by_state"]
 
 
-def test_S14b_la_movilidad_no_cambia_el_identificador_de_una_per(w):
+def test_S14b_la_movilidad_no_cambia_el_identificador_de_una_persona(w):
     """S14b — La movilidad no cambia el identificador de una persona
 
     Dado el campo de referencia con la movilidad encendida y 3 días completados
@@ -146,16 +156,18 @@ def test_S14b_la_movilidad_no_cambia_el_identificador_de_una_per(w):
     Entonces su identificador y su celda de casa son los mismos cada día
       Y su posición actual puede variar entre el interior de su radio de desplazamiento
     """
-    given_reference_field(w, seed=7, mobility=True)
-    w.sut.run_until(w.main, 0)
+    given_mobility(w, True)
+    given_reference_field(w, seed=7)
     p0 = when_read(w, "personas")["items"][0]["id"]
     seen = []
     for d in (1, 2, 3):
         when_run_until(w, d)
         p = when_read_one(w, "persona", p0)
-        seen.append((p["id"], p["home_cell"], (p["pos_x_m"], p["pos_y_m"])))
-    assert len({s[0] for s in seen}) == 1 and len({s[1] for s in seen}) == 1
-    assert all(((s[2][0] - seen[0][2][0]) ** 2 + (s[2][1] - seen[0][2][1]) ** 2) ** 0.5 <= 2000.0 for s in seen)
+        seen.append(p)
+    assert len({p["id"] for p in seen}) == 1 and len({p["home_cell"] for p in seen}) == 1
+    for p in seen:
+        dist = ((p["pos_x_m"] - p["home_x_m"]) ** 2 + (p["pos_y_m"] - p["home_y_m"]) ** 2) ** 0.5
+        assert dist <= 1000.0
 
 
 def test_S15a_quien_pico_a_quien_ultimo_dia(w):
@@ -166,9 +178,11 @@ def test_S15a_quien_pico_a_quien_ultimo_dia(w):
     Entonces cada comida indica el mosquito, la persona o "animal", la fase del día, la celda, la posición y si expuso a la persona
       Y la suma de comidas a personas coincide con las personas picadas de ese día en las estadísticas diarias
     """
-    given_reference_field(w, seed=7, transmission=True)
+    given_transmission_active(w)
+    given_reference_field(w, seed=7)
     when_run_until(w, 10)
     bites = when_read(w, "picaduras")["items"]
+    assert bites, "precondition: the last day has bites"
     for b in bites:
         for k in ("mosquito", "person", "day_phase", "cell", "pos_x_m", "pos_y_m", "exposed"):
             assert k in b, k
@@ -202,6 +216,7 @@ def test_S16_charcas(w):
     given_reference_field(w, seed=7)
     when_run_until(w, 10)
     pools = when_read(w, "charcas")["items"]
+    assert pools
     for p in pools:
         for k in ("id", "pos_x_m", "pos_y_m", "cell", "area_m2", "type", "wet", "dry_streak_days",
                   "eggs", "larvae", "pupae"):
@@ -220,8 +235,9 @@ def test_S17_cohortes_de_inmaduros(w):
     """
     given_reference_field(w, seed=7)
     when_run_until(w, 10)
-    pool = when_read(w, "charcas")["items"][0]
+    pool = next(p for p in when_read(w, "charcas")["items"] if p["eggs"] + p["larvae"] + p["pupae"] > 0)
     cohorts = when_read(w, "cohortes", {"pool": pool["id"]})["items"]
+    assert cohorts
     for c in cohorts:
         for k in ("pool", "arrival_day", "stage", "instar", "n"):
             assert k in c, k
@@ -239,7 +255,9 @@ def test_S18_enjambres(w):
     """
     given_reference_field(w, seed=7)
     when_run_until(w, 10)
-    for s in when_read(w, "enjambres")["items"]:
+    swarms = when_read(w, "enjambres")["items"]
+    assert swarms
+    for s in swarms:
         for k in ("id", "pos_x_m", "pos_y_m", "capacity", "occupancy"):
             assert k in s, k
         assert s["occupancy"] <= s["capacity"]

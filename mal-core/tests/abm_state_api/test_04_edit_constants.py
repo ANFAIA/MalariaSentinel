@@ -6,7 +6,7 @@ the docstring. Red harness: every test must fail with NotImplementedError from
 the empty SUT. Do not edit these files to make a test pass (ATDD rule).
 """
 from abm_state_dsl import *  # noqa: F401,F403
-from abm_state_dsl import expected_cell  # noqa: F401
+from abm_state_dsl import REFERENCE_GRID, SEEDS_20, expected_cell  # noqa: F401
 
 
 def test_S27_cambiar_una_constante_numerica_estando_detenido(w):
@@ -24,10 +24,12 @@ def test_S27_cambiar_una_constante_numerica_estando_detenido(w):
         if edited:
             when_change_constant(w, "adults.daily_mort_basal", 0.65, engine=e)
             then_accepted(w)
-        when_run_until(w, 15, engine=e)
+        for d in range(6, 16):
+            when_run_until(w, d, engine=e)
+            if edited:
+                assert when_read(w, "constantes", {"path": "adults.daily_mort_basal"}, engine=e)["value"] == 0.65
         if edited:
-            assert when_read(w, "constantes", {"path": "adults.daily_mort_basal"}, engine=e)["value"] == 0.65
-            assert any(x["op"] == "change_constant" and x["day"] == 5 for x in w.sut.read_edit_log(e))
+            assert any(x["op"] == "change_constant" and x["day"] == 5 for x in read_edit_log(w, e))
         return len(when_read(w, "mosquitos", engine=e)["items"])
     then_mean_difference_over_seed_pairs(run, sign=-1)
 
@@ -40,7 +42,7 @@ def test_S28a_cambiar_una_constante_entera(w):
     Entonces se lee el valor nuevo, con su tipo entero, en cada uno de esos días
     """
     given_reference_field(w)
-    path = next(c["path"] for c in w.sut.constants_inventory() if c["type"] == "integer" and not c["unused"])
+    path = next(c["path"] for c in constants_inventory(w) if c["type"] == "integer" and not c["unused"])
     old = when_read(w, "constantes", {"path": path})["value"]
     when_change_constant(w, path, old + 1)
     for d in (1, 2, 3):
@@ -57,7 +59,7 @@ def test_S28b_cambiar_una_constante_booleana(w):
     Entonces se lee el valor nuevo, con su tipo booleano, en cada uno de esos días
     """
     given_reference_field(w)
-    path = next(c["path"] for c in w.sut.constants_inventory() if c["type"] == "boolean" and not c["unused"])
+    path = next(c["path"] for c in constants_inventory(w) if c["type"] == "boolean" and not c["unused"])
     old = when_read(w, "constantes", {"path": path})["value"]
     when_change_constant(w, path, not old)
     for d in (1, 2, 3):
@@ -76,8 +78,10 @@ def test_S29_cambiar_una_lista(w):
     given_reference_field(w)
     path = "mobility.phase_hours"
     old = when_read(w, "constantes", {"path": path})["value"]
-    new = list(reversed(old))
+    new = different_value(old)
+    assert new != old and len(new) == len(old) or len(new) == len(old) + 1
     when_change_constant(w, path, new)
+    then_accepted(w)
     assert when_read(w, "constantes", {"path": path})["value"] == new
     when_run_until(w, 3)
     assert when_read(w, "constantes", {"path": path})["value"] == new
@@ -92,16 +96,21 @@ def test_S30_cambiar_una_constante_de_una_especie(w):
       Y, en media, los machos vivos al día 15 son menos que sin la edición
       Y las constantes de otras especies no cambian
     """
+    inv = constants_inventory(w)
+    others = [c["path"] for c in inv if c["path"].startswith("species.") and ".active." not in c["path"]][:3]
+    assert others, "precondition: the inventory lists constants of other species"
+    baseline = {p: when_read(w, "constantes", {"path": p}, engine=given_reference_field(w, seed=1, name="b%d" % i))["value"]
+                for i, p in enumerate(others)}
     def run(seed, edited):
         e = given_reference_field(w, seed=seed, name=f"m{seed}{edited}", temperature_c=25.0)
         if edited:
             when_change_constant(w, "species.active.male.daily_mort_basal", 0.65, engine=e)
             then_accepted(w)
             assert when_read(w, "constantes", {"path": "species.active.male.daily_mort_basal"}, engine=e)["value"] == 0.65
-            other = when_read(w, "constantes", {"path": "species.other.male.daily_mort_basal"}, engine=e)["value"]
-            assert other == when_read(w, "constantes", {"path": "species.other.male.daily_mort_basal"},
-                                      engine=given_reference_field(w, seed=seed, name=f"ref{seed}"))["value"]
         when_run_until(w, 15, engine=e)
+        if edited:
+            for p in others:
+                assert when_read(w, "constantes", {"path": p}, engine=e)["value"] == baseline[p]
         return sum(1 for m in when_read(w, "mosquitos", engine=e)["items"] if m["sex"] == "male")
     then_mean_difference_over_seed_pairs(run, sign=-1)
 
@@ -115,8 +124,8 @@ def test_S31_una_constante_sin_uso_no_se_edita(w):
       Y el valor no cambia
     """
     given_reference_field(w)
-    path = next(c["path"] for c in w.sut.constants_inventory() if c["unused"])
+    path = next(c["path"] for c in constants_inventory(w) if c["unused"])
     old = when_read(w, "constantes", {"path": path})["value"]
-    when_change_constant(w, path, old)
+    when_change_constant(w, path, different_value(old))
     then_rejected(w, "READ_ONLY", "solo lectura")
     assert when_read(w, "constantes", {"path": path})["value"] == old
