@@ -188,15 +188,37 @@ class BindingStateApi(EmptyStateApi):
             tmp.replace(out)
         return str(out)
 
+    @staticmethod
+    def _base_adults() -> list:
+        return [{"x": 1500.0 + 300.0 * (i % 20), "y": 2000.0 + 200.0 * (i % 20),
+                 "sex": "female" if i % 2 else "male", "inseminated": bool(i % 2),
+                 "state": ("GRAVID", "BLOOD_FED", "RESTING", "HOST_SEEKING", "EGG_MATURING", "BLOOD_FED")[(i // 2) % 6]}
+                for i in range(60)]
+
+    @staticmethod
+    def _laying_wave() -> list:
+        """100 inseminated females around the two pools in staggered stages of the gonotrophic cycle,
+        so that some lay eggs on day 3 and some on day 5 (egg cohorts and pool visits exist then)."""
+        import math
+
+        pools = [(2400.0, 2800.0), (3200.0, 3400.0)]
+        states = ["GRAVID", "BLOOD_FED", "EGG_MATURING", "GRAVID", "RESTING"]
+        out, k = [], 0
+        for st in states:
+            for _ in range(20):
+                px, py = pools[k % 2]
+                a, r = 2 * math.pi * k / 7.3, 150.0 + (k * 53) % 200
+                out.append({"x": px + r * math.cos(a), "y": py + r * math.sin(a), "sex": "female",
+                            "inseminated": True, "state": st})
+                k += 1
+        return out
+
     def _reference_spec(self, seed: int, days: int) -> dict:
         return dict(
             seed=seed, days=days, env_path=str(self._fx / "tiny_env.nc"), bbox=self._BBOX,
             resolution_m=1000,
             pools=[{"x": 2400.0, "y": 2800.0}, {"x": 3200.0, "y": 3400.0}],
-            adults=[{"x": 1500.0 + 300.0 * (i % 20), "y": 2000.0 + 200.0 * (i % 20),
-                     "sex": "female" if i % 2 else "male",
-                     "inseminated": bool(i % 2),
-                     "state": ("GRAVID", "BLOOD_FED", "RESTING", "HOST_SEEKING", "EGG_MATURING", "BLOOD_FED")[(i // 2) % 6]} for i in range(60)],
+            adults=self._base_adults() + self._laying_wave(),
             aquatic=[{"stage": "pupa", "count": 12, "pool": 0, "development": 0.3},
                      {"stage": "pupa", "count": 8, "pool": 1, "development": 0.0},
                      {"stage": "larva", "instar": 4, "count": 600, "pool": 0, "development": 0.55},

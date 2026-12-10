@@ -55,7 +55,7 @@ Open items to settle during the green loop (each is a decision, not a bug of the
 
 ## Green loop status (2026-12-10)
 
-**96 of 104 scenarios green** (`green.txt`); `red_check.py` accepts exactly those and checks that the rest fail. Run the suite in parallel (`pytest -n 6 -k "not S26"`) and S26 alone: it compares run times, so it is unstable under load. `refresh.sh`-style regeneration of `green.txt` is: parallel run, then S26 serially.
+**99 of 104 scenarios green** (`green.txt`); `red_check.py` accepts exactly those and checks that the rest fail. Run the suite in parallel (`pytest -n 6 -k "not S26"`) and S26 alone: it compares run times, so it is unstable under load. `refresh.sh`-style regeneration of `green.txt` is: parallel run, then S26 serially.
 
 Environment notes: the `wide` profile uses a synthetic NetCDF on the Ghana grid (551 × 779, constant climate, zero rain) built in the driver; the real 400 MB file took 165 s and 3 GB per engine and is not needed (only the geometry matters). Each engine now holds its own copy of the constants, installed under a process lock before each day (interim form of plan D1/P4).
 
@@ -89,3 +89,9 @@ Fixtures reviewed: the reference field seeded gravid, resting and egg-maturing s
 S30 (key `species.active.male_daily_survival`, 0.773 -> 0.65), S35a (key `transmission.human_infectious_days`, immunity on), S32b and S36e (compare eggs at day 2): logged in plan §14, green. S30 also needed the binding to refresh the species row from the engine's own constants each day (the row is copied once at construction in the engine).
 
 Still open (8): S21b, S21c (P1b), S24, S25 (P2), S28b (no boolean marked "used"), S32c (seed 7 kills the added female), S36c, S37c (reference field has no day-5 destination pool and no day-3 egg cohort).
+
+### Fixtures resolved (2026-12-10, later)
+
+The reference field gained a "laying wave": 100 inseminated females around the two pools in staggered stages of the gonotrophic cycle. With it S37c (egg cohort at day 3), S36c (females at a pool at day 5) and S32c (the added female survives on seed 7; the random stream changed) pass with no test edited, and no scenario that was green regressed.
+
+Open (5): S28b (no boolean marked "used"; left as is by the author's decision), S21b, S21c (P1b), S24, S25 (P2).
