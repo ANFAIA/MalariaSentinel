@@ -117,7 +117,7 @@ class BindingStateApi(EmptyStateApi):
         self._engines: dict[str, Any] = {}
 
     def _spec(self, profile: str, seed: int, days: int) -> dict:
-        if profile not in ("reference", "load"):
+        if profile not in ("reference", "load", "empty"):
             raise NotImplementedError(f"empty SUT: operation 'create_engine({profile})' is not implemented yet")
         spec = self._reference_spec(seed, days)
         if profile == "load":
@@ -125,11 +125,13 @@ class BindingStateApi(EmptyStateApi):
             # some cells stay empty.
             spec["adults"] = [{"x": 400.0 + (i * 137) % 5200, "y": 1200.0 + (i * 211) % 5200,
                                "sex": "female" if i % 2 else "male", "inseminated": bool(i % 2),
-                               "state": "HOST_SEEKING"} for i in range(400)]
+                               "state": "GRAVID" if i % 6 == 1 else "HOST_SEEKING"} for i in range(400)]
             spec["people"] = [{"x": 450.0 + (i * 173) % 5100, "y": 1250.0 + (i * 229) % 5100} for i in range(60)]
             spec["pools"] = [{"x": 1500.0 + 900.0 * k, "y": 2000.0 + 700.0 * k} for k in range(5)]
             spec["aquatic"] = [{"stage": "larva", "instar": 2, "count": 50, "pool": k} for k in range(5)]
             spec["swarm_sites"] = [{"x": 1800.0 + 800.0 * k, "y": 2600.0 + 600.0 * k, "capacity": 60} for k in range(4)]
+        if profile == "empty":
+            spec["adults"], spec["aquatic"] = [], []
         return spec
 
     def _reference_spec(self, seed: int, days: int) -> dict:
@@ -235,14 +237,18 @@ class BindingStateApi(EmptyStateApi):
             if isinstance(got, list):
                 return {"completed_days": e.completed_days(), "items": got, "mark": None}
             return got
-        if (set(filt) - {"pool"}) or (day is not None and kind != "picaduras") or kind not in self._READERS:
+        if day is not None and kind != "picaduras" or kind not in self._READERS:
             raise NotImplementedError(f"empty SUT: operation 'read_state({kind}, filter/day)' is not implemented yet")
         e = self._engines[engine]
         if kind == "picaduras" and day is not None and day != e.completed_days():
             raise Rejected("DAY_UNAVAILABLE", "ese día ya no está disponible")
         items = self._call(lambda: getattr(e, self._READERS[kind])())
-        if "pool" in filt:
-            items = [i for i in items if i.get("pool") == filt["pool"]]
+        for key, want in filt.items():
+            if key == "cells":
+                cells = {tuple(c) for c in want}
+                items = [i for i in items if tuple(i["cell"]) in cells]
+            else:
+                items = [i for i in items if i.get(key) == want]
         mark = f"fallido durante el día {e.broken_day()}" if e.is_broken() else None
         if kind == "estadísticas" and not items:
             mark = "sin días"
@@ -279,6 +285,32 @@ class BindingStateApi(EmptyStateApi):
             out[kind] = items
         return out
 
+    def count_by_cell(self, engine, kind, by):
+        e = self._engines[engine]
+        out = {}
+        for it in self._call(lambda: getattr(e, self._READERS[kind])()):
+            cell = tuple(it["cell"])
+            bucket = out.setdefault(cell, {})
+            bucket[it[by]] = bucket.get(it[by], 0) + 1
+        for bucket in out.values():
+            for k in ("male", "female"):
+                bucket.setdefault(k, 0)
+        return out
+
+    def time_days_loop(self, profile, seed, threads, interface):
+        """Seconds of the day loop of a run of the profile; with or without the state interface."""
+        import time
+        spec = {**self._spec(profile, seed, 30), "threads": threads}
+        # A heavier workload than the reading field, so that the timing is not dominated by noise.
+        spec["adults"] = [{"x": 400.0 + (i * 137) % 5200, "y": 1200.0 + (i * 211) % 5200,
+                           "sex": "female" if i % 2 else "male", "inseminated": bool(i % 2),
+                           "state": "HOST_SEEKING"} for i in range(20000)]
+        spec["aquatic"] = [{"stage": "larva", "instar": 2, "count": 2000, "pool": k} for k in range(5)]
+        e = self._m.create_engine(spec)
+        t0 = time.perf_counter()
+        e.run_until(30) if interface else e.run_plain(30)
+        return time.perf_counter() - t0
+
     def state_dump(self, engine):
         """Complete state at the last completed day: every reading that is state."""
         e = self._engines[engine]
@@ -299,6 +331,11 @@ class BindingStateApi(EmptyStateApi):
             if m["id"] == id:
                 return m
         raise Rejected("NOT_FOUND", "no existe")
+
+    _PUBLIC_STATE = {"TENERAL": "teneral", "MATE_SEEKING": "mate_seeking", "HOST_SEEKING": "host_seeking",
+                     "HOST_APPROACH": "host_approach", "PROBING": "probing", "BLOOD_FED": "fed",
+                     "RESTING": "resting", "EGG_MATURING": "egg_maturing", "GRAVID": "gravid",
+                     "OVIPOSITION_SEEKING": "oviposition_seeking", "OVIPOSITING": "ovipositing"}
 
     @staticmethod
     def _cell(x, y, rows=8, cols=8, cell_m=1000.0):
@@ -321,7 +358,7 @@ class BindingStateApi(EmptyStateApi):
             site = c["site"][i]
             recs[uid] = {"id": uid, "sex": "female" if female else "male",
                          "pos_x_m": c["x"][i], "pos_y_m": c["y"][i], "cell": self._cell(c["x"][i], c["y"][i]),
-                         "age_days": ref["completed_days"] - c["age"][i], "gonotrophic_state": c["gstate"][i],
+                         "age_days": ref["completed_days"] - c["age"][i], "gonotrophic_state": self._PUBLIC_STATE[c["gstate"][i]],
                          "days_in_state": c["timer"][i], "cycles_completed": c["cyc"][i],
                          "infection_state": {0: "susceptible", 1: "expuesto", 2: "infeccioso"}[c["inf"][i]],
                          "incubation_progress": c["eip"][i],

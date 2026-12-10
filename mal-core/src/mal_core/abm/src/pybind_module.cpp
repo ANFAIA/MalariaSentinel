@@ -49,6 +49,13 @@ GonotrophicState parse_state(const std::string& s) {
     throw std::invalid_argument("unknown gonotrophic state: " + s);
 }
 
+// Public vocabulary of the gonotrophic state (the API reading and the editing orders).
+const char* public_state(uint8_t s) {
+    static const char* n[] = {"teneral", "mate_seeking", "host_seeking", "host_approach", "probing", "fed",
+                              "resting", "egg_maturing", "gravid", "oviposition_seeking", "ovipositing"};
+    return s < 11 ? n[s] : "?";
+}
+
 const char* state_name(uint8_t s) {
     switch (static_cast<GonotrophicState>(s)) {
         case GonotrophicState::TENERAL: return "TENERAL";
@@ -162,6 +169,12 @@ struct Handle {
         run_loop(target);
         if (broken) refuse(broken_msg, broken_text);
         return completed();
+    }
+
+    // Baseline for the cost scenario: the bare day loop, without the run-control machinery.
+    void run_plain(int day) {
+        apply_threads();
+        while (completed() < std::min(day, max_days)) engine->step();
     }
 
     void stop_in(int n) { guard_idle(); stop_target = completed() + n; }
@@ -318,7 +331,7 @@ py::list read_mosquitos(Handle& h) {
         m["pos_y_m"] = static_cast<double>(s.pos_y[i]);
         m["cell"] = api_cell(aoi, s.pos_x[i], s.pos_y[i]);
         m["age_days"] = h.completed() - static_cast<int>(s.born_day[i]);
-        m["gonotrophic_state"] = state_name(s.gonotrophic_state[i]);
+        m["gonotrophic_state"] = public_state(s.gonotrophic_state[i]);
         m["days_in_state"] = static_cast<int>(s.gonotrophic_timer[i]);
         m["cycles_completed"] = static_cast<int>(s.gonotrophic_cycles[i]);
         m["infection_state"] = s.vector_state[i] == 2 ? "infeccioso" : (s.vector_state[i] == 1 ? "expuesto" : "susceptible");
@@ -547,6 +560,7 @@ PYBIND11_MODULE(mal_abm_state, m) {
     py::class_<Handle>(m, "Engine")
         .def("run_until", &Handle::run_until, py::arg("day"), py::call_guard<py::gil_scoped_release>())
         .def("stop_in", &Handle::stop_in)
+        .def("run_plain", &Handle::run_plain, py::arg("day"), py::call_guard<py::gil_scoped_release>())
         .def("continue_run", &Handle::continue_run, py::arg("until") = -1, py::call_guard<py::gil_scoped_release>())
         .def("stop_now", &Handle::stop_now)
         .def("launch", &Handle::launch, py::arg("hold_day"), py::arg("until") = -1)

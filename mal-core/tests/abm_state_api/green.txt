@@ -23,6 +23,10 @@ S20a
 S20b
 S20c
 S20d
+S22
+S23a
+S23b
+S26
 S3
 S4
 S44a
