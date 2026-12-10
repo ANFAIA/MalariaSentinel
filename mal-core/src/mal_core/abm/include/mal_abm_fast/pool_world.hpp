@@ -27,6 +27,13 @@ public:
     /// `index_bin_m`: bin size of the search index = oviposition.perception_radius_m.
     PoolWorld(PoolRegistry registry, size_t n_cells, double index_bin_m);
 
+    // -- State API (plan abm-state-api P4/P3b). Ids are never reused: a removed pool keeps its
+    // id and is never wet, never found by a search and never read.
+    uint32_t api_add_pool(Pool p);
+    void api_remove_pool(uint32_t id);
+    void api_edit_pool(uint32_t id, float x, float y, float area_m2, uint32_t cell);
+    bool removed(uint32_t id) const { return id < removed_.size() && removed_[id] != 0; }
+
     /// z_per_cell: n_cells values in [0,1] (the rain-moisture index of the day).
     void begin_day(const float* z_per_cell);
     /// Copies n_cells salinity values (psu). Default: 0 everywhere.
@@ -38,7 +45,7 @@ public:
     // IPoolWorld
     const Pool& pool(uint32_t id) const override { return registry_[id]; }
     size_t size() const override { return registry_.size(); }
-    bool is_wet(uint32_t id) const override { return wet_[id] != 0; }
+    bool is_wet(uint32_t id) const override { return wet_[id] != 0 && !removed(id); }
     int dry_streak_days(uint32_t id) const override { return static_cast<int>(streak_[id]); }
     float salinity_psu(uint32_t id) const override { return salinity_[registry_[id].cell]; }
     void wet_pools_within(float x, float y, float r, std::vector<uint32_t>& out) const override;
@@ -48,6 +55,8 @@ private:
     PoolSearchIndex index_;
     size_t n_cells_ = 0;
     std::vector<uint8_t> wet_;
+    std::vector<uint8_t> removed_;
+    double bin_m_ = 0.0;
     std::vector<uint16_t> streak_;
     std::vector<float> salinity_;
 };

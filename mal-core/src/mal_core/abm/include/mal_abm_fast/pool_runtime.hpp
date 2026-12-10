@@ -58,6 +58,13 @@ public:
 
     /// Sets today's temperature, salinity and water state. `z` is the moisture
     /// index of the cells (overridden by `z_fixed`). Empty `salinity` = freshwater.
+    /// State API: the per-pool counters follow the registry after a pool was added.
+    void api_pool_added() {
+        wet_days_.resize(world_->size(), 0);
+        wet_run_.resize(world_->size(), 0);
+        long_runs_.resize(world_->size(), 0);
+    }
+
     void begin_day(int day, const std::vector<float>& temp, const std::vector<float>& salinity,
                    const std::vector<float>& z);
 

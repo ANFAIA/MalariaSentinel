@@ -37,6 +37,7 @@ public:
         /// Entered the bank already as a larva (L1 lot or seeded larval sub-cohort).
         /// Only for the run counters; such cohorts never merge with egg-hatched ones.
         bool seeded = false;
+        uint64_t uid = 0;          ///< stable id for the state API (0 = not assigned yet)
     };
 
     struct Options {
@@ -64,6 +65,13 @@ public:
 
     // --- queries (tests / diagnostics) ---
     const std::vector<SubCohort>& subcohorts() const { return cohorts_; }
+
+    // -- State API (plan abm-state-api P4/P3b): cohorts are addressed by a stable uid.
+    uint64_t api_add(uint32_t pool_id, int arrival_day, AquaticStage stage, uint8_t instar, int64_t count,
+                     double development, double ln_p, int n_instars);
+    bool api_set_count(uint64_t uid, int64_t count);   // 0 removes; false when the uid is unknown
+    void api_remove_pool(uint32_t pool_id);            // drops every cohort of the pool
+    void assign_uids();
     uint64_t count_by_stage(uint32_t pool_id, AquaticStage stage, int instar = -1) const;
     /// p and N of the last resolve_arrivals for the pool (NaN when it never had lots).
     double last_p(uint32_t pool_id) const;
@@ -108,6 +116,7 @@ private:
     std::map<uint32_t, uint64_t> emerged_;
     std::map<uint32_t, double> last_p_;
     std::map<uint32_t, double> last_n_;
+    uint64_t next_uid_ = 1;
     uint64_t larvae_entered_ = 0;
     uint64_t pupated_ = 0;
     uint64_t day_at_risk_ = 0;

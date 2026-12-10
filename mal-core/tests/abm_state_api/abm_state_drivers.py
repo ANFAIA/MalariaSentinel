@@ -336,8 +336,9 @@ class BindingStateApi(EmptyStateApi):
         return out
 
     def read_one(self, engine, kind, id):
-        if kind == "persona":
-            for p in self._call(lambda: self._engines[engine].read_people()):
+        readers = {"persona": "read_people", "charca": "read_pools", "cohorte": "read_cohorts", "enjambre": "read_swarms"}
+        if kind in readers:
+            for p in self._call(lambda: getattr(self._engines[engine], readers[kind])()):
                 if p["id"] == id:
                     return p
             raise Rejected("NOT_FOUND", "no existe")

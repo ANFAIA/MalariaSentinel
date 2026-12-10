@@ -108,6 +108,9 @@ public:
     const std::vector<Pool>& pools() const { return pools_; }
     size_t size() const { return pools_.size(); }
     const Pool& operator[](size_t i) const { return pools_[i]; }
+    /// State API: append a pool (its id is the next index; ids are never reused).
+    Pool& mutable_pool(size_t i) { return pools_[i]; }
+    uint32_t append(Pool p) { p.id = static_cast<uint32_t>(pools_.size()); pools_.push_back(p); return p.id; }
 
 private:
     std::vector<Pool> pools_;

@@ -409,17 +409,18 @@ py::list read_pools(Handle& h) {
     const PoolRuntime* pr = h.engine->pools();
     if (!pr) return out;
     const IPoolWorld& w = pr->world();
-    const int32_t W = pr->grid_w();
     static const char* tn[] = {"open", "crop", "urban", "surface", "wetland"};
     for (size_t i = 0; i < w.size(); ++i) {
         const Pool& p = w.pool(static_cast<uint32_t>(i));
+        if (static_cast<const PoolWorld&>(w).removed(p.id)) continue;
         py::dict d;
         d["id"] = static_cast<int64_t>(p.id);
         d["pos_x_m"] = static_cast<double>(p.x);
         d["pos_y_m"] = static_cast<double>(p.y);
-        d["cell"] = py::make_tuple(static_cast<int>(p.cell) / W, static_cast<int>(p.cell) % W);
+        d["cell"] = api_cell(h.engine->aoi(), p.x, p.y);
         d["area_m2"] = static_cast<double>(p.area_m2);
-        d["type"] = tn[static_cast<int>(p.type)];
+        d["type"] = p.xi == 0.0f ? "permanent" : "temporary";
+        d["habitat"] = tn[static_cast<int>(p.type)];
         d["wet"] = w.is_wet(p.id);
         d["dry_streak_days"] = w.dry_streak_days(p.id);
         d["eggs"] = static_cast<int64_t>(pr->bank().count_by_stage(p.id, AquaticStage::EGG));
@@ -436,9 +437,9 @@ py::list read_cohorts(Handle& h) {
     const PoolRuntime* pr = h.engine->pools();
     if (!pr) return out;
     static const char* sn[] = {"huevo", "larva", "pupa"};
-    int64_t i = 0;
+    const_cast<PoolRuntime*>(pr)->bank().assign_uids();
     for (const auto& c : pr->bank().subcohorts()) {
-        const int64_t id = i++;
+        const int64_t id = static_cast<int64_t>(c.uid);
         if (c.count <= 0) continue;
         py::dict d;
         d["id"] = id;
@@ -655,6 +656,94 @@ int64_t add_person(Handle& h, const py::dict& d) {
     refuse("ENGINE_FAILED", "the new person was not created");
 }
 
+
+// ---- pools and cohorts ----
+uint32_t engine_cell_of(const AOI& aoi, double x, double y) {
+    const int32_t W = aoi.cells_per_side(), H = cells_per_side_h(aoi);
+    const double res = aoi.resolution_m;
+    int64_t c = static_cast<int64_t>(std::floor(x / res));
+    int64_t r = H - 1 - static_cast<int64_t>(std::floor(y / res));
+    c = std::min<int64_t>(std::max<int64_t>(c, 0), W - 1);
+    r = std::min<int64_t>(std::max<int64_t>(r, 0), H - 1);
+    return static_cast<uint32_t>(r * W + c);
+}
+
+PoolRuntime& pool_runtime(Handle& h) {
+    PoolRuntime* pr = h.engine->pools_mutable();
+    if (!pr) refuse("NOT_FOUND", "");
+    return *pr;
+}
+
+PoolWorld& pool_world(Handle& h) { return pool_runtime(h).world_mutable(); }
+
+void check_pool_exists(Handle& h, int64_t id) {
+    PoolWorld& w = pool_world(h);
+    if (id < 0 || id >= static_cast<int64_t>(w.size()) || w.removed(static_cast<uint32_t>(id))) refuse("NOT_FOUND", "");
+}
+
+AquaticStage parse_stage(const std::string& v) {
+    if (v == "huevo") return AquaticStage::EGG;
+    if (v == "larva") return AquaticStage::LARVA;
+    if (v == "pupa") return AquaticStage::PUPA;
+    refuse("WRONG_VALUE", "etapa desconocida: " + v);
+}
+
+int64_t add_pool(Handle& h, const py::dict& d) {
+    const double x = need_number(d, "pos_x_m"), y = need_number(d, "pos_y_m");
+    check_inside(h, x, y);
+    const double area = need_number(d, "area_m2");
+    Pool p;
+    p.x = static_cast<float>(x); p.y = static_cast<float>(y); p.area_m2 = static_cast<float>(area);
+    const std::string t = d.contains("type") ? d["type"].cast<std::string>() : "permanent";
+    p.xi = t == "permanent" ? 0.0f : 0.5f;
+    p.type = PoolType::Open;
+    p.cell = engine_cell_of(h.engine->aoi(), x, y);
+    PoolRuntime& pr = pool_runtime(h);
+    const uint32_t id = pr.world_mutable().api_add_pool(p);
+    pr.api_pool_added();
+    return id;
+}
+
+int64_t add_cohort(Handle& h, const py::dict& d) {
+    const int64_t pool = d["pool"].cast<int64_t>();
+    check_pool_exists(h, pool);
+    const int64_t n = d["n"].cast<int64_t>();
+    const AquaticStage st = parse_stage(d["stage"].cast<std::string>());
+    PoolRuntime& pr = pool_runtime(h);
+    const int n_inst = std::max(1, pr.params().aquatic_stages.last_larval_instar);
+    const uint8_t instar = static_cast<uint8_t>(d.contains("instar") ? d["instar"].cast<int>() : (st == AquaticStage::LARVA ? 1 : 0));
+    const uint64_t uid = pr.bank().api_add(static_cast<uint32_t>(pool), h.completed(), st, instar, n, 0.0, 0.0, n_inst);
+    if (uid == 0) refuse("WRONG_VALUE", "n debe ser positivo");
+    return static_cast<int64_t>(uid);
+}
+
+void edit_pool(Handle& h, int64_t id, const py::dict& c) {
+    check_pool_exists(h, id);
+    PoolWorld& w = pool_world(h);
+    const Pool& p = w.pool(static_cast<uint32_t>(id));
+    for (auto kv : c) {
+        const std::string k = kv.first.cast<std::string>();
+        if (k == "id") refuse("IMMUTABLE_FIELD", k);
+        if (k == "cell") refuse("DERIVED_FIELD", k);
+    }
+    double x = c.contains("pos_x_m") ? need_number(c, "pos_x_m") : p.x;
+    double y = c.contains("pos_y_m") ? need_number(c, "pos_y_m") : p.y;
+    double a = c.contains("area_m2") ? need_number(c, "area_m2") : p.area_m2;
+    check_inside(h, x, y);
+    w.api_edit_pool(static_cast<uint32_t>(id), static_cast<float>(x), static_cast<float>(y), static_cast<float>(a),
+                    engine_cell_of(h.engine->aoi(), x, y));
+}
+
+void remove_pool(Handle& h, int64_t id) {
+    check_pool_exists(h, id);
+    PoolRuntime& pr = pool_runtime(h);
+    pr.world_mutable().api_remove_pool(static_cast<uint32_t>(id));
+    pr.bank().api_remove_pool(static_cast<uint32_t>(id));
+    MosquitoSoA& s = h.engine->submodel_mutable().soa_mutable();
+    for (size_t i = 0; i < s.uid.size(); ++i)
+        if (s.target_pool_id[i] == static_cast<uint32_t>(id)) { s.target_pool_id[i] = kNoPool; s.days_searched[i] = 0; }
+}
+
 py::dict add_entity(Handle& h, const std::string& kind, const py::dict& d) {
     h.guard_idle();
     py::dict out;
@@ -678,6 +767,8 @@ py::dict add_entity(Handle& h, const std::string& kind, const py::dict& d) {
         return out;
     }
     if (kind == "persona") { out["id"] = add_person(h, d); return out; }
+    if (kind == "charca") { out["id"] = add_pool(h, d); return out; }
+    if (kind == "cohorte") { out["id"] = add_cohort(h, d); return out; }
     refuse("NOT_IMPLEMENTED", "add_entity(" + kind + ")");
 }
 
@@ -691,6 +782,11 @@ void remove_entity(Handle& h, const std::string& kind, int64_t id) {
         return;
     }
     if (kind == "persona") refuse("REMOVE_NOT_SUPPORTED", "");
+    if (kind == "charca") { remove_pool(h, id); return; }
+    if (kind == "cohorte") {
+        if (!pool_runtime(h).bank().api_set_count(static_cast<uint64_t>(id), 0)) refuse("NOT_FOUND", "");
+        return;
+    }
     refuse("NOT_IMPLEMENTED", "remove_entity(" + kind + ")");
 }
 
@@ -706,6 +802,13 @@ void edit_entity(Handle& h, const std::string& kind, const py::object& ident, co
         const int64_t i = sub.api_index_of(id);
         if (i < 0) refuse("NOT_FOUND", "");
         apply_mosquito_fields(h, i, changes, false);
+        return;
+    }
+    if (kind == "charca") { edit_pool(h, id, changes); return; }
+    if (kind == "cohorte") {
+        pool_runtime(h).bank().assign_uids();
+        for (auto kv : changes) if (kv.first.cast<std::string>() != "n") refuse("IMMUTABLE_FIELD", kv.first.cast<std::string>());
+        if (!pool_runtime(h).bank().api_set_count(static_cast<uint64_t>(id), changes["n"].cast<int64_t>())) refuse("NOT_FOUND", "");
         return;
     }
     if (kind == "persona") {

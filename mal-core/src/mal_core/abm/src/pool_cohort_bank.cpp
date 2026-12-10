@@ -12,6 +12,7 @@
 // Determinism: one Prng stream seeded with derive_substream_seed(master, ...);
 // sub-cohorts are always visited in the sorted order of sort_cohorts(), never
 // in the iteration order of an unordered container.
+#include <set>
 #include "mal_abm_fast/pool_cohort_bank.hpp"
 
 #include <algorithm>
@@ -106,6 +107,45 @@ void PoolCohortBank::add_subcohort(uint32_t pool_id, int arrival_day, AquaticSta
     cohorts_.push_back(c);
     if (c.seeded) larvae_entered_ += static_cast<uint64_t>(count);
     sort_cohorts();
+}
+
+void PoolCohortBank::assign_uids() {
+    std::set<uint64_t> seen;
+    for (SubCohort& c : cohorts_) {
+        if (c.uid == 0 || !seen.insert(c.uid).second) {
+            c.uid = next_uid_++;
+            seen.insert(c.uid);
+        }
+    }
+}
+
+uint64_t PoolCohortBank::api_add(uint32_t pool_id, int arrival_day, AquaticStage stage, uint8_t instar,
+                                 int64_t count, double development, double ln_p, int n_instars) {
+    if (count <= 0) return 0;
+    assign_uids();
+    const uint64_t uid = next_uid_++;
+    add_subcohort(pool_id, arrival_day, stage, instar, count, development, ln_p, n_instars);
+    // add_subcohort sorts: find the one that has no uid yet and give it the reserved one.
+    for (SubCohort& c : cohorts_) {
+        if (c.uid == 0) { c.uid = uid; break; }
+    }
+    return uid;
+}
+
+bool PoolCohortBank::api_set_count(uint64_t uid, int64_t count) {
+    for (size_t i = 0; i < cohorts_.size(); ++i) {
+        if (cohorts_[i].uid != uid) continue;
+        if (count <= 0) cohorts_.erase(cohorts_.begin() + static_cast<std::ptrdiff_t>(i));
+        else cohorts_[i].count = count;
+        return true;
+    }
+    return false;
+}
+
+void PoolCohortBank::api_remove_pool(uint32_t pool_id) {
+    cohorts_.erase(std::remove_if(cohorts_.begin(), cohorts_.end(),
+                                  [&](const SubCohort& c) { return c.pool_id == pool_id; }),
+                   cohorts_.end());
 }
 
 void PoolCohortBank::sort_cohorts() {
@@ -296,6 +336,7 @@ void PoolCohortBank::advance_day(const IPoolWorld& world, const DayForcing& forc
     }
 
     merge_cohorts(params);
+    assign_uids();
 }
 
 void PoolCohortBank::resolve_arrivals(const IPoolWorld& world, const PoolParams& params) {
