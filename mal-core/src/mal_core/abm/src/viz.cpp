@@ -32,6 +32,7 @@
 #include "mal_abm_fast/config.hpp"
 #include "mal_abm_fast/coordinator.hpp"
 #include "mal_abm_fast/engine.hpp"
+#include "mal_abm_fast/state_view.hpp"
 #include "mal_abm_fast/mosquito_state.hpp"
 #include "mal_abm_fast/mosquito_submodel.hpp"
 #include "mal_abm_fast/pool_runtime.hpp"
@@ -640,7 +641,6 @@ void GifViz::Impl::draw(const Engine& engine,
     if (H <= 0 || W <= 0) return;
     const size_t n_cells = static_cast<size_t>(H) * static_cast<size_t>(W);
     const PoolRuntime* pools = engine.pools();
-    const MosquitoSoA& agents = engine.submodel().agents();
 
     // -- layout ----------------------------------------------------------
     // Left: the main map (title above, legend and scale bar below). Right:
@@ -719,19 +719,13 @@ void GifViz::Impl::draw(const Engine& engine,
     const double south = aoi.south;
     const double dlon = std::max(1.0e-12, east - west);
     const double dlat = std::max(1.0e-12, north - south);
-    for (int64_t i = 0; i < agents.n_alive; ++i) {
-        const size_t si = static_cast<size_t>(i);
-        if (agents.stage[si] != 1) continue;
-        const bool female = agents.sex[si] == 1;
-        if (female) ++n_females; else ++n_males;
-        if (agents.vector_state[si] ==
-            static_cast<uint8_t>(VectorTransmissionState::INFECTIOUS))
-            ++n_infected;
-        const int c = std::clamp(static_cast<int>(std::floor(
-            (static_cast<double>(agents.lon[si]) - west) / dlon * W)), 0, W - 1);
-        const int r = std::clamp(static_cast<int>(std::floor(
-            (north - static_cast<double>(agents.lat[si])) / dlat * H)), 0, H - 1);
-        ++cell_adults[static_cast<size_t>(r) * static_cast<size_t>(W) + static_cast<size_t>(c)];
+    // Plan abm-state-api P2: the counts and the per-cell counts come from the shared state view, in
+    // the engine's own (metric) cells.
+    const std::vector<AdultView> adult_views = read_adult_views(engine);
+    {
+        FrameCounts fc = count_frame(adult_views, H, W);
+        n_females = fc.n_females; n_males = fc.n_males; n_infected = fc.n_infected;
+        cell_adults = std::move(fc.cell_adults);
     }
 
     // -- main map: adults per km2 on a fixed log scale ----------------------
@@ -771,16 +765,12 @@ void GifViz::Impl::draw(const Engine& engine,
         }
     }
     if (mark_adults) {
-        for (int64_t i = 0; i < agents.n_alive; ++i) {
-            const size_t si = static_cast<size_t>(i);
-            if (agents.stage[si] != 1) continue;
-            const int px = mx + static_cast<int>(std::lround(
-                (static_cast<double>(agents.lon[si]) - west) / dlon * mw));
-            const int py = my + static_cast<int>(std::lround(
-                (north - static_cast<double>(agents.lat[si])) / dlat * mh));
-            if (agents.sex[si] == 1) cv.disc(px, py, 3, kWhite);
+        for (const AdultView& v : adult_views) {
+            const int px = mx + static_cast<int>(std::lround((v.lon - west) / dlon * mw));
+            const int py = my + static_cast<int>(std::lround((north - v.lat) / dlat * mh));
+            if (v.sex == 1) cv.disc(px, py, 3, kWhite);
             else cv.ring(px, py, 3, kWhite);
-            if (agents.vector_state[si] == static_cast<uint8_t>(VectorTransmissionState::INFECTIOUS))
+            if (v.vector_state == static_cast<uint8_t>(VectorTransmissionState::INFECTIOUS))
                 cv.ring(px, py, 6, kInfectious);
         }
     }

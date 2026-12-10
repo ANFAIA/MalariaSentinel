@@ -14,6 +14,7 @@
 #include "mal_abm_fast/aoi.hpp"
 #include "mal_abm_fast/engine.hpp"
 #include "mal_abm_fast/host_cascade.hpp"
+#include "mal_abm_fast/state_view.hpp"
 
 namespace mal_abm_fast {
 
@@ -128,51 +129,36 @@ int64_t DebugParquetWriter::n_bite_rows() const { return static_cast<int64_t>(im
 
 void DebugParquetWriter::record_day(const Engine& engine, int day) {
     Impl& m = *impl_;
-    const AOI& aoi = engine.aoi();
-    const MosquitoSoA& soa = engine.submodel().agents();
-    for (int64_t i = 0; i < soa.n_alive; ++i) {
-        const size_t si = static_cast<size_t>(i);
-        if (soa.stage[si] != 1) continue;
-        float x = si < soa.pos_x.size() ? soa.pos_x[si] : std::nanf("");
-        float y = si < soa.pos_y.size() ? soa.pos_y[si] : std::nanf("");
-        if (std::isnan(x) || std::isnan(y)) {
-            const XY xy = lonlat_to_xy(aoi, soa.lon[si], soa.lat[si]);
-            x = static_cast<float>(xy.x);
-            y = static_cast<float>(xy.y);
-        }
+    // Plan abm-state-api P2: the adults and the people come from the shared state view.
+    for (const AdultView& v : read_adult_views(engine)) {
         m.a_day.push_back(day);
-        m.a_uid.push_back(soa.uid[si]);
-        m.a_sex.push_back(static_cast<int8_t>(soa.sex[si]));
-        m.a_x.push_back(x);
-        m.a_y.push_back(y);
-        m.a_row.push_back(soa.row[si]);
-        m.a_col.push_back(soa.col[si]);
-        m.a_age.push_back(soa.stage_age[si]);
-        m.a_gono.emplace_back(gono_name(soa.gonotrophic_state[si]));
-        m.a_stage.emplace_back(cascade_stage_name(static_cast<CascadeStage>(
-            si < soa.cascade_stage.size() ? soa.cascade_stage[si] : 0)));
-        m.a_vec.emplace_back(vector_name(soa.vector_state[si]));
-        m.a_site.push_back(soa.swarm_site_id[si]);
-        m.a_insem.push_back(soa.inseminated[si]);
-        m.a_nights.push_back(soa.nights_uninseminated[si]);
+        m.a_uid.push_back(v.uid);
+        m.a_sex.push_back(static_cast<int8_t>(v.sex));
+        m.a_x.push_back(v.x_m);
+        m.a_y.push_back(v.y_m);
+        m.a_row.push_back(v.row);
+        m.a_col.push_back(v.col);
+        m.a_age.push_back(v.stage_age);
+        m.a_gono.emplace_back(gono_name(v.gonotrophic_state));
+        m.a_stage.emplace_back(cascade_stage_name(static_cast<CascadeStage>(v.cascade_stage)));
+        m.a_vec.emplace_back(vector_name(v.vector_state));
+        m.a_site.push_back(v.swarm_site_id);
+        m.a_insem.push_back(v.inseminated);
+        m.a_nights.push_back(v.nights_uninseminated);
         if (engine.pools() != nullptr) {
             m.pools = true;
-            const uint32_t pid = soa.target_pool_id[si];
-            m.a_pool.push_back(pid == kNoPool ? int64_t{-1} : static_cast<int64_t>(pid));
+            m.a_pool.push_back(v.target_pool == kNoPool ? int64_t{-1} : static_cast<int64_t>(v.target_pool));
         }
     }
-    if (const HumanCompartmentGrid* hg = engine.human_population()) {
-        const HumanSoA& p = hg->people();
-        for (size_t i = 0; i < p.size(); ++i) {
-            if (p.state[i] == static_cast<uint8_t>(HumanState::SUSCEPTIBLE)) continue;   // only E, I, R
-            m.h_day.push_back(day);
-            m.h_id.push_back(p.human_id[i]);
-            m.h_cell.push_back(p.cell_id[i]);
-            m.h_x.push_back(p.cur_x[i]);
-            m.h_y.push_back(p.cur_y[i]);
-            m.h_timer.push_back(p.timer[i]);
-            m.h_state.emplace_back(human_name(p.state[i]));
-        }
+    for (const PersonView& p : read_person_views(engine)) {
+        if (p.state == static_cast<uint8_t>(HumanState::SUSCEPTIBLE)) continue;   // only E, I, R
+        m.h_day.push_back(day);
+        m.h_id.push_back(p.human_id);
+        m.h_cell.push_back(p.cell_id);
+        m.h_x.push_back(p.x_m);
+        m.h_y.push_back(p.y_m);
+        m.h_timer.push_back(p.timer);
+        m.h_state.emplace_back(human_name(p.state));
     }
     for (const MatingEvent& e : engine.submodel().mating_events_today()) {
         m.m_day.push_back(day);

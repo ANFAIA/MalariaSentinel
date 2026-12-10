@@ -25,6 +25,7 @@ add_library(mal_abm_fast_core STATIC
     viz_common.cpp
     viz_tx.cpp
     debug_parquet_writer.cpp
+    state_view.cpp
     pool_runtime.cpp
     swarm_site_field.cpp
     round_model.cpp

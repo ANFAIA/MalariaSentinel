@@ -1080,5 +1080,6 @@ Equivalencias de numeración: la v1 tenía S1–S22 (sin S0); la v2 añadió S0 
 | 2026-12-10 | S30 | `species.active.male.daily_mort_basal`, de 0,87 a 0,65 | `species.active.male_daily_survival`, de 0,773 a 0,65 (0,87 es la supervivencia basal del adulto, no la del macho) | Revisión independiente; aprobado por el autor |
 | 2026-12-10 | S35a | `transmission.infectious_period_days`; inmunidad desactivada | `transmission.human_infectious_days`; inmunidad activada (sin inmunidad el estado final es susceptible, `human_state.cpp:652-656`) | Revisión independiente; aprobado por el autor |
 | 2026-12-10 | S32b, S36e | huevos presentes al final del día 3 | al final del día 2 (los huevos eclosionan en dos días; el día 3 ambos brazos dan 0) | Verificación del fixture; aprobado por el autor |
+| 2026-12-10 | S25 | temporal, pendiente de demostrar | equivalencia demostrada: la animación y la vista de depuración leídas por la vista de estado compartida (`state_view`) dan el mismo contenido que la lectura directa anterior; queda para retirar cuando el autor lo decida | P2 |
 
 Tras la aprobación de la capa 1, todo cambio nuevo se anota aquí con fecha, escenario, antes/después y motivo.

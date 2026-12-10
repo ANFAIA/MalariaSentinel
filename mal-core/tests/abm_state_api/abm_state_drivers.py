@@ -388,6 +388,55 @@ class BindingStateApi(EmptyStateApi):
             grid[r][c] += n
         return grid
 
+    # -- consumers (plan P2) -------------------------------------------------
+    _GONO_PUBLIC = {"BLOOD_FED": "fed"}
+
+    @staticmethod
+    def _parquet_rows(path):
+        """Read a Parquet file in a child process: the binding links its own Arrow, and pyarrow cannot
+        be loaded into the same process."""
+        import json
+        import subprocess
+        import sys
+
+        code = "import json,sys,pyarrow.parquet as pq;print(json.dumps(pq.read_table(sys.argv[1]).to_pylist()))"
+        out = subprocess.run([sys.executable, "-I", "-c", code, path], capture_output=True, text=True, check=True)
+        return json.loads(out.stdout)
+
+    def _debug_rows(self, e):
+        paths = [p for p in self._call(lambda: e.debug_view())["paths"] if p.endswith("_agents.parquet")]
+        t = self._parquet_rows(paths[0])
+        return sorted((r["uid"], r["sex"], r["x_m"], r["y_m"], r["row"], r["col"], r["age_days"],
+                       self._GONO_PUBLIC.get(r["gonotrophic_state"], r["gonotrophic_state"].lower()),
+                       r["swarm_site_id"], int(r["inseminated"]), r["nights_uninseminated"]) for r in t)
+
+    def debug_view_count(self, engine, what):
+        if what != "female_adults":
+            raise NotImplementedError(f"empty SUT: operation 'debug_view_count({what})' is not implemented yet")
+        e = self._engines[engine]
+        paths = [p for p in self._call(lambda: e.debug_view())["paths"] if p.endswith("_agents.parquet")]
+        return sum(1 for r in self._parquet_rows(paths[0]) if r["sex"] == 1)
+
+    def animation_count(self, engine, what):
+        if what != "female_adults":
+            raise NotImplementedError(f"empty SUT: operation 'animation_count({what})' is not implemented yet")
+        return self._call(lambda: self._engines[engine].animation_frame())["n_females"]
+
+    def consumer_output(self, consumer, seed, via):
+        """Full output of a consumer on the reference run (10 days), by the legacy or the state-API path."""
+        if consumer not in ("animation", "debug_view") or via not in ("legacy", "state_api"):
+            raise NotImplementedError(f"empty SUT: operation 'consumer_output({consumer}, {via})' is not implemented yet")
+        name = f"consumer_{consumer}_{via}_{seed}"
+        self.create_engine(name, profile="reference", seed=seed, days=30)
+        self.run_until(name, 10)
+        e = self._engines[name]
+        if consumer == "debug_view":
+            if via == "legacy":
+                return sorted(tuple(r) for r in e.legacy_consumers()["rows"])
+            return self._debug_rows(e)
+        got = e.legacy_consumers() if via == "legacy" else e.animation_frame()
+        return {k: got[k] for k in ("n_females", "n_males", "n_infected")} | {"cells": sorted(map(tuple, got["cells"]))}
+
     def read_cells(self, engine, cells, kinds):
         e = self._engines[engine]
         rows, cols = e.grid_shape()

@@ -20,11 +20,14 @@
 
 #include "engine.hpp"
 #include "aoi.hpp"
+#include "mal_abm_fast/state_view.hpp"
+#include "mal_abm_fast/debug_parquet_writer.hpp"
 #include "seeding.hpp"
 #include "mobility_hash.hpp"
 #include "config.hpp"
 #include "mal_abm_fast/config_json.hpp"
 #include <filesystem>
+#include <map>
 #include <fstream>
 #include <regex>
 #include <sstream>
@@ -699,6 +702,72 @@ double read_forcing(Handle& h, int day, const py::object& cell, const std::strin
     return c.rain_band(c.base_day() + day - 1)[static_cast<size_t>(idx)];
 }
 
+
+// ---- Consumers (plan P2): the debug view and the animation frame, read through the shared state view.
+py::dict debug_view(Handle& h) {
+    h.guard_idle();
+    const auto dir = std::filesystem::temp_directory_path() / ("abm_state_debug_" + std::to_string(reinterpret_cast<uintptr_t>(&h)));
+    std::filesystem::create_directories(dir);
+    DebugParquetWriter w((dir / "view").string());
+    w.record_day(*h.engine, h.completed());
+    py::dict out;
+    py::list paths;
+    for (const auto& p : w.finish()) paths.append(p);
+    out["paths"] = paths;
+    return out;
+}
+
+py::dict animation_frame(Handle& h) {
+    h.guard_idle();
+    const ClimateEngine& c = h.engine->climate();
+    const FrameCounts f = count_frame(read_adult_views(*h.engine), c.h(), c.w());
+    py::dict out;
+    out["n_females"] = f.n_females; out["n_males"] = f.n_males; out["n_infected"] = f.n_infected;
+    py::list cells;
+    for (int32_t r = 0; r < f.h; ++r)
+        for (int32_t k = 0; k < f.w; ++k) {
+            const uint32_t n = f.cell_adults[static_cast<size_t>(r) * f.w + k];
+            if (n) cells.append(py::make_tuple(r, k, n));
+        }
+    out["cells"] = cells;
+    return out;
+}
+
+// The two consumers as they read before the migration: straight from the engine's arrays.
+// Kept only as the reference that S25 compares against; retired with it.
+py::dict legacy_consumers(Handle& h) {
+    h.guard_idle();
+    const MosquitoSoA& soa = h.engine->submodel().agents();
+    const AOI& aoi = h.engine->aoi();
+    const ClimateEngine& c = h.engine->climate();
+    py::list rows;
+    int64_t nf = 0, nm = 0, ni = 0;
+    std::map<std::pair<int, int>, int> cells;
+    for (int64_t i = 0; i < soa.n_alive; ++i) {
+        const size_t si = static_cast<size_t>(i);
+        if (soa.stage[si] != 1) continue;
+        float x = si < soa.pos_x.size() ? soa.pos_x[si] : std::nanf("");
+        float y = si < soa.pos_y.size() ? soa.pos_y[si] : std::nanf("");
+        if (std::isnan(x) || std::isnan(y)) {
+            const XY xy = lonlat_to_xy(aoi, soa.lon[si], soa.lat[si]);
+            x = static_cast<float>(xy.x); y = static_cast<float>(xy.y);
+        }
+        rows.append(py::make_tuple(soa.uid[si], int(soa.sex[si]), x, y, int(soa.row[si]), int(soa.col[si]),
+                                   int(soa.stage_age[si]), public_state(soa.gonotrophic_state[si]),
+                                   int(soa.swarm_site_id[si]), int(soa.inseminated[si]), int(soa.nights_uninseminated[si])));
+        if (soa.sex[si] == 1) ++nf; else ++nm;
+        if (soa.vector_state[si] == static_cast<uint8_t>(VectorTransmissionState::INFECTIOUS)) ++ni;
+        const int r = std::clamp<int>(soa.row[si], 0, c.h() - 1), k = std::clamp<int>(soa.col[si], 0, c.w() - 1);
+        ++cells[{r, k}];
+    }
+    py::dict out;
+    out["rows"] = rows; out["n_females"] = nf; out["n_males"] = nm; out["n_infected"] = ni;
+    py::list cl;
+    for (const auto& kv : cells) cl.append(py::make_tuple(kv.first.first, kv.first.second, kv.second));
+    out["cells"] = cl;
+    return out;
+}
+
 py::list read_constants(Handle& h) {
     h.guard_readable();
     static const std::set<std::string> unused = [] {
@@ -1222,6 +1291,9 @@ PYBIND11_MODULE(mal_abm_state, m) {
                 out.append(py::make_tuple(std::get<0>(t), std::get<1>(t), std::get<2>(t)));
             return out;
         })
+        .def("debug_view", &debug_view)
+        .def("animation_frame", &animation_frame)
+        .def("legacy_consumers", &legacy_consumers)
         .def("grid_shape", [](Handle& h) { const AOI& a = h.engine->aoi(); return py::make_tuple(cells_per_side_h(a), a.cells_per_side()); })
         .def("read_edit_log", [](Handle& h) { return py::list(h.log); })
         .def("add_entity", &add_entity)
