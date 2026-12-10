@@ -38,7 +38,8 @@ struct MosquitoSoA {
     std::vector<float>    lon;                    // EPSG:4326 deg (0 = not yet set)
     std::vector<float>    lat;                    // EPSG:4326 deg (0 = not yet set)
     std::vector<float>    parasite_eip_progress;  // Plasmodium EIP in adult females only
-    std::vector<int16_t>  stage_age;              // days in the current stage
+    std::vector<int16_t>  stage_age;              // (never incremented; legacy)
+    std::vector<int32_t>  born_day;               // completed days when the adult appeared (D3 of the state API); age = completed - born_day
 
     // G4: Gonotrophic cycle fields (females only; males keep defaults).
     std::vector<uint8_t>  gonotrophic_state;      // GonotrophicState enum

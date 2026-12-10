@@ -107,6 +107,13 @@ public:
     const ClimateEngine&   climate()      const { return *climate_; }
     const CoordinatorModel& coordinator() const { return *coord_; }
     const MosquitoSubmodel& submodel()    const { return *sub_; }
+    /// Mutable access for the state API (edits; plan abm-state-api P4).
+    MosquitoSubmodel&       submodel_mutable()  { return *sub_; }
+    PoolRuntime*            pools_mutable()     { return pools_.get(); }
+    HumanCompartmentGrid*   human_population_mutable() {
+        if (transmission_model_) return &transmission_model_->human_grid_mutable();
+        return people_only_.get();
+    }
 
     // Optional host landscape (animal hosts and the human counts of the grid).
     // Nullable: only loaded when --hosts is given. The GIF reads it read-only.

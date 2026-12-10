@@ -152,6 +152,7 @@ inline void swap_with_last(MosquitoSoA& soa, int64_t i, int64_t n) {
     std::swap(soa.lat[i],          soa.lat[n - 1]);
     std::swap(soa.parasite_eip_progress[i], soa.parasite_eip_progress[n - 1]);
     std::swap(soa.stage_age[i],    soa.stage_age[n - 1]);
+    std::swap(soa.born_day[i],     soa.born_day[n - 1]);
     std::swap(soa.gonotrophic_state[i], soa.gonotrophic_state[n - 1]);
     std::swap(soa.gonotrophic_timer[i], soa.gonotrophic_timer[n - 1]);
     std::swap(soa.gonotrophic_cycles[i], soa.gonotrophic_cycles[n - 1]);
@@ -182,6 +183,7 @@ inline void trim_soa(MosquitoSoA& soa, size_t new_size) {
     soa.lat.resize(new_size);
     soa.parasite_eip_progress.resize(new_size);
     soa.stage_age.resize(new_size);
+    soa.born_day.resize(new_size);
     soa.gonotrophic_state.resize(new_size);
     soa.gonotrophic_timer.resize(new_size);
     soa.gonotrophic_cycles.resize(new_size);
@@ -290,6 +292,7 @@ void MosquitoSubmodel::seed_scenario(
         soa_.lat.push_back(static_cast<float>(c.lat));
         soa_.parasite_eip_progress.push_back(0.0f);
         soa_.stage_age.push_back(a.age_days);
+        soa_.born_day.push_back(-a.age_days);
         soa_.gonotrophic_state.push_back(static_cast<uint8_t>(a.state));
         soa_.gonotrophic_timer.push_back(0);
         soa_.gonotrophic_cycles.push_back(0);
@@ -549,6 +552,7 @@ void MosquitoSubmodel::push_adult_(int64_t uid, int32_t row, int32_t col, uint8_
     soa_.lat.push_back(lat);
     soa_.parasite_eip_progress.push_back(0.0f);
     soa_.stage_age.push_back(0);
+    soa_.born_day.push_back(emerge_day_stamp_);
     soa_.gonotrophic_state.push_back(static_cast<uint8_t>(GonotrophicState::TENERAL));
     soa_.gonotrophic_timer.push_back(0);
     soa_.gonotrophic_cycles.push_back(0);

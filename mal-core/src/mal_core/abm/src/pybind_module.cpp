@@ -146,8 +146,19 @@ py::list read_mosquitos(const Handle& h) {
         int32_t r = 0, c = 0;
         xy_to_cell(aoi, s.pos_x[i], s.pos_y[i], r, c);
         m["cell"] = py::make_tuple(r, c);
-        m["age_days"] = static_cast<int>(s.stage_age[i]);
+        m["age_days"] = h.completed() - static_cast<int>(s.born_day[i]);
         m["gonotrophic_state"] = state_name(s.gonotrophic_state[i]);
+        m["days_in_state"] = static_cast<int>(s.gonotrophic_timer[i]);
+        if (s.sex[i] == 1) {
+            m["swarm_status"] = py::none();
+            m["swarm_site_id"] = py::none();
+            m["inseminated"] = s.inseminated[i] != 0;
+        } else {
+            const int32_t site = s.swarm_site_id[i];
+            m["swarm_status"] = site >= 0 ? "en sitio" : (site == kSwarmSitePending ? "pendiente" : "suelto");
+            m["swarm_site_id"] = site >= 0 ? py::cast(site) : py::none();
+            m["inseminated"] = py::none();
+        }
         out.append(m);
     }
     return out;
@@ -173,17 +184,18 @@ py::list read_people(const Handle& h) {
 // independent oracle the tests compare the state reading against.
 py::dict raw_adult_columns(const Handle& h) {
     const MosquitoSoA& s = h.engine->submodel().soa();
-    py::list uid, sex, x, y, row, col, age, gstate;
+    py::list uid, sex, x, y, row, col, age, gstate, timer, site, insem;
     for (int64_t i = 0; i < s.n_alive; ++i) {
         if (s.stage[i] != 1) continue;
         uid.append(s.uid[i]); sex.append(static_cast<int>(s.sex[i]));
         x.append(static_cast<double>(s.pos_x[i])); y.append(static_cast<double>(s.pos_y[i]));
         row.append(static_cast<int>(s.row[i])); col.append(static_cast<int>(s.col[i]));
-        age.append(static_cast<int>(s.stage_age[i])); gstate.append(state_name(s.gonotrophic_state[i]));
+        age.append(static_cast<int>(s.born_day[i]));
+        timer.append(static_cast<int>(s.gonotrophic_timer[i])); site.append(static_cast<int>(s.swarm_site_id[i])); insem.append(static_cast<int>(s.inseminated[i])); gstate.append(state_name(s.gonotrophic_state[i]));
     }
     py::dict d;
     d["uid"] = uid; d["sex"] = sex; d["x"] = x; d["y"] = y; d["row"] = row; d["col"] = col;
-    d["age"] = age; d["gstate"] = gstate;
+    d["age"] = age; d["gstate"] = gstate; d["timer"] = timer; d["site"] = site; d["insem"] = insem;
     return d;
 }
 

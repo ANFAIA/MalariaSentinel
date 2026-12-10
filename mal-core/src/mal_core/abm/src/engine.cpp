@@ -399,6 +399,7 @@ void Engine::step() {
         sub_->set_current_day_index(day_index);
     }
     // TP section 8, steps 3-8: the aquatic bank, emergence, the females, the arrivals.
+    sub_->set_emerge_day_stamp(day_index + 1);   // born_day of the adults that emerge today
     sub_->advance_day(aoi_);
     pools_->end_day(day_index);
 

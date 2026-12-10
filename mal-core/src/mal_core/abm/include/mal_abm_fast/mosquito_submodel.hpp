@@ -243,6 +243,8 @@ public:
     void set_current_month(int m) { current_month_ = m; }
     void set_current_hour(int h) { current_hour_ = h; }
     void set_current_day_index(int d) { current_day_index_ = d; }
+    /// Completed days at the end of the day being computed (stamps `born_day` of new adults).
+    void set_emerge_day_stamp(int32_t d) { emerge_day_stamp_ = d; }
 
     // Total live agent count (= soa().n_alive).
     int64_t total_agents() const { return soa_.n_alive; }
@@ -360,6 +362,7 @@ private:
     const WindField*        wind_field_        = nullptr;
     int                     current_month_     = 1;  // 1-12, set daily by Engine
     int                     current_hour_      = 20; // 0-23, set daily by Engine
+    int32_t                 emerge_day_stamp_ = 0;
     int                     current_day_index_ = 0;  // 0-based simulation day for wind lookup
 
     // -- debug instrumentation state (see set_debug_population) -----

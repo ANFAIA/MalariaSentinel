@@ -168,9 +168,15 @@ class BindingStateApi(EmptyStateApi):
         ref = e.engine_reference()
         recs = {}
         for i, uid in enumerate(c["uid"]):
-            recs[uid] = {"id": uid, "sex": "female" if c["sex"][i] == 1 else "male",
+            female = c["sex"][i] == 1
+            site = c["site"][i]
+            recs[uid] = {"id": uid, "sex": "female" if female else "male",
                          "pos_x_m": c["x"][i], "pos_y_m": c["y"][i], "cell": (c["row"][i], c["col"][i]),
-                         "age_days": c["age"][i], "gonotrophic_state": c["gstate"][i]}
+                         "age_days": ref["completed_days"] - c["age"][i], "gonotrophic_state": c["gstate"][i],
+                         "days_in_state": c["timer"][i],
+                         "swarm_status": None if female else ("en sitio" if site >= 0 else ("pendiente" if site == -2 else "suelto")),
+                         "swarm_site_id": site if (not female and site >= 0) else None,
+                         "inseminated": bool(c["insem"][i]) if female else None}
         return {"completed_days": ref["completed_days"], "adults_alive": ref["adults_alive"], "mosquitos": recs}
 
 
