@@ -1076,5 +1076,6 @@ Equivalencias de numeración: la v1 tenía S1–S22 (sin S0); la v2 añadió S0 
 | 2026-12-10 | §2 Celda | posición en metros "desde el origen noroeste" | origen suroeste, como el motor (fórmula explícita) | Detectado al construir el arnés; aclaración, no cambia ningún escenario |
 | 2026-12-10 | capa 1 | v3.2 en revisión | congelada | Aprobación del autor |
 | 2026-12-10 | §8, §9 (capa 2) | lista de firmas previa a construir el arnés | firmas reales; se retira `given_stop_requested_during_day` (S3 usa `given_run_in_progress`) | Revisión Goldfish de capas 2 y 3; no cambia ningún escenario |
+| 2026-12-10 | S29 (test) | la ruta `mobility.phase_hours` | `integration.phase_duration_hours` (la clave real, lista de 4 horas, usada por el motor) | Revisión independiente (subagente): la clave original no existe en el modelo; el autor aprobó aplicar la enmienda si el revisor lo confirmaba |
 
 Tras la aprobación de la capa 1, todo cambio nuevo se anota aquí con fecha, escenario, antes/después y motivo.

@@ -196,7 +196,7 @@ class BindingStateApi(EmptyStateApi):
             adults=[{"x": 1500.0 + 300.0 * (i % 20), "y": 2000.0 + 200.0 * (i % 20),
                      "sex": "female" if i % 2 else "male",
                      "inseminated": bool(i % 2),
-                     "state": ("GRAVID", "BLOOD_FED", "RESTING", "HOST_SEEKING", "EGG_MATURING", "BLOOD_FED")[i % 6]} for i in range(60)],
+                     "state": ("GRAVID", "BLOOD_FED", "RESTING", "HOST_SEEKING", "EGG_MATURING", "BLOOD_FED")[(i // 2) % 6]} for i in range(60)],
             aquatic=[{"stage": "pupa", "count": 12, "pool": 0, "development": 0.3},
                      {"stage": "pupa", "count": 8, "pool": 1, "development": 0.0},
                      {"stage": "larva", "instar": 4, "count": 600, "pool": 0, "development": 0.55},

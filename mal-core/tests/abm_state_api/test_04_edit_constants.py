@@ -76,7 +76,7 @@ def test_S29_cambiar_una_lista(w):
     Entonces se lee la lista nueva entera, también tras continuar 3 días
     """
     given_reference_field(w)
-    path = "mobility.phase_hours"
+    path = "integration.phase_duration_hours"
     old = when_read(w, "constantes", {"path": path})["value"]
     new = different_value(old)
     assert new != old and len(new) == len(old) or len(new) == len(old) + 1

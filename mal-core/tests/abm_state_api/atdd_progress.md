@@ -55,7 +55,7 @@ Open items to settle during the green loop (each is a decision, not a bug of the
 
 ## Green loop status (2026-12-10)
 
-**91 of 104 scenarios green** (`green.txt`); `red_check.py` accepts exactly those and checks that the rest fail. Run the suite in parallel (`pytest -n 6 -k "not S26"`) and S26 alone: it compares run times, so it is unstable under load. `refresh.sh`-style regeneration of `green.txt` is: parallel run, then S26 serially.
+**92 of 104 scenarios green** (`green.txt`); `red_check.py` accepts exactly those and checks that the rest fail. Run the suite in parallel (`pytest -n 6 -k "not S26"`) and S26 alone: it compares run times, so it is unstable under load. `refresh.sh`-style regeneration of `green.txt` is: parallel run, then S26 serially.
 
 Environment notes: the `wide` profile uses a synthetic NetCDF on the Ghana grid (551 × 779, constant climate, zero rain) built in the driver; the real 400 MB file took 165 s and 3 GB per engine and is not needed (only the geometry matters). Each engine now holds its own copy of the constants, installed under a process lock before each day (interim form of plan D1/P4).
 
@@ -70,3 +70,16 @@ Environment notes: the `wide` profile uses a synthetic NetCDF on the Ghana grid 
 | S30 | Names `species.active.male.daily_mort_basal`; the real key is `species.active.male_daily_survival`. | Amend the path. |
 | S35a | Names `transmission.infectious_period_days`; the real key is `transmission.human_infectious_days` (20). | Amend the path. |
 | S32b, S32c, S36c, S36e, S37c | Fixture or timing: added female does not live or lay, no pool with immatures and targeting females, no cohort to remove. | Review each fixture; may need a richer reference field. |
+
+### Update after the independent review of the constant paths (2026-12-10)
+
+An independent subagent, told to assume the paths were wrong, confirmed that none of the three named keys exists. Result per scenario:
+- **S29: amended** (`mobility.phase_hours` -> `integration.phase_duration_hours`, a 4-hour list the model uses); logged in plan §14; green.
+- **S30: not amended.** The key `species.active.male.daily_mort_basal` does not exist, but the proposed `species.active.male_daily_survival` has baseline 0.773, not the 0.87 the scenario states. 0.87 is `adults.daily_mort_basal`, which is not species-specific. The scenario text must choose one: male survival of the active species (baseline 0.773) or the adult basal survival (0.87).
+- **S35a: not amended.** `transmission.human_infectious_days` (20) is the right period, but with immunity off an infectious person returns to *susceptible*, not *recovered* (`human_state.cpp:652-656`). The expected end state needs immunity on, or the text must say "susceptible".
+
+Fixtures reviewed: the reference field seeded gravid, resting and egg-maturing states only on males (parity bug); fixed. Remaining fixture findings:
+- **S32b, S36e:** a gravid female at the pool lays on the first day, but eggs hatch in two days, so the egg count on the third day is 0 in both arms. With the comparison at day 2 (day 7 in S32b) the difference is positive (114 eggs). Needs an amendment to the day of the comparison.
+- **S32c:** the added female dies on seed 7 by day 6 (she survives on seeds 1, 2 and 3); the test fixes seed 7 and says "choose another seed".
+- **S36c:** `destination_pool` is only set on the day a female is at the pool, so a deterministic day-5 precondition needs many ovipositing females; the small reference field does not give one.
+- **S37c:** no egg cohort exists at day 3 (eggs hatch in two days; the next laying wave is at day 4).
