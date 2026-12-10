@@ -134,7 +134,7 @@ class BindingStateApi(EmptyStateApi):
         return str(out)
 
     def _spec(self, profile: str, seed: int, days: int) -> dict:
-        if profile not in ("reference", "load", "empty"):
+        if profile not in ("reference", "load", "empty", "wide"):
             raise NotImplementedError(f"empty SUT: operation 'create_engine({profile})' is not implemented yet")
         spec = self._reference_spec(seed, days)
         if profile == "load":
@@ -149,7 +149,27 @@ class BindingStateApi(EmptyStateApi):
             spec["swarm_sites"] = [{"x": 1800.0 + 800.0 * k, "y": 2600.0 + 600.0 * k, "capacity": 60} for k in range(4)]
         if profile == "empty":
             spec["adults"], spec["aquatic"] = [], []
+        if profile == "wide":
+            # The Ghana field: 551 x 779 cells of 1 km, real climate; nothing seeded but two pools.
+            spec.update(env_path=self._wide_env(), bbox=[-3.5, 4.5, 1.5, 11.5], resolution_m=1000,
+                        adults=[], aquatic=[], people=[], swarm_sites=[],
+                        pools=[{"x": 100500.0, "y": 400500.0}, {"x": 300500.0, "y": 500500.0}])
         return spec
+
+    @staticmethod
+    def _wide_env():
+        """The Ghana environment file (data/ is not versioned: MAL_DATA_ROOT or the main checkout)."""
+        import os
+        from pathlib import Path
+
+        rel = Path("ghana") / "ghana_regional_2024_2024_env.nc"
+        roots = [os.environ.get("MAL_DATA_ROOT")]
+        here = Path(__file__).resolve()
+        roots += [str(p / "data") for p in here.parents] + [str(p.parent / "MalariaSentinel" / "data") for p in here.parents]
+        for r in roots:
+            if r and (Path(r) / rel).exists():
+                return str(Path(r) / rel)
+        raise FileNotFoundError("Ghana environment file not found: set MAL_DATA_ROOT to the data directory")
 
     def _reference_spec(self, seed: int, days: int) -> dict:
         return dict(
@@ -174,7 +194,7 @@ class BindingStateApi(EmptyStateApi):
 
     def create_engine(self, name, profile="reference", seed=7, days=30, **options):
         known = {"population_limit", "threads", "mobility", "transmission", "immunity"}
-        shaped = {"people", "infectious", "adults", "cohort", "swarm", "second_swarm", "temperature_c",
+        shaped = {"wind_migration", "rain_series", "people", "infectious", "adults", "cohort", "swarm", "second_swarm", "temperature_c",
                   "permanent_pool", "seeding"}
         if set(options) - known - shaped:
             raise NotImplementedError("empty SUT: operation 'create_engine(options)' is not implemented yet")
