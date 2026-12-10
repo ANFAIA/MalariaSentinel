@@ -116,6 +116,23 @@ class BindingStateApi(EmptyStateApi):
         self._m, self._fx = module, fixtures
         self._engines: dict[str, Any] = {}
 
+    def _env_with_temperature(self, t):
+        """Copy of the reference environment with a constant air temperature (fixed-temperature fields)."""
+        import shutil
+        import tempfile
+        from pathlib import Path
+
+        out = Path(tempfile.gettempdir()) / f"abm_state_api_env_{t:g}C.nc"
+        if not out.exists():
+            import netCDF4
+
+            tmp = out.with_suffix(".tmp.nc")
+            shutil.copy(self._fx / "tiny_env.nc", tmp)
+            with netCDF4.Dataset(tmp, "r+") as ds:
+                ds.variables["air_temp_c"][:] = t
+            tmp.replace(out)
+        return str(out)
+
     def _spec(self, profile: str, seed: int, days: int) -> dict:
         if profile not in ("reference", "load", "empty"):
             raise NotImplementedError(f"empty SUT: operation 'create_engine({profile})' is not implemented yet")
@@ -157,7 +174,8 @@ class BindingStateApi(EmptyStateApi):
 
     def create_engine(self, name, profile="reference", seed=7, days=30, **options):
         known = {"population_limit", "threads", "mobility", "transmission", "immunity"}
-        shaped = {"people", "infectious"}
+        shaped = {"people", "infectious", "adults", "cohort", "swarm", "second_swarm", "temperature_c",
+                  "permanent_pool", "seeding"}
         if set(options) - known - shaped:
             raise NotImplementedError("empty SUT: operation 'create_engine(options)' is not implemented yet")
         spec = self._spec(profile, seed, days)
@@ -167,7 +185,31 @@ class BindingStateApi(EmptyStateApi):
             spec["people"] = [{"x": 500.0 + 600.0 * (i % 12), "y": 900.0 + 500.0 * (i // 12 % 12) + 37.0 * (i % 5),
                                "state": "INFECTIOUS" if i < options.get("infectious", 0) else "SUSCEPTIBLE",
                                "timer_days": 5.0 if i < options.get("infectious", 0) else 0.0} for i in range(n)]
-        self._engines[name] = self._m.create_engine(spec)
+        if "adults" in options:
+            spec["adults"] = spec["adults"][: options["adults"]]
+        if "cohort" in options:
+            c = options["cohort"]
+            spec["aquatic"] = spec["aquatic"] + [{"stage": c["stage"], "instar": 2, "count": c["n"], "pool": 0,
+                                                  "development": 0.5}]
+        if "swarm" in options:
+            sw = options["swarm"]
+            spec["swarm_sites"] = [{"x": 2100.0, "y": 2400.0, "capacity": sw["capacity"]}]
+            if options.get("second_swarm"):
+                spec["swarm_sites"].append({"x": 3900.0, "y": 3200.0, "capacity": 60})
+            spec["adults"] = spec["adults"] + [
+                {"x": 2100.0 + 3.0 * i, "y": 2400.0, "sex": "male", "swarm_site": 0} for i in range(sw["males"])]
+        if "seeding" in options:
+            sd = options["seeding"]
+            if "swarms" in sd:
+                spec["swarm_sites"] = [{"x": 2100.0 + 900.0 * i, "y": 2400.0, "capacity": s["capacity"]}
+                                       for i, s in enumerate(sd["swarms"])]
+                spec["adults"] = [{"x": 2100.0 + 3.0 * i, "y": 2400.0, "sex": "male", "swarm_site": m["swarm"]}
+                                  for i, m in enumerate(sd.get("males", []))]
+            else:
+                raise NotImplementedError("empty SUT: operation 'create_engine(seeding)' is not implemented yet")
+        if "temperature_c" in options:
+            spec["env_path"] = self._env_with_temperature(options["temperature_c"])
+        self._engines[name] = self._call(lambda: self._m.create_engine(spec))
 
     _TEXT = {
         "RUN_IN_PROGRESS": "la ejecución está en marcha",
@@ -325,7 +367,25 @@ class BindingStateApi(EmptyStateApi):
         self._call(lambda: self._engines[engine].remove_entity(kind, id))
 
     def edit_entity(self, engine, kind, id, changes):
-        self._call(lambda: self._engines[engine].edit_entity(kind, id, dict(changes)))
+        got = self._call(lambda: self._engines[engine].edit_entity(kind, id, dict(changes)))
+        if got and "applied" in got:
+            reason = {"CAPACITY_EXCEEDED": "capacidad superada"}.get(got["reason"], got["reason"])
+            return Reply(applied=got["applied"], not_applied=got["not_applied"], reason=reason)
+        return Reply()
+
+    def add_batch(self, engine, kind, specs):
+        applied, last = 0, None
+        for sp in specs:
+            try:
+                self._call(lambda: self._engines[engine].add_entity(kind, dict(sp)))
+                applied += 1
+            except Rejected as r:
+                last = r
+                break
+        reason = last.text if last else None
+        if applied == 0 and last:
+            raise last
+        return Reply(applied=applied, not_applied=len(specs) - applied, reason=reason)
 
     def state_dump(self, engine):
         """Complete state at the last completed day: every reading that is state."""

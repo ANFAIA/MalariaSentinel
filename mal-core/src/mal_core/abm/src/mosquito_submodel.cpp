@@ -585,6 +585,11 @@ void MosquitoSubmodel::api_set_position(int64_t index, const AOI& aoi, double x,
     set_position_(static_cast<size_t>(index), aoi, x, y);
 }
 
+void MosquitoSubmodel::api_set_swarm_sites(std::vector<SwarmSite> sites, std::vector<int64_t> capacities) {
+    swarm_field_ = std::make_shared<const SwarmSiteField>(std::move(sites));
+    swarm_capacity_ = std::move(capacities);
+}
+
 int64_t MosquitoSubmodel::api_index_of(int64_t uid) const {
     for (size_t i = 0; i < soa_.uid.size(); ++i)
         if (soa_.uid[i] == uid && soa_.stage[i] == 1) return static_cast<int64_t>(i);

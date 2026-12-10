@@ -85,6 +85,7 @@ struct Handle {
     int32_t max_days = 0;
     int threads = 0;
     MobilityConfig mobility;
+    int32_t next_swarm_id = 0;
 
     std::atomic<bool> running{false}, stop_req{false}, broken{false};
     std::string broken_msg, broken_text;
@@ -275,6 +276,7 @@ std::unique_ptr<Handle> create_engine(const py::dict& spec) {
         ag.state = parse_state(get<std::string>(a, "state", "HOST_SEEKING"));
         ag.age_days = get<int>(a, "age_days", 0);
         ag.inseminated = get<bool>(a, "inseminated", false);
+        ag.swarm_site_id = get<int>(a, "swarm_site", kSwarmSitePending);
         sc->agents.push_back(ag);
     }
     for (auto item : get<py::list>(spec, "people", py::list())) {
@@ -285,6 +287,13 @@ std::unique_ptr<Handle> create_engine(const py::dict& spec) {
         hs.state = get<std::string>(h, "state", "SUSCEPTIBLE");
         hs.timer_days = get<double>(h, "timer_days", 0.0);
         sc->humans.push_back(hs);
+    }
+    {   // the seeding must respect the capacity of each swarm (plan D-capacity, S43d)
+        std::map<int32_t, int64_t> assigned;
+        for (const auto& a : sc->agents) if (a.sex == AdultSex::MALE && a.swarm_site_id >= 0) ++assigned[a.swarm_site_id];
+        for (const auto& kv : assigned)
+            if (kv.first < static_cast<int32_t>(capacities.size()) && kv.second > capacities[static_cast<size_t>(kv.first)])
+                refuse("CAPACITY_EXCEEDED", "");
     }
     SeedingConfig cfg;
     cfg.mode = SeedingMode::SCENARIO;
@@ -314,6 +323,8 @@ std::unique_ptr<Handle> create_engine(const py::dict& spec) {
     }
     h->engine->set_heuristic_mode(HeuristicMode::ORACLE);
     if (!capacities.empty()) h->engine->submodel_mutable().set_swarm_capacities(capacities);
+    h->next_swarm_id = sid;
+    if (PoolRuntime* pr = h->engine->pools_mutable()) pr->api_seed_now();
     const int64_t cap = get<int64_t>(spec, "population_limit", 0);
     if (cap > 0) h->engine->set_max_population(cap);
     return h;
@@ -744,6 +755,98 @@ void remove_pool(Handle& h, int64_t id) {
         if (s.target_pool_id[i] == static_cast<uint32_t>(id)) { s.target_pool_id[i] = kNoPool; s.days_searched[i] = 0; }
 }
 
+
+// ---- swarms ----
+std::vector<SwarmSite> sites_of(Handle& h) { return h.engine->submodel().swarm_field()->sites(); }
+
+int64_t swarm_occupancy(Handle& h, int32_t id) {
+    const MosquitoSoA& s = h.engine->submodel().soa();
+    int64_t n = 0;
+    for (size_t i = 0; i < s.uid.size(); ++i) if (s.stage[i] == 1 && s.sex[i] == 0 && s.swarm_site_id[i] == id) ++n;
+    return n;
+}
+
+int64_t need_capacity(const py::dict& d) {
+    const double c = need_number(d, "capacity");
+    if (c < 1.0 || c != std::floor(c)) refuse("WRONG_TYPE", "capacity");
+    return static_cast<int64_t>(c);
+}
+
+int64_t add_swarm(Handle& h, const py::dict& d) {
+    const double x = need_number(d, "pos_x_m"), y = need_number(d, "pos_y_m");
+    check_inside(h, x, y);
+    const int64_t cap = need_capacity(d);
+    auto sites = sites_of(h);
+    auto caps = h.engine->submodel().swarm_capacities();
+    int32_t id = 0;
+    for (const auto& s : sites) id = std::max(id, s.id + 1);
+    id = std::max(id, h.next_swarm_id);
+    h.next_swarm_id = id + 1;
+    SwarmSite st; st.id = id; st.x_m = x; st.y_m = y; st.marker_type = "state-api";
+    sites.push_back(st); caps.push_back(cap);
+    h.engine->submodel_mutable().api_set_swarm_sites(std::move(sites), std::move(caps));
+    return id;
+}
+
+py::dict edit_swarm(Handle& h, int64_t id, const py::dict& c) {
+    auto sites = sites_of(h);
+    auto caps = h.engine->submodel().swarm_capacities();
+    size_t k = 0;
+    for (; k < sites.size(); ++k) if (sites[k].id == id) break;
+    if (k == sites.size()) refuse("NOT_FOUND", "");
+    for (auto kv : c) {
+        const std::string key = kv.first.cast<std::string>();
+        if (key == "id") refuse("IMMUTABLE_FIELD", key);
+        if (key == "cell" || key == "occupancy") refuse("DERIVED_FIELD", key);
+    }
+    py::dict acct;
+    if (c.contains("assign")) {
+        // Assign loose males to this swarm, in list order, until the capacity is reached.
+        MosquitoSubmodel& sub = h.engine->submodel_mutable();
+        MosquitoSoA& soa = sub.soa_mutable();
+        int64_t free_slots = caps[k] - swarm_occupancy(h, static_cast<int32_t>(id));
+        int applied = 0, not_applied = 0;
+        std::vector<int64_t> chosen;
+        for (auto item : c["assign"]) {
+            const int64_t uid = item.cast<int64_t>();
+            const int64_t i = sub.api_index_of(uid);
+            if (i < 0 || soa.sex[i] != 0) refuse("NOT_FOUND", "");
+            if (free_slots > 0) { chosen.push_back(i); --free_slots; ++applied; } else ++not_applied;
+        }
+        if (applied == 0 && not_applied > 0) refuse("CAPACITY_EXCEEDED", "");
+        for (int64_t i : chosen) soa.swarm_site_id[i] = static_cast<int32_t>(id);
+        acct["applied"] = applied; acct["not_applied"] = not_applied;
+        acct["reason"] = not_applied > 0 ? py::object(py::str("CAPACITY_EXCEEDED")) : py::object(py::none());
+    }
+    if (c.contains("capacity")) {
+        const int64_t cap = need_capacity(c);
+        if (cap < swarm_occupancy(h, static_cast<int32_t>(id))) refuse("CAPACITY_EXCEEDED", "");
+        caps[k] = cap;
+    }
+    if (c.contains("pos_x_m") || c.contains("pos_y_m")) {
+        const double x = c.contains("pos_x_m") ? need_number(c, "pos_x_m") : sites[k].x_m;
+        const double y = c.contains("pos_y_m") ? need_number(c, "pos_y_m") : sites[k].y_m;
+        check_inside(h, x, y);
+        sites[k].x_m = x; sites[k].y_m = y;
+    }
+    h.engine->submodel_mutable().api_set_swarm_sites(std::move(sites), std::move(caps));
+    return acct;
+}
+
+void remove_swarm(Handle& h, int64_t id) {
+    auto sites = sites_of(h);
+    auto caps = h.engine->submodel().swarm_capacities();
+    size_t k = 0;
+    for (; k < sites.size(); ++k) if (sites[k].id == id) break;
+    if (k == sites.size()) refuse("NOT_FOUND", "");
+    sites.erase(sites.begin() + static_cast<std::ptrdiff_t>(k));
+    caps.erase(caps.begin() + static_cast<std::ptrdiff_t>(k));
+    MosquitoSoA& s = h.engine->submodel_mutable().soa_mutable();
+    for (size_t i = 0; i < s.uid.size(); ++i)
+        if (s.stage[i] == 1 && s.sex[i] == 0 && s.swarm_site_id[i] == id) s.swarm_site_id[i] = kNoSwarmSite;   // the male is loose
+    h.engine->submodel_mutable().api_set_swarm_sites(std::move(sites), std::move(caps));
+}
+
 py::dict add_entity(Handle& h, const std::string& kind, const py::dict& d) {
     h.guard_idle();
     py::dict out;
@@ -769,6 +872,7 @@ py::dict add_entity(Handle& h, const std::string& kind, const py::dict& d) {
     if (kind == "persona") { out["id"] = add_person(h, d); return out; }
     if (kind == "charca") { out["id"] = add_pool(h, d); return out; }
     if (kind == "cohorte") { out["id"] = add_cohort(h, d); return out; }
+    if (kind == "enjambre") { out["id"] = add_swarm(h, d); return out; }
     refuse("NOT_IMPLEMENTED", "add_entity(" + kind + ")");
 }
 
@@ -783,6 +887,7 @@ void remove_entity(Handle& h, const std::string& kind, int64_t id) {
     }
     if (kind == "persona") refuse("REMOVE_NOT_SUPPORTED", "");
     if (kind == "charca") { remove_pool(h, id); return; }
+    if (kind == "enjambre") { remove_swarm(h, id); return; }
     if (kind == "cohorte") {
         if (!pool_runtime(h).bank().api_set_count(static_cast<uint64_t>(id), 0)) refuse("NOT_FOUND", "");
         return;
@@ -790,7 +895,7 @@ void remove_entity(Handle& h, const std::string& kind, int64_t id) {
     refuse("NOT_IMPLEMENTED", "remove_entity(" + kind + ")");
 }
 
-void edit_entity(Handle& h, const std::string& kind, const py::object& ident, const py::dict& changes) {
+py::dict edit_entity(Handle& h, const std::string& kind, const py::object& ident, const py::dict& changes) {
     h.guard_idle();
     if (kind == "constante") {
         if (changes.contains("delete")) refuse("CONSTANT_NOT_DELETABLE", "");
@@ -802,14 +907,15 @@ void edit_entity(Handle& h, const std::string& kind, const py::object& ident, co
         const int64_t i = sub.api_index_of(id);
         if (i < 0) refuse("NOT_FOUND", "");
         apply_mosquito_fields(h, i, changes, false);
-        return;
+        return py::dict();
     }
-    if (kind == "charca") { edit_pool(h, id, changes); return; }
+    if (kind == "charca") { edit_pool(h, id, changes); return py::dict(); }
+    if (kind == "enjambre") return edit_swarm(h, id, changes);
     if (kind == "cohorte") {
         pool_runtime(h).bank().assign_uids();
         for (auto kv : changes) if (kv.first.cast<std::string>() != "n") refuse("IMMUTABLE_FIELD", kv.first.cast<std::string>());
         if (!pool_runtime(h).bank().api_set_count(static_cast<uint64_t>(id), changes["n"].cast<int64_t>())) refuse("NOT_FOUND", "");
-        return;
+        return py::dict();
     }
     if (kind == "persona") {
         HumanCompartmentGrid* g = h.engine->human_population_mutable();
@@ -835,10 +941,10 @@ void edit_entity(Handle& h, const std::string& kind, const py::object& ident, co
             rebuild_people(h, seeds);
             const int64_t nid = add_person(h, nd);
             (void)keep; (void)nid;
-            return;
+            return py::dict();
         }
         rebuild_people(h, seeds);
-        return;
+        return py::dict();
     }
     refuse("NOT_IMPLEMENTED", "edit_entity(" + kind + ")");
 }

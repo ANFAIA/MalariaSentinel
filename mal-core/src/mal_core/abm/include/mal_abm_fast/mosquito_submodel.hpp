@@ -248,6 +248,8 @@ public:
     int64_t api_add_adult(const AOI& aoi, uint8_t sex, double x, double y);
     void api_remove_at(int64_t index);
     void api_set_position(int64_t index, const AOI& aoi, double x, double y);
+    /// Replace the swarm sites and their capacities (state API); ids are kept as given.
+    void api_set_swarm_sites(std::vector<SwarmSite> sites, std::vector<int64_t> capacities);
     int64_t api_index_of(int64_t uid) const;   // -1 when no live adult has that uid
 
     /// Completed days at the end of the day being computed (stamps `born_day` of new adults).

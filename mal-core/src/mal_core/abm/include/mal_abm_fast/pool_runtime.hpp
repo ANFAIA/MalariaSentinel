@@ -58,6 +58,12 @@ public:
 
     /// Sets today's temperature, salinity and water state. `z` is the moisture
     /// index of the cells (overridden by `z_fixed`). Empty `salinity` = freshwater.
+    /// State API: seed the scenario cohorts now (day 0) instead of at the first begin_day, so the
+    /// aquatic stages are readable before the run starts. begin_day does not seed twice.
+    void api_seed_now() {
+        if (!seeded_) { seed_initial_(0); seeded_ = true; }
+    }
+
     /// State API: the per-pool counters follow the registry after a pool was added.
     void api_pool_added() {
         wet_days_.resize(world_->size(), 0);
