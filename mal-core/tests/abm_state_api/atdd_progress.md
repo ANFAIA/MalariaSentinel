@@ -111,3 +111,9 @@ Open (3): S28b (no boolean marked "used"; left as is), S24, S25 (P2: migrate the
 ### P2 done (2026-12-10)
 
 The animation (`viz.cpp`) and the `--debug` Parquet view (`debug_parquet_writer.cpp`) read the adults and the people through one shared C++ state view (`state_view.hpp/.cpp`: `read_adult_views`, `read_person_views`, `count_frame`). The animation also counts adults per cell in the engine's own metric cells (it used the linear lon/lat division, the last linear use). The binding exposes `debug_view`, `animation_frame` and, only as the S25 reference, `legacy_consumers` (direct array reads). The Parquet files are read by the tests in a child process because the module links its own Arrow and `pyarrow` cannot be loaded into the same process. S24 and S25 are green; S25 is temporary and can be retired. 450 C++ tests pass.
+
+### P3b done, P3 not started (2026-12-10)
+
+P3b (stable ids for pools, cohorts and swarms, plan D8) was built inside the binding work: pool ids are kept and flagged removed, cohorts carry a monotonic `uid` (`assign_uids`), swarms have a monotonic id; S16–S18 and the edit scenarios S36–S38 are green on those ids.
+
+P3 (migrating the scenario harness `abm/tests/scenarios/harness.py` and its 32 scenarios to the API) has not been started. The harness tests cannot run in this worktree: they regenerate the synthetic AOI from `data/accra-coastal-test`, which exists only in the main checkout (`test_q_package`, `test_bite_scenarios` and others error for that reason), and `data/` is protected. Needs a decision before starting.
