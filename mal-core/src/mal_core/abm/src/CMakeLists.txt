@@ -90,3 +90,14 @@ target_link_libraries(mal_pool_female PUBLIC mal_abm_fast_core)
 # The engine (core) drives the three packages when the pool route; they use
 # the core in turn (CMake allows the cycle between static libraries).
 target_link_libraries(mal_abm_fast_core PUBLIC mal_pool_geo mal_pool_aquatic mal_pool_female)
+
+# ---------------------------------------------------------------------------
+# State API binding (plan abm-state-api, P1a). Additive and optional: built only
+# when pybind11 is available (`pip install pybind11`; pass -Dpybind11_DIR=...).
+# ---------------------------------------------------------------------------
+find_package(Python 3.12 COMPONENTS Interpreter Development.Module QUIET)
+find_package(pybind11 CONFIG QUIET)
+if(pybind11_FOUND AND Python_FOUND)
+    pybind11_add_module(mal_abm_state pybind_module.cpp)
+    target_link_libraries(mal_abm_state PRIVATE mal_abm_fast_core mal_abm_fast::warnings)
+endif()

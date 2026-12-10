@@ -15,7 +15,33 @@ Rules: one scenario at a time; add only what it needs; never edit layers 1–3 t
 Phase P1a first: S0a ▢ S1 ▢ (walking skeleton), then S0b, S0c, S2–S20d, S22–S23b, S26, S44a, S45a, S45b.
 P1b: S21a–c, S43d. P2: S24, S25. P4: S27–S42k, S43a–c, S43e–h, S44b, S46.
 
-(none green yet)
+## Green loop state (2026-12-10)
+
+Green: **S0a, S0c, S1, S45a** (listed in `green.txt`; `red_check.py` requires exactly those to pass).
+S0a and S1 are the walking skeleton: they cross scenario → DSL → Python driver → pybind11 module → engine.
+
+Build the module (once per machine):
+
+    uv sync --all-packages --group abm          # installs pybind11
+    cd mal-core/src/mal_core/abm
+    cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_PREFIX_PATH="/opt/homebrew/opt/gdal;/opt/homebrew/opt/eigen;/opt/homebrew/opt/nlohmann-json;/opt/homebrew/opt/googletest;/opt/homebrew/opt/cli11;/opt/homebrew/opt/libomp;/opt/homebrew/opt/apache-arrow;/opt/homebrew/opt/netcdf" \
+        -Dpybind11_DIR=$(uv run python -c "import pybind11;print(pybind11.get_cmake_dir())") \
+        -DPython_EXECUTABLE=$PWD/../../../../.venv/bin/python
+    cmake --build build --target mal_abm_state
+
+Without the module the driver falls back to the empty SUT and every scenario is red.
+
+### Scenarios that already reach the SUT and fail (next to turn green, or fixture to fix)
+
+- S5: missing warning `RUN_ENDED_BEFORE_DAY` (behaviour).
+- S13a, S13c, S13d, S42d, S42e: reading lacks `days_in_state`, `swarm_status`, `inseminated`… (behaviour, P1a).
+- S11: age does not grow (`stage_age` never increments: `born_day`, D3).
+- S7a, S7b, S42j, S12, S13b, S42g: the **reference field needs richer dynamics** (births on day 4, a death on day 6): add aquatic cohorts in the pools and a swarm site to the reference fixture (also required by S16–S18, S36c, S37). Fixture work in the driver, not a change of any scenario.
+
+### Duplicated construction (to unify in P1a)
+
+`pybind_module.cpp` builds the Engine from a dict, a subset of what `main.cpp` builds from the command line (lines ≈ 822–1130). Unify into a shared builder before P1b.
 
 ## Review of layers 2 and 3 (2026-12-10)
 
