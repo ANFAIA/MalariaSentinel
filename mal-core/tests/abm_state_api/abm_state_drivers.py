@@ -234,6 +234,14 @@ class BindingStateApi(EmptyStateApi):
                 return m
         raise Rejected("NOT_FOUND", "no existe")
 
+    @staticmethod
+    def _cell(x, y, rows=8, cols=8, cell_m=1000.0):
+        """Independent oracle of the §2 cell definition (north/west borders inside)."""
+        import math
+        col = min(max(math.floor(x / cell_m), 0), cols - 1)
+        from_south = min(max(math.ceil(y / cell_m) - 1, 0), rows - 1)
+        return (rows - 1 - from_south, col)
+
     def cli_reference(self, seed, days):
         """Independent oracle: a second engine, read through the raw SoA columns and the
         engine's own daily counters (not through `read_mosquitos`)."""
@@ -246,7 +254,7 @@ class BindingStateApi(EmptyStateApi):
             female = c["sex"][i] == 1
             site = c["site"][i]
             recs[uid] = {"id": uid, "sex": "female" if female else "male",
-                         "pos_x_m": c["x"][i], "pos_y_m": c["y"][i], "cell": (c["row"][i], c["col"][i]),
+                         "pos_x_m": c["x"][i], "pos_y_m": c["y"][i], "cell": self._cell(c["x"][i], c["y"][i]),
                          "age_days": ref["completed_days"] - c["age"][i], "gonotrophic_state": c["gstate"][i],
                          "days_in_state": c["timer"][i], "cycles_completed": c["cyc"][i],
                          "infection_state": {0: "susceptible", 1: "expuesto", 2: "infeccioso"}[c["inf"][i]],

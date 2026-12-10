@@ -184,6 +184,19 @@ struct Handle {
     void stop_now() { stop_req = true; }
 };
 
+// Cell of a position under the API's definition (plan §2): origin SW, x east, y north;
+// north and west borders belong to the cell, south and east do not.
+py::tuple api_cell(const AOI& aoi, double x, double y) {
+    const int32_t W = aoi.cells_per_side();
+    const int32_t H = cells_per_side_h(aoi);
+    const double res = static_cast<double>(aoi.resolution_m);
+    int32_t c = static_cast<int32_t>(std::floor(x / res));
+    int32_t from_south = static_cast<int32_t>(std::ceil(y / res)) - 1;
+    c = c < 0 ? 0 : (c >= W ? W - 1 : c);
+    from_south = from_south < 0 ? 0 : (from_south >= H ? H - 1 : from_south);
+    return py::make_tuple(H - 1 - from_south, c);
+}
+
 std::unique_ptr<Handle> create_engine(const py::dict& spec) {
     AOI aoi;
     const auto bbox = spec["bbox"].cast<std::vector<double>>();   // west, south, east, north
@@ -286,9 +299,7 @@ py::list read_mosquitos(Handle& h) {
         m["sex"] = s.sex[i] == 1 ? "female" : "male";
         m["pos_x_m"] = static_cast<double>(s.pos_x[i]);
         m["pos_y_m"] = static_cast<double>(s.pos_y[i]);
-        int32_t r = 0, c = 0;
-        xy_to_cell(aoi, s.pos_x[i], s.pos_y[i], r, c);
-        m["cell"] = py::make_tuple(r, c);
+        m["cell"] = api_cell(aoi, s.pos_x[i], s.pos_y[i]);
         m["age_days"] = h.completed() - static_cast<int>(s.born_day[i]);
         m["gonotrophic_state"] = state_name(s.gonotrophic_state[i]);
         m["days_in_state"] = static_cast<int>(s.gonotrophic_timer[i]);
@@ -335,9 +346,7 @@ py::list read_people(Handle& h) {
         {
             const int32_t W = h.engine->aoi().cells_per_side();
             p["home_cell"] = py::make_tuple(s.cell_id[i] / W, s.cell_id[i] % W);
-            int32_t r = 0, c = 0;
-            xy_to_cell(h.engine->aoi(), s.cur_x[i], s.cur_y[i], r, c);
-            p["cell"] = py::make_tuple(r, c);
+            p["cell"] = api_cell(h.engine->aoi(), s.cur_x[i], s.cur_y[i]);
         }
         out.append(p);
     }
@@ -427,9 +436,7 @@ py::list read_swarms(Handle& h) {
         d["id"] = sites[k].id;
         d["pos_x_m"] = sites[k].x_m;
         d["pos_y_m"] = sites[k].y_m;
-        int32_t r = 0, c = 0;
-        xy_to_cell(h.engine->aoi(), sites[k].x_m, sites[k].y_m, r, c);
-        d["cell"] = py::make_tuple(r, c);
+        d["cell"] = api_cell(h.engine->aoi(), sites[k].x_m, sites[k].y_m);
         d["capacity"] = k < caps.size() ? caps[k] : static_cast<int64_t>(0);
         d["occupancy"] = occ;
         out.append(d);
