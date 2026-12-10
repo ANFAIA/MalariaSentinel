@@ -108,20 +108,25 @@ void CoordinatorModel::update_habitat_day(float gamma_t,
     }
 }
 
+// Single metric cell convention (plan abm-state-api §2, P1b): the centre of cell (row, col) is the
+// metric position (col + 0.5, H - 1 - row + 0.5) * resolution, converted to lon/lat with the cosine
+// of the point's own latitude. Seeding writes it, and every reader recovers the same cell.
+static std::array<double, 2> metric_cell_centre_lonlat(const AOI& aoi, int32_t row, int32_t col) {
+    const int32_t H = cells_per_side_h(aoi);
+    const double res = static_cast<double>(aoi.resolution_m);
+    const LonLat ll = xy_to_lonlat(aoi, (col + 0.5) * res, (H - 1 - row + 0.5) * res);
+    return {ll.lon, ll.lat};
+}
+
 std::vector<SeedInstruction> CoordinatorModel::build_seed_instructions(
     const SeedingConfig& config, const std::vector<CellRowCol>& candidates) {
     std::vector<std::array<double, 2>> cand_lonlat;
     std::vector<std::array<int32_t, 2>> cand_rowcol;
     cand_lonlat.reserve(candidates.size());
     cand_rowcol.reserve(candidates.size());
-    const int32_t W = climate_->w() > 0 ? climate_->w() : 1;
-    const int32_t H = climate_->h() > 0 ? climate_->h() : 1;
-    const double pixel_w = (aoi_.east - aoi_.west) / W;
-    const double pixel_h = (aoi_.north - aoi_.south) / H;
     for (const auto& cell : candidates) {
         cand_rowcol.push_back({cell.first, cell.second});
-        cand_lonlat.push_back({aoi_.west + (cell.second + 0.5) * pixel_w,
-                               aoi_.north - (cell.first + 0.5) * pixel_h});
+        cand_lonlat.push_back(metric_cell_centre_lonlat(aoi_, cell.first, cell.second));
     }
 
     std::vector<SeedInstruction> out;
@@ -179,18 +184,15 @@ std::vector<SeedInstruction> CoordinatorModel::build_uniform_seed_instructions(
     if (n_adults < 0 || n_immatures < 0 ||
         (n_adults == 0 && n_immatures == 0)) return out;
 
-    const int32_t W = climate_->w() > 0 ? climate_->w() : 1;
-    const int32_t H = climate_->h() > 0 ? climate_->h() : 1;
-    const double pixel_w = (aoi_.east - aoi_.west) / W;
-    const double pixel_h = (aoi_.north - aoi_.south) / H;
 
     out.reserve(candidates.size());
     for (const auto& cell : candidates) {
         SeedInstruction inst;
         inst.row      = cell.first;
         inst.col      = cell.second;
-        inst.lon      = aoi_.west + (cell.second + 0.5) * pixel_w;
-        inst.lat      = aoi_.north - (cell.first + 0.5) * pixel_h;
+        const auto centre = metric_cell_centre_lonlat(aoi_, cell.first, cell.second);
+        inst.lon      = centre[0];
+        inst.lat      = centre[1];
         inst.n_adults = n_adults;
         inst.n_larvae = n_immatures;
         out.push_back(inst);

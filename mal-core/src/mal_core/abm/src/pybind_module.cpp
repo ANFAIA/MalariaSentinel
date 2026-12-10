@@ -1214,6 +1214,14 @@ PYBIND11_MODULE(mal_abm_state, m) {
         .def("change_constant", &change_constant)
         .def("override_forcing", &override_forcing)
         .def("read_forcing", &read_forcing)
+        .def("read_density_grid", [](Handle& h) {
+            // The engine's own per-cell adult counts (the grid the state COG and the outbreak gate read).
+            h.guard_idle();
+            py::list out;
+            for (const auto& t : h.engine->submodel().adult_density_by_cell(h.engine->aoi()))
+                out.append(py::make_tuple(std::get<0>(t), std::get<1>(t), std::get<2>(t)));
+            return out;
+        })
         .def("grid_shape", [](Handle& h) { const AOI& a = h.engine->aoi(); return py::make_tuple(cells_per_side_h(a), a.cells_per_side()); })
         .def("read_edit_log", [](Handle& h) { return py::list(h.log); })
         .def("add_entity", &add_entity)

@@ -101,3 +101,9 @@ Open (5): S28b (no boolean marked "used"; left as is by the author's decision), 
 Green through the API: the density grid is built from each adult's API cell, and lat/lon seeding is converted with the metric convention (cosine of the point's own latitude). Caveat: this satisfies the scenarios on the API side. The engine's own COG density grid and its outbreak and legacy seeding paths still use the linear convention; unifying them (golden regeneration with a reviewed diff) is the engine half of P1b and is not done.
 
 Open (3): S28b (no boolean marked "used"; left as is), S24, S25 (P2: the animation and debug-view consumers must be migrated to read through the API; the `abm_run` binary is not built here and the scenarios need a legacy-vs-API comparison of their outputs).
+
+### P1b engine side done (2026-12-10)
+
+One metric cell convention in the engine: the adult density grid (`adult_density_by_cell`, read by the state COG and the outbreak gate) now uses the agent's metric cell, and seeding writes the lon/lat of the metric centre of each candidate cell, so a seeded agent starts in the cell it was assigned to. S21b now reads the engine's own density grid through `read_density_grid`. All 450 C++ tests pass; the committed golden fixtures (8 x 8 cells, where the two conventions coincide) are byte-identical, so nothing was regenerated. Candidate lon/lat used to look up host rasters is unchanged. Unrelated failures in `mal-core/tests` (`test_q_package`, `test_prediction_pipeline`) come from `data/` files missing in this worktree (`accra-coastal-test_host_static.nc`, Ghana snapshots).
+
+Open (3): S28b (no boolean marked "used"; left as is), S24, S25 (P2: migrate the animation and debug-view consumers to the API).

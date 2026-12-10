@@ -380,13 +380,12 @@ class BindingStateApi(EmptyStateApi):
         raise Rejected("NOT_FOUND", "no existe")
 
     def read_density_grid(self, engine):
-        """Adults per cell as a rows x columns grid, counted in the API's cell of each adult."""
+        """The engine's own adult density grid (rows x columns), as the state COG and the outbreak gate read it."""
         e = self._engines[engine]
         rows, cols = e.grid_shape()
         grid = [[0] * cols for _ in range(rows)]
-        for m in self._call(lambda: e.read_mosquitos()):
-            r, c = m["cell"]
-            grid[r][c] += 1
+        for r, c, n in self._call(lambda: e.read_density_grid()):
+            grid[r][c] += n
         return grid
 
     def read_cells(self, engine, cells, kinds):

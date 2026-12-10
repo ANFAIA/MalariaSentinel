@@ -1747,9 +1747,6 @@ MosquitoSubmodel::adult_density_by_cell(const AOI& aoi) const {
     const int32_t h = cells_per_side_h(aoi);
     if (w <= 0 || h <= 0) return {};
 
-    const double cellW = (aoi.east - aoi.west) / static_cast<double>(w);
-    const double cellH = (aoi.north - aoi.south) / static_cast<double>(h);
-
     // F1.c perf: replace std::unordered_map<int64_t, int64_t> (with
     // packed (row, col) composite key) with a flat
     // std::vector<int64_t> indexed by `row * w + col`. The SoA
@@ -1763,14 +1760,10 @@ MosquitoSubmodel::adult_density_by_cell(const AOI& aoi) const {
     for (int64_t i = 0; i < soa_.n_alive; ++i) {
         const size_t si = static_cast<size_t>(i);
         if (soa_.stage[si] != 1) continue;
-        int32_t col = static_cast<int32_t>(
-            (static_cast<double>(soa_.lon[si]) - aoi.west) / cellW);
-        int32_t row = static_cast<int32_t>(
-            (aoi.north - static_cast<double>(soa_.lat[si])) / cellH);
-        if (col < 0)      col = 0;
-        if (col >= w)     col = w - 1;
-        if (row < 0)      row = 0;
-        if (row >= h)     row = h - 1;
+        // Metric convention, the same as the agent's own row/col (plan abm-state-api §2, P1b).
+        const XY xy = lonlat_to_xy(aoi, soa_.lon[si], soa_.lat[si]);
+        int32_t row = 0, col = 0;
+        xy_to_cell(aoi, xy.x, xy.y, row, col);
         const size_t idx = static_cast<size_t>(row) *
                                static_cast<size_t>(w) +
                            static_cast<size_t>(col);
