@@ -266,6 +266,8 @@ class BindingStateApi(EmptyStateApi):
                                        for i, s in enumerate(sd["swarms"])]
                 spec["adults"] = [{"x": 2100.0 + 3.0 * i, "y": 2400.0, "sex": "male", "swarm_site": m["swarm"]}
                                   for i, m in enumerate(sd.get("males", []))]
+            elif "adults" in sd:
+                spec["adults"] = [dict(a) for a in sd["adults"]]
             else:
                 raise NotImplementedError("empty SUT: operation 'create_engine(seeding)' is not implemented yet")
         if "temperature_c" in options:
@@ -376,6 +378,16 @@ class BindingStateApi(EmptyStateApi):
             if c["path"] == path:
                 return c
         raise Rejected("NOT_FOUND", "no existe")
+
+    def read_density_grid(self, engine):
+        """Adults per cell as a rows x columns grid, counted in the API's cell of each adult."""
+        e = self._engines[engine]
+        rows, cols = e.grid_shape()
+        grid = [[0] * cols for _ in range(rows)]
+        for m in self._call(lambda: e.read_mosquitos()):
+            r, c = m["cell"]
+            grid[r][c] += 1
+        return grid
 
     def read_cells(self, engine, cells, kinds):
         e = self._engines[engine]

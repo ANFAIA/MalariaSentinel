@@ -306,8 +306,16 @@ std::unique_ptr<Handle> create_engine(const py::dict& spec) {
     for (auto item : get<py::list>(spec, "adults", py::list())) {
         auto a = item.cast<py::dict>();
         ScenarioAgent ag;
-        ag.x = a["x"].cast<double>();
-        ag.y = a["y"].cast<double>();
+        if (a.contains("lat") && a.contains("lon")) {
+            // Metric convention (plan §2, P1b): the east-west scale uses the cosine of the point's own latitude.
+            const double lat = a["lat"].cast<double>(), lon = a["lon"].cast<double>();
+            const double mpd = kMetresPerDegLat();
+            ag.x = (lon - aoi.west) * mpd * std::cos(lat * M_PI / 180.0);
+            ag.y = (lat - aoi.south) * mpd;
+        } else {
+            ag.x = a["x"].cast<double>();
+            ag.y = a["y"].cast<double>();
+        }
         ag.sex = get<std::string>(a, "sex", "female") == "male" ? AdultSex::MALE : AdultSex::FEMALE;
         ag.state = parse_state(get<std::string>(a, "state", "HOST_SEEKING"));
         ag.age_days = get<int>(a, "age_days", 0);
