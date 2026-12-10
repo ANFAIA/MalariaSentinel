@@ -1,8 +1,8 @@
 # API de estado del ABM (lectura, control de ejecución y edición)
 
-Estado: **borrador v3 (ATDD)**. Incorpora la primera revisión Goldfish y las decisiones D12–D15 del autor. Pendiente: segunda revisión (solo estructural, comprensión y exactitud frente al código) y congelación de la capa 1.
+Estado: **v3.2, capa 1 CONGELADA (2026-12-10)**, aprobada por el autor tras dos revisiones Goldfish. Desde aquí, todo cambio de un escenario se anota en §14 con fecha, escenario, antes/después y motivo (control de cambios ATDD) y se aprueba antes de editar.
 Rama `sim/abm-state-api`, worktree `MalariaSentinel-api`.
-Método: EGM + ATDD. Primero el comportamiento observable (escenarios de aceptación, §6). Módulos, clases y ficheros se derivan después, de los tests que fallen. La capa 1 (escenarios) queda **congelada** cuando el autor la apruebe tras la segunda revisión.
+Método: EGM + ATDD. Primero el comportamiento observable (escenarios de aceptación, §6). Módulos, clases y ficheros se derivan después, de los tests que fallen. La capa 1 (escenarios) está **congelada**; el arnés rojo (capas 2 y 3) vive en `mal-core/tests/abm_state_api/`.
 
 ## 1. Contexto y objetivo
 
@@ -26,7 +26,7 @@ Material de apoyo en esta carpeta: `p0-inventario-fuentes.md`; `catalogo/01…10
 | Motor | Una instancia independiente del modelo (un rollout). La pausa y el control son por motor (D5). |
 | Semilla | Entero que fija el azar de una ejecución. Un "par de semillas" es la misma semilla ejecutada con y sin una edición. "20 semillas" son las 1…20. |
 | Estado completo | Conjunto de todas las lecturas de §6 (mosquitos, personas, picaduras del último día, charcas, cohortes, enjambres, constantes, forzamiento, estadísticas diarias y registro de ediciones) en un mismo día completado, indicado en cada escenario. |
-| Celda | Casilla de la rejilla del área de estudio. Origen en la esquina noroeste de la caja; la fila 0 es la del norte y crece hacia el sur; la columna 0 es la del oeste y crece hacia el este; índice = fila × columnas + columna. Cada celda incluye su borde norte y oeste y excluye el sur y el este; fuera de la caja es "fuera del mapa". La posición se da en metros desde ese origen. La función posición→celda es la **métrica** del motor (D13), la que usan hoy mosquitos, charcas y personas (`catalogo/07`); los escenarios fijan en el Dado las celdas esperadas calculadas fuera del motor, para que la prueba no sea circular. |
+| Celda | Casilla de la rejilla del área de estudio. Origen en la esquina noroeste de la caja; la fila 0 es la del norte y crece hacia el sur; la columna 0 es la del oeste y crece hacia el este; índice = fila × columnas + columna. Cada celda incluye su borde norte y oeste y excluye el sur y el este; fuera de la caja es "fuera del mapa". La posición se da en metros con el origen del motor: esquina suroeste, x hacia el este e y hacia el norte (`human_state.cpp`: `x0 = col × celda`, `y0 = (filas − 1 − fila) × celda`); por tanto fila = filas − 1 − ⌊y / celda⌋ y columna = ⌊x / celda⌋. La función posición→celda es la **métrica** del motor (D13), la que usan hoy mosquitos, charcas y personas (`catalogo/07`); los escenarios fijan en el Dado las celdas esperadas calculadas fuera del motor, para que la prueba no sea circular. |
 | Campo de referencia | 2 charcas, 1 enjambre, 20 mosquitos adultos y 10 personas, semilla 7, 30 días, rejilla de 8 × 8 celdas de 1 km, movilidad de las personas apagada y transmisión desactivada salvo que el escenario la active. |
 | Movilidad | Cada persona tiene una casa fija y un desplazamiento fijo dentro de un radio de 1.000 m; según la fase del día (día, tarde, noche, madrugada) una fracción está fuera de casa. Está encendida por defecto en el modelo y apagada en el campo de referencia. |
 | Celda de casa / posición actual | De una persona: la celda de su casa (fija) y su posición en la última fase calculada del último día completado (puede estar en otra celda). Filtrar por celda usa la posición actual; el identificador codifica la celda de casa. |
@@ -1069,5 +1069,7 @@ Equivalencias de numeración: la v1 tenía S1–S22 (sin S0); la v2 añadió S0 
 | 2026-12-09 | S39 | incluía que otro motor no cambia | pasa a S44b | Revisión 2 |
 | 2026-12-09 | S27, S30, S32b, S36a, S39, S41 | "es positiva" | con intervalo de confianza del 95 % y ventana; S27 y S30 con temperatura fija | Revisión 2 |
 | 2026-12-09 | §2 | celda sin definición | origen, orientación, bordes y fórmula | Revisión 2 |
+| 2026-12-10 | §2 Celda | posición en metros "desde el origen noroeste" | origen suroeste, como el motor (fórmula explícita) | Detectado al construir el arnés; aclaración, no cambia ningún escenario |
+| 2026-12-10 | capa 1 | v3.2 en revisión | congelada | Aprobación del autor |
 
 Tras la aprobación de la capa 1, todo cambio nuevo se anota aquí con fecha, escenario, antes/después y motivo.
