@@ -52,7 +52,7 @@ Columnas: sección, nº de hojas, tipo predominante, cómo se valida en Python, 
 |---|---:|---|---|---|
 | `contracts` (ContractsCfg, 43-56) | 3 | string | sólo tipo | `cogs_state` (wire.hpp) sí; `env_nc` y `habitat` declarados (`env_nc` sin consumidor C++) |
 | `habitat_types` (HabitatCfg, 62-67) | 2 + 2 derivados | lista + mapa | Σ/cardinalidad de persistentes | Sí (viz.cpp:402, habitat_availability) |
-| `pluvial` (PluvialCfg, 72-87) | 4 | double | sólo tipo (131-134) | `rain_scale_mm`, `dry_memory_days`, `delta_days` sí; `cold_start_z` NO (sólo Python) |
+| `pluvial` (PluvialCfg, 72-87) | 4 | double | sólo tipo (131-134) | `rain_scale_mm`, `dry_memory_days`, `delta_days` sí; `cold_start_z` sí (`coordinator.cpp:46`; la API lo reaplica en el borde del primer día, `pybind_module.cpp:190-193`) |
 | `aquatic_stress` (AquaticStressCfg, 92-114) | 6 | double/int | `desicc_late_*` ≥ 0 (920-922) | Sí (aquatic_stress.hpp, pool_aquatic.cpp) |
 | `urban` (UrbanCfg, 118-127) | 2 | double | sólo tipo (149-150) | Sí (habitat_availability.hpp) |
 | `species` (SpeciesCfg + SpeciesRow, 129-224) | 3 + 34×6 | ver Anexo B | Σ=1 y radios anidados (sección 5) | Sí, todas las filas usadas por el motor salvo las marcadas en Anexo B |
@@ -170,13 +170,13 @@ Lo que el C++ acepta sin validar (hecho): cualquier valor numérico finito que p
 
 ## 6. Cómo se sobrescribe hoy
 
-1. **No hay API de edición.** `load_config()` devuelve `const ModelConfig&` a partir de un `static const` (config.cc:1209-1216; config.hpp:739). Todas las referencias del motor son `const&` o copias. Cambiar una constante en caliente requiere romper esa invariante.
-2. **Única vía real: reescribir el YAML y reiniciar el proceso.** La ruta se resuelve con `MAL_MODEL_CONSTANTS` o por búsqueda hacia arriba desde el ejecutable (config.cc:1183-1202; config.hpp:744-748). La carga ocurre una vez por proceso.
+1. **Estado anterior a la API de estado.** Hoy existe `change_constant` (`pybind_module.cpp`), que aplica las ediciones al borde del día siguiente; las clasificaciones de qué se puede editar están en `constantes-sin-efecto.md`. Lo que sigue describe la situación previa. `load_config()` devuelve `const ModelConfig&` a partir de un `static const` (config.cc:1209-1216; config.hpp:739). Todas las referencias del motor son `const&` o copias. Cambiar una constante en caliente requiere romper esa invariante.
+2. **Vía anterior a la API: reescribir el YAML y reiniciar el proceso.** La ruta se resuelve con `MAL_MODEL_CONSTANTS` o por búsqueda hacia arriba desde el ejecutable (config.cc:1183-1202; config.hpp:744-748). La carga ocurre una vez por proceso.
 3. **Los scripts de calibración escriben una copia del YAML y apuntan la variable de entorno a ella.** Ejemplos:
    - `mal-core/src/mal_core/abm/calibration/q_package/engine_io.py:196-213`: guarda el valor anterior, fija `MAL_MODEL_CONSTANTS` y lo restaura en `finally`.
    - `calibration/mobility_2d/run_accra.py:47`: `write_pool_constants(a.out / "model_constants.yaml", ov)`.
    - `calibration/swarm_8c/e43_long_run.py:12` y `:95`: escribe una copia y la pasa como `env={"MAL_MODEL_CONSTANTS": ...}`.
-   - Patrón: un proceso hijo por configuración. Es la forma actual de "editar" constantes.
+   - Patrón: un proceso hijo por configuración. Era la forma de "editar" constantes antes de la API de estado.
 4. **Overrides de la CLI del binario, fuera de `ModelConfig`.** Se copian a variables locales de `main.cpp` antes de usarlas:
    - Transmisión: `main.cpp:441-458` copia `TransmissionCfg` a variables locales. Las opciones `--beta-hv`, `--beta-vh`, `--human-incubation-days`, `--human-infectious-days`, `--immunity-duration-days`, `--initial-human-prevalence`, `--initial-vector-infected-frac` (main.cpp:714-800) sobrescriben esas copias, no la configuración. `TransmissionParams` tiene su propia copia (transmission.hpp:141-151).
    - Modo de heurística: `--heuristic-mode` (main.cpp:687) → `engine.set_heuristic_mode(...)` (main.cpp:1126-1127; engine.hpp:148). Sobrescribe `host_seeking.heuristic_mode` sólo para esa corrida.
@@ -190,7 +190,7 @@ Lo que el C++ acepta sin validar (hecho): cualquier valor numérico finito que p
 
 ## 7. Dudas abiertas
 
-Hechos observados que no son error por sí mismos, pero que hay que decidir antes de la API de edición:
+Hechos observados que no son error por sí mismos (redactados antes de la API de edición, que ya existe; el estado vigente de cada constante está en `constantes-sin-efecto.md`):
 
 1. **`integration.plume_memory_s` y `integration.directed_flight_budget_h` no se leen.** Las únicas lecturas están en `config_dump.cpp` y en comentarios. La cascada toma ambos valores de la fila de especie ("the species row wins", `host_cascade.cpp:466-470`). Hecho. Decisión pendiente: eliminar o documentar como ruta muerta. Editarlas no cambia nada del motor.
 2. **Campos de especie sin consumidor en el motor.** `blood_meal_target_ul`, `first_cycle_target_ul`, `blood_meal_size_ul`, `meal_size_min_ul`, `blood_meal_refractory_days`, `eggs_per_ul`, `arrested_daily_survival`, `aestivation_supported`, `anemotaxis_rule`, `wind_reference`. Hecho: no aparecen fuera de `config.*`, `config_dump.cpp` y la lista de claves de `habitat/config.py`. Inferencia: el motor de sangre y ciclo gonotrófico usa `GonotrophicCfg` y constantes propias. Pendiente de confirmar con el equipo, porque el YAML las marca como [EP] con valor.
@@ -198,7 +198,7 @@ Hechos observados que no son error por sí mismos, pero que hay que decidir ante
 4. **Constantes de apareamiento sin consumidor.** `p_mate_pairs_per_individual`, `p_mate_size_exponent` (marcada RESERVADA en el YAML, línea 616-617), `local_swarm_male_offer_factor`, `pairs_per_male_slope`, `pairs_intercept`. Hecho: sin uso fuera de `config.*`. Inferencia: son referencia de calibración.
 5. **Constantes de máscara sin consumidor en todo el repo.** `ingest.min_dilation_radius_cells`, `ingest.ocean_mask_threshold`, `ingest.land_mask_threshold`. Hecho: sólo se cargan y validan (la propia cabecera de `config.hpp:266-278` lo dice para varias de ellas).
 6. **Consumidores de ingesta que no están en `mal-core`.** `nodata_sentinel_int`, `valid_count_epsilon` y `coastline_resolution` los lee `mal-commonlib` (`data/loaders/dynamic_world.py:111-112`, `coastline.py:128-129`, `jrc_gsw.py`). Hecho: el YAML los documenta como consumidos por Python. El catálogo los marca "Python".
-7. **`pluvial.cold_start_z` sólo lo usa Python** (`habitat/pools.py:112`, `habitat/availability.py:71`). En C++ no aparece (grep sin resultados). Pregunta: ¿el engine arranca con z=0 de forma implícita? No verificado.
+7. **`pluvial.cold_start_z` lo usan también Python y C++.** Python: `habitat/pools.py:112`, `habitat/availability.py:71`. C++: `coordinator.cpp:46`, que lo toma al construir el motor (corrección de la versión anterior de este punto, que decía que el C++ no lo leía). Pregunta sin verificar: ¿el engine arranca con z=0 de forma implícita en algún otro camino?
 8. **El C++ ignora claves desconocidas sin error.** Su cabecera dice que lo son "Python validator (R2)" (config.cc:358-362). Una clave que falta sí da error con la lista completa (config.cc:375-478). Riesgo: una clave nueva añadida al YAML pasa en silencio si el binario no pasa por el validador Python.
 9. **Duplicidad del contrato y del validador.** La ruta de validación está en tres sitios: el YAML (`model_constants.yaml:1-5`), `config.cc:3-4` y `config_validation.py:1-40`. Los comentarios del YAML citan en algunos casos a `config_validation.py` como fuente (p. ej. `mobility`, config.hpp:657-659), pero no cuento con una comprobación automática de que todos los campos tengan regla.
 10. **Campos sin regla de rango en Python.** Sólo tipo (declaración pydantic): `adults.*`, `eip.*`, `pluvial.*`, `urban.*`, `contracts.*`, `aquatic_stages.*`, `oviposition.timeout_days`, `habitat_types.types` (lista). Ver columna "Validación Python" del Anexo A.
@@ -222,7 +222,7 @@ Una fila por clave hoja de `model_constants.yaml` que lee `ModelConfig` (excluye
 | `pluvial.rain_scale_mm` | `double` | [mm] | `2.5` | 131 | motor C++ | [mm] escala de lluvia del relleno pluvial (valor del motor; alineado con scorers d19/d20) |
 | `pluvial.dry_memory_days` | `double` | [días] | `5.0` | 132 | motor C++ | [días] τ_ref de memoria seca (único espejo 1:1 correcto) |
 | `pluvial.delta_days` | `double` | [días] | `1.0` | 133 | motor C++ | [días] paso temporal normal |
-| `pluvial.cold_start_z` | `double` | [adimensional] | `0.0` | 134 | Python: availability.py, calibrate_persistence.py, pools.py | [adimensional] z inicial de arranque/warm-up |
+| `pluvial.cold_start_z` | `double` | [adimensional] | `0.0` | 134 | C++: coordinator.cpp. Python: availability.py, calibrate_persistence.py, pools.py | [adimensional] z inicial de arranque/warm-up |
 | `aquatic_stress.desicc_grace_days` | `double` | [días] | `5.0` | 139 | motor C++ | [días] días secos de gracia antes de desecar |
 | `aquatic_stress.desicc_base_daily` | `double` | [1/día] | `0.1` | 140 | motor C++ | [1/día] techo diario del ramp de desecación |
 | `aquatic_stress.desicc_ramp_decay` | `double` | [1/día] | `0.3` | 141 | motor C++ | [1/día] exponente del ramp de desecación |

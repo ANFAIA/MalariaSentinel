@@ -106,7 +106,7 @@ Todas las lecturas exigen que no haya un día en curso (`RUN_IN_PROGRESS`) y dev
 - `read_mosquitos`, `read_people`, `read_bites(day)`, `read_pools`, `read_cohorts`, `read_swarms`, `read_stats`.
 - `read_one(kind, id)`, `read_in_cells(kind, cells)` (filtro por celda; fuera del mapa, `OUT_OF_MAP`), `read_mark(kind)` (marca textual: motor roto o estadísticas sin días).
 - Campos de mosquito: `id`, `sex`, `pos_x_m`, `pos_y_m`, `cell`, `gonotrophic_state` (estado del ciclo, en vocabulario público: `host_seeking`, `fed`, `resting`, etc.), `days_in_state`, `age_days`, `infection_state`, `inseminated`, `swarm_status`, `swarm_site_id`.
-- Constantes: `read_constants()` devuelve cada constante con `path`, `value`, `type`, `unused` (no la usa el motor) y `construction_only` (solo se lee al construir).
+- Constantes: `read_constants()` devuelve cada constante con `path`, `value`, `type` y las marcas `unused` (no la lee nadie), `python_only` (la lee solo el Python), `identity_only` (solo entra en la huella del modelo), `construction_only` (solo se lee al construir) e `initial_condition` (solo cambia algo antes del primer día). Los motivos de rechazo están en `constantes-sin-efecto.md`.
 - Forzamiento: `read_forcing(day, cell, "rain_mm")`.
 - Vistas de consumo: `debug_view()` (escribe Parquet de depuración en un directorio temporal), `animation_frame()`, `read_density_grid()`, `legacy_consumers()`.
 - `read_edit_log()`: registro de ediciones aceptadas.
@@ -131,9 +131,7 @@ Las ediciones de entidades se aplican de inmediato sobre el motor parado (no hay
 
 1. Resuelve el alias `species.active.<clave>` a la especie por defecto.
 2. Si la ruta no está en el YAML: `NOT_FOUND`.
-3. **Solo lectura**, con `READ_ONLY`, en dos casos:
-   - constantes no usadas por el motor, listadas en `mal-core/src/mal_core/abm/src/constants_unused.txt` (ruta fijada en compilación por `MAL_UNUSED_CONSTANTS_FILE`);
-   - constantes de construcción, listadas en `mal-core/src/mal_core/abm/src/constants_construction.txt` (`MAL_CONSTRUCTION_CONSTANTS_FILE`): son las que solo se leen al generar charcas, sitios de enjambre, al ingerir el paisaje de anfitriones o en los pesos de siembra (por ejemplo `pools.n0_per_km2`).
+3. **Solo lectura**, con `READ_ONLY`. El orden de las comprobaciones es: primero la tabla de motivos fijos (`constants_api_fixed.txt`); después las listas de `mal-core/src/mal_core/abm/src/`: `constants_unused.txt` (no la lee nadie), `constants_python_only.txt` (la lee solo el Python), `constants_identity.txt` (solo entra en la huella del modelo) y `constants_construction.txt` (solo se lee al construir, por ejemplo `ingest.cell_size_hint_m`); después las filas de especie no activas, las constantes de texto y las que dependen de la corrida (charcas dadas una a una, campo de enjambres no generado por la corrida, siembra inicial con el modelo de transmisión apagado, etc.). Cada lista se lee con su ruta fijada en compilación (`MAL_*_FILE`, en `src/CMakeLists.txt`). Lista completa y motivos: `constantes-sin-efecto.md`.
 4. Si el tipo no coincide con el del YAML: `WRONG_TYPE`.
 5. Reescribe la línea del YAML en memoria (conservando el comentario), lo vuelve a parsear (`WRONG_VALUE` si falla) y guarda el resultado en `cfg`.
 6. Marca `cfg_dirty = true`. El cambio se aplica **al borde del siguiente día**: `step_locked` llama a `refresh_constants()`, que vuelve a derivar las estructuras que el motor copió al construirse: parámetros gonotróficos, cascada de percepción (`CascadeParams`), configuración de charcas, parámetros de transmisión (un subconjunto: betas y duraciones), duraciones de estados humanos y movilidad. La fila de especie se relee del YAML en cada día.
@@ -244,7 +242,7 @@ Termina con código 0 solo si todos los identificadores de `green.txt` pasan, no
 
 - `test_extra_edited_constant_counts_from_the_next_day`: para 8 constantes (`larva.survival_s0`, `larva.capacity_per_m2`, `gonotrophic.egg_batch_mean`, `thermal.larva_development_scale`, `species.active.male_ratio`, `species.active.flight_speed_ms`, `transmission.beta_hv`, `mobility.out_radius_person_m`), corre dos motores con la misma semilla, edita uno a mitad de la ejecución y comprueba que el estado completo (`dump_state`) es distinto al del control. Son 8 casos.
 - `test_extra_edited_duration_counts_for_whoever_enters_the_state`: cambia `transmission.human_infectious_days` y comprueba que la persona que entra después en el estado tiene la nueva duración.
-- `test_extra_a_constant_read_only_at_construction_is_refused`: `pools.n0_per_km2` se rechaza con `READ_ONLY` y su valor no cambia.
+- `test_extra_a_constant_read_only_at_construction_is_refused`: `ingest.cell_size_hint_m` (solo se lee al construir) se rechaza con `READ_ONLY` y su valor no cambia.
 
 Estos tests solo cubren 8 constantes de las muchas del YAML. Ver la sección 9.
 
@@ -297,7 +295,7 @@ tests/abm_state_api ── capas 1-3 ──► BindingStateApi ──► mal_abm
 | `include/mal_abm_fast/run_cli.hpp` (`RunHook`) | `create_engine_cli`, `CliHook` | `S0a`, `S0b` (fallo del motor llega como error) |
 | `src/pybind_module.cpp` | módulo `mal_abm_state`, `_run_through_state_api`, `make_sut` | toda `tests/abm_state_api`, `green.txt`, `test_07` |
 | `src/config.cc`, `model_constants.yaml` | todo el motor y la configuración del proceso | ctest de configuración, `test_07`, `test_04` |
-| `src/constants_unused.txt`, `src/constants_construction.txt` | qué constantes se rechazan con `READ_ONLY` | `test_04`, `test_07` (tercer test) |
+| `src/constants_*.txt` (cinco listas) | qué constantes se rechazan con `READ_ONLY` | `test_04`, `test_07` (tercer test) |
 | `mal_core/abm/wrapper.py` | `run_abm_from_manifest`, `via_api`, `observe` | `test_abm_wrapper.py`, tests de escenarios |
 | `scenarios/harness.py`, `*.json`, `catalog.yaml` | escenarios y su comprobación | `test_scenarios.py`, `test_pool_scenarios.py`, `test_bite_scenarios.py` |
 | `abm_state_dsl.py`, `abm_state_drivers.py` | cómo se traduce la especificación | toda `tests/abm_state_api` |
@@ -308,8 +306,8 @@ tests/abm_state_api ── capas 1-3 ──► BindingStateApi ──► mal_abm
 
 ## 9. Limitaciones y cosas por resolver
 
-1. **Las constantes no tienen un mecanismo de efecto verificado para todas.** `change_constant` acepta cualquier constante que no esté en las dos listas de texto. Su efecto depende de que `refresh_constants()` o `step_locked()` vuelvan a leerla. Esa lista de refresco es manual: una constante que el motor copie al construirse y que no esté en ella seguirá con el valor antiguo, sin error. `test_07` cubre 8 constantes. No hay una comprobación automática que liste las constantes sin efecto. Los propios comentarios del código hablan de solución "interim".
-2. **Las listas de solo lectura son manuales.** `constants_unused.txt` y `constants_construction.txt` se mantienen a mano. Una constante nueva que no esté en ninguna de las dos listas se acepta, aunque no tenga efecto.
+1. **Las constantes no tienen un mecanismo de efecto verificado para todas.** `change_constant` acepta cualquier constante que no esté en las listas de rechazo. Su efecto depende de que `refresh_constants()` o `step_locked()` vuelvan a leerla. Esa lista de refresco es manual: una constante que el motor copie al construirse y que no esté en ella seguirá con el valor antiguo, sin error. `test_07` cubre 8 constantes. El generador `tools/gen_unused_constants.py` lista las que no tienen lector, pero ningún test comprueba que cada constante aceptada tenga efecto. Los propios comentarios del código hablan de solución "interim".
+2. **Las listas de solo lectura se generan, pero con reglas a mano.** `tools/gen_unused_constants.py` las escribe desde el código (la lectura de C++ se detecta por palabras, y las excepciones están marcadas a mano en el propio generador). Una constante nueva que el generador no vea como leída se acepta aunque no tenga efecto: hay que regenerar las listas al tocar el motor.
 3. **`create_engine` no es la CLI.** No carga viento, ni el artefacto de suelo, ni el modelo de rondas, ni las opciones de depuración, y fuerza `ORACLE`. No puede escribir ficheros de salida. Las pruebas de igualdad (`S0a`) solo comparan la ruta `create_engine_cli` con la CLI, no la ruta `create_engine`.
 4. **La configuración es global del proceso.** `mutable_config_for_state_api()` lee el YAML una sola vez (variable `static`), y `pristine_config()` también. `MAL_MODEL_CONSTANTS` solo cuenta en la primera carga de cada proceso. El harness no sufre el problema, porque cada ejecución con `via_api` lanza un proceso hijo nuevo, pero es una trampa para quien use el binding en el mismo proceso con distintas constantes.
 5. **Un solo motor a la vez.** El mutex de proceso y la configuración global impiden que dos motores avancen en paralelo en el mismo proceso. Está documentado como solución provisional.

@@ -139,8 +139,8 @@ not validated), L12 (the oracle is expensive: calibration only).
 
 | File | Role |
 |---|---|
-| `include/mal_abm_fast/swarm_site_field.hpp`, `src/swarm_site_field.cpp` | The static swarm-site field: hard-core Poisson-disk generator (seed from `--seed`, minimum separation `mating.swarm_min_separation_m` = 11 m, density `mating.swarm_markers_per_km2`), the spatial index, and the artefact `swarm_sites.json` (a JSON list of `{id, x_m, y_m, marker_type}` in projected metres of the AOI). |
-| `src/coordinator.cpp` | `load_swarm_field`: resolves the field once per run (scenario sites, else `--swarm-sites`, else none) and caches it. |
+| `include/mal_abm_fast/swarm_site_field.hpp`, `src/swarm_site_field.cpp` | The static swarm-site field: hard-core Poisson-disk generator (seed from `--seed`, minimum separation `mating.swarm_min_separation_m` = 0 m, a pure Poisson process (the author's decision; the YAML notes that a value above 0 would give a Poisson disk, citing 11.32 m from Ouédraogo 2025), density `mating.swarm_markers_per_km2`), the spatial index, and the artefact `swarm_sites.json` (a JSON list of `{id, x_m, y_m, marker_type}` in projected metres of the AOI). |
+| `src/coordinator.cpp` | `load_swarm_field`: resolves the field once per run (scenario sites, else `--swarm-sites`, else none) and caches it. A state-API edit of `mating.swarm_markers_per_km2` or `mating.swarm_min_separation_m` regenerates it before the first day, when this run generated the field (`regenerate_swarm_field_if_changed`, `pybind_module.cpp`). |
 | `src/mosquito_submodel.cpp` | `assign_pending_males` (site chosen at birth, weight females in reach x (1 + males assigned), loose option), `swarm_night_pass` (M(s), M_disp(s), quotas, pairing draw, retry without expiry, E43 diagnostics) and the male's own survival (`species.<row>.male_daily_survival`). |
 
 `--swarm-sites <file>` (wrapper: manifest key `swarm_sites`, optional) pins the field of the

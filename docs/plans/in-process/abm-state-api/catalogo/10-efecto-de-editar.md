@@ -6,7 +6,7 @@ Clases: **A** efecto directo · **B** derivado (se recalcula) · **C** inerte ·
 
 ## 0. Hallazgos que cambian el diseño
 
-1. No existe API de edición en ningún módulo; `ModelConfig` es `static const`. Muchas constantes se copian al construir (§3): editar la configuración global **no** actualiza esas copias.
+1. Este informe es anterior a la API de estado. Hoy existe `change_constant` (`pybind_module.cpp`): aplica las ediciones de constantes al borde del día siguiente y vuelve a derivar las copias que `refresh_constants()` cubre. Las copias que no están en esa función (§3) siguen sin actualizarse con una edición. Las clasificaciones vigentes están en `constantes-sin-efecto.md`.
 2. Quitar una charca sin quitar sus cohortes lanza `std::out_of_range` en `advance_day` (`pool_cohort_bank.cpp:185-190`, C). Confirma que quitar debe limpiar cohortes.
 3. Un macho con `swarm_site_id` de un sitio que ya no existe queda **atrapado**: no vuela (filtro `!= kNoSwarmSite`, `mosquito_submodel.cpp:1447`, V) ni aparea; solo muere por mortalidad. Al quitar un sitio hay que poner a sus machos en -1.
 4. Un macho suelto (-1) vuela **cada día** (`male_swarm_flight_pass`, `:437`, V); no se rinde. Estimación del agente (sin verificar): esperanza de vida restante ~1,5–3,4 días; P(sobrevivir 10 días) ≤ 0,07.
@@ -111,7 +111,7 @@ Consumo: **L** lectura en vivo por `load_config()`; **K** copia tomada al constr
 | `adults.*` (mortalidad) | A, L | Cambia la supervivencia diaria (V). |
 | `eip.*` | A (T), L | |
 | `transmission.beta_*`, `human_*_days` | A (T), K | `TransmissionParams` es copia: editar la config no cambia la infección. |
-| `transmission.initial_*` | C tras arrancar | Solo la siembra inicial. |
+| `transmission.initial_*` | C tras arrancar | Solo la siembra inicial. Con la API, solo se acepta antes del día 1 y con el modelo de transmisión encendido. |
 | `gonotrophic.*` (ciclos, lote) | A, K | `GonotrophicParams` es miembro del submodelo (V). |
 | `gonotrophic.feeding_success_rate` | C | No se lee. |
 | `dispersal.*`, `host_seeking.starvation_days` | A, L | |
@@ -119,14 +119,14 @@ Consumo: **L** lectura en vivo por `load_config()`; **K** copia tomada al constr
 | `host_seeking.heuristic_mode` | K (O) | Fijado al arrancar. |
 | `oviposition.*` | A, K (P) | `GravidSearchParams` se construye una vez (V). |
 | `aquatic_stages`, `larva`, `rain_loss`, `cohort`, `aquatic_stress` | A, K (P) | `PoolParams` copia. |
-| `pools.*` (generación) | C tras generar | |
-| `pluvial.*` | A, L | `cold_start_z` solo Python. |
+| `pools.*` (generación) | C tras generar | Con artefacto de charcas, la API regenera el registro al cambiarlos (`pool_runtime.cpp:150-153`). Con charcas dadas una a una, la API lo rechaza. |
+| `pluvial.*` | A, L | `cold_start_z` también lo lee el C++ al construir (`coordinator.cpp:46`). |
 | `species.*` (34 por fila) | A, K | `SpeciesParams` copia; el macho usa `male_daily_survival` (V). |
-| `geodesy.*` | K | |
+| `geodesy.*` | K | `earth_radius_m` también lo lee el movimiento de mosquitos en cada paso (`kMetresPerDegLat()`, `mosquito_submodel.cpp:755-756`). |
 | `integration.plume_memory_s`, `directed_flight_budget_h` | X | Ruta muerta. |
 | `integration.dt_*`, `landing_*`, `phase_duration_hours` | A (S), K | |
 | `mating.male_detection_q`, `swarm_capture_radius_m`, `male_females_per_night_max`, `swarm_attraction_*` | A (S), L | Editable en vivo si hubiera API. |
-| `mating.swarm_markers_per_km2`, `swarm_size_peak_*`, `swarm_min_separation_m` | C tras arrancar | El campo y K se sortean una vez. |
+| `mating.swarm_markers_per_km2`, `swarm_size_peak_*`, `swarm_min_separation_m` | C tras arrancar | El campo se sortea una vez, salvo que la API lo regenere antes del día 1 (`regenerate_swarm_field_if_changed`) al cambiar `swarm_markers_per_km2` o `swarm_min_separation_m`. `swarm_size_peak_*` no se revisó en esta pasada. |
 | `mating.p_mate_*`, `pairs_*`, `swarm_radius_m`, `male_female_detection_distance_m`, etc. | X | Solo validación Python. |
 | `mobility.*` | A (M), K | **Dos copias** (grid y submodelo) que pueden divergir. |
 | `ingest.*`, `contracts.*`, `version` | X para el motor | |
