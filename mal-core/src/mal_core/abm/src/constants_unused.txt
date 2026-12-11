@@ -14,6 +14,10 @@ mating.p_mate_size_exponent
 mating.pairs_intercept
 mating.pairs_per_male_slope
 mating.swarm_radius_m
+mobility.indoor_fraction.DAWN
+mobility.indoor_fraction.DAY
+mobility.indoor_fraction.EVENING
+mobility.indoor_fraction.NIGHT
 species.arabiensis.aestivation_supported
 species.arabiensis.anemotaxis_rule
 species.arabiensis.arrested_daily_survival
@@ -74,3 +78,4 @@ species.stephensi.eggs_per_ul
 species.stephensi.first_cycle_target_ul
 species.stephensi.meal_size_min_ul
 species.stephensi.wind_reference
+urban.beta_urban

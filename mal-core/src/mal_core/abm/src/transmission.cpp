@@ -107,12 +107,16 @@ void TransmissionModel::seed_vector_infections(MosquitoSoA& soa, double fraction
         return;
     }
     const double frac = std::clamp(fraction, 0.0, 1.0);
+    vector_seeded_ = true;
+    seed_rng_before_ = rng_;
+    seed_undo_.clear();
 
     for (int64_t i = 0; i < soa.n_alive; ++i) {
         const size_t si = static_cast<size_t>(i);
         if (soa.stage[si] != 1 || soa.sex[si] != 1) continue;  // adult females only
 
         if (rng_.uniform_double() < frac) {
+            seed_undo_.push_back({i, soa.vector_state[si], soa.parasite_eip_progress[si]});
             soa.vector_state[si] = static_cast<uint8_t>(VectorTransmissionState::INFECTIOUS);
             soa.parasite_eip_progress[si] = static_cast<float>(EIP_THRESHOLD_GD());
         }
@@ -121,6 +125,20 @@ void TransmissionModel::seed_vector_infections(MosquitoSoA& soa, double fraction
     // Capture the actual I_V count, rather than the requested fraction times
     // the female population. It is a baseline condition, not a new exposure.
     initial_vector_infected_ = count_infectious_females();
+}
+
+void TransmissionModel::reseed_vector_infections(MosquitoSoA& soa, double fraction) {
+    if (vector_seeded_) {
+        for (const SeedUndo& u : seed_undo_) {
+            const size_t si = static_cast<size_t>(u.index);
+            soa.vector_state[si] = u.vector_state;
+            soa.parasite_eip_progress[si] = u.eip;
+        }
+        rng_ = seed_rng_before_;
+    }
+    vector_seeded_ = false;
+    seed_undo_.clear();
+    seed_vector_infections(soa, fraction);
 }
 
 void TransmissionModel::seed_human_infections(int32_t row, int32_t col, double count) {

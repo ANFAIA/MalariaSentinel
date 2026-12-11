@@ -105,6 +105,7 @@ if(pybind11_FOUND AND Python_FOUND)
     target_compile_definitions(mal_abm_state PRIVATE MAL_UNUSED_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_unused.txt"
         MAL_PYTHON_ONLY_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_python_only.txt"
         MAL_CONSTRUCTION_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_construction.txt"
-        MAL_IDENTITY_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_identity.txt")
+        MAL_IDENTITY_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_identity.txt"
+        MAL_API_FIXED_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_api_fixed.txt")
     target_link_libraries(mal_abm_state PRIVATE mal_abm_fast_core mal_abm_fast::warnings)
 endif()

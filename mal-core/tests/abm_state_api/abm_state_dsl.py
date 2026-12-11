@@ -79,6 +79,14 @@ def given_reference_field(w: World, seed: int = 7, days: int = 30, **options) ->
     return name
 
 
+def given_cli_field(w: World, name: str | None = None, days: int = 3, seed: int = 7, **flags) -> str:
+    """An engine built by the command line (create_engine_cli); the flags are its options."""
+    name = name or f"C{len(w.engines)}"
+    w.sut.create_engine_cli(name, days=days, seed=seed, **flags)
+    w.engines.append(name)
+    return name
+
+
 def given_wide_field(w: World, seed: int = 7, **options) -> str:
     name = options.pop("name", f"E{len(w.engines)}")
     w.sut.create_engine(name, profile="wide", seed=seed, **{**w.config, **options})

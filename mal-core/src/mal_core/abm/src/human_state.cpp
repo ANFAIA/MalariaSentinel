@@ -125,6 +125,7 @@ void HumanCompartmentGrid::init(
     }
 
     soa_.clear();
+    individuals_set_ = false;
     soa_.reserve(static_cast<size_t>(total));
     for (int64_t c = 0; c < n_cells; ++c) {
         const int64_t n = count[static_cast<size_t>(c)];
@@ -162,6 +163,29 @@ void HumanCompartmentGrid::init(
     refresh_mobility_fields_();
 }
 
+void HumanCompartmentGrid::reseed_uniform(double initial_prevalence, int32_t infectious_days) {
+    if (individuals_set_) {
+        throw std::runtime_error("HumanCompartmentGrid::reseed_uniform: the people were set one by one");
+    }
+    const double init_prev = std::clamp(initial_prevalence, 0.0, 1.0);
+    infectious_days_ = std::max(1, infectious_days);
+    std::vector<int64_t> count(static_cast<size_t>(total_cells()), 0);
+    for (size_t i = 0; i < soa_.size(); ++i) ++count[static_cast<size_t>(soa_.cell_id[i])];
+    for (size_t i = 0; i < soa_.size(); ++i) {
+        const int64_t slot = soa_.human_id[i] & 0xffffffffLL;      // the slot init() gave the person
+        const int64_t n_inf = static_cast<int64_t>(std::llround(
+            static_cast<double>(count[static_cast<size_t>(soa_.cell_id[i])]) * init_prev));
+        if (slot < n_inf) {
+            soa_.state[i] = static_cast<uint8_t>(HumanState::INFECTIOUS);
+            soa_.timer[i] = 1 + static_cast<int32_t>(slot % infectious_days_);
+        } else {
+            soa_.state[i] = static_cast<uint8_t>(HumanState::SUSCEPTIBLE);
+            soa_.timer[i] = 0;
+        }
+    }
+    rebuild_cell_counts_();   // the spatial bins are over the positions, which do not change
+}
+
 void HumanCompartmentGrid::set_individuals(const std::vector<HumanSeed>& people) {
     if (h_ <= 0 || w_ <= 0) {
         throw std::runtime_error("HumanCompartmentGrid::set_individuals: init() first");
@@ -191,6 +215,7 @@ void HumanCompartmentGrid::set_individuals(const std::vector<HumanSeed>& people)
     soa_.clear();
     soa_.reserve(people.size());
     male_declared_.assign(people.size(), 0);
+    individuals_set_ = true;
     int64_t prev_cell = -1;
     int64_t slot = 0;
     for (const Placed& pl : placed) {
@@ -440,6 +465,10 @@ void HumanCompartmentGrid::rebuild_cell_index_() {
     // R-9: the index of any phase goes with the home one when the people change.
     index_phase_ = kPhaseHome;
     index_stale_ = false;
+    rebuild_cell_counts_();
+}
+
+void HumanCompartmentGrid::rebuild_cell_counts_() {
     const size_t n_cells = static_cast<size_t>(total_cells());
     cell_begin_.assign(n_cells + 1, 0);
     for (size_t i = 0; i < soa_.size(); ++i) {

@@ -111,6 +111,15 @@ public:
     /// std::runtime_error on a position outside the grid.
     void set_individuals(const std::vector<HumanSeed>& people);
 
+    /// Re-applies the uniform seeding of init() with `initial_prevalence` and the infectious period
+    /// `infectious_days` (the uniform-legacy mode): in each cell the first round(n * p) people by slot are
+    /// INFECTIOUS with the timers of init(), the others SUSCEPTIBLE; the counts are rebuilt. Valid only for
+    /// the people init() built: throws std::runtime_error after set_individuals.
+    void reseed_uniform(double initial_prevalence, int32_t infectious_days);
+
+    /// True once set_individuals replaced the people (their timers were set at that call, not by init()).
+    bool individuals_set() const { return individuals_set_; }
+
     /// Seed explicit infectious humans at a specific cell (row, col): the
     /// first `round(count)` susceptible people of the cell (capped at the
     /// susceptibles available) become INFECTIOUS at age zero.
@@ -310,6 +319,7 @@ public:
 private:
     // Build the cell index (cell_begin_) and the per-cell statistics from soa_.
     void rebuild_cell_index_();
+    void rebuild_cell_counts_();   // cell_begin_, the counts of the buckets and the prevalence
     // Move person `i` to `to`, keeping the per-cell statistics in step.
     void set_state_(size_t i, HumanState to, int32_t timer);
     void refresh_prevalence_(size_t cell);
@@ -329,6 +339,7 @@ private:
     uint64_t seed_ = 0;
     std::vector<float> male_fraction_;
     std::vector<uint8_t> male_declared_;   // 1 = the sex came from a HumanSeed (size N or empty)
+    bool individuals_set_ = false;         // set_individuals replaced the people (reseed_uniform refuses)
     MobilityConfig mobility_;
     int64_t indoor_day_ = 0;
 

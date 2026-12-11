@@ -8,6 +8,8 @@ Two lists are written, one key per line, sorted:
 * ``constants_python_only.txt`` the engine never reads it; the Python pipeline does.
 * ``constants_identity.txt``   the engine copies it only into the identity of a loaded artefact (a hash),
   and no computation reads it. Refused on edit with the reason that says so.
+* ``constants_api_fixed.txt``  one line per constant that the state API refuses whatever the value, with the
+  reason (``path<TAB>reason``): the reason the binding gives (API_FIXED below).
 
 Reading rules (the name of a key is its last component; ``species.<row>.x`` is ``x``):
 
@@ -56,8 +58,34 @@ PY_SKIP_FILES = {"mal-core/src/mal_core/abm/tools/gen_unused_constants.py"}
 # Hand-marked. The engine copies these fields and no production code reads the copy: the
 # gonotrophic cycle (feeding_success_rate) and the species row, which wins over the integration
 # section (directed_flight_budget_h, plume_memory_s; host_cascade.cpp CascadeParams::for_species).
+#   The indoor fractions of the people (mobility.indoor_fraction.<PHASE>): fill_indoor_mask writes the
+#   indoor_mask of every person and nothing reads it (only its size is validated); the phase names are
+#   also C++ enum words, so the word test cannot tell the read apart.
+#   urban.beta_urban: habitat_potential computes the urban persistent habitat from it, but that zone is
+#   persistent and ensure_pluvial_mask (the only caller of habitat_potential, the GIF) skips persistent zones:
+#   no state and no output receives the value.
 CPP_IGNORES = {"gonotrophic.feeding_success_rate", "integration.directed_flight_budget_h",
-               "integration.plume_memory_s"}
+               "integration.plume_memory_s",
+               "mobility.indoor_fraction.DAWN", "mobility.indoor_fraction.DAY",
+               "mobility.indoor_fraction.EVENING", "mobility.indoor_fraction.NIGHT",
+               "urban.beta_urban"}
+# Constants the state API refuses whatever the value, with the reason the binding gives (path -> reason).
+# The string constants are refused as a class (change_constant); the one with its own reason is listed here.
+API_FIXED = {
+    "host_seeking.heuristic_mode":
+        "a string constant: the heuristic mode is chosen when the engine is built "
+        "(oracle for create_engine; --heuristic-mode for create_engine_cli)",
+    # The weights of the host-weighted seeding (build_seed_instructions_host_weighted, coordinator.cpp): read only
+    # when the engine is built with --seeding-mode host-weighted and a hosts landscape.
+    **{k: ("only read by the host-weighted seeding (--seeding-mode host-weighted with a hosts landscape), "
+           "which runs once when the engine is built")
+       for k in ("host_seeking.indoor_attraction_add", "host_seeking.indoor_fraction_rural",
+                 "host_seeking.indoor_fraction_urban", "host_seeking.urbanicity_add")},
+    # The GIF renderer caches the pluvial mask at the first frame (viz.cpp ensure_pluvial_mask): an edit after
+    # that frame reaches no picture, and no state reads it.
+    "urban.rain_pools_built_damage":
+        "read only by the GIF renderer: its pluvial mask is cached at the first frame",
+}
 # Computed from geodesy.earth_radius_m by kMetresPerDegLat(); the stored copy is only checked by
 # config_validation.
 DERIVED = {"geodesy.metres_per_deg_lat"}
@@ -129,6 +157,7 @@ def main(dump_bin: str, out_dir: str) -> None:
     (out / "constants_unused.txt").write_text("".join(f"{k}\n" for k in unused))
     (out / "constants_python_only.txt").write_text("".join(f"{k}\n" for k in python_only))
     (out / "constants_identity.txt").write_text("".join(f"{k}\n" for k in identity))
+    (out / "constants_api_fixed.txt").write_text("".join(f"{k}\t{API_FIXED[k]}\n" for k in sorted(API_FIXED)))
 
 
 if __name__ == "__main__":

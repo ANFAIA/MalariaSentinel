@@ -264,15 +264,38 @@ class BindingStateApi(EmptyStateApi):
             people=[{"x": 500.0 + 600.0 * i, "y": 900.0 + 500.0 * i} for i in range(10)],
         )
 
+    def create_engine_cli(self, name, days=3, seed=7, **flags):
+        """The engine of the command line (create_engine_cli) on the fixtures of the reference field. Each keyword
+        is a command-line option (underscores become dashes); a boolean is a switch passed only when true."""
+        import tempfile
+        from pathlib import Path
+
+        out = Path(tempfile.mkdtemp(prefix="cli_engine_"))
+        args = ["--aoi", "state-api", "--bbox", ",".join(map(str, self._BBOX)), "--resolution-m", "1000",
+                "--env", str(self._fx / "tiny_env.nc"),
+                "--lc-class-fractions", str(self._fx / "tiny_lc_class_fractions_100m.nc"),
+                "--days", str(days), "--seed", str(seed), "--year", "2024", "--month", "6",
+                "--heuristic-mode", "oracle", "--output", str(out / "ref.tif")]
+        for key, value in flags.items():
+            if isinstance(value, bool):
+                if value:
+                    args.append("--" + key.replace("_", "-"))
+            else:
+                args += ["--" + key.replace("_", "-"), str(value)]
+        self._engines[name] = self._call(lambda: self._m.create_engine_cli(args))
+
     def create_engine(self, name, profile="reference", seed=7, days=30, **options):
         if options.pop("wide", False):
             profile = "wide"
+        hosts = options.pop("hosts", False)   # the hosts landscape of the fixtures (animals, the sex of the people)
         known = {"population_limit", "threads", "mobility", "transmission", "immunity"}
         shaped = {"wind_migration", "rain_series", "people", "infectious", "adults", "cohort", "swarm", "second_swarm", "temperature_c",
                   "permanent_pool", "seeding"}
         if set(options) - known - shaped:
             raise NotImplementedError("empty SUT: operation 'create_engine(options)' is not implemented yet")
         spec = self._spec(profile, seed, days)
+        if hosts:
+            spec["hosts_path"] = str(self._fx / "tiny_hosts.nc")
         spec.update({k: v for k, v in options.items() if k in known})
         if "people" in options or "infectious" in options:
             n = options.get("people", len(spec["people"]))

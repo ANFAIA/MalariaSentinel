@@ -101,6 +101,7 @@ struct Handle {
     std::vector<std::string> warnings;       // of the last run order (e.g. RUN_ENDED_BEFORE_DAY)
     bool cfg_dirty = false;                  // a constant was edited since the last day: re-derive at the boundary
     bool cold_start_dirty = false;           // the pluvial cold start was edited (only before the first day)
+    bool entities_edited = false;            // an entity was added, removed or edited before the day: a re-seed would undo it
     ModelConfig cfg;                        // this engine's constants (plan D1, interim)
     py::list log;                            // edit log (accepted edits only)
     struct Override { int from_day; int cell; std::string var; double value; };
@@ -327,9 +328,91 @@ bool is_python_only_constant(const std::string& path) {
     return s.count(path) > 0;
 }
 
-// Initial condition: the value the pluvial warm-up starts from. It is applied when the engine is built and
-// again at the first day boundary, so an edit counts only while no day has been completed.
-bool is_initial_constant(const std::string& path) { return path == "pluvial.cold_start_z"; }
+// Initial conditions: an edit counts only while no day has been completed. The pluvial warm-up
+// (pluvial.cold_start_z) is applied when the engine is built and again at the first day boundary; the initial
+// seeding (transmission.initial_human_prevalence, transmission.initial_vector_infected_frac) is applied again at
+// once (apply_initial_seeding), since the state is still the one the engine was built with.
+bool is_initial_constant(const std::string& path) {
+    return path == "pluvial.cold_start_z" || path == "transmission.initial_human_prevalence" ||
+           path == "transmission.initial_vector_infected_frac";
+}
+
+// The reasons of the constants that an edit cannot change whatever the value, one line per constant
+// (path TAB reason), written by tools/gen_unused_constants.py into src/constants_api_fixed.txt.
+const std::map<std::string, std::string>& api_fixed_table() {
+    static const std::map<std::string, std::string> t = [] {
+        std::map<std::string, std::string> m; std::ifstream f(MAL_API_FIXED_CONSTANTS_FILE);
+        for (std::string line; std::getline(f, line);) {
+            const auto tab = line.find('\t');
+            if (tab != std::string::npos) m[line.substr(0, tab)] = line.substr(tab + 1);
+        }
+        return m; }();
+    return t;
+}
+
+// The reason why an edit cannot change the state of this engine, whatever the value (empty when the constant is
+// editable). Refused as READ_ONLY.
+//  - the table above (a string constant, or a constant only the command-line GIF reads).
+//  - mobility.male_fraction_default with a hosts landscape: the sex of the people comes from the landscape
+//    (the default is only its fallback when there is none).
+std::string api_fixed_reason(const Handle& h, const std::string& path) {
+    if (const auto it = api_fixed_table().find(path); it != api_fixed_table().end()) return it->second;
+    if (path == "mobility.male_fraction_default" && h.engine && h.engine->host_landscape())
+        return "with a hosts landscape the sex comes from the landscape";
+    return "";
+}
+
+// The uniform seeding of the people makes them itself: explicit people (a scenario) carry the timers they were given.
+void check_uniform_people(const Handle& h) {
+    const HumanCompartmentGrid* g = h.engine->human_population();
+    if (g && g->individuals_set()) refuse("READ_ONLY", "the people were given one by one: the uniform seeding does not make them");
+}
+
+// The seeding of this engine (the transmission model) reads the two initial seeding constants only when it is on
+// (and the human one only in the uniform-legacy mode): a refusal says why, before any edit.
+void check_initial_seeding(const Handle& h, const std::string& path) {
+    if (h.completed() > 0) refuse("READ_ONLY", "initial condition: only before the first day");
+    const TransmissionModel* tm = h.engine->transmission();
+    if (!tm) refuse("READ_ONLY", "the transmission model is off: nothing seeds it");
+    if (path == "transmission.initial_human_prevalence" && tm->params().human_seeding_mode != "uniform-legacy")
+        refuse("READ_ONLY", "only the uniform-legacy seeding mode reads it");
+    if (h.entities_edited) refuse("READ_ONLY", "entity edits were made before the first day");
+    if (path == "transmission.initial_human_prevalence") check_uniform_people(h);
+}
+
+// An edit of the infectious period before the first day re-seeds the people, whose timers the seeding sets
+// (init(): timer = 1 + slot % infectious days). Refused where that re-seed would undo an entity edit. Without the
+// transmission model nothing is seeded, and explicit people (a scenario) keep the timers they were given: the edit
+// counts from the next day for them.
+void check_infectious_days(const Handle& h) {
+    if (h.completed() > 0 || !h.engine->transmission()) return;
+    if (h.entities_edited) refuse("READ_ONLY", "entity edits were made before the first day");
+}
+
+// Re-seeds the people with the edited infectious period: the seeding of build is uniform-legacy with the initial
+// prevalence, or nothing (0) in the other modes. Explicit people are not re-seeded (the uniform seeding never made them).
+void apply_infectious_days(Handle& h, const ModelConfig& fresh) {
+    TransmissionModel* tm = h.engine->transmission_mutable();
+    if (tm->human_grid_mutable().individuals_set()) return;
+    const TransmissionParams& tp = tm->params();
+    const double p = tp.human_seeding_mode == "uniform-legacy" ? tp.initial_human_prevalence : 0.0;
+    tm->human_grid_mutable().reseed_uniform(p, fresh.transmission.human_infectious_days);
+}
+
+// Applies an initial seeding edit at once: before the first day the state is still the one the engine was built
+// with, so the people (or the females) are seeded again with the edited value.
+void apply_initial_seeding(Handle& h, const std::string& path, const ModelConfig& fresh) {
+    TransmissionModel* tm = h.engine->transmission_mutable();
+    if (path == "transmission.initial_human_prevalence") {
+        const double p = fresh.transmission.initial_human_prevalence;
+        tm->params_mutable().initial_human_prevalence = p;
+        tm->human_grid_mutable().reseed_uniform(p, tm->human_grid_mutable().infectious_days());
+    } else {
+        const double f = fresh.transmission.initial_vector_infected_frac;
+        tm->params_mutable().initial_vector_infected_frac = f;
+        tm->reseed_vector_infections(h.engine->submodel_mutable().soa_mutable(), f);
+    }
+}
 
 const ModelConfig& pristine_config() {
     static const ModelConfig p = load_config();   // read once, before any engine installs its own
@@ -830,12 +913,19 @@ void change_constant(Handle& h, const std::string& raw_path, const py::object& v
     const auto j = config_to_json(h.cfg);
     if (!j.contains(path)) refuse("NOT_FOUND", "");
     // unused constants are read-only
-    if (is_unused_constant(path)) refuse("READ_ONLY", "");
+    if (is_unused_constant(path)) refuse("READ_ONLY", "no reader of it reaches the state or an output");
     if (is_python_only_constant(path)) refuse("READ_ONLY", "read by the Python pipeline, not by the engine");
     if (is_identity_constant(path)) refuse("READ_ONLY", "does not drive the dynamics: the speed gate is not implemented; it only enters the cascade parameter hash that validates the loaded round model");
+    // the reason of the table comes before the construction class: a construction constant may have its own reason
+    if (const std::string why = api_fixed_reason(h, path); !why.empty()) refuse("READ_ONLY", why);
     if (is_construction_constant(path)) refuse("READ_ONLY", "the constant is read only while the engine is built");
-    if (is_initial_constant(path) && h.completed() > 0) refuse("READ_ONLY", "initial condition: only before the first day");
     const std::string want = type_of_json(j[path]);
+    // a string constant is chosen when the engine is built: the state API edits numbers, booleans and lists only
+    if (want == "string") refuse("READ_ONLY", "a string constant: the state API edits numbers, booleans and lists only");
+    if (path == "pluvial.cold_start_z" && h.completed() > 0) refuse("READ_ONLY", "initial condition: only before the first day");
+    if (path == "transmission.initial_human_prevalence" || path == "transmission.initial_vector_infected_frac")
+        check_initial_seeding(h, path);
+    if (path == "transmission.human_infectious_days") check_infectious_days(h);
     const bool is_bool = py::isinstance<py::bool_>(value);
     const bool is_int = py::isinstance<py::int_>(value) && !is_bool;
     const bool is_flt = py::isinstance<py::float_>(value);
@@ -871,8 +961,12 @@ void change_constant(Handle& h, const std::string& raw_path, const py::object& v
     catch (const std::invalid_argument& e) { refuse("WRONG_VALUE", path + " leaves the search out of range: " + e.what()); }
     h.cfg = fresh;
     h.yaml_text = edited;
-    if (is_initial_constant(path)) h.cold_start_dirty = true;
-    h.cfg_dirty = true;                       // applied at the next day boundary
+    if (path == "pluvial.cold_start_z") h.cold_start_dirty = true;
+    if (path == "transmission.initial_human_prevalence" || path == "transmission.initial_vector_infected_frac")
+        apply_initial_seeding(h, path, fresh);
+    if (path == "transmission.human_infectious_days" && h.completed() == 0 && h.engine->transmission())
+        apply_infectious_days(h, fresh);
+    h.cfg_dirty = true;                     // applied at the next day boundary
     py::dict vals; vals["value"] = value;
     log_edit(h, "change_constant", "constante", py::str(raw_path), vals);
 }
@@ -990,7 +1084,10 @@ py::list read_constants(Handle& h) {
         std::string base = key;
         if (base.rfind("species.active.", 0) == 0) base = "species." + h.cfg.species.default_species + "." + base.substr(15);
         d["path"] = key; d["value"] = value; d["type"] = type; d["unused"] = is_unused_constant(base);
-        d["python_only"] = is_python_only_constant(base); d["construction_only"] = is_construction_constant(key);
+        d["python_only"] = is_python_only_constant(base);
+        // the default sex is read only while the engine is built when a hosts landscape gives the sex
+        const bool landscape_sex = key == "mobility.male_fraction_default" && h.engine && h.engine->host_landscape();
+        d["construction_only"] = is_construction_constant(key) || landscape_sex;
         d["identity_only"] = is_identity_constant(base);
         d["initial_condition"] = is_initial_constant(key);
         out.append(d);
@@ -1305,6 +1402,7 @@ void remove_swarm(Handle& h, int64_t id) {
 
 py::dict add_entity_impl(Handle& h, const std::string& kind, const py::dict& d) {
     h.guard_idle();
+    h.entities_edited = true;
     py::dict out;
     if (kind == "mosquito") {
         const std::string sx = d.contains("sex") ? d["sex"].cast<std::string>() : "";
@@ -1334,6 +1432,7 @@ py::dict add_entity_impl(Handle& h, const std::string& kind, const py::dict& d) 
 
 void remove_entity_impl(Handle& h, const std::string& kind, int64_t id) {
     h.guard_idle();
+    h.entities_edited = true;
     if (kind == "mosquito") {
         MosquitoSubmodel& sub = h.engine->submodel_mutable();
         const int64_t i = sub.api_index_of(id);
@@ -1353,6 +1452,7 @@ void remove_entity_impl(Handle& h, const std::string& kind, int64_t id) {
 
 py::dict edit_entity_impl(Handle& h, const std::string& kind, const py::object& ident, const py::dict& changes) {
     h.guard_idle();
+    h.entities_edited = true;
     if (kind == "constante") {
         if (changes.contains("delete")) refuse("CONSTANT_NOT_DELETABLE", "");
         refuse("NOT_IMPLEMENTED", "edit_entity(constante)");

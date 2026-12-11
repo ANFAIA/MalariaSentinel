@@ -199,6 +199,11 @@ public:
     /// Seed initial vector infections in adult females (fraction of females become I_V).
     void seed_vector_infections(MosquitoSoA& soa, double fraction);
 
+    /// Seeds the vector infections again with `fraction`, as if that had been the value at construction: the
+    /// females of the last seeding get their previous state back and the stream is rewound to its state before
+    /// that seeding. Valid only while the females are those of the seeding (no entity edit since).
+    void reseed_vector_infections(MosquitoSoA& soa, double fraction);
+
     /// Seed explicit human infections at a specific cell.
     void seed_human_infections(int32_t row, int32_t col, double count);
 
@@ -287,6 +292,11 @@ private:
     std::vector<TransmissionDailyStats> history_;
     int64_t initial_vector_infected_ = 0;
     bool outbreak_triggered_ = false;
+    // What the last vector seeding changed, so that reseed_vector_infections can undo it.
+    struct SeedUndo { int64_t index; uint8_t vector_state; float eip; };
+    bool vector_seeded_ = false;
+    Prng seed_rng_before_;
+    std::vector<SeedUndo> seed_undo_;
     std::vector<FociLogEntry> last_foci_log_;
 };
 

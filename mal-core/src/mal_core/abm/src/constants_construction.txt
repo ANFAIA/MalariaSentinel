@@ -8,7 +8,6 @@ ingest.nodata_sentinel
 ingest.residential_from_indoor_frac
 mating.swarm_markers_per_km2
 mating.swarm_min_separation_m
-mobility.male_fraction_default
 pools.area_ln_mu
 pools.area_ln_sigma
 pools.area_max_m2
