@@ -278,7 +278,7 @@ def test_extra_heuristic_mode_is_refused_with_the_reason_of_the_build(w):
 
 
 def test_extra_any_string_constant_is_refused_as_read_only(w):
-    """Extra — every string constant is refused as read only, not as not implemented
+    """Extra — every string constant is refused as read only (the type is checked before any YAML is written)
 
     Dado el campo de referencia detenido
     Cuando edito una constante de texto (species.default_species)
@@ -288,6 +288,20 @@ def test_extra_any_string_constant_is_refused_as_read_only(w):
     when_change_constant(w, "species.default_species", "funestus")
     then_rejected(w, "READ_ONLY", "solo lectura")
     assert w.error.detail == "the active species is chosen when the process loads the configuration"
+
+
+def test_extra_a_list_with_a_string_item_is_refused_as_wrong_type(w):
+    """Extra — a list edit takes numbers, booleans and lists only: a string item is refused, never NOT_IMPLEMENTED
+
+    Dado el campo de referencia detenido
+    Cuando edito una lista numérica (species.neutral.weights) con un texto dentro
+    Entonces se rechaza como tipo incorrecto (WRONG_TYPE), y su valor no cambia
+    """
+    given_reference_field(w, seed=7)
+    old = when_read(w, "constantes", {"path": "species.neutral.weights"})["value"]
+    when_change_constant(w, "species.neutral.weights", ["x"] + [0.0] * 5)
+    then_rejected(w, "WRONG_TYPE")
+    assert when_read(w, "constantes", {"path": "species.neutral.weights"})["value"] == old
 
 
 def test_extra_beta_urban_is_unused_and_refused(w):

@@ -86,6 +86,5 @@ species.stephensi.first_cycle_target_ul
 species.stephensi.meal_size_min_ul
 species.stephensi.weights
 species.stephensi.wind_reference
-thermal.efd_max_eggs_per_day
 urban.beta_urban
 version

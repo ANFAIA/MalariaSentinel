@@ -10,7 +10,14 @@ host_seeking.indoor_fraction_rural	only read by the host-weighted seeding (--see
 host_seeking.indoor_fraction_urban	only read by the host-weighted seeding (--seeding-mode host-weighted with a hosts landscape), which runs once when the engine is built
 host_seeking.urbanicity_add	only read by the host-weighted seeding (--seeding-mode host-weighted with a hosts landscape), which runs once when the engine is built
 ingest.cell_size_hint_m	the default cell size of the AOI and the command line: the grid is built with the resolution of the AOI when the engine is built
+mating.local_swarm_male_offer_factor	only read by the configuration validation: no reader of it reaches the state or an output
+mating.male_female_detection_distance_m	only read by the configuration validation: no reader of it reaches the state or an output
+mating.p_mate_male_fraction	only read by the configuration validation: no reader of it reaches the state or an output
+mating.p_mate_pairs_per_individual	only read by the configuration validation: no reader of it reaches the state or an output
+mating.p_mate_size_exponent	only read by the configuration validation: no reader of it reaches the state or an output
+mating.pairs_intercept	only read by the configuration validation: no reader of it reaches the state or an output
+mating.pairs_per_male_slope	only read by the configuration validation: no reader of it reaches the state or an output
+mating.swarm_radius_m	only read by the configuration validation: no reader of it reaches the state or an output
 pools.block_degrees	the block size is the identity of the artefact: the pools are generated on its blocks
 species.default_species	the active species is chosen when the process loads the configuration
-thermal.efd_max_eggs_per_day	cancels out of the birth-rate modifier
 urban.rain_pools_built_damage	read only by the GIF renderer: its pluvial mask is cached at the first frame

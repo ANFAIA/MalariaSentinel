@@ -71,6 +71,31 @@ CPP_IGNORES = {"gonotrophic.feeding_success_rate", "integration.directed_flight_
                "mobility.indoor_fraction.DAWN", "mobility.indoor_fraction.DAY",
                "mobility.indoor_fraction.EVENING", "mobility.indoor_fraction.NIGHT",
                "urban.beta_urban"}
+# Read by the configuration validation only (config_validation.py, a check of ranges and of equalities, not a
+# computation). The engine does not read them: no reader of them reaches the state or an output, so they are
+# refused with that reason (API_FIXED below), and the same reason is the one of the unused list.
+VALIDATION_ONLY_REASON = ("only read by the configuration validation: no reader of it reaches the state "
+                          "or an output")
+VALIDATION_ONLY = {
+    # config_validation.py:355 and :615-616: a probability in [0, 1] (the validator checks the range only).
+    "mating.p_mate_male_fraction": "a probability of the male offer, checked to lie in [0, 1]",
+    # config_validation.py:356 and :615-616: a probability in [0, 1].
+    "mating.p_mate_pairs_per_individual": "a probability of the pairs per individual, checked to lie in [0, 1]",
+    # config_validation.py:366 and :616: a factor in [0, 1] of the local swarm offer.
+    "mating.local_swarm_male_offer_factor": "a factor of the local swarm offer, checked to lie in [0, 1]",
+    # config_validation.py:357 and :627-629: an exponent checked to be >= 0.
+    "mating.p_mate_size_exponent": "an exponent of the offer, checked to be >= 0",
+    # config_validation.py:374 and :631-632: the intercept of the pairs law, checked to be >= 0.
+    "mating.pairs_intercept": "the intercept of the pairs law, checked to be >= 0",
+    # config_validation.py:373 and :630-632: the slope of the pairs law, checked to be >= 0.
+    "mating.pairs_per_male_slope": "the slope of the pairs law, checked to be >= 0",
+    # config_validation.py:375, :621 and :638-644: the radius that makes up the pairing zone Z, checked to be > 0 and
+    # to add up with male_female_detection_distance_m to mating.swarm_capture_radius_m (the engine reads the capture
+    # radius, not this one).
+    "mating.swarm_radius_m": "a part of the pairing zone, checked to add up with the capture radius",
+    # config_validation.py:376, :621 and :638-644: the other part of the pairing zone Z (same check).
+    "mating.male_female_detection_distance_m": "a part of the pairing zone, checked to add up with the capture radius",
+}
 # Constants the state API refuses whatever the value, with the reason the binding gives (path -> reason).
 # The string constants are refused as a class (change_constant); the one with its own reason is listed here.
 API_FIXED = {
@@ -78,9 +103,6 @@ API_FIXED = {
     # cached at the first frame); the simulation does not read them (grep persistent_zone: viz.cpp only).
     **{f"habitat_types.dynamics.{k}": "read only by the GIF renderer"
        for k in ("crop_pluvial", "open_pluvial", "surface_persistent", "urban_persistent")},
-    # The egg production rate is divided by its own value at thermal.efd_topt_c in birth_rate_modifier: the
-    # maximum cancels out, so no value of it reaches the dynamics (birth_rate.hpp).
-    "thermal.efd_max_eggs_per_day": "cancels out of the birth-rate modifier",
     "host_seeking.heuristic_mode":
         "a string constant: the heuristic mode is chosen when the engine is built "
         "(oracle for create_engine; --heuristic-mode for create_engine_cli)",
@@ -109,6 +131,8 @@ API_FIXED = {
     # configuration): the state API cannot choose another one on an engine that runs.
     "species.default_species":
         "the active species is chosen when the process loads the configuration",
+    # The validation-only constants (VALIDATION_ONLY above): refused whatever the value, with the same reason.
+    **{k: VALIDATION_ONLY_REASON for k in VALIDATION_ONLY},
 }
 # Computed from geodesy.earth_radius_m by kMetresPerDegLat(); the stored copy is only checked by
 # config_validation.
@@ -118,9 +142,6 @@ DERIVED = {"geodesy.metres_per_deg_lat"}
 # writer copies them (habitat/config.py); neither feeds a computation. The live weights are species.neutral.weights.
 NO_READER = {f"species.{row}.weights" for row in
              ("arabiensis", "coluzzii", "funestus", "gambiae_ss", "melas", "stephensi")}
-# The maximum egg production is a factor of egg_production_rate, and birth_rate_modifier divides it by the same
-# function at the optimum: it cancels, so no value of it reaches the dynamics (reason in API_FIXED).
-NO_READER.add("thermal.efd_max_eggs_per_day")
 # The residential fraction of a host cell is copied from the indoor fraction when the landscape is loaded
 # (host_landscape.cpp, HostLandscape::load_from_nc), into HostCell::residential_fraction, which no code reads:
 # the value reaches no computation and no output (the word test takes the copy for a read).

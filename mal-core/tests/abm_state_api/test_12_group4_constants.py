@@ -179,6 +179,36 @@ def test_extra_thermal_constant_counts_when_edited_mid_run(w, path, value):
     assert edited != control, f"editing {path} changed nothing"
 
 
+# The maximum egg production (thermal.efd_max_eggs_per_day) is read live by egg_production_rate. The modifier of a
+# batch is efd(T) / efd(topt): the maximum cancels out while it is above 0, and only a zero maximum (the optimum
+# then gives 0, and the modifier is 0) changes the dynamics. So the edit counts, and it changes the state only at 0.
+@pytest.mark.parametrize("value,changes", [(0.0, True), (0.25, False), (1.0, False)],
+                         ids=["zero_changes", "quarter_same", "one_same"])
+def test_extra_egg_maximum_counts_and_changes_the_state_only_when_zero(w, value, changes):
+    """Extra — the egg maximum is effective, and it matters only at 0 (above 0 the modifier does not depend on it)
+
+    Dado el campo de referencia a 30 C con hembras y estados acuáticos (el óptimo térmico no es el máximo)
+    Cuando edito thermal.efd_max_eggs_per_day a mitad de la ejecución (día 2) y continúo
+    Entonces con 0 el estado difiere de la ejecución sin editar (no hay puestas); con 0,25 o 1 es el mismo, bit a bit
+    """
+    edited, control = _edited_and_control(w, lambda n: _thermal_engine(w, n, 30.0), "thermal.efd_max_eggs_per_day", value)
+    assert (edited != control) == changes, f"M = {value}: state differs = {edited != control}, expected {changes}"
+
+
+def test_extra_a_negative_egg_maximum_is_refused_with_the_value_kept(w):
+    """Extra — a negative maximum of the egg production is refused, and the value stays
+
+    Dado el campo de referencia
+    Cuando edito thermal.efd_max_eggs_per_day a -1
+    Entonces se rechaza con WRONG_VALUE, y su valor no cambia
+    """
+    name = given_reference_field(w, seed=7, days=2, name="ref")
+    old = when_read(w, "constantes", {"path": "thermal.efd_max_eggs_per_day"}, engine=name)["value"]
+    when_change_constant(w, "thermal.efd_max_eggs_per_day", -1.0, engine=name)
+    then_rejected(w, "WRONG_VALUE")
+    assert when_read(w, "constantes", {"path": "thermal.efd_max_eggs_per_day"}, engine=name)["value"] == old
+
+
 # ------------------------------------------------- effective: mating ---
 def test_extra_female_cap_per_night_is_read_by_the_night(w):
     """Extra — the cap of females per male per night (male_females_per_night_max) limits the inseminations
@@ -444,6 +474,53 @@ def test_extra_the_field_is_not_regenerated_when_entities_were_edited(w):
     assert "entity edits" in w.error.detail
 
 
+def test_extra_a_site_added_after_the_density_edit_stays_in_the_regenerated_field(w):
+    """Extra — the field is generated at the edit of the density: a site added after it is not lost at the boundary
+
+    Dado el campo de la línea de órdenes con la densidad editada a 100 sitios/km2 antes del día 1 (sin correr)
+    Cuando añado un enjambre en 2500,2500 y corro un día
+    Entonces el enjambre sigue en el campo, y hay uno más que en la ejecución con la misma densidad sin añadirlo
+    """
+    edited = _cli(w, "edited", days=1)
+    control = _cli(w, "control", days=1)
+    default = _cli(w, "default", days=1)
+    for name in (edited, control):
+        when_change_constant(w, "mating.swarm_markers_per_km2", 100.0, engine=name)
+        then_accepted(w)
+    n_before = len(when_read(w, "enjambres", engine=edited)["items"])
+    # the field is generated in the edit: it is read at once, with the new density (fewer sites than the default)
+    assert n_before == len(when_read(w, "enjambres", engine=control)["items"]) < len(when_read(w, "enjambres", engine=default)["items"])
+    added = when_add(w, "enjambre", {"pos_x_m": 2500.0, "pos_y_m": 2500.0, "capacity": 10}, engine=edited)
+    then_accepted(w)
+    for name in (edited, control):
+        when_run_until(w, 1, engine=name)
+    ids = [s["id"] for s in when_read(w, "enjambres", engine=edited)["items"]]
+    assert added["id"] in ids
+    assert len(ids) == len(when_read(w, "enjambres", engine=control)["items"]) + 1
+
+
+def test_extra_a_site_removed_after_the_density_edit_does_not_come_back(w):
+    """Extra — a site removed after the density edit is not generated again at the day boundary
+
+    Dado el campo de la línea de órdenes con la densidad editada a 100 sitios/km2 antes del día 1
+    Cuando quito el primer enjambre y corro un día
+    Entonces el enjambre no vuelve, y hay uno menos que en la ejecución sin quitarlo
+    """
+    edited = _cli(w, "edited", days=1)
+    control = _cli(w, "control", days=1)
+    for name in (edited, control):
+        when_change_constant(w, "mating.swarm_markers_per_km2", 100.0, engine=name)
+        then_accepted(w)
+    gone = when_read(w, "enjambres", engine=edited)["items"][0]["id"]
+    when_remove(w, "enjambre", gone, engine=edited)
+    then_accepted(w)
+    for name in (edited, control):
+        when_run_until(w, 1, engine=name)
+    ids = [s["id"] for s in when_read(w, "enjambres", engine=edited)["items"]]
+    assert gone not in ids
+    assert len(ids) == len(when_read(w, "enjambres", engine=control)["items"]) - 1
+
+
 def test_extra_a_field_given_by_a_scenario_is_not_generated_again(w):
     """Extra — a field the scenario gives is not generated: the density is refused
 
@@ -458,8 +535,29 @@ def test_extra_a_field_given_by_a_scenario_is_not_generated_again(w):
 
 
 # -------------------------------------- constants no reader takes ---
+VALIDATION_ONLY = ["mating.p_mate_male_fraction", "mating.p_mate_pairs_per_individual",
+                   "mating.local_swarm_male_offer_factor", "mating.p_mate_size_exponent", "mating.pairs_intercept",
+                   "mating.pairs_per_male_slope", "mating.swarm_radius_m", "mating.male_female_detection_distance_m"]
+
+
+@pytest.mark.parametrize("path", VALIDATION_ONLY)
+def test_extra_a_constant_only_the_validation_reads_is_refused_with_the_reason(w, path):
+    """Extra — a constant that only the configuration validation reads is refused, with the reason that says so
+
+    Dado el campo de referencia
+    Cuando edito la constante (el validador de la configuración solo comprueba su rango; el motor no la lee)
+    Entonces se rechaza como solo lectura con el motivo de la validación, y su valor no cambia
+    """
+    name = given_reference_field(w, seed=7, days=2, name="ref")
+    old = when_read(w, "constantes", {"path": path}, engine=name)["value"]
+    when_change_constant(w, path, old, engine=name)
+    then_rejected(w, "READ_ONLY")
+    assert w.error.detail == ("only read by the configuration validation: no reader of it reaches the state "
+                              "or an output"), w.error.detail
+    assert when_read(w, "constantes", {"path": path}, engine=name)["value"] == old
+
+
 @pytest.mark.parametrize("path,value,reason", [
-    ("thermal.efd_max_eggs_per_day", 1.0, "cancels out of the birth-rate modifier"),
     ("habitat_types.dynamics.surface_persistent", "pluvial", "read only by the GIF renderer"),
     ("habitat_types.dynamics.crop_pluvial", "persistent", "read only by the GIF renderer"),
     ("habitat_types.types.0", "renamed_zone", "read by the Python pipeline"),
