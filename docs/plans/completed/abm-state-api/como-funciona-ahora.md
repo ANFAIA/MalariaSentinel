@@ -214,7 +214,7 @@ En total, la recolección de los tres ficheros da 120 elementos.
 
 **Capas.** El diseño sigue un método ATDD (desarrollo guiado por pruebas de aceptación):
 
-1. **Capa 1, escenarios de aceptación en Gherkin.** La especificación está en `docs/plans/in-process/abm-state-api/abm-state-api.md`, sección 6, y se copia como texto Gherkin en las cabeceras de los tests `test_01` a `test_06`. Cada test lleva un identificador (`S0a`, `S1`, ..., `S46`). Según la especificación, la capa 1 está congelada: no se cambia para que un test pase.
+1. **Capa 1, escenarios de aceptación en Gherkin.** La especificación está en `docs/plans/completed/abm-state-api/abm-state-api.md`, sección 6, y se copia como texto Gherkin en las cabeceras de los tests `test_01` a `test_06`. Cada test lleva un identificador (`S0a`, `S1`, ..., `S46`). Según la especificación, la capa 1 está congelada: no se cambia para que un test pase.
 2. **Capa 2, DSL** (`abm_state_dsl.py`): funciones `given_*`, `when_*`, `then_*` con el vocabulario del dominio (`given_reference_field`, `when_change_constant`, `then_rejected`). No menciona ninguna tecnología.
 3. **Capa 3, drivers** (`abm_state_drivers.py`): la clase `StateApi` define el contrato. `BindingStateApi` lo implementa sobre `mal_abm_state` (importado en el propio proceso de pytest desde `src/mal_core/abm/build/src`). `EmptyStateApi` lanza `NotImplementedError` en todo. `make_sut()` devuelve el primero si el módulo está compilado y el segundo si no.
 4. **Binding**: el módulo compilado.

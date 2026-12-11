@@ -1,6 +1,6 @@
 """Layer 3 of the ATDD harness for the ABM state API: protocol drivers.
 
-Plan: docs/plans/in-process/abm-state-api/abm-state-api.md (layer 1 frozen).
+Plan: docs/plans/completed/abm-state-api/abm-state-api.md (layer 1 frozen).
 
 `StateApi` is the contract the drivers translate the DSL into. Every operation
 here is something the pybind11 binding must offer (P1a/P4). `EmptyStateApi` is

@@ -1,6 +1,6 @@
 """Layer 1 mirrored as executable scenarios: Editing constants (P4).
 
-Plan: docs/plans/in-process/abm-state-api/abm-state-api.md (layer 1 FROZEN, tag
+Plan: docs/plans/completed/abm-state-api/abm-state-api.md (layer 1 FROZEN, tag
 atdd-layer1-frozen-abm-state-api). Scenario ID in the test name, Gherkin text in
 the docstring. Red harness: every test must fail with NotImplementedError from
 the empty SUT. Do not edit these files to make a test pass (ATDD rule).

@@ -1,6 +1,6 @@
 # ATDD progress: ABM state API
 
-Plan: `docs/plans/in-process/abm-state-api/abm-state-api.md` (layer 1 frozen, tag `atdd-layer1-frozen-abm-state-api`).
+Plan: `docs/plans/completed/abm-state-api/abm-state-api.md` (layer 1 frozen, tag `atdd-layer1-frozen-abm-state-api`).
 
 ## Red harness (2026-12-10)
 
