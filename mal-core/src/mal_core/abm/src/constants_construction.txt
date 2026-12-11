@@ -6,8 +6,6 @@ host_seeking.urbanicity_add
 ingest.cell_size_hint_m
 ingest.nodata_sentinel
 ingest.residential_from_indoor_frac
-mating.swarm_markers_per_km2
-mating.swarm_min_separation_m
 pools.area_ln_mu
 pools.area_ln_sigma
 pools.area_max_m2

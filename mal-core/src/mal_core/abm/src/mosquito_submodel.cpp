@@ -585,9 +585,46 @@ void MosquitoSubmodel::api_set_position(int64_t index, const AOI& aoi, double x,
     set_position_(static_cast<size_t>(index), aoi, x, y);
 }
 
-void MosquitoSubmodel::api_set_swarm_sites(std::vector<SwarmSite> sites, std::vector<int64_t> capacities) {
+void MosquitoSubmodel::api_set_swarm_sites(std::vector<SwarmSite> sites, std::vector<int64_t> capacities,
+                                           std::vector<int64_t> draws) {
     swarm_field_ = std::make_shared<const SwarmSiteField>(std::move(sites));
     swarm_capacity_ = std::move(capacities);
+    swarm_capacity_draw_ = std::move(draws);
+}
+
+void MosquitoSubmodel::set_swarm_capacities(std::vector<int64_t> k) {
+    swarm_capacity_draw_.assign(k.size(), -1);   // explicit: the size law does not reach them
+    swarm_capacity_ = std::move(k);
+}
+
+void MosquitoSubmodel::redraw_swarm_capacities(const SwarmSizeLaw& law) {
+    const bool same = law.mean == swarm_law_.mean && law.sd == swarm_law_.sd &&
+                      law.max_observed == swarm_law_.max_observed;
+    if (same) return;                              // nothing changed: K(s) stays as it is, bit for bit
+    swarm_law_ = law;
+    if (swarm_draw_n_ <= 0 || swarm_capacity_.size() != swarm_capacity_draw_.size()) return;
+    const std::vector<int64_t> fresh = draw_swarm_capacities(static_cast<size_t>(swarm_draw_n_),
+                                                             swarm_seed_ ^ 0x6B6D6178ULL, law);   // 'kmax'
+    for (size_t k = 0; k < swarm_capacity_.size(); ++k) {
+        const int64_t d = swarm_capacity_draw_[k];
+        if (d >= 0 && static_cast<size_t>(d) < fresh.size()) swarm_capacity_[k] = fresh[static_cast<size_t>(d)];
+    }
+}
+
+void MosquitoSubmodel::api_regenerate_swarm_field(std::shared_ptr<const SwarmSiteField> field, const SwarmSizeLaw& law) {
+    swarm_field_ = std::move(field);
+    swarm_law_ = law;
+    const size_t n = swarm_field_->size();
+    swarm_draw_n_ = static_cast<int64_t>(n);
+    swarm_capacity_ = n == 0 ? std::vector<int64_t>{}
+                             : draw_swarm_capacities(n, swarm_seed_ ^ 0x6B6D6178ULL, law);   // 'kmax'
+    swarm_capacity_draw_.resize(n);
+    for (size_t k = 0; k < n; ++k) swarm_capacity_draw_[k] = static_cast<int64_t>(k);
+    // A male in a site of the old field is loose; a male pending his assignment stays pending.
+    for (int64_t i = 0; i < soa_.n_alive; ++i) {
+        const size_t si = static_cast<size_t>(i);
+        if (soa_.stage[si] == 1 && soa_.sex[si] == 0 && soa_.swarm_site_id[si] >= 0) soa_.swarm_site_id[si] = kNoSwarmSite;
+    }
 }
 
 int64_t MosquitoSubmodel::api_index_of(int64_t uid) const {
@@ -1420,9 +1457,13 @@ void MosquitoSubmodel::set_swarm_field(std::shared_ptr<const SwarmSiteField> fie
     const SwarmSizeLaw law{mc.swarm_size_peak_mean, mc.swarm_size_peak_sd, mc.swarm_size_peak_max_observed};
     // The capacities come from their own stream of the field's seed (the sites are the same
     // for every seed of the field; only K(s) depends on the substream).
+    swarm_law_ = law;
+    swarm_draw_n_ = static_cast<int64_t>(swarm_field_->size());
     swarm_capacity_ = swarm_field_->empty()
         ? std::vector<int64_t>{}
         : draw_swarm_capacities(swarm_field_->size(), seed ^ 0x6B6D6178ULL, law);   // 'kmax'
+    swarm_capacity_draw_.assign(swarm_capacity_.size(), 0);
+    for (size_t k = 0; k < swarm_capacity_draw_.size(); ++k) swarm_capacity_draw_[k] = static_cast<int64_t>(k);
 }
 
 void MosquitoSubmodel::assign_pending_males(const AOI& /*aoi*/) {

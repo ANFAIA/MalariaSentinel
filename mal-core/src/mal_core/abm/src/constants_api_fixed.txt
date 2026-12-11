@@ -1,6 +1,12 @@
+habitat_types.dynamics.crop_pluvial	read only by the GIF renderer
+habitat_types.dynamics.open_pluvial	read only by the GIF renderer
+habitat_types.dynamics.surface_persistent	read only by the GIF renderer
+habitat_types.dynamics.urban_persistent	read only by the GIF renderer
 host_seeking.heuristic_mode	a string constant: the heuristic mode is chosen when the engine is built (oracle for create_engine; --heuristic-mode for create_engine_cli)
 host_seeking.indoor_attraction_add	only read by the host-weighted seeding (--seeding-mode host-weighted with a hosts landscape), which runs once when the engine is built
 host_seeking.indoor_fraction_rural	only read by the host-weighted seeding (--seeding-mode host-weighted with a hosts landscape), which runs once when the engine is built
 host_seeking.indoor_fraction_urban	only read by the host-weighted seeding (--seeding-mode host-weighted with a hosts landscape), which runs once when the engine is built
 host_seeking.urbanicity_add	only read by the host-weighted seeding (--seeding-mode host-weighted with a hosts landscape), which runs once when the engine is built
+species.default_species	the active species is chosen when the process loads the configuration
+thermal.efd_max_eggs_per_day	cancels out of the birth-rate modifier
 urban.rain_pools_built_damage	read only by the GIF renderer: its pluvial mask is cached at the first frame

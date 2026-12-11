@@ -648,6 +648,16 @@ ModelConfig parse_config_file(const std::string& path) {
                                                ".pref." + kHostNames[i]);
                 }
             }
+        } else if (pf != nullptr && pf->kind == YNode::Kind::List) {
+            // the list form (what the state API writes): the five host types in HostType order
+            if (pf->list.size() != 5) {
+                L.bad_type.push_back(std::string("species.") + name +
+                                     ".pref (expected 5 items)");
+            }
+            for (size_t i = 0; i < pf->list.size() && i < 5; ++i) {
+                out.pref[i] = L.num(&pf->list[i], std::string("species.") + name +
+                                                      ".pref[" + std::to_string(i) + "]");
+            }
         }
         out.p_animal = L.num(
             L.key(row, std::string("species.") + name, "p_animal"),
@@ -738,7 +748,17 @@ ModelConfig parse_config_file(const std::string& path) {
     const YNode* neutral = L.key(sp, "species", "neutral");
     if (neutral != nullptr && neutral->kind == YNode::Kind::Map) {
         const YNode* w = L.key(neutral, "species.neutral", "weights");
-        if (w != nullptr && w->kind == YNode::Kind::Map) {
+        if (w != nullptr && w->kind == YNode::Kind::List) {
+            // the list form (what the state API writes): the six zones in ZoneId order
+            if (w->list.size() != kNumZoneId) {
+                L.bad_type.push_back("species.neutral.weights (expected " +
+                                     std::to_string(kNumZoneId) + " items)");
+            }
+            for (size_t i = 0; i < w->list.size() && i < kNumZoneId; ++i) {
+                cfg.species.neutral_weights[i] = L.num(
+                    &w->list[i], "species.neutral.weights[" + std::to_string(i) + "]");
+            }
+        } else if (w != nullptr && w->kind == YNode::Kind::Map) {
             for (const auto& [gname, val] : w->map) {
                 if (gname == "wetland_pluvial") {
                     // No ZoneId in the engine; the Python validator pins it

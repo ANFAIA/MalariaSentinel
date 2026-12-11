@@ -13,6 +13,7 @@ mating.p_mate_pairs_per_individual
 mating.p_mate_size_exponent
 mating.pairs_intercept
 mating.pairs_per_male_slope
+mating.swarm_markers_source
 mating.swarm_radius_m
 mobility.indoor_fraction.DAWN
 mobility.indoor_fraction.DAY
@@ -27,6 +28,7 @@ species.arabiensis.blood_meal_target_ul
 species.arabiensis.eggs_per_ul
 species.arabiensis.first_cycle_target_ul
 species.arabiensis.meal_size_min_ul
+species.arabiensis.weights
 species.arabiensis.wind_reference
 species.coluzzii.aestivation_supported
 species.coluzzii.anemotaxis_rule
@@ -37,6 +39,7 @@ species.coluzzii.blood_meal_target_ul
 species.coluzzii.eggs_per_ul
 species.coluzzii.first_cycle_target_ul
 species.coluzzii.meal_size_min_ul
+species.coluzzii.weights
 species.coluzzii.wind_reference
 species.funestus.aestivation_supported
 species.funestus.anemotaxis_rule
@@ -47,6 +50,7 @@ species.funestus.blood_meal_target_ul
 species.funestus.eggs_per_ul
 species.funestus.first_cycle_target_ul
 species.funestus.meal_size_min_ul
+species.funestus.weights
 species.funestus.wind_reference
 species.gambiae_ss.aestivation_supported
 species.gambiae_ss.anemotaxis_rule
@@ -57,6 +61,7 @@ species.gambiae_ss.blood_meal_target_ul
 species.gambiae_ss.eggs_per_ul
 species.gambiae_ss.first_cycle_target_ul
 species.gambiae_ss.meal_size_min_ul
+species.gambiae_ss.weights
 species.gambiae_ss.wind_reference
 species.melas.aestivation_supported
 species.melas.anemotaxis_rule
@@ -67,6 +72,7 @@ species.melas.blood_meal_target_ul
 species.melas.eggs_per_ul
 species.melas.first_cycle_target_ul
 species.melas.meal_size_min_ul
+species.melas.weights
 species.melas.wind_reference
 species.stephensi.aestivation_supported
 species.stephensi.anemotaxis_rule
@@ -77,5 +83,7 @@ species.stephensi.blood_meal_target_ul
 species.stephensi.eggs_per_ul
 species.stephensi.first_cycle_target_ul
 species.stephensi.meal_size_min_ul
+species.stephensi.weights
 species.stephensi.wind_reference
+thermal.efd_max_eggs_per_day
 urban.beta_urban

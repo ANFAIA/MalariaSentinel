@@ -282,12 +282,12 @@ def test_extra_any_string_constant_is_refused_as_read_only(w):
 
     Dado el campo de referencia detenido
     Cuando edito una constante de texto (species.default_species)
-    Entonces se rechaza como solo lectura con la razón de constante de texto
+    Entonces se rechaza como solo lectura con la razón de la especie activa (se elige al cargar el proceso)
     """
     given_reference_field(w, seed=7)
     when_change_constant(w, "species.default_species", "funestus")
     then_rejected(w, "READ_ONLY", "solo lectura")
-    assert w.error.detail == "a string constant: the state API edits numbers, booleans and lists only"
+    assert w.error.detail == "the active species is chosen when the process loads the configuration"
 
 
 def test_extra_beta_urban_is_unused_and_refused(w):

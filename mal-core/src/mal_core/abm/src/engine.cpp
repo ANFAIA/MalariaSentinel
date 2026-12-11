@@ -300,6 +300,7 @@ void Engine::init_(uint64_t coord_seed, uint64_t sub_seed, int32_t warmup_bands,
         seeding_config.swarm_sites_path,
         seeding_config.scenario ? seeding_config.scenario->swarm_sites
                                 : std::vector<SwarmSite>{});
+    coord_->set_swarm_recipe(seeding_config.swarm_recipe);
     sub_->set_swarm_field(coord_->swarm_field(),
                           derive_substream_seed(micro_seed, "swarm_mating"));
     finish_individuals_(seeding_config, micro_seed);

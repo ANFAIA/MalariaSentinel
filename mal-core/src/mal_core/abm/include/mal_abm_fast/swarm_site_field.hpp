@@ -116,6 +116,19 @@ struct SwarmSizeLaw {
 /// when mean or sd is not positive, or max_observed < mean.
 std::vector<int64_t> draw_swarm_capacities(size_t n, uint64_t seed, const SwarmSizeLaw& law);
 
+/// How the field of a run was generated (the command line, when no file is given): what the
+/// state API needs to generate it again, before the first day, when the density or the separation
+/// is edited. `generated` is false for a field given as a file or declared by a scenario.
+struct SwarmFieldRecipe {
+    bool generated = false;
+    double width_m = 0.0;
+    double height_m = 0.0;
+    double density_per_km2 = 0.0;   ///< the density the field was generated with
+    double min_separation_m = 0.0;  ///< the separation the field was generated with
+    uint64_t seed = 0;              ///< the field's own seed (derive_substream_seed(master, "swarm_sites"))
+    std::string path;               ///< the artefact written beside the output ("" when none)
+};
+
 /// Writes the artefact (a JSON list). Creates the parent directory. Throws
 /// std::runtime_error when the file cannot be written.
 void write_swarm_sites_json(const std::string& path, const std::vector<SwarmSite>& sites);

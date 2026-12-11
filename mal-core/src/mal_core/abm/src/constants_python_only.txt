@@ -1,5 +1,11 @@
 contracts.env_nc
 gonotrophic.feeding_success_rate
+habitat_types.types.0
+habitat_types.types.1
+habitat_types.types.2
+habitat_types.types.3
+habitat_types.types.4
+habitat_types.types.5
 ingest.coastline_buffer_m
 ingest.coastline_resolution
 ingest.fill_frac_valid_max

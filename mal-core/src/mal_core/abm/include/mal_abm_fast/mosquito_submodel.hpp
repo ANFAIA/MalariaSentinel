@@ -208,8 +208,17 @@ public:
     const SwarmSiteField* swarm_field() const { return swarm_field_.get(); }
     // K(s) per site index: the most males the swarm admits. Set by set_swarm_field from the
     // Diabaté size law; this setter fixes them directly (tests, scenarios with a given K).
-    void set_swarm_capacities(std::vector<int64_t> k) { swarm_capacity_ = std::move(k); }
+    // A capacity given here is explicit: a later change of the size law does not redraw it (draw index -1).
+    void set_swarm_capacities(std::vector<int64_t> k);
     const std::vector<int64_t>& swarm_capacities() const { return swarm_capacity_; }
+    // The draw index of each K(s) in the law's stream (-1 when set explicitly), and the law they were drawn with.
+    const std::vector<int64_t>& swarm_capacity_draws() const { return swarm_capacity_draw_; }
+    const SwarmSizeLaw& swarm_size_law() const { return swarm_law_; }
+    // Day boundary (state API): K(s) drawn from the law, with the seed of set_swarm_field, is re-derived for every
+    // site whose capacity came from the law. The same law gives the same K(s) bit for bit.
+    void redraw_swarm_capacities(const SwarmSizeLaw& law);
+    // Before the first day only (state API): the field is generated again; the males in a site become loose.
+    void api_regenerate_swarm_field(std::shared_ptr<const SwarmSiteField> field, const SwarmSizeLaw& law);
     // Pairs formed in the night pass of the last advance_day().
     const std::vector<MatingEvent>& mating_events_today() const { return mating_events_today_; }
 
@@ -249,7 +258,7 @@ public:
     void api_remove_at(int64_t index);
     void api_set_position(int64_t index, const AOI& aoi, double x, double y);
     /// Replace the swarm sites and their capacities (state API); ids are kept as given.
-    void api_set_swarm_sites(std::vector<SwarmSite> sites, std::vector<int64_t> capacities);
+    void api_set_swarm_sites(std::vector<SwarmSite> sites, std::vector<int64_t> capacities, std::vector<int64_t> draws);
     int64_t api_index_of(int64_t uid) const;   // -1 when no live adult has that uid
 
     /// Completed days at the end of the day being computed (stamps `born_day` of new adults).
@@ -327,6 +336,9 @@ private:
     std::shared_ptr<const SwarmSiteField> swarm_field_ = std::make_shared<SwarmSiteField>();
     std::vector<int64_t> swarm_capacity_;   // K(s) per site index: the most males a swarm admits
     uint64_t swarm_seed_ = 0;
+    std::vector<int64_t> swarm_capacity_draw_;   // per site: its draw index in the law's stream, -1 when explicit
+    SwarmSizeLaw swarm_law_;                      // the law the law-drawn capacities were drawn with
+    int64_t swarm_draw_n_ = 0;                    // the number of draws of the law's stream (the field's size when drawn)
     std::vector<MatingEvent> mating_events_today_;
     std::vector<uint8_t> prev_site_occupied_;   // occupancy of yesterday, by site index
     // Paso 8c: (uid, site index) of the females that reached a capture disc in today's

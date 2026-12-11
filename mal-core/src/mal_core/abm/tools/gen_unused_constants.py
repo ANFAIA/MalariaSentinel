@@ -18,9 +18,11 @@ Reading rules (the name of a key is its last component; ``species.<row>.x`` is `
 * Python: the name appears as a quoted key (``"x"``, ``"group.x"``) or as an attribute
   (``.x``) in code, in the Python roots below. Comment lines are not code. The files of
   PY_NOT_A_USE are not readers: their matches check or write a value and feed no computation.
-* CPP_IGNORES and DERIVED are hand-marked, because the word test cannot tell them apart:
-  the engine copies the field and never reads the copy, or the value is computed from
-  another constant.
+* CPP_IGNORES, NO_READER, PYTHON_ONLY_ITEMS and DERIVED are hand-marked, because the word test cannot tell
+  them apart: the engine copies the field and never reads the copy, or the value is computed from
+  another constant. NO_READER marks what the word test takes for a read (the name is a word
+  of the engine) and no reader takes at all, Python included (or the read cancels out). PYTHON_ONLY_ITEMS are the items of a
+  list that the word test takes for the list's name.
 
 Usage (rewrites both lists in src/; a second run must leave an empty git diff):
 
@@ -72,6 +74,13 @@ CPP_IGNORES = {"gonotrophic.feeding_success_rate", "integration.directed_flight_
 # Constants the state API refuses whatever the value, with the reason the binding gives (path -> reason).
 # The string constants are refused as a class (change_constant); the one with its own reason is listed here.
 API_FIXED = {
+    # The GIF renderer alone reads the dynamics of the habitat types (the persistent-zone mask of viz.cpp,
+    # cached at the first frame); the simulation does not read them (grep persistent_zone: viz.cpp only).
+    **{f"habitat_types.dynamics.{k}": "read only by the GIF renderer"
+       for k in ("crop_pluvial", "open_pluvial", "surface_persistent", "urban_persistent")},
+    # The egg production rate is divided by its own value at thermal.efd_topt_c in birth_rate_modifier: the
+    # maximum cancels out, so no value of it reaches the dynamics (birth_rate.hpp).
+    "thermal.efd_max_eggs_per_day": "cancels out of the birth-rate modifier",
     "host_seeking.heuristic_mode":
         "a string constant: the heuristic mode is chosen when the engine is built "
         "(oracle for create_engine; --heuristic-mode for create_engine_cli)",
@@ -85,10 +94,27 @@ API_FIXED = {
     # that frame reaches no picture, and no state reads it.
     "urban.rain_pools_built_damage":
         "read only by the GIF renderer: its pluvial mask is cached at the first frame",
+    # The engine is built for one species (the row of default_species, read when the process loads the
+    # configuration): the state API cannot choose another one on an engine that runs.
+    "species.default_species":
+        "the active species is chosen when the process loads the configuration",
 }
 # Computed from geodesy.earth_radius_m by kMetresPerDegLat(); the stored copy is only checked by
 # config_validation.
 DERIVED = {"geodesy.metres_per_deg_lat"}
+# The zone weights of each species row: default_species_weights(SpeciesId) (habitat_availability.hpp) is the
+# only C++ reader and nothing calls it. The Python side checks their sum (config_validation) and the habitat
+# writer copies them (habitat/config.py); neither feeds a computation. The live weights are species.neutral.weights.
+NO_READER = {f"species.{row}.weights" for row in
+             ("arabiensis", "coluzzii", "funestus", "gambiae_ss", "melas", "stephensi")}
+# The maximum egg production is a factor of egg_production_rate, and birth_rate_modifier divides it by the same
+# function at the optimum: it cancels, so no value of it reaches the dynamics (reason in API_FIXED).
+NO_READER.add("thermal.efd_max_eggs_per_day")
+# The name of the swarm-site marker source is written to the log of the command line only (run_cli.cpp).
+NO_READER.add("mating.swarm_markers_source")
+# The items of the frozen habitat order: habitat/config.py (habitat_names, exported as HABITAT_TYPES) and the
+# validator read them; the engine loads and serialises them only (config.cc, config_json.cpp, skipped by the word test).
+PYTHON_ONLY_ITEMS = {f"habitat_types.types.{i}" for i in range(6)}
 # The engine copies it into the identity of the cascade (cascade_params_hash, round_model.cpp), which
 # validates the loaded round model and is written to the run manifest; no dynamic reads it (the speed
 # gate of host_cascade.hpp is not implemented, only landing_speed_hold_s acts). Editing it would leave
@@ -137,6 +163,12 @@ def classify(dump_bin: str) -> tuple[list[str], list[str], list[str]]:
     for k in sorted(keys):
         if k in IDENTITY_ONLY:
             identity.append(k)
+            continue
+        if k in NO_READER:
+            unused.append(k)
+            continue
+        if k in PYTHON_ONLY_ITEMS:
+            python_only.append(k)
             continue
         parts = k.split(".")
         tail = parts[-2] if parts[-1].isdigit() else parts[-1]

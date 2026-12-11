@@ -203,6 +203,8 @@ struct SeedingConfig {
     // Paso 8: swarm_sites.json of the run (empty = no field unless the scenario
     // declares its own sites). The CLI generates and writes it when absent.
     std::string swarm_sites_path;
+    // How the field was generated when the command line generated it (empty recipe otherwise).
+    SwarmFieldRecipe swarm_recipe;
 
     // For RANDOM_VIABLE:
     int32_t n_detections         = 1;

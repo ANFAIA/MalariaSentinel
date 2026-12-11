@@ -936,6 +936,13 @@ OUTPUT
                 return EXIT_FAILURE;
             }
             seeding_config.swarm_sites_path = file;
+            seeding_config.swarm_recipe.generated = true;
+            seeding_config.swarm_recipe.width_m = width_m;
+            seeding_config.swarm_recipe.height_m = height_m;
+            seeding_config.swarm_recipe.density_per_km2 = density;
+            seeding_config.swarm_recipe.min_separation_m = mating.swarm_min_separation_m;
+            seeding_config.swarm_recipe.seed = field_seed;
+            seeding_config.swarm_recipe.path = file;
             std::cout << "abm_run: generated " << gen.sites.size() << " swarm sites ("
                       << density << " per km2, min separation "
                       << mating.swarm_min_separation_m << " m, source '"
