@@ -103,6 +103,8 @@ find_package(pybind11 CONFIG QUIET)
 if(pybind11_FOUND AND Python_FOUND)
     pybind11_add_module(mal_abm_state pybind_module.cpp)
     target_compile_definitions(mal_abm_state PRIVATE MAL_UNUSED_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_unused.txt"
-        MAL_CONSTRUCTION_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_construction.txt")
+        MAL_PYTHON_ONLY_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_python_only.txt"
+        MAL_CONSTRUCTION_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_construction.txt"
+        MAL_IDENTITY_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_identity.txt")
     target_link_libraries(mal_abm_state PRIVATE mal_abm_fast_core mal_abm_fast::warnings)
 endif()

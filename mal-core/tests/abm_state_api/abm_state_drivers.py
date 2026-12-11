@@ -19,10 +19,11 @@ from typing import Any
 class Rejected(Exception):
     """The API refused an order. `code` is the §7 code; `text` the literal reason."""
 
-    def __init__(self, code: str, text: str = ""):
+    def __init__(self, code: str, text: str = "", detail: str = ""):
         super().__init__(f"{code}: {text}")
         self.code = code
         self.text = text
+        self.detail = detail          # the reason the engine gave, when it gave one
 
 
 @dataclass
@@ -130,6 +131,38 @@ class BindingStateApi(EmptyStateApi):
             shutil.copy(self._fx / "tiny_env.nc", tmp)
             with netCDF4.Dataset(tmp, "r+") as ds:
                 ds.variables["air_temp_c"][:] = t
+            tmp.replace(out)
+        return str(out)
+
+    def _wind_field(self, u: float, v: float) -> str:
+        """A uniform wind field over the reference grid (u100/v100 as the GRIB/NetCDF files of the
+        command line), 6-hourly from 2024-01-01 for 400 days, cached per (u, v)."""
+        import tempfile
+        from pathlib import Path
+
+        out = Path(tempfile.gettempdir()) / f"abm_state_api_wind_{u:g}_{v:g}.nc"
+        if not out.exists():
+            import netCDF4
+            import numpy as np
+
+            tmp = out.with_suffix(".tmp.nc")
+            lat = np.round(np.arange(0.12, -0.0601, -0.01), 4)       # north first, as the GRIB files
+            lon = np.round(np.arange(-0.06, 0.1301, 0.01), 4)
+            nt = 4 * 400
+            with netCDF4.Dataset(tmp, "w") as ds:
+                ds.createDimension("valid_time", nt)
+                ds.createDimension("latitude", len(lat))
+                ds.createDimension("longitude", len(lon))
+                t = ds.createVariable("valid_time", "i8", ("valid_time",))
+                t.units = "seconds since 1970-01-01 00:00:00"
+                t.calendar = "proleptic_gregorian"
+                t[:] = 1704067200 + 21600 * np.arange(nt)
+                ds.createVariable("latitude", "f8", ("latitude",))[:] = lat
+                ds.createVariable("longitude", "f8", ("longitude",))[:] = lon
+                for name, val in (("u100", u), ("v100", v)):
+                    var = ds.createVariable(name, "f4", ("valid_time", "latitude", "longitude"))
+                    var.units = "m s**-1"
+                    var[:] = np.full((nt, len(lat), len(lon)), val, dtype="f4")
             tmp.replace(out)
         return str(out)
 
@@ -272,6 +305,11 @@ class BindingStateApi(EmptyStateApi):
                 raise NotImplementedError("empty SUT: operation 'create_engine(seeding)' is not implemented yet")
         if "temperature_c" in options:
             spec["env_path"] = self._env_with_temperature(options["temperature_c"])
+        if options.get("wind_migration") not in (None, False):
+            # the wind field of the command line (--wind-field): a uniform field, u, v in m/s
+            uv = options["wind_migration"]
+            u, v = (uv["u"], uv["v"]) if isinstance(uv, dict) else (3.0, 0.0)
+            spec["wind_field_path"] = self._wind_field(float(u), float(v))
         self._engines[name] = self._call(lambda: self._m.create_engine(spec))
 
     _TEXT = {
@@ -295,7 +333,7 @@ class BindingStateApi(EmptyStateApi):
             if code == "NOT_IMPLEMENTED":
                 raise NotImplementedError(f"empty SUT: operation '{msg.strip()}' is not implemented yet") from e
             if code in self._TEXT:
-                raise Rejected(code, self._TEXT[code]) from e
+                raise Rejected(code, self._TEXT[code], detail=msg.strip()) from e
             raise Rejected(code if code.isupper() else "ENGINE_FAILED", msg or str(e)) from e
 
     def completed_days(self, engine):

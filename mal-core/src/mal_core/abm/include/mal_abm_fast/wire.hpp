@@ -82,8 +82,10 @@ inline double NODATA_SENTINEL() { return static_cast<double>(load_config().inges
 /// `geodesy.earth_radius_m`).
 inline double kEarthRadiusM() { return static_cast<double>(load_config().geodesy.earth_radius_m); }
 /// Metres covered by one degree of latitude, used to convert metric offsets
-/// into degrees (config key: `geodesy.metres_per_deg_lat`).
-inline double kMetresPerDegLat() { return static_cast<double>(load_config().geodesy.metres_per_deg_lat); }
+/// into degrees. Derived live from the radius: pi * geodesy.earth_radius_m / 180
+/// (the stored `geodesy.metres_per_deg_lat` is the same value, checked by the
+/// config validation, and nothing reads it).
+inline double kMetresPerDegLat() { return 3.14159265358979323846 * kEarthRadiusM() / 180.0; }
 /// Version string of the state-COG + sidecar contract, written into the
 /// sidecar JSON so consumers can gate on it (config key: `contracts.cogs_state`).
 inline std::string CONTRACT_VERSION() { return load_config().contracts.cogs_state; }
@@ -266,7 +268,7 @@ inline constexpr double kPi              = 3.14159265358979323846;
 
 inline int32_t AOI::cells_per_side() const noexcept {
     const double centroid_lat_rad = ((north + south) * 0.5) * (kPi / 180.0);
-    const double width_m = (east - west) * load_config().geodesy.metres_per_deg_lat * std::cos(centroid_lat_rad);
+    const double width_m = (east - west) * kMetresPerDegLat() * std::cos(centroid_lat_rad);
     const double cells_d = width_m / static_cast<double>(resolution_m);
     int32_t cells = static_cast<int32_t>(std::ceil(cells_d));
     if (cells < 1) cells = 1;

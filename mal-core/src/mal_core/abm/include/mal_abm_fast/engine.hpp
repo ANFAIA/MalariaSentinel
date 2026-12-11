@@ -109,6 +109,7 @@ public:
     std::chrono::sys_days  current_date() const { return current_date_; }
     const ClimateEngine&   climate()      const { return *climate_; }
     const CoordinatorModel& coordinator() const { return *coord_; }
+    CoordinatorModel&       coordinator_mutable()     { return *coord_; }
     const MosquitoSubmodel& submodel()    const { return *sub_; }
     /// Mutable access for the state API (edits; plan abm-state-api P4).
     MosquitoSubmodel&       submodel_mutable()  { return *sub_; }

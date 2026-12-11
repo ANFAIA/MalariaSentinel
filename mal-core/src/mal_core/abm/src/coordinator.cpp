@@ -43,7 +43,7 @@ CoordinatorModel::CoordinatorModel(AOI aoi, std::shared_ptr<ClimateEngine> clima
     H_ = climate_->h();
     W_ = climate_->w();
     const size_t hw = static_cast<size_t>(H_) * static_cast<size_t>(W_);
-    z_.assign(hw, 0.0f);
+    z_.assign(hw, static_cast<float>(load_config().pluvial.cold_start_z));
 }
 
 void CoordinatorModel::load_swarm_field(const std::string& sites_path,
@@ -70,6 +70,7 @@ void CoordinatorModel::load_swarm_field(const std::string& sites_path,
 }
 
 void CoordinatorModel::warm_up_pluvial(int32_t n_warmup_bands) {
+    warmup_bands_ = std::max(0, n_warmup_bands);
     if (n_warmup_bands <= 0) return;
     if (!climate_) return;
     const int32_t base = climate_->base_day();
@@ -86,6 +87,11 @@ void CoordinatorModel::warm_up_pluvial(int32_t n_warmup_bands) {
     }
 }
 
+void CoordinatorModel::reset_cold_start(float z0) {
+    z_.assign(z_.size(), z0);
+    warm_up_pluvial(warmup_bands_);            // the same bands, from the edited cold start
+}
+
 void CoordinatorModel::update_habitat_day(float gamma_t,
                                           const std::vector<float>* rain_override) {
     // gamma_T = 0: drying is purely rain-driven (plan §6.4 — temperature acts
@@ -98,7 +104,7 @@ void CoordinatorModel::update_habitat_day(float gamma_t,
         // Grid may differ if a custom bbox was requested post-load.
         H_ = H;
         W_ = W;
-        z_.assign(n, 0.0f);
+        z_.assign(n, static_cast<float>(load_config().pluvial.cold_start_z));
     }
     for (size_t i = 0; i < n; ++i) {
         const float rain = rain_override ? (*rain_override)[i] : climate_->rain_daily()[i];

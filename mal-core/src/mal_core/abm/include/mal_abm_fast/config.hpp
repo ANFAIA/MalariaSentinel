@@ -229,9 +229,9 @@ struct GeodesyCfg {
     /// Mean Earth radius (m) used by the AOI and the geodesic conversions
     /// of the dispersal kernel (`geodesy.earth_radius_m`).
     double earth_radius_m = 0.0;
-    /// Metres per degree of latitude (m/°), the factor that turns a metric
-    /// displacement into a latitude/longitude step
-    /// (`geodesy.metres_per_deg_lat`).
+    /// Metres per degree of latitude (m/°). Derived: the engine computes it as
+    /// pi * earth_radius_m / 180 (kMetresPerDegLat); the value is only checked
+    /// against that formula (`geodesy.metres_per_deg_lat`).
     double metres_per_deg_lat = 0.0;
 };
 

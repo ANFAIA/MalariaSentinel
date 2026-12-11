@@ -76,8 +76,14 @@ public:
 
     /// Integrate the pluvial state z causally over every env-NC band
     /// from `base_day - n_warmup_bands` to `base_day - 1`, starting from
-    /// z = 0 at the cold end. Called once by the Engine before the daily loop.
+    /// the cold start (`pluvial.cold_start_z`) at the cold end. Called once by
+    /// the Engine before the daily loop.
     void warm_up_pluvial(int32_t n_warmup_bands);
+
+    /// Start the pluvial state again from an edited cold start and replay the
+    /// warm-up of the same bands (the state of a freshly built engine with that
+    /// value). Only while no day has been completed (the state API's rule).
+    void reset_cold_start(float z0);
 
     /// Per-day: advance z with today's rainfall per cell. Call AFTER
     /// climate_->set_day(). `gamma_t` is reserved (the drying memory is
@@ -139,6 +145,7 @@ private:
     int32_t                                   H_ = 0;
     int32_t                                   W_ = 0;
     std::vector<float>                        z_;   ///< pluvial state per cell [0,1]
+    int32_t                                   warmup_bands_ = 0;   ///< bands of the warm-up applied (replayed by reset_cold_start)
 };
 
 }  // namespace mal_abm_fast

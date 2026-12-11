@@ -1,0 +1,10 @@
+contracts.env_nc
+gonotrophic.feeding_success_rate
+ingest.coastline_buffer_m
+ingest.coastline_resolution
+ingest.fill_frac_valid_max
+ingest.grid_degrees_step_max
+ingest.nc_compression_level
+ingest.nodata_sentinel_int
+ingest.sea_water_floor
+ingest.valid_count_epsilon

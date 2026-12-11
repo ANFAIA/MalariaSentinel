@@ -15,8 +15,8 @@
 //   height_m          = (north - south) * kMetresPerDegLat()
 //   H                 = round(height_m / resolution_m)
 //
-// kMetresPerDegLat() comes from geodesy.metres_per_deg_lat in
-// model_constants.yaml (pi * earth_radius_m / 180, validated there).
+// kMetresPerDegLat() is pi * geodesy.earth_radius_m / 180, read live from
+// model_constants.yaml (wire.hpp).
 //
 // Both directions are clamped to a minimum of 1 cell so the resulting
 // grid is always at least 1x1.

@@ -60,7 +60,7 @@ void Engine::seed_scenario_population_(const SeedingConfig& cfg, uint64_t sub_se
     const double cell_m = static_cast<double>(aoi_.resolution_m);
     const double width_m = static_cast<double>(W) * cell_m;
     const double height_m = static_cast<double>(H) * cell_m;
-    const double m_per_deg_lat = load_config().geodesy.metres_per_deg_lat;
+    const double m_per_deg_lat = kMetresPerDegLat();
 
     // Metric (x, y) from the SW corner of the bbox (plan 1) -> grid cell and
     // EPSG:4326 coordinates for the SoA.

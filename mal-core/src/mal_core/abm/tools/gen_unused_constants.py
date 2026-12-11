@@ -1,11 +1,28 @@
 #!/usr/bin/env python3
-"""List the constants (dotted keys of config_dump) that no engine source reads.
+"""Classify the constants (dotted keys of config_dump) by who reads them.
 
-A constant is "unused" when the last component of its key never appears in the
-engine sources outside the files that only parse or dump the configuration.
-The test is conservative: a name shared with unrelated code counts as used.
+Two lists are written, one key per line, sorted:
 
-    python tools/gen_unused_constants.py build/src/config_dump > src/constants_unused.txt
+* ``constants_unused.txt``      no reader at all: neither the engine (C++) nor the
+  Python pipeline reads the constant in a way that reaches a computation or an output.
+* ``constants_python_only.txt`` the engine never reads it; the Python pipeline does.
+* ``constants_identity.txt``   the engine copies it only into the identity of a loaded artefact (a hash),
+  and no computation reads it. Refused on edit with the reason that says so.
+
+Reading rules (the name of a key is its last component; ``species.<row>.x`` is ``x``):
+
+* C++: the name appears as a word in ``src/`` or ``include/``, except the files that only
+  parse or dump the configuration (SKIP). A name shared with unrelated code counts as used.
+* Python: the name appears as a quoted key (``"x"``, ``"group.x"``) or as an attribute
+  (``.x``) in code, in the Python roots below. Comment lines are not code. The files of
+  PY_NOT_A_USE are not readers: their matches check or write a value and feed no computation.
+* CPP_IGNORES and DERIVED are hand-marked, because the word test cannot tell them apart:
+  the engine copies the field and never reads the copy, or the value is computed from
+  another constant.
+
+Usage (rewrites both lists in src/; a second run must leave an empty git diff):
+
+    python tools/gen_unused_constants.py build/src/config_dump src
 """
 import json
 import re
@@ -13,26 +30,106 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+ABM = Path(__file__).resolve().parents[1]          # mal-core/src/mal_core/abm
+REPO = Path(__file__).resolve().parents[5]         # repository root
+
+# C++ files that parse or dump the configuration; their words are not a read by the engine.
 SKIP = {"config.cc", "config.hpp", "config_json.cpp", "config_json.hpp", "config_dump.cpp", "pybind_module.cpp"}
 
+# Python roots scanned for readers (relative to the repository root).
+PY_ROOTS = ["mal-core/src", "mal-commonlib/src", "mal-execution", "tools"]
+# Python files that are not readers, with the reason (relative to the repository root).
+PY_NOT_A_USE = {
+    "mal-core/src/mal_core/config_validation.py":
+        "validation: checks ranges and equalities, feeds no computation",
+    "mal-core/src/mal_core/habitat/config.py":
+        "parity dump (dump_raw) and the name list of the species rows",
+    "tools/eleccion/suites.py":
+        "experiment suites: write overrides of the species rows",
+}
+# Directories that are not readers (relative to the repository root, with the trailing slash).
+PY_NOT_A_USE_DIRS = ("mal-core/src/mal_core/abm/calibration/",   # sweeps write overrides
+                     )
+PY_SKIP_DIR_NAMES = {"tests", "build", "fixtures"}
+PY_SKIP_FILES = {"mal-core/src/mal_core/abm/tools/gen_unused_constants.py"}
 
-def main(dump_bin: str) -> None:
-    keys = json.loads(subprocess.run([dump_bin], capture_output=True, text=True, check=True).stdout)
+# Hand-marked. The engine copies these fields and no production code reads the copy: the
+# gonotrophic cycle (feeding_success_rate) and the species row, which wins over the integration
+# section (directed_flight_budget_h, plume_memory_s; host_cascade.cpp CascadeParams::for_species).
+CPP_IGNORES = {"gonotrophic.feeding_success_rate", "integration.directed_flight_budget_h",
+               "integration.plume_memory_s"}
+# Computed from geodesy.earth_radius_m by kMetresPerDegLat(); the stored copy is only checked by
+# config_validation.
+DERIVED = {"geodesy.metres_per_deg_lat"}
+# The engine copies it into the identity of the cascade (cascade_params_hash, round_model.cpp), which
+# validates the loaded round model and is written to the run manifest; no dynamic reads it (the speed
+# gate of host_cascade.hpp is not implemented, only landing_speed_hold_s acts). Editing it would leave
+# the trained q desaligned without a sign, so it is refused with that reason (identity category).
+IDENTITY_ONLY = {"integration.landing_speed_mm_s"}
+
+
+def _py_pattern(tail: str) -> re.Pattern:
+    t = re.escape(tail)
+    return re.compile(r"""["'](?:[^"'\n]*\.)?%s["']|\.%s\b""" % (t, t))
+
+
+def _code_text(path: Path) -> str:
+    """The text of a Python file without its comment lines."""
+    return "\n".join(line for line in path.read_text(errors="ignore").splitlines()
+                     if not line.lstrip().startswith("#"))
+
+
+def _python_readers() -> list[str]:
+    codes = []
+    for root in PY_ROOTS:
+        for p in sorted((REPO / root).rglob("*.py")):
+            rel = p.relative_to(REPO).as_posix()
+            if set(p.parts) & PY_SKIP_DIR_NAMES or rel in PY_SKIP_FILES or rel in PY_NOT_A_USE:
+                continue
+            if rel.startswith(PY_NOT_A_USE_DIRS):
+                continue
+            codes.append(_code_text(p))
+    return codes
+
+
+def _cpp_words() -> set[str]:
     text = ""
     for d in ("src", "include"):
-        for p in sorted((ROOT / d).rglob("*")):
+        for p in sorted((ABM / d).rglob("*")):
             if p.suffix in (".cpp", ".cc", ".hpp", ".h") and p.name not in SKIP:
                 text += p.read_text(errors="ignore") + "\n"
-    words = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text))
+    return set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text))
+
+
+def classify(dump_bin: str) -> tuple[list[str], list[str], list[str]]:
+    keys = json.loads(subprocess.run([dump_bin], capture_output=True, text=True, check=True).stdout)
+    words = _cpp_words()
+    readers = _python_readers()
+    unused, python_only, identity = [], [], []
     for k in sorted(keys):
+        if k in IDENTITY_ONLY:
+            identity.append(k)
+            continue
         parts = k.split(".")
-        tail = parts[-1]
-        if tail.isdigit():
-            tail = parts[-2]
-        if tail not in words:
-            print(k)
+        tail = parts[-2] if parts[-1].isdigit() else parts[-1]
+        cpp_read = tail in words and k not in CPP_IGNORES and k not in DERIVED
+        if cpp_read:
+            continue
+        pattern = _py_pattern(tail)
+        if any(pattern.search(code) for code in readers):
+            python_only.append(k)
+        else:
+            unused.append(k)
+    return unused, python_only, identity
+
+
+def main(dump_bin: str, out_dir: str) -> None:
+    unused, python_only, identity = classify(dump_bin)
+    out = Path(out_dir)
+    (out / "constants_unused.txt").write_text("".join(f"{k}\n" for k in unused))
+    (out / "constants_python_only.txt").write_text("".join(f"{k}\n" for k in python_only))
+    (out / "constants_identity.txt").write_text("".join(f"{k}\n" for k in identity))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2])
