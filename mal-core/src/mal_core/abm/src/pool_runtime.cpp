@@ -46,6 +46,18 @@ PoolCohortBank::Options bank_options(uint64_t run_seed) {
 
 }  // namespace
 
+void PoolRuntime::refresh_config() {
+    const ModelConfig& cfg = load_config();
+    params_.larva = cfg.larva;
+    params_.rain_loss = cfg.rain_loss;
+    params_.cohort = cfg.cohort;
+    params_.aquatic_stress = cfg.aquatic_stress;
+    params_.aquatic_stages = cfg.aquatic_stages;
+    params_.oviposition = cfg.oviposition;
+    params_.species = &species_;
+    search_ = GravidSearchParams::from_config(cfg);
+}
+
 PoolRuntime::PoolRuntime(const AOI& aoi, int32_t h, int32_t w,
                          std::shared_ptr<const ScenarioSpec> spec, const PoolRunOptions& options)
     : h_(h),
@@ -56,15 +68,8 @@ PoolRuntime::PoolRuntime(const AOI& aoi, int32_t h, int32_t w,
       bank_(bank_options(options.run_seed)),
       seed_rng_(derive_substream_seed(options.run_seed, "pool_runtime/seeding")),
       run_seed_(options.run_seed) {
+    refresh_config();
     const ModelConfig& cfg = load_config();
-    params_.larva = cfg.larva;
-    params_.rain_loss = cfg.rain_loss;
-    params_.cohort = cfg.cohort;
-    params_.aquatic_stress = cfg.aquatic_stress;
-    params_.aquatic_stages = cfg.aquatic_stages;
-    params_.oviposition = cfg.oviposition;
-    params_.species = &species_;
-    search_ = GravidSearchParams::from_config(cfg);
 
     const GridGeometry geo = engine_geometry(aoi, h_, w_);
     PoolRegistry registry;

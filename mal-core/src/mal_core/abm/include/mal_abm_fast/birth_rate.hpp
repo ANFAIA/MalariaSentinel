@@ -20,7 +20,7 @@ namespace mal_abm_fast {
 // Returns 0 outside [efd_tmin_c, efd_tmax_c]. Quadratic thermal response
 // with parameters from thermal.efd_*.
 inline double egg_production_rate(double temp_c) {
-    static const ThermalCfg& cfg = load_config().thermal;
+    const ThermalCfg& cfg = load_config().thermal;   // read at every call: an edited constant must count
     if (temp_c < cfg.efd_tmin_c || temp_c > cfg.efd_tmax_c) return 0.0;
     const double T = temp_c;
     const double T0 = cfg.efd_tmin_c;

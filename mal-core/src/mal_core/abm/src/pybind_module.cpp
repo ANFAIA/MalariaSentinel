@@ -91,6 +91,8 @@ struct Handle {
     int32_t max_days = 0;
     int threads = 0;
     MobilityConfig mobility;
+    bool mobility_on = false;                // the spec switched the daily mobility on
+    bool cfg_dirty = false;                  // a constant was edited since the last day: re-derive at the boundary
     ModelConfig cfg;                         // this engine's constants (plan D1, interim)
     py::list log;                            // edit log (accepted edits only)
     struct Override { int from_day; int cell; std::string var; double value; };
@@ -117,6 +119,29 @@ struct Handle {
     // One engine computes at a time: its own constants are installed in the process-wide
     // configuration before each day (interim form of the per-engine copy, plan D1/P4).
     static std::mutex& cfg_mutex() { static std::mutex m; return m; }
+    // Day boundary (never mid-day: edits are refused while running): the structures that copied the
+    // YAML when the engine was built are re-derived from this engine's constants, so that an edited
+    // constant counts from the next day. The caller holds the process lock with `cfg` installed.
+    void refresh_constants() {
+        MosquitoSubmodel& sub = engine->submodel_mutable();
+        sub.gonotrophic_params_mutable() = GonotrophicParams();
+        sub.set_cascade(CascadeParams::for_species(sub.species_params().id), sub.micro_seed());
+        if (PoolRuntime* pr = engine->pools_mutable()) pr->refresh_config();
+        if (TransmissionModel* tm = engine->transmission_mutable()) {
+            TransmissionParams& tp = tm->params_mutable();
+            const TransmissionParams fresh;                       // reads the installed constants
+            tp.beta_hv = fresh.beta_hv; tp.beta_vh = fresh.beta_vh;
+            tp.human_incubation_days = fresh.human_incubation_days;
+            tp.human_infectious_days = fresh.human_infectious_days;
+            tp.immunity_duration_days = fresh.immunity_duration_days;
+        }
+        if (HumanCompartmentGrid* g = engine->human_population_mutable()) {
+            MobilityConfig mc = make_mobility_config(load_config().mobility);
+            if (!mobility_on) mc.out_radius_person_m = 0.0f;
+            mobility = mc;
+            g->set_mobility(mc);
+        }
+    }
     void step_locked() {
         std::lock_guard<std::mutex> lk(cfg_mutex());
         mutable_config_for_state_api() = cfg;
@@ -131,6 +156,7 @@ struct Handle {
         sp.salinity_slope = fresh.salinity_slope; sp.male_ratio = fresh.male_ratio;
         sp.male_daily_survival = fresh.male_daily_survival;
         sub.set_species(sp);
+        if (cfg_dirty) { refresh_constants(); cfg_dirty = false; }
         engine->step();
     }
     void join() { if (worker.joinable()) worker.join(); }
@@ -367,6 +393,7 @@ std::unique_ptr<Handle> create_engine(const py::dict& spec) {
         if (!get<bool>(spec, "mobility", false)) mc.out_radius_person_m = 0.0f;   // the reference field has it off
         g->set_mobility(mc);
         h->mobility = mc;
+        h->mobility_on = get<bool>(spec, "mobility", false);
     }
     h->cfg = pristine_config();
     Handle* hp = h.get();
@@ -674,6 +701,7 @@ void change_constant(Handle& h, const std::string& raw_path, const py::object& v
     try { h.cfg = parse_config_file(tmp.string()); } catch (const std::exception& e) { std::filesystem::remove(tmp); refuse("WRONG_VALUE", e.what()); }
     std::filesystem::remove(tmp);
     h.yaml_text = edited;
+    h.cfg_dirty = true;                       // applied at the next day boundary
     py::dict vals; vals["value"] = value;
     log_edit(h, "change_constant", "constante", py::str(raw_path), vals);
 }

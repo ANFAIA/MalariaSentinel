@@ -89,6 +89,9 @@ public:
     PoolCohortBank& bank() { return bank_; }
     const PoolCohortBank& bank() const { return bank_; }
     PoolContext context() { return PoolContext{world_.get(), &bank_}; }
+    // Re-derive the parameters copied from the YAML at construction (state API: an edited constant
+    // takes effect at the next day boundary).
+    void refresh_config();
     const PoolParams& params() const { return params_; }
     const GravidSearchParams& search_params() const { return search_; }
     const DayForcing& forcing() const { return forcing_; }

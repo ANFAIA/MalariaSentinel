@@ -25,7 +25,7 @@ namespace mal_abm_fast {
 //   rate(T) = 0                                    otherwise
 // ---------------------------------------------------------------------------
 inline float egg_development_rate(float temp_c) {
-    static const ThermalCfg& cfg = load_config().thermal;
+    const ThermalCfg& cfg = load_config().thermal;   // read at every call: an edited constant must count
     const double T = static_cast<double>(temp_c);
     const double tl = cfg.egg_development_tmin_c;
     const double th = cfg.egg_development_tmax_c;
@@ -40,7 +40,7 @@ inline float egg_development_rate(float temp_c) {
 //   rate(T) = 0                           otherwise
 // ---------------------------------------------------------------------------
 inline float larva_development_rate(float temp_c) {
-    static const ThermalCfg& cfg = load_config().thermal;
+    const ThermalCfg& cfg = load_config().thermal;   // read at every call: an edited constant must count
     const double T = static_cast<double>(temp_c);
     const double tl = cfg.larva_development_tmin_c;
     const double th = cfg.larva_development_tmax_c;
@@ -58,7 +58,7 @@ inline float larva_development_rate(float temp_c) {
 // sensitive to cold).
 // ---------------------------------------------------------------------------
 inline float pupa_development_rate(float temp_c) {
-    static const ThermalCfg& cfg = load_config().thermal;
+    const ThermalCfg& cfg = load_config().thermal;   // read at every call: an edited constant must count
     const double T = static_cast<double>(temp_c);
     const double tl = cfg.pupa_development_tmin_c;
     const double th = cfg.pupa_development_tmax_c;

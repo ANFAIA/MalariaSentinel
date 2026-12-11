@@ -1,5 +1,6 @@
 """Layer 1 mirrored as executable scenarios: Cell filtering, cell convention, single source, cost.
 
+import math
 Plan: docs/plans/in-process/abm-state-api/abm-state-api.md (layer 1 FROZEN, tag
 atdd-layer1-frozen-abm-state-api). Scenario ID in the test name, Gherkin text in
 the docstring. Red harness: every test must fail with NotImplementedError from
@@ -135,13 +136,25 @@ def test_S21c_la_siembra_cae_en_la_celda_elegida(w):
     Entonces cada adulto sembrado se lee en su celda esperada
     """
     rows, cols = 779, 551
-    spec = {"adults": [{"lat": lat, "lon": -1.0, "sex": "female", "age_days": 2} for lat in (4.6, 8.0, 11.4)]}
+    lats = (4.6, 8.0, 11.4)
+    spec = {"adults": [{"lat": lat, "lon": -1.0, "sex": "female", "age_days": 2} for lat in lats]}
     given_seeded_field(w, spec, wide=True)
     then_accepted(w)
-    for m in when_read(w, "mosquitos")["items"]:
-        # consistency: the cell read is the one containing the sown position, by the independent oracle
-        assert m["cell"] == expected_cell(m["pos_x_m"], m["pos_y_m"], rows, cols)
-    # OPEN (progress file): an oracle lat/lon -> metric cell independent of the engine is pending (P1b).
+    # Oracle outside the engine: metric position of a lat/lon on the field (SW corner -3.5 E, 4.5 N;
+    # 111 195.08 m per degree of latitude; longitude scaled by the cosine of the point's own
+    # latitude), then the plan's cell definition (plan §2).
+    mpd, west, south = 111195.08023353292, -3.5, 4.5
+    expected = {}
+    for lat in lats:
+        x = (-1.0 - west) * mpd * math.cos(math.radians(lat))
+        y = (lat - south) * mpd
+        expected[round(y)] = (expected_cell(x, y, rows, cols), x, y)
+    items = when_read(w, "mosquitos")["items"]
+    assert len(items) == len(lats)
+    for m in sorted(items, key=lambda r: r["pos_y_m"]):
+        cell, x, y = expected[round(m["pos_y_m"])]
+        assert abs(m["pos_x_m"] - x) < 1.0 and abs(m["pos_y_m"] - y) < 1.0, (m, x, y)
+        assert m["cell"] == cell, (m["cell"], cell)
 
 
 def test_S22_combinar_filtros(w):
