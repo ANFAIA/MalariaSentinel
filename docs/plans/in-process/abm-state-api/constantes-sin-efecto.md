@@ -15,7 +15,7 @@ Cada constante aparece en una de las categorías de la sección 4, con el motivo
 
 - **Día siguiente.** Una edición aceptada se guarda y se aplica al empezar el día siguiente. Durante un día en curso no se puede editar nada.
 - **Condiciones iniciales.** Solo se aceptan antes del primer día. Después de un día completado, la API las rechaza con `READ_ONLY`.
-- **Construcción.** Algunas constantes solo se leen al construir el motor: la malla, las charcas, los sitios de enjambre, el paisaje de anfitriones o los pesos de siembra. Un motor ya construido no vuelve a leerlas, así que la API las rechaza.
+- **Construcción.** Seis constantes (`constants_construction.txt`) solo se leen al construir el motor: el radio de la Tierra, los cuatro pesos de siembra con hospedadores (`host_seeking.*`) y el tamaño de celda del AOI. Un motor ya construido no vuelve a leerlas, así que la API las rechaza. Las charcas y el campo de sitios de enjambre también se fijan al construir, pero si la corrida los generó la API los regenera en la frontera de día (sección 5). `geodesy.earth_radius_m` se rechaza además por protección (secciones 4.7 y 6).
 - **Rechazo.** Una edición rechazada no cambia el valor y devuelve un código (`READ_ONLY`, `WRONG_TYPE`, etc.) con el motivo.
 
 ## 3. Categorías
@@ -31,6 +31,7 @@ Cada constante aparece en una de las categorías de la sección 4, con el motivo
 | Construcción | Se lee solo al construir el motor. |
 | Texto | La API solo edita números, booleanos y listas. Los textos se rechazan por su tipo. |
 | Especie no activa | Solo se lee la fila de la especie activa (patrón en 4.9). |
+| Fijada por la API (`api_fixed`) | La API la deja fija por un motivo propio de cada fila: texto, identidad del artefacto, lectura solo del GIF o solo de la validación. Las categorías de la tabla se corresponden con las listas de `constants_*.txt`: `constants_unused.txt` (No la lee nadie), `constants_python_only.txt` (Python del pipeline), `constants_identity.txt` (Identidad), `constants_construction.txt` (Construcción) y `constants_api_fixed.txt` (Fijada por la API). Una constante puede estar en más de una lista; el motivo de cada una está en su fila. |
 
 ## 4. Constantes que no cambian nada
 
@@ -109,11 +110,11 @@ Estas tres constantes cambian algo, pero solo antes del primer día. Después, l
 | `transmission.initial_human_prevalence` | Siembra inicial de personas. Solo tiene efecto con el modelo de transmisión encendido y en el modo `uniform-legacy`. Antes del primer día se siembra de nuevo al instante (`pybind_module.cpp:424-430`, `1105-1106`). |
 | `transmission.initial_vector_infected_frac` | Siembra inicial de vectores. Solo tiene efecto con el modelo de transmisión encendido. Antes del primer día se siembra de nuevo al instante (`pybind_module.cpp:424-430`). |
 
-### 4.7 Solo se leen al construir el motor
+### 4.7 Solo se leen al construir el motor (y una protegida)
 
 | Constante | Motivo |
 |---|---|
-| `geodesy.earth_radius_m` | La malla, el AOI y los pesos se construyen con este radio. Ver la nota de la sección 6.1 y la sección 7.5: el movimiento de los mosquitos también lo lee en cada paso. |
+| `geodesy.earth_radius_m` | Se rechaza (`READ_ONLY`) por protección, no porque no tenga efecto. La malla, las charcas, los hospedadores y el clima se fijan al construir con este radio, y el movimiento de los mosquitos lo lee en cada paso vía `kMetresPerDegLat()` (`mosquito_submodel.cpp:755-756, 783, 816, 1805`). Editarlo a mitad de corrida dejaría posiciones y celdas incoherentes. Ver la sección 6, decisión 1. |
 | `host_seeking.indoor_attraction_add` | Solo lo lee la siembra con pesos de anfitrión (`--seeding-mode host-weighted` con paisaje de anfitriones), que se ejecuta una vez al construir (`coordinator.cpp`). |
 | `host_seeking.indoor_fraction_rural` | Igual que la anterior. |
 | `host_seeking.indoor_fraction_urban` | Igual que la anterior. |
@@ -159,19 +160,22 @@ Estas constantes sí cambian algo en algunas corridas. La API las acepta o las r
 
 ## 6. Decisiones tomadas por el autor
 
-1. **`geodesy.earth_radius_m` solo se lee al construir.** La malla, las charcas, los hosts y el clima se fijan al construir. La API rechaza la edición por esa razón. Nota: el movimiento de los mosquitos calcula grados con `kMetresPerDegLat()` en cada paso (ver 7.5).
-2. **`seeding.cpp` usa 111,32 km por grado** (`kKmPerDegLat`, línea 51). Es una cifra fija, no configurable. `pool_registry.cpp:21` usa la misma cifra. Cambiarla desplaza los números un 0,11 %.
-3. **`version` y `contracts.cogs_state` no se editan.** `version` no la lee nadie. `contracts.cogs_state` es la versión escrita en cada salida.
-4. **`pref.human` y `species.neutral.weights` tienen efecto condicional.** La API no puede crear charcas de tipo superficie, urbano, humedal o cultivo, así que solo algunos pesos y preferencias se leen con el motor en marcha.
+1. **`geodesy.earth_radius_m` se rechaza por protección, no porque no tenga efecto.** La malla, las charcas, los hospedadores y el clima se fijan al construir con este radio, y el movimiento de los mosquitos calcula grados con `kMetresPerDegLat()` en cada paso (`mosquito_submodel.cpp:755-756, 783, 816, 1805`). Editarlo a mitad de corrida dejaría posiciones y celdas incoherentes. Decisión del autor (2026-12-11), tomada en la revisión de esta página (antes sección 7.5).
+2. **`landing_speed_mm_s` es de solo lectura.** Es una constante de identidad: el motor la copia a la huella del modelo de rondas (`cascade_params_hash`) y ninguna dinámica la lee, porque la puerta de velocidad no está implementada (sección 4.5).
+3. **`habitat_types.dynamics.wetland_pluvial` no se usa.** Ningún código la lee y es texto (sección 4.1).
+4. **Los pesos de siembra con hospedadores son solo de construcción.** `host_seeking.indoor_attraction_add`, `host_seeking.indoor_fraction_rural`, `host_seeking.indoor_fraction_urban` y `host_seeking.urbanicity_add` se leen una sola vez, al construir la siembra con pesos de anfitrión (sección 4.7).
+5. **`urban.rain_pools_built_damage` es de solo lectura.** Solo la lee el GIF, que guarda en caché la máscara pluvial en el primer fotograma (sección 4.4).
+6. **Las charcas con artefacto se regeneran al editarlas.** Con artefacto de charcas, la API acepta las constantes `pools.*` y regenera el registro en la frontera de día (`pool_runtime.cpp:150-153`). Las ediciones del usuario sobreviven a la regeneración (`test_14_pool_user_edits.py` edita `pools.n0_per_km2` y espera efecto). Las secciones 2 y 5 describen este comportamiento; sin artefacto, las charcas se generan una a una y la API las rechaza.
 
 ## 7. Decisiones pendientes del autor
 
-1. **`thermal.efd_max_eggs_per_day`.** Según el autor, solo tiene efecto cuando el modificador vale 0, y el validador exige que sea mayor que 0 (`config_validation.py:848-851`). La condición del modificador no se reverificó en esta pasada. Confirmar si la constante se debe marcar como condicional.
+1. **`thermal.efd_max_eggs_per_day`.** Según el autor, solo tiene efecto cuando el modificador vale 0, y el validador exige que sea mayor que 0 (`config_validation.py:848-851`). La condición del modificador no se reverificó en esta pasada. Confirmar si la constante se debe marcar como condicional. Desde la pasada del 2026-12-11 se lee en vivo y se rechaza un valor negativo (`919db86`).
 2. **`mobility.indoor_fraction.*`.** La máscara `indoor_mask` solo se escribe. El README dice que una fase futura la leerá. Decidir si estas constantes siguen sin efecto hasta esa fase.
-3. **Dimensiones del AOI frente a las del entorno.** Según el autor, los mosquitos y las personas convierten metros con las dimensiones del AOI, mientras que las charcas usan las del entorno. No se reverificó. Decidir si esa diferencia es intencionada.
-4. **Posible cuelgue con dos motores CLI grandes en un proceso.** No se reprodujo. Reproducirlo o descartarlo.
-5. **`geodesy.earth_radius_m` no es solo de construcción.** El movimiento de los mosquitos calcula grados con `kMetresPerDegLat()` en cada paso (`mosquito_submodel.cpp:755-756`, `783`, `816`, `1805`), y esa función deriva del radio (`wire.hpp:82-90`). Lo mismo ocurre con las conversiones de `aoi.hpp`. Editarla después de construir movería a los mosquitos respecto a una malla fija. La decisión de rechazarla es de protección, no de "sin efecto". Confirmar la decisión.
-6. **Charcas con artefacto.** La sección 6 dice que las charcas se fijan al construir, pero con artefacto de charcas la API las acepta y regenera el registro (`pool_runtime.cpp:150-153`; el test `test_14_pool_user_edits.py` edita `pools.n0_per_km2` y espera efecto). Confirmar el comportamiento deseado y, si es el de la regeneración, corregir la sección 6.
+3. **Dimensiones del AOI frente a las del entorno.** Según el autor, los mosquitos y las personas convierten metros con las dimensiones del AOI, mientras que las charcas usan las del entorno. No se reverificó. Decidir si esa diferencia es intencionada. Las conversiones de `aoi.hpp` entran en la misma pregunta.
+4. **Posible cuelgue con dos motores CLI grandes en un proceso.** No reproducido en unos 40 motores creados en secuencia dentro de un proceso. Reproducirlo o descartarlo.
+5. **`version` y `contracts.cogs_state` no se editan.** `version` no la lee nadie. `contracts.cogs_state` es la versión escrita en cada salida. Confirmar que deben seguir de solo lectura (antes sección 6, decisión 3).
+6. **`pref.human` y `species.neutral.weights` tienen efecto condicional.** La API no puede crear charcas de tipo superficie, urbano, humedal o cultivo, así que solo algunos pesos y preferencias se leen con el motor en marcha (sección 5). Confirmar si se documenta así.
+7. **`seeding.cpp` usa 111,32 km por grado** (`kKmPerDegLat`, línea 51), para latitud y longitud en la búsqueda del parche más cercano. Es una cifra fija, no configurable. `pool_registry.cpp:21` usa 111,32 para la longitud en el ecuador, y `pool_registry.cpp:22` usa 110,574 para la latitud, en el tamaño de bloque (`pool_registry.cpp:134`). Confirmar si se dejan así o se unifican con `kMetresPerDegLat()`. La cifra de la sensibilidad (0,11 %) no está reverificada.
 
 ## 8. Fuentes
 

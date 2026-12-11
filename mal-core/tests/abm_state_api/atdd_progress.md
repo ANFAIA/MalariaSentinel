@@ -126,7 +126,7 @@ De las 70 expectativas de los 32 escenarios solo una estaba `pending`: `emergenc
 
 ## Cierre
 
-S28b retirado por decisión del autor (ver §14 del plan). Quedan 103 escenarios; todos en verde.
+S28b retirado por decisión del autor (ver §14 del plan). Quedan 102 escenarios (104 menos S26 y S28b), todos en verde. Además hay pruebas de constantes, `test_07` a `test_14`, que están fuera de los escenarios.
 
 
 ## Revisión de cierre (2026-12-11)

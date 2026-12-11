@@ -345,8 +345,10 @@ limitation must the document state?**
 - Citation: `docs/concepts/abm/odd-2010-malariasentinel.tex` (Submodels, "Assign
   swarm sites and mate at the swarm"), `mal-core/src/mal_core/abm/src/swarm_site_field.cpp`,
   `mosquito_submodel.cpp`.
-- Answer: a static field of swarm sites (Poisson disk, 11 m apart [M, Ouédraogo 2025],
-  density `mating.swarm_markers_per_km2` [EP]) is read from `swarm_sites.json` or generated
+- Answer: a static field of swarm sites (a Poisson process with minimum separation
+  `mating.swarm_min_separation_m`, 0 m by default, so no hard core; a value above 0
+  gives a Poisson disk, 11.32 m apart [M, Ouédraogo 2025]; density
+  `mating.swarm_markers_per_km2` [EP]) is read from `swarm_sites.json` or generated
   from the seed. A male chooses a site within 50 m [EP] when he appears, with weight
   (females in reach) x (1 + males already there) against a "loose" option, and stays at
   it; he has his own survival (0.773 [M, Epopa 2017]). Each night, each female that reached
