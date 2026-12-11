@@ -43,7 +43,7 @@ def test_S28a_cambiar_una_constante_entera(w):
     Entonces se lee el valor nuevo, con su tipo entero, en cada uno de esos días
     """
     given_reference_field(w)
-    path = next(c["path"] for c in constants_inventory(w) if c["type"] == "integer" and not c["unused"])
+    path = next(c["path"] for c in constants_inventory(w) if c["type"] == "integer" and not c["unused"] and not c["construction_only"])
     old = when_read(w, "constantes", {"path": path})["value"]
     when_change_constant(w, path, old + 1)
     for d in (1, 2, 3):

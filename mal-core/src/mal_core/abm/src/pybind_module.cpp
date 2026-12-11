@@ -137,6 +137,8 @@ struct Handle {
             tp.immunity_duration_days = fresh.immunity_duration_days;
         }
         if (HumanCompartmentGrid* g = engine->human_population_mutable()) {
+            const TransmissionCfg& tc = load_config().transmission;
+            g->set_durations(tc.human_incubation_days, tc.human_infectious_days, tc.human_immunity_days);
             MobilityConfig mc = make_mobility_config(load_config().mobility);
             if (!mobility_on) mc.out_radius_person_m = 0.0f;
             mobility = mc;
@@ -264,6 +266,17 @@ py::tuple api_cell(const AOI& aoi, double x, double y) {
     int32_t r = 0, c = 0;
     xy_to_cell(aoi, x, y, r, c);               // the single definition (aoi.hpp)
     return py::make_tuple(r, c);
+}
+
+// Constants read only while the engine is built (the generation of the pools and of the swarm sites,
+// the ingest of the host landscape, the weights of the seeding): editing one on a built engine would
+// change nothing, so the edit is refused (READ_ONLY) instead of being accepted without effect.
+bool is_construction_constant(const std::string& path) {
+    static const std::set<std::string> s = [] {
+        std::set<std::string> u; std::ifstream f(MAL_CONSTRUCTION_CONSTANTS_FILE);
+        for (std::string line; std::getline(f, line);) if (!line.empty()) u.insert(line);
+        return u; }();
+    return s.count(path) > 0;
 }
 
 const ModelConfig& pristine_config() {
@@ -673,6 +686,7 @@ void change_constant(Handle& h, const std::string& raw_path, const py::object& v
         for (std::string line; std::getline(f, line);) if (!line.empty()) u.insert(line);
         return u; }();
     if (unused.count(path)) refuse("READ_ONLY", "");
+    if (is_construction_constant(path)) refuse("READ_ONLY", "the constant is read only while the engine is built");
     const std::string want = type_of_json(j[path]);
     const bool is_bool = py::isinstance<py::bool_>(value);
     const bool is_int = py::isinstance<py::int_>(value) && !is_bool;
@@ -818,7 +832,7 @@ py::list read_constants(Handle& h) {
         const std::string key = it.key();
         std::string base = key;
         if (base.rfind("species.active.", 0) == 0) base = "species." + h.cfg.species.default_species + "." + base.substr(15);
-        d["path"] = key; d["value"] = value; d["type"] = type; d["unused"] = unused.count(base) > 0;
+        d["path"] = key; d["value"] = value; d["type"] = type; d["unused"] = unused.count(base) > 0; d["construction_only"] = is_construction_constant(key);
         out.append(d);
         if (key.rfind("species.", 0) == 0) {
             const auto dot = key.find('.', 8);

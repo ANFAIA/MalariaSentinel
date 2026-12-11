@@ -54,6 +54,7 @@ void PoolRuntime::refresh_config() {
     params_.aquatic_stress = cfg.aquatic_stress;
     params_.aquatic_stages = cfg.aquatic_stages;
     params_.oviposition = cfg.oviposition;
+    species_ = species_params_for(species_id_from_row_name(cfg.species.default_species));   // salinity row
     params_.species = &species_;
     search_ = GravidSearchParams::from_config(cfg);
 }

@@ -290,6 +290,13 @@ public:
     HumanCompartmentStats compute_stats() const;
 
     // Parameters
+    /// Durations of the disease states for the people who ENTER a state from now on (the timers of
+    /// those already inside keep running). State API: an edited constant counts from the next day.
+    void set_durations(int32_t incubation_days, int32_t infectious_days, int32_t immunity_days) {
+        incubation_days_ = incubation_days > 1 ? incubation_days : 1;
+        infectious_days_ = infectious_days > 1 ? infectious_days : 1;
+        immunity_days_   = immunity_days > 1 ? immunity_days : 1;
+    }
     int32_t incubation_days() const { return incubation_days_; }
     int32_t infectious_days() const { return infectious_days_; }
     int32_t immunity_days()   const { return immunity_days_; }
