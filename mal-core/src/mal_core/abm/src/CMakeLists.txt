@@ -1,6 +1,7 @@
 # src/CMakeLists.txt — mal_abm_fast core library + CLI binary
 
 add_library(mal_abm_fast_core STATIC
+    run_cli.cpp
     config_json.cpp
     env_reader.cpp
     prng.cpp
@@ -45,7 +46,7 @@ target_link_libraries(mal_abm_fast_core
     PUBLIC GDAL::GDAL netCDF::netcdf nlohmann_json::nlohmann_json Eigen3::Eigen
 )
 # Paso 2b: the --debug Parquet files are written with Apache Arrow C++.
-target_link_libraries(mal_abm_fast_core PUBLIC Arrow::arrow_shared Parquet::parquet_shared)
+target_link_libraries(mal_abm_fast_core PUBLIC Arrow::arrow_shared Parquet::parquet_shared CLI11::CLI11)
 if(OpenMP_CXX_FOUND)
     target_link_libraries(mal_abm_fast_core PUBLIC OpenMP::OpenMP_CXX)
 endif()
