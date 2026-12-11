@@ -69,7 +69,9 @@ def main() -> int:
     print("first missing operation per scenario:", dict(ops.most_common()))
     for n, m in wrong:
         print("  WRONG REASON:", n, m)
-    return 0 if cases and not wrong and len(passed) == len(green) else 1
+    def _id(n):
+        return n.split("_")[1] if re.match(r"test_S\d+[a-z]*_", n) else "extra"
+    return 0 if cases and not wrong and {_id(n) for n in passed} == set(green) else 1
 
 
 if __name__ == "__main__":
