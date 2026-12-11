@@ -277,7 +277,7 @@ class BindingStateApi(EmptyStateApi):
     _TEXT = {
         "RUN_IN_PROGRESS": "la ejecución está en marcha",
         "ENGINE_BROKEN": "el motor está roto", "POPULATION_MAX": "población máxima superada",
-        "RUN_ENDED": "la simulación terminó", "NOT_FOUND": "no existe", "OUT_OF_MAP": "fuera del mapa",
+        "RUN_ENDED": "la simulación terminó", "NOT_FOUND": "no existe", "DAY_UNAVAILABLE": "ese día ya no está disponible", "OUT_OF_MAP": "fuera del mapa",
         "IMMUTABLE_FIELD": "campo no editable", "DERIVED_FIELD": "campo derivado", "WRONG_TYPE": "tipo equivocado",
         "CAPACITY_EXCEEDED": "capacidad superada", "READ_ONLY": "solo lectura",
         "REMOVE_NOT_SUPPORTED": "no se permite quitar personas",
@@ -310,8 +310,7 @@ class BindingStateApi(EmptyStateApi):
     def run_until(self, engine, day):
         e = self._engines[engine]
         reached = self._call(lambda: e.run_until(day), day)
-        warns = ["RUN_ENDED_BEFORE_DAY"] if reached < day else []
-        return Reply(value=reached, warnings=warns)
+        return Reply(value=reached, warnings=list(e.last_warnings()))
 
     def stop_in(self, engine, n):
         self._call(lambda: self._engines[engine].stop_in(n))
@@ -341,6 +340,9 @@ class BindingStateApi(EmptyStateApi):
                 "charcas": "read_pools", "cohortes": "read_cohorts", "enjambres": "read_swarms",
                 "estadísticas": "read_stats"}
 
+    _KIND_OF = {"mosquitos": "mosquito", "personas": "persona", "picaduras": "picadura", "charcas": "charca",
+                "cohortes": "cohorte", "enjambres": "enjambre", "estadísticas": "estadistica"}
+
     def read_state(self, engine, kind, filt, day):
         if kind == "constantes":
             e = self._engines[engine]
@@ -351,18 +353,17 @@ class BindingStateApi(EmptyStateApi):
         if day is not None and kind != "picaduras" or kind not in self._READERS:
             raise NotImplementedError(f"empty SUT: operation 'read_state({kind}, filter/day)' is not implemented yet")
         e = self._engines[engine]
-        if kind == "picaduras" and day is not None and day != e.completed_days():
-            raise Rejected("DAY_UNAVAILABLE", "ese día ya no está disponible")
-        items = self._call(lambda: getattr(e, self._READERS[kind])())
+        if kind == "picaduras" and day is not None:
+            items = self._call(lambda: e.read_bites(day))
+        else:
+            items = self._call(lambda: getattr(e, self._READERS[kind])())
         for key, want in filt.items():
             if key == "cells":
                 cells = {tuple(c) for c in want}
                 items = [i for i in items if tuple(i["cell"]) in cells]
             else:
                 items = [i for i in items if i.get(key) == want]
-        mark = f"fallido durante el día {e.broken_day()}" if e.is_broken() else None
-        if kind == "estadísticas" and not items:
-            mark = "sin días"
+        mark = e.read_mark(self._KIND_OF[kind])
         return {"completed_days": e.completed_days(), "items": items, "mark": mark}
 
     def constants_inventory(self):
@@ -439,20 +440,8 @@ class BindingStateApi(EmptyStateApi):
 
     def read_cells(self, engine, cells, kinds):
         e = self._engines[engine]
-        rows, cols = e.grid_shape()
-        for r, c in cells:
-            if not (0 <= r < rows and 0 <= c < cols):
-                raise Rejected("OUT_OF_MAP", "fuera del mapa")
-        wanted = {tuple(c) for c in cells}
-        out = {}
-        for kind in kinds:
-            seen, items = set(), []
-            for it in self._call(lambda: getattr(e, self._READERS[kind])()):
-                if tuple(it["cell"]) in wanted and it["id"] not in seen:
-                    seen.add(it["id"])
-                    items.append(it)
-            out[kind] = items
-        return out
+        cells = [tuple(c) for c in cells]
+        return {kind: self._call(lambda k=kind: e.read_in_cells(self._KIND_OF[k], cells)) for kind in kinds}
 
     def count_by_cell(self, engine, kind, by):
         e = self._engines[engine]
@@ -549,18 +538,9 @@ class BindingStateApi(EmptyStateApi):
         return out
 
     def read_one(self, engine, kind, id):
-        readers = {"persona": "read_people", "charca": "read_pools", "cohorte": "read_cohorts", "enjambre": "read_swarms"}
-        if kind in readers:
-            for p in self._call(lambda: getattr(self._engines[engine], readers[kind])()):
-                if p["id"] == id:
-                    return p
-            raise Rejected("NOT_FOUND", "no existe")
-        if kind != "mosquito":
+        if kind not in ("persona", "charca", "cohorte", "enjambre", "mosquito"):
             raise NotImplementedError(f"empty SUT: operation 'read_one({kind})' is not implemented yet")
-        for m in self._call(lambda: self._engines[engine].read_mosquitos()):
-            if m["id"] == id:
-                return m
-        raise Rejected("NOT_FOUND", "no existe")
+        return self._call(lambda: self._engines[engine].read_one(kind, id))
 
     _PUBLIC_STATE = {"TENERAL": "teneral", "MATE_SEEKING": "mate_seeking", "HOST_SEEKING": "host_seeking",
                      "HOST_APPROACH": "host_approach", "PROBING": "probing", "BLOOD_FED": "fed",

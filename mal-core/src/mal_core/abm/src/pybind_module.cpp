@@ -92,6 +92,7 @@ struct Handle {
     int threads = 0;
     MobilityConfig mobility;
     bool mobility_on = false;                // the spec switched the daily mobility on
+    std::vector<std::string> warnings;       // of the last run order (e.g. RUN_ENDED_BEFORE_DAY)
     bool cfg_dirty = false;                  // a constant was edited since the last day: re-derive at the boundary
     ModelConfig cfg;                         // this engine's constants (plan D1, interim)
     py::list log;                            // edit log (accepted edits only)
@@ -227,6 +228,8 @@ struct Handle {
         apply_threads();
         run_loop(target);
         if (broken) refuse(broken_msg, broken_text);
+        warnings.clear();
+        if (completed() < day) warnings.push_back("RUN_ENDED_BEFORE_DAY");   // the order asked for more days than were run
         return completed();
     }
 
@@ -473,8 +476,10 @@ py::list read_people(Handle& h) {
 }
 
 
-py::list read_bites(Handle& h) {
+py::list read_bites(Handle& h, int day = -1) {
     h.guard_readable();
+    // The bites are those of the last completed day only (plan S15b).
+    if (day >= 0 && day != h.completed()) refuse("DAY_UNAVAILABLE", "that day is no longer available");
     py::list out;
     for (const auto& e : h.engine->submodel().bite_ledger().events_today()) {
         py::dict b;
@@ -1273,6 +1278,53 @@ py::dict raw_adult_columns(const Handle& h) {
 
 }  // namespace
 
+// Reading by kind: one entry point for the single read, the read by cells and the marks.
+py::list read_kind(Handle& h, const std::string& kind) {
+    if (kind == "mosquito") return read_mosquitos(h);
+    if (kind == "persona") return read_people(h);
+    if (kind == "picadura") return read_bites(h);
+    if (kind == "charca") return read_pools(h);
+    if (kind == "cohorte") return read_cohorts(h);
+    if (kind == "enjambre") return read_swarms(h);
+    if (kind == "estadistica") return read_stats(h);
+    refuse("NOT_IMPLEMENTED", "read(" + kind + ")");
+}
+
+py::dict read_one(Handle& h, const std::string& kind, int64_t id) {
+    for (auto item : read_kind(h, kind)) {
+        py::dict d = item.cast<py::dict>();
+        if (d["id"].cast<int64_t>() == id) return d;
+    }
+    refuse("NOT_FOUND", "");
+}
+
+// The entities of a kind that sit in any of the cells (each once). A cell outside the map is refused.
+py::list read_in_cells(Handle& h, const std::string& kind, const py::list& cells) {
+    const AOI& aoi = h.engine->aoi();
+    const int32_t rows = cells_per_side_h(aoi), cols = aoi.cells_per_side();
+    std::set<std::pair<int, int>> wanted;
+    for (auto c : cells) {
+        auto rc = c.cast<std::pair<int, int>>();
+        if (rc.first < 0 || rc.first >= rows || rc.second < 0 || rc.second >= cols) refuse("OUT_OF_MAP", "fuera del mapa");
+        wanted.insert(rc);
+    }
+    std::set<int64_t> seen;
+    py::list out;
+    for (auto item : read_kind(h, kind)) {
+        py::dict d = item.cast<py::dict>();
+        auto rc = d["cell"].cast<std::pair<int, int>>();
+        if (wanted.count(rc) && seen.insert(d["id"].cast<int64_t>()).second) out.append(d);
+    }
+    return out;
+}
+
+// What a reader must say about the state it read: a broken engine, or statistics with no day yet.
+py::object read_mark(Handle& h, const std::string& kind) {
+    if (h.broken) return py::str("fallido durante el día " + std::to_string(h.broken_day));
+    if (kind == "estadistica" && h.completed() == 0) return py::str("sin días");
+    return py::none();
+}
+
 PYBIND11_MODULE(mal_abm_state, m) {
     m.doc() = "State API of the ABM (plan abm-state-api). Walking skeleton: S0a, S1.";
     py::class_<Handle>(m, "Engine")
@@ -1293,11 +1345,15 @@ PYBIND11_MODULE(mal_abm_state, m) {
         .def("read_mosquitos", &read_mosquitos)
         .def("raw_adult_columns", [](const Handle& h) { return raw_adult_columns(h); })
         .def("read_people", &read_people)
-        .def("read_bites", &read_bites)
+        .def("read_bites", &read_bites, py::arg("day") = -1)
         .def("read_pools", &read_pools)
         .def("read_cohorts", &read_cohorts)
         .def("read_swarms", &read_swarms)
         .def("read_stats", &read_stats)
+        .def("read_one", &read_one, py::arg("kind"), py::arg("id"))
+        .def("read_in_cells", &read_in_cells, py::arg("kind"), py::arg("cells"))
+        .def("read_mark", &read_mark, py::arg("kind"))
+        .def("last_warnings", [](const Handle& h) { return h.warnings; })
         .def("read_constants", &read_constants)
         .def("change_constant", &change_constant)
         .def("override_forcing", &override_forcing)

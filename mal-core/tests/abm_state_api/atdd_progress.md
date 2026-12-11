@@ -127,3 +127,8 @@ De las 70 expectativas de los 32 escenarios solo una estaba `pending`: `emergenc
 ## Cierre
 
 S28b retirado por decisión del autor (ver §14 del plan). Quedan 103 escenarios; todos en verde.
+
+
+## Revisión de cierre (2026-12-11)
+
+Corregido: S21c con oráculo independiente; una sola convención de celda (`xy_to_cell`) y prueba en línea exacta; las constantes editadas llegan a todas las estructuras que copiaron el YAML (barrido: 26 → 85 constantes con efecto); marcas, avisos y errores semánticos movidos del driver al binding. Pendiente de decisión del autor: P3 (texto), aserciones débiles, `home_cell` de personas (conservar infección), S25.
