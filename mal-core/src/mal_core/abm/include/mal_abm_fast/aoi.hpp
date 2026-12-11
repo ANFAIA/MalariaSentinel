@@ -70,15 +70,21 @@ inline XY lonlat_to_xy(const AOI& aoi, double lon, double lat) noexcept {
 /// position (plan abm-state-api §2): origin at the SW corner, x east, y north; the north and
 /// west borders belong to the cell, the south and east ones do not. Every other conversion
 /// (pools, the state API, the density grid) calls this one.
-inline void xy_to_cell(const AOI& aoi, double x, double y,
+// The grid of any caller: `H` rows and `W` columns of `res` metres. The AOI overload below passes the AOI's own
+// dimensions; a caller that works on the grid of an environment (the pools of the engine) passes that grid. The
+// formula is this one in both cases: a point on the north or west border belongs to the cell, and the result is
+// clamped into the grid.
+inline void xy_to_cell(double res, int32_t H, int32_t W, double x, double y,
                        int32_t& row, int32_t& col) noexcept {
-    const int32_t W = aoi.cells_per_side();
-    const int32_t H = cells_per_side_h(aoi);
-    const double res = static_cast<double>(aoi.resolution_m);
     int32_t c = static_cast<int32_t>(std::floor(x / res));
     int32_t r = H - 1 - (static_cast<int32_t>(std::ceil(y / res)) - 1);   // north border in the cell
     col = c < 0 ? 0 : (c >= W ? W - 1 : c);
     row = r < 0 ? 0 : (r >= H ? H - 1 : r);
+}
+
+inline void xy_to_cell(const AOI& aoi, double x, double y,
+                       int32_t& row, int32_t& col) noexcept {
+    xy_to_cell(static_cast<double>(aoi.resolution_m), cells_per_side_h(aoi), aoi.cells_per_side(), x, y, row, col);
 }
 
 // The same, into the 16-bit cell indices of the mosquito state.

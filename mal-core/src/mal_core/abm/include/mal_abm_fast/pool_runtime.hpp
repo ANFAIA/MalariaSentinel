@@ -97,10 +97,19 @@ public:
     // takes effect at the next day boundary).
     void refresh_config();
     /// Day-boundary re-derivation of the registry from the pool constants (state API). Only a registry generated
-    /// from the artefact derives from them; explicit scenario pools do not. A pool the configuration no longer derives
-    /// is removed (with its cohorts) and its id goes to `removed`; a pool it derives again is restored, unless the state
-    /// API removed it. A derived pool takes the new values only where the configuration changed them.
+    /// from the artefact derives from them; explicit scenario pools do not (generated_from_artifact()). A pool the
+    /// configuration no longer derives is removed (with its cohorts) and its id goes to `removed`; a pool it derives
+    /// again is restored, unless the state API removed it. A derived pool takes the derived values, except the fields
+    /// the state API edited (api_mark_user_edit): those are kept.
+    ///
+    /// A pool that goes and comes back keeps its identity and its edited fields, but NOT its cohorts: they are dropped
+    /// when the pool is removed, so a pool restored after n0 = 0 (and n0 = 800 again) comes back empty.
     void refresh_registry(std::vector<uint32_t>& removed);
+    /// True when the registry was generated from a pool artefact (the pool law derives it); false when the scenario
+    /// gives the pools one by one, in which case the pool constants have no effect.
+    bool generated_from_artifact() const { return artifact_.has_value(); }
+    /// State API: the fields an edit of the pool `id` gave (its position, its area). The re-derivation keeps them.
+    void api_mark_user_edit(uint32_t id, bool position, bool area);
     const PoolParams& params() const { return params_; }
     const GravidSearchParams& search_params() const { return search_; }
     const DayForcing& forcing() const { return forcing_; }
@@ -127,13 +136,13 @@ private:
 
     std::vector<SeedInstruction> initial_;
     // Derivation of the registry (artefact route only): the artefact and the grid it is generated on; the key and the
-    // id of every generated pool; the values the configuration gave at the last derivation; the ids that a
-    // derivation removed.
+    // id of every generated pool; the ids that a derivation removed; the fields that the state API edited, per pool.
     std::optional<PoolArtifact> artifact_;
     GridGeometry geo_;
     std::map<PoolKey, uint32_t> id_of_;
-    std::map<PoolKey, Pool> derived_;
     std::set<uint32_t> retired_;
+    struct UserEdits { bool position = false; bool area = false; };
+    std::map<uint32_t, UserEdits> user_edits_;
     PoolsCfg derived_cfg_;   ///< the pool constants of the last derivation (unchanged constants derive nothing)
     bool seeded_ = false;
 

@@ -537,7 +537,8 @@ def test_extra_a_field_given_by_a_scenario_is_not_generated_again(w):
 # -------------------------------------- constants no reader takes ---
 VALIDATION_ONLY = ["mating.p_mate_male_fraction", "mating.p_mate_pairs_per_individual",
                    "mating.local_swarm_male_offer_factor", "mating.p_mate_size_exponent", "mating.pairs_intercept",
-                   "mating.pairs_per_male_slope", "mating.swarm_radius_m", "mating.male_female_detection_distance_m"]
+                   "mating.pairs_per_male_slope", "mating.swarm_radius_m", "mating.male_female_detection_distance_m",
+                   "habitat_types.num_persistent"]
 
 
 @pytest.mark.parametrize("path", VALIDATION_ONLY)

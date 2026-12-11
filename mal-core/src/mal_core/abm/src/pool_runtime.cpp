@@ -113,10 +113,7 @@ PoolRuntime::PoolRuntime(const AOI& aoi, int32_t h, int32_t w,
             }
         }
     }
-    for (size_t i = 0; i < keys.size(); ++i) {
-        id_of_[keys[i]] = static_cast<uint32_t>(i);
-        derived_[keys[i]] = registry.pools()[i];
-    }
+    for (size_t i = 0; i < keys.size(); ++i) id_of_[keys[i]] = static_cast<uint32_t>(i);
     derived_cfg_ = cfg.pools;
     const size_t n_cells = static_cast<size_t>(h_) * static_cast<size_t>(w_);
     world_ = std::make_unique<PoolWorld>(std::move(registry), n_cells,
@@ -128,7 +125,7 @@ PoolRuntime::PoolRuntime(const AOI& aoi, int32_t h, int32_t w,
 
 namespace {
 
-bool same_derived(const Pool& a, const Pool& b) {
+bool same_values(const Pool& a, const Pool& b) {
     return a.x == b.x && a.y == b.y && a.area_m2 == b.area_m2 && a.xi == b.xi && a.cell == b.cell;
 }
 
@@ -141,6 +138,12 @@ bool same_pools_cfg(const PoolsCfg& a, const PoolsCfg& b) {
 }
 
 }  // namespace
+
+void PoolRuntime::api_mark_user_edit(uint32_t id, bool position, bool area) {
+    UserEdits& e = user_edits_[id];
+    e.position = e.position || position;
+    e.area = e.area || area;
+}
 
 void PoolRuntime::refresh_registry(std::vector<uint32_t>& removed) {
     if (!artifact_) return;
@@ -164,9 +167,9 @@ void PoolRuntime::refresh_registry(std::vector<uint32_t>& removed) {
     for (const uint32_t id : removed) w.api_remove_pool(id);
     if (!removed.empty()) bank_.api_remove_pools(gone);
 
-    // 2. The pools it derives: a new key is added, a retired one is restored, and an active one takes the derived values
-    // only where the configuration changed them (an edit of the state API is kept otherwise). A pool that the state
-    // API removed stays removed.
+    // 2. The pools it derives: a new key is added, a retired one is restored, and an active one takes the derived
+    // values. A field the state API edited is kept (the position: x, y and cell; the area). A pool that the state API
+    // removed stays removed.
     std::vector<std::pair<uint32_t, Pool>> to_set;
     std::vector<std::pair<PoolKey, Pool>> to_add;
     for (const auto& [key, i] : at) {
@@ -181,13 +184,18 @@ void PoolRuntime::refresh_registry(std::vector<uint32_t>& removed) {
             if (retired_.count(id) == 0) continue;
             w.api_restore_pool(id);
             retired_.erase(id);
-            to_set.emplace_back(id, d);
-            continue;
         }
-        const auto old = derived_.find(key);
-        if (old == derived_.end() || !same_derived(old->second, d)) to_set.emplace_back(id, d);
+        const Pool& cur = w.pool(id);
+        Pool next = cur;   // identity and type are the registry's
+        const auto edits = user_edits_.find(id);
+        const bool position = edits != user_edits_.end() && edits->second.position;
+        const bool area = edits != user_edits_.end() && edits->second.area;
+        if (!position) { next.x = d.x; next.y = d.y; next.cell = d.cell; }
+        if (!area) next.area_m2 = d.area_m2;
+        next.xi = d.xi;
+        if (!same_values(cur, next)) to_set.emplace_back(id, next);
     }
-    for (const auto& [id, d] : to_set) w.api_set_derived(id, d);
+    for (const auto& [id, values] : to_set) w.api_set_derived(id, values);
     if (!to_add.empty()) {
         std::vector<Pool> batch;
         batch.reserve(to_add.size());
@@ -197,10 +205,6 @@ void PoolRuntime::refresh_registry(std::vector<uint32_t>& removed) {
         api_pool_added();
     }
     if (!to_set.empty() || !to_add.empty()) w.api_reindex();
-
-    // 3. The configuration of today is the derivation the next day compares with.
-    derived_.clear();
-    for (const auto& [key, i] : at) derived_.emplace(key, fp[i]);
 }
 
 const std::vector<float>& PoolRuntime::day_rain(int day, const std::vector<float>& climate_rain) {

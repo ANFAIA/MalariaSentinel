@@ -2,6 +2,8 @@
 // pool_registry.cpp — see pool_registry.hpp (plan charcas-individuales, DIP §2).
 #include "mal_abm_fast/pool_registry.hpp"
 
+#include "mal_abm_fast/aoi.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -14,8 +16,7 @@ namespace mal_abm_fast {
 
 namespace {
 
-constexpr double kPi = 3.14159265358979323846;
-constexpr double kDegToRad = kPi / 180.0;
+constexpr double kDegToRad = kPi / 180.0;   // kPi: wire.hpp
 // Frozen geometry conventions of DIP §2 (block area, in km per degree).
 constexpr double kKmPerDegLonEq = 111.32;
 constexpr double kKmPerDegLat = 110.574;
@@ -49,12 +50,10 @@ void GridGeometry::to_local(double lon, double lat, double& x, double& y) const 
 
 uint32_t GridGeometry::cell_of(double x, double y) const {
     if (width <= 0 || height <= 0) return 0;
-    // Same definition as xy_to_cell (aoi.hpp): west border in, east out; north border in, south out.
-    int64_t col = static_cast<int64_t>(std::floor(x / cell_size_m));
-    int64_t row = static_cast<int64_t>(height) - 1 - (static_cast<int64_t>(std::ceil(y / cell_size_m)) - 1);
-    col = std::clamp<int64_t>(col, 0, width - 1);
-    row = std::clamp<int64_t>(row, 0, height - 1);
-    return static_cast<uint32_t>(row * width + col);
+    // The one definition of the cell (aoi.hpp xy_to_cell), on this grid.
+    int32_t row = 0, col = 0;
+    xy_to_cell(cell_size_m, height, width, x, y, row, col);
+    return static_cast<uint32_t>(row) * static_cast<uint32_t>(width) + static_cast<uint32_t>(col);
 }
 
 // -- pool_math ------------------------------------------------------------------

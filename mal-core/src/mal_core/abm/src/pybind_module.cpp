@@ -406,6 +406,9 @@ std::string api_fixed_reason(const Handle& h, const std::string& path) {
     if (const auto it = api_fixed_table().find(path); it != api_fixed_table().end()) return it->second;
     if (path == "mobility.male_fraction_default" && h.engine && h.engine->host_landscape())
         return "with a hosts landscape the sex comes from the landscape";
+    // The pool law generates the registry from the artefact only: pools given one by one (a scenario) are not derived.
+    if (path.rfind("pools.", 0) == 0 && h.engine && h.engine->pools() && !h.engine->pools()->generated_from_artifact())
+        return "the pools were given one by one (no pool artefact): the pool law does not generate them";
     return "";
 }
 
@@ -799,7 +802,10 @@ py::list read_pools(Handle& h) {
         d["id"] = static_cast<int64_t>(p.id);
         d["pos_x_m"] = static_cast<double>(p.x);
         d["pos_y_m"] = static_cast<double>(p.y);
-        d["cell"] = api_cell(h.engine->aoi(), p.x, p.y);
+        // The cell the pool is indexed by (the grid of the environment), with the same row and column as the cell of
+        // its position: the pool is read where the registry keeps it.
+        d["cell"] = py::make_tuple(static_cast<int64_t>(p.cell / static_cast<uint32_t>(pr->grid_w())),
+                                   static_cast<int64_t>(p.cell % static_cast<uint32_t>(pr->grid_w())));
         d["area_m2"] = static_cast<double>(p.area_m2);
         d["type"] = p.xi == 0.0f ? "permanent" : "temporary";
         d["habitat"] = tn[static_cast<int>(p.type)];
@@ -1361,16 +1367,20 @@ int64_t add_person(Handle& h, const py::dict& d) {
 
 
 // ---- pools and cohorts ----
-uint32_t engine_cell_of(const AOI& aoi, double x, double y) {
-    int32_t r = 0, c = 0;
-    xy_to_cell(aoi, x, y, r, c);               // the single definition (aoi.hpp)
-    return static_cast<uint32_t>(r) * static_cast<uint32_t>(aoi.cells_per_side()) + static_cast<uint32_t>(c);
-}
-
 PoolRuntime& pool_runtime(Handle& h) {
     PoolRuntime* pr = h.engine->pools_mutable();
     if (!pr) refuse("NOT_FOUND", "");
     return *pr;
+}
+
+// The cell of a pool on the grid of the engine (the environment grid the pools are indexed on, PoolWorld::n_cells):
+// the same definition as every other conversion (xy_to_cell, aoi.hpp), with the grid of the pools instead of the
+// dimensions of the AOI, which can differ from the environment by a row or a column.
+uint32_t engine_cell_of(Handle& h, double x, double y) {
+    const PoolRuntime& pr = pool_runtime(h);
+    int32_t r = 0, c = 0;
+    xy_to_cell(static_cast<double>(h.engine->aoi().resolution_m), pr.grid_h(), pr.grid_w(), x, y, r, c);
+    return static_cast<uint32_t>(r) * static_cast<uint32_t>(pr.grid_w()) + static_cast<uint32_t>(c);
 }
 
 PoolWorld& pool_world(Handle& h) { return pool_runtime(h).world_mutable(); }
@@ -1396,8 +1406,8 @@ int64_t add_pool(Handle& h, const py::dict& d) {
     const std::string t = d.contains("type") ? d["type"].cast<std::string>() : "permanent";
     p.xi = t == "permanent" ? 0.0f : 0.5f;
     p.type = PoolType::Open;
-    p.cell = engine_cell_of(h.engine->aoi(), x, y);
     PoolRuntime& pr = pool_runtime(h);
+    p.cell = engine_cell_of(h, x, y);
     const uint32_t id = pr.world_mutable().api_add_pool(p);
     pr.api_pool_added();
     return id;
@@ -1430,7 +1440,10 @@ void edit_pool(Handle& h, int64_t id, const py::dict& c) {
     double a = c.contains("area_m2") ? need_number(c, "area_m2") : p.area_m2;
     check_inside(h, x, y);
     w.api_edit_pool(static_cast<uint32_t>(id), static_cast<float>(x), static_cast<float>(y), static_cast<float>(a),
-                    engine_cell_of(h.engine->aoi(), x, y));
+                    engine_cell_of(h, x, y));
+    // The fields the edit gave are kept when the registry is derived again (a pool of the artefact).
+    pool_runtime(h).api_mark_user_edit(static_cast<uint32_t>(id), c.contains("pos_x_m") || c.contains("pos_y_m"),
+                                       c.contains("area_m2"));
 }
 
 void remove_pool(Handle& h, int64_t id) {

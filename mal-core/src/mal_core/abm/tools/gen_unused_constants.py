@@ -95,6 +95,9 @@ VALIDATION_ONLY = {
     "mating.swarm_radius_m": "a part of the pairing zone, checked to add up with the capture radius",
     # config_validation.py:376, :621 and :638-644: the other part of the pairing zone Z (same check).
     "mating.male_female_detection_distance_m": "a part of the pairing zone, checked to add up with the capture radius",
+    # config_validation.py:680 (the range check of the derived count) and :931 (its property); the dumps
+    # (config_json.cpp, habitat/config.py) write it and nothing computes with it.
+    "habitat_types.num_persistent": "a derived count of the persistent habitat types, checked to lie in [1, the number of types]",
 }
 # Constants the state API refuses whatever the value, with the reason the binding gives (path -> reason).
 # The string constants are refused as a class (change_constant); the one with its own reason is listed here.
