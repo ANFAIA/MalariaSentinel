@@ -7,10 +7,12 @@ Run:  cd mal-core && uv run python tests/abm_state_api/red_check.py
 
 Passes (exit 0) only when the listed tests pass, all the others fail, and every failure is the empty SUT's
 NotImplementedError ("empty SUT: operation '<op>' is not implemented yet"),
-i.e. never a misconfiguration, import error, typo or a wrong assertion.
+i.e. never a misconfiguration, import re
+import error, typo or a wrong assertion.
 """
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import tempfile
@@ -39,7 +41,8 @@ def main() -> int:
     for c in cases:
         name = c.get("name")
         fail = c.find("failure")
-        sid = name.split("_")[1]
+        # A scenario test is test_S<id>_...; every other test (constants, extras) belongs to "extra".
+        sid = name.split("_")[1] if re.match(r"test_S\d+[a-z]*_", name) else "extra"
         if fail is None:
             if c.find("error") is not None:
                 wrong.append((name, "error"))
