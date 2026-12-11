@@ -42,7 +42,7 @@ OPERATIONS: tuple[str, ...] = (
     # engines and run control
     "create_engine", "run_until", "stop_in", "stop_now", "continue_run",
     "launch_held", "release_hold", "wait_idle", "release_all", "completed_days", "is_running",
-    "is_broken", "cli_reference", "consumer_output",
+    "is_broken", "cli_outputs_vs_api", "consumer_output",
     # reading
     "read_state", "read_one", "read_cells", "count_by_cell", "read_constant",
     "read_forcing", "read_edit_log", "read_density_grid", "state_dump",
@@ -528,42 +528,55 @@ class BindingStateApi(EmptyStateApi):
             raise NotImplementedError(f"empty SUT: operation 'read_one({kind})' is not implemented yet")
         return self._call(lambda: self._engines[engine].read_one(kind, id))
 
-    _PUBLIC_STATE = {"TENERAL": "teneral", "MATE_SEEKING": "mate_seeking", "HOST_SEEKING": "host_seeking",
-                     "HOST_APPROACH": "host_approach", "PROBING": "probing", "BLOOD_FED": "fed",
-                     "RESTING": "resting", "EGG_MATURING": "egg_maturing", "GRAVID": "gravid",
-                     "OVIPOSITION_SEEKING": "oviposition_seeking", "OVIPOSITING": "ovipositing"}
+    def cli_outputs_vs_api(self, seed, days):
+        """The reference field run twice: by the compiled command-line program and, aside, through the
+        state API (same C++ code builds the engine and writes the files). Returns the final output files
+        of both runs: {name: sha256} each, plus the exit codes."""
+        import hashlib
+        import json
+        import subprocess
+        import tempfile
+        from pathlib import Path
 
-    @staticmethod
-    def _cell(x, y, rows=8, cols=8, cell_m=1000.0):
-        """Independent oracle of the §2 cell definition (north/west borders inside)."""
-        import math
-        col = min(max(math.floor(x / cell_m), 0), cols - 1)
-        from_south = min(max(math.ceil(y / cell_m) - 1, 0), rows - 1)
-        return (rows - 1 - from_south, col)
+        from mal_core.abm.wrapper import CppAbmWrapper
 
-    def cli_reference(self, seed, days):
-        """Independent oracle: a second engine, read through the raw SoA columns and the
-        engine's own daily counters (not through `read_mosquitos`)."""
-        e = self._m.create_engine(self._spec("reference", seed, 30))
-        e.run_until(days)
-        c = e.raw_adult_columns()
-        ref = e.engine_reference()
-        recs = {}
-        for i, uid in enumerate(c["uid"]):
-            female = c["sex"][i] == 1
-            site = c["site"][i]
-            recs[uid] = {"id": uid, "sex": "female" if female else "male",
-                         "pos_x_m": c["x"][i], "pos_y_m": c["y"][i], "cell": self._cell(c["x"][i], c["y"][i]),
-                         "age_days": ref["completed_days"] - c["age"][i], "gonotrophic_state": self._PUBLIC_STATE[c["gstate"][i]],
-                         "days_in_state": c["timer"][i], "cycles_completed": c["cyc"][i],
-                         "infection_state": {0: "susceptible", 1: "expuesto", 2: "infeccioso"}[c["inf"][i]],
-                         "incubation_progress": c["eip"][i],
-                         "destination_pool": None if c["pool"][i] == 4294967295 else c["pool"][i],
-                         "nights_uninseminated": c["nights"][i] if female else None,
-                         "swarm_status": None if female else ("en sitio" if site >= 0 else ("pendiente" if site == -2 else "suelto")),
-                         "swarm_site_id": site if (not female and site >= 0) else None,
-                         "inseminated": bool(c["insem"][i]) if female else None}
-        return {"completed_days": ref["completed_days"], "adults_alive": ref["adults_alive"], "mosquitos": recs}
+        build = Path(__file__).resolve().parents[2] / "src" / "mal_core" / "abm" / "build"
+        subprocess.run(["ninja", "-C", str(build)], check=True, capture_output=True)   # compile the program
+        spec = self._reference_spec(seed, days)
+        state = {"TENERAL", "HOST_SEEKING", "BLOOD_FED", "RESTING", "GRAVID"}
+        scenario = {
+            "id": "reference", "mode": "report", "seed": seed, "days": days, "z_fixed": spec["z_fixed"] if "z_fixed" in spec else 1.0,
+            "agents": [{"x": a["x"], "y": a["y"], "sex": a["sex"].upper(), "age_days": a.get("age_days", 0),
+                        **({"state": a["state"]} if a.get("state") in state else {}),
+                        **({"inseminated": a["inseminated"]} if "inseminated" in a else {})}
+                       for a in spec["adults"] if "swarm_site" not in a and a.get("state", "HOST_SEEKING") in state],
+            "humans": [{"x": p["x"], "y": p["y"], "state": p.get("state", "SUSCEPTIBLE"), "timer": p.get("timer_days", 0.0)}
+                       for p in spec["people"]],
+            "pools": [{"id": i, "x": p["x"], "y": p["y"], "area_m2": p.get("area_m2", 100.0), "xi": p.get("xi", 0.0),
+                       "type": "Open"} for i, p in enumerate(spec["pools"])],
+            "aquatic": [{"pool_id": c["pool"], "stage": {"pupa": "PUPA", "egg": "EGG"}.get(c["stage"], f"L{c.get('instar', 1)}"),
+                         "count": c["count"], "development": c.get("development", 0.0)} for c in spec["aquatic"]],
+        }
+        out = {}
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "scenario.json").write_text(json.dumps(scenario))
+            for via in ("cli", "api"):
+                d = tmp / via
+                d.mkdir()
+                args = ["--aoi", "state-api", "--bbox", ",".join(map(str, spec["bbox"])), "--resolution-m", "1000",
+                        "--env", spec["env_path"], "--scenario", str(tmp / "scenario.json"), "--days", str(days),
+                        "--seed", str(seed), "--year", "2024", "--month", "6", "--snapshot-every", "1",
+                        "--heuristic-mode", "oracle", "--output", str(d / "ref.tif"), "--emit-cohort-log", str(d / "ref_cohort.json")]
+                w = CppAbmWrapper(binary_path=build / "src" / "mal_abm_fast")
+                if via == "cli":
+                    r = subprocess.run([str(w.binary), "run", *args], capture_output=True, text=True)
+                    rc = r.returncode
+                else:
+                    rc = w._run_through_state_api(args, days, None)["returncode"]
+                out[via] = {"returncode": rc, "files": {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                                                        for p in sorted(d.iterdir())}}
+        return out
 
 
 def make_sut() -> StateApi:

@@ -1,7 +1,10 @@
 """Scenario harness (plan 13.3.1): runs one scenario through the manifest route.
 
 Route (identical to production): ``validate_completeness`` -> ``resolve`` ->
-binary, via ``run_abm_from_manifest(..., scenario=<id>)``.
+``run_abm_from_manifest(..., scenario=<id>)``. The run itself is driven through the state API
+(``mal_abm_state.create_engine_cli``): the engine is built and the files are written by the very code of
+the command line (they are byte-identical, see S0a), and the observables that the files do not carry are
+read from the engine. ``MAL_SCENARIO_ROUTE=cli`` runs the compiled program instead.
 
 Step 0/1 scope: load and expand a scenario, run it, collect the observables
 the current chain exposes (daily cohort log, adult-cell COG bands, transmission
@@ -21,6 +24,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import os
 import shutil
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -30,6 +34,7 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[6]
 SCENARIOS_DIR = Path(__file__).resolve().parent
+ROUTE = os.environ.get("MAL_SCENARIO_ROUTE", "api")     # "api": the state API drives the run; "cli": the program
 AOI_SLUG = "accra-synth-10x10"
 AOI_BBOX = "-0.2,5.7,-0.10971147034573944,5.789842104336081"
 CELL_M = 1000.0                  # cell side of the synthetic AOI (m)
@@ -398,6 +403,9 @@ def _run_engine_once(
             output_dir=out_dir,
             enable_transmission=enable_transmission,
             debug=debug,
+            via_api=(ROUTE == "api"),
+            observe=(["emergence"] if any(e.get("kind") == "emergence_at_pool"
+                                          for e in run_spec.get("expectations", [])) else None),
         )
     finally:
         if original is not None:
@@ -866,50 +874,6 @@ def _emergence_positions(out_dir: Path, stem: str, n_seeded: int) -> list[list[f
             if uid not in seeded and ("pool_id" not in first.columns or r.pool_id >= 0)]
 
 
-def emergence_positions_via_api(spec: dict[str, Any]) -> list[list[float]] | None:
-    """(x, y) of every adult that was not seeded, at the first day it exists,
-    read through the state API (``mal_abm_state``) on the synthetic AOI. None
-    when the binding is not built. Runs in a child process: the module links its
-    own Arrow, which cannot share a process with ``pyarrow``."""
-    import subprocess
-    import sys
-
-    build = REPO_ROOT / "mal-core" / "src" / "mal_core" / "abm" / "build" / "src"
-    if not build.is_dir():
-        return None
-    env = DATA_ROOT / AOI_SLUG / f"{AOI_SLUG}_regional_2024_2024_env.nc"
-    s = {
-        "seed": int(spec["seed"]), "days": int(spec["days"]), "env_path": str(env),
-        "bbox": [float(v) for v in AOI_BBOX.split(",")], "resolution_m": int(CELL_M),
-        "pools": [{k: p[k] for k in ("x", "y", "area_m2", "xi") if k in p} for p in spec.get("pools", [])],
-        "aquatic": [{"stage": a["stage"], "count": a["count"], "pool": a["pool_id"],
-                     "development": a.get("development", 0.0), "instar": a.get("instar", 0)}
-                    for a in spec.get("aquatic", [])],
-        "adults": [{"x": a["x"], "y": a["y"], "sex": str(a.get("sex", "female")).lower(),
-                    "state": a.get("state", "HOST_SEEKING")} for a in spec.get("agents", [])],
-        "people": [{"x": p["x"], "y": p["y"]} for p in spec.get("humans", [])],
-        "swarm_sites": [], "z_fixed": spec.get("z_fixed", 1.0),
-    }
-    code = (
-        "import sys, json\n"
-        f"sys.path.insert(0, {str(build)!r})\n"
-        "import mal_abm_state as m\n"
-        "s = json.loads(sys.stdin.read())\n"
-        "n = len(s['adults']); e = m.create_engine(s); first = {}\n"
-        "for d in range(1, s['days'] + 1):\n"
-        "    e.run_until(d)\n"
-        "    for r in e.read_mosquitos():\n"
-        "        first.setdefault(r['id'], [float(r['pos_x_m']), float(r['pos_y_m'])])\n"
-        "print('RESULT' + json.dumps([p for u, p in sorted(first.items()) if u >= n]))\n"
-    )
-    out = subprocess.run([sys.executable, "-c", code], input=json.dumps(s), capture_output=True,
-                         text=True, check=False)
-    for line in out.stdout.splitlines():
-        if line.startswith("RESULT"):
-            return json.loads(line[len("RESULT"):])
-    return None
-
-
 def bite_metrics(obs: dict[str, Any]) -> dict[str, float]:
     """Metrics of the non-human bites (E28, E-DF) from the run manifest and the
     cohort log. ``h_given_human_round`` is the human fraction CONDITIONAL on a
@@ -1062,8 +1026,9 @@ def _collect_pool_observables(out_dir: Path, seed: int, spec: dict[str, Any]) ->
 
     obs["metrics"].update(swarm_metrics(out_dir, stem, obs))
     pos = _emergence_positions(out_dir, stem, len(spec.get("agents", [])) + len(spec.get("females", [])))
-    if pos is None and any(e.get("kind") == "emergence_at_pool" for e in spec.get("expectations", [])):
-        pos = emergence_positions_via_api(spec)   # the state API makes it observable without --debug
+    observed = out_dir / f"{stem}_api_observed.json"
+    if pos is None and observed.exists():          # read through the state API, without --debug
+        pos = json.loads(observed.read_text()).get("emergence_positions")
     if pos is not None:
         obs["emergence_positions"] = pos
     return obs

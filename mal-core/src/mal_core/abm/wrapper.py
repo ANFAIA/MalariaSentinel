@@ -91,7 +91,8 @@ class CppAbmWrapper:
             flags[name] = {"type": tmap.get(ftype, str), "default": None, "help": desc}
         return flags
 
-    def run(self, _timeout: int | None = None, **flags) -> dict[str, Any]:
+    def run(self, _timeout: int | None = None, via_api: bool = False, observe: list[str] | None = None,
+            **flags) -> dict[str, Any]:
         """Run the binary in its ``run`` subcommand with the given flags.
 
         Keyword names become dashed command-line flags; ``None`` values are
@@ -113,7 +114,45 @@ class CppAbmWrapper:
                     cmd.append(cli)
             else:
                 cmd.extend([cli, str(value)])
+        if via_api:
+            return self._run_through_state_api(cmd[2:], int(flags["days"]), _timeout, observe,
+                                               str(Path(str(flags["output"])).with_suffix("")) + "_api_observed.json")
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=_timeout, check=False)
+        return {"stdout": result.stdout, "stderr": result.stderr, "returncode": result.returncode}
+
+    def _run_through_state_api(self, argv: list[str], days: int, timeout: int | None,
+                               observe: list[str] | None = None, observed_path: str | None = None) -> dict[str, Any]:
+        """The same run, built and written by the same C++ code (``run_cli``), but driven through the
+        state API (``mal_abm_state``): create the engine from the command-line arguments, run the days,
+        write the outputs. Done in a child process: the module links its own Arrow, which cannot share a
+        process with pyarrow."""
+        import json
+        import sys
+
+        build = Path(__file__).resolve().parent / "build" / "src"
+        code = (
+            "import sys, json\n"
+            f"sys.path.insert(0, {str(build)!r})\n"
+            "import mal_abm_state as m\n"
+            "a = json.loads(sys.stdin.read())\n"
+            "e = m.create_engine_cli(a['argv'])\n"
+            "obs = {}\n"
+            "if 'emergence' in a['observe']:\n"
+            "    seeded = len(e.read_mosquitos()); first = {}\n"
+            "    for d in range(1, a['days'] + 1):\n"
+            "        e.run_until(d)\n"
+            "        for r in e.read_mosquitos():\n"
+            "            first.setdefault(r['id'], [float(r['pos_x_m']), float(r['pos_y_m'])])\n"
+            "    obs['emergence_positions'] = [p for u, p in sorted(first.items()) if u >= seeded]\n"
+            "e.run_until(a['days'])\n"
+            "e.write_outputs()\n"
+            "if a['observe']:\n"
+            "    open(a['observed_path'], 'w').write(json.dumps(obs))\n"
+        )
+        result = subprocess.run([sys.executable, "-c", code],
+                                input=json.dumps({"argv": argv, "days": days, "observe": observe or [],
+                                                  "observed_path": observed_path}),
+                                capture_output=True, text=True, timeout=timeout, check=False)
         return {"stdout": result.stdout, "stderr": result.stderr, "returncode": result.returncode}
 
     def get_flags_schema(self) -> dict[str, dict[str, Any]]:
@@ -136,6 +175,8 @@ def run_abm_from_manifest(
     worktree: str | Path | None = None,
     scenario: str | None = None,
     use_lc_artifact: bool | None = None,
+    via_api: bool = False,
+    observe: list[str] | None = None,
     **kwargs,
 ) -> dict[str, Any]:
     """Run ABM using manifest to resolve data paths.
@@ -319,6 +360,6 @@ def run_abm_from_manifest(
 
     log.info("Running ABM for %s (year=%d, seed=%d)", aoi, year, seed)
     wrapper = CppAbmWrapper(worktree=worktree)
-    result = wrapper.run(**flags, _timeout=timeout)
+    result = wrapper.run(**flags, _timeout=timeout, via_api=via_api, observe=observe)
 
     return {"output_path": str(output_path), **result}

@@ -9,26 +9,18 @@ from abm_state_dsl import *  # noqa: F401,F403
 from abm_state_dsl import REFERENCE_GRID, SEEDS_20, expected_cell  # noqa: F401
 
 
-def test_S0a_el_binding_devuelve_lo_que_calcula_el_motor(w):
-    """S0a — El binding devuelve lo que calcula el motor
+def test_S0a_el_binding_da_las_mismas_salidas_que_la_linea_de_comandos(w):
+    """S0a — El binding da las mismas salidas que la línea de comandos
 
-    Dado el campo de referencia con semilla 7, creado por el programa cliente
-    Cuando avanzo 3 días y leo el recuento de mosquitos vivos, los días completados y un mosquito por su identificador
-    Entonces el recuento, los días completados y el mosquito coinciden con los que da el propio motor en esa ejecución
-      Y los valores tienen el tipo esperado (entero, real, lista)
+    Dado el campo de referencia con semilla 7
+    Cuando lo ejecuto 3 días por el programa de línea de comandos, compilado y lanzado como siempre, y, aparte, por la API
+    Entonces los archivos de salida finales de las dos ejecuciones son los mismos y cada uno es idéntico, byte a byte
     """
-    given_reference_field(w, seed=7)
-    when_run_until(w, 3)
-    state = when_read(w, "mosquitos")
-    ref = reference_output(w, seed=7, days=3)
-    assert isinstance(state["items"], list)
-    assert state["completed_days"] == completed_days(w) == ref["completed_days"] == 3
-    assert len(state["items"]) == ref["adults_alive"]
-    first = state["items"][0]
-    one = when_read_one(w, "mosquito", first["id"])
-    assert one == ref["mosquitos"][first["id"]]
-    assert isinstance(one["pos_x_m"], float) and isinstance(one["age_days"], int)
-    assert isinstance(one["gonotrophic_state"], str)
+    runs = outputs_of_cli_and_api(w, seed=7, days=3)
+    assert runs["cli"]["returncode"] == runs["api"]["returncode"] == 0
+    assert runs["cli"]["files"], "the command-line run wrote no files"
+    assert sorted(runs["cli"]["files"]) == sorted(runs["api"]["files"])
+    assert runs["cli"]["files"] == runs["api"]["files"]
 
 
 def test_S0b_un_fallo_del_motor_llega_al_cliente_como_error(w):

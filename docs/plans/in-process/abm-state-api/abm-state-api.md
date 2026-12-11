@@ -131,14 +131,13 @@ Sin escenario, a propósito: el visualizador en tiempo real y la red (P5); la va
 
 ### Binding
 
-**S0a — El binding devuelve lo que calcula el motor**
+**S0a — El binding da las mismas salidas que la línea de comandos**
 ```
-Dado el campo de referencia con semilla 7, creado por el programa cliente
-Cuando avanzo 3 días y leo el recuento de mosquitos vivos, los días completados y un mosquito por su identificador
-Entonces el recuento, los días completados y el mosquito coinciden con los que da el propio motor en esa ejecución
-  Y los valores tienen el tipo esperado (entero, real, lista)
+Dado el campo de referencia con semilla 7
+Cuando lo ejecuto 3 días por el programa de línea de comandos, compilado y lanzado como siempre, y, aparte, por la API
+Entonces los archivos de salida finales de las dos ejecuciones son los mismos y cada uno es idéntico, byte a byte
 ```
-Es la primera prueba: si falla, ningún otro escenario es interpretable. "El propio motor" es la salida de la misma ejecución por el programa de línea de comandos existente.
+Es la primera prueba: si falla, ningún otro escenario es interpretable. La API construye el motor y escribe los archivos con el mismo código que la línea de comandos (`run_cli`); esta prueba lo demuestra.
 
 **S0b — Un fallo del motor llega al cliente como error**
 ```
@@ -995,7 +994,7 @@ Todo en Python a través del binding pybind11 (D2). Una prueba que pasa en C++ p
 | P1a | Módulo pybind11 mínimo y aditivo; parada y lectura; `born_day`; marcador "sin días"; motor roto; índice por celda de mosquitos, charcas y enjambres (con coste cero si no se usa); ocupación por sitio; inventario de constantes sin uso; gancho de prueba para parar dentro de un día. Sin cambiar ninguna salida existente. | S0–S20 (todos los sufijos), S22–S23b, S26, S44a, S45a, S45b |
 | P1b | Convención única métrica de celda (rejilla de densidad, disparo de brote y semillas); el motor rechaza la siembra por encima de la capacidad; regeneración de los golden con diff revisado. | S21a–S21c, S43d |
 | P2 | Migrar la animación y los volcados de depuración a la API, con adaptador de bases de día. | S24, S25 |
-| P3 | Migrar el harness de escenarios a la API; las métricas `pending` pasan a observables. Los escenarios con constantes por entorno siguen por subproceso hasta P4. | S24 sobre el harness; los 32 escenarios actuales usando la API |
+| P3 | Migrar el harness de escenarios a la API; las métricas `pending` pasan a observables. **Hecha:** la línea de comandos es ahora una función (`run_cli`) con un gancho; la API construye el motor y escribe los archivos con ese mismo código (`create_engine_cli`, `write_outputs`), y el harness conduce cada ejecución por la API (`ROUTE="api"`). La emergencia de E07 se lee del motor sin `--debug`. | S0a (salidas idénticas a la línea de comandos); los 32 escenarios por la API |
 | P3b | Identificadores estables de charcas, cohortes y enjambres (D8). | previo a P4; S16–S18 con ids estables |
 | P4 | Copia de la configuración por motor (~75 sitios; referencias `static const` incluidas); capa de sobrescritura del forzamiento por motor; edición de constantes y entidades (un macho cuyo sitio se quita pasa a suelto); límites; registro de ediciones. | S27–S42k, S43a–S43c, S43e–S43h, S44b, S46 |
 | P5 | Red y visualizador en tiempo real. | por definir |
@@ -1067,6 +1066,8 @@ Equivalencias de numeración: la v1 tenía S1–S22 (sin S0); la v2 añadió S0 
 | 2026-12-10 | S32b, S36e | huevos presentes al final del día 3 | al final del día 2 (los huevos eclosionan en dos días; el día 3 ambos brazos dan 0) | Verificación del fixture; aprobado por el autor |
 | 2026-12-10 | S25 | temporal, pendiente de demostrar | equivalencia demostrada: la animación y la vista de depuración leídas por la vista de estado compartida (`state_view`) dan el mismo contenido que la lectura directa anterior; queda para retirar cuando el autor lo decida | P2 |
 | 2026-12-10 | S28b | cambiar una constante booleana marcada "usada" | retirado: ninguna constante booleana está en uso (la única, `aestivation_supported`, no se lee); si una constante booleana pasa a usarse, se escribe de nuevo | Decisión del autor |
+| 2026-12-11 | S0a | el recuento, los días y un mosquito coinciden con un segundo motor del binding; tipos esperados | los archivos de salida finales de una ejecución por la línea de comandos compilada y de otra por la API son idénticos byte a byte (la API usa el mismo código para construir y escribir) | Decisión del autor |
+| 2026-12-11 | P3 | solo E07 pasaba a la API; el resto seguía por el manifiesto | la línea de comandos se convierte en `run_cli` con un gancho (`RunHook`); la API (`create_engine_cli`, `write_outputs`) construye y escribe con ese código; el harness corre los 32 escenarios por la API. Todos los archivos de las ejecuciones por la API son idénticos a los de la línea de comandos (E07 comprobado archivo a archivo; el resto, por sus pruebas) | Decisión del autor |
 | 2026-12-11 | S26, D4 | coste sin uso: cociente de tiempos ≤ 1,02 | retirados (decisión del autor) | Decisión del autor |
 | 2026-12-11 | S4b | ejecutar con 1 hilo dos veces y con 4 una tercera | ejecutar tres veces (el número de hilos confundía y es un ajuste de ejecución) | Decisión del autor |
 | 2026-12-11 | S35b | X conserva solo el identificador nuevo | X, infecciosa, además conserva su sexo, su estado y los días que le quedan (antes volvía susceptible); el test se escribió antes y falló con el comportamiento anterior | Decisión del autor |

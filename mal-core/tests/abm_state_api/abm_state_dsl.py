@@ -260,9 +260,10 @@ def consumer_output(w: World, consumer: str, seed: int, via: str):
     return w.sut.consumer_output(consumer, seed, via)
 
 
-def reference_output(w: World, seed: int, days: int):
-    """Independent oracle: what the existing command-line run produces for the same seed."""
-    return w.sut.cli_reference(seed=seed, days=days)
+def outputs_of_cli_and_api(w: World, seed: int, days: int):
+    """The reference field run by the compiled command-line program and, aside, through the state API:
+    {"cli": {...}, "api": {...}} with the exit code and the sha256 of every final output file."""
+    return w.sut.cli_outputs_vs_api(seed=seed, days=days)
 
 
 def completed_days(w: World, engine: str | None = None) -> int:

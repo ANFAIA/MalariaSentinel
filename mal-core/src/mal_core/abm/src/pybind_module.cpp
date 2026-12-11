@@ -32,6 +32,8 @@
 #include <regex>
 #include <sstream>
 #include <set>
+#include <functional>
+#include "mal_abm_fast/run_cli.hpp"
 
 namespace py = pybind11;
 using namespace mal_abm_fast;
@@ -83,6 +85,8 @@ const char* state_name(uint8_t s) {
     throw std::runtime_error(token + ": " + msg);
 }
 
+struct CliHook;                              // the command-line run the state API drives (create_engine_cli)
+
 // Engine handle: the run is a loop of whole days. The stop flag is honoured only at a
 // day boundary; the engine is read or edited only while no day is being computed.
 struct Handle {
@@ -113,7 +117,11 @@ struct Handle {
     struct DayRecord { int day; int64_t adults, births, deaths, immatures, bitten; std::map<std::string, int64_t> pbs; };
     std::vector<DayRecord> history;
 
-    ~Handle() { release_all(); }
+    // The engine of a command-line run (create_engine_cli) is owned by that run; it writes the same outputs.
+    std::shared_ptr<CliHook> cli;
+    std::function<void(int)> cli_after_day;
+    std::function<void()> cli_finish;
+    ~Handle();
 
     int completed() const { return (engine->current_date() - start).count(); }
 
@@ -160,7 +168,9 @@ struct Handle {
         sp.male_daily_survival = fresh.male_daily_survival;
         sub.set_species(sp);
         if (cfg_dirty) { refresh_constants(); cfg_dirty = false; }
+        const int day_index = completed();
         engine->step();
+        if (cli_after_day) cli_after_day(day_index);     // what the command line writes after each day
     }
     void join() { if (worker.joinable()) worker.join(); }
 
@@ -414,6 +424,100 @@ std::unique_ptr<Handle> create_engine(const py::dict& spec) {
     const int64_t cap = get<int64_t>(spec, "population_limit", 0);
     if (cap > 0) h->engine->set_max_population(cap);
     return h;
+}
+
+// The command-line run, driven from the state API: the same code builds the engine and writes the files.
+struct CliHook : RunHook {
+    std::mutex m;
+    std::condition_variable cv;
+    bool ready = false, ended = false, close = false;
+    int rc = 0;
+    std::string msg;
+    Engine* eng = nullptr;
+    std::chrono::sys_days start{};
+    int days = 0;
+    std::function<void(int)> after_day;
+    std::function<void()> finish;
+    std::thread thread;
+
+    void drive(Engine& engine, int d, std::chrono::sys_days s, const std::function<void(int)>& ad,
+               const std::function<void()>& fin) override {
+        {
+            std::lock_guard<std::mutex> lk(m);
+            eng = &engine; start = s; days = d; after_day = ad; finish = fin; ready = true;
+        }
+        cv.notify_all();
+        std::unique_lock<std::mutex> lk(m);
+        cv.wait(lk, [&] { return close; });          // the run's locals stay alive until the handle closes
+    }
+};
+
+Handle::~Handle() {
+    release_all();
+    if (cli) {
+        engine.release();                            // owned by the command-line run
+        { std::lock_guard<std::mutex> lk(cli->m); cli->close = true; }
+        cli->cv.notify_all();
+        if (cli->thread.joinable()) cli->thread.join();
+    }
+}
+
+std::unique_ptr<Handle> create_engine_cli(const std::vector<std::string>& args) {
+    auto h = std::make_unique<Handle>();
+    h->cli = std::make_shared<CliHook>();
+    std::shared_ptr<CliHook> hook = h->cli;
+    {
+        py::gil_scoped_release nogil;
+        std::lock_guard<std::mutex> cfg_lock(Handle::cfg_mutex());
+        mutable_config_for_state_api() = pristine_config();
+        std::vector<std::string> argv_s{"mal_abm_fast", "run"};
+        argv_s.insert(argv_s.end(), args.begin(), args.end());
+        hook->thread = std::thread([hook, argv_s]() mutable {
+            std::vector<char*> av;
+            for (auto& s : argv_s) av.push_back(s.data());
+            try {
+                hook->rc = run_cli(static_cast<int>(av.size()), av.data(), hook.get());
+            } catch (const RunFailed& f) {
+                hook->rc = f.code;
+            } catch (const std::exception& e) {
+                hook->rc = 1; hook->msg = e.what();
+            }
+            { std::lock_guard<std::mutex> lk(hook->m); hook->ended = true; }
+            hook->cv.notify_all();
+        });
+        std::unique_lock<std::mutex> lk(hook->m);
+        hook->cv.wait(lk, [&] { return hook->ready || hook->ended; });
+    }
+    if (!hook->ready) {
+        if (hook->thread.joinable()) hook->thread.join();
+        h->cli.reset();
+        refuse("ENGINE_FAILED", "the command-line run did not start (code " + std::to_string(hook->rc) + ") " + hook->msg);
+    }
+    h->engine.reset(hook->eng);
+    h->start = hook->start;
+    h->max_days = hook->days;
+    h->cli_after_day = hook->after_day;
+    h->cli_finish = hook->finish;
+    h->cfg = pristine_config();
+    if (HumanCompartmentGrid* g = h->engine->human_population_mutable()) {
+        h->mobility = make_mobility_config(load_config().mobility);
+        h->mobility_on = h->mobility.enabled();
+        (void)g;
+    }
+    Handle* hp = h.get();
+    h->engine->set_forcing_hook([hp](int32_t day_index, ClimateEngine& c) {
+        for (const auto& o : hp->overrides)
+            if (day_index + 1 >= o.from_day && static_cast<size_t>(o.cell) < c.rain_mutable().size()) c.rain_mutable()[static_cast<size_t>(o.cell)] = static_cast<float>(o.value);
+    });
+    h->log = py::list();
+    return h;
+}
+
+// The files the command line writes at the end of the run (final snapshot, cohort log, run manifest...).
+void write_outputs(Handle& h) {
+    h.guard_idle();
+    if (!h.cli_finish) refuse("NOT_IMPLEMENTED", "write_outputs(engine not built from the command line)");
+    h.cli_finish();
 }
 
 py::list read_mosquitos(Handle& h) {
@@ -1266,26 +1370,6 @@ py::dict edit_entity(Handle& h, const std::string& kind, const py::object& ident
     return out;
 }
 
-// Raw columns of the adult SoA, as the engine stores them (no derived fields): the
-// independent oracle the tests compare the state reading against.
-py::dict raw_adult_columns(const Handle& h) {
-    const MosquitoSoA& s = h.engine->submodel().soa();
-    py::list uid, sex, x, y, row, col, age, gstate, timer, site, insem, cyc, inf, eip, pool, nights;
-    for (int64_t i = 0; i < s.n_alive; ++i) {
-        if (s.stage[i] != 1) continue;
-        uid.append(s.uid[i]); sex.append(static_cast<int>(s.sex[i]));
-        x.append(static_cast<double>(s.pos_x[i])); y.append(static_cast<double>(s.pos_y[i]));
-        row.append(static_cast<int>(s.row[i])); col.append(static_cast<int>(s.col[i]));
-        age.append(static_cast<int>(s.born_day[i]));
-        timer.append(static_cast<int>(s.gonotrophic_timer[i])); site.append(static_cast<int>(s.swarm_site_id[i])); insem.append(static_cast<int>(s.inseminated[i]));
-        cyc.append(static_cast<int>(s.gonotrophic_cycles[i])); inf.append(static_cast<int>(s.vector_state[i])); eip.append(static_cast<double>(s.parasite_eip_progress[i])); pool.append(static_cast<int64_t>(s.target_pool_id[i])); nights.append(static_cast<int>(s.nights_uninseminated[i])); gstate.append(state_name(s.gonotrophic_state[i]));
-    }
-    py::dict d;
-    d["uid"] = uid; d["sex"] = sex; d["x"] = x; d["y"] = y; d["row"] = row; d["col"] = col;
-    d["age"] = age; d["gstate"] = gstate; d["timer"] = timer; d["site"] = site; d["insem"] = insem; d["cyc"] = cyc; d["inf"] = inf; d["eip"] = eip; d["pool"] = pool; d["nights"] = nights;
-    return d;
-}
-
 }  // namespace
 
 // Reading by kind: one entry point for the single read, the read by cells and the marks.
@@ -1352,13 +1436,13 @@ PYBIND11_MODULE(mal_abm_state, m) {
         .def("max_days", [](const Handle& h) { return h.max_days; })
         .def("completed_days", &Handle::completed)
         .def("read_mosquitos", &read_mosquitos)
-        .def("raw_adult_columns", [](const Handle& h) { return raw_adult_columns(h); })
         .def("read_people", &read_people)
         .def("read_bites", &read_bites, py::arg("day") = -1)
         .def("read_pools", &read_pools)
         .def("read_cohorts", &read_cohorts)
         .def("read_swarms", &read_swarms)
         .def("read_stats", &read_stats)
+        .def("write_outputs", &write_outputs)
         .def("read_one", &read_one, py::arg("kind"), py::arg("id"))
         .def("read_in_cells", &read_in_cells, py::arg("kind"), py::arg("cells"))
         .def("read_mark", &read_mark, py::arg("kind"))
@@ -1382,18 +1466,7 @@ PYBIND11_MODULE(mal_abm_state, m) {
         .def("read_edit_log", [](Handle& h) { return py::list(h.log); })
         .def("add_entity", &add_entity)
         .def("remove_entity", &remove_entity)
-        .def("edit_entity", &edit_entity)
-        // Oracle for tests: the engine's own counters, read by another path than read_mosquitos.
-        .def("engine_reference", [](const Handle& h) {
-            py::dict d;
-            d["completed_days"] = h.completed();
-            d["adults_alive"] = h.engine->last_day_stats().n_adults;
-            d["matings"] = h.engine->last_day_stats().n_matings;
-            d["assigned"] = h.engine->last_day_stats().n_males_assigned;
-            d["occupied"] = h.engine->last_day_stats().n_sites_occupied;
-            d["arrivals"] = h.engine->last_day_stats().n_swarm_arrivals;
-            d["uninsem"] = h.engine->last_day_stats().n_females_uninseminated;
-            return d;
-        });
+        .def("edit_entity", &edit_entity);
+    m.def("create_engine_cli", &create_engine_cli, py::arg("args"));
     m.def("create_engine", &create_engine, py::arg("spec"));
 }

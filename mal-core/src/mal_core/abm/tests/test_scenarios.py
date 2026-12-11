@@ -140,12 +140,12 @@ def test_e07_adults_emerge_at_the_pool_position(tmp_path):
 
 
 def test_e07_emergence_is_observable_through_the_state_api_without_debug():
-    """GATE (E07 via the state API, P3). The emergence positions no longer need
-    ``--debug``: the state API reads them from the engine; same expectation."""
-    pos = h.emergence_positions_via_api(h.load_spec("E07"))
-    if pos is None:
-        pytest.skip("mal_abm_state is not built")
-    (res,) = h.evaluate(h.load_spec("E07"), {"emergence_positions": pos})["expectations"]
+    """GATE (E07 through the state API). The emergence positions need no ``--debug``: the run is driven
+    through the API, which reads them from the engine; same expectation."""
+    (run,) = runs_of("E07")
+    assert h.ROUTE == "api"
+    obs = h._collect_pool_observables(run.out_dir, int(run.spec["seed"]), run.spec)
+    (res,) = h.evaluate(run.spec, obs)["expectations"]
     assert res["status"] == "pass", res
     assert res["detail"]["n_emerged"] > 0 and res["detail"]["max_distance_m"] <= 1.0
 
