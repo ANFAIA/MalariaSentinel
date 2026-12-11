@@ -41,6 +41,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <tuple>
 #include <vector>
 
 #include "mal_abm_fast/config.hpp"
@@ -91,6 +92,19 @@ double shoreline_m(int n_wet, int dry_neighbours, double side_m);
 double block_area_km2(int64_t iy, double block_degrees);
 }  // namespace pool_math
 
+/// Identity of a generated pool: its block (ix, iy), its type and its index j within (block, type). The seed of
+/// (block, type, j) does not depend on the constants of the generation, so the key of a pool survives a change of
+/// n0, of the area law or of xi (the re-derivation at the day boundary matches the pools by key).
+struct PoolKey {
+    int32_t ix = 0;
+    int32_t iy = 0;
+    uint32_t type = 0;
+    uint32_t j = 0;
+    friend bool operator<(const PoolKey& a, const PoolKey& b) {
+        return std::tie(a.ix, a.iy, a.type, a.j) < std::tie(b.ix, b.iy, b.type, b.j);
+    }
+};
+
 /// The flat array of pools (ids = indices).
 class PoolRegistry {
 public:
@@ -100,6 +114,9 @@ public:
     /// Throws std::runtime_error if the artefact's block_degrees differs from cfg.block_degrees.
     static PoolRegistry generate(const PoolArtifact& artifact, const PoolsCfg& cfg, uint64_t seed,
                                  const GridGeometry& geometry);
+    /// The same, and `keys` receives the key of every pool (keys[i] is the key of the pool with id i).
+    static PoolRegistry generate(const PoolArtifact& artifact, const PoolsCfg& cfg, uint64_t seed,
+                                 const GridGeometry& geometry, std::vector<PoolKey>& keys);
 
     /// Explicit pools (scenarios, tests). Sorted by id; ids must be 0..n-1
     /// (throws std::invalid_argument otherwise).

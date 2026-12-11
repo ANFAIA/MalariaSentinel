@@ -73,7 +73,9 @@ PoolRuntime::PoolRuntime(const AOI& aoi, int32_t h, int32_t w,
     const ModelConfig& cfg = load_config();
 
     const GridGeometry geo = engine_geometry(aoi, h_, w_);
+    geo_ = geo;
     PoolRegistry registry;
+    std::vector<PoolKey> keys;
     if (spec_ && !spec_->pools.empty()) {
         std::vector<Pool> pools;
         pools.reserve(spec_->pools.size());
@@ -90,9 +92,9 @@ PoolRuntime::PoolRuntime(const AOI& aoi, int32_t h, int32_t w,
         }
         registry = PoolRegistry::from_explicit(std::move(pools));
     } else if (!options.artifact_path.empty()) {
-        const PoolArtifact art =
-            read_pool_artifact(options.artifact_path, cfg.contracts.habitat);
-        registry = PoolRegistry::generate(art, cfg.pools, options.run_seed, geo);
+        PoolArtifact art = read_pool_artifact(options.artifact_path, cfg.contracts.habitat);
+        registry = PoolRegistry::generate(art, cfg.pools, options.run_seed, geo, keys);
+        artifact_ = std::move(art);
     } else {
         throw std::runtime_error(
             "the pool route needs --lc-class-fractions <lc_class_fractions_100m.nc> "
@@ -111,12 +113,94 @@ PoolRuntime::PoolRuntime(const AOI& aoi, int32_t h, int32_t w,
             }
         }
     }
+    for (size_t i = 0; i < keys.size(); ++i) {
+        id_of_[keys[i]] = static_cast<uint32_t>(i);
+        derived_[keys[i]] = registry.pools()[i];
+    }
+    derived_cfg_ = cfg.pools;
     const size_t n_cells = static_cast<size_t>(h_) * static_cast<size_t>(w_);
     world_ = std::make_unique<PoolWorld>(std::move(registry), n_cells,
                                          cfg.oviposition.perception_radius_m);
     wet_days_.assign(world_->size(), 0);
     wet_run_.assign(world_->size(), 0);
     long_runs_.assign(world_->size(), 0);
+}
+
+namespace {
+
+bool same_derived(const Pool& a, const Pool& b) {
+    return a.x == b.x && a.y == b.y && a.area_m2 == b.area_m2 && a.xi == b.xi && a.cell == b.cell;
+}
+
+// The pool constants that the generation reads (config.hpp PoolsCfg): equal values derive the same registry.
+bool same_pools_cfg(const PoolsCfg& a, const PoolsCfg& b) {
+    return a.n0_per_km2 == b.n0_per_km2 && a.area_ln_mu == b.area_ln_mu && a.area_ln_sigma == b.area_ln_sigma &&
+           a.area_min_m2 == b.area_min_m2 && a.area_max_m2 == b.area_max_m2 &&
+           a.area_xi_correlation == b.area_xi_correlation && a.block_degrees == b.block_degrees &&
+           a.water_block_min_fraction == b.water_block_min_fraction && a.shoreline_width_m == b.shoreline_width_m;
+}
+
+}  // namespace
+
+void PoolRuntime::refresh_registry(std::vector<uint32_t>& removed) {
+    if (!artifact_) return;
+    if (same_pools_cfg(derived_cfg_, load_config().pools)) return;   // an edit of another constant derives nothing
+    derived_cfg_ = load_config().pools;
+    std::vector<PoolKey> keys;
+    const PoolRegistry fresh = PoolRegistry::generate(*artifact_, load_config().pools, run_seed_, geo_, keys);
+    const std::vector<Pool>& fp = fresh.pools();
+    std::map<PoolKey, uint32_t> at;   // key -> index in the fresh registry
+    for (uint32_t i = 0; i < keys.size(); ++i) at.emplace(keys[i], i);
+    PoolWorld& w = *world_;
+
+    // 1. The pools the configuration no longer derives are removed, with their cohorts (one pass over the bank).
+    std::vector<uint8_t> gone(w.size(), 0);
+    for (const auto& [key, id] : id_of_) {
+        if (at.count(key) != 0 || w.removed(id)) continue;
+        gone[id] = 1;
+        retired_.insert(id);
+        removed.push_back(id);
+    }
+    for (const uint32_t id : removed) w.api_remove_pool(id);
+    if (!removed.empty()) bank_.api_remove_pools(gone);
+
+    // 2. The pools it derives: a new key is added, a retired one is restored, and an active one takes the derived values
+    // only where the configuration changed them (an edit of the state API is kept otherwise). A pool that the state
+    // API removed stays removed.
+    std::vector<std::pair<uint32_t, Pool>> to_set;
+    std::vector<std::pair<PoolKey, Pool>> to_add;
+    for (const auto& [key, i] : at) {
+        const Pool& d = fp[i];
+        const auto known = id_of_.find(key);
+        if (known == id_of_.end()) {
+            to_add.emplace_back(key, d);
+            continue;
+        }
+        const uint32_t id = known->second;
+        if (w.removed(id)) {
+            if (retired_.count(id) == 0) continue;
+            w.api_restore_pool(id);
+            retired_.erase(id);
+            to_set.emplace_back(id, d);
+            continue;
+        }
+        const auto old = derived_.find(key);
+        if (old == derived_.end() || !same_derived(old->second, d)) to_set.emplace_back(id, d);
+    }
+    for (const auto& [id, d] : to_set) w.api_set_derived(id, d);
+    if (!to_add.empty()) {
+        std::vector<Pool> batch;
+        batch.reserve(to_add.size());
+        for (const auto& [key, d] : to_add) batch.push_back(d);
+        const uint32_t first = w.api_add_pools(batch);
+        for (size_t t = 0; t < to_add.size(); ++t) id_of_[to_add[t].first] = first + static_cast<uint32_t>(t);
+        api_pool_added();
+    }
+    if (!to_set.empty() || !to_add.empty()) w.api_reindex();
+
+    // 3. The configuration of today is the derivation the next day compares with.
+    derived_.clear();
+    for (const auto& [key, i] : at) derived_.emplace(key, fp[i]);
 }
 
 const std::vector<float>& PoolRuntime::day_rain(int day, const std::vector<float>& climate_rain) {

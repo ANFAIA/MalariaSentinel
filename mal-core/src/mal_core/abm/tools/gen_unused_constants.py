@@ -94,6 +94,17 @@ API_FIXED = {
     # that frame reaches no picture, and no state reads it.
     "urban.rain_pools_built_damage":
         "read only by the GIF renderer: its pluvial mask is cached at the first frame",
+    # The default cell size of the AOI and of the command line (wire.hpp AOI::resolution_m, run_cli.cpp): the AOI
+    # is built with its resolution when the engine is built; the grids and the cells of the pools follow it.
+    "ingest.cell_size_hint_m": "the default cell size of the AOI and the command line: the grid is built with the resolution of the AOI when the engine is built",
+    # The contract strings are not edited by the state API (a string). The habitat version is read with the pool
+    # artefact by the PoolRuntime constructor (pool_runtime.cpp); the cogs version is written into the sidecar of every
+    # output (CONTRACT_VERSION, wire.hpp), so an edit would be a new feature, not a read fix.
+    "contracts.habitat": "a string, chosen when the engine is built: the pool artefact is read with this contract version by the PoolRuntime constructor",
+    "contracts.cogs_state": "a string the state API does not edit: the version is written into the sidecar of every output (CONTRACT_VERSION)",
+    # The block size is the identity of the artefact: the registry is generated on the blocks of the artefact (the
+    # generator refuses another size, pool_registry.cpp), and a block of another size moves every pool.
+    "pools.block_degrees": "the block size is the identity of the artefact: the pools are generated on its blocks",
     # The engine is built for one species (the row of default_species, read when the process loads the
     # configuration): the state API cannot choose another one on an engine that runs.
     "species.default_species":
@@ -110,6 +121,13 @@ NO_READER = {f"species.{row}.weights" for row in
 # The maximum egg production is a factor of egg_production_rate, and birth_rate_modifier divides it by the same
 # function at the optimum: it cancels, so no value of it reaches the dynamics (reason in API_FIXED).
 NO_READER.add("thermal.efd_max_eggs_per_day")
+# The residential fraction of a host cell is copied from the indoor fraction when the landscape is loaded
+# (host_landscape.cpp, HostLandscape::load_from_nc), into HostCell::residential_fraction, which no code reads:
+# the value reaches no computation and no output (the word test takes the copy for a read).
+NO_READER.add("ingest.residential_from_indoor_frac")
+# The schema marker of the YAML: checked by the Python validation (range) and written by the two dumps
+# (config_json.cpp, habitat/config.py); nothing else reads it.
+NO_READER.add("version")
 # The name of the swarm-site marker source is written to the log of the command line only (run_cli.cpp).
 NO_READER.add("mating.swarm_markers_source")
 # The items of the frozen habitat order: habitat/config.py (habitat_names, exported as HABITAT_TYPES) and the

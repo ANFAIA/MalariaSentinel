@@ -4,14 +4,3 @@ host_seeking.indoor_fraction_rural
 host_seeking.indoor_fraction_urban
 host_seeking.urbanicity_add
 ingest.cell_size_hint_m
-ingest.nodata_sentinel
-ingest.residential_from_indoor_frac
-pools.area_ln_mu
-pools.area_ln_sigma
-pools.area_max_m2
-pools.area_min_m2
-pools.area_xi_correlation
-pools.block_degrees
-pools.n0_per_km2
-pools.shoreline_width_m
-pools.water_block_min_fraction

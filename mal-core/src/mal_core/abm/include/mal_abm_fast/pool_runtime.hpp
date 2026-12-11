@@ -13,7 +13,10 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <memory>
+#include <optional>
+#include <set>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -21,6 +24,7 @@
 #include "mal_abm_fast/pool_cohort_bank.hpp"
 #include "mal_abm_fast/pool_interfaces.hpp"
 #include "mal_abm_fast/pool_oviposition.hpp"
+#include "mal_abm_fast/pool_registry.hpp"
 #include "mal_abm_fast/pool_world.hpp"
 #include "mal_abm_fast/prng.hpp"
 #include "mal_abm_fast/seeding.hpp"
@@ -92,6 +96,11 @@ public:
     // Re-derive the parameters copied from the YAML at construction (state API: an edited constant
     // takes effect at the next day boundary).
     void refresh_config();
+    /// Day-boundary re-derivation of the registry from the pool constants (state API). Only a registry generated
+    /// from the artefact derives from them; explicit scenario pools do not. A pool the configuration no longer derives
+    /// is removed (with its cohorts) and its id goes to `removed`; a pool it derives again is restored, unless the state
+    /// API removed it. A derived pool takes the new values only where the configuration changed them.
+    void refresh_registry(std::vector<uint32_t>& removed);
     const PoolParams& params() const { return params_; }
     const GravidSearchParams& search_params() const { return search_; }
     const DayForcing& forcing() const { return forcing_; }
@@ -117,6 +126,15 @@ private:
     uint64_t run_seed_ = 0;
 
     std::vector<SeedInstruction> initial_;
+    // Derivation of the registry (artefact route only): the artefact and the grid it is generated on; the key and the
+    // id of every generated pool; the values the configuration gave at the last derivation; the ids that a
+    // derivation removed.
+    std::optional<PoolArtifact> artifact_;
+    GridGeometry geo_;
+    std::map<PoolKey, uint32_t> id_of_;
+    std::map<PoolKey, Pool> derived_;
+    std::set<uint32_t> retired_;
+    PoolsCfg derived_cfg_;   ///< the pool constants of the last derivation (unchanged constants derive nothing)
     bool seeded_ = false;
 
     std::vector<float> rain_, temp_, salinity_, z_;

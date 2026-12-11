@@ -4,6 +4,7 @@ habitat_types.num_persistent
 ingest.land_mask_threshold
 ingest.min_dilation_radius_cells
 ingest.ocean_mask_threshold
+ingest.residential_from_indoor_frac
 integration.directed_flight_budget_h
 integration.plume_memory_s
 mating.local_swarm_male_offer_factor
@@ -87,3 +88,4 @@ species.stephensi.weights
 species.stephensi.wind_reference
 thermal.efd_max_eggs_per_day
 urban.beta_urban
+version

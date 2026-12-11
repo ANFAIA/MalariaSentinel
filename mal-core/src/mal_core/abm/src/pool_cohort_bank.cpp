@@ -148,6 +148,14 @@ void PoolCohortBank::api_remove_pool(uint32_t pool_id) {
                    cohorts_.end());
 }
 
+void PoolCohortBank::api_remove_pools(const std::vector<uint8_t>& gone) {
+    cohorts_.erase(std::remove_if(cohorts_.begin(), cohorts_.end(),
+                                  [&](const SubCohort& c) {
+                                      return c.pool_id < gone.size() && gone[c.pool_id] != 0;
+                                  }),
+                   cohorts_.end());
+}
+
 void PoolCohortBank::sort_cohorts() {
     std::sort(cohorts_.begin(), cohorts_.end(), [](const SubCohort& a, const SubCohort& b) {
         return std::make_tuple(a.pool_id, a.arrival_day, static_cast<int>(a.stage), a.instar,

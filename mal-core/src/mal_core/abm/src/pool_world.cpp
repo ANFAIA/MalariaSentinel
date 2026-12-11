@@ -71,6 +71,32 @@ void PoolWorld::api_remove_pool(uint32_t id) {
     wet_[id] = 0;
 }
 
+uint32_t PoolWorld::api_add_pools(const std::vector<Pool>& pools) {
+    for (const Pool& p : pools) {
+        if (p.cell >= n_cells_) throw std::invalid_argument("PoolWorld::api_add_pools: cell outside the grid");
+    }
+    const uint32_t first = static_cast<uint32_t>(registry_.size());
+    for (const Pool& p : pools) {
+        registry_.append(p);
+        wet_.push_back(0);
+        streak_.push_back(0);
+        removed_.push_back(0);
+    }
+    if (!pools.empty()) api_reindex();
+    return first;
+}
+
+void PoolWorld::api_set_derived(uint32_t id, const Pool& values) {
+    if (values.cell >= n_cells_) throw std::invalid_argument("PoolWorld::api_set_derived: cell outside the grid");
+    Pool& p = registry_.mutable_pool(id);
+    p.x = values.x; p.y = values.y; p.area_m2 = values.area_m2; p.xi = values.xi; p.cell = values.cell;
+}
+
+void PoolWorld::api_restore_pool(uint32_t id) {
+    removed_.at(id) = 0;
+    wet_[id] = 0;
+}
+
 }  // namespace mal_abm_fast
 
 namespace mal_abm_fast {

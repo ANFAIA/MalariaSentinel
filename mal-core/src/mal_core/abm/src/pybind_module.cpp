@@ -167,7 +167,24 @@ struct Handle {
         sub.redraw_swarm_capacities(swarm_law_of(load_config().mating));   // K(s) follows the size law
         sub.gonotrophic_params_mutable() = GonotrophicParams();
         sub.set_cascade(CascadeParams::for_species(sub.species_params().id), sub.micro_seed());
-        if (PoolRuntime* pr = engine->pools_mutable()) pr->refresh_config();
+        if (PoolRuntime* pr = engine->pools_mutable()) {
+            pr->refresh_config();
+            // The registry follows the pool constants; a pool that goes is taken away from the females that target it,
+            // as the state API removes a pool (remove_pool).
+            std::vector<uint32_t> removed;
+            pr->refresh_registry(removed);
+            if (!removed.empty()) {
+                std::vector<uint8_t> gone(pr->world().size(), 0);
+                for (const uint32_t id : removed) gone[id] = 1;
+                MosquitoSoA& s = sub.soa_mutable();
+                for (size_t i = 0; i < s.uid.size(); ++i) {
+                    if (s.target_pool_id[i] < gone.size() && gone[s.target_pool_id[i]] != 0) {
+                        s.target_pool_id[i] = kNoPool;
+                        s.days_searched[i] = 0;
+                    }
+                }
+            }
+        }
         if (cold_start_dirty) {
             // the warm-up of the pluvial state starts again from the edited cold start (no day completed yet)
             engine->coordinator_mutable().reset_cold_start(static_cast<float>(load_config().pluvial.cold_start_z));
@@ -673,6 +690,10 @@ std::unique_ptr<Handle> create_engine_cli(const std::vector<std::string>& args) 
 void write_outputs(Handle& h) {
     h.guard_idle();
     if (!h.cli_finish) refuse("NOT_IMPLEMENTED", "write_outputs(engine not built from the command line)");
+    // The files take the constants of this engine as they are now (an edit counts in what is written after it), so
+    // the configuration is installed for the write as it is for a day.
+    std::lock_guard<std::mutex> lk(Handle::cfg_mutex());
+    mutable_config_for_state_api() = h.cfg;
     h.cli_finish();
 }
 

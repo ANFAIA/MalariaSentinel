@@ -71,6 +71,7 @@ public:
                      double development, double ln_p, int n_instars);
     bool api_set_count(uint64_t uid, int64_t count);   // 0 removes; false when the uid is unknown
     void api_remove_pool(uint32_t pool_id);            // drops every cohort of the pool
+    void api_remove_pools(const std::vector<uint8_t>& gone);   // batch form: gone[pool_id] != 0 drops its cohorts
     void assign_uids();
     uint64_t count_by_stage(uint32_t pool_id, AquaticStage stage, int instar = -1) const;
     /// p and N of the last resolve_arrivals for the pool (NaN when it never had lots).

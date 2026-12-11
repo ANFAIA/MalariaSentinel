@@ -141,6 +141,13 @@ double block_area_km2(int64_t iy, double block_degrees) {
 
 PoolRegistry PoolRegistry::generate(const PoolArtifact& art, const PoolsCfg& cfg, uint64_t seed,
                                     const GridGeometry& geo) {
+    std::vector<PoolKey> keys;
+    return generate(art, cfg, seed, geo, keys);
+}
+
+PoolRegistry PoolRegistry::generate(const PoolArtifact& art, const PoolsCfg& cfg, uint64_t seed,
+                                    const GridGeometry& geo, std::vector<PoolKey>& keys) {
+    keys.clear();
     if (std::abs(art.block_degrees - cfg.block_degrees) > 1e-12) {
         throw std::runtime_error("PoolRegistry::generate: artefact block_degrees " +
                                  std::to_string(art.block_degrees) + " != pools.block_degrees " +
@@ -217,6 +224,7 @@ PoolRegistry PoolRegistry::generate(const PoolArtifact& art, const PoolsCfg& cfg
                     p.xi = std::min(static_cast<float>(pool_math::normal_cdf(-y_lat)), kXiMax);
                     place(p, ix, iy, u1, u2);
                     out.push_back(p);
+                    keys.push_back(PoolKey{ix32, iy32, tcode, j});
                 }
             }
 
@@ -248,6 +256,7 @@ PoolRegistry PoolRegistry::generate(const PoolArtifact& art, const PoolsCfg& cfg
                 p.xi = 0.0F;
                 place(p, ix, iy, u1, u2);
                 out.push_back(p);
+                keys.push_back(PoolKey{ix32, iy32, static_cast<uint32_t>(pm.type), 0U});
             }
         }
     }

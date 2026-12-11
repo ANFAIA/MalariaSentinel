@@ -32,6 +32,16 @@ public:
     uint32_t api_add_pool(Pool p);
     void api_remove_pool(uint32_t id);
     void api_edit_pool(uint32_t id, float x, float y, float area_m2, uint32_t cell);
+    // Batch forms of the day-boundary re-derivation of the registry (PoolRuntime::refresh_registry): one index
+    // rebuild per batch instead of one per pool.
+    /// Appends the pools (ids are the next ones, in order); returns the id of the first. Throws as api_add_pool.
+    uint32_t api_add_pools(const std::vector<Pool>& pools);
+    /// Sets the derived attributes (position, area, xi, cell) of a pool; the type and the id are kept. The
+    /// index is not rebuilt: call api_reindex after the batch.
+    void api_set_derived(uint32_t id, const Pool& values);
+    /// A removed pool is live again under its id; it is dry until the next begin_day.
+    void api_restore_pool(uint32_t id);
+    void api_reindex() { index_ = PoolSearchIndex(registry_.pools(), bin_m_); }
     bool removed(uint32_t id) const { return id < removed_.size() && removed_[id] != 0; }
 
     /// z_per_cell: n_cells values in [0,1] (the rain-moisture index of the day).

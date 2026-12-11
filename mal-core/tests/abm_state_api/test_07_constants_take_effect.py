@@ -65,12 +65,12 @@ def test_extra_a_constant_read_only_at_construction_is_refused(w):
     """Extra — a constant that only builds the engine is not edited without effect
 
     Dado el campo de referencia detenido
-    Cuando cambio una constante que solo se lee al construir el motor (la generación de charcas)
+    Cuando cambio una constante que solo se lee al construir el motor (el tamaño de celda del AOI)
     Entonces se rechaza como solo lectura, y su valor no cambia
     """
     given_reference_field(w, seed=7)
-    old = when_read(w, "constantes", {"path": "pools.n0_per_km2"})
+    old = when_read(w, "constantes", {"path": "ingest.cell_size_hint_m"})
     assert old["construction_only"] is True
-    when_change_constant(w, "pools.n0_per_km2", old["value"] + 1)
+    when_change_constant(w, "ingest.cell_size_hint_m", old["value"] + 1)
     then_rejected(w, "READ_ONLY", "solo lectura")
-    assert when_read(w, "constantes", {"path": "pools.n0_per_km2"})["value"] == old["value"]
+    assert when_read(w, "constantes", {"path": "ingest.cell_size_hint_m"})["value"] == old["value"]
