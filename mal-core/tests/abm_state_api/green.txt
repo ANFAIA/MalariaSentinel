@@ -1,3 +1,5 @@
+extra
+PASSED tests/abm_state_api/test_03_cells_and_sources.py::test_extra_borde_exacto_una_sola_convencion_de_celda
 S0a
 S0b
 S0c

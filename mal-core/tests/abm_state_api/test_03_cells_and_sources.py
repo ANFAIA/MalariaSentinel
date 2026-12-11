@@ -239,3 +239,23 @@ def test_S26_coste_sin_uso(w):
         with_times.append(time_days_loop(w, "load", 7, 4, with_state_api=True))
         without_times.append(time_days_loop(w, "load", 7, 4, with_state_api=False))
     then_median_time_within(with_times, without_times, percent=2.0, ci95=True)
+
+
+def test_extra_borde_exacto_una_sola_convencion_de_celda(w):
+    """Extra (plan §2, one cell convention): a position exactly on a grid line belongs to the cell
+    to its north and to its west, for a mosquito and for a pool.
+
+    Dado el campo de referencia, con un adulto sembrado y una charca añadida exactamente en y = 4 000 m, x = 3 000 m
+    Cuando leo el adulto y la charca con 0 días completados
+    Entonces los dos están en la celda que contiene la línea por su lado norte y oeste
+    """
+    spec = {"adults": [{"x": 3000.0, "y": 4000.0, "sex": "female", "age_days": 2}]}
+    given_seeded_field(w, spec)
+    then_accepted(w)
+    when_add(w, "charca", {"pos_x_m": 3000.0, "pos_y_m": 4000.0, "area_m2": 50.0, "type": "permanent"})
+    then_accepted(w)
+    want = expected_cell(3000.0, 4000.0, *REFERENCE_GRID)
+    (m,) = when_read(w, "mosquitos")["items"]
+    new_pool = max(when_read(w, "charcas")["items"], key=lambda r: r["id"])
+    assert m["cell"] == want == (4, 3)
+    assert new_pool["cell"] == want

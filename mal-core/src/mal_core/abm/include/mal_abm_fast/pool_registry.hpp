@@ -35,7 +35,7 @@
 // Python uses the DIP defaults. Keep the same geometry on both sides.
 // The 1 km cell of a pool (`Pool::cell`) is the engine's flat index
 // row * width + col with col = floor(x / cell_size_m) and
-// row = height - 1 - floor(y / cell_size_m) (row 0 = northernmost, as aoi.hpp
+// row = height - ceil(y / cell_size_m) (row 0 = northernmost, as aoi.hpp
 // xy_to_cell), clamped into the grid.
 #pragma once
 

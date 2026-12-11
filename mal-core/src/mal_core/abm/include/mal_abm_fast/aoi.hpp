@@ -66,14 +66,17 @@ inline XY lonlat_to_xy(const AOI& aoi, double lon, double lat) noexcept {
             (lat - aoi.south) * mpd};
 }
 
-/// Grid cell of a metric position, clamped into the grid.
+/// Grid cell of a metric position, clamped into the grid. The ONE definition of the cell of a
+/// position (plan abm-state-api §2): origin at the SW corner, x east, y north; the north and
+/// west borders belong to the cell, the south and east ones do not. Every other conversion
+/// (pools, the state API, the density grid) calls this one.
 inline void xy_to_cell(const AOI& aoi, double x, double y,
                        int32_t& row, int32_t& col) noexcept {
     const int32_t W = aoi.cells_per_side();
     const int32_t H = cells_per_side_h(aoi);
     const double res = static_cast<double>(aoi.resolution_m);
     int32_t c = static_cast<int32_t>(std::floor(x / res));
-    int32_t r = H - 1 - static_cast<int32_t>(std::floor(y / res));
+    int32_t r = H - 1 - (static_cast<int32_t>(std::ceil(y / res)) - 1);   // north border in the cell
     col = c < 0 ? 0 : (c >= W ? W - 1 : c);
     row = r < 0 ? 0 : (r >= H ? H - 1 : r);
 }

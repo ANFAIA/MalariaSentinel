@@ -49,8 +49,9 @@ void GridGeometry::to_local(double lon, double lat, double& x, double& y) const 
 
 uint32_t GridGeometry::cell_of(double x, double y) const {
     if (width <= 0 || height <= 0) return 0;
+    // Same definition as xy_to_cell (aoi.hpp): west border in, east out; north border in, south out.
     int64_t col = static_cast<int64_t>(std::floor(x / cell_size_m));
-    int64_t row = static_cast<int64_t>(height) - 1 - static_cast<int64_t>(std::floor(y / cell_size_m));
+    int64_t row = static_cast<int64_t>(height) - 1 - (static_cast<int64_t>(std::ceil(y / cell_size_m)) - 1);
     col = std::clamp<int64_t>(col, 0, width - 1);
     row = std::clamp<int64_t>(row, 0, height - 1);
     return static_cast<uint32_t>(row * width + col);

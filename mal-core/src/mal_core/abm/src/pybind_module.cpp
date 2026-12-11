@@ -264,14 +264,9 @@ struct Handle {
 // Cell of a position under the API's definition (plan §2): origin SW, x east, y north;
 // north and west borders belong to the cell, south and east do not.
 py::tuple api_cell(const AOI& aoi, double x, double y) {
-    const int32_t W = aoi.cells_per_side();
-    const int32_t H = cells_per_side_h(aoi);
-    const double res = static_cast<double>(aoi.resolution_m);
-    int32_t c = static_cast<int32_t>(std::floor(x / res));
-    int32_t from_south = static_cast<int32_t>(std::ceil(y / res)) - 1;
-    c = c < 0 ? 0 : (c >= W ? W - 1 : c);
-    from_south = from_south < 0 ? 0 : (from_south >= H ? H - 1 : from_south);
-    return py::make_tuple(H - 1 - from_south, c);
+    int32_t r = 0, c = 0;
+    xy_to_cell(aoi, x, y, r, c);               // the single definition (aoi.hpp)
+    return py::make_tuple(r, c);
 }
 
 const ModelConfig& pristine_config() {
@@ -962,13 +957,9 @@ int64_t add_person(Handle& h, const py::dict& d) {
 
 // ---- pools and cohorts ----
 uint32_t engine_cell_of(const AOI& aoi, double x, double y) {
-    const int32_t W = aoi.cells_per_side(), H = cells_per_side_h(aoi);
-    const double res = aoi.resolution_m;
-    int64_t c = static_cast<int64_t>(std::floor(x / res));
-    int64_t r = H - 1 - static_cast<int64_t>(std::floor(y / res));
-    c = std::min<int64_t>(std::max<int64_t>(c, 0), W - 1);
-    r = std::min<int64_t>(std::max<int64_t>(r, 0), H - 1);
-    return static_cast<uint32_t>(r * W + c);
+    int32_t r = 0, c = 0;
+    xy_to_cell(aoi, x, y, r, c);               // the single definition (aoi.hpp)
+    return static_cast<uint32_t>(r) * static_cast<uint32_t>(aoi.cells_per_side()) + static_cast<uint32_t>(c);
 }
 
 PoolRuntime& pool_runtime(Handle& h) {
