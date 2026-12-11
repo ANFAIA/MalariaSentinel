@@ -46,7 +46,7 @@ OPERATIONS: tuple[str, ...] = (
     # reading
     "read_state", "read_one", "read_cells", "count_by_cell", "read_constant",
     "read_forcing", "read_edit_log", "read_density_grid", "state_dump",
-    "debug_view_count", "animation_count", "time_days_loop",
+    "debug_view_count", "animation_count",
     # control
     "change_constant", "add_entity", "add_batch", "remove_entity", "edit_entity",
     "override_forcing", "replay_edit_log",
@@ -454,20 +454,6 @@ class BindingStateApi(EmptyStateApi):
             for k in ("male", "female"):
                 bucket.setdefault(k, 0)
         return out
-
-    def time_days_loop(self, profile, seed, threads, interface):
-        """Seconds of the day loop of a run of the profile; with or without the state interface."""
-        import time
-        spec = {**self._spec(profile, seed, 30), "threads": threads}
-        # A heavier workload than the reading field, so that the timing is not dominated by noise.
-        spec["adults"] = [{"x": 400.0 + (i * 137) % 5200, "y": 1200.0 + (i * 211) % 5200,
-                           "sex": "female" if i % 2 else "male", "inseminated": bool(i % 2),
-                           "state": "HOST_SEEKING"} for i in range(20000)]
-        spec["aquatic"] = [{"stage": "larva", "instar": 2, "count": 2000, "pool": k} for k in range(5)]
-        e = self._m.create_engine(spec)
-        t0 = time.perf_counter()
-        e.run_until(30) if interface else e.run_plain(30)
-        return time.perf_counter() - t0
 
     def change_constant(self, engine, path, value):
         self._call(lambda: self._engines[engine].change_constant(path, value))

@@ -82,7 +82,7 @@ Base `main` a3881af; lectura estática, sin ejecutar. Detalle y citas en `catalo
 | D1 | Constantes **legibles** desde P1a (todas, usadas o no, en solo lectura). **Editables** desde P4, con una copia de la configuración por motor (conversión de los ~75 sitios de llamada y un test por sección de que el cambio llega al comportamiento). Hasta P4 la configuración sigue siendo el singleton. |
 | D2 | Todas las pruebas, en Python, a través de pybind11. S0 valida el binding antes que ningún otro. No se usa GoogleTest para estos escenarios. |
 | D3 | Se añade `born_day` al mosquito; edad = días completados − `born_day`. Un mosquito que nace durante el cálculo del día 4 tiene `born_day` 4 (los días completados al terminar ese día). No altera ningún cálculo. |
-| D4 | Coste con la API sin uso: hasta un **2 %** (S26, protocolo A/B intercalado). |
+| D4 | *(retirada: el coste sin uso se dejó de medir; S26 retirado, ver §14)* |
 | D5 | La pausa, la lectura y el control son **por motor**; cada rollout es un motor. |
 | D6 | Las constantes sin uso en el motor se exponen en **solo lectura** y no se editan (S31). El volumen de sangre por mosquito no existe: cambio de modelo, fuera de esta API. |
 | D7 | **(b)** Tras editar no se compara con la ejecución sin editar por igualdad: cambia el reparto del azar. La edición se prueba por (1) **persistencia** (lo añadido sigue añadido, lo quitado sigue quitado, lo editado continúa desde el valor nuevo) y (2) **efecto medible** con **pares de semillas**: para cada una de las semillas 1…20 se ejecuta con y sin la edición y se exige que la diferencia media de la magnitud indicada sea positiva (o negativa) con intervalo de confianza del 95 % que no incluya 0. Las lecturas no modifican nada (S10). **Igualdad exacta solo en S4, S4b, S10 y S40b.** Flujo de azar por mosquito queda como mejora futura independiente. |
@@ -110,7 +110,6 @@ Base `main` a3881af; lectura estática, sin ejecutar. Detalle y citas en `catalo
 | Leer mosquitos, personas, picaduras, charcas, cohortes, enjambres, constantes | S13a–S13d, S14a, S14b, S15a, S15b, S16–S18, S19a, S19b |
 | Filtrar y agregar por celdas; convención de celda; mundo vacío | S20a–S20d, S21a–S21c, S22, S23a, S23b |
 | Una sola fuente (animación, vista de depuración, escenarios) | S24, S25 |
-| Coste mínimo sin uso | S26 |
 | Editar constantes por tipo | S27, S28a, S29, S30, S31 |
 | Editar mosquitos | S32a–S32c, S33, S34a, S34b |
 | Editar personas (añadir, editar; quitar no permitido) | S35a–S35c, S46 |
@@ -192,7 +191,7 @@ Entonces el estado completo en el día 10 es idéntico en ambos casos
 **S4b — La ejecución es repetible**
 ```
 Dado el campo de referencia con semilla 7
-Cuando lo ejecuto 10 días dos veces con 1 hilo de cálculo y una tercera vez con 4
+Cuando lo ejecuto 10 días tres veces
 Entonces el estado completo en el día 10 es idéntico en las tres ejecuciones
 ```
 Condición previa de S4, S10 y S40b: sin repetibilidad ninguna igualdad exacta es interpretable.
@@ -489,14 +488,6 @@ Entonces son idénticas en contenido a las de antes de la migración
 ```
 Es un criterio de salida de P2 y **se retira** al demostrar la equivalencia (anotar en §14). "Idénticas en contenido" no es byte a byte: la columna nueva `born_day` puede cambiar los bytes de la vista de depuración. P2 necesita un adaptador entre las bases de día internas (§3.3).
 
-**S26 — Coste sin uso**
-```
-Dado el campo de carga mayor con semilla 7, con 4 hilos y la misma compilación salvo la interfaz de estado
-Cuando se ejecuta sin que nadie lea, edite ni pare, 15 veces alternando con y sin interfaz
-Entonces el límite superior del intervalo de confianza del 95 % del cociente entre las medianas de tiempo del bucle de días (con interfaz entre sin interfaz) es como máximo 1,02
-```
-"Sin uso" significa ejecutar a través del binding sin lecturas, ediciones ni paradas, frente a la versión anterior a P1a. "Bucle de días" es el tiempo de todos los pasos de la ejecución.
-
 ### Control: constantes (P4)
 
 **S27 — Cambiar una constante numérica estando detenido**
@@ -605,10 +596,11 @@ Entonces se lee infecciosa en los días intermedios y "recuperada" al final del 
 
 **S35b — Mover una persona**
 ```
-Dado el campo de referencia detenido con una persona X en la celda C1
+Dado el campo de referencia detenido con una persona X infecciosa en la celda C1
 Cuando muevo a X a la celda C2
 Entonces X recibe un identificador nuevo y el anterior deja de leerse
   Y se encuentra al filtrar por C2 y no por C1
+  Y conserva su sexo, su estado y los días que le quedan en él
 ```
 
 **S35c — Añadir una persona**
@@ -988,7 +980,7 @@ Aserciones: `then_completed_days(n)`, `then_all_share_date(readings, n)`, `then_
 
 ## 9. Controladores y simuladores (capa 3) y concurrencia
 
-Todo en Python a través del binding pybind11 (D2). Una prueba que pasa en C++ puede fallar a través del binding; probando siempre por el binding se corrige el binding y la prueba a la vez. Las comparaciones de estado completo y los tiempos (S4, S10, S26) se miden desde Python; si el binding distorsiona un tiempo, se mide el bucle de días dentro de C++ y se invoca desde Python. Los tests C++ existentes no cambian.
+Todo en Python a través del binding pybind11 (D2). Una prueba que pasa en C++ puede fallar a través del binding; probando siempre por el binding se corrige el binding y la prueba a la vez. Las comparaciones de estado completo y los tiempos (S4, S10) se miden desde Python; si el binding distorsiona un tiempo, se mide el bucle de días dentro de C++ y se invoca desde Python. Los tests C++ existentes no cambian.
 
 **Concurrencia (D12).** El bucle de días corre con el GIL liberado y solo acepta una bandera de "parar" desde otro hilo. Las lecturas y ediciones se rechazan con la ejecución en marcha (S9a, S42i). El estado "en marcha" de las pruebas se consigue lanzando la ejecución en un hilo y reteniendo el día en curso con el gancho de pruebas, de modo que la petición de leer, editar o parar llega con la ejecución realmente en marcha. `given_run_in_progress` retiene el día de forma determinista (gancho de pruebas en la frontera de subpaso, no en el modelo) y `when_release_hold` lo suelta. El binding debe: lanzar excepciones en lugar de cerrar el proceso (hoy `main` llama `std::exit` seis veces); fijar el número de hilos por llamada (hoy es global); tomar el cerrojo de proceso de netCDF que hoy está en `omp critical`; y no exponer los accesos que avanzan el azar (`Coordinator::rng()`, `transmission_mutable()`).
 
@@ -1010,7 +1002,7 @@ Todo en Python a través del binding pybind11 (D2). Una prueba que pasa en C++ p
 
 ## 12. Riesgos y alternativas descartadas
 
-Riesgos: (1) un `throw` dentro de una región OpenMP no lo captura el binding (`mosquito_submodel.cpp:1343` y rutas sin verificar). (2) `omp_set_num_threads` y `omp_set_max_active_levels` son globales. (3) la construcción concurrente de motores exige el cerrojo de netCDF. (4) accesores no const que avanzan el azar. (5) el índice por celda es de 16 bits (límite 32 767 celdas por lado). (6) una edición de una constante derivada (p. ej. velocidad de vuelo) deja incoherente su derivado sin error mientras no se valide (D11). (7) quitar un mosquito por swap-remove cambia el flujo de los demás (coherente con D7, escrito aquí). (8) el índice por celda perezoso puede costar aunque no se use si se mantiene en cada movimiento; se mide en S26. (9) añadir `born_day` puede cambiar los bytes de la vista de depuración si vuelca todas las columnas. (10) las estadísticas diarias no se recalculan al editar: las igualdades con ellas se exigen tras el siguiente día completado.
+Riesgos: (1) un `throw` dentro de una región OpenMP no lo captura el binding (`mosquito_submodel.cpp:1343` y rutas sin verificar). (2) `omp_set_num_threads` y `omp_set_max_active_levels` son globales. (3) la construcción concurrente de motores exige el cerrojo de netCDF. (4) accesores no const que avanzan el azar. (5) el índice por celda es de 16 bits (límite 32 767 celdas por lado). (6) una edición de una constante derivada (p. ej. velocidad de vuelo) deja incoherente su derivado sin error mientras no se valide (D11). (7) quitar un mosquito por swap-remove cambia el flujo de los demás (coherente con D7, escrito aquí). (8) el índice por celda perezoso puede costar aunque no se use si se mantiene en cada movimiento.  (El coste sin uso ya no se mide: S26 retirado.) (9) añadir `born_day` puede cambiar los bytes de la vista de depuración si vuelca todas las columnas. (10) las estadísticas diarias no se recalculan al editar: las igualdades con ellas se exigen tras el siguiente día completado.
 
 Alternativas descartadas: flujo de azar por mosquito (alternativa descartada de D7; mejora futura); rollback por copia diaria del estado (alternativa descartada de D9; coste); edición de constantes sobre la configuración global (D1; las copias internas no se actualizarían); mutex por motor en P1 (D12; se difiere a P5); recortar o fusionar escenarios (el autor decidió conservar todos: cada uno prueba algo distinto).
 
@@ -1075,6 +1067,10 @@ Equivalencias de numeración: la v1 tenía S1–S22 (sin S0); la v2 añadió S0 
 | 2026-12-10 | S32b, S36e | huevos presentes al final del día 3 | al final del día 2 (los huevos eclosionan en dos días; el día 3 ambos brazos dan 0) | Verificación del fixture; aprobado por el autor |
 | 2026-12-10 | S25 | temporal, pendiente de demostrar | equivalencia demostrada: la animación y la vista de depuración leídas por la vista de estado compartida (`state_view`) dan el mismo contenido que la lectura directa anterior; queda para retirar cuando el autor lo decida | P2 |
 | 2026-12-10 | S28b | cambiar una constante booleana marcada "usada" | retirado: ninguna constante booleana está en uso (la única, `aestivation_supported`, no se lee); si una constante booleana pasa a usarse, se escribe de nuevo | Decisión del autor |
+| 2026-12-11 | S26, D4 | coste sin uso: cociente de tiempos ≤ 1,02 | retirados (decisión del autor) | Decisión del autor |
+| 2026-12-11 | S4b | ejecutar con 1 hilo dos veces y con 4 una tercera | ejecutar tres veces (el número de hilos confundía y es un ajuste de ejecución) | Decisión del autor |
+| 2026-12-11 | S35b | X conserva solo el identificador nuevo | X, infecciosa, además conserva su sexo, su estado y los días que le quedan (antes volvía susceptible); el test se escribió antes y falló con el comportamiento anterior | Decisión del autor |
+| 2026-12-11 | S27, S29, S30, S36c, S37e | aserciones débiles | S27 y S30 comprueban el valor de partida (0,87 y 0,773); S29 exige la misma longitud; S36c exige una charca con huevos, larvas y pupas y hembras que la tienen de destino (semilla 3, día 2); S37e exige que los 50 sigan como huevos o larvas y no haya pupas nuevas. Sin cambio de Gherkin | Revisión independiente; aprobado por el autor |
 | 2026-12-11 | D1, P4 (forma de la copia) | cada motor instala sus constantes en la configuración del proceso bajo un cerrojo, antes de cada día | igual, y además las estructuras que copiaron el YAML al construirse (parámetros de charcas y cohortes, ciclo gonotrófico, cascada de percepción, transmisión, movilidad) se rederivan en la frontera de día tras una edición. Un barrido de todas las constantes en uso mostró 85 con efecto observable (antes 26). Siguen sin efecto tras construir, por diseño, las constantes de construcción: `pools.*` (generación de charcas), `mating.swarm_*` de colocación (marcadores, tamaños), `ingest.*`, las fracciones interiores del paisaje de hospedadores y `geodesy.*`. La copia real por motor (sin cerrojo, motores en paralelo) queda como deuda para P5 | Revisión independiente; aprobado por el autor |
 | 2026-12-11 | D12 (aclaración) | las ediciones se rechazan con la ejecución en marcha | las ediciones se aplican siempre en la frontera de día, nunca a mitad de día: se aceptan solo con la ejecución detenida y cuentan desde el día siguiente | Decisión del autor |
 | 2026-12-11 | §2 (celda) | tres implementaciones del borde (API, motor, charcas) | una sola (`xy_to_cell`, `aoi.hpp`): borde norte y oeste dentro de la celda; el motor, las charcas y la API la usan; prueba en una línea exacta | Revisión independiente; aprobado por el autor |

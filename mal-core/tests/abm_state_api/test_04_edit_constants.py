@@ -21,6 +21,7 @@ def test_S27_cambiar_una_constante_numerica_estando_detenido(w):
     def run(seed, edited):
         e = given_reference_field(w, seed=seed, name=f"s{seed}{edited}", temperature_c=25.0)
         when_run_until(w, 5, engine=e)
+        assert when_read(w, "constantes", {"path": "adults.daily_mort_basal"}, engine=e)["value"] == 0.87
         if edited:
             when_change_constant(w, "adults.daily_mort_basal", 0.65, engine=e)
             then_accepted(w)
@@ -61,8 +62,8 @@ def test_S29_cambiar_una_lista(w):
     given_reference_field(w)
     path = "integration.phase_duration_hours"
     old = when_read(w, "constantes", {"path": path})["value"]
-    new = different_value(old)
-    assert new != old and len(new) == len(old) or len(new) == len(old) + 1
+    new = old[::-1] if old[::-1] != old else [old[0] + 1] + old[1:]
+    assert new != old and len(new) == len(old), "the replacement has the same length"
     when_change_constant(w, path, new)
     then_accepted(w)
     assert when_read(w, "constantes", {"path": path})["value"] == new
@@ -86,6 +87,7 @@ def test_S30_cambiar_una_constante_de_una_especie(w):
                 for i, p in enumerate(others)}
     def run(seed, edited):
         e = given_reference_field(w, seed=seed, name=f"m{seed}{edited}", temperature_c=25.0)
+        assert when_read(w, "constantes", {"path": "species.active.male_daily_survival"}, engine=e)["value"] == 0.773
         if edited:
             when_change_constant(w, "species.active.male_daily_survival", 0.65, engine=e)
             then_accepted(w)

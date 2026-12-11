@@ -233,12 +233,6 @@ struct Handle {
         return completed();
     }
 
-    // Baseline for the cost scenario: the bare day loop, without the run-control machinery.
-    void run_plain(int day) {
-        apply_threads();
-        while (completed() < std::min(day, max_days)) step_locked();
-    }
-
     void stop_in(int n) { guard_idle(); stop_target = completed() + n; }
 
     int continue_run(int until) {
@@ -1220,15 +1214,17 @@ py::dict edit_entity_impl(Handle& h, const std::string& kind, const py::object& 
             seeds[i].timer_days = 0.0;     // the full period of the new state
         }
         if (changes.contains("home_cell")) {
-            // Moving a person is "remove + add": the person gets a new id (plan D15).
-            py::dict nd;
-            nd["home_cell"] = changes["home_cell"];
-            nd["sex"] = seeds[i].male ? "male" : "female";
-            const HumanSeed keep = seeds[i];
+            // Moving a person is "remove + add" (plan D15): a new id in the new cell, keeping everything the
+            // person is (sex, state and the days left in it).
+            py::tuple c = cell_arg(h, changes["home_cell"]);
+            const AOI& aoi = h.engine->aoi();
+            const double res = aoi.resolution_m;
+            HumanSeed moved = seeds[i];
+            moved.x = (c[1].cast<int>() + 0.5) * res;
+            moved.y = (cells_per_side_h(aoi) - 1 - c[0].cast<int>() + 0.5) * res;
             seeds.erase(seeds.begin() + i);
+            seeds.push_back(moved);
             rebuild_people(h, seeds);
-            const int64_t nid = add_person(h, nd);
-            (void)keep; (void)nid;
             return py::dict();
         }
         rebuild_people(h, seeds);
@@ -1330,7 +1326,6 @@ PYBIND11_MODULE(mal_abm_state, m) {
     py::class_<Handle>(m, "Engine")
         .def("run_until", &Handle::run_until, py::arg("day"), py::call_guard<py::gil_scoped_release>())
         .def("stop_in", &Handle::stop_in)
-        .def("run_plain", &Handle::run_plain, py::arg("day"), py::call_guard<py::gil_scoped_release>())
         .def("continue_run", &Handle::continue_run, py::arg("until") = -1, py::call_guard<py::gil_scoped_release>())
         .def("stop_now", &Handle::stop_now)
         .def("launch", &Handle::launch, py::arg("hold_day"), py::arg("until") = -1)

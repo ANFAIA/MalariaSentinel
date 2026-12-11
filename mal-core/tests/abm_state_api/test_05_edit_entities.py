@@ -157,15 +157,20 @@ def test_S35a_una_persona_infecciosa_se_recupera(w):
 def test_S35b_mover_una_persona(w):
     """S35b — Mover una persona
 
-    Dado el campo de referencia detenido con una persona X en la celda C1
+    Dado el campo de referencia detenido con una persona X infecciosa en la celda C1
     Cuando muevo a X a la celda C2
     Entonces X recibe un identificador nuevo y el anterior deja de leerse
       Y se encuentra al filtrar por C2 y no por C1
+      Y conserva su sexo, su estado y los días que le quedan en él
     """
     given_mobility(w, False)
     given_reference_field(w, seed=7)
     before = {p["id"] for p in when_read(w, "personas")["items"]}
-    x = when_read(w, "personas")["items"][0]
+    x0 = when_read(w, "personas")["items"][0]
+    when_edit(w, "persona", x0["id"], {"state": "infeccioso"})
+    then_accepted(w)
+    x = when_read_one(w, "persona", x0["id"])
+    assert x["state"] == "infeccioso"
     c1 = x["home_cell"]
     c2 = (0, 0) if c1 != (0, 0) else (7, 7)
     when_edit(w, "persona", x["id"], {"home_cell": c2})
@@ -176,6 +181,8 @@ def test_S35b_mover_una_persona(w):
     new_ids = {p["id"] for p in after} - before
     assert len(new_ids) == 1
     new_id = next(iter(new_ids))
+    moved = when_read_one(w, "persona", new_id)
+    assert (moved["sex"], moved["state"], moved["days_left"]) == (x["sex"], x["state"], x["days_left"])
     assert new_id in [p["id"] for p in when_read_cells(w, [c2], kinds=("personas",))["personas"]]
     assert new_id not in [p["id"] for p in when_read_cells(w, [c1], kinds=("personas",))["personas"]]
 
@@ -245,13 +252,13 @@ def test_S36c_quitar_una_charca(w):
       Y las demás charcas conservan su identificador
       Y P no vuelve a leerse en ningún día posterior
     """
-    given_reference_field(w, seed=7)
-    when_run_until(w, 5)
+    given_reference_field(w, seed=3)
+    when_run_until(w, 2)
     mosq = when_read(w, "mosquitos")["items"]
     holders = lambda pid: [m["id"] for m in mosq if m["destination_pool"] == pid]
     pools = when_read(w, "charcas")["items"]
-    p = next((q for q in pools if q["eggs"] + q["larvae"] + q["pupae"] > 0 and holders(q["id"])), None)
-    assert p is not None, "precondition: a pool with immatures and with females that target it"
+    p = next((q for q in pools if q["eggs"] > 0 and q["larvae"] > 0 and q["pupae"] > 0 and holders(q["id"])), None)
+    assert p is not None, "precondition: a pool with eggs, larvae and pupae and with females that target it"
     others = {q["id"] for q in pools if q["id"] != p["id"]}
     immatures = lambda items: sum(q["eggs"] + q["larvae"] + q["pupae"] for q in items)
     total_before = immatures(pools)
@@ -396,8 +403,11 @@ def test_S37e_los_individuos_anadidos_siguen_en_los_dias_siguientes(w):
     when_add(w, "cohorte", {"pool": pid, "stage": "huevo", "n": 50}, engine=a)
     when_run_until(w, 1, engine=a)
     when_run_until(w, 1, engine=b)
-    gain = pool_immatures(a, pid) - pool_immatures(b, pid)
-    assert 0 < gain <= 50, f"the added 50 must still be there (minus deaths); gain was {gain}"
+    qa, qb = when_read_one(w, "charca", pid, engine=a), when_read_one(w, "charca", pid, engine=b)
+    gain = (qa["eggs"] + qa["larvae"]) - (qb["eggs"] + qb["larvae"])
+    assert qa["pupae"] == qb["pupae"], "eggs added today cannot be pupae tomorrow"
+    assert 25 <= gain <= 50, f"the added 50 must still be there as eggs or larvae (minus deaths); gain was {gain}"
+    assert pool_immatures(a, pid) - pool_immatures(b, pid) <= 50
 
 
 def test_S38a_anadir_un_enjambre(w):

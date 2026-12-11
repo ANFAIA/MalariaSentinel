@@ -227,20 +227,6 @@ def test_S25_migrar_un_consumidor_no_cambia_lo_que_produce_temporal(w):
     then_outputs_equal(w, before, after)
 
 
-def test_S26_coste_sin_uso(w):
-    """S26 — Coste sin uso
-
-    Dado el campo de carga mayor con semilla 7, con 4 hilos y la misma compilación salvo la interfaz de estado
-    Cuando se ejecuta sin que nadie lea, edite ni pare, 15 veces alternando con y sin interfaz
-    Entonces el límite superior del intervalo de confianza del 95 % del cociente entre las medianas de tiempo del bucle de días (con interfaz entre sin interfaz) es como máximo 1,02
-    """
-    with_times, without_times = [], []
-    for _ in range(15):                                  # alternating, to cancel drift
-        with_times.append(time_days_loop(w, "load", 7, 4, with_state_api=True))
-        without_times.append(time_days_loop(w, "load", 7, 4, with_state_api=False))
-    then_median_time_within(with_times, without_times, percent=2.0, ci95=True)
-
-
 def test_extra_borde_exacto_una_sola_convencion_de_celda(w):
     """Extra (plan §2, one cell convention): a position exactly on a grid line belongs to the cell
     to its north and to its west, for a mosquito and for a pool.

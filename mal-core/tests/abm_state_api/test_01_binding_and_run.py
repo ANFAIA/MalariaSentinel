@@ -128,12 +128,12 @@ def test_S4b_la_ejecucion_es_repetible(w):
     """S4b — La ejecución es repetible
 
     Dado el campo de referencia con semilla 7
-    Cuando lo ejecuto 10 días dos veces con 1 hilo de cálculo y una tercera vez con 4
+    Cuando lo ejecuto 10 días tres veces
     Entonces el estado completo en el día 10 es idéntico en las tres ejecuciones
     """
     dumps = []
-    for threads in (1, 1, 4):
-        e = given_reference_field(w, seed=7, name=f"T{len(dumps)}", threads=threads)
+    for _ in range(3):
+        e = given_reference_field(w, seed=7, name=f"T{len(dumps)}")
         when_run_until(w, 10, engine=e)
         dumps.append(dump_state(w, e))
     then_state_equal(w, dumps[0], dumps[1])

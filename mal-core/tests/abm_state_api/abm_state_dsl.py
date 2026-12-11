@@ -260,10 +260,6 @@ def consumer_output(w: World, consumer: str, seed: int, via: str):
     return w.sut.consumer_output(consumer, seed, via)
 
 
-def time_days_loop(w: World, profile: str, seed: int, threads: int, with_state_api: bool) -> float:
-    return w.sut.time_days_loop(profile=profile, seed=seed, threads=threads, interface=with_state_api)
-
-
 def reference_output(w: World, seed: int, days: int):
     """Independent oracle: what the existing command-line run produces for the same seed."""
     return w.sut.cli_reference(seed=seed, days=days)

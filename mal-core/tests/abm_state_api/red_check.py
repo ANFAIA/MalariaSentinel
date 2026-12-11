@@ -29,9 +29,8 @@ def _green() -> set[str]:
 def main() -> int:
     green = _green()
     with tempfile.TemporaryDirectory() as tmp:
-        # Timing scenarios (S26) compare run times: they run alone, the rest in parallel.
         cases = []
-        for tag, extra in (("par", ["-n", "6", "-k", "not S26"]), ("ser", ["-k", "S26"])):
+        for tag, extra in (("par", ["-n", "6"]),):
             xml = Path(tmp) / f"{tag}.xml"
             subprocess.run([sys.executable, "-m", "pytest", str(HERE), "-q", "-p", "no:cacheprovider",
                             f"--junitxml={xml}", *extra], capture_output=True, text=True)
