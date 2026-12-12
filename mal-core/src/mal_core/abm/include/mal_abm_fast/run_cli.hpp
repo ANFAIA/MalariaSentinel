@@ -4,6 +4,7 @@
 
 #include <chrono>
 #include <functional>
+#include <memory>
 
 namespace mal_abm_fast {
 
@@ -25,12 +26,41 @@ struct RunHook {
                        const std::function<void()>& finish) = 0;
 };
 
-/// A failure that the command line reports with an exit code; with a hook it is thrown instead.
+/// A run that ends with an exit code: a failure, or the help / version of the command line (code 0, no
+/// run). The command line returns `code` from `main`; with a hook it is thrown to the state API.
 struct RunFailed {
     int code;
 };
 
+/// One rollout of a command-line run, built but not yet stepped. `create` reads the command line and
+/// builds the rollout's engine. The caller advances the days (`engine().step()`, then `after_day(d)`
+/// for each day, 0-based) and calls `finish()`, which writes the outputs of the whole run. One process
+/// is one rollout of an ensemble of `n_rollouts`: seed = --seed + rollout_index, its own files, a share
+/// of the threads.
+class RunSession {
+public:
+    /// Throws RunFailed on a failure, and on the help of the command line (code 0, no run).
+    static std::unique_ptr<RunSession> create(int argc, char** argv, int rollout_index, int n_rollouts);
+    ~RunSession();
+    RunSession(const RunSession&) = delete;
+    RunSession& operator=(const RunSession&) = delete;
+
+    Engine& engine();
+    int days() const;
+    std::chrono::sys_days start() const;
+    void after_day(int d);
+    void finish();
+    /// The line the command line prints when its rollout is complete (not printed under a hook).
+    void announce() const;
+
+private:
+    RunSession();
+    struct Impl;
+    std::unique_ptr<Impl> p_;
+};
+
 /// The `main` of the command line. Returns the exit code. `hook` may be null (the command line).
+/// Transitional (stage 5.2): a thin wrapper over RunSession until the hook is removed (stage 5.3).
 int run_cli(int argc, char** argv, RunHook* hook = nullptr);
 
 }  // namespace mal_abm_fast

@@ -353,10 +353,9 @@ std::vector<mal_abm_fast::DetectionPoint> parse_detection_points(
 
 }  // namespace
 
-// A failure of the run: the command line exits; under a hook (the state API) it is thrown.
-[[noreturn]] static void fail_run(mal_abm_fast::RunHook* hook) {
-    if (hook) throw mal_abm_fast::RunFailed{EXIT_FAILURE};
-    std::exit(EXIT_FAILURE);
+// A failure of the run is thrown as RunFailed: main returns its code, the state API receives it.
+[[noreturn]] static void fail_run() {
+    throw mal_abm_fast::RunFailed{EXIT_FAILURE};
 }
 
 namespace {
@@ -451,15 +450,14 @@ struct RunConfig {
     std::chrono::sys_days start_date;
     std::shared_ptr<mal_abm_fast::ClimateEngine> shared_climate;
     int run_index = 0;
-    int rollout_threads = 1;
     int flight_threads = 1;
 };
 
 }  // namespace
 
 // (A) + (B) of the command line: parse and validate the options, then load the data and build the
-// objects the rollouts share. Fills `c`; returns false when the run ends here with `exit_code`.
-static bool build_config(int argc, char** argv, mal_abm_fast::RunHook* hook, RunConfig& c, int& exit_code) {
+// objects the rollouts share. Fills `c`. Throws RunFailed when the run ends here (help, or a failure).
+static void build_config(int argc, char** argv, int rollout_index, int ensemble, RunConfig& c) {
     auto& aoi_slug = c.aoi_slug;
     auto& bbox_str = c.bbox_str;
     auto& crs = c.crs;
@@ -529,7 +527,6 @@ static bool build_config(int argc, char** argv, mal_abm_fast::RunHook* hook, Run
     auto& start_date = c.start_date;
     auto& shared_climate = c.shared_climate;
     auto& run_index = c.run_index;
-    auto& rollout_threads = c.rollout_threads;
     auto& flight_threads = c.flight_threads;
 
     CLI::App app;
@@ -627,8 +624,8 @@ OUTPUT
         ->check(CLI::Range(0, 731))
         ->group("Spatial & Temporal");
     run->add_option("--n-rollouts", n_rollouts,
-                    "Parallel rollouts (1+). Each gets fresh PRNG seeded "
-                    "at seed+i; outputs: <stem>_seed{NNNN}.tif.")
+                    "One rollout per process; an ensemble is one process per rollout "
+                    "(state API: rollout_index / n_rollouts). Must stay 1.")
         ->default_val(1)
         ->check(CLI::PositiveNumber)
         ->group("Spatial & Temporal");
@@ -652,8 +649,8 @@ OUTPUT
         ->check(CLI::ExistingFile)
         ->group("Input Data");
     run->add_option("--output", output_path,
-                    "Output state COG path (.tif). When --n-rollouts > 1, "
-                    "leaf is rewritten to <stem>_seed{NNNN}.tif.")
+                    "Output state COG path (.tif). An ensemble member writes "
+                    "<stem>_seed{NNNN}.tif.")
         ->required()
         ->group("Input Data");
     run->add_option("--hosts", hosts_path,
@@ -927,35 +924,29 @@ OUTPUT
     try {
         app.parse(argc, argv);
     } catch (const CLI::ParseError& e) {
-        exit_code = app.exit(e);
-        return false;
+        throw mal_abm_fast::RunFailed{app.exit(e)};
     }
 
     // If no subcommand was given, print help and exit.
     if (!run->parsed()) {
         std::cout << app.help();
-        exit_code = EXIT_SUCCESS;
-        return false;
+        throw mal_abm_fast::RunFailed{EXIT_SUCCESS};
     }
 
-    // -- Ensemble member under the state API: this run is rollout `rollout_index` of `n_rollouts`.
-    // The hook's values replace the command line's --n-rollouts, which must stay at its default.
-    const bool single_slot = hook != nullptr && hook->n_rollouts > 0;
-    if (hook && n_rollouts != 1) {
-        std::cerr << "abm_run: the state API takes the ensemble size as an argument, not --n-rollouts\n";
-        exit_code = EXIT_FAILURE;
-        return false;
+    // -- One process is one rollout of an ensemble: `rollout_index` of `ensemble`. The ensemble size is an
+    // argument (the state API's rollout_index / n_rollouts); --n-rollouts stays at 1.
+    if (n_rollouts != 1) {
+        std::cerr << "abm_run: un ensemble se ejecuta como un proceso por rollout; "
+                     "use rollout_index/n_rollouts\n";
+        fail_run();
     }
-    if (single_slot) {
-        if (hook->rollout_index < 0 || hook->rollout_index >= hook->n_rollouts) {
-            std::cerr << "abm_run: rollout_index " << hook->rollout_index << " outside an ensemble of "
-                      << hook->n_rollouts << "\n";
-            exit_code = EXIT_FAILURE;
-            return false;
-        }
-        run_index = hook->rollout_index;
-        n_rollouts = hook->n_rollouts;
+    if (rollout_index < 0 || rollout_index >= ensemble) {
+        std::cerr << "abm_run: rollout_index " << rollout_index << " outside an ensemble of "
+                  << ensemble << "\n";
+        fail_run();
     }
+    run_index = rollout_index;
+    n_rollouts = ensemble;
 
     // -- Seeding config: parse --seeding-mode into a SeedingConfig ---
     if (seeding_mode == "uniform") {
@@ -969,14 +960,12 @@ OUTPUT
                 parse_detection_points(detection_points_str);
         } catch (const CLI::ValidationError& e) {
             std::cerr << "abm_run: " << e.what() << "\n";
-            exit_code = EXIT_FAILURE;
-            return false;
+            fail_run();
         }
         if (seeding_config.detections.empty()) {
             std::cerr << "abm_run: --seeding-mode=explicit requires "
                          "at least one point in --detection-points\n";
-            exit_code = EXIT_FAILURE;
-            return false;
+            fail_run();
         }
     } else if (seeding_mode == "host-weighted") {
         seeding_config.mode = mal_abm_fast::SeedingMode::HOST_WEIGHTED;
@@ -984,8 +973,7 @@ OUTPUT
         std::cerr << "abm_run: unknown --seeding-mode '" << seeding_mode
                   << "' (expected 'random-viable', 'uniform', "
                       "'explicit', or 'host-weighted')\n";
-        exit_code = EXIT_FAILURE;
-        return false;
+        fail_run();
     }
     seeding_config.detection_radius_km  = detection_radius_km;
     seeding_config.n_detections         = n_detections;
@@ -1003,26 +991,22 @@ OUTPUT
                 mal_abm_fast::load_scenario_spec(scenario_path));
         } catch (const std::exception& e) {
             std::cerr << "abm_run: " << e.what() << "\n";
-            exit_code = EXIT_FAILURE;
-            return false;
+            fail_run();
         }
         if (spec->seed != static_cast<uint64_t>(seed)) {
             std::cerr << "abm_run: scenario seed " << spec->seed
                       << " differs from --seed " << seed
                       << " (the scenario file is the single source)\n";
-            exit_code = EXIT_FAILURE;
-            return false;
+            fail_run();
         }
         if (spec->days != days) {
             std::cerr << "abm_run: scenario days " << spec->days
                       << " differ from --days " << days << "\n";
-            exit_code = EXIT_FAILURE;
-            return false;
+            fail_run();
         }
         if (n_rollouts != 1) {
             std::cerr << "abm_run: --scenario requires --n-rollouts 1\n";
-            exit_code = EXIT_FAILURE;
-            return false;
+            fail_run();
         }
         seeding_config.mode = mal_abm_fast::SeedingMode::SCENARIO;
         seeding_config.scenario = spec;
@@ -1039,8 +1023,7 @@ OUTPUT
         aoi = resolve_aoi(aoi_slug, bbox_str, crs, resolution_m, scale_str);
     } catch (const CLI::ValidationError& e) {
         std::cerr << "abm_run: " << e.what() << "\n";
-        exit_code = EXIT_FAILURE;
-        return false;
+        fail_run();
     }
 
     // -- Swarm-site field (plan §8.2, Paso 8): one field per rollout. A file given with
@@ -1064,7 +1047,7 @@ OUTPUT
             std::filesystem::path out_dir = std::filesystem::path(output_path).parent_path();
             if (out_dir.empty()) out_dir = ".";
             for (int i = 0; i < n_rollouts; ++i) {
-                if (single_slot && i != run_index) continue;   // another process writes that rollout's field
+                if (i != run_index) continue;   // another process writes that rollout's field
                 const uint64_t seed_i = static_cast<uint64_t>(seed) + static_cast<uint64_t>(i);
                 const uint64_t field_seed = mal_abm_fast::derive_substream_seed(
                     seed_i, "swarm_sites");
@@ -1075,8 +1058,7 @@ OUTPUT
                     mal_abm_fast::write_swarm_sites_json(file, gen.sites);
                 } catch (const std::exception& e) {
                     std::cerr << "abm_run: " << e.what() << "\n";
-                    exit_code = EXIT_FAILURE;
-                    return false;
+                    fail_run();
                 }
                 rollout_swarm_path[i] = file;
                 auto& recipe = rollout_swarm_recipe[i];
@@ -1111,8 +1093,7 @@ OUTPUT
         };
     } catch (const std::exception& e) {
         std::cerr << "abm_run: invalid year/month: " << e.what() << "\n";
-        exit_code = EXIT_FAILURE;
-        return false;
+        fail_run();
     }
 
     // -- Shared ClimateEngine (memory optimization) ----------------------
@@ -1154,8 +1135,7 @@ OUTPUT
                   << " grid)\n";
     } catch (const std::exception& e) {
         std::cerr << "abm_run: ClimateEngine load failed: " << e.what() << "\n";
-        exit_code = EXIT_FAILURE;
-        return false;
+        fail_run();
     }
 
     // -- Transmission config (M7.4/M7.4.1) ---------------------------
@@ -1213,8 +1193,7 @@ OUTPUT
                            "a reserved state sidecar ("
                         << tx_abs.string()
                         << "); choose a different log path or output stem\n";
-                    exit_code = EXIT_FAILURE;
-                    return false;
+                    fail_run();
                 }
             }
             if (enable_transmission) {
@@ -1230,149 +1209,134 @@ OUTPUT
                            "the automatic transmission debug log ("
                         << tx_abs.string()
                         << "); choose a different log path or output stem\n";
-                    exit_code = EXIT_FAILURE;
-                    return false;
+                    fail_run();
                 }
             }
         }
     }
 
-    // -- Rollouts loop (F1.c) -------------------------------------------
-    // Each rollout gets a fresh `Prng` instance seeded at
-    // `seed_rollout = seed + i`. A new `Engine` is built per rollout
-    // (the Engine derives its own sub-stream seeds from the master
-    // Prng, then discards it). The Engine and the master Prng go
-    // out of scope at the end of each iteration, so no Prng state
-    // leaks across rollouts.
+    // -- Threads. One process is one rollout: its flights share the threads with the other members of the
+    // ensemble, which are other processes (total / n_rollouts each).
     if (threads > 0) {
         omp_set_num_threads(threads);
     }
-    // Threads are shared between the rollouts and the flight pass inside each
-    // one (a second, nested level). With one rollout they all go to the flights.
     const int total_threads = omp_get_max_threads();
-    rollout_threads = std::max(1, std::min(n_rollouts, total_threads));
-    // An ensemble member gets its share of the threads: total / n_rollouts (the other members are other processes).
-    flight_threads = std::max(1, total_threads / (single_slot ? n_rollouts : rollout_threads));
+    flight_threads = std::max(1, total_threads / n_rollouts);
     omp_set_max_active_levels(2);
-    return true;
 }
 
-int mal_abm_fast::run_cli(int argc, char** argv, mal_abm_fast::RunHook* hook) {
-    using mal_abm_fast::RunFailed;
-    RunConfig c;
-    int exit_code = EXIT_SUCCESS;
-    if (!build_config(argc, argv, hook, c, exit_code)) return exit_code;
+namespace mal_abm_fast {
 
-    // (C): the rollouts read the state that build_config settled.
-    auto& year = c.year;
-    auto& month = c.month;
-    auto& seed = c.seed;
-    auto& days = c.days;
-    auto& warmup_bands = c.warmup_bands;
-    auto& n_rollouts = c.n_rollouts;
-    auto& snapshot_every = c.snapshot_every;
-    auto& max_population = c.max_population;
-    auto& output_path = c.output_path;
-    auto& lc_artifact_path = c.lc_artifact_path;
-    auto& hosts_path = c.hosts_path;
-    auto& wind_field_path = c.wind_field_path;
-    auto& debug_population = c.debug_population;
-    auto& cohort_log_path = c.cohort_log_path;
-    auto& gif_path = c.gif_path;
-    auto& gif_every = c.gif_every;
-    auto& gif_fps = c.gif_fps;
-    auto& gif_max_width = c.gif_max_width;
-    auto& enable_transmission = c.enable_transmission;
-    auto& debug_files = c.debug_files;
-    auto& heuristic_mode_arg = c.heuristic_mode_arg;
-    auto& round_model_arg = c.round_model_arg;
-    auto& round_model_dir_arg = c.round_model_dir_arg;
-    auto& human_cluster_radius_km = c.human_cluster_radius_km;
-    auto& transmission_snapshot_every = c.transmission_snapshot_every;
-    auto& transmission_log_path = c.transmission_log_path;
-    auto& seeding_config = c.seeding_config;
-    auto& aoi = c.aoi;
-    auto& transmission_params = c.transmission_params;
-    auto& rollout_swarm_path = c.rollout_swarm_path;
-    auto& rollout_swarm_recipe = c.rollout_swarm_recipe;
-    auto& start_date = c.start_date;
-    auto& shared_climate = c.shared_climate;
-    auto& run_index = c.run_index;
-    auto& rollout_threads = c.rollout_threads;
-    auto& flight_threads = c.flight_threads;
+// The rollout of this process (stage 5.2 of the state-API plan): the state that the day loop and the
+// outputs use, held by the session instead of by a function. Members are destroyed in reverse order:
+// the writers, the engine, the climate clone, the Prng and, last, the configuration.
+struct RunSession::Impl {
+    RunConfig c;                                  // settled by build_config; never copied
+    int index = 0;                                // this process's rollout: rollout_index
+    uint64_t seed_rollout = 0;                    // --seed + index
+    std::string rollout_path;                     // this rollout's state COG path
+    std::unique_ptr<Prng> rng;
+    std::shared_ptr<ClimateEngine> thread_climate;
+    std::unique_ptr<Engine> engine;
+    std::vector<DailyStats> stats_history;
+    bool collect_stats = false;
+    std::unique_ptr<GifViz> gif_viz;
+    std::string rollout_gif;
+    std::unique_ptr<GifVizTx> gif_tx;
+    std::string rollout_tx_gif;
+    std::unique_ptr<TransmissionDebugLog> tx_debug_log;
+    std::unique_ptr<DebugParquetWriter> debug_writer;
 
-    auto run_rollout = [&](int i) {
-        const uint64_t seed_rollout =
-            static_cast<uint64_t>(seed) + static_cast<uint64_t>(i);
-        mal_abm_fast::Prng rng(seed_rollout);
-        // This rollout's own swarm-site field (see the field block above).
+    // The part of the rollout that ran before the day loop: the engine and what the days write.
+    void start() {
+        auto& seed = c.seed;
+        auto& days = c.days;
+        auto& year = c.year;
+        auto& month = c.month;
+        auto& warmup_bands = c.warmup_bands;
+        auto& n_rollouts = c.n_rollouts;
+        auto& max_population = c.max_population;
+        auto& output_path = c.output_path;
+        auto& lc_artifact_path = c.lc_artifact_path;
+        auto& hosts_path = c.hosts_path;
+        auto& wind_field_path = c.wind_field_path;
+        auto& debug_population = c.debug_population;
+        auto& cohort_log_path = c.cohort_log_path;
+        auto& gif_path = c.gif_path;
+        auto& gif_every = c.gif_every;
+        auto& gif_fps = c.gif_fps;
+        auto& gif_max_width = c.gif_max_width;
+        auto& enable_transmission = c.enable_transmission;
+        auto& debug_files = c.debug_files;
+        auto& heuristic_mode_arg = c.heuristic_mode_arg;
+        auto& round_model_arg = c.round_model_arg;
+        auto& round_model_dir_arg = c.round_model_dir_arg;
+        auto& human_cluster_radius_km = c.human_cluster_radius_km;
+        auto& aoi = c.aoi;
+        auto& seeding_config = c.seeding_config;
+        auto& transmission_params = c.transmission_params;
+        auto& rollout_swarm_path = c.rollout_swarm_path;
+        auto& rollout_swarm_recipe = c.rollout_swarm_recipe;
+        auto& start_date = c.start_date;
+        auto& shared_climate = c.shared_climate;
+        auto& flight_threads = c.flight_threads;
+        const int i = index;
+
+        // -- The rollout's seed, PRNG, swarm-site field and climate clone -------------
+        seed_rollout = static_cast<uint64_t>(seed) + static_cast<uint64_t>(i);
+        rng = std::make_unique<mal_abm_fast::Prng>(seed_rollout);
+        // This rollout's own swarm-site field (see build_config).
         mal_abm_fast::SeedingConfig rollout_seeding = seeding_config;
         rollout_seeding.swarm_sites_path = rollout_swarm_path[i];
         rollout_seeding.swarm_recipe = rollout_swarm_recipe[i];
+        // Clone the shared climate engine (shares multi-day buffers, independent single-day arrays).
+        thread_climate = shared_climate->clone_for_thread();
 
-        // Clone the shared climate engine for this thread (shares multi-day
-        // buffers but has independent single-day accessor arrays)
-        auto thread_climate = shared_climate->clone_for_thread();
-
-        // -- Build the engine -----------------------------------------
-        // The rollouts build their engines one at a time: the host landscape and
-        // the pool artefact are read with netCDF, which is not thread-safe. The
-        // daily loop of each rollout stays parallel.
-        std::unique_ptr<mal_abm_fast::Engine> engine_ptr;
-#pragma omp critical(mal_abm_engine_build)
-        {
-            try {
-                engine_ptr = std::make_unique<mal_abm_fast::Engine>(
-                    aoi, thread_climate, rng, start_date,
-                    rollout_seeding, hosts_path,
-                    wind_field_path, transmission_params, warmup_bands,
-                    mal_abm_fast::PoolRunOptions{seed_rollout, lc_artifact_path});
-            } catch (const std::exception& e) {
-                std::cerr << "abm_run: rollout " << i
-                          << " failed to build engine: " << e.what() << "\n";
-                fail_run(hook);
-            }
+        // -- Build the engine (one engine per process: nothing else reads netCDF here) ---
+        try {
+            engine = std::make_unique<mal_abm_fast::Engine>(
+                aoi, thread_climate, *rng, start_date,
+                rollout_seeding, hosts_path,
+                wind_field_path, transmission_params, warmup_bands,
+                mal_abm_fast::PoolRunOptions{seed_rollout, lc_artifact_path});
+        } catch (const std::exception& e) {
+            std::cerr << "abm_run: rollout " << i
+                      << " failed to build engine: " << e.what() << "\n";
+            fail_run();
         }
-        auto& engine = *engine_ptr;
-        engine.set_max_population(max_population);
-        engine.set_flight_threads(flight_threads);
+        engine->set_max_population(max_population);
+        engine->set_flight_threads(flight_threads);
         if (!heuristic_mode_arg.empty()) {
-            engine.set_heuristic_mode(mal_abm_fast::parse_heuristic_mode(heuristic_mode_arg));
+            engine->set_heuristic_mode(mal_abm_fast::parse_heuristic_mode(heuristic_mode_arg));
         }
-        engine.set_record_reference(debug_files);
+        engine->set_record_reference(debug_files);
         try {
             // The model q is loaded whenever one is given (also in oracle mode: the reference
             // log then holds the pairs (q, truth) the package scores).
             if (!round_model_arg.empty()) {
-                engine.load_round_model(round_model_arg);
+                engine->load_round_model(round_model_arg);
             } else {
                 std::string dir = round_model_dir_arg;
                 if (dir.empty()) {
                     if (const char* env = std::getenv("MAL_ROUND_MODEL_DIR")) dir = env;
                 }
-                if (!dir.empty() && engine.heuristic_mode() == mal_abm_fast::HeuristicMode::APPROX) {
-                    engine.load_round_model_dir(dir);
+                if (!dir.empty() && engine->heuristic_mode() == mal_abm_fast::HeuristicMode::APPROX) {
+                    engine->load_round_model_dir(dir);
                 }
             }
-            engine.validate_heuristic();     // fail fast: approx needs the model q
+            engine->validate_heuristic();     // fail fast: approx needs the model q
         } catch (const std::exception& e) {
             std::cerr << "abm_run: " << e.what() << "\n";
-            fail_run(hook);
+            fail_run();
         }
 
         // -- debug instrumentation (M7.0 population-crash investigation)
-        // When the user passes --debug-population, the submodel emits
-        // one stderr line per day with the population counts, the
-        // daily survival probability at the seeding patch, and the per-day
-        // births/deaths/maturation counts. Rate-limited: every day
-        // for the first 10 days, then every 5 days.
         if (debug_population) {
-            engine.set_debug_population(true);
+            engine->set_debug_population(true);
         }
 
         // -- Rollout output path --------------------------------------
-        const std::string rollout_path =
-            rollout_output_path(output_path, i, n_rollouts);
+        rollout_path = rollout_output_path(output_path, i, n_rollouts);
 
         // -- Foci audit log sidecar (plan §5.2) ------------------------
         if (enable_transmission && !rollout_path.empty()) {
@@ -1386,21 +1350,18 @@ int mal_abm_fast::run_cli(int argc, char** argv, mal_abm_fast::RunHook* hook) {
             } else {
                 foci_path += "_foci.json";
             }
-            engine.set_foci_log_path(foci_path);
+            engine->set_foci_log_path(foci_path);
         }
 
         // -- Cohort log + GIF stats collection ------------------------
         // stats_history feeds both the cohort-log JSON and the native GIF
         // population panel, so it must be filled whenever either is active.
-        const bool collect_stats = !cohort_log_path.empty() || !gif_path.empty();
-        std::vector<mal_abm_fast::DailyStats> stats_history;
+        collect_stats = !cohort_log_path.empty() || !gif_path.empty();
         if (collect_stats) {
             stats_history.reserve(static_cast<size_t>(days));
         }
 
         // -- Native GIF (plan 04) -------------------------------------
-        std::unique_ptr<mal_abm_fast::GifViz> gif_viz;
-        std::string rollout_gif;
         if (!gif_path.empty()) {
             rollout_gif = rollout_gif_path(gif_path, i, n_rollouts);
             mal_abm_fast::GifVizConfig gif_cfg;
@@ -1418,10 +1379,6 @@ int mal_abm_fast::run_cli(int argc, char** argv, mal_abm_fast::RunHook* hook) {
         }
 
         // -- Transmission GIF (plan 05): automatic with transmission ----
-        // No new flag: produced on every run with --enable-transmission,
-        // sharing --gif-every/--gif-fps/--gif-max-width with map 1.
-        std::unique_ptr<mal_abm_fast::GifVizTx> gif_tx;
-        std::string rollout_tx_gif;
         if (enable_transmission) {
             rollout_tx_gif = rollout_transmission_gif_path(
                 gif_path, output_path, i, n_rollouts);
@@ -1444,7 +1401,6 @@ int mal_abm_fast::run_cli(int argc, char** argv, mal_abm_fast::RunHook* hook) {
         // The logger is intentionally outside Engine::step: after step()
         // records TransmissionDailyStats and before the next step resets the
         // BiteLedger. Logging is read-only and does not touch either RNG.
-        std::unique_ptr<mal_abm_fast::TransmissionDebugLog> tx_debug_log;
         if (enable_transmission) {
             const std::string tx_debug_path =
                 rollout_transmission_debug_log_path(rollout_tx_gif);
@@ -1477,75 +1433,103 @@ int mal_abm_fast::run_cli(int argc, char** argv, mal_abm_fast::RunHook* hook) {
         }
 
         // -- Debug Parquet files (--debug, Paso 2b) --------------------
-        std::unique_ptr<mal_abm_fast::DebugParquetWriter> debug_writer;
         if (debug_files) {
             std::filesystem::path stem_path(rollout_path);
             stem_path.replace_extension("");
             debug_writer = std::make_unique<mal_abm_fast::DebugParquetWriter>(stem_path.string());
         }
+    }
 
-        // -- What the command line writes after each day, and at the end --------
-        const auto after_day = [&](int d) {
-                if (tx_debug_log && engine.transmission()) {
-                    tx_debug_log->record_day(
-                        d, start_date + std::chrono::days{d},
-                        engine.transmission()->last_day_stats(),
-                        engine.submodel().bite_ledger());
-                }
+    // What the command line writes after day d (0-based): the transmission log, the debug Parquet,
+    // the cohort statistics, the GIFs, and the snapshots due that day.
+    void after_day(int d) {
+        auto& days = c.days;
+        auto& year = c.year;
+        auto& month = c.month;
+        auto& snapshot_every = c.snapshot_every;
+        auto& output_path = c.output_path;
+        auto& enable_transmission = c.enable_transmission;
+        auto& transmission_snapshot_every = c.transmission_snapshot_every;
+        auto& start_date = c.start_date;
+        auto& n_rollouts = c.n_rollouts;
+        const int i = index;
+        mal_abm_fast::Engine& eng = *engine;
 
-                if (debug_writer) debug_writer->record_day(engine, d + 1);
-                if (collect_stats) {
-                    stats_history.push_back(engine.last_day_stats());
-                }
-                if (gif_viz && gif_viz->ok()) {
-                    gif_viz->observe(engine, stats_history, d + 1, days);
-                }
-                if (gif_tx && gif_tx->ok()) {
-                    gif_tx->observe(engine, stats_history, d + 1, days);
-                }
+        if (tx_debug_log && eng.transmission()) {
+            tx_debug_log->record_day(
+                d, start_date + std::chrono::days{d},
+                eng.transmission()->last_day_stats(),
+                eng.submodel().bite_ledger());
+        }
 
-                // Intermediate snapshot every N days
-                if (snapshot_every > 0 && (d + 1) % snapshot_every == 0) {
-                    const std::string day_path = rollout_day_path(rollout_path, d + 1);
-                    // Ensure parent directory exists
-                    const std::filesystem::path day_out(day_path);
-                    if (day_out.has_parent_path()) {
-                        std::error_code ec;
-                        std::filesystem::create_directories(day_out.parent_path(), ec);
-                    }
-                    engine.snapshot(day_path, year, month,
-                                    static_cast<int32_t>(seed_rollout),
-                                    n_rollouts, i);
-                    std::cout << "abm_run: rollout " << i << "/" << n_rollouts
-                              << " day=" << (d + 1) << "/" << days
-                              << " -> " << day_path << std::endl;
-                }
+        if (debug_writer) debug_writer->record_day(eng, d + 1);
+        if (collect_stats) {
+            stats_history.push_back(eng.last_day_stats());
+        }
+        if (gif_viz && gif_viz->ok()) {
+            gif_viz->observe(eng, stats_history, d + 1, days);
+        }
+        if (gif_tx && gif_tx->ok()) {
+            gif_tx->observe(eng, stats_history, d + 1, days);
+        }
 
-                // Intermediate transmission snapshot (M7.4 / plan 04 §4).
-                // transmission_snapshot_every == 0 now means "final snapshot
-                // only": it no longer mirrors --snapshot-every, because the
-                // per-day transmission COGs had a single consumer
-                // (visualize_transmission.py) that the native GIF replaced.
-                if (enable_transmission && transmission_snapshot_every > 0 &&
-                    (d + 1) % transmission_snapshot_every == 0) {
-                    const std::string trans_base =
-                        rollout_transmission_output_path(output_path, i, n_rollouts);
-                    const std::string trans_day_path =
-                        rollout_transmission_day_path(trans_base, d + 1);
-                    const std::filesystem::path trans_day_out(trans_day_path);
-                    if (trans_day_out.has_parent_path()) {
-                        std::error_code ec;
-                        std::filesystem::create_directories(trans_day_out.parent_path(), ec);
-                    }
-                    engine.snapshot_transmission(trans_day_path, year, month, d + 1,
-                                                 static_cast<int32_t>(seed_rollout),
-                                                 n_rollouts, i);
-                    std::cout << "abm_run: rollout " << i << "/" << n_rollouts
-                              << " transmission day=" << (d + 1) << "/" << days
-                              << " -> " << trans_day_path << std::endl;
-                }
-        };
-        const auto finish_rollout = [&]() {
+        // Intermediate snapshot every N days
+        if (snapshot_every > 0 && (d + 1) % snapshot_every == 0) {
+            const std::string day_path = rollout_day_path(rollout_path, d + 1);
+            // Ensure parent directory exists
+            const std::filesystem::path day_out(day_path);
+            if (day_out.has_parent_path()) {
+                std::error_code ec;
+                std::filesystem::create_directories(day_out.parent_path(), ec);
+            }
+            eng.snapshot(day_path, year, month,
+                         static_cast<int32_t>(seed_rollout),
+                         n_rollouts, i);
+            std::cout << "abm_run: rollout " << i << "/" << n_rollouts
+                      << " day=" << (d + 1) << "/" << days
+                      << " -> " << day_path << std::endl;
+        }
+
+        // Intermediate transmission snapshot (M7.4 / plan 04 §4).
+        // transmission_snapshot_every == 0 now means "final snapshot
+        // only": it no longer mirrors --snapshot-every, because the
+        // per-day transmission COGs had a single consumer
+        // (visualize_transmission.py) that the native GIF replaced.
+        if (enable_transmission && transmission_snapshot_every > 0 &&
+            (d + 1) % transmission_snapshot_every == 0) {
+            const std::string trans_base =
+                rollout_transmission_output_path(output_path, i, n_rollouts);
+            const std::string trans_day_path =
+                rollout_transmission_day_path(trans_base, d + 1);
+            const std::filesystem::path trans_day_out(trans_day_path);
+            if (trans_day_out.has_parent_path()) {
+                std::error_code ec;
+                std::filesystem::create_directories(trans_day_out.parent_path(), ec);
+            }
+            eng.snapshot_transmission(trans_day_path, year, month, d + 1,
+                                      static_cast<int32_t>(seed_rollout),
+                                      n_rollouts, i);
+            std::cout << "abm_run: rollout " << i << "/" << n_rollouts
+                      << " transmission day=" << (d + 1) << "/" << days
+                      << " -> " << trans_day_path << std::endl;
+        }
+    }
+
+    // What the command line writes at the end of the rollout: the GIFs, the cohort and transmission
+    // logs, the debug Parquet, and the final snapshots.
+    void finish() {
+        auto& days = c.days;
+        auto& year = c.year;
+        auto& month = c.month;
+        auto& output_path = c.output_path;
+        auto& enable_transmission = c.enable_transmission;
+        auto& debug_files = c.debug_files;
+        auto& cohort_log_path = c.cohort_log_path;
+        auto& transmission_log_path = c.transmission_log_path;
+        auto& n_rollouts = c.n_rollouts;
+        const int i = index;
+        mal_abm_fast::Engine& eng = *engine;
+
         // -- Close the native GIF -------------------------------------
         if (gif_viz) {
             gif_viz->finish();
@@ -1636,11 +1620,11 @@ int mal_abm_fast::run_cli(int argc, char** argv, mal_abm_fast::RunHook* hook) {
         }
 
         // -- Write transmission log JSON (M7.4) ----------------------
-        if (!transmission_log_path.empty() && engine.transmission()) {
+        if (!transmission_log_path.empty() && eng.transmission()) {
             const std::string rollout_trans_log =
                 rollout_transmission_log_path(transmission_log_path, i, n_rollouts);
             mal_abm_fast::write_transmission_log(
-                rollout_trans_log, engine.transmission()->history(), days);
+                rollout_trans_log, eng.transmission()->history(), days);
             std::cout << "abm_run: rollout " << i << "/" << n_rollouts
                       << " transmission log -> " << rollout_trans_log << std::endl;
         }
@@ -1654,7 +1638,7 @@ int mal_abm_fast::run_cli(int argc, char** argv, mal_abm_fast::RunHook* hook) {
             } catch (const std::exception& e) {
                 std::cerr << "abm_run: rollout " << i
                           << " debug Parquet failed: " << e.what() << "\n";
-                fail_run(hook);
+                fail_run();
             }
         }
 
@@ -1667,22 +1651,22 @@ int mal_abm_fast::run_cli(int argc, char** argv, mal_abm_fast::RunHook* hook) {
                 std::filesystem::create_directories(
                     out_path.parent_path(), ec);
             }
-            engine.snapshot(rollout_path, year, month,
-                            static_cast<int32_t>(seed_rollout),
-                            n_rollouts, i);
-            if (engine.pools() != nullptr) {
+            eng.snapshot(rollout_path, year, month,
+                         static_cast<int32_t>(seed_rollout),
+                         n_rollouts, i);
+            if (eng.pools() != nullptr) {
                 std::filesystem::path metrics(rollout_path);
                 metrics.replace_extension("");
-                engine.write_pool_metrics(metrics.string() + "_pool_metrics.json");
+                eng.write_pool_metrics(metrics.string() + "_pool_metrics.json");
             }
             {
                 // Run manifest of the non-human bites (mode, model, cascade
                 // version, seeds, round counters); the reference log with --debug.
                 std::filesystem::path stem(rollout_path);
                 stem.replace_extension("");
-                engine.write_run_manifest(stem.string() + "_run_manifest.json", seed_rollout);
+                eng.write_run_manifest(stem.string() + "_run_manifest.json", seed_rollout);
                 if (debug_files) {
-                    engine.write_reference_log(stem.string() + "_rounds_reference.jsonl");
+                    eng.write_reference_log(stem.string() + "_rounds_reference.jsonl");
                 }
             }
 
@@ -1695,59 +1679,92 @@ int mal_abm_fast::run_cli(int argc, char** argv, mal_abm_fast::RunHook* hook) {
                     std::error_code ec;
                     std::filesystem::create_directories(tout_path.parent_path(), ec);
                 }
-                engine.snapshot_transmission(trans_path, year, month, days,
-                                             static_cast<int32_t>(seed_rollout),
-                                             n_rollouts, i);
+                eng.snapshot_transmission(trans_path, year, month, days,
+                                          static_cast<int32_t>(seed_rollout),
+                                          n_rollouts, i);
                 std::cout << "abm_run: rollout " << i << "/" << n_rollouts
                           << " transmission -> " << trans_path << std::endl;
             }
         } catch (const std::exception& e) {
             std::cerr << "abm_run: rollout " << i
                       << " snapshot failed: " << e.what() << "\n";
-            fail_run(hook);
+            fail_run();
         }
-        };
-
-        if (hook) {
-            hook->drive(engine, days, start_date, after_day, finish_rollout);
-            return;
-        }
-
-        // -- Step ----------------------------------------------------
-        try {
-            for (int d = 0; d < days; ++d) {
-                try {
-                    engine.step();
-                } catch (const std::exception& e) {
-                    std::cerr << "abm_run: rollout " << i
-                              << " diverged on day " << (d + 1)
-                              << ": " << e.what() << "\n";
-                    fail_run(hook);
-                }
-                after_day(d);
-            }
-        } catch (const std::exception& e) {
-            std::cerr << "abm_run: rollout " << i
-                      << " snapshot failed during stepping: "
-                      << e.what() << "\n";
-            fail_run(hook);
-        }
-        finish_rollout();
-
-        std::cout << "abm_run: rollout " << i << "/" << n_rollouts
-                  << " AOI=" << aoi.slug
-                  << " year=" << year
-                  << " month=" << month
-                  << " seed=" << seed_rollout
-                  << " days=" << days
-                  << " -> " << rollout_path << std::endl;
-    };
-    if (hook) {
-        run_rollout(run_index);     // the state API drives one rollout (the member's index)
-    } else {
-#pragma omp parallel for schedule(dynamic, 1) num_threads(rollout_threads)
-        for (int i = 0; i < n_rollouts; ++i) run_rollout(i);
     }
 
+    // The line the command line prints when its rollout is complete.
+    void announce() const {
+        std::cout << "abm_run: rollout " << index << "/" << c.n_rollouts
+                  << " AOI=" << c.aoi.slug
+                  << " year=" << c.year
+                  << " month=" << c.month
+                  << " seed=" << seed_rollout
+                  << " days=" << c.days
+                  << " -> " << rollout_path << std::endl;
+    }
+};
+
+RunSession::RunSession() : p_(std::make_unique<Impl>()) {}
+
+RunSession::~RunSession() = default;
+
+std::unique_ptr<RunSession> RunSession::create(int argc, char** argv, int rollout_index, int n_rollouts) {
+    std::unique_ptr<RunSession> session(new RunSession());
+    build_config(argc, argv, rollout_index, n_rollouts, session->p_->c);
+    session->p_->index = rollout_index;
+    session->p_->start();
+    return session;
+}
+
+Engine& RunSession::engine() { return *p_->engine; }
+
+int RunSession::days() const { return p_->c.days; }
+
+std::chrono::sys_days RunSession::start() const { return p_->c.start_date; }
+
+void RunSession::after_day(int d) { p_->after_day(d); }
+
+void RunSession::finish() { p_->finish(); }
+
+void RunSession::announce() const { p_->announce(); }
+
+}  // namespace mal_abm_fast
+
+int mal_abm_fast::run_cli(int argc, char** argv, mal_abm_fast::RunHook* hook) {
+    // A state-API member passes its rollout_index and n_rollouts; the command line is rollout 0 of 1.
+    const bool member = hook != nullptr && hook->n_rollouts > 0;
+    const int rollout_index = member ? hook->rollout_index : 0;
+    const int ensemble = member ? hook->n_rollouts : 1;
+    std::unique_ptr<mal_abm_fast::RunSession> session =
+        mal_abm_fast::RunSession::create(argc, argv, rollout_index, ensemble);
+
+    if (hook) {
+        hook->drive(session->engine(), session->days(), session->start(),
+                    [&session](int d) { session->after_day(d); },
+                    [&session]() { session->finish(); });
+        return EXIT_SUCCESS;
+    }
+
+    // -- Step (the command line without a hook) --------------------
+    try {
+        for (int d = 0; d < session->days(); ++d) {
+            try {
+                session->engine().step();
+            } catch (const std::exception& e) {
+                std::cerr << "abm_run: rollout " << rollout_index
+                          << " diverged on day " << (d + 1)
+                          << ": " << e.what() << "\n";
+                fail_run();
+            }
+            session->after_day(d);
+        }
+    } catch (const std::exception& e) {
+        std::cerr << "abm_run: rollout " << rollout_index
+                  << " snapshot failed during stepping: "
+                  << e.what() << "\n";
+        fail_run();
+    }
+    session->finish();
+    session->announce();
     return EXIT_SUCCESS;
 }
