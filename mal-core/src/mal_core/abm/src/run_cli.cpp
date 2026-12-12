@@ -839,6 +839,24 @@ OUTPUT
         return EXIT_SUCCESS;
     }
 
+    // -- Ensemble member under the state API: this run is rollout `rollout_index` of `n_rollouts`.
+    // The hook's values replace the command line's --n-rollouts, which must stay at its default.
+    const bool single_slot = hook != nullptr && hook->n_rollouts > 0;
+    int run_index = 0;
+    if (hook && n_rollouts != 1) {
+        std::cerr << "abm_run: the state API takes the ensemble size as an argument, not --n-rollouts\n";
+        return EXIT_FAILURE;
+    }
+    if (single_slot) {
+        if (hook->rollout_index < 0 || hook->rollout_index >= hook->n_rollouts) {
+            std::cerr << "abm_run: rollout_index " << hook->rollout_index << " outside an ensemble of "
+                      << hook->n_rollouts << "\n";
+            return EXIT_FAILURE;
+        }
+        run_index = hook->rollout_index;
+        n_rollouts = hook->n_rollouts;
+    }
+
     // -- Seeding config: parse --seeding-mode into a SeedingConfig ---
     mal_abm_fast::SeedingConfig seeding_config;
     if (seeding_mode == "uniform") {
@@ -941,6 +959,7 @@ OUTPUT
             std::filesystem::path out_dir = std::filesystem::path(output_path).parent_path();
             if (out_dir.empty()) out_dir = ".";
             for (int i = 0; i < n_rollouts; ++i) {
+                if (single_slot && i != run_index) continue;   // another process writes that rollout's field
                 const uint64_t seed_i = static_cast<uint64_t>(seed) + static_cast<uint64_t>(i);
                 const uint64_t field_seed = mal_abm_fast::derive_substream_seed(
                     seed_i, "swarm_sites");
@@ -1124,7 +1143,8 @@ OUTPUT
     // one (a second, nested level). With one rollout they all go to the flights.
     const int total_threads = omp_get_max_threads();
     const int rollout_threads = std::max(1, std::min(n_rollouts, total_threads));
-    const int flight_threads = std::max(1, total_threads / rollout_threads);
+    // An ensemble member gets its share of the threads: total / n_rollouts (the other members are other processes).
+    const int flight_threads = std::max(1, total_threads / (single_slot ? n_rollouts : rollout_threads));
     omp_set_max_active_levels(2);
     auto run_rollout = [&](int i) {
         const uint64_t seed_rollout =
@@ -1568,11 +1588,7 @@ OUTPUT
                   << " -> " << rollout_path << std::endl;
     };
     if (hook) {
-        if (n_rollouts != 1) {
-            std::cerr << "abm_run: the state API drives one rollout\n";
-            return EXIT_FAILURE;
-        }
-        run_rollout(0);
+        run_rollout(run_index);     // the state API drives one rollout (the member's index)
     } else {
 #pragma omp parallel for schedule(dynamic, 1) num_threads(rollout_threads)
         for (int i = 0; i < n_rollouts; ++i) run_rollout(i);

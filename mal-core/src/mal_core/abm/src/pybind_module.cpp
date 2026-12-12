@@ -641,10 +641,19 @@ Handle::~Handle() {
     }
 }
 
-std::unique_ptr<Handle> create_engine_cli(const std::vector<std::string>& args) {
+// `rollout_index` / `n_rollouts`: this engine is rollout `rollout_index` of an ensemble of `n_rollouts`
+// (one process per member; seed = --seed + rollout_index, the member's own file names and sidecar).
+// The defaults (0, 1) are the single rollout of the command line.
+std::unique_ptr<Handle> create_engine_cli(const std::vector<std::string>& args,
+                                          int rollout_index = 0, int n_rollouts = 1) {
+    if (n_rollouts < 1 || rollout_index < 0 || rollout_index >= n_rollouts)
+        refuse("WRONG_VALUE", "create_engine_cli: rollout_index " + std::to_string(rollout_index)
+               + " outside an ensemble of " + std::to_string(n_rollouts));
     auto h = std::make_unique<Handle>();
     h->cli = std::make_shared<CliHook>();
     std::shared_ptr<CliHook> hook = h->cli;
+    hook->rollout_index = rollout_index;
+    hook->n_rollouts = n_rollouts;
     {
         py::gil_scoped_release nogil;
         std::lock_guard<std::mutex> cfg_lock(Handle::cfg_mutex());
@@ -1777,6 +1786,7 @@ PYBIND11_MODULE(mal_abm_state, m) {
         .def("add_entity", &add_entity)
         .def("remove_entity", &remove_entity)
         .def("edit_entity", &edit_entity);
-    m.def("create_engine_cli", &create_engine_cli, py::arg("args"));
+    m.def("create_engine_cli", &create_engine_cli, py::arg("args"), py::arg("rollout_index") = 0,
+          py::arg("n_rollouts") = 1);
     m.def("create_engine", &create_engine, py::arg("spec"));
 }
