@@ -1081,6 +1081,2229 @@
           ]
         }
       }
+    },
+    "pools": {
+      "files": {
+        "accra-synth-10x10_abm_seed0001.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_aquatic.json": "dc84753bf22bab41650cc06e8eb9460d1ff8db67d0bca3db5f4296689886503f",
+        "accra-synth-10x10_abm_seed0001_cohort.json": "7c9e02d03825ab7245dde0de43115a5a865a4ef711c76e3c8073621c9e254c75",
+        "accra-synth-10x10_abm_seed0001_day001.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day001.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day001_aquatic.json": "d211c02350b8c1faccc881b69ff60927d5c265b3850642be82f6bffe645dfdc9",
+        "accra-synth-10x10_abm_seed0001_day002.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day002.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day002_aquatic.json": "11435dd94a5bf8ec64b18e4a4d0a957ee552e892f834373e58daa39fcd1e8e8d",
+        "accra-synth-10x10_abm_seed0001_day003.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day003.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day003_aquatic.json": "6b238f90370864f7d562750443e79b8caee6b4e8796e906ca6d7bd459d33baef",
+        "accra-synth-10x10_abm_seed0001_day004.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day004.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day004_aquatic.json": "eaa0502bac40457372d795012f019373d9927820ac71e06b20c5e32248d2b90b",
+        "accra-synth-10x10_abm_seed0001_day005.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day005.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day005_aquatic.json": "729ca664bd2bd99ec5bc555d3ff0a0d81d8cbf682b841863285c807198bb9007",
+        "accra-synth-10x10_abm_seed0001_day006.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day006.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day006_aquatic.json": "13b3fcbd32bc27ad159f2356606e7fce0032328426aca0138bce140d895de3e9",
+        "accra-synth-10x10_abm_seed0001_day007.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day007.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day007_aquatic.json": "e5898acb9be3911c16d4fac57a5bca058b979c996abf25d9ca1e7315b833f68f",
+        "accra-synth-10x10_abm_seed0001_day008.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day008.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day008_aquatic.json": "774a7e3a59156ed3cb1fa2c9db07ab5acef4c1b7e12fda3347c5df54f95f77d1",
+        "accra-synth-10x10_abm_seed0001_day009.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day009.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day009_aquatic.json": "8c63b28138dcc510c336970d80655bd0694d48dbfc91d1046c0c6aa24219f528",
+        "accra-synth-10x10_abm_seed0001_day010.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day010.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day010_aquatic.json": "dc84753bf22bab41650cc06e8eb9460d1ff8db67d0bca3db5f4296689886503f",
+        "accra-synth-10x10_abm_seed0001_pool_metrics.json": "60e759fed0b3eb42af29d9d3fc1b739ef1fcf54962ea6c3e5d544a0b08c49021",
+        "accra-synth-10x10_abm_seed0001_run_manifest.json": "a49942f55e9549b4a1da3b9abc78f5bb98d70e7efecdec74121d31063b8074cd",
+        "accra-synth-10x10_abm_seed0001_transmission.gif": "e4070fd40c1dbbe315f8e501a323f53de5952f6e8b34dd6d7a2133881fea04fd",
+        "accra-synth-10x10_abm_seed0001_transmission.json": "83920bf0638d312a74101b556cb82cdc31330ecf1d1d9bc7bcf63d211add5674",
+        "accra-synth-10x10_abm_seed0001_transmission.tif": "e41d35bf13a0b402a0bc4a0f7cc7f93030282027b0afafcb80f857efe7898362",
+        "accra-synth-10x10_abm_seed0001_transmission_daily.json": "7fbab0b0575811dfe474fcc997bb321ccf158627957dc8ceb8d89c7ed7aefc31",
+        "accra-synth-10x10_abm_seed0001_transmission_debug.jsonl": "15822ea2d006ff607510a2eb9aec0ed9c2ac3dd874a43278657d87747c165453"
+      },
+      "sidecars": {
+        "accra-synth-10x10_abm_seed0001.json": {
+          "abm_params_hash": "sha256:pending",
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "adult_cell_count"
+          ],
+          "contract_version": "5.0",
+          "crs": "EPSG:4326",
+          "generator_version": "proxy_habitat_v1",
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            1,
+            10,
+            10
+          ],
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_aquatic.json": {
+          "day": 10,
+          "total_aquatic": 21,
+          "by_stage": {
+            "egg": 0,
+            "larva": 21,
+            "pupa": 0
+          },
+          "by_instar": {
+            "L1": 0,
+            "L2": 21,
+            "L3": 0,
+            "L4": 0
+          },
+          "top_pools": [
+            {
+              "pool_id": 0,
+              "count": 21
+            }
+          ],
+          "mean_development": {
+            "egg": 0.0,
+            "larva": 0.9495,
+            "pupa": 0.0
+          }
+        },
+        "accra-synth-10x10_abm_seed0001_cohort.json": {
+          "n_days": 10,
+          "daily": [
+            {
+              "day": 0,
+              "n_alive": 0,
+              "n_adults": 0,
+              "n_larvae": 32,
+              "n_eggs": 0,
+              "n_pupae": 0,
+              "n_emerged": 0,
+              "n_births": 0,
+              "n_deaths": 0,
+              "n_maturation": 0,
+              "n_males_no_site": 0,
+              "n_females_uninseminated": 0,
+              "n_matings": 0,
+              "n_swarm_arrivals": 0,
+              "n_males_assigned": 0,
+              "n_sites_occupied": 0,
+              "n_sites_above_reference": 0,
+              "swarm_size_max": 0,
+              "swarm_gini": 0.0,
+              "n_sites_turnover": 0,
+              "eip_frac": 0.0
+            },
+            {
+              "day": 1,
+              "n_alive": 0,
+              "n_adults": 0,
+              "n_larvae": 29,
+              "n_eggs": 0,
+              "n_pupae": 0,
+              "n_emerged": 0,
+              "n_births": 0,
+              "n_deaths": 0,
+              "n_maturation": 0,
+              "n_males_no_site": 0,
+              "n_females_uninseminated": 0,
+              "n_matings": 0,
+              "n_swarm_arrivals": 0,
+              "n_males_assigned": 0,
+              "n_sites_occupied": 0,
+              "n_sites_above_reference": 0,
+              "swarm_size_max": 0,
+              "swarm_gini": 0.0,
+              "n_sites_turnover": 0,
+              "eip_frac": 0.0
+            },
+            {
+              "day": 2,
+              "n_alive": 0,
+              "n_adults": 0,
+              "n_larvae": 27,
+              "n_eggs": 0,
+              "n_pupae": 0,
+              "n_emerged": 0,
+              "n_births": 0,
+              "n_deaths": 0,
+              "n_maturation": 0,
+              "n_males_no_site": 0,
+              "n_females_uninseminated": 0,
+              "n_matings": 0,
+              "n_swarm_arrivals": 0,
+              "n_males_assigned": 0,
+              "n_sites_occupied": 0,
+              "n_sites_above_reference": 0,
+              "swarm_size_max": 0,
+              "swarm_gini": 0.0,
+              "n_sites_turnover": 0,
+              "eip_frac": 0.0
+            },
+            {
+              "day": 3,
+              "n_alive": 0,
+              "n_adults": 0,
+              "n_larvae": 26,
+              "n_eggs": 0,
+              "n_pupae": 0,
+              "n_emerged": 0,
+              "n_births": 0,
+              "n_deaths": 0,
+              "n_maturation": 0,
+              "n_males_no_site": 0,
+              "n_females_uninseminated": 0,
+              "n_matings": 0,
+              "n_swarm_arrivals": 0,
+              "n_males_assigned": 0,
+              "n_sites_occupied": 0,
+              "n_sites_above_reference": 0,
+              "swarm_size_max": 0,
+              "swarm_gini": 0.0,
+              "n_sites_turnover": 0,
+              "eip_frac": 0.0
+            },
+            {
+              "day": 4,
+              "n_alive": 0,
+              "n_adults": 0,
+              "n_larvae": 25,
+              "n_eggs": 0,
+              "n_pupae": 0,
+              "n_emerged": 0,
+              "n_births": 0,
+              "n_deaths": 0,
+              "n_maturation": 0,
+              "n_males_no_site": 0,
+              "n_females_uninseminated": 0,
+              "n_matings": 0,
+              "n_swarm_arrivals": 0,
+              "n_males_assigned": 0,
+              "n_sites_occupied": 0,
+              "n_sites_above_reference": 0,
+              "swarm_size_max": 0,
+              "swarm_gini": 0.0,
+              "n_sites_turnover": 0,
+              "eip_frac": 0.0
+            },
+            {
+              "day": 5,
+              "n_alive": 0,
+              "n_adults": 0,
+              "n_larvae": 24,
+              "n_eggs": 0,
+              "n_pupae": 0,
+              "n_emerged": 0,
+              "n_births": 0,
+              "n_deaths": 0,
+              "n_maturation": 0,
+              "n_males_no_site": 0,
+              "n_females_uninseminated": 0,
+              "n_matings": 0,
+              "n_swarm_arrivals": 0,
+              "n_males_assigned": 0,
+              "n_sites_occupied": 0,
+              "n_sites_above_reference": 0,
+              "swarm_size_max": 0,
+              "swarm_gini": 0.0,
+              "n_sites_turnover": 0,
+              "eip_frac": 0.0
+            },
+            {
+              "day": 6,
+              "n_alive": 0,
+              "n_adults": 0,
+              "n_larvae": 23,
+              "n_eggs": 0,
+              "n_pupae": 0,
+              "n_emerged": 0,
+              "n_births": 0,
+              "n_deaths": 0,
+              "n_maturation": 0,
+              "n_males_no_site": 0,
+              "n_females_uninseminated": 0,
+              "n_matings": 0,
+              "n_swarm_arrivals": 0,
+              "n_males_assigned": 0,
+              "n_sites_occupied": 0,
+              "n_sites_above_reference": 0,
+              "swarm_size_max": 0,
+              "swarm_gini": 0.0,
+              "n_sites_turnover": 0,
+              "eip_frac": 0.0
+            },
+            {
+              "day": 7,
+              "n_alive": 0,
+              "n_adults": 0,
+              "n_larvae": 22,
+              "n_eggs": 0,
+              "n_pupae": 0,
+              "n_emerged": 0,
+              "n_births": 0,
+              "n_deaths": 0,
+              "n_maturation": 0,
+              "n_males_no_site": 0,
+              "n_females_uninseminated": 0,
+              "n_matings": 0,
+              "n_swarm_arrivals": 0,
+              "n_males_assigned": 0,
+              "n_sites_occupied": 0,
+              "n_sites_above_reference": 0,
+              "swarm_size_max": 0,
+              "swarm_gini": 0.0,
+              "n_sites_turnover": 0,
+              "eip_frac": 0.0
+            },
+            {
+              "day": 8,
+              "n_alive": 0,
+              "n_adults": 0,
+              "n_larvae": 22,
+              "n_eggs": 0,
+              "n_pupae": 0,
+              "n_emerged": 0,
+              "n_births": 0,
+              "n_deaths": 0,
+              "n_maturation": 0,
+              "n_males_no_site": 0,
+              "n_females_uninseminated": 0,
+              "n_matings": 0,
+              "n_swarm_arrivals": 0,
+              "n_males_assigned": 0,
+              "n_sites_occupied": 0,
+              "n_sites_above_reference": 0,
+              "swarm_size_max": 0,
+              "swarm_gini": 0.0,
+              "n_sites_turnover": 0,
+              "eip_frac": 0.0
+            },
+            {
+              "day": 9,
+              "n_alive": 0,
+              "n_adults": 0,
+              "n_larvae": 21,
+              "n_eggs": 0,
+              "n_pupae": 0,
+              "n_emerged": 0,
+              "n_births": 0,
+              "n_deaths": 0,
+              "n_maturation": 0,
+              "n_males_no_site": 0,
+              "n_females_uninseminated": 0,
+              "n_matings": 0,
+              "n_swarm_arrivals": 0,
+              "n_males_assigned": 0,
+              "n_sites_occupied": 0,
+              "n_sites_above_reference": 0,
+              "swarm_size_max": 0,
+              "swarm_gini": 0.0,
+              "n_sites_turnover": 0,
+              "eip_frac": 0.0
+            }
+          ]
+        },
+        "accra-synth-10x10_abm_seed0001_day001.json": {
+          "abm_params_hash": "sha256:pending",
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "adult_cell_count"
+          ],
+          "contract_version": "5.0",
+          "crs": "EPSG:4326",
+          "generator_version": "proxy_habitat_v1",
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            1,
+            10,
+            10
+          ],
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_day001_aquatic.json": {
+          "day": 1,
+          "total_aquatic": 32,
+          "by_stage": {
+            "egg": 0,
+            "larva": 32,
+            "pupa": 0
+          },
+          "by_instar": {
+            "L1": 32,
+            "L2": 0,
+            "L3": 0,
+            "L4": 0
+          },
+          "top_pools": [
+            {
+              "pool_id": 0,
+              "count": 32
+            }
+          ],
+          "mean_development": {
+            "egg": 0.0,
+            "larva": 0.0,
+            "pupa": 0.0
+          }
+        },
+        "accra-synth-10x10_abm_seed0001_day002.json": {
+          "abm_params_hash": "sha256:pending",
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "adult_cell_count"
+          ],
+          "contract_version": "5.0",
+          "crs": "EPSG:4326",
+          "generator_version": "proxy_habitat_v1",
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            1,
+            10,
+            10
+          ],
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_day002_aquatic.json": {
+          "day": 2,
+          "total_aquatic": 29,
+          "by_stage": {
+            "egg": 0,
+            "larva": 29,
+            "pupa": 0
+          },
+          "by_instar": {
+            "L1": 29,
+            "L2": 0,
+            "L3": 0,
+            "L4": 0
+          },
+          "top_pools": [
+            {
+              "pool_id": 0,
+              "count": 29
+            }
+          ],
+          "mean_development": {
+            "egg": 0.0,
+            "larva": 0.2168,
+            "pupa": 0.0
+          }
+        },
+        "accra-synth-10x10_abm_seed0001_day003.json": {
+          "abm_params_hash": "sha256:pending",
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "adult_cell_count"
+          ],
+          "contract_version": "5.0",
+          "crs": "EPSG:4326",
+          "generator_version": "proxy_habitat_v1",
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            1,
+            10,
+            10
+          ],
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_day003_aquatic.json": {
+          "day": 3,
+          "total_aquatic": 27,
+          "by_stage": {
+            "egg": 0,
+            "larva": 27,
+            "pupa": 0
+          },
+          "by_instar": {
+            "L1": 27,
+            "L2": 0,
+            "L3": 0,
+            "L4": 0
+          },
+          "top_pools": [
+            {
+              "pool_id": 0,
+              "count": 27
+            }
+          ],
+          "mean_development": {
+            "egg": 0.0,
+            "larva": 0.4338,
+            "pupa": 0.0
+          }
+        },
+        "accra-synth-10x10_abm_seed0001_day004.json": {
+          "abm_params_hash": "sha256:pending",
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "adult_cell_count"
+          ],
+          "contract_version": "5.0",
+          "crs": "EPSG:4326",
+          "generator_version": "proxy_habitat_v1",
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            1,
+            10,
+            10
+          ],
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_day004_aquatic.json": {
+          "day": 4,
+          "total_aquatic": 26,
+          "by_stage": {
+            "egg": 0,
+            "larva": 26,
+            "pupa": 0
+          },
+          "by_instar": {
+            "L1": 26,
+            "L2": 0,
+            "L3": 0,
+            "L4": 0
+          },
+          "top_pools": [
+            {
+              "pool_id": 0,
+              "count": 26
+            }
+          ],
+          "mean_development": {
+            "egg": 0.0,
+            "larva": 0.6521,
+            "pupa": 0.0
+          }
+        },
+        "accra-synth-10x10_abm_seed0001_day005.json": {
+          "abm_params_hash": "sha256:pending",
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "adult_cell_count"
+          ],
+          "contract_version": "5.0",
+          "crs": "EPSG:4326",
+          "generator_version": "proxy_habitat_v1",
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            1,
+            10,
+            10
+          ],
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_day005_aquatic.json": {
+          "day": 5,
+          "total_aquatic": 25,
+          "by_stage": {
+            "egg": 0,
+            "larva": 25,
+            "pupa": 0
+          },
+          "by_instar": {
+            "L1": 25,
+            "L2": 0,
+            "L3": 0,
+            "L4": 0
+          },
+          "top_pools": [
+            {
+              "pool_id": 0,
+              "count": 25
+            }
+          ],
+          "mean_development": {
+            "egg": 0.0,
+            "larva": 0.8695,
+            "pupa": 0.0
+          }
+        },
+        "accra-synth-10x10_abm_seed0001_day006.json": {
+          "abm_params_hash": "sha256:pending",
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "adult_cell_count"
+          ],
+          "contract_version": "5.0",
+          "crs": "EPSG:4326",
+          "generator_version": "proxy_habitat_v1",
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            1,
+            10,
+            10
+          ],
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_day006_aquatic.json": {
+          "day": 6,
+          "total_aquatic": 24,
+          "by_stage": {
+            "egg": 0,
+            "larva": 24,
+            "pupa": 0
+          },
+          "by_instar": {
+            "L1": 0,
+            "L2": 24,
+            "L3": 0,
+            "L4": 0
+          },
+          "top_pools": [
+            {
+              "pool_id": 0,
+              "count": 24
+            }
+          ],
+          "mean_development": {
+            "egg": 0.0,
+            "larva": 0.0863,
+            "pupa": 0.0
+          }
+        },
+        "accra-synth-10x10_abm_seed0001_day007.json": {
+          "abm_params_hash": "sha256:pending",
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "adult_cell_count"
+          ],
+          "contract_version": "5.0",
+          "crs": "EPSG:4326",
+          "generator_version": "proxy_habitat_v1",
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            1,
+            10,
+            10
+          ],
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_day007_aquatic.json": {
+          "day": 7,
+          "total_aquatic": 23,
+          "by_stage": {
+            "egg": 0,
+            "larva": 23,
+            "pupa": 0
+          },
+          "by_instar": {
+            "L1": 0,
+            "L2": 23,
+            "L3": 0,
+            "L4": 0
+          },
+          "top_pools": [
+            {
+              "pool_id": 0,
+              "count": 23
+            }
+          ],
+          "mean_development": {
+            "egg": 0.0,
+            "larva": 0.3013,
+            "pupa": 0.0
+          }
+        },
+        "accra-synth-10x10_abm_seed0001_day008.json": {
+          "abm_params_hash": "sha256:pending",
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "adult_cell_count"
+          ],
+          "contract_version": "5.0",
+          "crs": "EPSG:4326",
+          "generator_version": "proxy_habitat_v1",
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            1,
+            10,
+            10
+          ],
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_day008_aquatic.json": {
+          "day": 8,
+          "total_aquatic": 22,
+          "by_stage": {
+            "egg": 0,
+            "larva": 22,
+            "pupa": 0
+          },
+          "by_instar": {
+            "L1": 0,
+            "L2": 22,
+            "L3": 0,
+            "L4": 0
+          },
+          "top_pools": [
+            {
+              "pool_id": 0,
+              "count": 22
+            }
+          ],
+          "mean_development": {
+            "egg": 0.0,
+            "larva": 0.5172,
+            "pupa": 0.0
+          }
+        },
+        "accra-synth-10x10_abm_seed0001_day009.json": {
+          "abm_params_hash": "sha256:pending",
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "adult_cell_count"
+          ],
+          "contract_version": "5.0",
+          "crs": "EPSG:4326",
+          "generator_version": "proxy_habitat_v1",
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            1,
+            10,
+            10
+          ],
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_day009_aquatic.json": {
+          "day": 9,
+          "total_aquatic": 22,
+          "by_stage": {
+            "egg": 0,
+            "larva": 22,
+            "pupa": 0
+          },
+          "by_instar": {
+            "L1": 0,
+            "L2": 22,
+            "L3": 0,
+            "L4": 0
+          },
+          "top_pools": [
+            {
+              "pool_id": 0,
+              "count": 22
+            }
+          ],
+          "mean_development": {
+            "egg": 0.0,
+            "larva": 0.7329,
+            "pupa": 0.0
+          }
+        },
+        "accra-synth-10x10_abm_seed0001_day010.json": {
+          "abm_params_hash": "sha256:pending",
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "adult_cell_count"
+          ],
+          "contract_version": "5.0",
+          "crs": "EPSG:4326",
+          "generator_version": "proxy_habitat_v1",
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            1,
+            10,
+            10
+          ],
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_day010_aquatic.json": {
+          "day": 10,
+          "total_aquatic": 21,
+          "by_stage": {
+            "egg": 0,
+            "larva": 21,
+            "pupa": 0
+          },
+          "by_instar": {
+            "L1": 0,
+            "L2": 21,
+            "L3": 0,
+            "L4": 0
+          },
+          "top_pools": [
+            {
+              "pool_id": 0,
+              "count": 21
+            }
+          ],
+          "mean_development": {
+            "egg": 0.0,
+            "larva": 0.9495,
+            "pupa": 0.0
+          }
+        },
+        "accra-synth-10x10_abm_seed0001_pool_metrics.json": {
+          "survival_to_pupa": 0,
+          "larvae_alive_fraction": 0.65625,
+          "loss_fraction": 0.04545454545,
+          "rain_loss_fraction": 0,
+          "rain_mm": 0,
+          "wet_fraction": 1,
+          "n_formed_pools": 1,
+          "water_fraction_formed_pools": 1,
+          "six_day_runs": 1
+        },
+        "accra-synth-10x10_abm_seed0001_run_manifest.json": {
+          "cascade_params_hash": "0b99c63e53342617",
+          "cascade_version": "cascade-paso8c-v1+mobility-2d",
+          "heuristic_mode": "approx",
+          "heuristic_model": "tree:coluzzii-R50+wind-tree-703cad2511",
+          "micro_seed": 1008733316382633260,
+          "non_human_bites": {
+            "animal_jump_radius_m": 50.0,
+            "animal_ratio_reference": 0.406,
+            "animal_search_radius_m": 50.0,
+            "p_animal": 0.6000000238418579
+          },
+          "rounds": {
+            "df_encounters": 0,
+            "df_misses": 0,
+            "female_days": 0,
+            "human_meals": 0,
+            "human_rounds": 0,
+            "jump_distance_sum_m": 0.0,
+            "no_human_rounds": 0,
+            "oracle_human_rounds": 0,
+            "split_animal": 0,
+            "split_person": 0
+          },
+          "schema": "malaria-sentinel.abm-run-manifest",
+          "schema_version": 1,
+          "seed": 1,
+          "species": "coluzzii"
+        },
+        "accra-synth-10x10_abm_seed0001_transmission.json": {
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "human_prevalence",
+            "human_incidence",
+            "infectious_vector_pressure",
+            "active_focus"
+          ],
+          "contract_version": "2.0-transmission",
+          "crs": "EPSG:4326",
+          "day": 10,
+          "generator_version": "proxy_habitat_v1",
+          "mean_prevalence": 0.0,
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "r_eff_approx": 0.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            4,
+            10,
+            10
+          ],
+          "total_bites_on_humans": 0,
+          "total_exposed": 0.0,
+          "total_human_population": 0.0,
+          "total_incidence": 0.0,
+          "total_infectious": 0.0,
+          "total_infectious_bites": 0,
+          "total_recovered": 0.0,
+          "total_susceptible": 0.0,
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "vector_exposed": 0,
+          "vector_infectious": 0,
+          "vector_susceptible": 0,
+          "vector_total": 0,
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_transmission_daily.json": {
+          "n_days": 10,
+          "daily": [
+            {
+              "day": 0,
+              "S_H": 0.0,
+              "E_H": 0.0,
+              "I_H": 0.0,
+              "R_H": 0.0,
+              "incidence": 0.0,
+              "prevalence": 0.0,
+              "S_V": 0,
+              "E_V": 0,
+              "I_V": 0,
+              "vector_total": 0,
+              "infectious_bites": 0,
+              "r_eff_approx": 0.0
+            },
+            {
+              "day": 1,
+              "S_H": 0.0,
+              "E_H": 0.0,
+              "I_H": 0.0,
+              "R_H": 0.0,
+              "incidence": 0.0,
+              "prevalence": 0.0,
+              "S_V": 0,
+              "E_V": 0,
+              "I_V": 0,
+              "vector_total": 0,
+              "infectious_bites": 0,
+              "r_eff_approx": 0.0
+            },
+            {
+              "day": 2,
+              "S_H": 0.0,
+              "E_H": 0.0,
+              "I_H": 0.0,
+              "R_H": 0.0,
+              "incidence": 0.0,
+              "prevalence": 0.0,
+              "S_V": 0,
+              "E_V": 0,
+              "I_V": 0,
+              "vector_total": 0,
+              "infectious_bites": 0,
+              "r_eff_approx": 0.0
+            },
+            {
+              "day": 3,
+              "S_H": 0.0,
+              "E_H": 0.0,
+              "I_H": 0.0,
+              "R_H": 0.0,
+              "incidence": 0.0,
+              "prevalence": 0.0,
+              "S_V": 0,
+              "E_V": 0,
+              "I_V": 0,
+              "vector_total": 0,
+              "infectious_bites": 0,
+              "r_eff_approx": 0.0
+            },
+            {
+              "day": 4,
+              "S_H": 0.0,
+              "E_H": 0.0,
+              "I_H": 0.0,
+              "R_H": 0.0,
+              "incidence": 0.0,
+              "prevalence": 0.0,
+              "S_V": 0,
+              "E_V": 0,
+              "I_V": 0,
+              "vector_total": 0,
+              "infectious_bites": 0,
+              "r_eff_approx": 0.0
+            },
+            {
+              "day": 5,
+              "S_H": 0.0,
+              "E_H": 0.0,
+              "I_H": 0.0,
+              "R_H": 0.0,
+              "incidence": 0.0,
+              "prevalence": 0.0,
+              "S_V": 0,
+              "E_V": 0,
+              "I_V": 0,
+              "vector_total": 0,
+              "infectious_bites": 0,
+              "r_eff_approx": 0.0
+            },
+            {
+              "day": 6,
+              "S_H": 0.0,
+              "E_H": 0.0,
+              "I_H": 0.0,
+              "R_H": 0.0,
+              "incidence": 0.0,
+              "prevalence": 0.0,
+              "S_V": 0,
+              "E_V": 0,
+              "I_V": 0,
+              "vector_total": 0,
+              "infectious_bites": 0,
+              "r_eff_approx": 0.0
+            },
+            {
+              "day": 7,
+              "S_H": 0.0,
+              "E_H": 0.0,
+              "I_H": 0.0,
+              "R_H": 0.0,
+              "incidence": 0.0,
+              "prevalence": 0.0,
+              "S_V": 0,
+              "E_V": 0,
+              "I_V": 0,
+              "vector_total": 0,
+              "infectious_bites": 0,
+              "r_eff_approx": 0.0
+            },
+            {
+              "day": 8,
+              "S_H": 0.0,
+              "E_H": 0.0,
+              "I_H": 0.0,
+              "R_H": 0.0,
+              "incidence": 0.0,
+              "prevalence": 0.0,
+              "S_V": 0,
+              "E_V": 0,
+              "I_V": 0,
+              "vector_total": 0,
+              "infectious_bites": 0,
+              "r_eff_approx": 0.0
+            },
+            {
+              "day": 9,
+              "S_H": 0.0,
+              "E_H": 0.0,
+              "I_H": 0.0,
+              "R_H": 0.0,
+              "incidence": 0.0,
+              "prevalence": 0.0,
+              "S_V": 0,
+              "E_V": 0,
+              "I_V": 0,
+              "vector_total": 0,
+              "infectious_bites": 0,
+              "r_eff_approx": 0.0
+            }
+          ]
+        }
+      },
+      "note": "E20 variante n32 (32 larvas en la charca 0), semilla 1, 10 dias. E20 declara 200 replicas de 40 dias: aqui una sola ejecucion, con los 10 primeros valores de su rain_series_mm (la longitud debe coincidir con days)."
+    },
+    "transmission": {
+      "files": {
+        "accra-synth-10x10_abm_seed0001.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_aquatic.json": "3e631d675513020eb16521a4d686d74aa501840361ca71ff009f8e062d6f0fe4",
+        "accra-synth-10x10_abm_seed0001_cohort.json": "481fde3b19bbc3248b30261dda006e0398dc461d201c4097a8416d2d47c793f6",
+        "accra-synth-10x10_abm_seed0001_day001.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day001.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day001_aquatic.json": "b122dcd58c7ed42a23e88640c8ac7bd8ab97d59c240c7b0236650cdc833a5dc9",
+        "accra-synth-10x10_abm_seed0001_day002.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day002.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day002_aquatic.json": "6d2fb222066d060ee5fd29fbb477b55c03ce4e79afe5368f79c0688bf6a2de2a",
+        "accra-synth-10x10_abm_seed0001_day003.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day003.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day003_aquatic.json": "02a606492ab44c148007152e4fe5d077a81e3dee460f2cfcc69590b8d88515e5",
+        "accra-synth-10x10_abm_seed0001_day004.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day004.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day004_aquatic.json": "b6a4932d2ad9e9a0369037e17bbad843071f0f0aad8f8a7d2445241ddf141a7c",
+        "accra-synth-10x10_abm_seed0001_day005.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day005.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day005_aquatic.json": "db9e72675e8fdb64398785f34047e9eccac918a05caf8ee3662cd90d9e8bc26a",
+        "accra-synth-10x10_abm_seed0001_day006.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day006.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day006_aquatic.json": "92ad52c47eb3900f7a302dac577f80be842e514444f1878c5e57503fcf2a6210",
+        "accra-synth-10x10_abm_seed0001_day007.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day007.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day007_aquatic.json": "c0015444ea84667d5492aec6d6cebb1a8fbbba87aec3d73001e2c6fe0e091fb9",
+        "accra-synth-10x10_abm_seed0001_day008.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day008.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day008_aquatic.json": "1e7b518474373500fb2fb2676c88d9ee9cf4a692926c2c435b85b16cc2454d11",
+        "accra-synth-10x10_abm_seed0001_day009.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day009.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day009_aquatic.json": "2fc518e310fef9f89a36b25c9d42c8c22060fcf6dd6166db87a9ae2741a093a0",
+        "accra-synth-10x10_abm_seed0001_day010.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day010.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day010_aquatic.json": "3e631d675513020eb16521a4d686d74aa501840361ca71ff009f8e062d6f0fe4",
+        "accra-synth-10x10_abm_seed0001_pool_metrics.json": "d28ec12ad4a57d5bb2b1dc2a971e5bd354d36561b1c0baa56a3f487fa35d1eec",
+        "accra-synth-10x10_abm_seed0001_run_manifest.json": "639e8ba8d8c28e4e0630d2e309c7168869b14fdc017397437797717827322c44",
+        "accra-synth-10x10_abm_seed0001_transmission.gif": "db2902b487cb0a31e5df0a7d8a6007d37b6d6593b3750e3a6bc8400cb30a6378",
+        "accra-synth-10x10_abm_seed0001_transmission.json": "f6670dee716c05245db45201b16489f02dcf0c85d3105ac552d17b7dc3a9664a",
+        "accra-synth-10x10_abm_seed0001_transmission.tif": "e54fa1c66f2f7caa7fe6bc274cd7c45d8ea741ad0ce702f0dc7be29ab76061ca",
+        "accra-synth-10x10_abm_seed0001_transmission_daily.json": "b5c530863cd694b607057593b15e3cb153f03c45f4506a9a03a086777e47b174",
+        "accra-synth-10x10_abm_seed0001_transmission_debug.jsonl": "a3c75061671310fb021fdfd3b2dd49c22d36f155563e96a4f64f6799ba989492"
+      },
+      "sidecars": {
+        "accra-synth-10x10_abm_seed0001.json": {
+          "abm_params_hash": "sha256:pending",
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "adult_cell_count"
+          ],
+          "contract_version": "5.0",
+          "crs": "EPSG:4326",
+          "generator_version": "proxy_habitat_v1",
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            1,
+            10,
+            10
+          ],
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_aquatic.json": {
+          "day": 10,
+          "total_aquatic": 0,
+          "by_stage": {
+            "egg": 0,
+            "larva": 0,
+            "pupa": 0
+          },
+          "by_instar": {
+            "L1": 0,
+            "L2": 0,
+            "L3": 0,
+            "L4": 0
+          },
+          "top_pools": [],
+          "mean_development": {
+            "egg": 0.0,
+            "larva": 0.0,
+            "pupa": 0.0
+          }
+        },
+        "accra-synth-10x10_abm_seed0001_cohort.json": {
+          "n_days": 10,
+          "daily": [
+            {
+              "day": 0,
+              "n_alive": 0,
+              "n_adults": 0,
+              "n_larvae": 0,
+              "n_eggs": 0,
+              "n_pupae": 0,
+              "n_emerged": 0,
+              "n_births": 0,
+              "n_deaths": 1,
+              "n_maturation": 0,
+              "n_males_no_site": 0,
+              "n_females_uninseminated": 1,
+              "n_matings": 0,
+              "n_swarm_arrivals": 0,
+              "n_males_assigned": 0,
+              "n_sites_occupied": 0,
+              "n_sites_above_reference": 0,
+              "swarm_size_max": 0,
+              "swarm_gini": 0.0,
+              "n_sites_turnover": 0,
+              "eip_frac": 0.0
+            },
+            {
+              "day": 1,
+              "n_alive": 0,
+              "n_adults": 0,
+              "n_larvae": 0,
+              "n_eggs": 0,
+              "n_pupae": 0,
+              "n_emerged": 0,
+              "n_births": 0,
+              "n_deaths": 0,
+              "n_maturation": 0,
+              "n_males_no_site": 0,
+              "n_females_uninseminated": 0,
+              "n_matings": 0,
+              "n_swarm_arrivals": 0,
+              "n_males_assigned": 0,
+              "n_sites_occupied": 0,
+              "n_sites_above_reference": 0,
+              "swarm_size_max": 0,
+              "swarm_gini": 0.0,
+              "n_sites_turnover": 0,
+              "eip_frac": 0.0
+            },
+            {
+              "day": 2,
+              "n_alive": 0,
+              "n_adults": 0,
+              "n_larvae": 0,
+              "n_eggs": 0,
+              "n_pupae": 0,
+              "n_emerged": 0,
+              "n_births": 0,
+              "n_deaths": 0,
+              "n_maturation": 0,
+              "n_males_no_site": 0,
+              "n_females_uninseminated": 0,
+              "n_matings": 0,
+              "n_swarm_arrivals": 0,
+              "n_males_assigned": 0,
+              "n_sites_occupied": 0,
+              "n_sites_above_reference": 0,
+              "swarm_size_max": 0,
+              "swarm_gini": 0.0,
+              "n_sites_turnover": 0,
+              "eip_frac": 0.0
+            },
+            {
+              "day": 3,
+              "n_alive": 0,
+              "n_adults": 0,
+              "n_larvae": 0,
+              "n_eggs": 0,
+              "n_pupae": 0,
+              "n_emerged": 0,
+              "n_births": 0,
+              "n_deaths": 0,
+              "n_maturation": 0,
+              "n_males_no_site": 0,
+              "n_females_uninseminated": 0,
+              "n_matings": 0,
+              "n_swarm_arrivals": 0,
+              "n_males_assigned": 0,
+              "n_sites_occupied": 0,
+              "n_sites_above_reference": 0,
+              "swarm_size_max": 0,
+              "swarm_gini": 0.0,
+              "n_sites_turnover": 0,
+              "eip_frac": 0.0
+            },
+            {
+              "day": 4,
+              "n_alive": 0,
+              "n_adults": 0,
+              "n_larvae": 0,
+              "n_eggs": 0,
+              "n_pupae": 0,
+              "n_emerged": 0,
+              "n_births": 0,
+              "n_deaths": 0,
+              "n_maturation": 0,
+              "n_males_no_site": 0,
+              "n_females_uninseminated": 0,
+              "n_matings": 0,
+              "n_swarm_arrivals": 0,
+              "n_males_assigned": 0,
+              "n_sites_occupied": 0,
+              "n_sites_above_reference": 0,
+              "swarm_size_max": 0,
+              "swarm_gini": 0.0,
+              "n_sites_turnover": 0,
+              "eip_frac": 0.0
+            },
+            {
+              "day": 5,
+              "n_alive": 0,
+              "n_adults": 0,
+              "n_larvae": 0,
+              "n_eggs": 0,
+              "n_pupae": 0,
+              "n_emerged": 0,
+              "n_births": 0,
+              "n_deaths": 0,
+              "n_maturation": 0,
+              "n_males_no_site": 0,
+              "n_females_uninseminated": 0,
+              "n_matings": 0,
+              "n_swarm_arrivals": 0,
+              "n_males_assigned": 0,
+              "n_sites_occupied": 0,
+              "n_sites_above_reference": 0,
+              "swarm_size_max": 0,
+              "swarm_gini": 0.0,
+              "n_sites_turnover": 0,
+              "eip_frac": 0.0
+            },
+            {
+              "day": 6,
+              "n_alive": 0,
+              "n_adults": 0,
+              "n_larvae": 0,
+              "n_eggs": 0,
+              "n_pupae": 0,
+              "n_emerged": 0,
+              "n_births": 0,
+              "n_deaths": 0,
+              "n_maturation": 0,
+              "n_males_no_site": 0,
+              "n_females_uninseminated": 0,
+              "n_matings": 0,
+              "n_swarm_arrivals": 0,
+              "n_males_assigned": 0,
+              "n_sites_occupied": 0,
+              "n_sites_above_reference": 0,
+              "swarm_size_max": 0,
+              "swarm_gini": 0.0,
+              "n_sites_turnover": 0,
+              "eip_frac": 0.0
+            },
+            {
+              "day": 7,
+              "n_alive": 0,
+              "n_adults": 0,
+              "n_larvae": 0,
+              "n_eggs": 0,
+              "n_pupae": 0,
+              "n_emerged": 0,
+              "n_births": 0,
+              "n_deaths": 0,
+              "n_maturation": 0,
+              "n_males_no_site": 0,
+              "n_females_uninseminated": 0,
+              "n_matings": 0,
+              "n_swarm_arrivals": 0,
+              "n_males_assigned": 0,
+              "n_sites_occupied": 0,
+              "n_sites_above_reference": 0,
+              "swarm_size_max": 0,
+              "swarm_gini": 0.0,
+              "n_sites_turnover": 0,
+              "eip_frac": 0.0
+            },
+            {
+              "day": 8,
+              "n_alive": 0,
+              "n_adults": 0,
+              "n_larvae": 0,
+              "n_eggs": 0,
+              "n_pupae": 0,
+              "n_emerged": 0,
+              "n_births": 0,
+              "n_deaths": 0,
+              "n_maturation": 0,
+              "n_males_no_site": 0,
+              "n_females_uninseminated": 0,
+              "n_matings": 0,
+              "n_swarm_arrivals": 0,
+              "n_males_assigned": 0,
+              "n_sites_occupied": 0,
+              "n_sites_above_reference": 0,
+              "swarm_size_max": 0,
+              "swarm_gini": 0.0,
+              "n_sites_turnover": 0,
+              "eip_frac": 0.0
+            },
+            {
+              "day": 9,
+              "n_alive": 0,
+              "n_adults": 0,
+              "n_larvae": 0,
+              "n_eggs": 0,
+              "n_pupae": 0,
+              "n_emerged": 0,
+              "n_births": 0,
+              "n_deaths": 0,
+              "n_maturation": 0,
+              "n_males_no_site": 0,
+              "n_females_uninseminated": 0,
+              "n_matings": 0,
+              "n_swarm_arrivals": 0,
+              "n_males_assigned": 0,
+              "n_sites_occupied": 0,
+              "n_sites_above_reference": 0,
+              "swarm_size_max": 0,
+              "swarm_gini": 0.0,
+              "n_sites_turnover": 0,
+              "eip_frac": 0.0
+            }
+          ]
+        },
+        "accra-synth-10x10_abm_seed0001_day001.json": {
+          "abm_params_hash": "sha256:pending",
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "adult_cell_count"
+          ],
+          "contract_version": "5.0",
+          "crs": "EPSG:4326",
+          "generator_version": "proxy_habitat_v1",
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            1,
+            10,
+            10
+          ],
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_day001_aquatic.json": {
+          "day": 1,
+          "total_aquatic": 0,
+          "by_stage": {
+            "egg": 0,
+            "larva": 0,
+            "pupa": 0
+          },
+          "by_instar": {
+            "L1": 0,
+            "L2": 0,
+            "L3": 0,
+            "L4": 0
+          },
+          "top_pools": [],
+          "mean_development": {
+            "egg": 0.0,
+            "larva": 0.0,
+            "pupa": 0.0
+          }
+        },
+        "accra-synth-10x10_abm_seed0001_day002.json": {
+          "abm_params_hash": "sha256:pending",
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "adult_cell_count"
+          ],
+          "contract_version": "5.0",
+          "crs": "EPSG:4326",
+          "generator_version": "proxy_habitat_v1",
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            1,
+            10,
+            10
+          ],
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_day002_aquatic.json": {
+          "day": 2,
+          "total_aquatic": 0,
+          "by_stage": {
+            "egg": 0,
+            "larva": 0,
+            "pupa": 0
+          },
+          "by_instar": {
+            "L1": 0,
+            "L2": 0,
+            "L3": 0,
+            "L4": 0
+          },
+          "top_pools": [],
+          "mean_development": {
+            "egg": 0.0,
+            "larva": 0.0,
+            "pupa": 0.0
+          }
+        },
+        "accra-synth-10x10_abm_seed0001_day003.json": {
+          "abm_params_hash": "sha256:pending",
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "adult_cell_count"
+          ],
+          "contract_version": "5.0",
+          "crs": "EPSG:4326",
+          "generator_version": "proxy_habitat_v1",
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            1,
+            10,
+            10
+          ],
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_day003_aquatic.json": {
+          "day": 3,
+          "total_aquatic": 0,
+          "by_stage": {
+            "egg": 0,
+            "larva": 0,
+            "pupa": 0
+          },
+          "by_instar": {
+            "L1": 0,
+            "L2": 0,
+            "L3": 0,
+            "L4": 0
+          },
+          "top_pools": [],
+          "mean_development": {
+            "egg": 0.0,
+            "larva": 0.0,
+            "pupa": 0.0
+          }
+        },
+        "accra-synth-10x10_abm_seed0001_day004.json": {
+          "abm_params_hash": "sha256:pending",
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "adult_cell_count"
+          ],
+          "contract_version": "5.0",
+          "crs": "EPSG:4326",
+          "generator_version": "proxy_habitat_v1",
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            1,
+            10,
+            10
+          ],
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_day004_aquatic.json": {
+          "day": 4,
+          "total_aquatic": 0,
+          "by_stage": {
+            "egg": 0,
+            "larva": 0,
+            "pupa": 0
+          },
+          "by_instar": {
+            "L1": 0,
+            "L2": 0,
+            "L3": 0,
+            "L4": 0
+          },
+          "top_pools": [],
+          "mean_development": {
+            "egg": 0.0,
+            "larva": 0.0,
+            "pupa": 0.0
+          }
+        },
+        "accra-synth-10x10_abm_seed0001_day005.json": {
+          "abm_params_hash": "sha256:pending",
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "adult_cell_count"
+          ],
+          "contract_version": "5.0",
+          "crs": "EPSG:4326",
+          "generator_version": "proxy_habitat_v1",
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            1,
+            10,
+            10
+          ],
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_day005_aquatic.json": {
+          "day": 5,
+          "total_aquatic": 0,
+          "by_stage": {
+            "egg": 0,
+            "larva": 0,
+            "pupa": 0
+          },
+          "by_instar": {
+            "L1": 0,
+            "L2": 0,
+            "L3": 0,
+            "L4": 0
+          },
+          "top_pools": [],
+          "mean_development": {
+            "egg": 0.0,
+            "larva": 0.0,
+            "pupa": 0.0
+          }
+        },
+        "accra-synth-10x10_abm_seed0001_day006.json": {
+          "abm_params_hash": "sha256:pending",
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "adult_cell_count"
+          ],
+          "contract_version": "5.0",
+          "crs": "EPSG:4326",
+          "generator_version": "proxy_habitat_v1",
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            1,
+            10,
+            10
+          ],
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_day006_aquatic.json": {
+          "day": 6,
+          "total_aquatic": 0,
+          "by_stage": {
+            "egg": 0,
+            "larva": 0,
+            "pupa": 0
+          },
+          "by_instar": {
+            "L1": 0,
+            "L2": 0,
+            "L3": 0,
+            "L4": 0
+          },
+          "top_pools": [],
+          "mean_development": {
+            "egg": 0.0,
+            "larva": 0.0,
+            "pupa": 0.0
+          }
+        },
+        "accra-synth-10x10_abm_seed0001_day007.json": {
+          "abm_params_hash": "sha256:pending",
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "adult_cell_count"
+          ],
+          "contract_version": "5.0",
+          "crs": "EPSG:4326",
+          "generator_version": "proxy_habitat_v1",
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            1,
+            10,
+            10
+          ],
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_day007_aquatic.json": {
+          "day": 7,
+          "total_aquatic": 0,
+          "by_stage": {
+            "egg": 0,
+            "larva": 0,
+            "pupa": 0
+          },
+          "by_instar": {
+            "L1": 0,
+            "L2": 0,
+            "L3": 0,
+            "L4": 0
+          },
+          "top_pools": [],
+          "mean_development": {
+            "egg": 0.0,
+            "larva": 0.0,
+            "pupa": 0.0
+          }
+        },
+        "accra-synth-10x10_abm_seed0001_day008.json": {
+          "abm_params_hash": "sha256:pending",
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "adult_cell_count"
+          ],
+          "contract_version": "5.0",
+          "crs": "EPSG:4326",
+          "generator_version": "proxy_habitat_v1",
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            1,
+            10,
+            10
+          ],
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_day008_aquatic.json": {
+          "day": 8,
+          "total_aquatic": 0,
+          "by_stage": {
+            "egg": 0,
+            "larva": 0,
+            "pupa": 0
+          },
+          "by_instar": {
+            "L1": 0,
+            "L2": 0,
+            "L3": 0,
+            "L4": 0
+          },
+          "top_pools": [],
+          "mean_development": {
+            "egg": 0.0,
+            "larva": 0.0,
+            "pupa": 0.0
+          }
+        },
+        "accra-synth-10x10_abm_seed0001_day009.json": {
+          "abm_params_hash": "sha256:pending",
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "adult_cell_count"
+          ],
+          "contract_version": "5.0",
+          "crs": "EPSG:4326",
+          "generator_version": "proxy_habitat_v1",
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            1,
+            10,
+            10
+          ],
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_day009_aquatic.json": {
+          "day": 9,
+          "total_aquatic": 0,
+          "by_stage": {
+            "egg": 0,
+            "larva": 0,
+            "pupa": 0
+          },
+          "by_instar": {
+            "L1": 0,
+            "L2": 0,
+            "L3": 0,
+            "L4": 0
+          },
+          "top_pools": [],
+          "mean_development": {
+            "egg": 0.0,
+            "larva": 0.0,
+            "pupa": 0.0
+          }
+        },
+        "accra-synth-10x10_abm_seed0001_day010.json": {
+          "abm_params_hash": "sha256:pending",
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "adult_cell_count"
+          ],
+          "contract_version": "5.0",
+          "crs": "EPSG:4326",
+          "generator_version": "proxy_habitat_v1",
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            1,
+            10,
+            10
+          ],
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_day010_aquatic.json": {
+          "day": 10,
+          "total_aquatic": 0,
+          "by_stage": {
+            "egg": 0,
+            "larva": 0,
+            "pupa": 0
+          },
+          "by_instar": {
+            "L1": 0,
+            "L2": 0,
+            "L3": 0,
+            "L4": 0
+          },
+          "top_pools": [],
+          "mean_development": {
+            "egg": 0.0,
+            "larva": 0.0,
+            "pupa": 0.0
+          }
+        },
+        "accra-synth-10x10_abm_seed0001_pool_metrics.json": {
+          "rain_mm": 0,
+          "wet_fraction": 0.6419460949,
+          "n_formed_pools": 73509,
+          "water_fraction_formed_pools": 0.2490892272,
+          "six_day_runs": 0
+        },
+        "accra-synth-10x10_abm_seed0001_run_manifest.json": {
+          "cascade_params_hash": "0b99c63e53342617",
+          "cascade_version": "cascade-paso8c-v1+mobility-2d",
+          "heuristic_mode": "approx",
+          "heuristic_model": "tree:coluzzii-R50+wind-tree-703cad2511",
+          "micro_seed": 1008733316382633260,
+          "non_human_bites": {
+            "animal_jump_radius_m": 50.0,
+            "animal_ratio_reference": 0.406,
+            "animal_search_radius_m": 50.0,
+            "p_animal": 0.0
+          },
+          "rounds": {
+            "df_encounters": 0,
+            "df_misses": 0,
+            "female_days": 1,
+            "human_meals": 1,
+            "human_rounds": 1,
+            "jump_distance_sum_m": 0.0,
+            "no_human_rounds": 0,
+            "oracle_human_rounds": 0,
+            "split_animal": 0,
+            "split_person": 1
+          },
+          "schema": "malaria-sentinel.abm-run-manifest",
+          "schema_version": 1,
+          "seed": 1,
+          "species": "coluzzii"
+        },
+        "accra-synth-10x10_abm_seed0001_transmission.json": {
+          "aoi_slug": "accra-synth-10x10",
+          "band_names": [
+            "human_prevalence",
+            "human_incidence",
+            "infectious_vector_pressure",
+            "active_focus"
+          ],
+          "contract_version": "2.0-transmission",
+          "crs": "EPSG:4326",
+          "day": 10,
+          "generator_version": "proxy_habitat_v1",
+          "mean_prevalence": 0.0,
+          "month": 6,
+          "n_rollouts": 1,
+          "nodata": -9999.0,
+          "r_eff_approx": 0.0,
+          "rollout_index": 0,
+          "scale": "regional",
+          "seed": 1,
+          "shape": [
+            4,
+            10,
+            10
+          ],
+          "total_bites_on_humans": 0,
+          "total_exposed": 0.0,
+          "total_human_population": 3.0,
+          "total_incidence": 0.0,
+          "total_infectious": 0.0,
+          "total_infectious_bites": 0,
+          "total_recovered": 0.0,
+          "total_susceptible": 3.0,
+          "transform": [
+            0.009028852965426057,
+            0.0,
+            -0.2,
+            0.0,
+            -0.008984210433608109,
+            5.789842104336081
+          ],
+          "vector_exposed": 0,
+          "vector_infectious": 0,
+          "vector_susceptible": 0,
+          "vector_total": 0,
+          "year": 2024
+        },
+        "accra-synth-10x10_abm_seed0001_transmission_daily.json": {
+          "n_days": 10,
+          "daily": [
+            {
+              "day": 0,
+              "S_H": 3.0,
+              "E_H": 0.0,
+              "I_H": 0.0,
+              "R_H": 0.0,
+              "incidence": 0.0,
+              "prevalence": 0.0,
+              "S_V": 0,
+              "E_V": 0,
+              "I_V": 0,
+              "vector_total": 0,
+              "infectious_bites": 1,
+              "r_eff_approx": 0.0
+            },
+            {
+              "day": 1,
+              "S_H": 3.0,
+              "E_H": 0.0,
+              "I_H": 0.0,
+              "R_H": 0.0,
+              "incidence": 0.0,
+              "prevalence": 0.0,
+              "S_V": 0,
+              "E_V": 0,
+              "I_V": 0,
+              "vector_total": 0,
+              "infectious_bites": 0,
+              "r_eff_approx": 0.0
+            },
+            {
+              "day": 2,
+              "S_H": 3.0,
+              "E_H": 0.0,
+              "I_H": 0.0,
+              "R_H": 0.0,
+              "incidence": 0.0,
+              "prevalence": 0.0,
+              "S_V": 0,
+              "E_V": 0,
+              "I_V": 0,
+              "vector_total": 0,
+              "infectious_bites": 0,
+              "r_eff_approx": 0.0
+            },
+            {
+              "day": 3,
+              "S_H": 3.0,
+              "E_H": 0.0,
+              "I_H": 0.0,
+              "R_H": 0.0,
+              "incidence": 0.0,
+              "prevalence": 0.0,
+              "S_V": 0,
+              "E_V": 0,
+              "I_V": 0,
+              "vector_total": 0,
+              "infectious_bites": 0,
+              "r_eff_approx": 0.0
+            },
+            {
+              "day": 4,
+              "S_H": 3.0,
+              "E_H": 0.0,
+              "I_H": 0.0,
+              "R_H": 0.0,
+              "incidence": 0.0,
+              "prevalence": 0.0,
+              "S_V": 0,
+              "E_V": 0,
+              "I_V": 0,
+              "vector_total": 0,
+              "infectious_bites": 0,
+              "r_eff_approx": 0.0
+            },
+            {
+              "day": 5,
+              "S_H": 3.0,
+              "E_H": 0.0,
+              "I_H": 0.0,
+              "R_H": 0.0,
+              "incidence": 0.0,
+              "prevalence": 0.0,
+              "S_V": 0,
+              "E_V": 0,
+              "I_V": 0,
+              "vector_total": 0,
+              "infectious_bites": 0,
+              "r_eff_approx": 0.0
+            },
+            {
+              "day": 6,
+              "S_H": 3.0,
+              "E_H": 0.0,
+              "I_H": 0.0,
+              "R_H": 0.0,
+              "incidence": 0.0,
+              "prevalence": 0.0,
+              "S_V": 0,
+              "E_V": 0,
+              "I_V": 0,
+              "vector_total": 0,
+              "infectious_bites": 0,
+              "r_eff_approx": 0.0
+            },
+            {
+              "day": 7,
+              "S_H": 3.0,
+              "E_H": 0.0,
+              "I_H": 0.0,
+              "R_H": 0.0,
+              "incidence": 0.0,
+              "prevalence": 0.0,
+              "S_V": 0,
+              "E_V": 0,
+              "I_V": 0,
+              "vector_total": 0,
+              "infectious_bites": 0,
+              "r_eff_approx": 0.0
+            },
+            {
+              "day": 8,
+              "S_H": 3.0,
+              "E_H": 0.0,
+              "I_H": 0.0,
+              "R_H": 0.0,
+              "incidence": 0.0,
+              "prevalence": 0.0,
+              "S_V": 0,
+              "E_V": 0,
+              "I_V": 0,
+              "vector_total": 0,
+              "infectious_bites": 0,
+              "r_eff_approx": 0.0
+            },
+            {
+              "day": 9,
+              "S_H": 3.0,
+              "E_H": 0.0,
+              "I_H": 0.0,
+              "R_H": 0.0,
+              "incidence": 0.0,
+              "prevalence": 0.0,
+              "S_V": 0,
+              "E_V": 0,
+              "I_V": 0,
+              "vector_total": 0,
+              "infectious_bites": 0,
+              "r_eff_approx": 0.0
+            }
+          ]
+        }
+      },
+      "note": "E09 (una hembra infecciosa y dos personas susceptibles, 10 dias). Es el unico escenario del catalogo con un agente infective:true y personas, y es corto. Su config_overrides fija p_animal=0, asi que las picaduras son humanas."
     }
   },
   "verdicts": {}

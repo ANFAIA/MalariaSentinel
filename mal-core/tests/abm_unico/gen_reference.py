@@ -9,7 +9,7 @@ Trabaja sobre una copia temporal del AOI: el harness declara el escenario en el
 ``manifest.json`` del AOI antes de cada ejecución, y el AOI real no debe modificarse.
 
 Uso (desde mal-core):
-    uv run python tests/abm_unico/gen_reference.py standard
+    uv run python tests/abm_unico/gen_reference.py standard|pools|transmission
 """
 from __future__ import annotations
 
@@ -27,9 +27,27 @@ REPO = HERE.parents[2]                       # tests/abm_unico -> mal-core -> ra
 OUT_FILE = HERE / "reference_hashes.json"
 CLI_TAG = "cli-vieja-abm-handle-unico"
 
-# Entradas de referencia. Solo "standard" está definida por ahora (T02).
+# Entradas de referencia (plan abm-handle-unico, sección 3: tres entradas).
+# "variant": la variante del escenario que se ejecuta (None = el escenario sin variantes).
+# E20 declara 200 réplicas de 40 días y cinco variantes de larvas; aquí se fuerza una sola
+# ejecución: la variante n32 (la de menos larvas), semilla 1, 10 días.
 ENTRIES: dict[str, dict[str, Any]] = {
-    "standard": {"aoi": "accra-synth-10x10", "scenario": "E00", "seed": 1, "days": 10, "month": 6},
+    "standard": {"aoi": "accra-synth-10x10", "scenario": "E00", "variant": None,
+                 "seed": 1, "days": 10, "month": 6},
+    "pools": {
+        "aoi": "accra-synth-10x10", "scenario": "E20", "variant": "n32",
+        "seed": 1, "days": 10, "month": 6,
+        "note": ("E20 variante n32 (32 larvas en la charca 0), semilla 1, 10 dias. E20 declara 200 "
+                 "replicas de 40 dias: aqui una sola ejecucion, con los 10 primeros valores de su "
+                 "rain_series_mm (la longitud debe coincidir con days)."),
+    },
+    "transmission": {
+        "aoi": "accra-synth-10x10", "scenario": "E09", "variant": None,
+        "seed": 1, "days": 10, "month": 6,
+        "note": ("E09 (una hembra infecciosa y dos personas susceptibles, 10 dias). Es el unico "
+                 "escenario del catalogo con un agente infective:true y personas, y es corto. Su "
+                 "config_overrides fija p_animal=0, asi que las picaduras son humanas."),
+    },
 }
 
 
@@ -66,11 +84,15 @@ def generate(name: str) -> dict[str, Any]:
         consts_dir = tmp_path / "consts"
 
         spec = harness.load_spec(sid)
-        variants = harness.expand_variants(spec)
-        if len(variants) != 1 or variants[0][0] is not None:
-            raise RuntimeError(f"{sid} must have exactly one unlabelled variant for the standard entry")
-        _, eng = variants[0]
-        eng = {**eng, "seed": cfg["seed"], "days": cfg["days"]}
+        wanted = cfg["variant"]                # None: the scenario without variants
+        chosen = [eng for label, eng in harness.expand_variants(spec) if label == wanted]
+        if len(chosen) != 1:
+            raise RuntimeError(f"{sid} has no variant {wanted!r} (one run per entry)")
+        eng = {**chosen[0], "seed": cfg["seed"], "days": cfg["days"]}
+        # A per-day series must match the run length: E20 declares 40 days of rain, and the
+        # entry runs 10, so the entry takes the first 10 values of the scenario's own series.
+        if isinstance(eng.get("rain_series_mm"), list) and len(eng["rain_series_mm"]) > cfg["days"]:
+            eng["rain_series_mm"] = eng["rain_series_mm"][:cfg["days"]]
 
         previous_route = harness.ROUTE
         harness.ROUTE = "cli"                # via_api=False: the compiled program, as the harness does
@@ -93,6 +115,8 @@ def main(argv: list[str]) -> int:
         return 2
     name = argv[1]
     result = generate(name)
+    if "note" in ENTRIES[name]:
+        result["note"] = ENTRIES[name]["note"]
 
     doc: dict[str, Any] = {}
     if OUT_FILE.exists():
