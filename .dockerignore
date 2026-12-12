@@ -16,4 +16,4 @@ uv.lock.bak
 *.egg-info
 **/.venv
 **/build
-**/bin/mal_abm_fast_*
+**/bin/mal_abm_state*

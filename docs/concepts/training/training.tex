@@ -84,8 +84,9 @@ line.
 
 \subsection{The question the stage exists to answer}
 
-Running the full agent-based model is expensive. The ABM is a C++ binary that
-must be executed day by day for every area of interest, every year, every
+Running the full agent-based model is expensive. The ABM is a C++ engine, run
+from Python in process through the \code{mal\_abm\_state} module, that must be
+executed day by day for every area of interest, every year, every
 scenario; a decision-support system that has to answer ``where is transmission
 risk concentrated in this district next month'' cannot afford to re-run it for
 every question. The \emph{training} stage therefore exists to answer one

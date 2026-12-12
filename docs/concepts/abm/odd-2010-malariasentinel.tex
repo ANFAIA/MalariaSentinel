@@ -103,8 +103,8 @@ This document describes the vector agent-based model \code{mal_abm_fast}
 as implemented in the repository \emph{MalariaSentinel} on 28 October
 2026 (source tree at \code{HEAD 5e28644}, including the working-tree
 modifications present on that date). It describes the model, not its
-command-line interface; the executable and its flags are documented in
-the repository. All model constants are read at run time from
+access path; the engine's Handle (module \code{mal\_abm\_state}) and its
+flags are documented in the repository. All model constants are read at run time from
 \code{mal-core/config/model_constants.yaml} (schema version 4), which is
 the single source for both the Python and the C++ sides. No model
 constant has a compiled default: a missing or unknown key aborts the run.
@@ -1066,7 +1066,7 @@ and host type, so they do not consume the main stream. As noted in
 Section~4.9, the three aquatic mortality processes use fixed daily seeds
 and are independent of the rollout seed.
 
-Two runs with the same seed, the same inputs, and the same binary produce
+Two runs with the same seed, the same inputs, and the same engine build produce
 byte-identical state outputs. Two runs with different seeds share the
 environmental forcing but differ in seeding selection and in every
 stochastic draw. Initialization is never varied by a random environment:

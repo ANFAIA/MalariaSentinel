@@ -60,15 +60,15 @@ uv run pytest -m integration
 Required whenever you touch `mal-core/src/mal_core/abm/`:
 
 ```bash
-uv run malariasim abm --compile           # configure + build + copy the binary into bin/
+uv run malariasim abm --compile           # configure + build + copy the mal_abm_state module
 uv run malariasim abm --compile --clean   # clean rebuild
 ctest --test-dir mal-core/src/mal_core/abm/build
 ```
 
-`malariasim abm --compile` copies the fresh binary to
-`mal-core/src/mal_core/abm/bin/mal_abm_fast_<platform>` (e.g. `mal_abm_fast_darwin`), the path
-the Python wrapper resolves first. **Only if you build with raw `cmake` commands** must you copy
-the binary there yourself — otherwise runs silently use a stale binary.
+`malariasim abm --compile` builds the `mal_abm_state` module and copies the fresh copy to the
+place `mal-core/src/mal_core/abm/compile.py` sets; the Python side imports that copy. There is no
+engine executable. **Only if you build with raw `cmake` commands** must you copy the module there
+yourself — otherwise runs silently use a stale module.
 
 ### Helpers
 

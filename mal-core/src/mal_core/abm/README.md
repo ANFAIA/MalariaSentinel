@@ -38,16 +38,15 @@ top-level `mal-abm-fast/` package no longer exists).
 | `include/mal_abm_fast/*.hpp` | Public C++ headers (params, wire, prng, eip, climate, pool_* (registry, world, search index, cohort bank, oviposition, runtime), mosquito/human state, host_cascade, coordinator, engine, output_contract, env_reader, aoi, species_params…) |
 | `include/mal_abm_fast/mobility_hash.hpp` | Daily mobility of people: hash, sex, displacement, away mask, position, indoor bit (pure functions) |
 | `src/*.cpp` | Implementations (engine loop, host landscape, aquatic cohorts, transmission, wind field, seeding |
-| `src/main.cpp` | CLI entry point (CLI11) — `run` subcommand, 50+ flags |
 | `tests/test_*.cpp` | GoogleTest suites (climate, coordinator, eip, engine, env_reader, gonotrophic, host_cascade…) |
-| `wrapper.py` | `CppAbmWrapper` — binary resolution + subprocess launch from `malariasim abm` |
+| `wrapper.py` | `CppAbmWrapper` — the single Python access to the engine: builds the flags and drives the Handle (`mal_abm_state.Engine`) in the same process. No subprocess, no binary |
 | `runner.py` | Manifest-driven run orchestration (`run_abm_from_manifest()`) |
 | `compile.py` | Build entry point behind `malariasim abm --compile` (also the remote-VM build path, e.g. hetzner-run) |
 | `scripts/` | Input overlay / visualization utilities (hosts overlay, state/transmission visualization) |
 | `include/mal_abm_fast/pool_*.hpp`, `src/pool_*.cpp`, `exploration.*` | Individual breeding pools (see the section above) |
 | `cmake/` | Compiler-warning flags module |
 | `mal-core/tests/test_spec_retirement_abm.py` | Output-contract checks (bands, sidecar keys, naming, NoData) |
-| `bin/mal_abm_fast_<platform>` | Compiled binary (wrapper prefers this over `build/`) |
+| `mal_abm_state` (pybind11 module) | The only compiled artefact the Python side loads. `malariasim abm --compile` builds it and copies it to the place `compile.py` sets |
 
 ## Individual breeding pools (plan `charcas-individuales`)
 
@@ -144,7 +143,7 @@ not validated), L12 (the oracle is expensive: calibration only).
 | `src/mosquito_submodel.cpp` | `assign_pending_males` (site chosen at birth, weight females in reach x (1 + males assigned), loose option), `swarm_night_pass` (M(s), M_disp(s), quotas, pairing draw, retry without expiry, E43 diagnostics) and the male's own survival (`species.<row>.male_daily_survival`). |
 
 `--swarm-sites <file>` (wrapper: manifest key `swarm_sites`, optional) pins the field of the
-AOI; without it the binary generates one per run and writes `swarm_sites.json` beside
+AOI; without it the engine generates one per run and writes `swarm_sites.json` beside
 `--output`. `register_swarm_sites(aoi, file)` (`mal_core.download.catalog`) declares it in the
 manifest. Tests: `test_swarm_site_field`, `test_mating`, `test_swarm_stimulus`; scenarios E13
 (report), E40 (gate), E41 and E42 (reports).
@@ -230,19 +229,15 @@ inside the dwelling in phase `p`).
 From anywhere in the repo:
 
 ```bash
-malariasim abm --compile              # configure + build + copy binary to bin/
+malariasim abm --compile              # configure + build + copy the mal_abm_state module
 malariasim abm --compile --clean      # wipe the build dir first
 malariasim abm --compile --worktree <path>   # compile inside an isolated gawt worktree
 ```
 
-> **Binary resolution pitfall**: `CppAbmWrapper` resolves
-> `bin/mal_abm_fast_<platform>` (e.g. `bin/mal_abm_fast_darwin`) **before**
-> `build/src/mal_abm_fast`. After any cmake build you MUST copy the fresh
-> binary, or runs silently use the stale one:
->
-> ```bash
-> cp build/src/mal_abm_fast bin/mal_abm_fast_darwin
-> ```
+> **Module copy pitfall**: Python imports the copy that `--compile` places, not
+> the one in `build/`. After any raw cmake build you MUST copy the fresh
+> `mal_abm_state` module to that same place, or runs silently use the stale one.
+> (There is no engine executable: `mal_abm_fast` is not built any more.)
 
 Manual build (macOS / local dev):
 
@@ -262,32 +257,34 @@ FT3 / CESGA: use `mal-execution/scripts/cesga-run/` (`sbatch run_abm.sh`).
 
 ## Run
 
-Normally you don't invoke the binary directly — the `malariasim abm` wrapper
-resolves the manifest at `data/<aoi>/manifest.json`, validates completeness,
-resolves paths, and launches the engine:
+There is one way to run the engine. The `malariasim abm` wrapper
+(`run_abm_from_manifest()`) resolves the manifest at `data/<aoi>/manifest.json`,
+validates completeness, resolves paths, and runs the engine **in the same
+process** through the Handle. `malariasim validate-detections` and
+`malariasim validate-cases` use the same function.
 
 ```bash
 malariasim abm --aoi ghana --days 30 --seed 1
 malariasim abm --worktree .gitagent/worktree --aoi ghana --days 30 --seed 1
 ```
 
-Direct binary invocation (matching what the wrapper does):
+The Handle is the `Engine` object of the `mal_abm_state` module. It has two
+constructors: `create_engine_cli(argv)` for real AOIs (the flags below, without
+any subcommand) and `create_engine(spec)` for small test worlds. Code that needs
+the engine (the wrapper, the scenario harness, the tests) uses the Handle
+directly; there is no binary and no child process.
 
-```bash
-./bin/mal_abm_fast_darwin run \
-    --aoi ghana --year 2024 --month 6 --seed 1 --days 30 \
-    --env    data/ghana/ghana_regional_2024_2025_env.nc \
-    --lc-class-fractions data/ghana/ghana_lc_class_fractions_100m.nc \
-    --output /tmp/rollout/state.tif
-```
+An ensemble (`--n-rollouts N`) runs one Python process per rollout, with seed
+`base + i` (i = 0..N-1). Each rollout generates its own swarm-site field from its
+own seed.
 
 ### Key CLI flags (groups)
 
-`./bin/mal_abm_fast run --help` documents all of them. Main groups:
+These are the flags that `create_engine_cli(argv)` accepts. Main groups:
 
 - **Grid/inputs**: `--aoi` | `--bbox/--crs/--resolution-m/--scale`, `--env`, `--lc-class-fractions`, `--hosts`, `--wind-field`
 - **Run shape**: `--year --month --days(1..731) --seed --n-rollouts --threads --snapshot-every --max-population`
-- **Threads**: `--threads` (0 = all) is split between rollouts and, inside each one, the host-seeking flights. Results do not depend on the number of threads; `tools/abm_regression.py check --threads 1 8` verifies it byte for byte.
+- **Threads**: `--threads` (0 = all) is split between the rollouts of an ensemble (one process per rollout, same quota rule as before) and, inside each one, the host-seeking flights. Results do not depend on the number of threads; `tools/abm_regression.py check --threads 1 8` verifies it byte for byte.
 - **Mosquito dynamics**: `--disperse-prob/--disperse-sigma-m/--disperse-max-m`, `--larva-bh-alpha`, `--seeding-mode`, `--init-frac`, detection-seeding flags (`--detection-points`, `--n-adults-per-detection`, …)
 - **Transmission**: `--beta-hv`, `--beta-vh`, `--human-incubation-days`, `--human-infectious-days`, `--immunity-duration-days`, `--initial-human-prevalence`, outbreak flags (`--human-outbreak-day/--foci/--cases/--min-density`, `--human-foci-coords`, …)
 - **Outputs**: `--emit-cohort-log`, `--emit-transmission-log`, `--transmission-snapshot-every`

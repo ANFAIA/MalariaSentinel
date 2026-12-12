@@ -11,7 +11,7 @@ Run each stage's CLI subcommand directly. There is no orchestrator (`malariasim 
 | 1 | download | plugin-based fetchers | `malariasim download` | `data/<aoi>/` |
 | 2a | ingest (env) | `build_env_tensor()` | `malariasim ingest` | `runs/ingest/` |
 | 2b | ingest (hosts) | `build_host_dataset()` | `malariasim ingest --stage hosts` | `runs/hosts/` |
-| 3 | abm | `run_abm_from_manifest()` | `malariasim abm` | `runs/abm/` |
+| 3 | abm | `run_abm_from_manifest()` (in process, through the `mal_abm_state` Handle) | `malariasim abm` | `runs/abm/` |
 | 4 | scoring | `run_scoring()` | `malariasim score` | `scorecard.json` inside the run dir |
 | 5 | training | `train_unet()` | `malariasim train` | `runs/training/` |
 | 6 | prediction | `run_prediction()` | `malariasim predict` | `runs/prediction/` |

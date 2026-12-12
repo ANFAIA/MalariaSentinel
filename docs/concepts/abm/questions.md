@@ -56,7 +56,7 @@ as it having answered it? What is explicitly *not* its job?**
 **2. What does the stage take in, and what does it hand to the next stages?**
 
 - Citation: `mal-core/src/mal_core/abm/runner.py` (manifest-driven run),
-  `mal-core/src/mal_core/abm/wrapper.py` (binary launch),
+  `mal-core/src/mal_core/abm/wrapper.py` (engine launch through the Handle, in process),
   `docs/concepts/generated/contracts.tex`.
 - Answer: in: the daily environment NetCDF, the host grid, the optional wind
   field, and — **(cutover)** — the 100 m class-count artefact from which the

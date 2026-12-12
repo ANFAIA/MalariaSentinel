@@ -829,7 +829,7 @@ the manifest?**
 
 - Citation: `mal-core/src/mal_core/abm/wrapper.py:112-121`
   (`validate_completeness` first), `:137-165` (the four resolutions: `env` with a year, `habitat`, `host_static`, `wind`), `:183-195` and `:210-222` (the
-  flags the wrapper hands the binary: `env`, `habitat`, `year`, `month`,
+  flags the wrapper hands the engine: `env`, `habitat`, `year`, `month`,
   `days`, `seed`, `output`, and, only when resolved, `hosts` and `wind_field`), `:166-178` (only `env` and `habitat`
   are hard errors).
 - Answer: the engine takes the env NetCDF (mandatory), the habitat
