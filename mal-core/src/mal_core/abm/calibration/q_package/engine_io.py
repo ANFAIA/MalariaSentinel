@@ -12,12 +12,21 @@ import json
 import os
 import re
 import shutil
+import subprocess
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+import pandas as pd
+
+from mal_core.abm.clean_parquet import read_parquet_clean_frame
+
+# pandas 3 keeps strings in pyarrow arrays; once the engine module (its own Arrow) has run in this
+# process those strings come back zeroed (column names included). Object strings avoid it.
+pd.set_option("future.infer_string", False)
 
 AOI_SLUG = "accra-synth-10x10"
 AOI_BBOX = "-0.2,5.7,-0.10971147034573944,5.789842104336081"
@@ -158,6 +167,21 @@ class RunResult:
     manifest: dict[str, Any]
     seconds: float
     reference: dict[str, np.ndarray] | None = None   # columns of the reference log
+
+
+def write_parquet_clean(frame: Any, path: str | Path) -> None:
+    """Writes a DataFrame as Parquet from a clean child process (``-I``), not in this process: once
+    the engine module is loaded here, pyarrow fails in-process (ArrowKeyError). The frame travels as
+    a pickle beside the target, so its dtypes are kept exactly."""
+    path = Path(path)
+    tmp = path.parent / (path.name + ".pickle")
+    frame.to_pickle(tmp)
+    try:
+        subprocess.run([sys.executable, "-I", "-c",
+                        "import pandas as pd,sys;pd.read_pickle(sys.argv[1]).to_parquet(sys.argv[2])",
+                        str(tmp), str(path)], check=True, capture_output=True, text=True)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def read_reference(path: Path) -> dict[str, np.ndarray]:

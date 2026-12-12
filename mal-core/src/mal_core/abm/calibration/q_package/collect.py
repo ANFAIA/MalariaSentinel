@@ -20,7 +20,9 @@ import pandas as pd
 
 from . import people as ppl
 from .design import LayoutSpec
-from .engine_io import INPUT_COLUMNS, Workspace, run_engine, scenario_spec
+from mal_core.abm.clean_parquet import read_parquet_clean_frame
+
+from .engine_io import INPUT_COLUMNS, Workspace, run_engine, scenario_spec, write_parquet_clean
 
 _WS: dict[str, Workspace] = {}
 
@@ -96,14 +98,14 @@ def collect(specs: list[LayoutSpec], out_dir: str | Path, *, aoi_src: str | Path
             futs[pool.submit(_task, (s.to_dict(), str(out_dir), str(aoi_src)))] = s
         for fut in as_completed(futs):
             r = fut.result()
-            r["rows"].to_parquet(raw / f"{r['layout_id']}.parquet")
+            write_parquet_clean(r["rows"], raw / f"{r['layout_id']}.parquet")
             meta = {k: v for k, v in r.items() if k != "rows"}
             with meta_path.open("a") as f:
                 f.write(json.dumps(meta) + "\n")
             done += 1
             if progress and (done % 25 == 0 or done == len(todo)):
                 print(f"  collected {done}/{len(todo)} layouts in {time.perf_counter() - t0:.0f} s", flush=True)
-    frames = [pd.read_parquet(raw / f"{s.layout_id}.parquet") for s in specs]
+    frames = [read_parquet_clean_frame(raw / f"{s.layout_id}.parquet") for s in specs]
     return pd.concat(frames, ignore_index=True)
 
 

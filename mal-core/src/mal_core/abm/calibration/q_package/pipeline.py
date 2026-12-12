@@ -21,7 +21,7 @@ from . import aggregate as agg
 from . import collect as col
 from . import cost as cost_mod
 from . import design, sweep
-from .engine_io import CONSTANTS_YAML, REPO_ROOT, Workspace
+from .engine_io import CONSTANTS_YAML, REPO_ROOT, Workspace, write_parquet_clean
 from .models import save_model_json
 
 PACKAGE_VERSION = "q-package-1"
@@ -86,7 +86,7 @@ def run_package(out: str | Path, *, aoi_src: str | Path, n_train: int = 1200, n_
     data = col.collect(specs, out / "data", aoi_src=aoi_src, workers=workers)
     collect_s = time.perf_counter() - t0
     data["group"] = data["species"].map({sp: g for g, rows in groups.items() for sp in rows})
-    data.to_parquet(out / "dataset.parquet")
+    write_parquet_clean(data, out / "dataset.parquet")
     meta = pd.read_json(out / "data" / "run_meta.jsonl", lines=True)
     digest = dataset_digest(data)
 
