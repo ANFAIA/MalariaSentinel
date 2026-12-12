@@ -114,15 +114,17 @@ class HandleDriver(AbmAccess):
 
         captured: dict[str, Any] = {}
 
-        def _capture(self_, _timeout=None, via_api=False, observe=None, **flags):
+        def _capture(flags, observe=None):
+            # run_abm_from_manifest now runs in process through W.run_in_process(flags, observe):
+            # the flags are captured here and nothing is executed.
             captured.update(flags)
             return {"stdout": "", "stderr": "", "returncode": 0}
 
         kwargs: dict[str, Any] = {}
         if inp.opt("max_population") is not None:
             kwargs["max_population"] = inp.opt("max_population")
-        original = W.CppAbmWrapper.run
-        W.CppAbmWrapper.run = _capture
+        original = W.run_in_process
+        W.run_in_process = _capture
         try:
             with harness._constants_for(False, consts_dir), \
                     harness._spec_constants(spec.get("config_overrides"), consts_dir / sid):
@@ -131,17 +133,8 @@ class HandleDriver(AbmAccess):
                     days=inp.days, seed=inp.seed, scenario=sid, output_dir=out,
                     enable_transmission=True, debug=False, via_api=True, observe=None, **kwargs)
         finally:
-            W.CppAbmWrapper.run = original
-        argv: list[str] = []
-        for name, value in captured.items():
-            if value is None:
-                continue
-            flag = f"--{name.replace('_', '-')}"
-            if isinstance(value, bool):
-                if value:
-                    argv.append(flag)
-            else:
-                argv += [flag, str(value)]
+            W.run_in_process = original
+        argv = W.argv_from_flags(captured)
         with harness._constants_for(False, consts_dir), \
                 harness._spec_constants(spec.get("config_overrides"), consts_dir / sid):
             return self._module().create_engine_cli(argv)
