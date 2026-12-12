@@ -464,9 +464,10 @@ void apply_initial_seeding(Handle& h, const std::string& path, const ModelConfig
     }
 }
 
-const ModelConfig& pristine_config() {
-    static const ModelConfig p = load_config();   // read once, before any engine installs its own
-    return p;
+// The constants of a new engine: read from the file again at every construction (MAL_MODEL_CONSTANTS as it is now),
+// never from the process singleton, which an earlier engine may have edited. The command-line binary keeps load_config().
+ModelConfig pristine_config() {
+    return parse_config_file(resolve_config_path());
 }
 
 std::unique_ptr<Handle> create_engine(const py::dict& spec) {
