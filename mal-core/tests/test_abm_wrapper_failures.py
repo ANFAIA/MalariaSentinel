@@ -159,7 +159,7 @@ def test_S6c_unknown_aoi_is_refused_and_named(tmp_path, monkeypatch):
                                       output_dir=tmp_path / "out")
 
 
-@pytest.mark.parametrize("missing", ["datasets", "datasets.env"])
+@pytest.mark.parametrize("missing", ["datasets", "datasets.env", "datasets.host_static"])
 def test_S6c_manifest_without_a_required_field_names_it(tmp_path, monkeypatch, missing):
     from mal_core.abm import wrapper
 
@@ -170,7 +170,7 @@ def test_S6c_manifest_without_a_required_field_names_it(tmp_path, monkeypatch, m
     if missing == "datasets":
         del manifest["datasets"]
     else:
-        del manifest["datasets"]["env"]
+        del manifest["datasets"][missing.split(".")[-1]]
     path.write_text(json.dumps(manifest))
     monkeypatch.setattr(wrapper, "run_in_process",
                         lambda *a, **k: pytest.fail("the engine must not be built"))

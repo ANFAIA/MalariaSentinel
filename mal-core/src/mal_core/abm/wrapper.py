@@ -336,10 +336,13 @@ def validate_request(aoi: str, days: int, data_root: Path | None) -> None:
     """Refuse an invalid request before any engine exists. Each message names what is wrong.
 
     Checks the day count, that the AOI exists (catalog slug or a manifest under the data root),
-    and that its manifest has the fields the ABM reads (``aoi``, ``datasets`` and the ``env``
-    dataset).
+    and that its manifest has the fields the ABM reads (``aoi``, ``datasets``) and declares every
+    dataset the ABM requires: the ``INGEST_ARTIFACTS`` with ``required_for_abm=True`` of the download
+    catalog (``env``, ``host_static``). The land-cover artefact is not checked here: a scenario run
+    may go without it, and ``run_abm_from_manifest`` checks it where it is used.
     """
     from mal_commonlib.aoi import AOI
+    from mal_core.download.catalog import INGEST_ARTIFACTS
     from mal_core.download.manifest import DATA_ROOT
 
     if isinstance(days, bool) or not isinstance(days, int) or days < 1:
@@ -368,6 +371,15 @@ def validate_request(aoi: str, days: int, data_root: Path | None) -> None:
     if "env" not in manifest["datasets"]:
         raise ValueError(
             f"el manifiesto del AOI '{aoi}' ({manifest_path}) falta el campo requerido 'datasets.env'")
+    abm_flag = {"host_static": "--hosts"}      # the command-line flag the ABM reads the dataset as
+    for key, artifact in INGEST_ARTIFACTS.items():
+        if not artifact.required_for_abm or key == "lc_class_fractions_100m":
+            continue
+        if key not in manifest["datasets"]:
+            flag = f" (el ABM lo lee como {abm_flag[key]})" if key in abm_flag else ""
+            raise ValueError(
+                f"el manifiesto del AOI '{aoi}' ({manifest_path}) falta el campo requerido "
+                f"'datasets.{key}'{flag}")
 
 
 def run_abm_from_manifest(
