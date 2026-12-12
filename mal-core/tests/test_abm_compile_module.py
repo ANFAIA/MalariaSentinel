@@ -76,13 +76,24 @@ def test_cli_does_not_expose_simulate_option():
 
 @pytest.fixture
 def isolated_state_module(monkeypatch):
-    """Clear mal_abm_state from sys.modules for the test, and drop whatever the test
-    imported so a stub (e.g. a fake module in tmp_path) never leaks into later tests."""
-    monkeypatch.delitem(sys.modules, state_mod.MODULE_NAME, raising=False)
+    """Give the test a state module that is absent at its start, and restore the original afterwards.
+
+    An earlier test may have left the real ``mal_abm_state`` in ``sys.modules`` and its build
+    directory in ``sys.path``; either one satisfies a plain import and hides the case under test.
+    So both are removed at the start (and the lookup directories with them), and whatever the test
+    imported is dropped at the end. The original module and ``sys.path`` are put back."""
+    saved_module = sys.modules.pop(state_mod.MODULE_NAME, None)
+    saved_path = list(sys.path)
+    candidates = {str(d) for d in state_mod._candidate_dirs()}
+    sys.path[:] = [p for p in saved_path if p not in candidates]
     monkeypatch.delenv(state_mod.STATE_DIR_ENV, raising=False)
-    monkeypatch.setattr(sys, "path", list(sys.path))
-    yield
-    sys.modules.pop(state_mod.MODULE_NAME, None)
+    try:
+        yield
+    finally:
+        sys.modules.pop(state_mod.MODULE_NAME, None)
+        if saved_module is not None:
+            sys.modules[state_mod.MODULE_NAME] = saved_module
+        sys.path[:] = saved_path
 
 
 def test_import_from_env_dir(monkeypatch, tmp_path, isolated_state_module):

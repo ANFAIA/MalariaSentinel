@@ -6,42 +6,23 @@ S9: a time limit stops the run at the end of a completed day (code 124, «timeou
 S6c: an invalid request (a manifest without its required fields, an AOI that does not exist,
     ``--days 0``) is refused before the engine is built, with a message that names the problem.
 
-The runs use temporary copies of the synthetic AOI (as ``tests/abm_unico/gen_reference.py`` does):
+The runs use temporary copies of the synthetic AOI (``_synthetic_aoi.copy_aoi``):
 the real AOI is never written.
 """
 from __future__ import annotations
 
-import importlib.util
 import json
-import shutil
-from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
 
-ABM_UNICO = Path(__file__).resolve().parent / "abm_unico"
-
-
-def _load_gen_reference():
-    spec = importlib.util.spec_from_file_location("gen_reference", ABM_UNICO / "gen_reference.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+from _synthetic_aoi import copy_aoi as _copy_aoi
 
 
 def _harness():
     from mal_core.abm.tests.scenarios import harness
 
     return harness
-
-
-def _copy_aoi(tmp_path: Path) -> Path:
-    """A temporary data root holding a copy of the synthetic AOI."""
-    gen = _load_gen_reference()
-    harness = _harness()
-    data_root = tmp_path / "data"
-    shutil.copytree(gen._aoi_source({"aoi": harness.AOI_SLUG}), data_root / harness.AOI_SLUG)
-    return data_root
 
 
 class FakeClock:
