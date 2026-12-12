@@ -5,8 +5,9 @@ import logging
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 log = logging.getLogger(__name__)
 
@@ -33,12 +34,27 @@ def argv_from_flags(flags: dict[str, Any]) -> list[str]:
     return argv
 
 
-def run_in_process(flags: dict[str, Any], observe: list[str] | None = None) -> dict[str, Any]:
+def run_in_process(
+    flags: dict[str, Any],
+    observe: list[str] | None = None,
+    timeout_s: float | None = None,
+    clock: Callable[[], float] | None = None,
+) -> dict[str, Any]:
     """Run one simulation in this process, through the ``mal_abm_state`` Handle.
 
-    The engine is built from the same argv the binary would get (``create_engine_cli``), all its
-    days are run, and the final outputs are written by the code of the command line. Returns the
-    same shape as the binary route: ``stdout``, ``stderr`` and ``returncode`` (0 on success).
+    The engine is built from the same argv the binary would get (``create_engine_cli``), its days
+    are run one by one and the final outputs are written by the code of the command line. Returns
+    the same shape as the binary route: ``stdout``, ``stderr`` and ``returncode``.
+
+    Failures (one rollout, this process):
+      * an exception of the engine on day N -> returncode 1, stderr ``rollout 1: fallo del motor
+        en el día N: ...``;
+      * ``timeout_s`` reached at the end of a completed day (approximate: checked only at day
+        boundaries, never before the last day) -> the engine is stopped, returncode 124, stderr
+        ``timeout: ... N días completados ...``. No output is written.
+
+    ``clock`` (default ``time.monotonic``) is read once when the run starts and once per completed
+    day; it exists so that the time limit can be tested with a fake clock.
 
     ``observe=["emergence"]`` also records the first position of every adult that was not seeded
     and writes ``<output stem>_api_observed.json`` (the pool scenarios read it).
@@ -47,26 +63,48 @@ def run_in_process(flags: dict[str, Any], observe: list[str] | None = None) -> d
 
     module = import_state_module()
     days = int(flags["days"])
+    now = clock or time.monotonic
+    started = now()
     try:
         engine = module.create_engine_cli(argv_from_flags(flags))
-        obs: dict[str, Any] = {}
-        if observe and "emergence" in observe:
-            seeded = len(engine.read_mosquitos())
-            first: dict[int, list[float]] = {}
-            for day in range(1, days + 1):
-                engine.run_until(day)
+    except RuntimeError as exc:
+        return {"stdout": "", "stderr": f"rollout 1: no arrancó el motor: {exc}", "returncode": 1}
+
+    obs: dict[str, Any] = {}
+    completed = 0
+    try:
+        seeded = len(engine.read_mosquitos()) if observe and "emergence" in observe else 0
+        first: dict[int, list[float]] = {}
+        for day in range(1, days + 1):
+            engine.run_until(day)
+            completed = day
+            if observe and "emergence" in observe:
                 for row in engine.read_mosquitos():
                     first.setdefault(row["id"], [float(row["pos_x_m"]), float(row["pos_y_m"])])
+            if timeout_s is not None and day < days and now() - started >= timeout_s:
+                engine.stop_now()
+                engine = None                  # the handle closes the command-line run here
+                return {
+                    "stdout": "",
+                    "stderr": (f"timeout: el límite de {timeout_s} s se alcanzó con {completed} "
+                               f"días completados de {days}; no se escribieron salidas"),
+                    "returncode": 124,
+                }
+        if observe and "emergence" in observe:
             obs["emergence_positions"] = [p for uid, p in sorted(first.items()) if uid >= seeded]
-        engine.run_until(days)
         engine.write_outputs()
-        del engine                       # the handle closes the command-line run here
     except RuntimeError as exc:
-        return {"stdout": "", "stderr": str(exc), "returncode": 1}
+        if engine.is_broken():
+            message = f"rollout 1: fallo del motor en el día {engine.broken_day()}: {exc}"
+        else:
+            message = f"rollout 1: error al escribir las salidas tras {completed} días: {exc}"
+        return {"stdout": "", "stderr": message, "returncode": 1}
+    engine = None                              # the handle closes the command-line run here
     if observe:
         observed = Path(str(flags["output"])).with_suffix("")
         Path(f"{observed}_api_observed.json").write_text(json.dumps(obs))
     return {"stdout": "", "stderr": "", "returncode": 0}
+
 
 class CppAbmWrapper:
     """Thin Python wrapper that drives the compiled C++ ABM binary.
@@ -209,6 +247,44 @@ class CppAbmWrapper:
         return self._flags_schema
 
 
+def validate_request(aoi: str, days: int, data_root: Path | None) -> None:
+    """Refuse an invalid request before any engine exists. Each message names what is wrong.
+
+    Checks the day count, that the AOI exists (catalog slug or a manifest under the data root),
+    and that its manifest has the fields the ABM reads (``aoi``, ``datasets`` and the ``env``
+    dataset).
+    """
+    from mal_commonlib.aoi import AOI
+    from mal_core.download.manifest import DATA_ROOT
+
+    if isinstance(days, bool) or not isinstance(days, int) or days < 1:
+        raise ValueError(f"--days debe ser un entero de al menos 1 (recibido: {days})")
+
+    root = data_root or DATA_ROOT
+    manifest_path = Path(root) / aoi / "manifest.json"
+    try:
+        AOI.from_slug(str(aoi))
+        in_catalog = True
+    except ValueError:
+        in_catalog = False
+    if not in_catalog and not manifest_path.exists():
+        raise ValueError(
+            f"el AOI '{aoi}' no existe: no es un slug del catálogo y no tiene manifiesto "
+            f"({manifest_path})")
+    if not manifest_path.exists():
+        return
+    try:
+        manifest = json.loads(manifest_path.read_text())
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"el manifiesto del AOI '{aoi}' ({manifest_path}) no es JSON válido: {exc}") from exc
+    for field in ("aoi", "datasets"):
+        if field not in manifest:
+            raise ValueError(f"el manifiesto del AOI '{aoi}' ({manifest_path}) falta el campo requerido '{field}'")
+    if "env" not in manifest["datasets"]:
+        raise ValueError(
+            f"el manifiesto del AOI '{aoi}' ({manifest_path}) falta el campo requerido 'datasets.env'")
+
+
 def run_abm_from_manifest(
     aoi: str,
     year: int = 2024,
@@ -224,6 +300,7 @@ def run_abm_from_manifest(
     use_lc_artifact: bool | None = None,
     via_api: bool | None = None,
     observe: list[str] | None = None,
+    clock: Callable[[], float] | None = None,
     **kwargs,
 ) -> dict[str, Any]:
     """Run ABM using manifest to resolve data paths.
@@ -232,6 +309,10 @@ def run_abm_from_manifest(
     simulation in this process through the ``mal_abm_state`` Handle
     (``run_in_process``). ``via_api=False`` passed explicitly runs the compiled
     binary instead (CppAbmWrapper); it is the alternative path until the binary is removed.
+
+    Invalid requests (``days < 1``, an AOI that does not exist, a manifest without its required
+    fields) raise ``ValueError`` before the engine is built. ``timeout`` (seconds) is the time limit
+    of the in-process run: see ``run_in_process``; ``clock`` is its test seam.
 
     ``scenario`` selects one declared scenario definition (manifest key
     ``scenario:<id>``) and is forwarded to the binary as ``--scenario``. It is
@@ -261,6 +342,7 @@ def run_abm_from_manifest(
     from mal_core.download.manifest import validate_completeness
 
     data_root = Path(data_root) if data_root else None
+    validate_request(aoi, days, data_root)
     complete = validate_completeness(aoi, data_root=data_root)
     if complete:  # non-empty list = missing files
         raise FileNotFoundError(
@@ -412,6 +494,6 @@ def run_abm_from_manifest(
         wrapper = CppAbmWrapper(worktree=worktree)
         result = wrapper.run(**flags, _timeout=timeout)
     else:
-        result = run_in_process(flags, observe=observe)
+        result = run_in_process(flags, observe=observe, timeout_s=timeout, clock=clock)
 
     return {"output_path": str(output_path), **result}
