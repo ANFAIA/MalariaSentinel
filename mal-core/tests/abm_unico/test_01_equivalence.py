@@ -51,12 +51,21 @@ def test_S6_malariasim_abm_uses_the_single_access(w):
 def test_S6b_other_commands_use_the_same_access(w, command):
     """S6b. Las demás órdenes usan el mismo acceso.  TRANSITORIO: borrar al cerrar el plan
 
-    Dado una entrada pequeña para cada orden, definida en la fase 0 y guardada con su salida
-    Cuando se ejecutan
-    Entonces cada una produce los mismos ficheros que su referencia
+    Dado el código de `malariasim validate-detections` y de `malariasim validate-cases`
+    Cuando se lee la función de cada orden en cli.py
+    Entonces llama a `run_abm_from_manifest` (la misma función que `abm`) y no nombra el binario
+      ni `via_api` (decisión del autor, 2026-12-12: no se ejecutan, no hay datos de Ghana en las máquinas de prueba)
     """
-    run = when_run_command(w, command, {"fixture": command})
-    then_outputs_equal_reference(w, run, command)
+    import re
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[2] / "src" / "mal_core" / "cli.py").read_text(encoding="utf-8")
+    name = command.replace("-", "_")
+    m = re.search(rf"def {name}\(.*?(?=\n@app\.command|\Z)", src, re.S)
+    assert m, f"no se encontró la función de {command} en cli.py"
+    body = m.group(0)
+    assert "run_abm_from_manifest(" in body, f"{command} no llama a run_abm_from_manifest"
+    assert "CppAbmWrapper" not in body and "via_api" not in body, f"{command} nombra el binario o via_api"
+
 
 
 @pytest.mark.parametrize("args,fragment", [
