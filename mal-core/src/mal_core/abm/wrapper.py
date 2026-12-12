@@ -1,5 +1,6 @@
 """CppAbmWrapper — thin Python wrapper around the compiled C++ ABM binary."""
 from __future__ import annotations
+import json
 import logging
 import re
 import subprocess
@@ -11,6 +12,61 @@ log = logging.getLogger(__name__)
 
 # The trained models q of the calibration package, one `<species row>.json` each (stage C2).
 DEFAULT_ROUND_MODEL_DIR = Path(__file__).resolve().parents[3] / "config" / "round_models"
+
+
+def argv_from_flags(flags: dict[str, Any]) -> list[str]:
+    """The command-line arguments (``--name value``) of a flag dict, as ``run_cli`` reads them.
+
+    Keyword names become dashed flags; ``None`` values are dropped and booleans are passed only
+    when true (a switch, no value).
+    """
+    argv: list[str] = []
+    for name, value in flags.items():
+        if value is None:
+            continue
+        cli = f"--{name.replace('_', '-')}"
+        if isinstance(value, bool):
+            if value:
+                argv.append(cli)
+        else:
+            argv.extend([cli, str(value)])
+    return argv
+
+
+def run_in_process(flags: dict[str, Any], observe: list[str] | None = None) -> dict[str, Any]:
+    """Run one simulation in this process, through the ``mal_abm_state`` Handle.
+
+    The engine is built from the same argv the binary would get (``create_engine_cli``), all its
+    days are run, and the final outputs are written by the code of the command line. Returns the
+    same shape as the binary route: ``stdout``, ``stderr`` and ``returncode`` (0 on success).
+
+    ``observe=["emergence"]`` also records the first position of every adult that was not seeded
+    and writes ``<output stem>_api_observed.json`` (the pool scenarios read it).
+    """
+    from mal_core.abm.state_module import import_state_module
+
+    module = import_state_module()
+    days = int(flags["days"])
+    try:
+        engine = module.create_engine_cli(argv_from_flags(flags))
+        obs: dict[str, Any] = {}
+        if observe and "emergence" in observe:
+            seeded = len(engine.read_mosquitos())
+            first: dict[int, list[float]] = {}
+            for day in range(1, days + 1):
+                engine.run_until(day)
+                for row in engine.read_mosquitos():
+                    first.setdefault(row["id"], [float(row["pos_x_m"]), float(row["pos_y_m"])])
+            obs["emergence_positions"] = [p for uid, p in sorted(first.items()) if uid >= seeded]
+        engine.run_until(days)
+        engine.write_outputs()
+        del engine                       # the handle closes the command-line run here
+    except RuntimeError as exc:
+        return {"stdout": "", "stderr": str(exc), "returncode": 1}
+    if observe:
+        observed = Path(str(flags["output"])).with_suffix("")
+        Path(f"{observed}_api_observed.json").write_text(json.dumps(obs))
+    return {"stdout": "", "stderr": "", "returncode": 0}
 
 class CppAbmWrapper:
     """Thin Python wrapper that drives the compiled C++ ABM binary.
@@ -104,16 +160,7 @@ class CppAbmWrapper:
         """
         if self._flags_schema is None:
             self._flags_schema = self._introspect_flags()
-        cmd = [str(self.binary), "run"]
-        for name, value in flags.items():
-            if value is None:
-                continue
-            cli = f"--{name.replace('_', '-')}"
-            if isinstance(value, bool):
-                if value:
-                    cmd.append(cli)
-            else:
-                cmd.extend([cli, str(value)])
+        cmd = [str(self.binary), "run", *argv_from_flags(flags)]
         if via_api:
             return self._run_through_state_api(cmd[2:], int(flags["days"]), _timeout, observe,
                                                str(Path(str(flags["output"])).with_suffix("")) + "_api_observed.json")
@@ -175,14 +222,16 @@ def run_abm_from_manifest(
     worktree: str | Path | None = None,
     scenario: str | None = None,
     use_lc_artifact: bool | None = None,
-    via_api: bool = False,
+    via_api: bool | None = None,
     observe: list[str] | None = None,
     **kwargs,
 ) -> dict[str, Any]:
     """Run ABM using manifest to resolve data paths.
 
-    Reads manifest, validates completeness, resolves paths,
-    then calls the C++ binary via CppAbmWrapper.
+    Reads manifest, validates completeness, resolves paths, then runs the
+    simulation in this process through the ``mal_abm_state`` Handle
+    (``run_in_process``). ``via_api=False`` passed explicitly runs the compiled
+    binary instead (CppAbmWrapper); it is the alternative path until the binary is removed.
 
     ``scenario`` selects one declared scenario definition (manifest key
     ``scenario:<id>``) and is forwarded to the binary as ``--scenario``. It is
@@ -359,7 +408,10 @@ def run_abm_from_manifest(
     flags.update(kwargs)
 
     log.info("Running ABM for %s (year=%d, seed=%d)", aoi, year, seed)
-    wrapper = CppAbmWrapper(worktree=worktree)
-    result = wrapper.run(**flags, _timeout=timeout, via_api=via_api, observe=observe)
+    if via_api is False:
+        wrapper = CppAbmWrapper(worktree=worktree)
+        result = wrapper.run(**flags, _timeout=timeout)
+    else:
+        result = run_in_process(flags, observe=observe)
 
     return {"output_path": str(output_path), **result}

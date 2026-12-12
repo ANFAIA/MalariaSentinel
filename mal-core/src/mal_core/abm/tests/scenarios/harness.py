@@ -865,9 +865,9 @@ def _emergence_positions(out_dir: Path, stem: str, n_seeded: int) -> list[list[f
     path = out_dir / f"{stem}_agents.parquet"
     if not path.exists():
         return None
-    import pyarrow.parquet as pq
+    from mal_core.abm.clean_parquet import read_parquet_clean_frame
 
-    t = pq.read_table(path).to_pandas().sort_values(["day", "uid"])
+    t = read_parquet_clean_frame(path).sort_values(["day", "uid"])
     first = t.groupby("uid", sort=True).first()
     seeded = set(first.index[:n_seeded])
     return [[float(r.x_m), float(r.y_m)] for uid, r in first.iterrows()
@@ -953,11 +953,11 @@ def swarm_metrics(out_dir: Path, stem: str, obs: dict[str, Any]) -> dict[str, fl
     bites_p, mating_p, agents_p = (out_dir / f"{stem}_{k}.parquet" for k in ("bites", "mating", "agents"))
     if not (bites_p.exists() and mating_p.exists() and agents_p.exists()):
         return out
-    import pyarrow.parquet as pq
+    from mal_core.abm.clean_parquet import read_parquet_clean_frame
 
-    bites = pq.read_table(bites_p).to_pandas()
-    mating = pq.read_table(mating_p).to_pandas()
-    agents = pq.read_table(agents_p).to_pandas()
+    bites = read_parquet_clean_frame(bites_p)
+    mating = read_parquet_clean_frame(mating_p)
+    agents = read_parquet_clean_frame(agents_p)
     human = bites[bites["host"] == "HUMAN"]
     evening = float((human["phase"] == EVENING_PHASE).sum())
     out["human_landings"] = float(len(human))
@@ -1019,9 +1019,9 @@ def _collect_pool_observables(out_dir: Path, seed: int, spec: dict[str, Any]) ->
     obs["metrics"].update(bite_metrics(obs))
     bites_file = out_dir / f"{stem}_bites.parquet"
     if bites_file.exists():
-        import pyarrow.parquet as pq
+        from mal_core.abm.clean_parquet import read_parquet_clean_frame
 
-        obs["metrics"].update(concentration_metrics(pq.read_table(bites_file).to_pandas()))
+        obs["metrics"].update(concentration_metrics(read_parquet_clean_frame(bites_file)))
 
 
     obs["metrics"].update(swarm_metrics(out_dir, stem, obs))

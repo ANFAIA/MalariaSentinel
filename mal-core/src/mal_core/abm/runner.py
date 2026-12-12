@@ -5,7 +5,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from .wrapper import CppAbmWrapper
+from .wrapper import CppAbmWrapper, run_in_process
 
 log = logging.getLogger(__name__)
 
@@ -33,6 +33,8 @@ def run_abm(
     output_dir: Path | None = None,
     timeout: int | None = None,
     worktree: str | Path | None = None,
+    via_api: bool | None = None,
+    observe: list[str] | None = None,
     **extra_flags,
 ) -> dict[str, Any]:
     """Run the ABM for a single contiguous period.
@@ -58,8 +60,13 @@ def run_abm(
         Subprocess timeout in seconds (default 600).
     worktree : str | Path | None
         Optional path to a gawt worktree root for isolated binary resolution.
+    via_api : bool | None
+        ``False`` runs the compiled binary; any other value (default) runs in this
+        process through the ``mal_abm_state`` Handle.
+    observe : list[str] | None
+        Observations the Handle records (``"emergence"``), see ``run_in_process``.
     **extra_flags
-        Forwarded to the C++ binary as CLI flags.
+        Forwarded as CLI flags.
 
     Returns
     -------
@@ -69,7 +76,6 @@ def run_abm(
     if days < 1 or days > _CPP_MAX_DAYS:
         raise ValueError(f"days must be 1..{_CPP_MAX_DAYS}, got {days}")
 
-    wrapper = CppAbmWrapper(worktree=worktree)
     flags: dict[str, Any] = {
         "aoi": aoi,
         "year": year,
@@ -89,4 +95,6 @@ def run_abm(
         "run_abm: %s year=%d month=%d days=%d seed=%d snapshot_every=%d",
         aoi, year, month, days, seed, snapshot_every,
     )
-    return wrapper.run(**flags, _timeout=timeout)
+    if via_api is False:
+        return CppAbmWrapper(worktree=worktree).run(**flags, _timeout=timeout)
+    return run_in_process(flags, observe=observe)
