@@ -387,8 +387,7 @@ exactly is it?**
   (`urban.beta_urban`, `urban.rain_pools_built_damage`),
   `habitat/potential.py (retirado, en 409da7f3):44-49` (the two constants read
   from `CONFIG`), `mal-core/src/mal_core/habitat/README.md:1-12` (the
-  "single source of shared model constants" rule), `tools/check_no_constants.sh`
-  (the anti-hardcode guard).
+  "single source of shared model constants" rule).
 - Answer: `beta_urban` and `rain_pools_built_damage` come from the shared
   constants file and are the same numbers the C++ engine uses
   (`mal-core/src/mal_core/abm/include/mal_abm_fast/habitat_availability.hpp:66-84`).

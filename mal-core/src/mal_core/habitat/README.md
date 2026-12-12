@@ -20,8 +20,6 @@ Rules (plan `constants-yaml-plan` §1, enforced by the loader and the tests):
   (loader logs every load).
 - Parity: py⇄C++ raw dump equality is tested key-by-key
   (`test_config_loader.py::test_cxx_dump_raw_parity`, `config_dump` tool).
-- Anti-hardcode: `tools/check_no_constants.sh` greps the forbidden
-  identifiers/literals out of migrated sources.
 
 The engine reads the same YAML at startup via the yaml-subset parser
 (`abm/src/config.cc`, NO yaml-cpp): weights/pref-like rows are parsed BY
