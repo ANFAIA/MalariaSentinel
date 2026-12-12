@@ -2,13 +2,12 @@
 
 Covers the Paso 0 plumbing: the manifest key is validated like any other
 dataset, a scenario is resolved by its id only (never "the first one"), an
-undeclared scenario is an explicit error, and ``--scenario`` reaches the C++
-binary as a ``--scenario <path>`` flag. The engine itself is never executed.
+undeclared scenario is an explicit error, and ``--scenario`` reaches the Handle
+(``create_engine_cli``) as a ``--scenario <path>`` argument. The engine itself is never executed.
 """
 from __future__ import annotations
 
 import json
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -37,9 +36,10 @@ def _write_manifest(root: Path, datasets: dict) -> Path:
 
 
 def _base_datasets(scenarios: tuple[str, ...] = ("E01",)) -> dict:
-    """Minimal manifest: env + the 100 m artefact (required by the ABM) plus scenarios."""
+    """Minimal manifest: env, the host grid and the 100 m artefact (required by the ABM) plus scenarios."""
     datasets: dict = {
         "env": {"type": "time-series", "files": {"2024": "env_2024.nc"}},
+        "host_static": {"type": "static", "files": {"host_static": "host_static.nc"}},
         "lc_class_fractions_100m": {
             "type": "static", "files": {"lc_class_fractions_100m": "lc_class_fractions_100m.nc"},
         },
@@ -56,6 +56,7 @@ def _base_datasets(scenarios: tuple[str, ...] = ("E01",)) -> dict:
 
 def _populate(d: Path, scenarios: tuple[str, ...] = ("E01",)) -> None:
     (d / "env_2024.nc").write_bytes(b"nc")
+    (d / "host_static.nc").write_bytes(b"nc")
     (d / "lc_class_fractions_100m.nc").write_bytes(b"nc")
     (d / "scenarios").mkdir(exist_ok=True)
     for sid in scenarios:
@@ -147,22 +148,47 @@ def test_catalog_status_lists_declared_scenarios_only(root):
     assert not any(r["key"] == "scenario" for r in catalog_status(AOI, data_root=root))
 
 
-# --- --scenario reaches the binary --------------------------------------------
+# --- --scenario reaches create_engine_cli ------------------------------------
+
+class _FakeEngine:
+    """The surface of the Handle that the in-process run uses, with no simulation behind it."""
+
+    def run_until(self, day):
+        pass
+
+    def write_outputs(self):
+        pass
+
+    def stop_now(self):
+        pass
+
+    def is_broken(self):
+        return False
+
+
+def _fake_handle(monkeypatch) -> list[list[str]]:
+    """Replace the Handle's constructor by a recorder. Returns the list that collects the argv of every
+    ``create_engine_cli`` call; no engine runs."""
+    from mal_core.abm import state_module
+
+    argvs: list[list[str]] = []
+
+    class _Module:
+        @staticmethod
+        def create_engine_cli(argv, **_kwargs):
+            argvs.append(list(argv))
+            return _FakeEngine()
+
+    monkeypatch.setattr(state_module, "import_state_module", lambda: _Module)
+    return argvs
+
 
 def _run_from_manifest(root: Path, monkeypatch, scenario):
-    """Run the production path with a fake binary; return the argv it built."""
+    """Run the production path (``run_abm_from_manifest``, in process) with a fake Handle; return the argv
+    that ``create_engine_cli`` received."""
     from mal_core.abm import wrapper
 
-    argv: list[list[str]] = []
-
-    def fake_subprocess_run(cmd, **_kwargs):
-        argv.append(list(cmd))
-        return subprocess.CompletedProcess(cmd, 0, "", "")
-
-    monkeypatch.setattr(wrapper.subprocess, "run", fake_subprocess_run)
-    monkeypatch.setattr(
-        wrapper.CppAbmWrapper, "_resolve_binary", lambda self: Path("/fake/mal_abm_fast")
-    )
+    argvs = _fake_handle(monkeypatch)
     result = wrapper.run_abm_from_manifest(
         aoi=AOI,
         days=1,
@@ -172,12 +198,11 @@ def _run_from_manifest(root: Path, monkeypatch, scenario):
         use_lc_artifact=False,   # these tests read the --scenario flag, not the 100 m artefact
     )
     assert result["returncode"] == 0
-    run_cmds = [c for c in argv if c[1:2] == ["run"]]
-    assert len(run_cmds) == 1
-    return run_cmds[0]
+    assert len(argvs) == 1
+    return argvs[0]
 
 
-def test_scenario_flag_reaches_the_binary_command(root, monkeypatch):
+def test_scenario_flag_reaches_create_engine_cli(root, monkeypatch):
     cmd = _run_from_manifest(root, monkeypatch, scenario="E02")
     i = cmd.index("--scenario")
     assert cmd[i + 1] == str(root / AOI / "scenarios" / "E02.json")
@@ -188,20 +213,17 @@ def test_no_scenario_means_no_scenario_flag(root, monkeypatch):
     assert "--scenario" not in cmd
 
 
-def test_undeclared_scenario_never_runs_the_binary(tmp_path, monkeypatch):
-    from mal_core.abm import wrapper
+def test_undeclared_scenario_never_builds_the_engine(tmp_path, monkeypatch):
+    from mal_core.abm import wrapper, state_module
 
     r = tmp_path / "data"
     d = _write_manifest(r, _base_datasets(scenarios=()))
     _populate(d, scenarios=())
 
     def boom(*_a, **_k):  # pragma: no cover - must not be reached
-        raise AssertionError("the binary must not run for an undeclared scenario")
+        raise AssertionError("the engine must not be built for an undeclared scenario")
 
-    monkeypatch.setattr(wrapper.subprocess, "run", boom)
-    monkeypatch.setattr(
-        wrapper.CppAbmWrapper, "_resolve_binary", lambda self: Path("/fake/mal_abm_fast")
-    )
+    monkeypatch.setattr(state_module, "import_state_module", boom)
     with pytest.raises(FileNotFoundError, match="E01.*not declared"):
         wrapper.run_abm_from_manifest(
             aoi=AOI, days=1, output_dir=tmp_path / "runs", data_root=r, scenario="E01",

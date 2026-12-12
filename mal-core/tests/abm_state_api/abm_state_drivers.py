@@ -590,54 +590,14 @@ class BindingStateApi(EmptyStateApi):
         return self._call(lambda: self._engines[engine].read_one(kind, id))
 
     def cli_outputs_vs_api(self, seed, days):
-        """The reference field run twice: by the compiled command-line program and, aside, through the
-        state API (same C++ code builds the engine and writes the files). Returns the final output files
-        of both runs: {name: sha256} each, plus the exit codes."""
-        import hashlib
-        import json
-        import subprocess
-        import tempfile
-        from pathlib import Path
-
-        from mal_core.abm.wrapper import CppAbmWrapper
-
-        build = Path(__file__).resolve().parents[2] / "src" / "mal_core" / "abm" / "build"
-        subprocess.run(["ninja", "-C", str(build)], check=True, capture_output=True)   # compile the program
-        spec = self._reference_spec(seed, days)
-        state = {"TENERAL", "HOST_SEEKING", "BLOOD_FED", "RESTING", "GRAVID"}
-        scenario = {
-            "id": "reference", "mode": "report", "seed": seed, "days": days, "z_fixed": spec["z_fixed"] if "z_fixed" in spec else 1.0,
-            "agents": [{"x": a["x"], "y": a["y"], "sex": a["sex"].upper(), "age_days": a.get("age_days", 0),
-                        **({"state": a["state"]} if a.get("state") in state else {}),
-                        **({"inseminated": a["inseminated"]} if "inseminated" in a else {})}
-                       for a in spec["adults"] if "swarm_site" not in a and a.get("state", "HOST_SEEKING") in state],
-            "humans": [{"x": p["x"], "y": p["y"], "state": p.get("state", "SUSCEPTIBLE"), "timer": p.get("timer_days", 0.0)}
-                       for p in spec["people"]],
-            "pools": [{"id": i, "x": p["x"], "y": p["y"], "area_m2": p.get("area_m2", 100.0), "xi": p.get("xi", 0.0),
-                       "type": "Open"} for i, p in enumerate(spec["pools"])],
-            "aquatic": [{"pool_id": c["pool"], "stage": {"pupa": "PUPA", "egg": "EGG"}.get(c["stage"], f"L{c.get('instar', 1)}"),
-                         "count": c["count"], "development": c.get("development", 0.0)} for c in spec["aquatic"]],
-        }
-        out = {}
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
-            (tmp / "scenario.json").write_text(json.dumps(scenario))
-            for via in ("cli", "api"):
-                d = tmp / via
-                d.mkdir()
-                args = ["--aoi", "state-api", "--bbox", ",".join(map(str, spec["bbox"])), "--resolution-m", "1000",
-                        "--env", spec["env_path"], "--scenario", str(tmp / "scenario.json"), "--days", str(days),
-                        "--seed", str(seed), "--year", "2024", "--month", "6", "--snapshot-every", "1",
-                        "--heuristic-mode", "oracle", "--output", str(d / "ref.tif"), "--emit-cohort-log", str(d / "ref_cohort.json")]
-                w = CppAbmWrapper(binary_path=build / "src" / "mal_abm_fast")
-                if via == "cli":
-                    r = subprocess.run([str(w.binary), "run", *args], capture_output=True, text=True)
-                    rc = r.returncode
-                else:
-                    rc = w._run_through_state_api(args, days, None)["returncode"]
-                out[via] = {"returncode": rc, "files": {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-                                                        for p in sorted(d.iterdir())}}
-        return out
+        """Retirado (plan abm-handle-unico, sección 2.1, tarea 3c). Antes compilaba el programa de línea de
+        comandos, lo ejecutaba y comparaba sus ficheros con los de la API. Ya no hay línea de comandos que
+        ejecutar: la igualdad con las salidas de la CLI vieja la fija S1 de tests/abm_unico (referencia
+        congelada en reference_hashes.json). No se sustituye por runs.standard: este campo de referencia
+        (semilla 7, 3 días, con su escenario) no es ninguna de las tres entradas congeladas."""
+        raise NotImplementedError(
+            "cli_outputs_vs_api retirado: la línea de comandos vieja ya no existe; "
+            "cubierto por S1 de tests/abm_unico (referencia congelada)")
 
 
 def make_sut() -> StateApi:

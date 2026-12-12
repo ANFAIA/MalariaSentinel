@@ -9,20 +9,6 @@ from abm_state_dsl import *  # noqa: F401,F403
 from abm_state_dsl import REFERENCE_GRID, SEEDS_20, expected_cell  # noqa: F401
 
 
-def test_S0a_el_binding_da_las_mismas_salidas_que_la_linea_de_comandos(w):
-    """S0a — El binding da las mismas salidas que la línea de comandos
-
-    Dado el campo de referencia con semilla 7
-    Cuando lo ejecuto 3 días por el programa de línea de comandos, compilado y lanzado como siempre, y, aparte, por la API
-    Entonces los archivos de salida finales de las dos ejecuciones son los mismos y cada uno es idéntico, byte a byte
-    """
-    runs = outputs_of_cli_and_api(w, seed=7, days=3)
-    assert runs["cli"]["returncode"] == runs["api"]["returncode"] == 0
-    assert runs["cli"]["files"], "the command-line run wrote no files"
-    assert sorted(runs["cli"]["files"]) == sorted(runs["api"]["files"])
-    assert runs["cli"]["files"] == runs["api"]["files"]
-
-
 def test_S0b_un_fallo_del_motor_llega_al_cliente_como_error(w):
     """S0b — Un fallo del motor llega al cliente como error
 

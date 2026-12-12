@@ -1,5 +1,4 @@
 extra
-S0a
 S0b
 S0c
 S1

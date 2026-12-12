@@ -1,4 +1,8 @@
-"""Wiring tests for the native `malariasim abm --gif` path (plan 04)."""
+"""Wiring tests for the native `malariasim abm --gif` path (plan 04).
+
+The wrapper tests fix the argv that the in-process run hands to the Handle (``create_engine_cli``):
+the Handle's constructor is replaced by a recorder, so no engine runs.
+"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -6,6 +10,41 @@ from pathlib import Path
 from typer.testing import CliRunner
 
 runner = CliRunner()
+
+
+class _FakeEngine:
+    def run_until(self, day):
+        pass
+
+    def write_outputs(self):
+        pass
+
+    def stop_now(self):
+        pass
+
+    def is_broken(self):
+        return False
+
+
+def _record_argv(monkeypatch) -> list[list[str]]:
+    """Replace ``create_engine_cli`` by a recorder; returns the list of argv it received."""
+    from mal_core.abm import state_module
+
+    argvs: list[list[str]] = []
+
+    class _Module:
+        @staticmethod
+        def create_engine_cli(argv, **_kwargs):
+            argvs.append(list(argv))
+            return _FakeEngine()
+
+    monkeypatch.setattr(state_module, "import_state_module", lambda: _Module)
+    return argvs
+
+
+def _value(argv: list[str], flag: str) -> str:
+    """The value that follows ``flag`` in the argv (the flag must be there)."""
+    return argv[argv.index(flag) + 1]
 
 
 def _fake_abm(monkeypatch):
@@ -72,30 +111,20 @@ def test_cli_no_gif_leaves_it_disabled(monkeypatch, tmp_path):
     assert captured["gif"] is None
 
 
+def _patch_resolve(monkeypatch, tmp_path):
+    import mal_core.download.catalog as catalog_mod
+    import mal_core.download.manifest as manifest_mod
+
+    monkeypatch.setattr(catalog_mod, "resolve", lambda *a, key=None, **k: str(tmp_path / "env.bin"))
+    monkeypatch.setattr(manifest_mod, "validate_completeness", lambda *a, **k: [])
+
+
 def test_wrapper_maps_gif_to_default_artifact_path(monkeypatch, tmp_path):
     """`gif=""` (bare flag) becomes `<output_dir>/<aoi>_abm_seedNNNN.gif`."""
     from mal_core.abm import wrapper as wrapper_mod
 
-    captured: dict = {}
-
-    class FakeWrapper:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        def run(self, _timeout=None, **flags):
-            captured.update(flags)
-            return {"stdout": "", "stderr": "", "returncode": 0}
-
-    monkeypatch.setattr(wrapper_mod, "CppAbmWrapper", FakeWrapper)
-    # `resolve`/`validate_completeness` are imported inside the function, so
-    # patch them on their source modules. The env path must be truthy.
-    import mal_core.download.catalog as catalog_mod
-    monkeypatch.setattr(
-        catalog_mod, "resolve",
-        lambda *a, key=None, **k: str(tmp_path / "env.bin"))
-    import mal_core.download.manifest as manifest_mod
-    monkeypatch.setattr(
-        manifest_mod, "validate_completeness", lambda *a, **k: [])
+    argvs = _record_argv(monkeypatch)
+    _patch_resolve(monkeypatch, tmp_path)
 
     result = wrapper_mod.run_abm_from_manifest(
         aoi="ghana", year=2024, month=1, days=1, seed=7,
@@ -104,34 +133,20 @@ def test_wrapper_maps_gif_to_default_artifact_path(monkeypatch, tmp_path):
     )
 
     assert result["returncode"] == 0
-    assert captured["gif"] == str(tmp_path / "ghana_abm_seed0007.gif")
-    assert captured["gif_every"] == 3
-    assert captured["gif_fps"] == 5
-    assert captured["gif_max_width"] == 720
-    assert Path(captured["gif"]).suffix == ".gif"
+    (argv,) = argvs
+    gif = _value(argv, "--gif")
+    assert gif == str(tmp_path / "ghana_abm_seed0007.gif")
+    assert _value(argv, "--gif-every") == "3"
+    assert _value(argv, "--gif-fps") == "5"
+    assert _value(argv, "--gif-max-width") == "720"
+    assert Path(gif).suffix == ".gif"
 
 
 def test_wrapper_honours_explicit_gif_path(monkeypatch, tmp_path):
     from mal_core.abm import wrapper as wrapper_mod
 
-    captured: dict = {}
-
-    class FakeWrapper:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        def run(self, _timeout=None, **flags):
-            captured.update(flags)
-            return {"stdout": "", "stderr": "", "returncode": 0}
-
-    monkeypatch.setattr(wrapper_mod, "CppAbmWrapper", FakeWrapper)
-    import mal_core.download.catalog as catalog_mod
-    monkeypatch.setattr(
-        catalog_mod, "resolve",
-        lambda *a, key=None, **k: str(tmp_path / "env.bin"))
-    import mal_core.download.manifest as manifest_mod
-    monkeypatch.setattr(
-        manifest_mod, "validate_completeness", lambda *a, **k: [])
+    argvs = _record_argv(monkeypatch)
+    _patch_resolve(monkeypatch, tmp_path)
 
     explicit = tmp_path / "nested" / "run.gif"
     wrapper_mod.run_abm_from_manifest(
@@ -139,7 +154,8 @@ def test_wrapper_honours_explicit_gif_path(monkeypatch, tmp_path):
         output_dir=tmp_path, data_root=tmp_path, use_lc_artifact=False, gif=str(explicit),
     )
 
-    assert captured["gif"] == str(explicit)
+    (argv,) = argvs
+    assert _value(argv, "--gif") == str(explicit)
 
 
 def test_wrapper_transmission_sets_trans_log_and_keeps_gif(monkeypatch, tmp_path):
@@ -148,23 +164,8 @@ def test_wrapper_transmission_sets_trans_log_and_keeps_gif(monkeypatch, tmp_path
     required — the binary auto-emits `<stem>_transmission.gif` itself."""
     from mal_core.abm import wrapper as wrapper_mod
 
-    captured: dict = {}
-
-    class FakeWrapper:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        def run(self, _timeout=None, **flags):
-            captured.update(flags)
-            return {"stdout": "", "stderr": "", "returncode": 0}
-
-    monkeypatch.setattr(wrapper_mod, "CppAbmWrapper", FakeWrapper)
-    import mal_core.download.catalog as catalog_mod
-    monkeypatch.setattr(
-        catalog_mod, "resolve",
-        lambda *a, key=None, **k: str(tmp_path / "env.bin"))
-    import mal_core.download.manifest as manifest_mod
-    monkeypatch.setattr(manifest_mod, "validate_completeness", lambda *a, **k: [])
+    argvs = _record_argv(monkeypatch)
+    _patch_resolve(monkeypatch, tmp_path)
 
     wrapper_mod.run_abm_from_manifest(
         aoi="ghana", year=2024, month=1, days=1, seed=7,
@@ -172,13 +173,15 @@ def test_wrapper_transmission_sets_trans_log_and_keeps_gif(monkeypatch, tmp_path
         enable_transmission=True,
     )
 
+    (argv,) = argvs
     # Transmission daily-log sibling uses the `_transmission` naming that the
     # binary's automatic `_transmission.gif` also follows.
-    assert captured["emit_transmission_log"].endswith("_transmission_daily.json")
+    assert _value(argv, "--emit-transmission-log").endswith("_transmission_daily.json")
     # The habitat GIF is still mapped to its default; no extra GIF kwarg.
-    assert captured["gif"] == str(tmp_path / "ghana_abm_seed0007.gif")
-    # enable_transmission reaches the binary (which then emits the GIF).
-    assert captured["enable_transmission"] is True
+    assert _value(argv, "--gif") == str(tmp_path / "ghana_abm_seed0007.gif")
+    # enable_transmission reaches the engine (a switch: no value), which then emits the GIF.
+    assert "--enable-transmission" in argv
+    assert not any(a.startswith("--transmission-gif") for a in argv)
 
 
 def test_wrapper_without_transmission_omits_trans_artifacts(monkeypatch, tmp_path):
@@ -186,27 +189,14 @@ def test_wrapper_without_transmission_omits_trans_artifacts(monkeypatch, tmp_pat
     therefore emits no `_transmission.gif`)."""
     from mal_core.abm import wrapper as wrapper_mod
 
-    captured: dict = {}
-
-    class FakeWrapper:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        def run(self, _timeout=None, **flags):
-            captured.update(flags)
-            return {"stdout": "", "stderr": "", "returncode": 0}
-
-    monkeypatch.setattr(wrapper_mod, "CppAbmWrapper", FakeWrapper)
-    import mal_core.download.catalog as catalog_mod
-    monkeypatch.setattr(
-        catalog_mod, "resolve",
-        lambda *a, key=None, **k: str(tmp_path / "env.bin"))
-    import mal_core.download.manifest as manifest_mod
-    monkeypatch.setattr(manifest_mod, "validate_completeness", lambda *a, **k: [])
+    argvs = _record_argv(monkeypatch)
+    _patch_resolve(monkeypatch, tmp_path)
 
     wrapper_mod.run_abm_from_manifest(
         aoi="ghana", year=2024, month=1, days=1, seed=7,
         output_dir=tmp_path, data_root=tmp_path, use_lc_artifact=False, gif="",
     )
 
-    assert "emit_transmission_log" not in captured
+    (argv,) = argvs
+    assert "--emit-transmission-log" not in argv
+    assert "--enable-transmission" not in argv

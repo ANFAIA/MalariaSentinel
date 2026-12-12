@@ -1,12 +1,45 @@
-"""Tests for the ABM wrapper."""
+"""Tests for the ABM wrapper: the argv that the in-process run hands to the Handle.
+
+The run builds its argument list with ``argv_from_flags`` and calls ``create_engine_cli(argv)``; the
+tests replace the Handle's constructor by a recorder, so the argv is fixed and no engine runs.
+"""
 from __future__ import annotations
 
-from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
-from mal_core.abm.wrapper import CppAbmWrapper
+from mal_core.abm.wrapper import CppAbmWrapper, run_in_process
+
+
+class _FakeEngine:
+    def run_until(self, day):
+        pass
+
+    def write_outputs(self):
+        pass
+
+    def stop_now(self):
+        pass
+
+    def is_broken(self):
+        return False
+
+
+def _record_argv(monkeypatch) -> list[list[str]]:
+    """Replace ``create_engine_cli`` by a recorder; returns the list of argv it received."""
+    from mal_core.abm import state_module
+
+    argvs: list[list[str]] = []
+
+    class _Module:
+        @staticmethod
+        def create_engine_cli(argv, **_kwargs):
+            argvs.append(list(argv))
+            return _FakeEngine()
+
+    monkeypatch.setattr(state_module, "import_state_module", lambda: _Module)
+    return argvs
 
 
 def test_wrapper_resolve_binary_not_found(tmp_path):
@@ -25,39 +58,27 @@ def test_wrapper_resolve_binary_not_found(tmp_path):
         mod.__file__ = original_file
 
 
-def test_wrapper_omits_none_flags():
+def test_wrapper_omits_none_flags(monkeypatch):
     """None means "not specified": never forward a flag, let the C++ read YAML."""
-    wrapper = CppAbmWrapper.__new__(CppAbmWrapper)
-    wrapper.binary = Path("/fake/binary")
-    wrapper._flags_schema = {"aoi": {"type": str}, "beta_vh": {"type": float}}
+    argvs = _record_argv(monkeypatch)
 
-    with patch("mal_core.abm.wrapper.subprocess.run") as mock_run:
-        mock_run.return_value = MagicMock(stdout="", stderr="", returncode=0)
-        wrapper.run(aoi="ghana", beta_hv=None, beta_vh=0.5)
+    result = run_in_process({"aoi": "ghana", "days": 1, "seed": 1, "beta_hv": None, "beta_vh": 0.5})
 
-    cmd = mock_run.call_args[0][0]
-    assert "--beta-hv" not in cmd
-    assert cmd[cmd.index("--beta-vh") + 1] == "0.5"
+    assert result["returncode"] == 0, result["stderr"]
+    (argv,) = argvs
+    assert "--beta-hv" not in argv
+    assert argv[argv.index("--beta-vh") + 1] == "0.5"
 
 
-def test_wrapper_run_builds_command():
-    """Test that run() builds the correct CLI command."""
-    mock_binary = Path("/fake/binary")
-    wrapper = CppAbmWrapper.__new__(CppAbmWrapper)
-    wrapper.binary = mock_binary
-    wrapper._flags_schema = {"aoi": {"type": str}, "days": {"type": int}}
+def test_in_process_run_builds_the_handle_argv(monkeypatch):
+    """The run hands the flags to create_engine_cli as ``--name value`` pairs, and never starts a process."""
+    argvs = _record_argv(monkeypatch)
 
-    with patch("mal_core.abm.wrapper.subprocess.run") as mock_run:
-        mock_run.return_value = MagicMock(
-            stdout="ok", stderr="", returncode=0
-        )
-        result = wrapper.run(aoi="ghana", days=30)
+    with patch("subprocess.run", side_effect=AssertionError("no process may run")):
+        result = run_in_process({"aoi": "ghana", "days": 30, "seed": 1})
 
-    assert result["stdout"] == "ok"
-    assert result["returncode"] == 0
-    call_args = mock_run.call_args[0][0]
-    assert str(mock_binary) in call_args
-    assert "--aoi" in call_args
-    assert "ghana" in call_args
-    assert "--days" in call_args
-    assert "30" in call_args
+    assert result == {"stdout": "", "stderr": "", "returncode": 0}
+    (argv,) = argvs
+    assert argv[argv.index("--aoi") + 1] == "ghana"
+    assert argv[argv.index("--days") + 1] == "30"
+    assert argv[argv.index("--seed") + 1] == "1"
