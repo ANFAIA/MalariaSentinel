@@ -1,35 +1,7 @@
-"""S10, S11, S12a, S12b, S14: environment, verdicts, build and constants (plan abm-handle-unico §3)."""
+"""S12a, S12b, S14: build and constants (plan abm-handle-unico §3)."""
 import pytest
 
 from unico_dsl import *  # noqa: F401,F403
-
-# E00..E42 and E-DF; the catalogue has no E23.
-SCENARIO_IDS = tuple(f"E{n:02d}" for n in range(0, 43) if n != 23) + ("E-DF",)
-
-
-@pytest.mark.migration
-def test_S10_read_parquet_with_the_module_loaded(w):
-    """S10. Leer Parquet con el módulo cargado.  TRANSITORIO: borrar al cerrar el plan
-
-    Dado una ejecución con `--debug` que escribe el Parquet de picaduras, en un proceso donde ya están
-      cargados el módulo y pyarrow
-    Cuando el harness lee las picaduras
-    Entonces las filas coinciden con las de una lectura en un proceso limpio, y el proceso no se cae
-    """
-    given_module_and_pyarrow_loaded(w)
-    run = when_run_abm(w, given_scenario("standard", seed=1, days=10, debug=True))
-    then_rows_equal(when_read_bites(w, run), w.sut.read_bites_clean_process(run))
-
-
-@pytest.mark.migration
-def test_S11_scenario_verdicts_do_not_change(w):
-    """S11. Los escenarios del harness no cambian de veredicto.  TRANSITORIO: borrar al cerrar el plan
-
-    Dado E00 a E42 y E-DF, y los veredictos que dieron en la fase 0
-    Cuando se ejecutan por el acceso único
-    Entonces cada uno tiene el mismo veredicto que en la fase 0
-    """
-    then_verdicts_equal_before(w, SCENARIO_IDS)
 
 
 def test_S12a_compile(w):

@@ -16,30 +16,34 @@ def test_S7_an_engine_failure_arrives_as_an_error(w):
 def test_S8_ensemble(w):
     """S8. Ensemble.
 
-    Dado tres rollouts con la semilla base 1 (semillas 1, 2 y 3) sobre el AOI sintético sin escenario, 30 días
-    Cuando se ejecuta el ABM
-    Entonces hay los mismos nombres y sidecar que la referencia `ensemble3`, y los datos de cada rollout k son
-      idénticos a los de la referencia `solo_seed<k>` (ejecutar solo la semilla k), salvo `_transmission_debug.jsonl`
+    Dado el AOI sintético sin escenario, 30 días, y un ensemble de 3 rollouts con la semilla base 1
+    Cuando se ejecuta el ABM con 3 rollouts, y en vivo las tres ejecuciones simples de las semillas 1, 2 y 3
+    Entonces los nombres siguen la convención de ensemble (sufijo `_seed000k` del rollout k = 0, 1, 2; `swarm_sites.json`
+      es el del rollout 0); los sidecars guardan n_rollouts = 3 y rollout_index 0, 1, 2; y los datos de cada rollout k
+      (todos menos los .json y `_transmission_debug.jsonl`) son idénticos a los de la ejecución simple de la semilla k
     """
     inp = given_plain_input(seed=1, days=30)
     run = when_run_abm(w, inp, rollouts=3)
-    then_ensemble_names_follow_reference(w, run, "ensemble3")
-    then_rollouts_equal_solo_runs(w, run, (1, 2, 3))
+    then_ensemble_names_follow_convention(run, 3)
+    then_ensemble_sidecars(run, 3)
+    solos = [when_run_abm(w, given_plain_input(seed=k, days=30)) for k in (1, 2, 3)]
+    then_rollouts_equal_solo_runs(run, solos)
 
 
 def test_S8b_one_rollout_fails(w):
     """S8b. Un rollout falla.
 
-    Dado tres rollouts con la semilla base 1 sobre el AOI sintético sin escenario, 30 días, en los que el rollout 2
-      (semilla 2) falla (el fallo se inyecta en el lanzador de procesos)
+    Dado el AOI sintético sin escenario, 30 días, y un ensemble de 3 rollouts con la semilla base 1, y la misma
+      ejecución sin fallo; en la primera, el rollout 2 (semilla 2) falla (el fallo se inyecta en el lanzador de procesos)
     Cuando se ejecuta el ABM
-    Entonces el código es distinto de 0, el mensaje contiene «rollout 2», y los ficheros de los rollouts 1 y 3 son
-      los de la referencia `ensemble3` (la ejecución sin fallo)
+    Entonces el código es distinto de 0, el mensaje contiene «rollout 2», y los datos de los rollouts 1 y 3 son
+      iguales a los de la ejecución sin fallo
     """
     inp = given_plain_input(seed=1, days=30)
+    clean = when_run_abm(w, inp, rollouts=3)
     run = when_run_abm(w, inp, rollouts=3, failing_rollout=2)
     then_failed_and_message_has(run, "rollout 2")
-    then_rollouts_equal_reference(w, run, "ensemble3", (1, 3))
+    then_rollouts_equal_clean_run(run, clean, (1, 3))
 
 
 def test_S9_time_limit(w):

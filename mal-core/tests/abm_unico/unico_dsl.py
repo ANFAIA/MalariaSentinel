@@ -4,22 +4,18 @@ driver held by the `World`.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from unico_drivers import (DEBUG_ROLE, AbmAccess, Edit, FrozenCliReference, Input, RunResult, Until, scan_hook,
-                           scan_second_path)
+from unico_drivers import DEBUG_ROLE, AbmAccess, Edit, Input, RunResult, Until
 
 STANDARD = Input(kind="standard", seed=1, days=10)
-POOLS = Input(kind="E20", seed=1, days=10)
-TRANSMISSION = Input(kind="transmission", seed=1, days=10)       # scenario chosen in phase 0
-REFERENCE_INPUTS = {"standard": STANDARD, "pools": POOLS, "transmission": TRANSMISSION}
 
 
 @dataclass
 class World:
     sut: AbmAccess
-    reference: FrozenCliReference = field(default_factory=FrozenCliReference)
     engines: list[str] = field(default_factory=list)
     clock: float | None = None
     last: Any = None
@@ -30,12 +26,8 @@ def given_standard_input() -> Input:
     return STANDARD
 
 
-def given_reference_input(name: str) -> Input:
-    return REFERENCE_INPUTS[name]
-
-
 def given_plain_input(seed: int = 1, days: int = 30) -> Input:
-    """The synthetic AOI without a scenario (kind 'plain'): the input of the ensemble reference."""
+    """The synthetic AOI without a scenario (kind 'plain')."""
     return Input(kind="plain", seed=seed, days=days)
 
 
@@ -110,35 +102,26 @@ def when_advance_to(w: World, engine: str, day: int) -> int:
     return w.sut.advance_to(engine, day)
 
 
-def when_read_bites(w: World, run: RunResult) -> list:
-    return w.sut.read_bites(run)
-
-
 def when_compile(w: World, missing: str | None = None) -> RunResult:
     w.last = w.sut.compile_engine(missing)
     return w.last
 
 
-def when_search_for_second_path() -> dict[str, list[str]]:
-    return scan_second_path()
-
-
-def when_search_for_the_hook() -> dict[str, list[str]]:
-    return scan_hook()
-
-
-def given_module_and_pyarrow_loaded(w: World) -> None:
-    w.sut.load_module_and_pyarrow()
-
-
 # ---------------------------------------------------------------- Then
-def then_outputs_equal_reference(w: World, run: RunResult, reference_name: str) -> None:
-    ref = w.reference.files(reference_name)
-    assert run.exit_code == 0, f"exit code {run.exit_code}: {run.message}"
-    assert set(run.files) == set(ref), (
-        f"different files: missing {sorted(set(ref) - set(run.files))}, extra {sorted(set(run.files) - set(ref))}")
-    bad = sorted(n for n in ref if run.files[n] != ref[n])
-    assert not bad, f"different content: {bad}"
+# File names of a run of the plain AOI with seed 1: the ensemble stem (rollout 0 uses seed 1 too).
+ENSEMBLE_STEM = "accra-synth-10x10_abm_seed0001"
+SWARM_FILE = "swarm_sites.json"        # rollout 0 keeps this name without a suffix (commit 614d6fe)
+_SUFFIX = re.compile(r"_seed(\d{4})")
+
+
+def _rollout_index_of(name: str) -> int | None:
+    """The rollout a file of an ensemble belongs to: the index of its one `_seed000k` suffix, read after the
+    ensemble stem when the file has it. None when the name does not follow the convention."""
+    if name == SWARM_FILE:
+        return 0
+    rest = name[len(ENSEMBLE_STEM):] if name.startswith(ENSEMBLE_STEM) else name
+    found = _SUFFIX.findall(rest)
+    return int(found[0]) if len(found) == 1 else None
 
 
 def then_outputs_equal(a: RunResult, b: RunResult) -> None:
@@ -189,33 +172,53 @@ def then_failed_and_message_has(run: RunResult, *fragments: str) -> None:
         assert f.lower() in low, f"message lacks {f!r}: {run.message!r}"
 
 
-def then_rollouts_equal_solo_runs(w: World, run: RunResult, rollouts: tuple[int, ...]) -> None:
-    """Data of rollout k (1-based) equals the frozen single run of seed k (`solo_seed<k>`), except the debug log."""
-    for k in rollouts:
-        got = {r: d for r, d in run.rollout_data.get(k, {}).items() if r != DEBUG_ROLE}
-        solo = {r: d for r, d in w.reference.solo_data(k).items() if r != DEBUG_ROLE}
+def then_ensemble_names_follow_convention(run: RunResult, rollouts: int) -> None:
+    """Every file carries the suffix `_seed000k` of its rollout k (0-based), once; the only exception is
+    `swarm_sites.json`, the file of rollout 0. Every rollout has files."""
+    assert run.exit_code == 0, f"exit code {run.exit_code}: {run.message}"
+    index = {n: _rollout_index_of(n) for n in run.files}
+    bad = sorted(n for n, k in index.items() if k is None or not 0 <= k < rollouts)
+    assert not bad, f"names that do not follow the convention: {bad[:5]}"
+    assert set(index.values()) == set(range(rollouts)), f"rollouts with files: {sorted(set(index.values()))}"
+
+
+def then_ensemble_sidecars(run: RunResult, rollouts: int) -> None:
+    """The sidecars give n_rollouts = `rollouts`, and their rollout_index is the index of the rollout in the name."""
+    counts = [s["n_rollouts"] for s in run.sidecars.values() if "n_rollouts" in s]
+    assert counts, "no sidecar says n_rollouts"
+    assert all(c == rollouts for c in counts), f"n_rollouts values: {sorted(set(counts))}"
+    indices = set()
+    for name, side in run.sidecars.items():
+        if "rollout_index" not in side:
+            continue
+        k = _rollout_index_of(name)
+        assert side["rollout_index"] == k, f"{name}: rollout_index {side['rollout_index']}, its name says {k}"
+        indices.add(side["rollout_index"])
+    assert indices == set(range(rollouts)), f"rollout_index values: {sorted(indices)}"
+
+
+def _data_roles(run: RunResult, k: int) -> dict[str, str]:
+    """Digest of each data file of rollout k (1-based) by role, without the debug log."""
+    return {r: d for r, d in run.rollout_data.get(k, {}).items() if r != DEBUG_ROLE}
+
+
+def then_rollouts_equal_solo_runs(run: RunResult, solos: list[RunResult]) -> None:
+    """Data of rollout k (1-based) equals the data of the single run of seed k (`solos[k - 1]`), except the debug log."""
+    for k, solo in enumerate(solos, start=1):
+        assert solo.exit_code == 0, f"the single run of seed {k} failed: {solo.message}"
+        got, expected = _data_roles(run, k), _data_roles(solo, 1)
         assert got, f"no data for rollout {k}"
-        assert got == solo, (f"rollout {k} differs from solo_seed{k}: missing {sorted(set(solo) - set(got))}, "
-                             f"extra {sorted(set(got) - set(solo))}, "
-                             f"different {sorted(r for r in got if r in solo and got[r] != solo[r])}")
+        assert got == expected, (f"rollout {k} differs from its single run: missing {sorted(set(expected) - set(got))}, "
+                                 f"extra {sorted(set(got) - set(expected))}, "
+                                 f"different {sorted(r for r in got if r in expected and got[r] != expected[r])}")
 
 
-def then_rollouts_equal_reference(w: World, run: RunResult, reference_name: str, rollouts: tuple[int, ...]) -> None:
-    """Data of each listed rollout (1-based) equals the frozen rollout of the same number in `reference_name`."""
-    ref = w.reference.rollout_data(reference_name)
+def then_rollouts_equal_clean_run(run: RunResult, clean: RunResult, rollouts: tuple[int, ...]) -> None:
+    """Data of each listed rollout (1-based) equals the data of the same rollout in the run without failure."""
+    assert clean.exit_code == 0, f"the run without failure failed: {clean.message}"
     for k in rollouts:
         assert run.rollout_data.get(k), f"no data for rollout {k}"
-        assert run.rollout_data[k] == ref[str(k)], f"rollout {k} differs from {reference_name} rollout {k}"
-
-
-def then_ensemble_names_follow_reference(w: World, run: RunResult, reference_name: str) -> None:
-    ref = w.reference.files(reference_name)
-    assert run.exit_code == 0, f"exit code {run.exit_code}: {run.message}"
-    assert set(run.files) == set(ref), f"names differ: {sorted(set(run.files) ^ set(ref))}"
-    ref_side = w.reference.sidecars(reference_name)
-    assert ref_side, "the reference has no sidecars to compare"
-    for n, s in ref_side.items():
-        assert run.sidecars.get(n) == s, f"sidecar {n}: got {run.sidecars.get(n)}, expected {s}"
+        assert run.rollout_data[k] == clean.rollout_data.get(k), f"rollout {k} differs from the run without failure"
 
 
 def then_days_completed(run: RunResult, n: int) -> None:
@@ -227,21 +230,5 @@ def then_can_run_again(w: World, inp: Input) -> None:
     assert again.exit_code == 0, f"a second run failed: {again.message}"
 
 
-def then_rows_equal(a: list, b: list) -> None:
-    assert a == b and len(a) > 0, f"{len(a)} rows vs {len(b)} rows"
-
-
-def then_verdicts_equal_before(w: World, ids: tuple[str, ...]) -> None:
-    now = w.sut.scenario_verdicts(ids)
-    before = {k: v for k, v in w.reference.verdicts().items() if k in ids}
-    diff = {k: (before.get(k), now.get(k)) for k in ids if before.get(k) != now.get(k)}
-    assert not diff, f"verdicts changed (before, now): {diff}"
-
-
 def then_module_importable(w: World) -> None:
     assert w.sut.module_importable(), "the module cannot be imported after compiling"
-
-
-def then_nothing_found(found: dict[str, list[str]]) -> None:
-    left = {k: v for k, v in found.items() if v}
-    assert not left, "still present: " + "; ".join(f"{k}: {v[:3]}" for k, v in left.items())

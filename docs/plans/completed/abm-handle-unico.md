@@ -3,7 +3,7 @@
 * **Autor:** david-fm
 * **Fecha:** 2026-12-11
 * **Rama:** `sim/abm-state-api`
-* **Estado:** borrador revisado por tres Goldfish (código, escenarios, alcance). Capa 1 (escenarios) **congelada el 2026-12-11**: el autor aprobó todos los escenarios (S1 a S14, incluidos S3b, S5b, S6b, S6c, S8b, S13a y S13b). Desde ahora, cualquier cambio de la capa 1 pasa por el control de cambios de la sección 12.
+* **Estado:** ejecutado el 2026-12-12. Los escenarios permanentes (S2, S3, S3b, S4, S5, S5b, S6c, S7, S8, S8b, S9, S12a, S12b, S14) quedan como tests en `mal-core/tests/abm_unico/` (19 tests); los transitorios (S1, S6, S6b, S10, S11, S13a, S13b) se borraron con sus referencias. Cambios de la capa 1 durante la ejecución: sección 12.
 * **Método:** EGM + ATDD. Los escenarios son la especificación; los ficheros a tocar salen de los tests en rojo, no de este documento.
 * **Se apoya en:** `abm-state-api/como-funciona-ahora.md` y continúa `abm-state-api/abm-state-api.md`.
 
@@ -210,9 +210,9 @@ El vocabulario vive en `mal-core/tests/abm_unico/unico_dsl.py` (acciones `given_
 
 **Simulados:** S7 usa un fallo real (límite de población bajo), sin motor falso. S8b inyecta el fallo de un rollout concreto en el lanzador de procesos, porque `--max-population` vale igual para todos los rollouts. S9 usa un reloj falso.
 
-## 5b. Estado del harness rojo (2026-12-11)
+## 5b. Estado final del harness (2026-12-12)
 
-Capas 2 y 3 escritas en `mal-core/tests/abm_unico/` (`unico_dsl.py`, `unico_drivers.py`, `conftest.py`, cinco ficheros `test_0N_*.py`, `red_check.py`). 29 tests recogidos, cubren S1 a S14; todos fallan por la razón correcta contra el acceso vacío (`EmptyAccess`): `NotImplementedError` para los que necesitan el motor, y aserción «todavía presente» para S13a y S13b. Comprobación: `cd mal-core && uv run python tests/abm_unico/red_check.py`. Los transitorios llevan el marcador `migration`. Falta el `HandleDriver` real y los generadores de la fase 0 (referencia congelada y veredictos).
+Capas 2 y 3 en `mal-core/tests/abm_unico/` (`unico_dsl.py`, `unico_drivers.py`, `unico_handle_driver.py`, `conftest.py`, cuatro ficheros `test_0N_*.py`): 19 tests permanentes en verde. Se borraron los transitorios, `reference_hashes.json`, `gen_reference.py`, `red_check.py` y el marcador `migration`. No se escribió la copia B de la referencia (`data/migration-reference/`): la comparación con la CLI vieja se hizo con la A (hashes) mientras existió el binario.
 
 ## 6. Esqueleto mínimo
 
@@ -288,3 +288,10 @@ En la CLI vieja el campo de enjambres de un ensemble se generaba una sola vez co
 ### Hallazgo de la fase 3: dos copias de Arrow en el proceso (riesgo 1, confirmado)
 
 El módulo enlaza el Arrow de Homebrew y pyarrow trae el suyo; en un proceso que carga el módulo y ejecuta un motor conviven los dos. Efectos medidos: (1) leer o escribir Parquet por ruta con pyarrow lanza `ArrowKeyError: scheme 'file' already registered`; (2) con pandas 3, las cadenas respaldadas por pyarrow (valores y **nombres de columna**) pueden salir en ceros después de ejecutar el motor. Mitigación aplicada: lectura y escritura de Parquet en un subproceso `python -I` (`mal_core/abm/clean_parquet.py`, `q_package/engine_io.py::write_parquet_clean`) y `pd.set_option("future.infer_string", False)` en `q_package`. Es una mitigación, no una corrección: cualquier código nuevo que use pandas en el mismo proceso tras ejecutar el motor tiene el mismo riesgo. La corrección de fondo (enlazar el módulo con el Arrow de pyarrow, o sin Arrow) fue rechazada en la decisión 2 y queda para un plan aparte.
+
+## 13. Resultado de la ejecución
+
+* Un solo acceso: `create_engine_cli(argv, rollout_index, n_rollouts)` del módulo `mal_abm_state` (y `create_engine(spec)`). Desaparecieron el ejecutable `mal_abm_fast`, `via_api`, `observe`, `MAL_SCENARIO_ROUTE`, `CppAbmWrapper`, el hijo Python, `RunHook`, `CliHook`, el hilo bloqueado, `main.cpp` y `run_cli(`. `run_cli.cpp` conserva el parseo y la escritura dentro de `RunSession`.
+* Un ensemble corre un proceso Python por rollout (semilla base + i). Cada rollout genera su propio campo de enjambres (corrección de la CLI vieja, commit `614d6fe`).
+* El harness de escenarios habla con el Handle directamente; S11 dio los mismos 32 veredictos que la CLI vieja.
+* Pendiente fuera de este plan: `AGENTS.md:234` sigue diciendo «calls C++ binary» (fichero protegido; la edición no se hizo). El mapa nuevo de la sección 11 no se publicó. Riesgo abierto: dos copias de Arrow en el proceso (ver «Hallazgo de la fase 3»); la corrección de fondo queda para un plan aparte.

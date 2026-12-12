@@ -2,9 +2,9 @@
 single access to the engine, over the compiled module `mal_abm_state`.
 
 Implemented: the engines day by day (open_engine ... release_all), the whole runs (run_abm,
-run_command for `abm`, write_outputs), the environment (read_bites*, compile_engine,
-module_importable, load_module_and_pyarrow).
-Still NotImplementedError: the validate-* commands of run_command (S6b, pending a decision of the author).
+run_command for `abm`, write_outputs), the environment (compile_engine,
+module_importable).
+Still NotImplementedError: the validate-* commands of run_command (no scenario covers them).
 
 Where the engines and runs come from:
 * `reference_field`: the spec of the reference field of the API tests (`BindingStateApi._reference_spec`,
@@ -13,11 +13,12 @@ Where the engines and runs come from:
   production wrapper (`run_abm_from_manifest`) builds the run; its flags are captured without running
   the binary, and the same argv opens the engine with `create_engine_cli(argv)`. `plain` is the AOI
   without a scenario.
-* Every run works on a COPY of the synthetic AOI in a temporary directory (as gen_reference does); the
+* Every run works on a COPY of the synthetic AOI in a temporary directory (as the runs of the reference generator did); the
   scenario is declared in that copy only. The real `data/` is never written.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -38,14 +39,14 @@ SRC_DIR = REPO / "mal-core" / "src"
 SYNTHETIC_AOI = REPO / "runs" / "synthetic" / "accra-synth-10x10"   # the copy source (never written)
 AOI = "accra-synth-10x10"
 YEAR = 2024
-MONTH = 6                                  # the month of the reference runs (gen_reference)
-POOL_VARIANT = "n32"                       # the E20 variant of the reference (gen_reference)
+MONTH = 6                                  # the month of the runs
+POOL_VARIANT = "n32"                       # the E20 variant used by the runs
 KIND_SCENARIO = {"standard": "E00", "transmission": "E09", "pools": "E20"}
 MANIFEST_FIELD_KEY = {"hosts": "host_static"}   # manifest field named by a test -> dataset key
 
 # Codes the binding puts in front of its RuntimeError message ("CODE: text").
 _EDIT_CODES = {"NOT_FOUND", "READ_ONLY", "WRONG_TYPE", "NOT_IMPLEMENTED", "CONSTANT_NOT_DELETABLE"}
-SIDECAR_KEYS = ("n_rollouts", "rollout_index", "seed")   # compact sidecar form (gen_reference)
+SIDECAR_KEYS = ("n_rollouts", "rollout_index", "seed")   # compact sidecar form
 
 
 def _later(name: str, why: str):
@@ -64,8 +65,49 @@ def _state_of(engine_obj) -> tuple:
     return tuple(sorted(rows, key=lambda r: r[0]))
 
 
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _rollout_data(files: dict[str, str], aoi: str, seed: int, n_rollouts: int) -> dict[str, dict[str, str]]:
+    """Digest of each rollout's data files (every non-JSON file), keyed by rollout number (1-based, as a string)
+    and then by role.
+
+    Rollout k (1-based) of an ensemble writes its files with the index token ``_seed<k-1>`` (4 digits) inserted
+    after the base stem ``<aoi>_abm_seed<seed>``, either right after it (``..._seed0000.tif``) or after a
+    component (``..._transmission_seed0000.tif``). The role is the file name with that token removed. A
+    single-rollout run has no token, and its roles line up with the ensemble's. Every data file must belong
+    to exactly one rollout.
+    """
+    base = f"{aoi}_abm_seed{seed:04d}"
+    data = {n: d for n, d in files.items() if not n.endswith(".json")}
+    out: dict[str, dict[str, str]] = {}
+    owner: dict[str, int] = {}
+    for k in range(1, n_rollouts + 1):
+        token = "" if n_rollouts == 1 else f"_seed{k - 1:04d}"
+        roles: dict[str, str] = {}
+        for n, d in data.items():
+            if not n.startswith(base):
+                continue
+            rest = n[len(base):]
+            if n_rollouts == 1:
+                if re.search(r"_seed\d{4}", rest):
+                    continue
+                role = rest
+            else:
+                if rest.count(token) != 1 or re.search(r"_seed\d{4}", rest.replace(token, "", 1)):
+                    continue
+                role = rest.replace(token, "", 1)
+            roles[role] = d
+            owner[n] = owner.get(n, 0) + 1
+        out[str(k)] = roles
+    bad = sorted(n for n in data if owner.get(n, 0) != 1)
+    if bad:
+        raise RuntimeError(f"data files not owned by exactly one rollout: {bad}")
+    return out
+
+
 def _digests(out: Path) -> dict[str, str]:
-    from gen_reference import _sha256
     if not out.is_dir():
         return {}
     return {p.name: _sha256(p) for p in sorted(out.iterdir()) if p.is_file()}
@@ -80,7 +122,7 @@ def _sidecars(out: Path, files: dict[str, str]) -> dict[str, dict]:
             data = json.loads((out / name).read_text())
         except (OSError, ValueError):
             continue
-        # as gen_reference._compact: a JSON that is not an object has none of the keys, so it is {}
+        # compact form: a JSON that is not an object has none of the keys, so it is {}
         res[name] = {k: data[k] for k in SIDECAR_KEYS if isinstance(data, dict) and k in data}
     return res
 
@@ -212,7 +254,7 @@ class HandleDriver(AbmAccess):
         return {"config_overrides": spec.get("config_overrides")}
 
     def _run_kwargs(self, inp: Input, rollouts: int, data_root: Path, out: Path, sid: str | None) -> dict[str, Any]:
-        """The arguments of run_abm_from_manifest of the reference runs (gen_reference)."""
+        """The arguments of run_abm_from_manifest for a run of the harness."""
         from mal_core.abm.tests.scenarios import harness
         kw: dict[str, Any] = dict(
             aoi=AOI, data_root=data_root, year=YEAR, month=MONTH, days=inp.days, seed=inp.seed,
@@ -295,7 +337,6 @@ class HandleDriver(AbmAccess):
                 clock_seconds_per_day: float | None = None,
                 failing_rollout: int | None = None) -> RunResult:
         import mal_core.abm.wrapper as W
-        from gen_reference import _rollout_data
         from mal_core.abm.tests.scenarios import harness
 
         if inp.opt("constants") is not None:
@@ -462,61 +503,6 @@ class HandleDriver(AbmAccess):
         return Edit(accepted=True, code=None)
 
     # -- environment ---------------------------------------------------------------------------
-    def read_bites(self, run: RunResult) -> list:
-        """The bite rows of the run's Parquet files, read in a clean child process (decision 2 of the plan:
-        in this process the module's Arrow and pyarrow clash, ArrowKeyError)."""
-        from mal_core.abm.clean_parquet import read_parquet_clean
-        rows: list = []
-        for p in sorted(Path(run.output_dir).glob("*bites*.parquet")):
-            rows += read_parquet_clean(p)
-        return rows
-
-    def read_bites_clean_process(self, run: RunResult) -> list:
-        from mal_core.abm.clean_parquet import read_parquet_clean
-        rows: list = []
-        for p in sorted(Path(run.output_dir).glob("*bites*.parquet")):
-            rows += read_parquet_clean(p)
-        return rows
-
-    def scenario_verdicts(self, ids: tuple[str, ...]) -> dict[str, str]:
-        """The verdict of each scenario id, by the route of the Handle (the harness runs the scenarios
-        directly on `mal_abm_state`). The scenario suites run in a temporary copy of the tree, with the
-        same suites, copies and classification as `gen_reference.verdicts` (imported, not copied): the
-        outcome of each test is counted for the scenario it covers, and `_verdict` decides."""
-        import gen_reference as g                 # tests/abm_unico: the reference generator (read-only use)
-
-        module_dir = next((d for d in (BUILD_DIR.parent.parent / "bin", BUILD_DIR)
-                           if d.is_dir() and any(d.glob("mal_abm_state*"))), BUILD_DIR)
-        with tempfile.TemporaryDirectory(prefix="abm_unico_verdicts_") as tmp:
-            dest = Path(tmp) / "tree"
-            for rel in g.COPY_TREES:
-                shutil.copytree(g.REPO / rel, dest / rel, ignore=g.COPY_IGNORE)
-            shutil.copytree(g.REPO / "data" / "accra-coastal-test",
-                            dest / "data" / "accra-coastal-test", ignore=g.COPY_IGNORE)
-            junit = Path(tmp) / "junit.xml"
-            env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "MAL_ABM_STATE_DIR": str(module_dir),
-                   "PYTHONPATH": os.pathsep.join([str(dest / "mal-core" / "src"),
-                                                  str(dest / "mal-commonlib" / "src")])}
-            proc = subprocess.run(
-                [sys.executable, "-m", "pytest", *g.VERDICT_SUITES, "-p", "no:cacheprovider", "-q",
-                 "-o", "junit_family=xunit2", f"--junitxml={junit}"],
-                cwd=dest, env=env, capture_output=True, text=True)
-            if not junit.exists():
-                raise RuntimeError(f"pytest no produjo informe JUnit; cola de stderr:\n{proc.stderr[-1500:]}")
-            outcomes = g._outcomes(junit)
-        covered: dict[str, set[str]] = {sid: set() for sid in ids}
-        for name, outcome in outcomes:
-            sid = g._scenario_of(name)
-            if sid in covered:
-                covered[sid].add(outcome)
-        verdicts: dict[str, str] = {}
-        for sid in ids:
-            if sid not in g.catalog_ids():        # not in the catalogue (E23, E29-E39): no verdict, as in the reference
-                continue
-            spec = json.loads((g.REPO / g.SCENARIOS_REL / f"{sid}.json").read_text())
-            verdicts[sid] = g._verdict(covered[sid], spec.get("mode"))
-        return verdicts
-
     def compile_engine(self, missing: str | None) -> RunResult:
         from mal_core.abm.compile import check_state_module_prerequisites, compile_abm
         if missing is not None:
@@ -537,7 +523,3 @@ class HandleDriver(AbmAccess):
                 "from mal_core.abm.state_module import import_state_module; import_state_module()")
         proc = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, check=False)
         return proc.returncode == 0
-
-    def load_module_and_pyarrow(self) -> None:
-        self._module()
-        import pyarrow.parquet  # noqa: F401

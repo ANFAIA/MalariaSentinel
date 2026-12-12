@@ -14,12 +14,6 @@ from unico_drivers import make_sut  # noqa: E402
 from unico_dsl import World  # noqa: E402
 
 
-def pytest_configure(config):
-    config.addinivalue_line(
-        "markers", "migration: TRANSITORIO. Checks that the move to the single access kept the behaviour; "
-                   "deleted when the plan is closed (phase 6).")
-
-
 @pytest.fixture
 def w():
     world = World(sut=make_sut())
