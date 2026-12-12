@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable
 
@@ -13,6 +14,9 @@ log = logging.getLogger(__name__)
 
 # The trained models q of the calibration package, one `<species row>.json` each (stage C2).
 DEFAULT_ROUND_MODEL_DIR = Path(__file__).resolve().parents[3] / "config" / "round_models"
+
+# Margin (s) over the run's time limit before a rollout's process is killed as hung.
+ROLLOUT_GUARD_S = 60.0
 
 
 def argv_from_flags(flags: dict[str, Any]) -> list[str]:
@@ -58,6 +62,29 @@ def run_in_process(
 
     ``observe=["emergence"]`` also records the first position of every adult that was not seeded
     and writes ``<output stem>_api_observed.json`` (the pool scenarios read it).
+
+    ``flags["n_rollouts"] > 1`` runs an ensemble: see ``_run_ensemble``.
+    """
+    n_rollouts = int(flags.get("n_rollouts") or 1)
+    if n_rollouts > 1:
+        return _run_ensemble(flags, n_rollouts, observe, timeout_s)
+    return run_rollout(flags, observe=observe, timeout_s=timeout_s, clock=clock)
+
+
+def run_rollout(
+    flags: dict[str, Any],
+    observe: list[str] | None = None,
+    timeout_s: float | None = None,
+    clock: Callable[[], float] | None = None,
+    index: int = 0,
+    n_rollouts: int = 1,
+) -> dict[str, Any]:
+    """Run rollout ``index`` (0-based) of an ensemble of ``n_rollouts`` (1 = the single run), in this process.
+
+    The engine is created with ``create_engine_cli(argv, rollout_index=index, n_rollouts=n_rollouts)``:
+    the binding applies the seed ``--seed + index`` and the member's file names. ``n_rollouts`` is not
+    part of the argv (the binding refuses it there). Messages name the rollout 1-based, as
+    ``rollout <index+1>``. See ``run_in_process`` for the return shape and the failures.
     """
     from mal_core.abm.state_module import import_state_module
 
@@ -65,10 +92,12 @@ def run_in_process(
     days = int(flags["days"])
     now = clock or time.monotonic
     started = now()
+    label = f"rollout {index + 1}"
+    argv = argv_from_flags({k: v for k, v in flags.items() if k != "n_rollouts"})
     try:
-        engine = module.create_engine_cli(argv_from_flags(flags))
+        engine = module.create_engine_cli(argv, rollout_index=index, n_rollouts=n_rollouts)
     except RuntimeError as exc:
-        return {"stdout": "", "stderr": f"rollout 1: no arrancó el motor: {exc}", "returncode": 1}
+        return {"stdout": "", "stderr": f"{label}: no arrancó el motor: {exc}", "returncode": 1}
 
     obs: dict[str, Any] = {}
     completed = 0
@@ -95,15 +124,71 @@ def run_in_process(
         engine.write_outputs()
     except RuntimeError as exc:
         if engine.is_broken():
-            message = f"rollout 1: fallo del motor en el día {engine.broken_day()}: {exc}"
+            message = f"{label}: fallo del motor en el día {engine.broken_day()}: {exc}"
         else:
-            message = f"rollout 1: error al escribir las salidas tras {completed} días: {exc}"
+            message = f"{label}: error al escribir las salidas tras {completed} días: {exc}"
         return {"stdout": "", "stderr": message, "returncode": 1}
     engine = None                              # the handle closes the command-line run here
     if observe:
+        # An ensemble member writes its own file names: the output stem with the token `_seedNNNN`.
         observed = Path(str(flags["output"])).with_suffix("")
+        if n_rollouts > 1:
+            observed = Path(f"{observed}_seed{index:04d}")
         Path(f"{observed}_api_observed.json").write_text(json.dumps(obs))
     return {"stdout": "", "stderr": "", "returncode": 0}
+
+
+def _launch_rollout(index: int, n_rollouts: int, flags: dict[str, Any], observe: list[str] | None,
+                    timeout_s: float | None) -> dict[str, Any]:
+    """Run rollout ``index`` (0-based) of ``n_rollouts`` in its own Python process.
+
+    The process is ``python -m mal_core.abm.rollout_worker``; the flags, the observation list and the
+    time limit go to it as JSON on stdin. Returns ``{"returncode", "stdout", "stderr"}``. This is the
+    one place a rollout is launched: the tests replace it to inject a failure in one rollout.
+    """
+    payload = json.dumps({"flags": flags, "observe": observe, "timeout_s": timeout_s}, default=str)
+    guard = None if timeout_s is None else float(timeout_s) + ROLLOUT_GUARD_S
+    cmd = [sys.executable, "-m", "mal_core.abm.rollout_worker",
+           "--index", str(index), "--n-rollouts", str(n_rollouts)]
+    try:
+        proc = subprocess.run(cmd, input=payload, capture_output=True, text=True, timeout=guard, check=False)
+    except subprocess.TimeoutExpired:
+        return {"returncode": 124, "stdout": "",
+                "stderr": f"rollout {index + 1}: timeout: el proceso no terminó en {guard:g} s"}
+    return {"returncode": proc.returncode, "stdout": proc.stdout, "stderr": proc.stderr}
+
+
+def _run_ensemble(flags: dict[str, Any], n_rollouts: int, observe: list[str] | None,
+                  timeout_s: float | None) -> dict[str, Any]:
+    """Run the ``n_rollouts`` members in parallel, one process each (``_launch_rollout``).
+
+    A failing member does not cancel the others: all of them finish, and their files stay in the
+    output folder. The result fails (the code of the first failing member, the lowest index) when any
+    member failed, and its ``stderr`` has one line per failing member, each naming ``rollout <k>``
+    (1-based); the engine's own message (``día N``) is kept.
+    """
+    results: dict[int, dict[str, Any]] = {}
+    with ThreadPoolExecutor(max_workers=n_rollouts) as pool:
+        futures = {pool.submit(_launch_rollout, i, n_rollouts, flags, observe, timeout_s): i
+                   for i in range(n_rollouts)}
+        for future, i in futures.items():
+            try:
+                results[i] = future.result()
+            except Exception as exc:               # the launch itself failed: a failure of this member
+                results[i] = {"returncode": 1, "stdout": "", "stderr": f"rollout {i + 1}: no se pudo lanzar: {exc}"}
+
+    failed = [i for i in range(n_rollouts) if results[i]["returncode"] != 0]
+    if not failed:
+        return {"stdout": "", "stderr": "", "returncode": 0}
+    messages = []
+    for i in failed:
+        label = f"rollout {i + 1}"
+        err = (results[i].get("stderr") or "").strip()
+        if not re.search(rf"rollout {i + 1}\b", err):
+            err = f"{label}: {err or 'terminó con código ' + str(results[i]['returncode'])}"
+        messages.append(err)
+    code = results[failed[0]]["returncode"]
+    return {"stdout": "", "stderr": "\n".join(messages), "returncode": code if code > 0 else 1}
 
 
 class CppAbmWrapper:
