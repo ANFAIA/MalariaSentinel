@@ -3304,6 +3304,1949 @@
         }
       },
       "note": "E09 (una hembra infecciosa y dos personas susceptibles, 10 dias). Es el unico escenario del catalogo con un agente infective:true y personas, y es corto. Su config_overrides fija p_animal=0, asi que las picaduras son humanas."
+    },
+    "ensemble3": {
+      "files": {
+        "accra-synth-10x10_abm_seed0001_seed0000.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000.tif": "19c7972110ae63d3306af391baea358d05bd54339e5bfd24cfc7f8e0facd9d50",
+        "accra-synth-10x10_abm_seed0001_seed0000_aquatic.json": "ed518cf0f23502ca58fe51aff9b8c18ddfbc6a4217a64f24c4399f1ab8d38831",
+        "accra-synth-10x10_abm_seed0001_seed0000_day001.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day001.tif": "8206a413ebd84cc8bde02a18e02ad3ed76a6dad3f2f6b6b477d173e5e88878ea",
+        "accra-synth-10x10_abm_seed0001_seed0000_day001_aquatic.json": "2ffdd1e11245975644ed94717d9d584ce83c6d1c840fc4ce758a8f0278588d5f",
+        "accra-synth-10x10_abm_seed0001_seed0000_day002.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day002.tif": "0730a2f5238c37b594814727b4a72bcd6e62178aa17afc2d135710a79efbdfe2",
+        "accra-synth-10x10_abm_seed0001_seed0000_day002_aquatic.json": "71b6768224599a1772c79f098ff29d45355ba300dc27196ee231e5eebd86b8ff",
+        "accra-synth-10x10_abm_seed0001_seed0000_day003.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day003.tif": "01fe8c42a920b94fe91d00951a88aa1d4fd078b4dee8190eb742fd0550f16336",
+        "accra-synth-10x10_abm_seed0001_seed0000_day003_aquatic.json": "14472aed83a3ea2df9d39cb1438930fc3b7f5b48c8bf753674ea762dc424a981",
+        "accra-synth-10x10_abm_seed0001_seed0000_day004.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day004.tif": "a3384951fad84f07113e41c461e7940d31ac2ef5ac8f2a87278026625f82524c",
+        "accra-synth-10x10_abm_seed0001_seed0000_day004_aquatic.json": "dcfa4ebed0f15b1b9fbe1a67f4746748945c6aa39525b336fb777dbdfae203fb",
+        "accra-synth-10x10_abm_seed0001_seed0000_day005.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day005.tif": "e0e2d552c9a5faa102fc745d2586f384c1d2dd41c214c997cf1ce96b0ab1a17c",
+        "accra-synth-10x10_abm_seed0001_seed0000_day005_aquatic.json": "5e1b53750b42d9d20a381f30df839c4880fa625db0d4e682dc86b9baa715c6b2",
+        "accra-synth-10x10_abm_seed0001_seed0000_day006.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day006.tif": "12dac769a80874c181b99f7f80a5c8eb8ff85602a44b0408a1df3e23a96c738b",
+        "accra-synth-10x10_abm_seed0001_seed0000_day006_aquatic.json": "538ebf98b15d6778617c5584ec0aa34120a36fce0cb91ec268d20519879a1b45",
+        "accra-synth-10x10_abm_seed0001_seed0000_day007.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day007.tif": "2aad2ace17df7bd570eb8a150904845affd10598ca94da9174e3935ca2acfc84",
+        "accra-synth-10x10_abm_seed0001_seed0000_day007_aquatic.json": "2b20f609d3f2b61860e349d85d92e659cf09f52fdee79f257c6346e82e2d6162",
+        "accra-synth-10x10_abm_seed0001_seed0000_day008.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day008.tif": "5570083e5dd8090ca8737f476e7039d7919ed7facbaf7ef9407d733e16340e93",
+        "accra-synth-10x10_abm_seed0001_seed0000_day008_aquatic.json": "cd3d735809157c3e235ffee41223435fd503de93c0852014f26ae32bb6f29515",
+        "accra-synth-10x10_abm_seed0001_seed0000_day009.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day009.tif": "9f57ff02fc5658fdaaa3db37a0dedeea2e5c04e9250bafcd05004728f1616057",
+        "accra-synth-10x10_abm_seed0001_seed0000_day009_aquatic.json": "e5b017028e59af65d34ac815cbea5f91d0d17409aafb153f87a2de52165a53f6",
+        "accra-synth-10x10_abm_seed0001_seed0000_day010.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day010.tif": "0d5c7b6fa779a36d5ef494157af2db0b3f26a3bdeb1852ba4515c6fa20409376",
+        "accra-synth-10x10_abm_seed0001_seed0000_day010_aquatic.json": "eec1733e142d59fa373c77dff5088170d35190a1993b1ad9498e353e03ef70ee",
+        "accra-synth-10x10_abm_seed0001_seed0000_day011.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day011.tif": "94b66a956c4629b9e76b9024cbb462c08d9fb08af71e34fbd1c1ea2ef00208bf",
+        "accra-synth-10x10_abm_seed0001_seed0000_day011_aquatic.json": "23573567eb80641fc9137c61d9f73c7e87e43136abfbae4decddbe7a7882cae0",
+        "accra-synth-10x10_abm_seed0001_seed0000_day012.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day012.tif": "9ab22301a04df22dc2bc0fbbe29b4932269922516eac5366e9c075b201730054",
+        "accra-synth-10x10_abm_seed0001_seed0000_day012_aquatic.json": "25311255433d331a86a80de60acbf59d423e176a2660ae9fe9c13a692c059137",
+        "accra-synth-10x10_abm_seed0001_seed0000_day013.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day013.tif": "b15a09b603488295dc5731c5e252a7b5c6f592bcadaf172e1a675278b595ceaa",
+        "accra-synth-10x10_abm_seed0001_seed0000_day013_aquatic.json": "2ebf9482d5023885decb78468b809c388c120f7d0aaad66ad42b1971e9419a79",
+        "accra-synth-10x10_abm_seed0001_seed0000_day014.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day014.tif": "5c1b47609fd3c625b784e62477183631c5c110ce776d9b64f2a281a361138c4e",
+        "accra-synth-10x10_abm_seed0001_seed0000_day014_aquatic.json": "91f08eb6bf19541ac386ac389d11926fc6b0121e5a4573d0028b3cf38a39e9cb",
+        "accra-synth-10x10_abm_seed0001_seed0000_day015.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day015.tif": "da432750d956ae2c722994b9d4975a5d2768ca12466f602177d1f398818cd923",
+        "accra-synth-10x10_abm_seed0001_seed0000_day015_aquatic.json": "bb035435a5fbd16b304bbd53a9d7334227ea942f2cbb069a4bf691c30ae127df",
+        "accra-synth-10x10_abm_seed0001_seed0000_day016.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day016.tif": "0e8b8263d056383138b8a5b2428711399cff42af50770e4cf4767d90f004ef62",
+        "accra-synth-10x10_abm_seed0001_seed0000_day016_aquatic.json": "37078f6805515f0efcff2e14fc8c4673f8cefadb4be9eae3f5181abe596573fa",
+        "accra-synth-10x10_abm_seed0001_seed0000_day017.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day017.tif": "5b08fec0ab6b52c04c9725d5f14cd3ffcea307c4e3011f67be6487a1d1685871",
+        "accra-synth-10x10_abm_seed0001_seed0000_day017_aquatic.json": "c05c0a22fb0447d108de2d6235973bfc7e054d58b548480862d10df3d14c4860",
+        "accra-synth-10x10_abm_seed0001_seed0000_day018.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day018.tif": "5b08fec0ab6b52c04c9725d5f14cd3ffcea307c4e3011f67be6487a1d1685871",
+        "accra-synth-10x10_abm_seed0001_seed0000_day018_aquatic.json": "a24f52dad7c7ec060fba44e72effd49d7be7dfec14c528a221a4d17b81b3dcd6",
+        "accra-synth-10x10_abm_seed0001_seed0000_day019.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day019.tif": "a4d11100efb38c924e51e2a6a25aa247778048f46b887fa95ab203e6c8d34a7b",
+        "accra-synth-10x10_abm_seed0001_seed0000_day019_aquatic.json": "2b1e2abf94a0ea456b505f9a48e4445ddda0ab9689d63d32162262693351e6cf",
+        "accra-synth-10x10_abm_seed0001_seed0000_day020.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day020.tif": "6229c565ef475549b14f4e4ee6512f82013a0e4d3b4a0cee1f6d225ec68632f0",
+        "accra-synth-10x10_abm_seed0001_seed0000_day020_aquatic.json": "6b492c0314f6250cc1224647e381f3e646690b209098469e00c320d0e3c1fde2",
+        "accra-synth-10x10_abm_seed0001_seed0000_day021.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day021.tif": "6229c565ef475549b14f4e4ee6512f82013a0e4d3b4a0cee1f6d225ec68632f0",
+        "accra-synth-10x10_abm_seed0001_seed0000_day021_aquatic.json": "d25fa1b68941633b8e43760b91f41f8d6d1763b03e6ba971d76f371ead6022b7",
+        "accra-synth-10x10_abm_seed0001_seed0000_day022.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day022.tif": "6229c565ef475549b14f4e4ee6512f82013a0e4d3b4a0cee1f6d225ec68632f0",
+        "accra-synth-10x10_abm_seed0001_seed0000_day022_aquatic.json": "3655cb260db451cd3565c0fc5163fe663d160082ca59cb43ad30ef638d4b28a0",
+        "accra-synth-10x10_abm_seed0001_seed0000_day023.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day023.tif": "6229c565ef475549b14f4e4ee6512f82013a0e4d3b4a0cee1f6d225ec68632f0",
+        "accra-synth-10x10_abm_seed0001_seed0000_day023_aquatic.json": "849b5df41f4cee7b3e1a82b24ae36db39b2b4f434126a1bd3916a34a9b8ace24",
+        "accra-synth-10x10_abm_seed0001_seed0000_day024.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day024.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_seed0000_day024_aquatic.json": "634f3bd4ca2834489d6d29ded16e5693bb2b4c8af2e68e318964bc28a90b1f8c",
+        "accra-synth-10x10_abm_seed0001_seed0000_day025.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day025.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_seed0000_day025_aquatic.json": "a92779d9c6e395123f8c59a4fac6b3cbeb6bacc1e542e0eefb6965c7ad6f9d4b",
+        "accra-synth-10x10_abm_seed0001_seed0000_day026.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day026.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_seed0000_day026_aquatic.json": "a825e757a410fae5fe4617b2d3ac5c0325ed4c9953a289e79aff729e9489f8a0",
+        "accra-synth-10x10_abm_seed0001_seed0000_day027.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day027.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_seed0000_day027_aquatic.json": "cf440ac6f89adc63b07d07be70807c4260230e849dfdc8107d4facfcc504772d",
+        "accra-synth-10x10_abm_seed0001_seed0000_day028.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day028.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_seed0000_day028_aquatic.json": "c09d52df835a20444e97d8ce537560e3a31823f20718c9c2c7f2fb9a9a2e2031",
+        "accra-synth-10x10_abm_seed0001_seed0000_day029.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day029.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_seed0000_day029_aquatic.json": "c4a99a581b16514519ca6d1cfb87c84ded947ee0d805c0a9dc54e0ead1f67b07",
+        "accra-synth-10x10_abm_seed0001_seed0000_day030.json": "c361def1cc159074dc637d186434fac0aebc1219103f527d67f30c8446f835ce",
+        "accra-synth-10x10_abm_seed0001_seed0000_day030.tif": "19c7972110ae63d3306af391baea358d05bd54339e5bfd24cfc7f8e0facd9d50",
+        "accra-synth-10x10_abm_seed0001_seed0000_day030_aquatic.json": "ed518cf0f23502ca58fe51aff9b8c18ddfbc6a4217a64f24c4399f1ab8d38831",
+        "accra-synth-10x10_abm_seed0001_seed0000_foci.json": "7e92280e57739aa6f78b65d4382ad9331f9306a154ebc9e17af853c555c9222e",
+        "accra-synth-10x10_abm_seed0001_seed0000_pool_metrics.json": "896aad7b2b72898559b1c96dc1205a4cb82e7bebbf71c61bbaa6470f931bcb7a",
+        "accra-synth-10x10_abm_seed0001_seed0000_run_manifest.json": "a69af0f8be1a555430e81ed7940ac715ba3fdcd15a4747f045e866fef2b1849a",
+        "accra-synth-10x10_abm_seed0001_seed0001.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001.tif": "7e4ec9eb2a244c8c1e6e3e7d18ede203cb02be52383b6919210f80f43e9a4126",
+        "accra-synth-10x10_abm_seed0001_seed0001_aquatic.json": "240ce360d78962a4970c32a2eccf3781e3c3b781edbf87eb77f49a94a3f5eef3",
+        "accra-synth-10x10_abm_seed0001_seed0001_day001.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day001.tif": "e59e72d3b94688cbabe5ca0801a52915f6ebcc30891f970c0b375a716a420a50",
+        "accra-synth-10x10_abm_seed0001_seed0001_day001_aquatic.json": "2f421dcf730fa9b92454ff6964e12322433abc4709af474acbad0749049f0774",
+        "accra-synth-10x10_abm_seed0001_seed0001_day002.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day002.tif": "dfbd29cae0809db47af731440489612a8e17053eb2f904edfc8ef21aae3612bf",
+        "accra-synth-10x10_abm_seed0001_seed0001_day002_aquatic.json": "3120208beb078e55b42d0604449614b45c41d8b0e9279ca02b7d018e159122fc",
+        "accra-synth-10x10_abm_seed0001_seed0001_day003.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day003.tif": "a72c8703645305fe4eb0dd70e54b0260e44aa0c17ad8e071ad1e17dbe273203f",
+        "accra-synth-10x10_abm_seed0001_seed0001_day003_aquatic.json": "daeede2db27dc2804f38c9cdde47c7fa81f55b05565d83ec6f2b0c3f76dd5c73",
+        "accra-synth-10x10_abm_seed0001_seed0001_day004.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day004.tif": "110d099d18db07a0b6e2e4f8c92d88dc53daf004365086531c5de6197c6cf483",
+        "accra-synth-10x10_abm_seed0001_seed0001_day004_aquatic.json": "203d6a4f7b4e4c09ed58a80630edaa68e7cd4515e652db7f4aa919ceaf34491f",
+        "accra-synth-10x10_abm_seed0001_seed0001_day005.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day005.tif": "e3f27b5f1980073d9fcc204a400fe5070b6eaf6d8160b1fb7c158c88f16577e9",
+        "accra-synth-10x10_abm_seed0001_seed0001_day005_aquatic.json": "9cdf3b057c76af905c259e8e3f275125f854547437f8e3c5b6913d30334d63b0",
+        "accra-synth-10x10_abm_seed0001_seed0001_day006.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day006.tif": "cb27198178d6ba29668bce3a04454a8daa91b072eb847136fa6839861e7d63f6",
+        "accra-synth-10x10_abm_seed0001_seed0001_day006_aquatic.json": "0da8e2a70fc824a2c69fd33820f4469ae095e44caeec706d32640ff485b631f4",
+        "accra-synth-10x10_abm_seed0001_seed0001_day007.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day007.tif": "6d803f1f6e46199c32fb3760bdffb9c4d5330bf87884f7b430df480986dff14d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day007_aquatic.json": "1d4a7378e3816c63ecfa1ebfb737b19d0e088c6f11f69673f08b460bbb9240b5",
+        "accra-synth-10x10_abm_seed0001_seed0001_day008.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day008.tif": "20a29ac2287b1c547a940698e638ec5f8c76c132b81ea8c0abd81ff7f045e66c",
+        "accra-synth-10x10_abm_seed0001_seed0001_day008_aquatic.json": "5cf51d95e52f6e082e25e9c70317dad13d7c36046f807a9fd4c4dac0c92ff46b",
+        "accra-synth-10x10_abm_seed0001_seed0001_day009.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day009.tif": "319fb26c9a46c18405432dba9046145306b34fefe1133df92a865a9dfd956be9",
+        "accra-synth-10x10_abm_seed0001_seed0001_day009_aquatic.json": "b7abbd7aaee1d1f80c33d83c65e6c43a7f6bc9ca507e21da7fab81c57579df20",
+        "accra-synth-10x10_abm_seed0001_seed0001_day010.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day010.tif": "c680a2342865acee7258bef1bd42889d2a4cb01f61d4bceeefb729316db33dbd",
+        "accra-synth-10x10_abm_seed0001_seed0001_day010_aquatic.json": "6789df03e2272ce14db1044bf5f306138f362048ce4556d4dcc25f0cf6b54874",
+        "accra-synth-10x10_abm_seed0001_seed0001_day011.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day011.tif": "ce291ba11a42e8571a1dfef7489fb2d6c5b97790527aef1903a8973a29c9d98c",
+        "accra-synth-10x10_abm_seed0001_seed0001_day011_aquatic.json": "7784d98ff9039b2b3183a13a9c5283c7531606ff81c617238c7431c172b1ab67",
+        "accra-synth-10x10_abm_seed0001_seed0001_day012.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day012.tif": "28f765f32f1cdabd4a274470a96cc260b33ef6a3a0b41f7b351cfad70236287a",
+        "accra-synth-10x10_abm_seed0001_seed0001_day012_aquatic.json": "d891b9d7295870bb28ced919267020f8ab0398fd58b513ec8842872f0b3cfc43",
+        "accra-synth-10x10_abm_seed0001_seed0001_day013.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day013.tif": "d6c84dc07d7519a8f559939914b787daf1e9ede097d41a1e65cdb3db2d6eacfb",
+        "accra-synth-10x10_abm_seed0001_seed0001_day013_aquatic.json": "5f4aebe988937618592f8608eb5aad61d449f6b2b1c3476742b295f353134f12",
+        "accra-synth-10x10_abm_seed0001_seed0001_day014.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day014.tif": "17eaf0d4c7ad68475dca3ceebe445d2b23d8df5ede585ad51991feac04fad652",
+        "accra-synth-10x10_abm_seed0001_seed0001_day014_aquatic.json": "35500c9d51995b07a799d23d0ce303f9cbae8c96cfe073a646ec16abce883bff",
+        "accra-synth-10x10_abm_seed0001_seed0001_day015.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day015.tif": "80769c3f3ecead1cd3fd329a5a1481604f5cb73c5ff6b44d20f7d6f956381e7b",
+        "accra-synth-10x10_abm_seed0001_seed0001_day015_aquatic.json": "403aaca00c7ff77a89a2c1222804b47c0c3275501975edb906b5bd249af0e3cd",
+        "accra-synth-10x10_abm_seed0001_seed0001_day016.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day016.tif": "b048a3d42195ae7df826312929f3b9823e3357c3219a4a55b01f4cf457e33a11",
+        "accra-synth-10x10_abm_seed0001_seed0001_day016_aquatic.json": "f2bff37e5e99378d5b896696792d57835759a7bb97d8a14d0f2e4e3909bdd36f",
+        "accra-synth-10x10_abm_seed0001_seed0001_day017.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day017.tif": "b048a3d42195ae7df826312929f3b9823e3357c3219a4a55b01f4cf457e33a11",
+        "accra-synth-10x10_abm_seed0001_seed0001_day017_aquatic.json": "1c9db9487cc76d750a263123ed8212f537459e6a37eda8c9795e143a500f185c",
+        "accra-synth-10x10_abm_seed0001_seed0001_day018.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day018.tif": "485ef9e17c2e7ba452b6d069bf782ce7a9ec935fe59d8de19f3b34ccf0dcb73e",
+        "accra-synth-10x10_abm_seed0001_seed0001_day018_aquatic.json": "ee0c34e698ad0ba9066fb67a97315b41d758defa1fd4e47ce3da2d97fd00d6ec",
+        "accra-synth-10x10_abm_seed0001_seed0001_day019.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day019.tif": "485ef9e17c2e7ba452b6d069bf782ce7a9ec935fe59d8de19f3b34ccf0dcb73e",
+        "accra-synth-10x10_abm_seed0001_seed0001_day019_aquatic.json": "c6b30a6d107fbebdc39dc47b50ec0a116c4d9e42d7185c17363695c287fad890",
+        "accra-synth-10x10_abm_seed0001_seed0001_day020.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day020.tif": "fb72aeddbab9d5d4a68cec5300d3f6bc392c31b810520518860a6ababca8cbe2",
+        "accra-synth-10x10_abm_seed0001_seed0001_day020_aquatic.json": "3dd480f10e509f9b1482c299b33cff27e3877ca793aaf141fba07af468aa055e",
+        "accra-synth-10x10_abm_seed0001_seed0001_day021.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day021.tif": "fb72aeddbab9d5d4a68cec5300d3f6bc392c31b810520518860a6ababca8cbe2",
+        "accra-synth-10x10_abm_seed0001_seed0001_day021_aquatic.json": "ed012e3bd1402199f3f17e3f63d4322ea1a29c4d454d88b4704704d692864380",
+        "accra-synth-10x10_abm_seed0001_seed0001_day022.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day022.tif": "fb72aeddbab9d5d4a68cec5300d3f6bc392c31b810520518860a6ababca8cbe2",
+        "accra-synth-10x10_abm_seed0001_seed0001_day022_aquatic.json": "d62384aeb5617f0ebdaeb0e788d9f1a1ef73467022f90770965d18196b117c6f",
+        "accra-synth-10x10_abm_seed0001_seed0001_day023.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day023.tif": "fb72aeddbab9d5d4a68cec5300d3f6bc392c31b810520518860a6ababca8cbe2",
+        "accra-synth-10x10_abm_seed0001_seed0001_day023_aquatic.json": "a07fe91ad812a7e20f73464f82f997906aa4dcec133b9885de6cd3025b03bd5b",
+        "accra-synth-10x10_abm_seed0001_seed0001_day024.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day024.tif": "fb72aeddbab9d5d4a68cec5300d3f6bc392c31b810520518860a6ababca8cbe2",
+        "accra-synth-10x10_abm_seed0001_seed0001_day024_aquatic.json": "68967731062f0bc459aee3ba5e303c58e27f7b8a9e583fafc077d1bfcefdc834",
+        "accra-synth-10x10_abm_seed0001_seed0001_day025.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day025.tif": "fb72aeddbab9d5d4a68cec5300d3f6bc392c31b810520518860a6ababca8cbe2",
+        "accra-synth-10x10_abm_seed0001_seed0001_day025_aquatic.json": "c30a4d11539ad0ba831aa6db4d897dbdbbc6b6d4ce5faba64fb061511a81bace",
+        "accra-synth-10x10_abm_seed0001_seed0001_day026.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day026.tif": "fb72aeddbab9d5d4a68cec5300d3f6bc392c31b810520518860a6ababca8cbe2",
+        "accra-synth-10x10_abm_seed0001_seed0001_day026_aquatic.json": "de519c257e92bec7d7b3286599c8d34af306461fb384e49f7ac2fb7e5e2e8ae4",
+        "accra-synth-10x10_abm_seed0001_seed0001_day027.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day027.tif": "fb72aeddbab9d5d4a68cec5300d3f6bc392c31b810520518860a6ababca8cbe2",
+        "accra-synth-10x10_abm_seed0001_seed0001_day027_aquatic.json": "6b9aa88ed9a7f0b2c16ec442896c336623df1aed1d5aa3a011fb1d83ab78eba1",
+        "accra-synth-10x10_abm_seed0001_seed0001_day028.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day028.tif": "07914943bce0652a8bc88122924cc3fed42f21b6e18841466e91f2ff33238e56",
+        "accra-synth-10x10_abm_seed0001_seed0001_day028_aquatic.json": "522bae2e58fd2a477882eff8d5a8a928b7ebf4d646f30e909534f0a7d6c3201a",
+        "accra-synth-10x10_abm_seed0001_seed0001_day029.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day029.tif": "07914943bce0652a8bc88122924cc3fed42f21b6e18841466e91f2ff33238e56",
+        "accra-synth-10x10_abm_seed0001_seed0001_day029_aquatic.json": "151cb64f1f07c8dac70c0058ce63e4d229f5e57efa0fa39ec5d8d7c0cbca7e53",
+        "accra-synth-10x10_abm_seed0001_seed0001_day030.json": "75d73912a4fc99665aa01b728c5905da82fc15d4526cfd2515ea88254d64297d",
+        "accra-synth-10x10_abm_seed0001_seed0001_day030.tif": "7e4ec9eb2a244c8c1e6e3e7d18ede203cb02be52383b6919210f80f43e9a4126",
+        "accra-synth-10x10_abm_seed0001_seed0001_day030_aquatic.json": "240ce360d78962a4970c32a2eccf3781e3c3b781edbf87eb77f49a94a3f5eef3",
+        "accra-synth-10x10_abm_seed0001_seed0001_foci.json": "9dca6c79832f789875fafefb760d28065d817f1e523c7bd4acef013b8945bffb",
+        "accra-synth-10x10_abm_seed0001_seed0001_pool_metrics.json": "4b12b558b1ca526f71953ff9d4b84afb5940bcdfab534d6aa9d758c58d631c8d",
+        "accra-synth-10x10_abm_seed0001_seed0001_run_manifest.json": "5e23ef33ad598675418df34b6677f164601a103bc0bb4f20798241f409e63a48",
+        "accra-synth-10x10_abm_seed0001_seed0002.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002.tif": "8a6122f64abf6919d41039f748872d603927949b10c79ef8f89f1d0847cebb8b",
+        "accra-synth-10x10_abm_seed0001_seed0002_aquatic.json": "de22789b156f28e6bf60057a26ba664505621a57460e53f993cfd917f10927e1",
+        "accra-synth-10x10_abm_seed0001_seed0002_day001.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day001.tif": "266e3e0b0ab9f72b94db9d4b68d0f5d48e03d8d37166cac832cefb43ca75faea",
+        "accra-synth-10x10_abm_seed0001_seed0002_day001_aquatic.json": "31cc2c0bb38626b3f695292ade99cff05525ab6d74109a964f31006054e57e1a",
+        "accra-synth-10x10_abm_seed0001_seed0002_day002.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day002.tif": "4890ffc81854f1c09acc980561bf19473e3d06e05e3a618a558b310246694a56",
+        "accra-synth-10x10_abm_seed0001_seed0002_day002_aquatic.json": "04d778f466240c971c1a036933f6a0fb8c9c0b1c0872ca4857d31b56e3018c89",
+        "accra-synth-10x10_abm_seed0001_seed0002_day003.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day003.tif": "39aa36348c3ded6979c88758a98fa7c8d5597099d8ac3032165e18db4b7b8716",
+        "accra-synth-10x10_abm_seed0001_seed0002_day003_aquatic.json": "c3c10ad806b9a0cdcbb885873d8b67f1d2267d4cd366ab4cd92f5bb65c062452",
+        "accra-synth-10x10_abm_seed0001_seed0002_day004.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day004.tif": "6de837d97b91b6fcaccea3781a9801b324eb266f01509a29983c8b40fa95d17a",
+        "accra-synth-10x10_abm_seed0001_seed0002_day004_aquatic.json": "a29df7397ede7da1226447630f3a65b9df4dd5722cbea231ff9a854d384b6fef",
+        "accra-synth-10x10_abm_seed0001_seed0002_day005.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day005.tif": "455258349656ffc43d8d733d55525b2f9900d5b22c96319a54d875bd9c78e39c",
+        "accra-synth-10x10_abm_seed0001_seed0002_day005_aquatic.json": "6dc6fadd8412eae2e3e4fbd5c1133e115a1f9334552fd22a25f957f5ef16643c",
+        "accra-synth-10x10_abm_seed0001_seed0002_day006.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day006.tif": "6b00ce4785c0df48ff6227227d7303d4646482e71d457bd7dc020eb7f4da208a",
+        "accra-synth-10x10_abm_seed0001_seed0002_day006_aquatic.json": "ccf575429327c85de1bdc6aa5c2691026fa047aa83a3ceab734ecc228fb94cf0",
+        "accra-synth-10x10_abm_seed0001_seed0002_day007.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day007.tif": "73bb40c18287c23f59b150e6366e9b4a88b68c8d9b1ec36d38aef767919603f1",
+        "accra-synth-10x10_abm_seed0001_seed0002_day007_aquatic.json": "8780efe1d6d9da426a649bf2318f5c7ea78a9edb42a31bc8cf032574729ddf52",
+        "accra-synth-10x10_abm_seed0001_seed0002_day008.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day008.tif": "c41495cea1b4957afac621724e9225904e6a55bf1210344dc5f85ff687f7a0b2",
+        "accra-synth-10x10_abm_seed0001_seed0002_day008_aquatic.json": "2b3523b7f330a57e1e15bcff07f4b4d9f5042cd7237c49866126d3629e59197b",
+        "accra-synth-10x10_abm_seed0001_seed0002_day009.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day009.tif": "50347b2d36ef364c334fc98670ff30d9d3ff6a5f6fcfc22152ce21fa17c6b78b",
+        "accra-synth-10x10_abm_seed0001_seed0002_day009_aquatic.json": "c934853db40d845b9feedbec228003edcc4fd6640bc14a614ab68efe42442c16",
+        "accra-synth-10x10_abm_seed0001_seed0002_day010.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day010.tif": "506fc984f1a9d6d01d3bb7be0f16e5e1e23d7c045e3c94d11375413b63bf7aab",
+        "accra-synth-10x10_abm_seed0001_seed0002_day010_aquatic.json": "1b95008594c6cbab063264431868927961bbda57de3364497fe0b226332c6b82",
+        "accra-synth-10x10_abm_seed0001_seed0002_day011.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day011.tif": "78fb5c5ffcb24c108a196353539f3d0aeaaa14e79bb6b4d6bf38c4655fa38b67",
+        "accra-synth-10x10_abm_seed0001_seed0002_day011_aquatic.json": "9ea4f05177fc6df8d47f8b2ebcb5a36fb67b97891ac161359b1616c4c3174b5c",
+        "accra-synth-10x10_abm_seed0001_seed0002_day012.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day012.tif": "a6f80adeb676aebb8abf8a6de5c2d869cff556af2d8da6b15a07a0132ab56976",
+        "accra-synth-10x10_abm_seed0001_seed0002_day012_aquatic.json": "aae943d941ae7c6148ae84fbb60109a70afdca85a7732c7405097b0b9327635a",
+        "accra-synth-10x10_abm_seed0001_seed0002_day013.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day013.tif": "5645fcc578012daf3b99578ec0df02836ec4ce828bc9e3edf71029716ed7615d",
+        "accra-synth-10x10_abm_seed0001_seed0002_day013_aquatic.json": "9e81a58e45cab46d719d5137d679649bc0248e8af44549e260b1c52ac687371d",
+        "accra-synth-10x10_abm_seed0001_seed0002_day014.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day014.tif": "404a6b3cbedb54827a1208495e473b92b2c447a33ec06bd94dc167dc47c94937",
+        "accra-synth-10x10_abm_seed0001_seed0002_day014_aquatic.json": "56d19c0d3d78f45adbb7d0a8dd7213b36b9e65e25b3e6182cee54f85759e78d1",
+        "accra-synth-10x10_abm_seed0001_seed0002_day015.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day015.tif": "e15786f16e26a207f5a14ba932db6b66ac445289526647d990dac26bfce7c139",
+        "accra-synth-10x10_abm_seed0001_seed0002_day015_aquatic.json": "24d354c1c081d8fb539e23be13ce1584d22368c7e3e2f43792ad98eee47ea3f7",
+        "accra-synth-10x10_abm_seed0001_seed0002_day016.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day016.tif": "8c680deae8533cf69d753ddc4a86933479df22e1aa8a59a6f3919651de72edf9",
+        "accra-synth-10x10_abm_seed0001_seed0002_day016_aquatic.json": "ab1e17befaf5bd420591aef19fe42464c8230057010c13a112d0c67f42815145",
+        "accra-synth-10x10_abm_seed0001_seed0002_day017.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day017.tif": "88335f04aa844b5b4c166a841f97604bc39006d21d169140b1592ec7f454358c",
+        "accra-synth-10x10_abm_seed0001_seed0002_day017_aquatic.json": "76e04da1e58fd487bd5d9e126ea2b381ea56b487421f88332aa3ed625f7c1b54",
+        "accra-synth-10x10_abm_seed0001_seed0002_day018.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day018.tif": "88335f04aa844b5b4c166a841f97604bc39006d21d169140b1592ec7f454358c",
+        "accra-synth-10x10_abm_seed0001_seed0002_day018_aquatic.json": "76adb87d899f912aa4580e9e1d0e7f132b684ccd00f5c43e6bd4ced704fed806",
+        "accra-synth-10x10_abm_seed0001_seed0002_day019.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day019.tif": "88335f04aa844b5b4c166a841f97604bc39006d21d169140b1592ec7f454358c",
+        "accra-synth-10x10_abm_seed0001_seed0002_day019_aquatic.json": "224b0f17da2285b888e9af84e0f4a8c7f638d2a9669a85247bf163d4c294f701",
+        "accra-synth-10x10_abm_seed0001_seed0002_day020.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day020.tif": "0980a568145ad3f761260539a0471623736f77f51d2a1a1cff0238594b6db72d",
+        "accra-synth-10x10_abm_seed0001_seed0002_day020_aquatic.json": "64af4835e48d558fcf888dfb38e39bc56839cffa34882e9f142539acb0047598",
+        "accra-synth-10x10_abm_seed0001_seed0002_day021.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day021.tif": "0e4707442c86824e4f7779fe21f960de7821e4d42f5f66b4969d3951012c8814",
+        "accra-synth-10x10_abm_seed0001_seed0002_day021_aquatic.json": "b156348eb3acf22a897e27d99928e52e266a373bfa404d1c09c29d0193a55119",
+        "accra-synth-10x10_abm_seed0001_seed0002_day022.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day022.tif": "0e4707442c86824e4f7779fe21f960de7821e4d42f5f66b4969d3951012c8814",
+        "accra-synth-10x10_abm_seed0001_seed0002_day022_aquatic.json": "35161904fc626138842cae86c391753a6b9e8d5fb51f41fca3277c53f390719a",
+        "accra-synth-10x10_abm_seed0001_seed0002_day023.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day023.tif": "0e4707442c86824e4f7779fe21f960de7821e4d42f5f66b4969d3951012c8814",
+        "accra-synth-10x10_abm_seed0001_seed0002_day023_aquatic.json": "a23b24b4f778847f63c47058bb04b074519f10fb357a6246603c3abff3fe56d9",
+        "accra-synth-10x10_abm_seed0001_seed0002_day024.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day024.tif": "0e4707442c86824e4f7779fe21f960de7821e4d42f5f66b4969d3951012c8814",
+        "accra-synth-10x10_abm_seed0001_seed0002_day024_aquatic.json": "05186f32453b3248177166cca987eb0a1144cc32da25a265ff2a73712c985bef",
+        "accra-synth-10x10_abm_seed0001_seed0002_day025.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day025.tif": "0e4707442c86824e4f7779fe21f960de7821e4d42f5f66b4969d3951012c8814",
+        "accra-synth-10x10_abm_seed0001_seed0002_day025_aquatic.json": "0baf0e5e7082d6f6d05ea9415dbe7273d9d3b273051353b547247fdbbbdfb381",
+        "accra-synth-10x10_abm_seed0001_seed0002_day026.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day026.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_seed0002_day026_aquatic.json": "c5451c3d2726857d3c7dd91976e8d3a099b2845915e0c7a69289cc4a075b9e89",
+        "accra-synth-10x10_abm_seed0001_seed0002_day027.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day027.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_seed0002_day027_aquatic.json": "186f9ce651ffb18bf2ee1286e0c9aebb5ed1dbec97e0b44ab12c95ddfb7f8fbd",
+        "accra-synth-10x10_abm_seed0001_seed0002_day028.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day028.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_seed0002_day028_aquatic.json": "803f10b49bcff3f4478281cebd336a0d16b3f119d1b9d2af5b4f72d0d2e79c61",
+        "accra-synth-10x10_abm_seed0001_seed0002_day029.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day029.tif": "0e4707442c86824e4f7779fe21f960de7821e4d42f5f66b4969d3951012c8814",
+        "accra-synth-10x10_abm_seed0001_seed0002_day029_aquatic.json": "9e98c58ef28bbead6ada84d40b7cbf06bdd0b6f68b4c87843b2b8eb758887571",
+        "accra-synth-10x10_abm_seed0001_seed0002_day030.json": "3f6ad0242b5c2e3ae5bbc14556063be06ffc97a48396044f8670eb3632787618",
+        "accra-synth-10x10_abm_seed0001_seed0002_day030.tif": "8a6122f64abf6919d41039f748872d603927949b10c79ef8f89f1d0847cebb8b",
+        "accra-synth-10x10_abm_seed0001_seed0002_day030_aquatic.json": "de22789b156f28e6bf60057a26ba664505621a57460e53f993cfd917f10927e1",
+        "accra-synth-10x10_abm_seed0001_seed0002_foci.json": "e94ed0a6427e163555ba91a1185c02e5e229b781b7d40635f5e26872bf3ff7df",
+        "accra-synth-10x10_abm_seed0001_seed0002_pool_metrics.json": "0147336831f50f3906e17c783d69642fb1818a37eefdb3beede5de5b61f79c43",
+        "accra-synth-10x10_abm_seed0001_seed0002_run_manifest.json": "78cd50110a74a6ff3c6d8e7ea44684d2701c383debb970762c732c98d32d2127",
+        "accra-synth-10x10_abm_seed0001_transmission_seed0000.gif": "9b64f1049ba95843cbbf281f7d64980d5e8157c62924071a982119233971f57f",
+        "accra-synth-10x10_abm_seed0001_transmission_seed0000.json": "6964325e63873c72b57091547bd340d09a92ea04625d944d1b2dacef86dd867f",
+        "accra-synth-10x10_abm_seed0001_transmission_seed0000.tif": "b3545ddcc9dc097eb1a6a45bd46a0048d2d863a95926f120d4ddbcd1fcac3337",
+        "accra-synth-10x10_abm_seed0001_transmission_seed0000_debug.jsonl": "c41f1cc4378507d39eea4c6416a2fbb16ad408e2086fe7c02a49c4eb6ec18691",
+        "accra-synth-10x10_abm_seed0001_transmission_seed0001.gif": "d0e29bf6cf622eadd9257cde86d485513086eb5a737f6905ab82f52bda40d222",
+        "accra-synth-10x10_abm_seed0001_transmission_seed0001.json": "654a80c08ffb046ccfedc20719dae15243f41061874ad6b5c03dc56f2b0af617",
+        "accra-synth-10x10_abm_seed0001_transmission_seed0001.tif": "b3545ddcc9dc097eb1a6a45bd46a0048d2d863a95926f120d4ddbcd1fcac3337",
+        "accra-synth-10x10_abm_seed0001_transmission_seed0001_debug.jsonl": "111edbd2765eaaac7e4a0aa2c31b1efdec07ad1f7342adce4bc9244d260a53fc",
+        "accra-synth-10x10_abm_seed0001_transmission_seed0002.gif": "67790f058b843e1fd3c669daf86595d7db6e3e47d6051ddc1c978a6bf83711d9",
+        "accra-synth-10x10_abm_seed0001_transmission_seed0002.json": "4df19d20a6112595aa60104c8e6ff752fb9e366ec21fdbbca8220eacd8196d3e",
+        "accra-synth-10x10_abm_seed0001_transmission_seed0002.tif": "b3545ddcc9dc097eb1a6a45bd46a0048d2d863a95926f120d4ddbcd1fcac3337",
+        "accra-synth-10x10_abm_seed0001_transmission_seed0002_debug.jsonl": "81b9a838f1a8d562ef5d677899553794e4047665d98671f2b81d2697574042dc",
+        "cohort_seed0000.json": "2d1ee5dca2be499cedebf833dce9545fce217aac9bd05baa8bfeddc4a7c5b348",
+        "cohort_seed0001.json": "baffaa613411e2e22c456b4e40b04912b4fbeedbb8ac66f747e867eaa51b3a99",
+        "cohort_seed0002.json": "1e531d4462bb03f869de4e24eb11e188a0a5e76a8f4aea61b7e64f4b33453778",
+        "swarm_sites.json": "ffb044c6310da4acd266a88576a4f51207f79a0a378dba8321071e04a1e5322a",
+        "transmission_seed0000.json": "6feca20399ebf8d6ab8f91309dd11fdcdc7f6213e770bf96c04a098bbc657ca2",
+        "transmission_seed0001.json": "96d7e03c1fbe48bca845074f8c84434ec7b01e4777111c7e3a7d12183313872e",
+        "transmission_seed0002.json": "872f7f99db954af43ad9ff776bfeec31e8a798a620831c1e632c2c01de00f04d"
+      },
+      "sidecars": {
+        "accra-synth-10x10_abm_seed0001_seed0000.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day001.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day001_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day002.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day002_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day003.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day003_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day004.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day004_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day005.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day005_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day006.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day006_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day007.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day007_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day008.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day008_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day009.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day009_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day010.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day010_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day011.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day011_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day012.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day012_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day013.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day013_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day014.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day014_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day015.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day015_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day016.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day016_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day017.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day017_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day018.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day018_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day019.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day019_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day020.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day020_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day021.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day021_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day022.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day022_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day023.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day023_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day024.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day024_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day025.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day025_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day026.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day026_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day027.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day027_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day028.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day028_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day029.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day029_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_day030.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0000_day030_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_foci.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_pool_metrics.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0000_run_manifest.json": {
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day001.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day001_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day002.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day002_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day003.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day003_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day004.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day004_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day005.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day005_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day006.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day006_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day007.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day007_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day008.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day008_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day009.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day009_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day010.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day010_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day011.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day011_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day012.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day012_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day013.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day013_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day014.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day014_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day015.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day015_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day016.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day016_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day017.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day017_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day018.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day018_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day019.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day019_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day020.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day020_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day021.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day021_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day022.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day022_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day023.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day023_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day024.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day024_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day025.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day025_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day026.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day026_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day027.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day027_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day028.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day028_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day029.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day029_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_day030.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0001_day030_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_foci.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_pool_metrics.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0001_run_manifest.json": {
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day001.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day001_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day002.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day002_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day003.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day003_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day004.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day004_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day005.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day005_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day006.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day006_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day007.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day007_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day008.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day008_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day009.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day009_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day010.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day010_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day011.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day011_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day012.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day012_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day013.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day013_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day014.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day014_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day015.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day015_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day016.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day016_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day017.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day017_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day018.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day018_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day019.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day019_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day020.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day020_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day021.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day021_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day022.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day022_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day023.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day023_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day024.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day024_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day025.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day025_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day026.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day026_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day027.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day027_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day028.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day028_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day029.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day029_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_day030.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_seed0002_day030_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_foci.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_pool_metrics.json": {},
+        "accra-synth-10x10_abm_seed0001_seed0002_run_manifest.json": {
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0001_transmission_seed0000.json": {
+          "n_rollouts": 3,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_transmission_seed0001.json": {
+          "n_rollouts": 3,
+          "rollout_index": 1,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0001_transmission_seed0002.json": {
+          "n_rollouts": 3,
+          "rollout_index": 2,
+          "seed": 3
+        },
+        "cohort_seed0000.json": {},
+        "cohort_seed0001.json": {},
+        "cohort_seed0002.json": {},
+        "swarm_sites.json": {},
+        "transmission_seed0000.json": {},
+        "transmission_seed0001.json": {},
+        "transmission_seed0002.json": {}
+      },
+      "rollout_data": {
+        "1": {
+          ".tif": "19c7972110ae63d3306af391baea358d05bd54339e5bfd24cfc7f8e0facd9d50",
+          "_day001.tif": "8206a413ebd84cc8bde02a18e02ad3ed76a6dad3f2f6b6b477d173e5e88878ea",
+          "_day002.tif": "0730a2f5238c37b594814727b4a72bcd6e62178aa17afc2d135710a79efbdfe2",
+          "_day003.tif": "01fe8c42a920b94fe91d00951a88aa1d4fd078b4dee8190eb742fd0550f16336",
+          "_day004.tif": "a3384951fad84f07113e41c461e7940d31ac2ef5ac8f2a87278026625f82524c",
+          "_day005.tif": "e0e2d552c9a5faa102fc745d2586f384c1d2dd41c214c997cf1ce96b0ab1a17c",
+          "_day006.tif": "12dac769a80874c181b99f7f80a5c8eb8ff85602a44b0408a1df3e23a96c738b",
+          "_day007.tif": "2aad2ace17df7bd570eb8a150904845affd10598ca94da9174e3935ca2acfc84",
+          "_day008.tif": "5570083e5dd8090ca8737f476e7039d7919ed7facbaf7ef9407d733e16340e93",
+          "_day009.tif": "9f57ff02fc5658fdaaa3db37a0dedeea2e5c04e9250bafcd05004728f1616057",
+          "_day010.tif": "0d5c7b6fa779a36d5ef494157af2db0b3f26a3bdeb1852ba4515c6fa20409376",
+          "_day011.tif": "94b66a956c4629b9e76b9024cbb462c08d9fb08af71e34fbd1c1ea2ef00208bf",
+          "_day012.tif": "9ab22301a04df22dc2bc0fbbe29b4932269922516eac5366e9c075b201730054",
+          "_day013.tif": "b15a09b603488295dc5731c5e252a7b5c6f592bcadaf172e1a675278b595ceaa",
+          "_day014.tif": "5c1b47609fd3c625b784e62477183631c5c110ce776d9b64f2a281a361138c4e",
+          "_day015.tif": "da432750d956ae2c722994b9d4975a5d2768ca12466f602177d1f398818cd923",
+          "_day016.tif": "0e8b8263d056383138b8a5b2428711399cff42af50770e4cf4767d90f004ef62",
+          "_day017.tif": "5b08fec0ab6b52c04c9725d5f14cd3ffcea307c4e3011f67be6487a1d1685871",
+          "_day018.tif": "5b08fec0ab6b52c04c9725d5f14cd3ffcea307c4e3011f67be6487a1d1685871",
+          "_day019.tif": "a4d11100efb38c924e51e2a6a25aa247778048f46b887fa95ab203e6c8d34a7b",
+          "_day020.tif": "6229c565ef475549b14f4e4ee6512f82013a0e4d3b4a0cee1f6d225ec68632f0",
+          "_day021.tif": "6229c565ef475549b14f4e4ee6512f82013a0e4d3b4a0cee1f6d225ec68632f0",
+          "_day022.tif": "6229c565ef475549b14f4e4ee6512f82013a0e4d3b4a0cee1f6d225ec68632f0",
+          "_day023.tif": "6229c565ef475549b14f4e4ee6512f82013a0e4d3b4a0cee1f6d225ec68632f0",
+          "_day024.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+          "_day025.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+          "_day026.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+          "_day027.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+          "_day028.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+          "_day029.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+          "_day030.tif": "19c7972110ae63d3306af391baea358d05bd54339e5bfd24cfc7f8e0facd9d50",
+          "_transmission.gif": "9b64f1049ba95843cbbf281f7d64980d5e8157c62924071a982119233971f57f",
+          "_transmission.tif": "b3545ddcc9dc097eb1a6a45bd46a0048d2d863a95926f120d4ddbcd1fcac3337",
+          "_transmission_debug.jsonl": "c41f1cc4378507d39eea4c6416a2fbb16ad408e2086fe7c02a49c4eb6ec18691"
+        },
+        "2": {
+          ".tif": "7e4ec9eb2a244c8c1e6e3e7d18ede203cb02be52383b6919210f80f43e9a4126",
+          "_day001.tif": "e59e72d3b94688cbabe5ca0801a52915f6ebcc30891f970c0b375a716a420a50",
+          "_day002.tif": "dfbd29cae0809db47af731440489612a8e17053eb2f904edfc8ef21aae3612bf",
+          "_day003.tif": "a72c8703645305fe4eb0dd70e54b0260e44aa0c17ad8e071ad1e17dbe273203f",
+          "_day004.tif": "110d099d18db07a0b6e2e4f8c92d88dc53daf004365086531c5de6197c6cf483",
+          "_day005.tif": "e3f27b5f1980073d9fcc204a400fe5070b6eaf6d8160b1fb7c158c88f16577e9",
+          "_day006.tif": "cb27198178d6ba29668bce3a04454a8daa91b072eb847136fa6839861e7d63f6",
+          "_day007.tif": "6d803f1f6e46199c32fb3760bdffb9c4d5330bf87884f7b430df480986dff14d",
+          "_day008.tif": "20a29ac2287b1c547a940698e638ec5f8c76c132b81ea8c0abd81ff7f045e66c",
+          "_day009.tif": "319fb26c9a46c18405432dba9046145306b34fefe1133df92a865a9dfd956be9",
+          "_day010.tif": "c680a2342865acee7258bef1bd42889d2a4cb01f61d4bceeefb729316db33dbd",
+          "_day011.tif": "ce291ba11a42e8571a1dfef7489fb2d6c5b97790527aef1903a8973a29c9d98c",
+          "_day012.tif": "28f765f32f1cdabd4a274470a96cc260b33ef6a3a0b41f7b351cfad70236287a",
+          "_day013.tif": "d6c84dc07d7519a8f559939914b787daf1e9ede097d41a1e65cdb3db2d6eacfb",
+          "_day014.tif": "17eaf0d4c7ad68475dca3ceebe445d2b23d8df5ede585ad51991feac04fad652",
+          "_day015.tif": "80769c3f3ecead1cd3fd329a5a1481604f5cb73c5ff6b44d20f7d6f956381e7b",
+          "_day016.tif": "b048a3d42195ae7df826312929f3b9823e3357c3219a4a55b01f4cf457e33a11",
+          "_day017.tif": "b048a3d42195ae7df826312929f3b9823e3357c3219a4a55b01f4cf457e33a11",
+          "_day018.tif": "485ef9e17c2e7ba452b6d069bf782ce7a9ec935fe59d8de19f3b34ccf0dcb73e",
+          "_day019.tif": "485ef9e17c2e7ba452b6d069bf782ce7a9ec935fe59d8de19f3b34ccf0dcb73e",
+          "_day020.tif": "fb72aeddbab9d5d4a68cec5300d3f6bc392c31b810520518860a6ababca8cbe2",
+          "_day021.tif": "fb72aeddbab9d5d4a68cec5300d3f6bc392c31b810520518860a6ababca8cbe2",
+          "_day022.tif": "fb72aeddbab9d5d4a68cec5300d3f6bc392c31b810520518860a6ababca8cbe2",
+          "_day023.tif": "fb72aeddbab9d5d4a68cec5300d3f6bc392c31b810520518860a6ababca8cbe2",
+          "_day024.tif": "fb72aeddbab9d5d4a68cec5300d3f6bc392c31b810520518860a6ababca8cbe2",
+          "_day025.tif": "fb72aeddbab9d5d4a68cec5300d3f6bc392c31b810520518860a6ababca8cbe2",
+          "_day026.tif": "fb72aeddbab9d5d4a68cec5300d3f6bc392c31b810520518860a6ababca8cbe2",
+          "_day027.tif": "fb72aeddbab9d5d4a68cec5300d3f6bc392c31b810520518860a6ababca8cbe2",
+          "_day028.tif": "07914943bce0652a8bc88122924cc3fed42f21b6e18841466e91f2ff33238e56",
+          "_day029.tif": "07914943bce0652a8bc88122924cc3fed42f21b6e18841466e91f2ff33238e56",
+          "_day030.tif": "7e4ec9eb2a244c8c1e6e3e7d18ede203cb02be52383b6919210f80f43e9a4126",
+          "_transmission.gif": "d0e29bf6cf622eadd9257cde86d485513086eb5a737f6905ab82f52bda40d222",
+          "_transmission.tif": "b3545ddcc9dc097eb1a6a45bd46a0048d2d863a95926f120d4ddbcd1fcac3337",
+          "_transmission_debug.jsonl": "111edbd2765eaaac7e4a0aa2c31b1efdec07ad1f7342adce4bc9244d260a53fc"
+        },
+        "3": {
+          ".tif": "8a6122f64abf6919d41039f748872d603927949b10c79ef8f89f1d0847cebb8b",
+          "_day001.tif": "266e3e0b0ab9f72b94db9d4b68d0f5d48e03d8d37166cac832cefb43ca75faea",
+          "_day002.tif": "4890ffc81854f1c09acc980561bf19473e3d06e05e3a618a558b310246694a56",
+          "_day003.tif": "39aa36348c3ded6979c88758a98fa7c8d5597099d8ac3032165e18db4b7b8716",
+          "_day004.tif": "6de837d97b91b6fcaccea3781a9801b324eb266f01509a29983c8b40fa95d17a",
+          "_day005.tif": "455258349656ffc43d8d733d55525b2f9900d5b22c96319a54d875bd9c78e39c",
+          "_day006.tif": "6b00ce4785c0df48ff6227227d7303d4646482e71d457bd7dc020eb7f4da208a",
+          "_day007.tif": "73bb40c18287c23f59b150e6366e9b4a88b68c8d9b1ec36d38aef767919603f1",
+          "_day008.tif": "c41495cea1b4957afac621724e9225904e6a55bf1210344dc5f85ff687f7a0b2",
+          "_day009.tif": "50347b2d36ef364c334fc98670ff30d9d3ff6a5f6fcfc22152ce21fa17c6b78b",
+          "_day010.tif": "506fc984f1a9d6d01d3bb7be0f16e5e1e23d7c045e3c94d11375413b63bf7aab",
+          "_day011.tif": "78fb5c5ffcb24c108a196353539f3d0aeaaa14e79bb6b4d6bf38c4655fa38b67",
+          "_day012.tif": "a6f80adeb676aebb8abf8a6de5c2d869cff556af2d8da6b15a07a0132ab56976",
+          "_day013.tif": "5645fcc578012daf3b99578ec0df02836ec4ce828bc9e3edf71029716ed7615d",
+          "_day014.tif": "404a6b3cbedb54827a1208495e473b92b2c447a33ec06bd94dc167dc47c94937",
+          "_day015.tif": "e15786f16e26a207f5a14ba932db6b66ac445289526647d990dac26bfce7c139",
+          "_day016.tif": "8c680deae8533cf69d753ddc4a86933479df22e1aa8a59a6f3919651de72edf9",
+          "_day017.tif": "88335f04aa844b5b4c166a841f97604bc39006d21d169140b1592ec7f454358c",
+          "_day018.tif": "88335f04aa844b5b4c166a841f97604bc39006d21d169140b1592ec7f454358c",
+          "_day019.tif": "88335f04aa844b5b4c166a841f97604bc39006d21d169140b1592ec7f454358c",
+          "_day020.tif": "0980a568145ad3f761260539a0471623736f77f51d2a1a1cff0238594b6db72d",
+          "_day021.tif": "0e4707442c86824e4f7779fe21f960de7821e4d42f5f66b4969d3951012c8814",
+          "_day022.tif": "0e4707442c86824e4f7779fe21f960de7821e4d42f5f66b4969d3951012c8814",
+          "_day023.tif": "0e4707442c86824e4f7779fe21f960de7821e4d42f5f66b4969d3951012c8814",
+          "_day024.tif": "0e4707442c86824e4f7779fe21f960de7821e4d42f5f66b4969d3951012c8814",
+          "_day025.tif": "0e4707442c86824e4f7779fe21f960de7821e4d42f5f66b4969d3951012c8814",
+          "_day026.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+          "_day027.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+          "_day028.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+          "_day029.tif": "0e4707442c86824e4f7779fe21f960de7821e4d42f5f66b4969d3951012c8814",
+          "_day030.tif": "8a6122f64abf6919d41039f748872d603927949b10c79ef8f89f1d0847cebb8b",
+          "_transmission.gif": "67790f058b843e1fd3c669daf86595d7db6e3e47d6051ddc1c978a6bf83711d9",
+          "_transmission.tif": "b3545ddcc9dc097eb1a6a45bd46a0048d2d863a95926f120d4ddbcd1fcac3337",
+          "_transmission_debug.jsonl": "81b9a838f1a8d562ef5d677899553794e4047665d98671f2b81d2697574042dc"
+        }
+      },
+      "note": "Ensemble de 3 rollouts, semilla base 1 (semillas 1, 2, 3), 30 dias, AOI accra-synth-10x10, sin escenario, anio 2024 mes 6. Sidecars compactos."
+    },
+    "solo_seed1": {
+      "files": {
+        "accra-synth-10x10_abm_seed0001.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001.tif": "19c7972110ae63d3306af391baea358d05bd54339e5bfd24cfc7f8e0facd9d50",
+        "accra-synth-10x10_abm_seed0001_aquatic.json": "ed518cf0f23502ca58fe51aff9b8c18ddfbc6a4217a64f24c4399f1ab8d38831",
+        "accra-synth-10x10_abm_seed0001_cohort.json": "2d1ee5dca2be499cedebf833dce9545fce217aac9bd05baa8bfeddc4a7c5b348",
+        "accra-synth-10x10_abm_seed0001_day001.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day001.tif": "8206a413ebd84cc8bde02a18e02ad3ed76a6dad3f2f6b6b477d173e5e88878ea",
+        "accra-synth-10x10_abm_seed0001_day001_aquatic.json": "2ffdd1e11245975644ed94717d9d584ce83c6d1c840fc4ce758a8f0278588d5f",
+        "accra-synth-10x10_abm_seed0001_day002.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day002.tif": "0730a2f5238c37b594814727b4a72bcd6e62178aa17afc2d135710a79efbdfe2",
+        "accra-synth-10x10_abm_seed0001_day002_aquatic.json": "71b6768224599a1772c79f098ff29d45355ba300dc27196ee231e5eebd86b8ff",
+        "accra-synth-10x10_abm_seed0001_day003.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day003.tif": "01fe8c42a920b94fe91d00951a88aa1d4fd078b4dee8190eb742fd0550f16336",
+        "accra-synth-10x10_abm_seed0001_day003_aquatic.json": "14472aed83a3ea2df9d39cb1438930fc3b7f5b48c8bf753674ea762dc424a981",
+        "accra-synth-10x10_abm_seed0001_day004.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day004.tif": "a3384951fad84f07113e41c461e7940d31ac2ef5ac8f2a87278026625f82524c",
+        "accra-synth-10x10_abm_seed0001_day004_aquatic.json": "dcfa4ebed0f15b1b9fbe1a67f4746748945c6aa39525b336fb777dbdfae203fb",
+        "accra-synth-10x10_abm_seed0001_day005.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day005.tif": "e0e2d552c9a5faa102fc745d2586f384c1d2dd41c214c997cf1ce96b0ab1a17c",
+        "accra-synth-10x10_abm_seed0001_day005_aquatic.json": "5e1b53750b42d9d20a381f30df839c4880fa625db0d4e682dc86b9baa715c6b2",
+        "accra-synth-10x10_abm_seed0001_day006.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day006.tif": "12dac769a80874c181b99f7f80a5c8eb8ff85602a44b0408a1df3e23a96c738b",
+        "accra-synth-10x10_abm_seed0001_day006_aquatic.json": "538ebf98b15d6778617c5584ec0aa34120a36fce0cb91ec268d20519879a1b45",
+        "accra-synth-10x10_abm_seed0001_day007.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day007.tif": "2aad2ace17df7bd570eb8a150904845affd10598ca94da9174e3935ca2acfc84",
+        "accra-synth-10x10_abm_seed0001_day007_aquatic.json": "2b20f609d3f2b61860e349d85d92e659cf09f52fdee79f257c6346e82e2d6162",
+        "accra-synth-10x10_abm_seed0001_day008.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day008.tif": "5570083e5dd8090ca8737f476e7039d7919ed7facbaf7ef9407d733e16340e93",
+        "accra-synth-10x10_abm_seed0001_day008_aquatic.json": "cd3d735809157c3e235ffee41223435fd503de93c0852014f26ae32bb6f29515",
+        "accra-synth-10x10_abm_seed0001_day009.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day009.tif": "9f57ff02fc5658fdaaa3db37a0dedeea2e5c04e9250bafcd05004728f1616057",
+        "accra-synth-10x10_abm_seed0001_day009_aquatic.json": "e5b017028e59af65d34ac815cbea5f91d0d17409aafb153f87a2de52165a53f6",
+        "accra-synth-10x10_abm_seed0001_day010.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day010.tif": "0d5c7b6fa779a36d5ef494157af2db0b3f26a3bdeb1852ba4515c6fa20409376",
+        "accra-synth-10x10_abm_seed0001_day010_aquatic.json": "eec1733e142d59fa373c77dff5088170d35190a1993b1ad9498e353e03ef70ee",
+        "accra-synth-10x10_abm_seed0001_day011.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day011.tif": "94b66a956c4629b9e76b9024cbb462c08d9fb08af71e34fbd1c1ea2ef00208bf",
+        "accra-synth-10x10_abm_seed0001_day011_aquatic.json": "23573567eb80641fc9137c61d9f73c7e87e43136abfbae4decddbe7a7882cae0",
+        "accra-synth-10x10_abm_seed0001_day012.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day012.tif": "9ab22301a04df22dc2bc0fbbe29b4932269922516eac5366e9c075b201730054",
+        "accra-synth-10x10_abm_seed0001_day012_aquatic.json": "25311255433d331a86a80de60acbf59d423e176a2660ae9fe9c13a692c059137",
+        "accra-synth-10x10_abm_seed0001_day013.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day013.tif": "b15a09b603488295dc5731c5e252a7b5c6f592bcadaf172e1a675278b595ceaa",
+        "accra-synth-10x10_abm_seed0001_day013_aquatic.json": "2ebf9482d5023885decb78468b809c388c120f7d0aaad66ad42b1971e9419a79",
+        "accra-synth-10x10_abm_seed0001_day014.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day014.tif": "5c1b47609fd3c625b784e62477183631c5c110ce776d9b64f2a281a361138c4e",
+        "accra-synth-10x10_abm_seed0001_day014_aquatic.json": "91f08eb6bf19541ac386ac389d11926fc6b0121e5a4573d0028b3cf38a39e9cb",
+        "accra-synth-10x10_abm_seed0001_day015.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day015.tif": "da432750d956ae2c722994b9d4975a5d2768ca12466f602177d1f398818cd923",
+        "accra-synth-10x10_abm_seed0001_day015_aquatic.json": "bb035435a5fbd16b304bbd53a9d7334227ea942f2cbb069a4bf691c30ae127df",
+        "accra-synth-10x10_abm_seed0001_day016.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day016.tif": "0e8b8263d056383138b8a5b2428711399cff42af50770e4cf4767d90f004ef62",
+        "accra-synth-10x10_abm_seed0001_day016_aquatic.json": "37078f6805515f0efcff2e14fc8c4673f8cefadb4be9eae3f5181abe596573fa",
+        "accra-synth-10x10_abm_seed0001_day017.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day017.tif": "5b08fec0ab6b52c04c9725d5f14cd3ffcea307c4e3011f67be6487a1d1685871",
+        "accra-synth-10x10_abm_seed0001_day017_aquatic.json": "c05c0a22fb0447d108de2d6235973bfc7e054d58b548480862d10df3d14c4860",
+        "accra-synth-10x10_abm_seed0001_day018.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day018.tif": "5b08fec0ab6b52c04c9725d5f14cd3ffcea307c4e3011f67be6487a1d1685871",
+        "accra-synth-10x10_abm_seed0001_day018_aquatic.json": "a24f52dad7c7ec060fba44e72effd49d7be7dfec14c528a221a4d17b81b3dcd6",
+        "accra-synth-10x10_abm_seed0001_day019.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day019.tif": "a4d11100efb38c924e51e2a6a25aa247778048f46b887fa95ab203e6c8d34a7b",
+        "accra-synth-10x10_abm_seed0001_day019_aquatic.json": "2b1e2abf94a0ea456b505f9a48e4445ddda0ab9689d63d32162262693351e6cf",
+        "accra-synth-10x10_abm_seed0001_day020.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day020.tif": "6229c565ef475549b14f4e4ee6512f82013a0e4d3b4a0cee1f6d225ec68632f0",
+        "accra-synth-10x10_abm_seed0001_day020_aquatic.json": "6b492c0314f6250cc1224647e381f3e646690b209098469e00c320d0e3c1fde2",
+        "accra-synth-10x10_abm_seed0001_day021.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day021.tif": "6229c565ef475549b14f4e4ee6512f82013a0e4d3b4a0cee1f6d225ec68632f0",
+        "accra-synth-10x10_abm_seed0001_day021_aquatic.json": "d25fa1b68941633b8e43760b91f41f8d6d1763b03e6ba971d76f371ead6022b7",
+        "accra-synth-10x10_abm_seed0001_day022.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day022.tif": "6229c565ef475549b14f4e4ee6512f82013a0e4d3b4a0cee1f6d225ec68632f0",
+        "accra-synth-10x10_abm_seed0001_day022_aquatic.json": "3655cb260db451cd3565c0fc5163fe663d160082ca59cb43ad30ef638d4b28a0",
+        "accra-synth-10x10_abm_seed0001_day023.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day023.tif": "6229c565ef475549b14f4e4ee6512f82013a0e4d3b4a0cee1f6d225ec68632f0",
+        "accra-synth-10x10_abm_seed0001_day023_aquatic.json": "849b5df41f4cee7b3e1a82b24ae36db39b2b4f434126a1bd3916a34a9b8ace24",
+        "accra-synth-10x10_abm_seed0001_day024.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day024.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day024_aquatic.json": "634f3bd4ca2834489d6d29ded16e5693bb2b4c8af2e68e318964bc28a90b1f8c",
+        "accra-synth-10x10_abm_seed0001_day025.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day025.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day025_aquatic.json": "a92779d9c6e395123f8c59a4fac6b3cbeb6bacc1e542e0eefb6965c7ad6f9d4b",
+        "accra-synth-10x10_abm_seed0001_day026.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day026.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day026_aquatic.json": "a825e757a410fae5fe4617b2d3ac5c0325ed4c9953a289e79aff729e9489f8a0",
+        "accra-synth-10x10_abm_seed0001_day027.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day027.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day027_aquatic.json": "cf440ac6f89adc63b07d07be70807c4260230e849dfdc8107d4facfcc504772d",
+        "accra-synth-10x10_abm_seed0001_day028.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day028.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day028_aquatic.json": "c09d52df835a20444e97d8ce537560e3a31823f20718c9c2c7f2fb9a9a2e2031",
+        "accra-synth-10x10_abm_seed0001_day029.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day029.tif": "92a21f1ac4a10059e12245ba2a59098d257803748d9fd7fa793938a7d2c7b214",
+        "accra-synth-10x10_abm_seed0001_day029_aquatic.json": "c4a99a581b16514519ca6d1cfb87c84ded947ee0d805c0a9dc54e0ead1f67b07",
+        "accra-synth-10x10_abm_seed0001_day030.json": "9729239f54967c487d7a4b2997f234f14a79898132157d07ccc402779527579b",
+        "accra-synth-10x10_abm_seed0001_day030.tif": "19c7972110ae63d3306af391baea358d05bd54339e5bfd24cfc7f8e0facd9d50",
+        "accra-synth-10x10_abm_seed0001_day030_aquatic.json": "ed518cf0f23502ca58fe51aff9b8c18ddfbc6a4217a64f24c4399f1ab8d38831",
+        "accra-synth-10x10_abm_seed0001_foci.json": "7e92280e57739aa6f78b65d4382ad9331f9306a154ebc9e17af853c555c9222e",
+        "accra-synth-10x10_abm_seed0001_pool_metrics.json": "896aad7b2b72898559b1c96dc1205a4cb82e7bebbf71c61bbaa6470f931bcb7a",
+        "accra-synth-10x10_abm_seed0001_run_manifest.json": "a69af0f8be1a555430e81ed7940ac715ba3fdcd15a4747f045e866fef2b1849a",
+        "accra-synth-10x10_abm_seed0001_transmission.gif": "9b64f1049ba95843cbbf281f7d64980d5e8157c62924071a982119233971f57f",
+        "accra-synth-10x10_abm_seed0001_transmission.json": "c9826019cdc45ecd71fada08a0d4eb849deb3d6939cae047da298eea4a40016b",
+        "accra-synth-10x10_abm_seed0001_transmission.tif": "b3545ddcc9dc097eb1a6a45bd46a0048d2d863a95926f120d4ddbcd1fcac3337",
+        "accra-synth-10x10_abm_seed0001_transmission_daily.json": "6feca20399ebf8d6ab8f91309dd11fdcdc7f6213e770bf96c04a098bbc657ca2",
+        "accra-synth-10x10_abm_seed0001_transmission_debug.jsonl": "3480d071b0d79eae39f9f5c8872ba081e37c6ca8d6507ae17a331923dfefbe1f",
+        "swarm_sites.json": "ffb044c6310da4acd266a88576a4f51207f79a0a378dba8321071e04a1e5322a"
+      },
+      "sidecars": {
+        "accra-synth-10x10_abm_seed0001.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_cohort.json": {},
+        "accra-synth-10x10_abm_seed0001_day001.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day001_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day002.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day002_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day003.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day003_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day004.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day004_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day005.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day005_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day006.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day006_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day007.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day007_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day008.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day008_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day009.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day009_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day010.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day010_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day011.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day011_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day012.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day012_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day013.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day013_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day014.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day014_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day015.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day015_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day016.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day016_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day017.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day017_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day018.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day018_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day019.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day019_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day020.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day020_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day021.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day021_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day022.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day022_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day023.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day023_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day024.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day024_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day025.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day025_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day026.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day026_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day027.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day027_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day028.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day028_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day029.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day029_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_day030.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_day030_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0001_foci.json": {},
+        "accra-synth-10x10_abm_seed0001_pool_metrics.json": {},
+        "accra-synth-10x10_abm_seed0001_run_manifest.json": {
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_transmission.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 1
+        },
+        "accra-synth-10x10_abm_seed0001_transmission_daily.json": {},
+        "swarm_sites.json": {}
+      }
+    },
+    "solo_seed2": {
+      "files": {
+        "accra-synth-10x10_abm_seed0002.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002.tif": "11f79b6aa07c89594b93e62b5fffd1c8aa02b8915bc6ea720c964c53d0154ae8",
+        "accra-synth-10x10_abm_seed0002_aquatic.json": "c087f4f22ede168437516e196900beec97a34f958856c551660cbb31d4d442e3",
+        "accra-synth-10x10_abm_seed0002_cohort.json": "c0cdbe56645e7e2be13d7ea2ffbd62538e8b08467eec842230637f16f1d2f78a",
+        "accra-synth-10x10_abm_seed0002_day001.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day001.tif": "e59e72d3b94688cbabe5ca0801a52915f6ebcc30891f970c0b375a716a420a50",
+        "accra-synth-10x10_abm_seed0002_day001_aquatic.json": "2f421dcf730fa9b92454ff6964e12322433abc4709af474acbad0749049f0774",
+        "accra-synth-10x10_abm_seed0002_day002.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day002.tif": "dfbd29cae0809db47af731440489612a8e17053eb2f904edfc8ef21aae3612bf",
+        "accra-synth-10x10_abm_seed0002_day002_aquatic.json": "3120208beb078e55b42d0604449614b45c41d8b0e9279ca02b7d018e159122fc",
+        "accra-synth-10x10_abm_seed0002_day003.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day003.tif": "a72c8703645305fe4eb0dd70e54b0260e44aa0c17ad8e071ad1e17dbe273203f",
+        "accra-synth-10x10_abm_seed0002_day003_aquatic.json": "daeede2db27dc2804f38c9cdde47c7fa81f55b05565d83ec6f2b0c3f76dd5c73",
+        "accra-synth-10x10_abm_seed0002_day004.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day004.tif": "110d099d18db07a0b6e2e4f8c92d88dc53daf004365086531c5de6197c6cf483",
+        "accra-synth-10x10_abm_seed0002_day004_aquatic.json": "203d6a4f7b4e4c09ed58a80630edaa68e7cd4515e652db7f4aa919ceaf34491f",
+        "accra-synth-10x10_abm_seed0002_day005.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day005.tif": "e3f27b5f1980073d9fcc204a400fe5070b6eaf6d8160b1fb7c158c88f16577e9",
+        "accra-synth-10x10_abm_seed0002_day005_aquatic.json": "9cdf3b057c76af905c259e8e3f275125f854547437f8e3c5b6913d30334d63b0",
+        "accra-synth-10x10_abm_seed0002_day006.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day006.tif": "cb27198178d6ba29668bce3a04454a8daa91b072eb847136fa6839861e7d63f6",
+        "accra-synth-10x10_abm_seed0002_day006_aquatic.json": "0da8e2a70fc824a2c69fd33820f4469ae095e44caeec706d32640ff485b631f4",
+        "accra-synth-10x10_abm_seed0002_day007.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day007.tif": "6d803f1f6e46199c32fb3760bdffb9c4d5330bf87884f7b430df480986dff14d",
+        "accra-synth-10x10_abm_seed0002_day007_aquatic.json": "1d4a7378e3816c63ecfa1ebfb737b19d0e088c6f11f69673f08b460bbb9240b5",
+        "accra-synth-10x10_abm_seed0002_day008.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day008.tif": "20a29ac2287b1c547a940698e638ec5f8c76c132b81ea8c0abd81ff7f045e66c",
+        "accra-synth-10x10_abm_seed0002_day008_aquatic.json": "5cf51d95e52f6e082e25e9c70317dad13d7c36046f807a9fd4c4dac0c92ff46b",
+        "accra-synth-10x10_abm_seed0002_day009.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day009.tif": "319fb26c9a46c18405432dba9046145306b34fefe1133df92a865a9dfd956be9",
+        "accra-synth-10x10_abm_seed0002_day009_aquatic.json": "3ff1244085907efd4193bb881981aa69c6a0749cadb1f6d5fc108ddf1ab058d0",
+        "accra-synth-10x10_abm_seed0002_day010.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day010.tif": "c680a2342865acee7258bef1bd42889d2a4cb01f61d4bceeefb729316db33dbd",
+        "accra-synth-10x10_abm_seed0002_day010_aquatic.json": "fc31ce3ee4f0e824955ac35353a1dcaf38abeea553f3e36faf4bb50dc10a0bf3",
+        "accra-synth-10x10_abm_seed0002_day011.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day011.tif": "ce291ba11a42e8571a1dfef7489fb2d6c5b97790527aef1903a8973a29c9d98c",
+        "accra-synth-10x10_abm_seed0002_day011_aquatic.json": "c951cfb15d7a9bcedc91c929bea597faabcfa5bd98a0a2a966f2c0a031991e0b",
+        "accra-synth-10x10_abm_seed0002_day012.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day012.tif": "28f765f32f1cdabd4a274470a96cc260b33ef6a3a0b41f7b351cfad70236287a",
+        "accra-synth-10x10_abm_seed0002_day012_aquatic.json": "5d0dffdc33ea4b4fb3de7cb8b56b3b7389e614619b3a8caca847dddeb3ffd0fd",
+        "accra-synth-10x10_abm_seed0002_day013.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day013.tif": "d6c84dc07d7519a8f559939914b787daf1e9ede097d41a1e65cdb3db2d6eacfb",
+        "accra-synth-10x10_abm_seed0002_day013_aquatic.json": "8ab35c807cf399fbe70e828740b25ea9bc487c330a135add32823efe4ef82cff",
+        "accra-synth-10x10_abm_seed0002_day014.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day014.tif": "17eaf0d4c7ad68475dca3ceebe445d2b23d8df5ede585ad51991feac04fad652",
+        "accra-synth-10x10_abm_seed0002_day014_aquatic.json": "2b4f6b077baed892ee9ee414e318a1fbe107645a57fce4735b8809fabc29a470",
+        "accra-synth-10x10_abm_seed0002_day015.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day015.tif": "166b871d6e6bcbd2588f53a138e0c79e3936c6b31907cb16614278d30dbcbf80",
+        "accra-synth-10x10_abm_seed0002_day015_aquatic.json": "aa31087f40bd81939d4e7a7f5885ebeed3f0e7b94b3d9601924e759323dcc10f",
+        "accra-synth-10x10_abm_seed0002_day016.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day016.tif": "abba8cd18b9db286e1ee05b484d8e176edb08ff5004ef5a83b6ce76262cc7e89",
+        "accra-synth-10x10_abm_seed0002_day016_aquatic.json": "f7cd10aa6e986270fbba53298cea04be24ebb60433bc13bbb9fafc1219ef2358",
+        "accra-synth-10x10_abm_seed0002_day017.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day017.tif": "abba8cd18b9db286e1ee05b484d8e176edb08ff5004ef5a83b6ce76262cc7e89",
+        "accra-synth-10x10_abm_seed0002_day017_aquatic.json": "2efa9d42a6a7efeaf92656993fb88ba1aacd611ac1bf60ec05bbe0df8b8a78bc",
+        "accra-synth-10x10_abm_seed0002_day018.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day018.tif": "abba8cd18b9db286e1ee05b484d8e176edb08ff5004ef5a83b6ce76262cc7e89",
+        "accra-synth-10x10_abm_seed0002_day018_aquatic.json": "9a97d399bc606922b33b494dd1fc35d72e0aeb34e7b311301f93a572f25d4e89",
+        "accra-synth-10x10_abm_seed0002_day019.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day019.tif": "abba8cd18b9db286e1ee05b484d8e176edb08ff5004ef5a83b6ce76262cc7e89",
+        "accra-synth-10x10_abm_seed0002_day019_aquatic.json": "0e3538edfbafa31a9592b208fbb77ca40aa2c22f3f661070a4b834133d39a787",
+        "accra-synth-10x10_abm_seed0002_day020.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day020.tif": "abba8cd18b9db286e1ee05b484d8e176edb08ff5004ef5a83b6ce76262cc7e89",
+        "accra-synth-10x10_abm_seed0002_day020_aquatic.json": "c10c42a65ad217c5f15d0d876b8c20fef8b0bb5956a2372d90c63103a5bb3641",
+        "accra-synth-10x10_abm_seed0002_day021.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day021.tif": "221107e2c15f7b650b37b5e06f8b82f400a9d41d205c732b05959e8650469b03",
+        "accra-synth-10x10_abm_seed0002_day021_aquatic.json": "aaa198fcde6f89e83b1a9c069f82cbe057de1045f4d273ab377eac6d626b8de6",
+        "accra-synth-10x10_abm_seed0002_day022.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day022.tif": "739f027d17e38d7c1fd1b107044daad0ec9d945f626a19352b78b643bb6a2aec",
+        "accra-synth-10x10_abm_seed0002_day022_aquatic.json": "4c99ecf3364eb0f0198b62d3b5563028b22be999721eddfc585a16426d514f97",
+        "accra-synth-10x10_abm_seed0002_day023.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day023.tif": "3fe0b209b66fe136e54c33e3af1d7d7e0a6fc8422adc1c86d96bf550519e5ecd",
+        "accra-synth-10x10_abm_seed0002_day023_aquatic.json": "1c2e041c2b6e279a4437345dcf8af111e73f7982ab9e7bdf77a332af9b2f6f6e",
+        "accra-synth-10x10_abm_seed0002_day024.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day024.tif": "3fe0b209b66fe136e54c33e3af1d7d7e0a6fc8422adc1c86d96bf550519e5ecd",
+        "accra-synth-10x10_abm_seed0002_day024_aquatic.json": "17fb3a459a6c1e111accc34a4cdaddf1ecf6fa144f4a8e560ebe76177a98b6a3",
+        "accra-synth-10x10_abm_seed0002_day025.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day025.tif": "b5cb133360267569acb79efee31f1f68f8602a471fe866bcc70b9a2876063bf2",
+        "accra-synth-10x10_abm_seed0002_day025_aquatic.json": "17b00a1fea3d15b92cd2aa11aa2f866157b23813136833efe3bce2177cd29d5f",
+        "accra-synth-10x10_abm_seed0002_day026.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day026.tif": "467e0d71beb45bb56caf27b0e1b8fe74f198421a8192d8eb1dceafbce89ad1a0",
+        "accra-synth-10x10_abm_seed0002_day026_aquatic.json": "419675b492ce6fb4e700a71cf7b4d17a5f43174702d495e76638b96ede6bda75",
+        "accra-synth-10x10_abm_seed0002_day027.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day027.tif": "467e0d71beb45bb56caf27b0e1b8fe74f198421a8192d8eb1dceafbce89ad1a0",
+        "accra-synth-10x10_abm_seed0002_day027_aquatic.json": "fd917e8f54acba51b20254018ccdde384f5d8430a3f5fabc5ba9afa59f3d29f5",
+        "accra-synth-10x10_abm_seed0002_day028.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day028.tif": "cab4e4e9e230a72c13852305dc7bb43dfad6fce29df05c882559c35f826e241a",
+        "accra-synth-10x10_abm_seed0002_day028_aquatic.json": "ee2e55108c432f588f55d0a6ccac545c36b029a298d7bd8d67660ede74a916e5",
+        "accra-synth-10x10_abm_seed0002_day029.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day029.tif": "cab4e4e9e230a72c13852305dc7bb43dfad6fce29df05c882559c35f826e241a",
+        "accra-synth-10x10_abm_seed0002_day029_aquatic.json": "0ad37945b586652561d4ccf47aa14b51b7671cb7d44bf5ef7fb90bfae9105221",
+        "accra-synth-10x10_abm_seed0002_day030.json": "e97715503464a523273b3a033edaed03ebf66b847f3727fe6e3b62174beff7ea",
+        "accra-synth-10x10_abm_seed0002_day030.tif": "11f79b6aa07c89594b93e62b5fffd1c8aa02b8915bc6ea720c964c53d0154ae8",
+        "accra-synth-10x10_abm_seed0002_day030_aquatic.json": "c087f4f22ede168437516e196900beec97a34f958856c551660cbb31d4d442e3",
+        "accra-synth-10x10_abm_seed0002_foci.json": "9dca6c79832f789875fafefb760d28065d817f1e523c7bd4acef013b8945bffb",
+        "accra-synth-10x10_abm_seed0002_pool_metrics.json": "5542d13bc146c0fa2c136c86dfe683f013c13d56d833a2b627f596386ccf460d",
+        "accra-synth-10x10_abm_seed0002_run_manifest.json": "44dde81139f706b2ab43af48e48d87d3f3c70539e983b2e47c6e80eac97269ef",
+        "accra-synth-10x10_abm_seed0002_transmission.gif": "93004e55c258d397a58f3a35accd4de6b2de0b98fbf4292a1781e970b20b2667",
+        "accra-synth-10x10_abm_seed0002_transmission.json": "54c7ae0f3b6e38fe6cf78206a4abdb0bdcda7fb3c0bcc0a4201291ffba723081",
+        "accra-synth-10x10_abm_seed0002_transmission.tif": "b3545ddcc9dc097eb1a6a45bd46a0048d2d863a95926f120d4ddbcd1fcac3337",
+        "accra-synth-10x10_abm_seed0002_transmission_daily.json": "9ac43fb4271f972a5d5f9a87dde19666eda200d11b9834fb6f69263bad4c3caa",
+        "accra-synth-10x10_abm_seed0002_transmission_debug.jsonl": "51e0b8b8bfba85ed26dd5a657a46c683d223a18bb8717a3111400f20fd43c035",
+        "swarm_sites.json": "7d3323133c6b369e5a0bc7ef08060a5438fa38781bf584f1557be78c1fe53b76"
+      },
+      "sidecars": {
+        "accra-synth-10x10_abm_seed0002.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_cohort.json": {},
+        "accra-synth-10x10_abm_seed0002_day001.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day001_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day002.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day002_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day003.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day003_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day004.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day004_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day005.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day005_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day006.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day006_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day007.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day007_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day008.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day008_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day009.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day009_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day010.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day010_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day011.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day011_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day012.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day012_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day013.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day013_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day014.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day014_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day015.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day015_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day016.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day016_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day017.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day017_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day018.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day018_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day019.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day019_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day020.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day020_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day021.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day021_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day022.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day022_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day023.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day023_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day024.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day024_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day025.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day025_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day026.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day026_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day027.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day027_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day028.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day028_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day029.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day029_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_day030.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_day030_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0002_foci.json": {},
+        "accra-synth-10x10_abm_seed0002_pool_metrics.json": {},
+        "accra-synth-10x10_abm_seed0002_run_manifest.json": {
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_transmission.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 2
+        },
+        "accra-synth-10x10_abm_seed0002_transmission_daily.json": {},
+        "swarm_sites.json": {}
+      }
+    },
+    "solo_seed3": {
+      "files": {
+        "accra-synth-10x10_abm_seed0003.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003.tif": "9661534780c6b587208d7b0ed2b8c08ed67b0f7a46752f5745fa57ef0d1ab7c0",
+        "accra-synth-10x10_abm_seed0003_aquatic.json": "0c882d14ed81ec517195164cf3ccd615474625467527ac5a4b79457d247c1f0e",
+        "accra-synth-10x10_abm_seed0003_cohort.json": "23421321b6a1ae713834a007f14e227adb1c1fb30b73a0bbe4f09de639e7f727",
+        "accra-synth-10x10_abm_seed0003_day001.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day001.tif": "266e3e0b0ab9f72b94db9d4b68d0f5d48e03d8d37166cac832cefb43ca75faea",
+        "accra-synth-10x10_abm_seed0003_day001_aquatic.json": "31cc2c0bb38626b3f695292ade99cff05525ab6d74109a964f31006054e57e1a",
+        "accra-synth-10x10_abm_seed0003_day002.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day002.tif": "4890ffc81854f1c09acc980561bf19473e3d06e05e3a618a558b310246694a56",
+        "accra-synth-10x10_abm_seed0003_day002_aquatic.json": "04d778f466240c971c1a036933f6a0fb8c9c0b1c0872ca4857d31b56e3018c89",
+        "accra-synth-10x10_abm_seed0003_day003.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day003.tif": "39aa36348c3ded6979c88758a98fa7c8d5597099d8ac3032165e18db4b7b8716",
+        "accra-synth-10x10_abm_seed0003_day003_aquatic.json": "c3c10ad806b9a0cdcbb885873d8b67f1d2267d4cd366ab4cd92f5bb65c062452",
+        "accra-synth-10x10_abm_seed0003_day004.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day004.tif": "6de837d97b91b6fcaccea3781a9801b324eb266f01509a29983c8b40fa95d17a",
+        "accra-synth-10x10_abm_seed0003_day004_aquatic.json": "a29df7397ede7da1226447630f3a65b9df4dd5722cbea231ff9a854d384b6fef",
+        "accra-synth-10x10_abm_seed0003_day005.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day005.tif": "455258349656ffc43d8d733d55525b2f9900d5b22c96319a54d875bd9c78e39c",
+        "accra-synth-10x10_abm_seed0003_day005_aquatic.json": "6dc6fadd8412eae2e3e4fbd5c1133e115a1f9334552fd22a25f957f5ef16643c",
+        "accra-synth-10x10_abm_seed0003_day006.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day006.tif": "6b00ce4785c0df48ff6227227d7303d4646482e71d457bd7dc020eb7f4da208a",
+        "accra-synth-10x10_abm_seed0003_day006_aquatic.json": "ccf575429327c85de1bdc6aa5c2691026fa047aa83a3ceab734ecc228fb94cf0",
+        "accra-synth-10x10_abm_seed0003_day007.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day007.tif": "73bb40c18287c23f59b150e6366e9b4a88b68c8d9b1ec36d38aef767919603f1",
+        "accra-synth-10x10_abm_seed0003_day007_aquatic.json": "8780efe1d6d9da426a649bf2318f5c7ea78a9edb42a31bc8cf032574729ddf52",
+        "accra-synth-10x10_abm_seed0003_day008.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day008.tif": "c41495cea1b4957afac621724e9225904e6a55bf1210344dc5f85ff687f7a0b2",
+        "accra-synth-10x10_abm_seed0003_day008_aquatic.json": "2b3523b7f330a57e1e15bcff07f4b4d9f5042cd7237c49866126d3629e59197b",
+        "accra-synth-10x10_abm_seed0003_day009.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day009.tif": "50347b2d36ef364c334fc98670ff30d9d3ff6a5f6fcfc22152ce21fa17c6b78b",
+        "accra-synth-10x10_abm_seed0003_day009_aquatic.json": "cc1a3045905a3fc6a249541ca28f6bd984a4f7fcb412ed3c59cf0b044f78a609",
+        "accra-synth-10x10_abm_seed0003_day010.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day010.tif": "506fc984f1a9d6d01d3bb7be0f16e5e1e23d7c045e3c94d11375413b63bf7aab",
+        "accra-synth-10x10_abm_seed0003_day010_aquatic.json": "aee68196e9297ead354fe75d3222aec8be928e9f176b630c7ca57954bf4c7f1e",
+        "accra-synth-10x10_abm_seed0003_day011.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day011.tif": "78fb5c5ffcb24c108a196353539f3d0aeaaa14e79bb6b4d6bf38c4655fa38b67",
+        "accra-synth-10x10_abm_seed0003_day011_aquatic.json": "7254a4bf380ea8336e127be776be5dcc9f644a97fd381b2a1fd8e6627c5c2134",
+        "accra-synth-10x10_abm_seed0003_day012.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day012.tif": "a6f80adeb676aebb8abf8a6de5c2d869cff556af2d8da6b15a07a0132ab56976",
+        "accra-synth-10x10_abm_seed0003_day012_aquatic.json": "ce43b941342d437f66bd1e064a340e19c88964b11444ffdc73f188e317417efa",
+        "accra-synth-10x10_abm_seed0003_day013.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day013.tif": "5645fcc578012daf3b99578ec0df02836ec4ce828bc9e3edf71029716ed7615d",
+        "accra-synth-10x10_abm_seed0003_day013_aquatic.json": "9302b8be902e988436afe2fbd15f17f7e3f7fa8d8d02310d485995f8d0ab0987",
+        "accra-synth-10x10_abm_seed0003_day014.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day014.tif": "404a6b3cbedb54827a1208495e473b92b2c447a33ec06bd94dc167dc47c94937",
+        "accra-synth-10x10_abm_seed0003_day014_aquatic.json": "c1ee001157a0199b247a0e29c398c1ff89bb7eea2ad11904514eddac63ba53e6",
+        "accra-synth-10x10_abm_seed0003_day015.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day015.tif": "e15786f16e26a207f5a14ba932db6b66ac445289526647d990dac26bfce7c139",
+        "accra-synth-10x10_abm_seed0003_day015_aquatic.json": "b32727e7e6444a8040d981b6a65a27d82f72b56f3b5800bff808644dd90d9f51",
+        "accra-synth-10x10_abm_seed0003_day016.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day016.tif": "8c680deae8533cf69d753ddc4a86933479df22e1aa8a59a6f3919651de72edf9",
+        "accra-synth-10x10_abm_seed0003_day016_aquatic.json": "a00213bd7421343de159013e9b34105bf0ae8df32aec84d7cf8aa13b4d811bfa",
+        "accra-synth-10x10_abm_seed0003_day017.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day017.tif": "88335f04aa844b5b4c166a841f97604bc39006d21d169140b1592ec7f454358c",
+        "accra-synth-10x10_abm_seed0003_day017_aquatic.json": "8cc692c6ba6559fe99bc090a37ec638e0dcb93e69d945d5908804637199677c9",
+        "accra-synth-10x10_abm_seed0003_day018.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day018.tif": "88335f04aa844b5b4c166a841f97604bc39006d21d169140b1592ec7f454358c",
+        "accra-synth-10x10_abm_seed0003_day018_aquatic.json": "feced0ae90d8c3b696bd53c5387b0e37a03fd011d7e418c696415973acfbe21e",
+        "accra-synth-10x10_abm_seed0003_day019.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day019.tif": "88335f04aa844b5b4c166a841f97604bc39006d21d169140b1592ec7f454358c",
+        "accra-synth-10x10_abm_seed0003_day019_aquatic.json": "dbb734a80f6105c0258d60d51545756e50d68bbe06b3542941965d2977047a31",
+        "accra-synth-10x10_abm_seed0003_day020.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day020.tif": "88335f04aa844b5b4c166a841f97604bc39006d21d169140b1592ec7f454358c",
+        "accra-synth-10x10_abm_seed0003_day020_aquatic.json": "2688de25507ff22004dbc37567c5ee0891e47bc1dc1a1669d2658b8f53d6bb7f",
+        "accra-synth-10x10_abm_seed0003_day021.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day021.tif": "1a97de8c4371b29596eba1e925ad6380d5487f98de97222100dfe91b0184e3a1",
+        "accra-synth-10x10_abm_seed0003_day021_aquatic.json": "17be3928e2bb967466edd724de9bc89fd2a5b111f0d8faf4b4727b17abf8c731",
+        "accra-synth-10x10_abm_seed0003_day022.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day022.tif": "1a97de8c4371b29596eba1e925ad6380d5487f98de97222100dfe91b0184e3a1",
+        "accra-synth-10x10_abm_seed0003_day022_aquatic.json": "6dc273162c44cd398994fb789a7a1285520c14cbdd80f306ab46afa2adcfb86a",
+        "accra-synth-10x10_abm_seed0003_day023.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day023.tif": "bac74744144652f7c8bacecd2b19db7171193a89fcbdcf67b5226aaeb277f34a",
+        "accra-synth-10x10_abm_seed0003_day023_aquatic.json": "82d46d90d7250e3f339463240556a46f7b795481649af6962c456c921ae574bb",
+        "accra-synth-10x10_abm_seed0003_day024.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day024.tif": "0e4707442c86824e4f7779fe21f960de7821e4d42f5f66b4969d3951012c8814",
+        "accra-synth-10x10_abm_seed0003_day024_aquatic.json": "91a75c5110ca13b1c9cba5fcfb176c31c3dbd2f2448d6a80c65c5f82daf5c099",
+        "accra-synth-10x10_abm_seed0003_day025.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day025.tif": "0e4707442c86824e4f7779fe21f960de7821e4d42f5f66b4969d3951012c8814",
+        "accra-synth-10x10_abm_seed0003_day025_aquatic.json": "694e96e5e409ef583ea0c5d8346efefe777db80d41f1fe5f7e4c78f9b5da050e",
+        "accra-synth-10x10_abm_seed0003_day026.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day026.tif": "0e4707442c86824e4f7779fe21f960de7821e4d42f5f66b4969d3951012c8814",
+        "accra-synth-10x10_abm_seed0003_day026_aquatic.json": "c01cac31b9297b616228a174e048548b405df29f4f2dd26ed8c9f5d11927a0ec",
+        "accra-synth-10x10_abm_seed0003_day027.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day027.tif": "0e4707442c86824e4f7779fe21f960de7821e4d42f5f66b4969d3951012c8814",
+        "accra-synth-10x10_abm_seed0003_day027_aquatic.json": "00a35267634fcaf791eae05405973540b9b7b2196024b0c3c7dda593032d067c",
+        "accra-synth-10x10_abm_seed0003_day028.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day028.tif": "0e4707442c86824e4f7779fe21f960de7821e4d42f5f66b4969d3951012c8814",
+        "accra-synth-10x10_abm_seed0003_day028_aquatic.json": "2ea2136adc5b26b6bd4b1e8c2d11cd2df559689e8029c696607e8e4791006ace",
+        "accra-synth-10x10_abm_seed0003_day029.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day029.tif": "0e4707442c86824e4f7779fe21f960de7821e4d42f5f66b4969d3951012c8814",
+        "accra-synth-10x10_abm_seed0003_day029_aquatic.json": "6d1381365d856defeccdc12fe4be8b3a7cfb6fd2fab432beb897335197de7f31",
+        "accra-synth-10x10_abm_seed0003_day030.json": "8854e9d4fe133e821409bc6dac1b57e0505b3e3dea1bff1d3e9cbf2459d1c222",
+        "accra-synth-10x10_abm_seed0003_day030.tif": "9661534780c6b587208d7b0ed2b8c08ed67b0f7a46752f5745fa57ef0d1ab7c0",
+        "accra-synth-10x10_abm_seed0003_day030_aquatic.json": "0c882d14ed81ec517195164cf3ccd615474625467527ac5a4b79457d247c1f0e",
+        "accra-synth-10x10_abm_seed0003_foci.json": "e94ed0a6427e163555ba91a1185c02e5e229b781b7d40635f5e26872bf3ff7df",
+        "accra-synth-10x10_abm_seed0003_pool_metrics.json": "470913aa1540135fdbdca09ec6b175f2e02ba8b136e3489988a26c6767fbe127",
+        "accra-synth-10x10_abm_seed0003_run_manifest.json": "4a48a0238881495ae0d2f870c942793969376e6435d333c3412b7c9874c47d42",
+        "accra-synth-10x10_abm_seed0003_transmission.gif": "53fa051caf0d27b9f82bcb789f7dab8e67efcdcab332f3fcd10be4c19dcd6e7f",
+        "accra-synth-10x10_abm_seed0003_transmission.json": "a83869622b52ba1f8c3e08b11b680164487ed6e007cada60b47887c841a34989",
+        "accra-synth-10x10_abm_seed0003_transmission.tif": "b3545ddcc9dc097eb1a6a45bd46a0048d2d863a95926f120d4ddbcd1fcac3337",
+        "accra-synth-10x10_abm_seed0003_transmission_daily.json": "7e53509a5ba749c0c1d2d3f54e8ee7b0951ead606fd33e59f1bba41135164791",
+        "accra-synth-10x10_abm_seed0003_transmission_debug.jsonl": "f76c4e514cd8c7f42d590365880c9339cfd8959efa4059df82949746620f7bf1",
+        "swarm_sites.json": "8798a267365f3c3d1f0ed6fc6bc507e5601801bdd09664d7ee8705f6147105d8"
+      },
+      "sidecars": {
+        "accra-synth-10x10_abm_seed0003.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_cohort.json": {},
+        "accra-synth-10x10_abm_seed0003_day001.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day001_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day002.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day002_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day003.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day003_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day004.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day004_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day005.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day005_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day006.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day006_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day007.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day007_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day008.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day008_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day009.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day009_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day010.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day010_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day011.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day011_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day012.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day012_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day013.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day013_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day014.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day014_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day015.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day015_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day016.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day016_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day017.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day017_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day018.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day018_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day019.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day019_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day020.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day020_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day021.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day021_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day022.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day022_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day023.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day023_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day024.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day024_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day025.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day025_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day026.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day026_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day027.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day027_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day028.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day028_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day029.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day029_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_day030.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_day030_aquatic.json": {},
+        "accra-synth-10x10_abm_seed0003_foci.json": {},
+        "accra-synth-10x10_abm_seed0003_pool_metrics.json": {},
+        "accra-synth-10x10_abm_seed0003_run_manifest.json": {
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_transmission.json": {
+          "n_rollouts": 1,
+          "rollout_index": 0,
+          "seed": 3
+        },
+        "accra-synth-10x10_abm_seed0003_transmission_daily.json": {},
+        "swarm_sites.json": {}
+      }
     }
   },
   "verdicts": {}
