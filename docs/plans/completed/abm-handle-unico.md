@@ -295,3 +295,7 @@ El módulo enlaza el Arrow de Homebrew y pyarrow trae el suyo; en un proceso que
 * Un ensemble corre un proceso Python por rollout (semilla base + i). Cada rollout genera su propio campo de enjambres (corrección de la CLI vieja, commit `614d6fe`).
 * El harness de escenarios habla con el Handle directamente; S11 dio los mismos 32 veredictos que la CLI vieja.
 * Pendiente fuera de este plan: `AGENTS.md:234` sigue diciendo «calls C++ binary» (fichero protegido; la edición no se hizo). El mapa nuevo de la sección 11 no se publicó. Riesgo abierto: dos copias de Arrow en el proceso (ver «Hallazgo de la fase 3»); la corrección de fondo queda para un plan aparte.
+
+### Hallazgo de la fase 6: dos runtimes de OpenMP en el proceso
+
+torch trae su propio `libomp` y el módulo `mal_abm_state` enlaza el de Homebrew. En un proceso que importa torch y después usa el motor (cualquier uso, no solo los fallos), Python aborta con «Fatal Python error: Aborted». Con el hijo Python de antes no se veía, porque el motor corría en otro proceso. Afecta a una sesión de pytest que recoja los tests de entrenamiento junto a los del motor, y a cualquier programa que entrene y ejecute el ABM en el mismo proceso (`malariasim abm` y `malariasim train` son procesos distintos y no lo sufren). Mitigación aplicada: `KMP_DUPLICATE_LIB_OK=TRUE` en `mal-core/tests/conftest.py`; es el paliativo habitual y no una corrección. Corrección de fondo (plan aparte, junto con las dos copias de Arrow): que el módulo use el mismo runtime que torch o no dependa de OpenMP del sistema.
