@@ -101,7 +101,7 @@ Lenguaje de dominio. El motor es estocástico: cada ejecución fija la semilla e
 | Intento | Respuesta esperada |
 |---|---|
 | `no.existe.constante` = 1 | rechazo `NOT_FOUND` |
-| `pools.n0_per_km2` = 1 (constante que solo se lee al construir) | rechazo `READ_ONLY` |
+| `ingest.cell_size_hint_m` = 1 (constante que solo se lee al construir) | rechazo `READ_ONLY` |
 | `species.active.flight_speed_ms` = «rápido» (texto donde va un número) | rechazo `WRONG_TYPE` |
 
 *Entonces* cada intento se rechaza con el código de la tabla y el estado leído no cambia.
@@ -282,3 +282,4 @@ Al cerrar la fase 5 (en la fase 6) se publica un nuevo artifact que rehace el ma
 ### Hallazgo de la fase 0: el campo de enjambres de un ensemble (corregido)
 
 En la CLI vieja el campo de enjambres de un ensemble se generaba una sola vez con la semilla base y lo compartían todos los rollouts, de modo que el rollout k (k ≥ 2) no coincidía con una ejecución simple de la semilla base + k − 1 (en 30 días, 19 y 11 de sus 34 ficheros de datos). Se corrigió en el commit `614d6fe` (`run_cli.cpp`): cada rollout genera su campo con su propia semilla; el rollout 0 conserva `swarm_sites.json` y el rollout i escribe `swarm_sites_seed000i.json`. Una ejecución simple no cambia. Con la corrección, los 34 ficheros de datos de cada rollout coinciden con su ejecución simple, salvo `_transmission_debug.jsonl`, que guarda `n_rollouts` y por eso difiere; **S8 debe excluir ese fichero de la comparación de datos**. La referencia `ensemble3` se regeneró con el binario corregido.
+| 2026-12-12 | S5b | Constante de solo lectura: `pools.n0_per_km2`. | `ingest.cell_size_hint_m`. | `pools.n0_per_km2` dejó de ser de solo construcción (el registro de charcas se rederiva en el borde de día, `test_14_pool_user_edits.py`); el binding la acepta. `ingest.cell_size_hint_m` sí devuelve `READ_ONLY` (`test_07_constants_take_effect.py`). Corrección de un dato, no del comportamiento exigido. Pendiente de aprobación del autor. |

@@ -70,7 +70,7 @@ def test_S5_edit_in_the_middle_of_a_run(w):
 
 @pytest.mark.parametrize("path,value,code", [
     ("no.existe.constante", 1, "NOT_FOUND"),
-    ("pools.n0_per_km2", 1, "READ_ONLY"),
+    ("ingest.cell_size_hint_m", 1, "READ_ONLY"),
     ("species.active.flight_speed_ms", "rápido", "WRONG_TYPE"),
 ], ids=["not-found", "read-only", "wrong-type"])
 def test_S5b_rejected_edit(w, path, value, code):
