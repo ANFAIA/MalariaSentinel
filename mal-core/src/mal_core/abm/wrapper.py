@@ -1,56 +1,42 @@
-"""CppAbmWrapper — thin Python wrapper around the compiled C++ ABM binary."""
+"""The Python access to the ABM engine: builds the flags of a run and runs it in this process.
+
+``run_in_process`` drives the ``mal_abm_state`` Handle (``create_engine_cli``, day by day,
+``write_outputs``); an ensemble runs each member in its own process (``rollout_worker.launch``).
+There is no compiled binary and no subprocess on the single-run path.
+"""
 from __future__ import annotations
 import json
 import logging
 import re
-import subprocess
-import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable
+
+from .argv import argv_from_flags          # noqa: F401  (re-exported: the run's argv builder)
+from .rollout_worker import launch as _launch_process
+from .state_module import create_engine_cli_with_cause
 
 log = logging.getLogger(__name__)
 
 # The trained models q of the calibration package, one `<species row>.json` each (stage C2).
 DEFAULT_ROUND_MODEL_DIR = Path(__file__).resolve().parents[3] / "config" / "round_models"
 
-# Margin (s) over the run's time limit before a rollout's process is killed as hung.
-ROLLOUT_GUARD_S = 60.0
-
-
-def argv_from_flags(flags: dict[str, Any]) -> list[str]:
-    """The command-line arguments (``--name value``) of a flag dict, as ``run_cli`` reads them.
-
-    Keyword names become dashed flags; ``None`` values are dropped and booleans are passed only
-    when true (a switch, no value).
-    """
-    argv: list[str] = []
-    for name, value in flags.items():
-        if value is None:
-            continue
-        cli = f"--{name.replace('_', '-')}"
-        if isinstance(value, bool):
-            if value:
-                argv.append(cli)
-        else:
-            argv.extend([cli, str(value)])
-    return argv
-
 
 def run_in_process(
     flags: dict[str, Any],
-    observe: list[str] | None = None,
     timeout_s: float | None = None,
     clock: Callable[[], float] | None = None,
 ) -> dict[str, Any]:
     """Run one simulation in this process, through the ``mal_abm_state`` Handle.
 
-    The engine is built from the same argv the binary would get (``create_engine_cli``), its days
+    The engine is built from the same argv the command line takes (``create_engine_cli``), its days
     are run one by one and the final outputs are written by the code of the command line. Returns
-    the same shape as the binary route: ``stdout``, ``stderr`` and ``returncode``.
+    ``stdout``, ``stderr`` and ``returncode``.
 
     Failures (one rollout, this process):
+      * an engine refusal to start -> returncode 1, stderr ``rollout 1: no arrancó el motor: ...``
+        with the engine's cause;
       * an exception of the engine on day N -> returncode 1, stderr ``rollout 1: fallo del motor
         en el día N: ...``;
       * ``timeout_s`` reached at the end of a completed day (approximate: checked only at day
@@ -60,20 +46,16 @@ def run_in_process(
     ``clock`` (default ``time.monotonic``) is read once when the run starts and once per completed
     day; it exists so that the time limit can be tested with a fake clock.
 
-    ``observe=["emergence"]`` also records the first position of every adult that was not seeded
-    and writes ``<output stem>_api_observed.json`` (the pool scenarios read it).
-
     ``flags["n_rollouts"] > 1`` runs an ensemble: see ``_run_ensemble``.
     """
     n_rollouts = int(flags.get("n_rollouts") or 1)
     if n_rollouts > 1:
-        return _run_ensemble(flags, n_rollouts, observe, timeout_s)
-    return run_rollout(flags, observe=observe, timeout_s=timeout_s, clock=clock)
+        return _run_ensemble(flags, n_rollouts, timeout_s)
+    return run_rollout(flags, timeout_s=timeout_s, clock=clock)
 
 
 def run_rollout(
     flags: dict[str, Any],
-    observe: list[str] | None = None,
     timeout_s: float | None = None,
     clock: Callable[[], float] | None = None,
     index: int = 0,
@@ -95,21 +77,15 @@ def run_rollout(
     label = f"rollout {index + 1}"
     argv = argv_from_flags({k: v for k, v in flags.items() if k != "n_rollouts"})
     try:
-        engine = module.create_engine_cli(argv, rollout_index=index, n_rollouts=n_rollouts)
+        engine = create_engine_cli_with_cause(module, argv, rollout_index=index, n_rollouts=n_rollouts)
     except RuntimeError as exc:
         return {"stdout": "", "stderr": f"{label}: no arrancó el motor: {exc}", "returncode": 1}
 
-    obs: dict[str, Any] = {}
     completed = 0
     try:
-        seeded = len(engine.read_mosquitos()) if observe and "emergence" in observe else 0
-        first: dict[int, list[float]] = {}
         for day in range(1, days + 1):
             engine.run_until(day)
             completed = day
-            if observe and "emergence" in observe:
-                for row in engine.read_mosquitos():
-                    first.setdefault(row["id"], [float(row["pos_x_m"]), float(row["pos_y_m"])])
             if timeout_s is not None and day < days and now() - started >= timeout_s:
                 engine.stop_now()
                 engine = None                  # the handle closes the command-line run here
@@ -119,8 +95,6 @@ def run_rollout(
                                f"días completados de {days}; no se escribieron salidas"),
                     "returncode": 124,
                 }
-        if observe and "emergence" in observe:
-            obs["emergence_positions"] = [p for uid, p in sorted(first.items()) if uid >= seeded]
         engine.write_outputs()
     except RuntimeError as exc:
         if engine.is_broken():
@@ -129,37 +103,17 @@ def run_rollout(
             message = f"{label}: error al escribir las salidas tras {completed} días: {exc}"
         return {"stdout": "", "stderr": message, "returncode": 1}
     engine = None                              # the handle closes the command-line run here
-    if observe:
-        # An ensemble member writes its own file names: the output stem with the token `_seedNNNN`.
-        observed = Path(str(flags["output"])).with_suffix("")
-        if n_rollouts > 1:
-            observed = Path(f"{observed}_seed{index:04d}")
-        Path(f"{observed}_api_observed.json").write_text(json.dumps(obs))
     return {"stdout": "", "stderr": "", "returncode": 0}
 
 
-def _launch_rollout(index: int, n_rollouts: int, flags: dict[str, Any], observe: list[str] | None,
-                    timeout_s: float | None) -> dict[str, Any]:
-    """Run rollout ``index`` (0-based) of ``n_rollouts`` in its own Python process.
-
-    The process is ``python -m mal_core.abm.rollout_worker``; the flags, the observation list and the
-    time limit go to it as JSON on stdin. Returns ``{"returncode", "stdout", "stderr"}``. This is the
-    one place a rollout is launched: the tests replace it to inject a failure in one rollout.
-    """
-    payload = json.dumps({"flags": flags, "observe": observe, "timeout_s": timeout_s}, default=str)
-    guard = None if timeout_s is None else float(timeout_s) + ROLLOUT_GUARD_S
-    cmd = [sys.executable, "-m", "mal_core.abm.rollout_worker",
-           "--index", str(index), "--n-rollouts", str(n_rollouts)]
-    try:
-        proc = subprocess.run(cmd, input=payload, capture_output=True, text=True, timeout=guard, check=False)
-    except subprocess.TimeoutExpired:
-        return {"returncode": 124, "stdout": "",
-                "stderr": f"rollout {index + 1}: timeout: el proceso no terminó en {guard:g} s"}
-    return {"returncode": proc.returncode, "stdout": proc.stdout, "stderr": proc.stderr}
+def _launch_rollout(index: int, n_rollouts: int, flags: dict[str, Any], timeout_s: float | None) -> dict[str, Any]:
+    """Run rollout ``index`` (0-based) of ``n_rollouts`` in its own Python process
+    (``rollout_worker.launch``). Returns ``{"returncode", "stdout", "stderr"}``. This is the one place
+    an ensemble member is launched: the tests replace it to inject a failure in one rollout."""
+    return _launch_process(index, n_rollouts, flags, timeout_s)
 
 
-def _run_ensemble(flags: dict[str, Any], n_rollouts: int, observe: list[str] | None,
-                  timeout_s: float | None) -> dict[str, Any]:
+def _run_ensemble(flags: dict[str, Any], n_rollouts: int, timeout_s: float | None) -> dict[str, Any]:
     """Run the ``n_rollouts`` members in parallel, one process each (``_launch_rollout``).
 
     A failing member does not cancel the others: all of them finish, and their files stay in the
@@ -169,7 +123,7 @@ def _run_ensemble(flags: dict[str, Any], n_rollouts: int, observe: list[str] | N
     """
     results: dict[int, dict[str, Any]] = {}
     with ThreadPoolExecutor(max_workers=n_rollouts) as pool:
-        futures = {pool.submit(_launch_rollout, i, n_rollouts, flags, observe, timeout_s): i
+        futures = {pool.submit(_launch_rollout, i, n_rollouts, flags, timeout_s): i
                    for i in range(n_rollouts)}
         for future, i in futures.items():
             try:
@@ -189,147 +143,6 @@ def _run_ensemble(flags: dict[str, Any], n_rollouts: int, observe: list[str] | N
         messages.append(err)
     code = results[failed[0]]["returncode"]
     return {"stdout": "", "stderr": "\n".join(messages), "returncode": code if code > 0 else 1}
-
-
-class CppAbmWrapper:
-    """Thin Python wrapper that drives the compiled C++ ABM binary.
-
-    It locates the binary, translates keyword arguments into the
-    binary's command-line flags and runs it, returning the captured
-    process output.
-    """
-
-    def __init__(
-        self,
-        binary_path: Path | None = None,
-        worktree: str | Path | None = None,
-    ):
-        """Bind the wrapper to a binary, resolving one when none is given.
-
-        Args:
-            binary_path: explicit path to the compiled binary.
-            worktree: root of a worktree whose build directory may hold the
-                binary; used when the installed package does not ship one.
-        """
-        self.worktree = Path(worktree).resolve() if worktree else None
-        self.binary = binary_path or self._resolve_binary()
-        self._flags_schema: dict[str, dict[str, Any]] | None = None
-
-    def _resolve_binary(self) -> Path:
-        """Locate the compiled ABM binary.
-
-        Looks in the worktree (if given) and then in the installed package
-        directory, preferring the platform-named binary under ``bin/`` over
-        the generic one under ``build/src/``. Raises FileNotFoundError with
-        the compile command when no binary is found.
-        """
-        candidate_dirs: list[Path] = []
-        worktree = getattr(self, "worktree", None)
-        if worktree:
-            wt_abm = worktree / "mal-core" / "src" / "mal_core" / "abm"
-            if wt_abm.is_dir():
-                candidate_dirs.append(wt_abm)
-            elif (worktree / "CMakeLists.txt").is_file():
-                candidate_dirs.append(worktree)
-            else:
-                candidate_dirs.append(wt_abm)
-        pkg_dir = Path(__file__).parent
-        candidate_dirs.append(pkg_dir)
-
-        for base in candidate_dirs:
-            bin_path = base / "bin" / f"mal_abm_fast_{sys.platform}"
-            if bin_path.exists():
-                return bin_path
-            build_path = base / "build" / "src" / "mal_abm_fast"
-            if build_path.exists():
-                return build_path
-
-        err_hint = "malariasim abm --compile"
-        if worktree:
-            err_hint += f" --worktree {worktree}"
-        raise FileNotFoundError(f"ABM binary not found. Run: {err_hint}")
-
-    def _introspect_flags(self) -> dict[str, dict[str, Any]]:
-        """Parse the binary's ``--help`` output into a flag schema.
-
-        Returns a mapping of flag name (underscored) to its type, default
-        and help text. An empty mapping is returned when the binary cannot
-        be executed or times out.
-        """
-        try:
-            result = subprocess.run([str(self.binary), "--help"], capture_output=True, text=True)
-            output = result.stdout + result.stderr
-        except (subprocess.TimeoutExpired, FileNotFoundError):
-            return {}
-        flags: dict[str, dict[str, Any]] = {}
-        for match in re.finditer(r"--([\w-]+)\s+(?:<(\w+)>)?\s*(.*)", output):
-            name = match.group(1).replace("-", "_")
-            ftype = match.group(2) or "bool"
-            desc = match.group(3).strip()
-            tmap = {"int": int, "float": float, "str": str, "string": str, "bool": bool}
-            flags[name] = {"type": tmap.get(ftype, str), "default": None, "help": desc}
-        return flags
-
-    def run(self, _timeout: int | None = None, via_api: bool = False, observe: list[str] | None = None,
-            **flags) -> dict[str, Any]:
-        """Run the binary in its ``run`` subcommand with the given flags.
-
-        Keyword names become dashed command-line flags; ``None`` values are
-        dropped and booleans are passed only when true.
-
-        Returns:
-            A dict with the captured ``stdout``, ``stderr`` and the process
-            ``returncode``.
-        """
-        if self._flags_schema is None:
-            self._flags_schema = self._introspect_flags()
-        cmd = [str(self.binary), "run", *argv_from_flags(flags)]
-        if via_api:
-            return self._run_through_state_api(cmd[2:], int(flags["days"]), _timeout, observe,
-                                               str(Path(str(flags["output"])).with_suffix("")) + "_api_observed.json")
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=_timeout, check=False)
-        return {"stdout": result.stdout, "stderr": result.stderr, "returncode": result.returncode}
-
-    def _run_through_state_api(self, argv: list[str], days: int, timeout: int | None,
-                               observe: list[str] | None = None, observed_path: str | None = None) -> dict[str, Any]:
-        """The same run, built and written by the same C++ code (``run_cli``), but driven through the
-        state API (``mal_abm_state``): create the engine from the command-line arguments, run the days,
-        write the outputs. Done in a child process: the module links its own Arrow, which cannot share a
-        process with pyarrow."""
-        import json
-        import sys
-
-        build = Path(__file__).resolve().parent / "build" / "src"
-        code = (
-            "import sys, json\n"
-            f"sys.path.insert(0, {str(build)!r})\n"
-            "import mal_abm_state as m\n"
-            "a = json.loads(sys.stdin.read())\n"
-            "e = m.create_engine_cli(a['argv'])\n"
-            "obs = {}\n"
-            "if 'emergence' in a['observe']:\n"
-            "    seeded = len(e.read_mosquitos()); first = {}\n"
-            "    for d in range(1, a['days'] + 1):\n"
-            "        e.run_until(d)\n"
-            "        for r in e.read_mosquitos():\n"
-            "            first.setdefault(r['id'], [float(r['pos_x_m']), float(r['pos_y_m'])])\n"
-            "    obs['emergence_positions'] = [p for u, p in sorted(first.items()) if u >= seeded]\n"
-            "e.run_until(a['days'])\n"
-            "e.write_outputs()\n"
-            "if a['observe']:\n"
-            "    open(a['observed_path'], 'w').write(json.dumps(obs))\n"
-        )
-        result = subprocess.run([sys.executable, "-c", code],
-                                input=json.dumps({"argv": argv, "days": days, "observe": observe or [],
-                                                  "observed_path": observed_path}),
-                                capture_output=True, text=True, timeout=timeout, check=False)
-        return {"stdout": result.stdout, "stderr": result.stderr, "returncode": result.returncode}
-
-    def get_flags_schema(self) -> dict[str, dict[str, Any]]:
-        """Return the flag schema of the binary, introspecting it once."""
-        if self._flags_schema is None:
-            self._flags_schema = self._introspect_flags()
-        return self._flags_schema
 
 
 def validate_request(aoi: str, days: int, data_root: Path | None) -> None:
@@ -392,20 +205,16 @@ def run_abm_from_manifest(
     output_dir: str | Path | None = None,
     data_root: str | Path | None = None,
     timeout: int | None = None,
-    worktree: str | Path | None = None,
+    worktree: str | Path | None = None,   # no efecto: el motor corre en este proceso (la CLI lo pasa)
     scenario: str | None = None,
     use_lc_artifact: bool | None = None,
-    via_api: bool | None = None,
-    observe: list[str] | None = None,
     clock: Callable[[], float] | None = None,
     **kwargs,
 ) -> dict[str, Any]:
     """Run ABM using manifest to resolve data paths.
 
     Reads manifest, validates completeness, resolves paths, then runs the
-    simulation in this process through the ``mal_abm_state`` Handle
-    (``run_in_process``). ``via_api=False`` passed explicitly runs the compiled
-    binary instead (CppAbmWrapper); it is the alternative path until the binary is removed.
+    simulation in this process through the ``mal_abm_state`` Handle (``run_in_process``).
 
     Invalid requests (``days < 1``, an AOI that does not exist, a manifest without its required
     fields) raise ``ValueError`` before the engine is built. ``timeout`` (seconds) is the time limit
@@ -587,10 +396,6 @@ def run_abm_from_manifest(
     flags.update(kwargs)
 
     log.info("Running ABM for %s (year=%d, seed=%d)", aoi, year, seed)
-    if via_api is False:
-        wrapper = CppAbmWrapper(worktree=worktree)
-        result = wrapper.run(**flags, _timeout=timeout)
-    else:
-        result = run_in_process(flags, observe=observe, timeout_s=timeout, clock=clock)
+    result = run_in_process(flags, timeout_s=timeout, clock=clock)
 
     return {"output_path": str(output_path), **result}

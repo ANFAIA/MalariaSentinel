@@ -1,9 +1,8 @@
 """The default ABM route runs in this process through the ``mal_abm_state`` Handle.
 
 The three reference entries (standard, pools, transmission) run through ``run_abm_from_manifest``
-with the default ``via_api`` and must give the same files, byte for byte (SHA-256), as the
-frozen reference made with the old command-line binary (``tests/abm_unico/reference_hashes.json``).
-The binary is patched to fail: the default route must not run it.
+in this process and must give the same files, byte for byte (SHA-256), as the frozen reference made
+with the old command-line binary (``tests/abm_unico/reference_hashes.json``).
 """
 from __future__ import annotations
 
@@ -32,16 +31,7 @@ def _sha256(path: Path) -> str:
 
 
 @pytest.mark.parametrize("name", ["standard", "pools", "transmission"])
-def test_in_process_route_matches_frozen_reference(name, tmp_path, monkeypatch):
-    from mal_core.abm import wrapper
-    from mal_core.abm.tests.scenarios import harness
-
-    def _no_binary(self, *args, **kwargs):
-        raise AssertionError("the default route ran the compiled binary")
-
-    monkeypatch.setattr(wrapper.CppAbmWrapper, "run", _no_binary)
-    monkeypatch.setattr(harness, "ROUTE", "api")          # via_api=True in the harness: the default route
-
+def test_in_process_route_matches_frozen_reference(name, tmp_path):
     gen = _load_gen_reference()
     cfg = gen.ENTRIES[name]
     expected = json.loads(HASHES.read_text())["runs"][name]["files"]

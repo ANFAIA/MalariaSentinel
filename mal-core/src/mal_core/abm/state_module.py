@@ -17,8 +17,11 @@ from __future__ import annotations
 import importlib
 import os
 import sys
+import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 from types import ModuleType
+from typing import Any, Iterator
 
 MODULE_NAME = "mal_abm_state"
 STATE_DIR_ENV = "MAL_ABM_STATE_DIR"
@@ -69,3 +72,45 @@ def import_state_module() -> ModuleType:
         "Ejecuta `malariasim abm --compile` (requiere pybind11 y Python 3.12). "
         f"Último error: {last_error}"
     ) from last_error
+
+
+@contextmanager
+def _captured_stderr() -> Iterator[dict[str, str]]:
+    """Collect what the engine writes to the process's stderr (its ``std::cerr``, file descriptor 2).
+
+    The command-line run reports its own refusals there, before it throws an empty message; the text
+    is yielded as ``box["text"]`` once the block ends."""
+    box = {"text": ""}
+    sys.stderr.flush()
+    saved = os.dup(2)
+    with tempfile.TemporaryFile(mode="w+b") as tmp:
+        os.dup2(tmp.fileno(), 2)
+        try:
+            yield box
+        finally:
+            os.dup2(saved, 2)
+            os.close(saved)
+            tmp.seek(0)
+            box["text"] = tmp.read().decode("utf-8", errors="replace")
+
+
+def create_engine_cli_with_cause(module: Any, argv: list[str], **kwargs: Any) -> Any:
+    """``module.create_engine_cli(argv, **kwargs)``, with the engine's own cause in the error.
+
+    When the command-line run does not start, the binding raises a RuntimeError whose text has no
+    cause (the run wrote it to stderr). That text is appended to the message here, so every caller
+    that reports the error shows why the engine refused."""
+    refusal: RuntimeError | None = None
+    engine = None
+    with _captured_stderr() as box:
+        try:
+            engine = module.create_engine_cli(argv, **kwargs)
+        except RuntimeError as exc:
+            refusal = exc
+    cause = box["text"].strip()
+    if refusal is not None:
+        suffix = f" | causa del motor: {cause}" if cause else ""
+        raise RuntimeError(f"{refusal}{suffix}") from refusal
+    if cause:
+        sys.stderr.write(cause + "\n")
+    return engine

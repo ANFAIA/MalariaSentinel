@@ -359,14 +359,14 @@ void PoolRuntime::end_day(int day) {
     rain_mean_today_ = rain_.empty() ? 0.0 : rain_sum / static_cast<double>(rain_.size());
 
     const int from = spec_ ? spec_->observe_from_day : 0;
-    const bool observe = day >= from;
-    if (observe) ++observed_days_;
+    const bool observing = day >= from;
+    if (observing) ++observed_days_;
     wet_today_ = 0;
     constexpr uint16_t kMax = std::numeric_limits<uint16_t>::max();
     for (uint32_t id = 0; id < world_->size(); ++id) {
         const bool wet = world_->is_wet(id);
         if (wet) ++wet_today_;
-        if (!observe) continue;
+        if (!observing) continue;
         if (!wet) {
             wet_run_[id] = 0;
             continue;

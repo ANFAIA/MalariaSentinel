@@ -4,8 +4,7 @@ single access to the engine, over the compiled module `mal_abm_state`.
 Implemented: the engines day by day (open_engine ... release_all), the whole runs (run_abm,
 run_command for `abm`, write_outputs), the environment (read_bites*, compile_engine,
 module_importable, load_module_and_pyarrow).
-Still NotImplementedError: scenario_verdicts (fase 2) and the validate-* commands of run_command
-(S6b, pending a decision of the author).
+Still NotImplementedError: the validate-* commands of run_command (S6b, pending a decision of the author).
 
 Where the engines and runs come from:
 * `reference_field`: the spec of the reference field of the API tests (`BindingStateApi._reference_spec`,
@@ -194,7 +193,7 @@ class HandleDriver(AbmAccess):
     def _prepare_scenario(inp: Input, sid: str, data_root: Path) -> dict[str, Any]:
         """Write the scenario file of `sid` in the copy and declare it in the copy's manifest.
 
-        Returns the scenario's config_overrides and the observation list its pool expectations need."""
+        Returns the scenario's config_overrides."""
         from mal_core.abm.tests.scenarios import harness
 
         spec = harness.load_spec(sid)
@@ -210,18 +209,15 @@ class HandleDriver(AbmAccess):
         (aoi_dir / "scenarios").mkdir(parents=True, exist_ok=True)
         (aoi_dir / "scenarios" / f"{sid}.json").write_text(json.dumps(run_spec, indent=2))
         harness._declare(aoi_dir, sid, data_root)            # declared in the copy only
-        observe = (["emergence"] if any(e.get("kind") == "emergence_at_pool"
-                                        for e in run_spec.get("expectations", [])) else None)
-        return {"config_overrides": spec.get("config_overrides"), "observe": observe}
+        return {"config_overrides": spec.get("config_overrides")}
 
-    def _run_kwargs(self, inp: Input, rollouts: int, data_root: Path, out: Path, sid: str | None,
-                    observe: list[str] | None) -> dict[str, Any]:
+    def _run_kwargs(self, inp: Input, rollouts: int, data_root: Path, out: Path, sid: str | None) -> dict[str, Any]:
         """The arguments of run_abm_from_manifest of the reference runs (gen_reference)."""
         from mal_core.abm.tests.scenarios import harness
         kw: dict[str, Any] = dict(
             aoi=AOI, data_root=data_root, year=YEAR, month=MONTH, days=inp.days, seed=inp.seed,
             n_rollouts=rollouts, output_dir=out, bbox=harness.AOI_BBOX, scenario=sid,
-            enable_transmission=True, debug=bool(inp.opt("debug", False)), observe=observe)
+            enable_transmission=True, debug=bool(inp.opt("debug", False)))
         if inp.opt("max_population") is not None:
             kw["max_population"] = inp.opt("max_population")
         return kw
@@ -245,9 +241,8 @@ class HandleDriver(AbmAccess):
         from mal_core.abm.tests.scenarios import harness
         sid = self._scenario_id(inp)
         data_root, out = self._copy_aoi(tmp)
-        extra = self._prepare_scenario(inp, sid, data_root) if sid is not None else {
-            "config_overrides": None, "observe": None}
-        kw = self._run_kwargs(inp, 1, data_root, out, sid, extra["observe"])
+        extra = self._prepare_scenario(inp, sid, data_root) if sid is not None else {"config_overrides": None}
+        kw = self._run_kwargs(inp, 1, data_root, out, sid)
         consts_dir = tmp / "consts"
         with harness._constants_for(False, consts_dir), \
                 harness._spec_constants(extra["config_overrides"], consts_dir / (sid or "plain")):
@@ -310,11 +305,10 @@ class HandleDriver(AbmAccess):
         data_root, out = self._copy_aoi(tmp)
         sid = self._scenario_id(inp)
         try:
-            extra = self._prepare_scenario(inp, sid, data_root) if sid is not None else {
-                "config_overrides": None, "observe": None}
+            extra = self._prepare_scenario(inp, sid, data_root) if sid is not None else {"config_overrides": None}
         except (ValueError, RuntimeError) as e:
             return RunResult(exit_code=1, message=str(e), output_dir=str(out))
-        kw = self._run_kwargs(inp, rollouts, data_root, out, sid, extra["observe"])
+        kw = self._run_kwargs(inp, rollouts, data_root, out, sid)
         if timeout_s is not None:
             kw["timeout"] = timeout_s
         if clock_seconds_per_day is not None:

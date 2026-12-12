@@ -1,7 +1,7 @@
 """Generador de la referencia congelada de la CLI vieja (plan abm-handle-unico, sección 3/8).
 
-Ejecuta una entrada de referencia con el binario viejo a través del mismo camino que el
-harness de escenarios (``via_api=False``, es decir, el programa compilado) y guarda el
+Ejecuta una entrada de referencia por el camino en proceso (``run_abm_from_manifest``, el mismo que
+el harness de escenarios) y guarda el
 SHA-256 de cada fichero de salida y el contenido de los sidecars JSON en
 ``reference_hashes.json``.
 
@@ -12,8 +12,7 @@ Uso (desde mal-core):
     uv run python tests/abm_unico/gen_reference.py <entrada>
     uv run python tests/abm_unico/gen_reference.py verdicts
 
-``verdicts`` ejecuta las suites del harness de escenarios por la CLI vieja (ROUTE='cli') en
-una copia temporal del árbol y guarda ``reference_hashes.json["verdicts"]``: un veredicto por
+``verdicts`` ejecuta las suites del harness de escenarios en una copia temporal del árbol y guarda ``reference_hashes.json["verdicts"]``: un veredicto por
 escenario del catálogo (pasa, falla_esperado, informativo, omitido).
 """
 from __future__ import annotations
@@ -89,7 +88,7 @@ def _aoi_source(cfg: dict[str, Any]) -> Path:
 
 
 def _run_plain(cfg: dict[str, Any], data_root: Path, out_dir: Path, consts_dir: Path) -> None:
-    """A plain AOI run (no scenario) through the wrapper, with the harness's constants.
+    """A plain AOI run (no scenario) through the production entry point, with the harness's constants.
 
     The synthetic AOI takes the harness bbox (it is not in the catalog). The year is 2024.
     """
@@ -102,9 +101,9 @@ def _run_plain(cfg: dict[str, Any], data_root: Path, out_dir: Path, consts_dir: 
             aoi=cfg["aoi"], data_root=data_root, year=2024, **bbox_kw,
             month=cfg["month"], days=cfg["days"], seed=cfg["seed"],
             n_rollouts=cfg.get("n_rollouts", 1), output_dir=out_dir,
-            enable_transmission=True, debug=False, via_api=False, observe=None)
+            enable_transmission=True, debug=False)
     if result.get("returncode", 0) != 0:
-        raise RuntimeError(f"{cfg['aoi']} (plain): binary exited {result['returncode']}: "
+        raise RuntimeError(f"{cfg['aoi']} (plain): run exited {result['returncode']}: "
                            f"{result.get('stderr', '')[-800:]}")
 
 
@@ -182,10 +181,6 @@ def generate(name: str) -> dict[str, Any]:
     cfg = ENTRIES[name]
     aoi, sid = cfg["aoi"], cfg["scenario"]
 
-    # The harness runs the old CLI through the wrapper; importing it here keeps this
-    # script on exactly the route the harness uses.
-    from mal_core.abm.tests.scenarios import harness
-
     with tempfile.TemporaryDirectory(prefix="abm_unico_ref_") as tmp:
         tmp_path = Path(tmp)
         data_root = tmp_path / "data"
@@ -194,15 +189,10 @@ def generate(name: str) -> dict[str, Any]:
         out_dir.mkdir()
         consts_dir = tmp_path / "consts"
 
-        previous_route = harness.ROUTE
-        harness.ROUTE = "cli"                # via_api=False: the compiled program, as the harness does
-        try:
-            if sid is None:
-                _run_plain(cfg, data_root, out_dir, consts_dir)
-            else:
-                _run_scenario(cfg, data_root, out_dir, consts_dir)
-        finally:
-            harness.ROUTE = previous_route
+        if sid is None:
+            _run_plain(cfg, data_root, out_dir, consts_dir)
+        else:
+            _run_scenario(cfg, data_root, out_dir, consts_dir)
 
         files = {p.name: _sha256(p) for p in sorted(out_dir.iterdir()) if p.is_file()}
         sidecars = {n: json.loads((out_dir / n).read_text()) for n in files if n.endswith(".json")}
@@ -218,7 +208,7 @@ def generate(name: str) -> dict[str, Any]:
 # Veredictos de los escenarios del catálogo (S11, fase 0)
 #
 # Las suites del harness (test_scenarios.py, test_bite_scenarios.py, test_pool_scenarios.py)
-# se ejecutan con MAL_SCENARIO_ROUTE=cli en una copia temporal del árbol: sus fixtures
+# se ejecutan en una copia temporal del árbol: sus fixtures
 # regeneran el AOI sintético en runs/synthetic, y ese directorio no debe tocarse. Cada test se
 # asigna a un escenario por su parametrización ([E20]) o por su nombre (test_e20_...,
 # test_e_df_...). Un escenario recibe:
@@ -296,13 +286,12 @@ def generate_verdicts() -> tuple[dict[str, str], dict[str, set[str]]]:
         shutil.copytree(REPO / "data" / "accra-coastal-test",
                         dest / "data" / "accra-coastal-test", ignore=COPY_IGNORE)
         junit = tmp_path / "junit.xml"
-        env = {**os.environ, "MAL_SCENARIO_ROUTE": "cli", "PYTHONDONTWRITEBYTECODE": "1",
+        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1",
                "PYTHONPATH": os.pathsep.join([str(dest / "mal-core" / "src"),
                                               str(dest / "mal-commonlib" / "src")])}
         proc = subprocess.run(
             [sys.executable, "-m", "pytest", *VERDICT_SUITES, "-p", "no:cacheprovider", "-q",
              "-o", "junit_family=xunit2", f"--junitxml={junit}",
-             # fija la ruta del harness (h.ROUTE == "api") en lugar de comprobar un comportamiento
              "--deselect", "mal-core/src/mal_core/abm/tests/test_scenarios.py::"
              "test_e07_emergence_is_observable_through_the_state_api_without_debug"],
             cwd=dest, env=env, capture_output=True, text=True)

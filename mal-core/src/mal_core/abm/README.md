@@ -39,7 +39,7 @@ top-level `mal-abm-fast/` package no longer exists).
 | `include/mal_abm_fast/mobility_hash.hpp` | Daily mobility of people: hash, sex, displacement, away mask, position, indoor bit (pure functions) |
 | `src/*.cpp` | Implementations (engine loop, host landscape, aquatic cohorts, transmission, wind field, seeding |
 | `tests/test_*.cpp` | GoogleTest suites (climate, coordinator, eip, engine, env_reader, gonotrophic, host_cascade…) |
-| `wrapper.py` | `CppAbmWrapper` — the single Python access to the engine: builds the flags and drives the Handle (`mal_abm_state.Engine`) in the same process. No subprocess, no binary |
+| `wrapper.py` | The single Python access to the engine: builds the flags and drives the Handle (`mal_abm_state.Engine`) in the same process. No subprocess on the single-run path, no binary |
 | `runner.py` | Manifest-driven run orchestration (`run_abm_from_manifest()`) |
 | `compile.py` | Build entry point behind `malariasim abm --compile` (also the remote-VM build path, e.g. hetzner-run) |
 | `scripts/` | Input overlay / visualization utilities (hosts overlay, state/transmission visualization) |

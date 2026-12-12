@@ -50,7 +50,7 @@ def _run_ensemble_once(out_dir: Path, tmp: Path):
         return run_abm_from_manifest(
             aoi=cfg["aoi"], data_root=data_root, year=2024, month=cfg["month"], days=cfg["days"],
             seed=cfg["seed"], n_rollouts=cfg["n_rollouts"], output_dir=out_dir,
-            enable_transmission=True, debug=False, observe=None, **bbox_kw)
+            enable_transmission=True, debug=False, **bbox_kw)
 
 
 def _digests(out_dir: Path) -> dict[str, str]:
@@ -106,10 +106,10 @@ def test_b_failure_of_rollout_2_fails_the_command_and_keeps_the_others(clean_ens
 
     real_launch = wrapper._launch_rollout
 
-    def launch_with_rollout_2_failing(index, n_rollouts, flags, observe, timeout_s):
+    def launch_with_rollout_2_failing(index, n_rollouts, flags, timeout_s):
         if index == 1:                                   # rollout 2 (0-based index 1)
             return {"returncode": 1, "stdout": "", "stderr": "fallo inyectado en el lanzamiento"}
-        return real_launch(index, n_rollouts, flags, observe, timeout_s)
+        return real_launch(index, n_rollouts, flags, timeout_s)
 
     monkeypatch.setattr(wrapper, "_launch_rollout", launch_with_rollout_2_failing)
     out = tmp_path / "out"

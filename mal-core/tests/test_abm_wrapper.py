@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 import pytest
 
-from mal_core.abm.wrapper import CppAbmWrapper, run_in_process
+from mal_core.abm.wrapper import run_in_process
 
 
 class _FakeEngine:
@@ -40,22 +40,6 @@ def _record_argv(monkeypatch) -> list[list[str]]:
 
     monkeypatch.setattr(state_module, "import_state_module", lambda: _Module)
     return argvs
-
-
-def test_wrapper_resolve_binary_not_found(tmp_path):
-    """CppAbmWrapper._resolve_binary raises when no binary exists."""
-    # Create a wrapper with no binary_path to trigger _resolve_binary
-    # We mock the parent directory to a temp dir with no build/bin subdirs
-    wrapper = CppAbmWrapper.__new__(CppAbmWrapper)
-    # Override the file path resolution by patching __file__
-    import mal_core.abm.wrapper as mod
-    original_file = mod.__file__
-    try:
-        mod.__file__ = str(tmp_path / "wrapper.py")
-        with pytest.raises(FileNotFoundError, match="ABM binary not found"):
-            wrapper._resolve_binary()
-    finally:
-        mod.__file__ = original_file
 
 
 def test_wrapper_omits_none_flags(monkeypatch):

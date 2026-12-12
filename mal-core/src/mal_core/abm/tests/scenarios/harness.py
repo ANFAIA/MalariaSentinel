@@ -4,7 +4,7 @@ The flags of a run are resolved from the AOI's manifest (``resolve`` / ``resolve
 production wrapper reads); the argv is built by ``mal_core.abm.argv.argv_from_flags``; the engine is
 created with ``create_engine_cli(argv)``, advanced day by day, and its outputs are written by the code of
 the command line. The observables that the files do not carry are read from the engine. The harness has
-one route: it does not go through ``run_abm_from_manifest`` nor the wrapper.
+one route: it does not go through the production entry point of the runs.
 
 Step 0/1 scope: load and expand a scenario, run it, collect the observables
 the current chain exposes (daily cohort log, adult-cell COG bands, transmission
@@ -393,9 +393,9 @@ def _run_engine_once(
         flags = _scenario_flags(
             scenario_id, data_root, out_dir, days=int(eng_spec["days"]), seed=int(eng_spec["seed"]),
             month=month, enable_transmission=enable_transmission, debug=debug)
-        observe = (["emergence"] if any(e.get("kind") == "emergence_at_pool"
+        track = (["emergence"] if any(e.get("kind") == "emergence_at_pool"
                                         for e in run_spec.get("expectations", [])) else None)
-        _run_handle(flags, observe)
+        _run_handle(flags, track)
     except RuntimeError as exc:
         raise RuntimeError(f"{scenario_id}{'/' + label if label else ''}: {exc}") from exc
     finally:
@@ -472,19 +472,19 @@ def _scenario_flags(
     return flags
 
 
-def _run_handle(flags: dict[str, Any], observe: list[str] | None) -> None:
+def _run_handle(flags: dict[str, Any], track: list[str] | None) -> None:
     """One run in this process on the Handle, day by day, as the wrapper's rollout does it:
     ``create_engine_cli(argv)``, ``run_until(day)`` for each day, ``write_outputs()``, then the engine is
-    dropped (the command-line run closes there, so its debug log is complete). With ``observe`` the
+    dropped (the command-line run closes there, so its debug log is complete). With ``track`` the
     first position of every adult that was not seeded is written to ``<stem>_api_observed.json``.
     Raises ``RuntimeError`` (the engine's failure, naming the day) when the engine fails."""
     from mal_core.abm.argv import argv_from_flags
-    from mal_core.abm.state_module import import_state_module
+    from mal_core.abm.state_module import create_engine_cli_with_cause, import_state_module
 
     module = import_state_module()
     days = int(flags["days"])
-    engine = module.create_engine_cli(argv_from_flags(flags), rollout_index=0, n_rollouts=1)
-    emerged = bool(observe) and "emergence" in observe
+    engine = create_engine_cli_with_cause(module, argv_from_flags(flags), rollout_index=0, n_rollouts=1)
+    emerged = bool(track) and "emergence" in track
     first: dict[int, list[float]] = {}
     seeded = 0
     try:

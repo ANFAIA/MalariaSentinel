@@ -3,8 +3,7 @@
 These tests verify the *flag plumbing* and *chunking logic* without
 requiring a compiled C++ binary or real geospatial data. The default route runs the engine in
 this process through the ``mal_abm_state`` Handle: the tests replace the Handle's constructor by a
-recorder (``create_engine_cli``), so the argv is fixed and no engine runs. The binary route
-(``via_api=False``) is the one that still runs ``CppAbmWrapper``; it is patched as well.
+recorder (``create_engine_cli``), so the argv is fixed and no engine runs.
 """
 from __future__ import annotations
 
@@ -66,20 +65,13 @@ class TestFlagPlumbing:
         assert _value(argv, "--snapshot-every") == "1"
 
     def test_run_abm_passes_timeout(self):
-        """The binary route (via_api=False) forwards run_abm()'s timeout to the process runner."""
+        """run_abm()'s timeout reaches the in-process run as its time limit."""
         from mal_core.abm.runner import run_abm
 
-        with patch("mal_core.abm.runner.CppAbmWrapper") as MockWrapper:
-            mock_instance = MockWrapper.return_value
-            mock_instance.run.return_value = {
-                "stdout": "", "stderr": "", "returncode": 0,
-            }
-            run_abm(
-                aoi="ghana", year=2024, month=1,
-                days=7, seed=1, timeout=1200, via_api=False,
-            )
-            call_kwargs = mock_instance.run.call_args[1]
-            assert call_kwargs.get("_timeout") == 1200
+        with patch("mal_core.abm.runner.run_in_process",
+                   return_value={"stdout": "", "stderr": "", "returncode": 0}) as run:
+            run_abm(aoi="ghana", year=2024, month=1, days=7, seed=1, timeout=1200)
+        assert run.call_args.kwargs.get("timeout_s") == 1200
 
     def test_run_abm_output_dir_created(self):
         """Output directory should be created if it doesn't exist."""
@@ -158,18 +150,3 @@ class TestManifestWrapper:
         assert result["returncode"] == 0, result["stderr"]
         (argv,) = argvs
         assert _value(argv, "--snapshot-every") == "1"
-
-    def test_run_abm_passes_worktree(self):
-        """The binary route (via_api=False) passes worktree to CppAbmWrapper."""
-        from mal_core.abm.runner import run_abm
-
-        with patch("mal_core.abm.runner.CppAbmWrapper") as MockWrapper:
-            mock_instance = MockWrapper.return_value
-            mock_instance.run.return_value = {
-                "stdout": "", "stderr": "", "returncode": 0,
-            }
-            run_abm(
-                aoi="ghana", year=2024, month=1,
-                days=7, seed=1, worktree="/tmp/fake_worktree", via_api=False,
-            )
-            MockWrapper.assert_called_once_with(worktree="/tmp/fake_worktree")
