@@ -143,7 +143,7 @@ def test_e07_emergence_is_observable_through_the_state_api_without_debug():
     """GATE (E07 through the state API). The emergence positions need no ``--debug``: the run is driven
     through the API, which reads them from the engine; same expectation."""
     (run,) = runs_of("E07")
-    assert h.ROUTE == "api"
+    assert not hasattr(h, "ROUTE")          # one route only: the Handle, no alternative
     obs = h._collect_pool_observables(run.out_dir, int(run.spec["seed"]), run.spec)
     (res,) = h.evaluate(run.spec, obs)["expectations"]
     assert res["status"] == "pass", res
@@ -320,8 +320,9 @@ def _debug_run(scenario_id, tmp_path_factory_dir):
 
 
 def _parquet(run, kind):
-    import pyarrow.parquet as pq
-    return pq.read_table(next(run.out_dir.glob(f"*_{kind}.parquet"))).to_pandas()
+    """The Parquet file of one kind as a DataFrame, read in a child process: pyarrow loaded in this
+    process after a run on the Handle fails (ArrowKeyError), see ``harness._read_frame``."""
+    return h._read_frame(next(run.out_dir.glob(f"*_{kind}.parquet")))
 
 
 def _human_bites(run):

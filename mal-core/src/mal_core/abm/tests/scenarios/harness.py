@@ -1,10 +1,10 @@
-"""Scenario harness (plan 13.3.1): runs one scenario through the manifest route.
+"""Scenario harness (plan 13.3.1): runs one scenario directly on the ``mal_abm_state`` Handle.
 
-Route (identical to production): ``validate_completeness`` -> ``resolve`` ->
-``run_abm_from_manifest(..., scenario=<id>)``. The run itself is driven through the state API
-(``mal_abm_state.create_engine_cli``): the engine is built and the files are written by the very code of
-the command line (they are byte-identical, see S0a), and the observables that the files do not carry are
-read from the engine. ``MAL_SCENARIO_ROUTE=cli`` runs the compiled program instead.
+The flags of a run are resolved from the AOI's manifest (``resolve`` / ``resolve_scenario``, the keys the
+production wrapper reads); the argv is built by ``mal_core.abm.argv.argv_from_flags``; the engine is
+created with ``create_engine_cli(argv)``, advanced day by day, and its outputs are written by the code of
+the command line. The observables that the files do not carry are read from the engine. The harness has
+one route: it does not go through ``run_abm_from_manifest`` nor the wrapper.
 
 Step 0/1 scope: load and expand a scenario, run it, collect the observables
 the current chain exposes (daily cohort log, adult-cell COG bands, transmission
@@ -34,7 +34,8 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[6]
 SCENARIOS_DIR = Path(__file__).resolve().parent
-ROUTE = os.environ.get("MAL_SCENARIO_ROUTE", "api")     # "api": the state API drives the run; "cli": the program
+MAL_CORE_DIR = Path(__file__).resolve().parents[5]              # mal-core/
+DEFAULT_ROUND_MODEL_DIR = MAL_CORE_DIR / "config" / "round_models"  # the shipped models q (as the wrapper)
 AOI_SLUG = "accra-synth-10x10"
 AOI_BBOX = "-0.2,5.7,-0.10971147034573944,5.789842104336081"
 CELL_M = 1000.0                  # cell side of the synthetic AOI (m)
@@ -379,10 +380,8 @@ def _run_engine_once(
     month: int,
     debug: bool,
 ) -> None:
-    """One binary run through the manifest route with ``run_spec`` as the
-    scenario file the engine reads (``eng_spec`` supplies days and seed)."""
-    from mal_core.abm.wrapper import run_abm_from_manifest
-
+    """One run on the Handle with ``run_spec`` as the scenario file the engine reads
+    (``eng_spec`` supplies days and seed)."""
     # Regenerate the AOI scenario copy with the (possibly expanded) spec.
     aoi_dir = data_root / AOI_SLUG
     target = aoi_dir / "scenarios" / f"{scenario_id}.json"
@@ -391,29 +390,121 @@ def _run_engine_once(
     target.write_text(json.dumps(run_spec, indent=2))
     _declare(aoi_dir, scenario_id, data_root)
     try:
-        result = run_abm_from_manifest(
-            aoi=AOI_SLUG,
-            data_root=data_root,
-            scenario=scenario_id,
-            bbox=AOI_BBOX,
-            year=2024,
-            month=month,
-            days=int(eng_spec["days"]),
-            seed=int(eng_spec["seed"]),
-            output_dir=out_dir,
-            enable_transmission=enable_transmission,
-            debug=debug,
-            via_api=(ROUTE == "api"),
-            observe=(["emergence"] if any(e.get("kind") == "emergence_at_pool"
-                                          for e in run_spec.get("expectations", [])) else None),
-        )
+        flags = _scenario_flags(
+            scenario_id, data_root, out_dir, days=int(eng_spec["days"]), seed=int(eng_spec["seed"]),
+            month=month, enable_transmission=enable_transmission, debug=debug)
+        observe = (["emergence"] if any(e.get("kind") == "emergence_at_pool"
+                                        for e in run_spec.get("expectations", [])) else None)
+        _run_handle(flags, observe)
+    except RuntimeError as exc:
+        raise RuntimeError(f"{scenario_id}{'/' + label if label else ''}: {exc}") from exc
     finally:
         if original is not None:
             target.write_text(original)
-    if result.get("returncode", 0) != 0:
-        raise RuntimeError(
-            f"{scenario_id}{'/' + label if label else ''}: binary exited "
-            f"{result['returncode']}: {result.get('stderr', '')[-800:]}")
+
+
+def _scenario_flags(
+    scenario_id: str,
+    data_root: Path,
+    out_dir: Path,
+    *,
+    days: int,
+    seed: int,
+    month: int,
+    enable_transmission: bool,
+    debug: bool,
+    year: int = 2024,
+) -> dict[str, Any]:
+    """The flags of one run of ``scenario_id`` on the synthetic AOI, resolved from its manifest.
+
+    The keys are the ones the production wrapper resolves for a scenario run (env, hosts, wind, the
+    scenario file, the 100 m land-cover artefact when declared, the swarm-site field when declared, the
+    round models), so the argv is the one the command line receives. The manifest must already declare
+    ``scenario:<id>`` (``_declare``). Raises ``FileNotFoundError`` for a missing required input."""
+    from mal_core.download.catalog import INGEST_ARTIFACTS, resolve, resolve_scenario, resolve_swarm_sites
+    from mal_core.download.manifest import validate_completeness
+    from mal_core.ingest.daily_nc import validate_lc_class_fractions_100m
+
+    complete = validate_completeness(AOI_SLUG, data_root=data_root)
+    if complete:
+        raise FileNotFoundError(f"Missing required ABM data for AOI '{AOI_SLUG}': {complete}")
+    data_dir = data_root / AOI_SLUG
+    env_path = resolve(AOI_SLUG, INGEST_ARTIFACTS["env"].key, year=year, data_dir=data_dir, data_root=data_root)
+    if not env_path:
+        raise FileNotFoundError(f"No env data found for AOI '{AOI_SLUG}', year {year}")
+    hosts_path = resolve(AOI_SLUG, INGEST_ARTIFACTS["host_static"].key, data_dir=data_dir, data_root=data_root)
+    wind_path = resolve(AOI_SLUG, "wind", year=year, data_dir=data_dir, data_root=data_root)
+    scenario_path = resolve_scenario(AOI_SLUG, scenario_id, data_dir=data_dir, data_root=data_root)
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    output_path = out_dir / f"{AOI_SLUG}_abm_seed{seed:04d}.tif"
+    flags: dict[str, Any] = {
+        "aoi": AOI_SLUG,
+        "env": env_path,
+        "year": year,
+        "month": month,
+        "days": days,
+        "seed": seed,
+        "snapshot_every": 1,
+        "output": str(output_path),
+        "emit_cohort_log": str(out_dir / f"{AOI_SLUG}_abm_seed{seed:04d}_cohort.json"),
+    }
+    if enable_transmission:
+        flags["emit_transmission_log"] = str(out_dir / f"{AOI_SLUG}_abm_seed{seed:04d}_transmission_daily.json")
+    lc_path = resolve(AOI_SLUG, INGEST_ARTIFACTS["lc_class_fractions_100m"].key,
+                      data_dir=data_dir, data_root=data_root)
+    if lc_path:                                    # a scenario run on an AOI without it goes without
+        validate_lc_class_fractions_100m(lc_path)
+        flags["lc_class_fractions"] = lc_path
+    if hosts_path:
+        flags["hosts"] = hosts_path
+    if wind_path:
+        flags["wind_field"] = wind_path
+    flags["scenario"] = str(scenario_path)
+    swarm_sites_path = resolve_swarm_sites(AOI_SLUG, data_dir=data_dir, data_root=data_root)
+    if swarm_sites_path is not None:
+        flags["swarm_sites"] = str(swarm_sites_path)
+    flags["bbox"] = AOI_BBOX
+    flags["enable_transmission"] = enable_transmission
+    flags["debug"] = debug
+    if DEFAULT_ROUND_MODEL_DIR.is_dir():
+        flags["round_model_dir"] = str(DEFAULT_ROUND_MODEL_DIR)
+    return flags
+
+
+def _run_handle(flags: dict[str, Any], observe: list[str] | None) -> None:
+    """One run in this process on the Handle, day by day, as the wrapper's rollout does it:
+    ``create_engine_cli(argv)``, ``run_until(day)`` for each day, ``write_outputs()``, then the engine is
+    dropped (the command-line run closes there, so its debug log is complete). With ``observe`` the
+    first position of every adult that was not seeded is written to ``<stem>_api_observed.json``.
+    Raises ``RuntimeError`` (the engine's failure, naming the day) when the engine fails."""
+    from mal_core.abm.argv import argv_from_flags
+    from mal_core.abm.state_module import import_state_module
+
+    module = import_state_module()
+    days = int(flags["days"])
+    engine = module.create_engine_cli(argv_from_flags(flags), rollout_index=0, n_rollouts=1)
+    emerged = bool(observe) and "emergence" in observe
+    first: dict[int, list[float]] = {}
+    seeded = 0
+    try:
+        seeded = len(engine.read_mosquitos()) if emerged else 0
+        for day in range(1, days + 1):
+            engine.run_until(day)
+            if emerged:
+                for row in engine.read_mosquitos():
+                    first.setdefault(row["id"], [float(row["pos_x_m"]), float(row["pos_y_m"])])
+        engine.write_outputs()
+    except RuntimeError as exc:
+        if engine.is_broken():
+            raise RuntimeError(f"rollout 1: fallo del motor en el día {engine.broken_day()}: {exc}") from exc
+        raise RuntimeError(f"rollout 1: error al escribir las salidas: {exc}") from exc
+    finally:
+        engine = None                              # the handle closes the command-line run here
+    if emerged:
+        observed = Path(str(flags["output"])).with_suffix("")
+        positions = [p for uid, p in sorted(first.items()) if uid >= seeded]
+        Path(f"{observed}_api_observed.json").write_text(json.dumps({"emergence_positions": positions}))
 
 
 WIND_SCENARIOS = ("E18", "E19")
@@ -857,6 +948,22 @@ def _check(
     raise ValueError(f"unknown expectation kind {kind!r}")
 
 
+def _read_frame(path: Path):
+    """A Parquet file as a pandas DataFrame, read in a child process (``clean_parquet``).
+
+    Pandas must keep its strings as Python objects in this process: its default pyarrow-backed strings,
+    created after the Handle module (which links its own Arrow) has run, came out with garbled labels
+    (``KeyError: 'host'`` on a 12-column bites file; a ``[...]`` selection on a new frame failed the same
+    way even under ``option_context``). The option is set for the process, once it is needed here.
+    Plan abm-handle-unico, risk 1."""
+    import pandas as pd
+    from mal_core.abm.clean_parquet import read_parquet_clean_frame
+
+    if pd.get_option("mode.string_storage") != "python":
+        pd.set_option("mode.string_storage", "python")
+    return read_parquet_clean_frame(path)
+
+
 def _emergence_positions(out_dir: Path, stem: str, n_seeded: int) -> list[list[float]] | None:
     """(x, y) of the first appearance of every adult that was not seeded, from
     the ``--debug`` agents Parquet (the seeded adults hold the ``n_seeded``
@@ -865,9 +972,8 @@ def _emergence_positions(out_dir: Path, stem: str, n_seeded: int) -> list[list[f
     path = out_dir / f"{stem}_agents.parquet"
     if not path.exists():
         return None
-    from mal_core.abm.clean_parquet import read_parquet_clean_frame
 
-    t = read_parquet_clean_frame(path).sort_values(["day", "uid"])
+    t = _read_frame(path).sort_values(["day", "uid"])
     first = t.groupby("uid", sort=True).first()
     seeded = set(first.index[:n_seeded])
     return [[float(r.x_m), float(r.y_m)] for uid, r in first.iterrows()
@@ -953,11 +1059,10 @@ def swarm_metrics(out_dir: Path, stem: str, obs: dict[str, Any]) -> dict[str, fl
     bites_p, mating_p, agents_p = (out_dir / f"{stem}_{k}.parquet" for k in ("bites", "mating", "agents"))
     if not (bites_p.exists() and mating_p.exists() and agents_p.exists()):
         return out
-    from mal_core.abm.clean_parquet import read_parquet_clean_frame
 
-    bites = read_parquet_clean_frame(bites_p)
-    mating = read_parquet_clean_frame(mating_p)
-    agents = read_parquet_clean_frame(agents_p)
+    bites = _read_frame(bites_p)
+    mating = _read_frame(mating_p)
+    agents = _read_frame(agents_p)
     human = bites[bites["host"] == "HUMAN"]
     evening = float((human["phase"] == EVENING_PHASE).sum())
     out["human_landings"] = float(len(human))
@@ -1019,9 +1124,7 @@ def _collect_pool_observables(out_dir: Path, seed: int, spec: dict[str, Any]) ->
     obs["metrics"].update(bite_metrics(obs))
     bites_file = out_dir / f"{stem}_bites.parquet"
     if bites_file.exists():
-        from mal_core.abm.clean_parquet import read_parquet_clean_frame
-
-        obs["metrics"].update(concentration_metrics(read_parquet_clean_frame(bites_file)))
+        obs["metrics"].update(concentration_metrics(_read_frame(bites_file)))
 
 
     obs["metrics"].update(swarm_metrics(out_dir, stem, obs))

@@ -484,7 +484,44 @@ class HandleDriver(AbmAccess):
             rows += read_parquet_clean(p)
         return rows
 
-    scenario_verdicts = _later("scenario_verdicts", "fase 2 (harness directo al Handle)")
+    def scenario_verdicts(self, ids: tuple[str, ...]) -> dict[str, str]:
+        """The verdict of each scenario id, by the route of the Handle (the harness runs the scenarios
+        directly on `mal_abm_state`). The scenario suites run in a temporary copy of the tree, with the
+        same suites, copies and classification as `gen_reference.verdicts` (imported, not copied): the
+        outcome of each test is counted for the scenario it covers, and `_verdict` decides."""
+        import gen_reference as g                 # tests/abm_unico: the reference generator (read-only use)
+
+        module_dir = next((d for d in (BUILD_DIR.parent.parent / "bin", BUILD_DIR)
+                           if d.is_dir() and any(d.glob("mal_abm_state*"))), BUILD_DIR)
+        with tempfile.TemporaryDirectory(prefix="abm_unico_verdicts_") as tmp:
+            dest = Path(tmp) / "tree"
+            for rel in g.COPY_TREES:
+                shutil.copytree(g.REPO / rel, dest / rel, ignore=g.COPY_IGNORE)
+            shutil.copytree(g.REPO / "data" / "accra-coastal-test",
+                            dest / "data" / "accra-coastal-test", ignore=g.COPY_IGNORE)
+            junit = Path(tmp) / "junit.xml"
+            env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "MAL_ABM_STATE_DIR": str(module_dir),
+                   "PYTHONPATH": os.pathsep.join([str(dest / "mal-core" / "src"),
+                                                  str(dest / "mal-commonlib" / "src")])}
+            proc = subprocess.run(
+                [sys.executable, "-m", "pytest", *g.VERDICT_SUITES, "-p", "no:cacheprovider", "-q",
+                 "-o", "junit_family=xunit2", f"--junitxml={junit}"],
+                cwd=dest, env=env, capture_output=True, text=True)
+            if not junit.exists():
+                raise RuntimeError(f"pytest no produjo informe JUnit; cola de stderr:\n{proc.stderr[-1500:]}")
+            outcomes = g._outcomes(junit)
+        covered: dict[str, set[str]] = {sid: set() for sid in ids}
+        for name, outcome in outcomes:
+            sid = g._scenario_of(name)
+            if sid in covered:
+                covered[sid].add(outcome)
+        verdicts: dict[str, str] = {}
+        for sid in ids:
+            if sid not in g.catalog_ids():        # not in the catalogue (E23, E29-E39): no verdict, as in the reference
+                continue
+            spec = json.loads((g.REPO / g.SCENARIOS_REL / f"{sid}.json").read_text())
+            verdicts[sid] = g._verdict(covered[sid], spec.get("mode"))
+        return verdicts
 
     def compile_engine(self, missing: str | None) -> RunResult:
         from mal_core.abm.compile import check_state_module_prerequisites, compile_abm

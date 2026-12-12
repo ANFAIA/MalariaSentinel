@@ -19,7 +19,7 @@ from mal_core.abm.calibration.q_package import people as ppl
 from mal_core.abm.calibration.q_package.engine_io import (
     REPO_ROOT, Workspace, constants_text, run_engine, scenario_spec)
 
-needs_binary = pytest.mark.skipif(sys.platform != "darwin", reason="binary is mal_abm_fast_darwin")
+needs_binary = pytest.mark.skipif(sys.platform != "darwin", reason="the mal_abm_state module is built for darwin")
 GROUPS = {"coluzzii": ("coluzzii",), "gambiae_ss": ("gambiae_ss", "funestus")}
 
 
