@@ -74,15 +74,19 @@ def test_cli_does_not_expose_simulate_option():
 
 # --- import_state_module ------------------------------------------------------------------------
 
-def _clear_module(monkeypatch):
+@pytest.fixture
+def isolated_state_module(monkeypatch):
+    """Clear mal_abm_state from sys.modules for the test, and drop whatever the test
+    imported so a stub (e.g. a fake module in tmp_path) never leaks into later tests."""
     monkeypatch.delitem(sys.modules, state_mod.MODULE_NAME, raising=False)
     monkeypatch.delenv(state_mod.STATE_DIR_ENV, raising=False)
     monkeypatch.setattr(sys, "path", list(sys.path))
+    yield
+    sys.modules.pop(state_mod.MODULE_NAME, None)
 
 
-def test_import_from_env_dir(monkeypatch, tmp_path):
+def test_import_from_env_dir(monkeypatch, tmp_path, isolated_state_module):
     (tmp_path / "mal_abm_state.py").write_text('MARK = "env"\n')
-    _clear_module(monkeypatch)
     monkeypatch.setenv(state_mod.STATE_DIR_ENV, str(tmp_path))
     monkeypatch.setattr(state_mod, "BIN_DIR", tmp_path / "no-bin")
     monkeypatch.setattr(state_mod, "BUILD_SRC_DIR", tmp_path / "no-build")
@@ -91,19 +95,17 @@ def test_import_from_env_dir(monkeypatch, tmp_path):
     assert mod.MARK == "env"
 
 
-def test_import_returns_built_module_from_build_src(monkeypatch):
+def test_import_returns_built_module_from_build_src(monkeypatch, isolated_state_module):
     built = list(state_mod.BUILD_SRC_DIR.glob("mal_abm_state*"))
     if not built:
         pytest.skip("mal_abm_state not built under abm/build/src in this checkout")
-    _clear_module(monkeypatch)
     monkeypatch.setattr(state_mod, "BIN_DIR", state_mod.BIN_DIR / "absent-for-test")
 
     mod = state_mod.import_state_module()
     assert mod.__name__ == "mal_abm_state"
 
 
-def test_import_error_tells_user_to_compile(monkeypatch, tmp_path):
-    _clear_module(monkeypatch)
+def test_import_error_tells_user_to_compile(monkeypatch, tmp_path, isolated_state_module):
     monkeypatch.setattr(state_mod, "BIN_DIR", tmp_path / "bin")
     monkeypatch.setattr(state_mod, "BUILD_SRC_DIR", tmp_path / "build" / "src")
 

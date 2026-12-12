@@ -125,11 +125,10 @@ def compile_abm(
     verbose: bool = False,
     simulate_missing: str | None = None,
 ) -> tuple[bool, str]:
-    """Compile the C++ ABM binary (mal_abm_fast) and the mal_abm_state module.
+    """Compile the C++ ABM engine and the pybind11 ``mal_abm_state`` module.
 
-    Both artefacts are copied to ``bin_dir``: the binary as
-    ``mal_abm_fast_<platform>`` and the pybind11 module under its own
-    (ABI-tagged) file name, which ``state_module.import_state_module`` finds.
+    The module is copied to ``bin_dir`` under its own (ABI-tagged) file name,
+    which ``state_module.import_state_module`` finds. No executable is produced.
 
     Args:
         worktree: Optional path to a gawt worktree root or ABM source directory.
@@ -142,8 +141,8 @@ def compile_abm(
             prerequisite check to fail. Not exposed by the CLI.
 
     Returns:
-        (success, message). On success the message is the binary path followed by
-        the state module path; on failure it explains what went wrong.
+        (success, message). On success the message is the state module path; on
+        failure it explains what went wrong.
     """
     problem = check_state_module_prerequisites(simulate_missing)
     if problem:
@@ -223,20 +222,6 @@ def compile_abm(
     except OSError as e:
         return False, f"Failed to execute cmake build: {e}"
 
-    # Locate the built binary
-    candidate_bins = [
-        build_dir / "src" / "mal_abm_fast",
-        build_dir / "mal_abm_fast",
-    ]
-    built_bin: Path | None = None
-    for cand in candidate_bins:
-        if cand.is_file():
-            built_bin = cand
-            break
-
-    if not built_bin:
-        return False, f"Build succeeded but binary not found in {build_dir / 'src'}"
-
     # The prerequisite check above passed, so a missing state module means CMake
     # did not find pybind11 (e.g. no -Dpybind11_DIR): fail instead of skipping it.
     state_built = _find_state_module(build_dir)
@@ -249,25 +234,15 @@ def compile_abm(
 
     bin_dir.mkdir(parents=True, exist_ok=True)
 
-    # Copy the state module next to the binary, keeping its ABI-tagged name.
+    # Copy the state module into bin/, keeping its ABI-tagged name.
     dest_state = bin_dir / state_built.name
     try:
         shutil.copy2(state_built, dest_state)
     except OSError as e:
         return False, f"Could not copy {state_built} to {dest_state}: {e}"
 
-    # Copy binary to bin/mal_abm_fast_<platform>
-    dest_bin = bin_dir / f"mal_abm_fast_{sys.platform}"
-    try:
-        shutil.copy2(built_bin, dest_bin)
-        dest_bin.chmod(0o755)
-    except OSError as e:
-        log.warning("Could not copy binary to %s: %s", dest_bin, e)
-        # Fall back to returning the built binary directly
-        return True, f"{built_bin} (state module: {dest_state})"
-
-    log.info("state module copied to %s", dest_state)
-    return True, f"{dest_bin} (state module: {dest_state})"
+    log.info("mal_abm_state module copied to %s", dest_state)
+    return True, f"mal_abm_state module: {dest_state}"
 
 
 def _main() -> None:  # pragma: no cover — thin runner evaluated from a CLI toolchain

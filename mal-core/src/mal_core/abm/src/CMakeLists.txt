@@ -1,4 +1,5 @@
-# src/CMakeLists.txt — mal_abm_fast core library + CLI binary
+# src/CMakeLists.txt — mal_abm_fast core library. The mal_abm_fast CLI binary
+# was retired in phase 4a; main.cpp stays on disk until phase 5 and is not built.
 
 add_library(mal_abm_fast_core STATIC
     run_cli.cpp
@@ -50,11 +51,6 @@ target_link_libraries(mal_abm_fast_core PUBLIC Arrow::arrow_shared Parquet::parq
 if(OpenMP_CXX_FOUND)
     target_link_libraries(mal_abm_fast_core PUBLIC OpenMP::OpenMP_CXX)
 endif()
-
-add_executable(mal_abm_fast main.cpp)
-target_link_libraries(mal_abm_fast
-    PRIVATE mal_abm_fast_core mal_abm_fast::warnings CLI11::CLI11
-)
 
 # Plan constants-yaml test 4: config parity tool (JSON dump of the parsed
 # model constants for the py⇄C++ parity test).
