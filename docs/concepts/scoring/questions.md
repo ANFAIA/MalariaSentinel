@@ -220,7 +220,7 @@ recorded in the `skipped` map, not in `gates`.
 
 **Q21. Why is G6's validity rule "finite and ≥ 0" rather than "in [0, 1]"?**
 Citation: `mal-core/src/mal_core/scoring/scorers/gates.py:35-40`, `:65-66`;
-`mal-core/src/mal_core/abm/src/main.cpp:387-390`;
+`mal-core/src/mal_core/abm/src/run_cli.cpp:574-576`;
 `mal-core/src/mal_core/abm/src/output_contract.cpp:5-9`.
 Answer: because the state COG changed contract: under contract 5.0 the single band
 is a **raw per-cell adult count** (`adult_cell_count`; the two-band layout of
@@ -245,9 +245,9 @@ what the engine writes?**
 Citation: `mal-core/src/mal_core/scoring/scorers/d1_habitat_occupancy.py`;
 `mal-core/src/mal_core/scoring/scorers/d5_morans.py:70-71`;
 `mal-core/src/mal_core/scoring/scorers/d8_coupling.py`;
-`mal-core/src/mal_core/abm/src/main.cpp:387-390`.
+`mal-core/src/mal_core/abm/src/run_cli.cpp:574-576`.
 Answer: **resolved (contract 5.0).** The engine writes one band, band 1 =
-`adult_cell_count` (raw adults at their current cell; `main.cpp:386-390`,
+`adult_cell_count` (raw adults at their current cell; `run_cli.cpp:574-576`,
 `wire.hpp:175`). The habitat/suitability reading of the earlier two-band
 layout is gone with the second band. The scorers now match it as follows:
 D5 computes Moran's I on band 1 and its docstring says so (`d5_morans.py:1-10`);
@@ -386,14 +386,14 @@ temperature 0 with a per-request timeout (default 180 s), default model
 
 **Q37. Is the LLM prompt consistent with the current system?**
 Citation: `mal-core/src/mal_core/scoring/prompts/llm_verdict.md:1-13`,
-`:71-79`; `mal-core/src/mal_core/abm/src/main.cpp:387-390`;
+`:71-79`; `mal-core/src/mal_core/abm/src/run_cli.cpp:574-576`;
 `mal-core/src/mal_core/scoring/registry.py:53-67`.
 Answer: **open.** The prompt still describes "the 10-dimension deterministic
 scorecard" (`prompts/llm_verdict.md:3-4`) while the registry now holds
 thirteen composite dimensions, and its "Density band means" table describes
 band 1 as "Larval habitat (1)" saturated at 1.0 and band 2 as "Adult density
 (2)" normalised 0–0.5 (`prompts/llm_verdict.md:71-79`), which contradicts
-contract 4.0's raw adult counts (`main.cpp:387-390`). The judge is therefore
+contract 4.0's raw adult counts (`run_cli.cpp:574-576`). The judge is therefore
 prompted against a stale description of the scorecard it is judging.
 
 ### G. What is NOT implemented (declaration of absences)

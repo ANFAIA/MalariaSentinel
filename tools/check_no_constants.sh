@@ -87,6 +87,13 @@ check_absent() {
     return 0
 }
 T07_ABM=mal-core/src/mal_core/abm
+# The CLI checks below read the command-line run (RunSession, run_cli.cpp).
+# A missing target must fail: grep and awk with 2>/dev/null would pass silently.
+T07_CLI="$T07_ABM/src/run_cli.cpp"
+if [ ! -f "$T07_CLI" ]; then
+    echo "HIT [CLI target missing: $T07_CLI]"
+    exit 1
+fi
 check_absent "$T07_ABM/include/mal_abm_fast/transmission.hpp" \
     '(beta_hv|beta_vh|human_incubation_days|human_infectious_days|immunity_duration_days|initial_human_prevalence|initial_vector_infected_frac)[[:space:]]*=[[:space:]]*[0-9]|eip_base_temp|eip_threshold_gd' \
     'transmission literals'
@@ -110,10 +117,10 @@ check_absent "$T07_ABM/src/host_landscape.cpp" \
 check_absent "$T07_ABM/src/engine.cpp" \
     'set_current_hour\([0-9]' 'engine flight hour literal'
 # task-02: single-source collisions must not regress (C1/C3/C4/C5/C7/C8/C9).
-check_absent "$T07_ABM/src/main.cpp" \
+check_absent "$T07_CLI" \
     '(beta_hv|beta_vh|human_incubation_days|human_infectious_days|immunity_duration_days|initial_human_prevalence|initial_vector_infected_frac|transmission_focus_threshold)[[:space:]]*=[[:space:]]*[0-9]' \
     'CLI model-value defaults (same line)'
-check_absent "$T07_ABM/src/main.cpp" \
+check_absent "$T07_CLI" \
     'resolution_m[[:space:]]*=[[:space:]]*[0-9]+[[:space:]]*;' \
     'CLI AOI resolution literal'
 # Multiline assignment: "name =" at EOL followed by a numeric literal.
@@ -121,7 +128,7 @@ check_absent "$T07_ABM/src/main.cpp" \
 _hits=$(awk '
   /(beta_hv|beta_vh|human_incubation_days|human_infectious_days|immunity_duration_days|initial_human_prevalence|initial_vector_infected_frac|transmission_focus_threshold|resolution_m)[[:space:]]*=[[:space:]]*$/ {pend=NR}
   pend && NR>pend && NR<=pend+2 && /^[[:space:]]*-?[0-9]/ {print FILENAME":"pend"-"NR": multiline literal"; pend=0}
-' "$T07_ABM/src/main.cpp" 2>/dev/null || true)
+' "$T07_CLI" 2>/dev/null || true)
 [ -n "$_hits" ] && { echo "HIT [CLI model-value defaults (multiline)]:"; echo "$_hits" | head -4; fail=1; }
 # Numeric ->default_val(...) inside a transmission value option block.
 # The option name may sit on the line after `add_option(` (reviewer-proved
@@ -134,7 +141,7 @@ _hits=$(awk '
   }
   pend && NR<=pend+2 && /--(beta-hv|beta-vh|human-incubation-days|human-infectious-days|immunity-duration-days|initial-human-prevalence|initial-vector-infected-frac|transmission-focus-threshold)/ {flag=1; pend=0}
   flag && /default_val\([[:space:]]*-?[0-9]/ {print FILENAME":"NR": "$0}
-' "$T07_ABM/src/main.cpp" 2>/dev/null || true)
+' "$T07_CLI" 2>/dev/null || true)
 [ -n "$_hits" ] && { echo "HIT [CLI numeric default_val on transmission option]:"; echo "$_hits" | head -4; fail=1; }
 # Python CLI must not pin transmission model values either (C1 entrypoint).
 check_absent "mal-core/src/mal_core/cli.py" \

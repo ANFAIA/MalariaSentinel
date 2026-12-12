@@ -100,8 +100,8 @@ configuration, not type them.
 
 8. **What are the ABM's own file-name conventions that this discovery relies
    on?**
-   Citation: `mal-core/src/mal_core/abm/src/main.cpp:183` (`<stem>_dayNNN.tif`);
-   `mal-core/src/mal_core/abm/src/main.cpp:228` (`<stem>_dayNNN.tif` for the
+   Citation: `mal-core/src/mal_core/abm/src/run_cli.cpp:184` (`<stem>_dayNNN.tif`);
+   `mal-core/src/mal_core/abm/src/run_cli.cpp:229` (`<stem>_dayNNN.tif` for the
    transmission raster too).
    Answer: both the state and the transmission series are `<stem>_dayNNN.tif`;
    the two are told apart only by the substring `transmission` in the file name.

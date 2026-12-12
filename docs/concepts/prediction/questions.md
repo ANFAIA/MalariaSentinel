@@ -162,12 +162,12 @@ Answer: hardcoded candidate list plus an explicit override
 
 **Q15. What are the names of the snapshot files the stage expects, and who
 writes them?**
-Citation: `mal-core/src/mal_core/abm/src/main.cpp:169-183`
-(`rollout_day_path`: `<stem>_dayNNN.tif`); `mal-core/src/mal_core/abm/src/main.cpp:218-230`
+Citation: `mal-core/src/mal_core/abm/src/run_cli.cpp:174-186`
+(`rollout_day_path`: `<stem>_dayNNN.tif`); `mal-core/src/mal_core/abm/src/run_cli.cpp:219-231`
 (`rollout_transmission_day_path`: `<stem>_dayNNN.tif` for transmission);
-`mal-core/src/mal_core/abm/src/main.cpp:1203-1216` (per-day state snapshots
+`mal-core/src/mal_core/abm/src/run_cli.cpp:1478-1492` (per-day state snapshots
 are written only when `--snapshot-every > 0`, whose default is 0 —
-`main.cpp:409`); `mal-core/src/mal_core/abm/src/main.cpp:806-809`
+`run_cli.cpp:749-752`); `mal-core/src/mal_core/abm/src/run_cli.cpp:915-918`
 (`--transmission-snapshot-every` default 0 = final snapshot only).
 Answer: with the default CLI flags the ABM writes **only the final** state
 raster and the final transmission raster; the per-day files that the loader
@@ -192,7 +192,7 @@ chosen vector snapshot — see part (c).
 is lost?**
 Citation: `mal-core/src/mal_core/prediction/state_loader.py:91-107` and
 `env_loader.py:67-83` (both `rasterio.warp.reproject` with
-`Resampling.bilinear` onto `from_bounds(aoi.bbox, W, H)`); `mal-core/src/mal_core/abm/src/main.cpp:1203`
+`Resampling.bilinear` onto `from_bounds(aoi.bbox, W, H)`); `mal-core/src/mal_core/abm/src/run_cli.cpp:1486`
 (the source is the ABM's own 1 km grid).
 Answer: bilinear resampling onto the AOI grid defined by the AOI registry and
 the scale's resolution. Bilinear interpolation of **raw adult counts**
@@ -606,7 +606,7 @@ Concrete, checkable items for "the `prediction` document is done":
 
 4. **Transmission raster vs. vector snapshot are not necessarily from the
    same day.** With the default `--transmission-snapshot-every 0`
-   (`mal-core/src/mal_core/abm/src/main.cpp:806-809`) only the *final*
+   (`mal-core/src/mal_core/abm/src/run_cli.cpp:915-918`) only the *final*
    transmission raster exists, and the loader's last-resort glob
    (`mal-core/src/mal_core/prediction/state_loader.py:124-127`) will pick it
    up while the vector snapshot is the nearest day to `month × 30`. Should

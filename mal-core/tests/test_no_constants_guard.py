@@ -7,6 +7,7 @@ synthetic tree, so a future pattern removal cannot pass silently.
 Gaps covered (task-02 review §R2.6 items 1 and the ``np.full`` miss):
   * ``np.full((...), -9999.0)`` in the low-level loaders;
   * ``add_option(`` with the option name on the following line.
+The CLI checks read ``run_cli.cpp`` (RunSession), and a missing file fails.
 """
 from __future__ import annotations
 
@@ -23,6 +24,9 @@ def _run_guard(root: Path) -> subprocess.CompletedProcess:
         capture_output=True, text=True, check=False)
 
 
+CLI_REL = "mal-core/src/mal_core/abm/src/run_cli.cpp"
+
+
 def _fake_root(tmp_path: Path) -> Path:
     for sub in (
         "mal-commonlib/src/mal_commonlib/data/loaders",
@@ -36,6 +40,7 @@ def _fake_root(tmp_path: Path) -> Path:
         "mal-core/src/mal_core/prediction",
     ):
         (tmp_path / sub).mkdir(parents=True, exist_ok=True)
+    (tmp_path / CLI_REL).write_text("", encoding="utf-8")
     return tmp_path
 
 
@@ -43,6 +48,16 @@ def test_clean_synthetic_tree_passes(tmp_path):
     res = _run_guard(_fake_root(tmp_path))
     assert res.returncode == 0, res.stdout + res.stderr
     assert "check_no_constants: OK" in res.stdout
+
+
+def test_missing_cli_target_fails(tmp_path):
+    """run_cli.cpp is the file the CLI checks read; its absence must not pass."""
+    root = _fake_root(tmp_path)
+    (root / CLI_REL).unlink()
+    res = _run_guard(root)
+    assert res.returncode == 1
+    assert "run_cli.cpp" in res.stdout
+    assert "check_no_constants: OK" not in res.stdout
 
 
 def test_np_full_nodata_literal_is_caught(tmp_path):
@@ -60,7 +75,7 @@ def test_np_full_nodata_literal_is_caught(tmp_path):
 
 def test_add_option_name_next_line_is_caught(tmp_path):
     root = _fake_root(tmp_path)
-    main = root / "mal-core/src/mal_core/abm/src/main.cpp"
+    main = root / CLI_REL
     main.write_text(
         "run->add_option(\n"
         '    "--beta-hv", beta_hv,\n'
@@ -74,7 +89,7 @@ def test_add_option_name_next_line_is_caught(tmp_path):
 
 def test_same_line_resolution_literal_is_caught(tmp_path):
     root = _fake_root(tmp_path)
-    main = root / "mal-core/src/mal_core/abm/src/main.cpp"
+    main = root / CLI_REL
     main.write_text("double resolution_m = 1000;\n", encoding="utf-8")
     res = _run_guard(root)
     assert res.returncode == 1
