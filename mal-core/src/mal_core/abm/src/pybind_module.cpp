@@ -88,8 +88,6 @@ const char* state_name(uint8_t s) {
     throw std::runtime_error(token + ": " + msg);
 }
 
-struct CliHook;                              // the command-line run the state API drives (create_engine_cli)
-
 // The size law of the swarm capacities, from the constants that give it.
 SwarmSizeLaw swarm_law_of(const MatingCfg& mc) {
     return SwarmSizeLaw{mc.swarm_size_peak_mean, mc.swarm_size_peak_sd, mc.swarm_size_peak_max_observed};
@@ -121,7 +119,8 @@ void regenerate_swarm_field_if_changed(CoordinatorModel& coord, MosquitoSubmodel
 // Engine handle: the run is a loop of whole days. The stop flag is honoured only at a
 // day boundary; the engine is read or edited only while no day is being computed.
 struct Handle {
-    std::unique_ptr<Engine> engine;
+    // The engine. A command-line run (create_engine_cli) owns it through `cli`: this pointer is then not owning.
+    std::shared_ptr<Engine> engine;
     std::chrono::sys_days start;
     int32_t max_days = 0;
     int threads = 0;
@@ -150,10 +149,8 @@ struct Handle {
     struct DayRecord { int day; int64_t adults, births, deaths, immatures, bitten; std::map<std::string, int64_t> pbs; };
     std::vector<DayRecord> history;
 
-    // The engine of a command-line run (create_engine_cli) is owned by that run; it writes the same outputs.
-    std::shared_ptr<CliHook> cli;
-    std::function<void(int)> cli_after_day;
-    std::function<void()> cli_finish;
+    // The command-line run this engine belongs to (create_engine_cli): it writes the same outputs.
+    std::unique_ptr<RunSession> cli;
     ~Handle();
 
     int completed() const { return (engine->current_date() - start).count(); }
@@ -226,7 +223,7 @@ struct Handle {
         if (cfg_dirty) { refresh_constants(); cfg_dirty = false; }
         const int day_index = completed();
         engine->step();
-        if (cli_after_day) cli_after_day(day_index);     // what the command line writes after each day
+        if (cli) cli->after_day(day_index);              // what the command line writes after each day
     }
     void join() { if (worker.joinable()) worker.join(); }
 
@@ -605,40 +602,10 @@ std::unique_ptr<Handle> create_engine(const py::dict& spec) {
     return h;
 }
 
-// The command-line run, driven from the state API: the same code builds the engine and writes the files.
-struct CliHook : RunHook {
-    std::mutex m;
-    std::condition_variable cv;
-    bool ready = false, ended = false, close = false;
-    int rc = 0;
-    std::string msg;
-    Engine* eng = nullptr;
-    std::chrono::sys_days start{};
-    int days = 0;
-    std::function<void(int)> after_day;
-    std::function<void()> finish;
-    std::thread thread;
-
-    void drive(Engine& engine, int d, std::chrono::sys_days s, const std::function<void(int)>& ad,
-               const std::function<void()>& fin) override {
-        {
-            std::lock_guard<std::mutex> lk(m);
-            eng = &engine; start = s; days = d; after_day = ad; finish = fin; ready = true;
-        }
-        cv.notify_all();
-        std::unique_lock<std::mutex> lk(m);
-        cv.wait(lk, [&] { return close; });          // the run's locals stay alive until the handle closes
-    }
-};
-
 Handle::~Handle() {
     release_all();
-    if (cli) {
-        engine.release();                            // owned by the command-line run
-        { std::lock_guard<std::mutex> lk(cli->m); cli->close = true; }
-        cli->cv.notify_all();
-        if (cli->thread.joinable()) cli->thread.join();
-    }
+    engine.reset();                                  // a command-line run: not owning (the session owns it)
+    cli.reset();                                     // the run's engine is destroyed here: its logs are completed
 }
 
 // `rollout_index` / `n_rollouts`: this engine is rollout `rollout_index` of an ensemble of `n_rollouts`
@@ -650,42 +617,31 @@ std::unique_ptr<Handle> create_engine_cli(const std::vector<std::string>& args,
         refuse("WRONG_VALUE", "create_engine_cli: rollout_index " + std::to_string(rollout_index)
                + " outside an ensemble of " + std::to_string(n_rollouts));
     auto h = std::make_unique<Handle>();
-    h->cli = std::make_shared<CliHook>();
-    std::shared_ptr<CliHook> hook = h->cli;
-    hook->rollout_index = rollout_index;
-    hook->n_rollouts = n_rollouts;
+    std::vector<std::string> argv_s{"mal_abm_fast", "run"};
+    argv_s.insert(argv_s.end(), args.begin(), args.end());
+    std::vector<char*> av;
+    for (auto& s : argv_s) av.push_back(s.data());
+    std::unique_ptr<RunSession> session;
+    int rc = 0;
+    std::string msg;
     {
         py::gil_scoped_release nogil;
         std::lock_guard<std::mutex> cfg_lock(Handle::cfg_mutex());
         mutable_config_for_state_api() = pristine_config();
-        std::vector<std::string> argv_s{"mal_abm_fast", "run"};
-        argv_s.insert(argv_s.end(), args.begin(), args.end());
-        hook->thread = std::thread([hook, argv_s]() mutable {
-            std::vector<char*> av;
-            for (auto& s : argv_s) av.push_back(s.data());
-            try {
-                hook->rc = run_cli(static_cast<int>(av.size()), av.data(), hook.get());
-            } catch (const RunFailed& f) {
-                hook->rc = f.code;
-            } catch (const std::exception& e) {
-                hook->rc = 1; hook->msg = e.what();
-            }
-            { std::lock_guard<std::mutex> lk(hook->m); hook->ended = true; }
-            hook->cv.notify_all();
-        });
-        std::unique_lock<std::mutex> lk(hook->m);
-        hook->cv.wait(lk, [&] { return hook->ready || hook->ended; });
+        try {
+            session = RunSession::create(static_cast<int>(av.size()), av.data(), rollout_index, n_rollouts);
+        } catch (const RunFailed& f) {
+            rc = f.code;
+        } catch (const std::exception& e) {
+            rc = 1; msg = e.what();
+        }
     }
-    if (!hook->ready) {
-        if (hook->thread.joinable()) hook->thread.join();
-        h->cli.reset();
-        refuse("ENGINE_FAILED", "the command-line run did not start (code " + std::to_string(hook->rc) + ") " + hook->msg);
-    }
-    h->engine.reset(hook->eng);
-    h->start = hook->start;
-    h->max_days = hook->days;
-    h->cli_after_day = hook->after_day;
-    h->cli_finish = hook->finish;
+    if (!session)
+        refuse("ENGINE_FAILED", "the command-line run did not start (code " + std::to_string(rc) + ") " + msg);
+    h->engine = std::shared_ptr<Engine>(&session->engine(), [](Engine*) {});   // owned by the session
+    h->start = session->start();
+    h->max_days = session->days();
+    h->cli = std::move(session);
     h->cfg = pristine_config();
     if (HumanCompartmentGrid* g = h->engine->human_population_mutable()) {
         h->mobility = make_mobility_config(load_config().mobility);
@@ -704,12 +660,12 @@ std::unique_ptr<Handle> create_engine_cli(const std::vector<std::string>& args,
 // The files the command line writes at the end of the run (final snapshot, cohort log, run manifest...).
 void write_outputs(Handle& h) {
     h.guard_idle();
-    if (!h.cli_finish) refuse("NOT_IMPLEMENTED", "write_outputs(engine not built from the command line)");
+    if (!h.cli) refuse("NOT_IMPLEMENTED", "write_outputs(engine not built from the command line)");
     // The files take the constants of this engine as they are now (an edit counts in what is written after it), so
     // the configuration is installed for the write as it is for a day.
     std::lock_guard<std::mutex> lk(Handle::cfg_mutex());
     mutable_config_for_state_api() = h.cfg;
-    h.cli_finish();
+    h.cli->finish();
 }
 
 py::list read_mosquitos(Handle& h) {

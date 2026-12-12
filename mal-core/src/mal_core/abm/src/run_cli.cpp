@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-// main.cpp — mal_abm_fast CLI (M-perf / F1.b / F1.c / F1.d thin-slice ABM).
+// run_cli.cpp — the command-line run of mal_abm_fast (M-perf / F1.b / F1.c / F1.d thin-slice ABM):
+// RunSession builds one rollout; the state API drives its days and writes its outputs.
 //
 // Mirrors `python -m mal_ghana_sim.abm.run`. The CLI takes an AOI (or
 // custom bbox), loads the 4-band env COG and the habitat patches gpkg,
@@ -353,7 +354,7 @@ std::vector<mal_abm_fast::DetectionPoint> parse_detection_points(
 
 }  // namespace
 
-// A failure of the run is thrown as RunFailed: main returns its code, the state API receives it.
+// A failure of the run is thrown as RunFailed: the state API receives its code.
 [[noreturn]] static void fail_run() {
     throw mal_abm_fast::RunFailed{EXIT_FAILURE};
 }
@@ -361,7 +362,7 @@ std::vector<mal_abm_fast::DetectionPoint> parse_detection_points(
 namespace {
 
 /// The state of one command-line run (stage 5.1 of the state-API plan): what `build_config` reads
-/// from the command line and the input data, and what the rollouts of `run_cli` then use. The caller
+/// from the command line and the input data, and what the rollouts of `RunSession::create` then use. The caller
 /// keeps it alive for the whole run; it is never copied.
 struct RunConfig {
     std::string aoi_slug;
@@ -1692,16 +1693,6 @@ struct RunSession::Impl {
         }
     }
 
-    // The line the command line prints when its rollout is complete.
-    void announce() const {
-        std::cout << "abm_run: rollout " << index << "/" << c.n_rollouts
-                  << " AOI=" << c.aoi.slug
-                  << " year=" << c.year
-                  << " month=" << c.month
-                  << " seed=" << seed_rollout
-                  << " days=" << c.days
-                  << " -> " << rollout_path << std::endl;
-    }
 };
 
 RunSession::RunSession() : p_(std::make_unique<Impl>()) {}
@@ -1726,45 +1717,4 @@ void RunSession::after_day(int d) { p_->after_day(d); }
 
 void RunSession::finish() { p_->finish(); }
 
-void RunSession::announce() const { p_->announce(); }
-
 }  // namespace mal_abm_fast
-
-int mal_abm_fast::run_cli(int argc, char** argv, mal_abm_fast::RunHook* hook) {
-    // A state-API member passes its rollout_index and n_rollouts; the command line is rollout 0 of 1.
-    const bool member = hook != nullptr && hook->n_rollouts > 0;
-    const int rollout_index = member ? hook->rollout_index : 0;
-    const int ensemble = member ? hook->n_rollouts : 1;
-    std::unique_ptr<mal_abm_fast::RunSession> session =
-        mal_abm_fast::RunSession::create(argc, argv, rollout_index, ensemble);
-
-    if (hook) {
-        hook->drive(session->engine(), session->days(), session->start(),
-                    [&session](int d) { session->after_day(d); },
-                    [&session]() { session->finish(); });
-        return EXIT_SUCCESS;
-    }
-
-    // -- Step (the command line without a hook) --------------------
-    try {
-        for (int d = 0; d < session->days(); ++d) {
-            try {
-                session->engine().step();
-            } catch (const std::exception& e) {
-                std::cerr << "abm_run: rollout " << rollout_index
-                          << " diverged on day " << (d + 1)
-                          << ": " << e.what() << "\n";
-                fail_run();
-            }
-            session->after_day(d);
-        }
-    } catch (const std::exception& e) {
-        std::cerr << "abm_run: rollout " << rollout_index
-                  << " snapshot failed during stepping: "
-                  << e.what() << "\n";
-        fail_run();
-    }
-    session->finish();
-    session->announce();
-    return EXIT_SUCCESS;
-}

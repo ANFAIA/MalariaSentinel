@@ -11,7 +11,7 @@
 //   sub.advance_day(aoi)             — aquatic bank, emergence, females, arrivals
 //   pools.end_day(...)               — metrics; advance the date
 //
-// The CLI (`src/main.cpp`) instantiates one Engine per rollout, calls
+// The command-line run (`src/run_cli.cpp`) instantiates one Engine per rollout, calls
 // `step()` for `--days` iterations, and finally `snapshot()` to write the
 // one-band state COG and sidecar JSON.
 #pragma once

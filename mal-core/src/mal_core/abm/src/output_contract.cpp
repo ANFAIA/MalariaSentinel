@@ -70,7 +70,7 @@ std::string state_sidecar_path(const std::string& tif_path) {
 
 namespace {
 
-// Mirrors engine.cpp / main.cpp: a lowercase `.tif` is replaced, otherwise
+// Mirrors engine.cpp / run_cli.cpp: a lowercase `.tif` is replaced, otherwise
 // the suffix is appended to the full path.
 std::string append_diagnostic_suffix(const std::string& path,
                                      const std::string& suffix) {

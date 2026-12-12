@@ -44,7 +44,7 @@ struct GifVizTxConfig {
     int  fps   = 6;     // delay = round(100 / fps) centiseconds
     int  every = 1;     // emit one frame every N simulated days
     // No `transmission` flag: this renderer only makes sense on a run with
-    // --enable-transmission, and main.cpp only constructs it then.
+    // --enable-transmission, and run_cli.cpp only constructs it then.
 };
 
 class GifVizTx {

@@ -1,5 +1,5 @@
-# src/CMakeLists.txt — mal_abm_fast core library. The mal_abm_fast CLI binary
-# was retired in phase 4a; main.cpp stays on disk until phase 5 and is not built.
+# src/CMakeLists.txt — mal_abm_fast core library. There is no CLI binary: the command-line run is
+# run_cli.cpp, driven by the state API (mal_abm_state).
 
 add_library(mal_abm_fast_core STATIC
     run_cli.cpp
