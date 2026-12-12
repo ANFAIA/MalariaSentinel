@@ -359,8 +359,179 @@ std::vector<mal_abm_fast::DetectionPoint> parse_detection_points(
     std::exit(EXIT_FAILURE);
 }
 
-int mal_abm_fast::run_cli(int argc, char** argv, mal_abm_fast::RunHook* hook) {
-    using mal_abm_fast::RunFailed;
+namespace {
+
+/// The state of one command-line run (stage 5.1 of the state-API plan): what `build_config` reads
+/// from the command line and the input data, and what the rollouts of `run_cli` then use. The caller
+/// keeps it alive for the whole run; it is never copied.
+struct RunConfig {
+    std::string aoi_slug;
+    std::string bbox_str;
+    std::string crs         = "EPSG:4326";
+    int         resolution_m = static_cast<int>(
+        mal_abm_fast::load_config().ingest.cell_size_hint_m);
+    std::string scale_str   = "regional";
+    int         year        = 2024;
+    int         month       = 6;
+    int         seed        = 1;
+    std::string scenario_path;   // --scenario <file.json> (plan 13.2)
+    std::string swarm_sites_path;   // --swarm-sites <swarm_sites.json> (plan §8.2, Paso 8)
+    int         days        = 30;
+    int         warmup_bands = 0;
+    int         n_rollouts  = 1;
+    int         snapshot_every = 0;
+    int64_t     max_population = 0;
+    int         threads = 0;
+    std::string env_path;
+    std::string output_path;
+    std::string lc_artifact_path;   // pool route
+
+    std::string seeding_mode = "random-viable";
+    double      detection_radius_km = 5.0;
+    int         n_detections = 3;
+    int         n_adults_per_detection = 50;
+    int         n_larvae_per_detection = 30;
+    std::string detection_points_str;
+    int32_t     seed_adults_per_patch = 30;      // UNIFORM mode
+    int32_t     seed_immatures_per_patch = 270;  // UNIFORM mode
+    double      host_seeding_radius_km = 5.0;    // HOST_WEIGHTED mode
+
+    // Host data (optional; if not provided, no host-seeking).
+    std::string hosts_path;
+
+    // Wind field (optional; M7.6 windborne migration).
+    std::string wind_field_path;
+
+    bool debug_population = false;
+    std::string cohort_log_path;
+
+    // Native GIF (plan 04): rendered in-process from live engine state.
+    std::string gif_path;
+    int gif_every     = 1;
+    int gif_fps       = 6;
+    int gif_max_width = 1280;
+
+    // Transmission (M7.4/M7.4.1 SEIR-SEI). Model values come from
+    // model_constants.yaml (transmission:); the CLI only overrides them.
+    bool   enable_transmission          = false;
+    bool   debug_files                  = false;   // --debug (Paso 2b)
+    std::string heuristic_mode_arg;                // --heuristic-mode ("" = the YAML's)
+    std::string round_model_arg;                   // --round-model (a trained q, JSON)
+    std::string round_model_dir_arg;               // --round-model-dir (<dir>/<species>.json)
+    float  beta_hv = static_cast<float>(mal_abm_fast::load_config().transmission.beta_hv);
+    float  beta_vh = static_cast<float>(mal_abm_fast::load_config().transmission.beta_vh);
+    int    human_incubation_days = mal_abm_fast::load_config().transmission.human_incubation_days;
+    int    human_infectious_days = mal_abm_fast::load_config().transmission.human_infectious_days;
+    int    immunity_duration_days = mal_abm_fast::load_config().transmission.human_immunity_days;
+    bool   enable_immunity              = false;
+    double initial_human_prevalence =
+        mal_abm_fast::load_config().transmission.initial_human_prevalence;
+    double initial_vector_infected_frac =
+        mal_abm_fast::load_config().transmission.initial_vector_infected_frac;
+    std::string human_seeding_mode      = "random-viable";
+    int    human_outbreak_day           = 0;
+    int    human_outbreak_foci          = 3;
+    double human_outbreak_cases         = 50.0;
+    double human_min_cell_pop           = 50.0;
+    double human_cluster_radius_km      = 0.0;
+    float  human_outbreak_min_density   = 0.0f;
+    double human_cluster_max_core_pop   = 0.0;
+    std::string human_foci_coords       = "";
+    float  transmission_focus_threshold =
+        mal_abm_fast::TransmissionParams{}.focus_threshold;
+    int    transmission_snapshot_every  = 0;
+    std::string transmission_log_path;
+
+    // ─── Settled by build_config: the objects and values the rollouts share ──
+    mal_abm_fast::SeedingConfig seeding_config;
+    mal_abm_fast::AOI aoi;
+    mal_abm_fast::TransmissionParams transmission_params;
+    std::vector<std::string> rollout_swarm_path;
+    std::vector<mal_abm_fast::SwarmFieldRecipe> rollout_swarm_recipe;
+    std::chrono::sys_days start_date;
+    std::shared_ptr<mal_abm_fast::ClimateEngine> shared_climate;
+    int run_index = 0;
+    int rollout_threads = 1;
+    int flight_threads = 1;
+};
+
+}  // namespace
+
+// (A) + (B) of the command line: parse and validate the options, then load the data and build the
+// objects the rollouts share. Fills `c`; returns false when the run ends here with `exit_code`.
+static bool build_config(int argc, char** argv, mal_abm_fast::RunHook* hook, RunConfig& c, int& exit_code) {
+    auto& aoi_slug = c.aoi_slug;
+    auto& bbox_str = c.bbox_str;
+    auto& crs = c.crs;
+    auto& resolution_m = c.resolution_m;
+    auto& scale_str = c.scale_str;
+    auto& year = c.year;
+    auto& month = c.month;
+    auto& seed = c.seed;
+    auto& scenario_path = c.scenario_path;
+    auto& swarm_sites_path = c.swarm_sites_path;
+    auto& days = c.days;
+    auto& warmup_bands = c.warmup_bands;
+    auto& n_rollouts = c.n_rollouts;
+    auto& snapshot_every = c.snapshot_every;
+    auto& max_population = c.max_population;
+    auto& threads = c.threads;
+    auto& env_path = c.env_path;
+    auto& output_path = c.output_path;
+    auto& lc_artifact_path = c.lc_artifact_path;
+    auto& seeding_mode = c.seeding_mode;
+    auto& detection_radius_km = c.detection_radius_km;
+    auto& n_detections = c.n_detections;
+    auto& n_adults_per_detection = c.n_adults_per_detection;
+    auto& n_larvae_per_detection = c.n_larvae_per_detection;
+    auto& detection_points_str = c.detection_points_str;
+    auto& seed_adults_per_patch = c.seed_adults_per_patch;
+    auto& seed_immatures_per_patch = c.seed_immatures_per_patch;
+    auto& host_seeding_radius_km = c.host_seeding_radius_km;
+    auto& hosts_path = c.hosts_path;
+    auto& wind_field_path = c.wind_field_path;
+    auto& debug_population = c.debug_population;
+    auto& cohort_log_path = c.cohort_log_path;
+    auto& gif_path = c.gif_path;
+    auto& gif_every = c.gif_every;
+    auto& gif_fps = c.gif_fps;
+    auto& gif_max_width = c.gif_max_width;
+    auto& enable_transmission = c.enable_transmission;
+    auto& debug_files = c.debug_files;
+    auto& heuristic_mode_arg = c.heuristic_mode_arg;
+    auto& round_model_arg = c.round_model_arg;
+    auto& round_model_dir_arg = c.round_model_dir_arg;
+    auto& beta_hv = c.beta_hv;
+    auto& beta_vh = c.beta_vh;
+    auto& human_incubation_days = c.human_incubation_days;
+    auto& human_infectious_days = c.human_infectious_days;
+    auto& immunity_duration_days = c.immunity_duration_days;
+    auto& enable_immunity = c.enable_immunity;
+    auto& initial_human_prevalence = c.initial_human_prevalence;
+    auto& initial_vector_infected_frac = c.initial_vector_infected_frac;
+    auto& human_seeding_mode = c.human_seeding_mode;
+    auto& human_outbreak_day = c.human_outbreak_day;
+    auto& human_outbreak_foci = c.human_outbreak_foci;
+    auto& human_outbreak_cases = c.human_outbreak_cases;
+    auto& human_min_cell_pop = c.human_min_cell_pop;
+    auto& human_cluster_radius_km = c.human_cluster_radius_km;
+    auto& human_outbreak_min_density = c.human_outbreak_min_density;
+    auto& human_cluster_max_core_pop = c.human_cluster_max_core_pop;
+    auto& human_foci_coords = c.human_foci_coords;
+    auto& transmission_focus_threshold = c.transmission_focus_threshold;
+    auto& transmission_snapshot_every = c.transmission_snapshot_every;
+    auto& transmission_log_path = c.transmission_log_path;
+    auto& seeding_config = c.seeding_config;
+    auto& aoi = c.aoi;
+    auto& transmission_params = c.transmission_params;
+    auto& rollout_swarm_path = c.rollout_swarm_path;
+    auto& rollout_swarm_recipe = c.rollout_swarm_recipe;
+    auto& start_date = c.start_date;
+    auto& shared_climate = c.shared_climate;
+    auto& run_index = c.run_index;
+    auto& rollout_threads = c.rollout_threads;
+    auto& flight_threads = c.flight_threads;
+
     CLI::App app;
     app.description(R"mal(
 mal_abm_fast — Mosquito ABM for malaria transmission modelling
@@ -411,84 +582,6 @@ OUTPUT
     // --run subcommand
     auto* run = app.add_subcommand("run", "Run the ABM simulation");
 
-    std::string aoi_slug;
-    std::string bbox_str;
-    std::string crs         = "EPSG:4326";
-    int         resolution_m = static_cast<int>(
-        mal_abm_fast::load_config().ingest.cell_size_hint_m);
-    std::string scale_str   = "regional";
-    int         year        = 2024;
-    int         month       = 6;
-    int         seed        = 1;
-    std::string scenario_path;   // --scenario <file.json> (plan 13.2)
-    std::string swarm_sites_path;   // --swarm-sites <swarm_sites.json> (plan §8.2, Paso 8)
-    int         days        = 30;
-    int         warmup_bands = 0;
-    int         n_rollouts  = 1;
-    int         snapshot_every = 0;
-    int64_t     max_population = 0;
-    int         threads = 0;
-    std::string env_path;
-    std::string output_path;
-    std::string lc_artifact_path;   // pool route
-
-    std::string seeding_mode = "random-viable";
-    double      detection_radius_km = 5.0;
-    int         n_detections = 3;
-    int         n_adults_per_detection = 50;
-    int         n_larvae_per_detection = 30;
-    std::string detection_points_str;
-    int32_t     seed_adults_per_patch = 30;      // UNIFORM mode
-    int32_t     seed_immatures_per_patch = 270;  // UNIFORM mode
-    double      host_seeding_radius_km = 5.0;    // HOST_WEIGHTED mode
-
-    // Host data (optional; if not provided, no host-seeking).
-    std::string hosts_path;
-
-    // Wind field (optional; M7.6 windborne migration).
-    std::string wind_field_path;
-
-    bool debug_population = false;
-    std::string cohort_log_path;
-
-    // Native GIF (plan 04): rendered in-process from live engine state.
-    std::string gif_path;
-    int gif_every     = 1;
-    int gif_fps       = 6;
-    int gif_max_width = 1280;
-
-    // Transmission (M7.4/M7.4.1 SEIR-SEI). Model values come from
-    // model_constants.yaml (transmission:); the CLI only overrides them.
-    const mal_abm_fast::TransmissionCfg& transmission_cfg =
-        mal_abm_fast::load_config().transmission;
-    bool   enable_transmission          = false;
-    bool   debug_files                  = false;   // --debug (Paso 2b)
-    std::string heuristic_mode_arg;                // --heuristic-mode ("" = the YAML's)
-    std::string round_model_arg;                   // --round-model (a trained q, JSON)
-    std::string round_model_dir_arg;               // --round-model-dir (<dir>/<species>.json)
-    float  beta_hv = static_cast<float>(transmission_cfg.beta_hv);
-    float  beta_vh = static_cast<float>(transmission_cfg.beta_vh);
-    int    human_incubation_days = transmission_cfg.human_incubation_days;
-    int    human_infectious_days = transmission_cfg.human_infectious_days;
-    int    immunity_duration_days = transmission_cfg.human_immunity_days;
-    bool   enable_immunity              = false;
-    double initial_human_prevalence =
-        transmission_cfg.initial_human_prevalence;
-    double initial_vector_infected_frac =
-        transmission_cfg.initial_vector_infected_frac;
-    std::string human_seeding_mode      = "random-viable";
-    int    human_outbreak_day           = 0;
-    int    human_outbreak_foci          = 3;
-    double human_outbreak_cases         = 50.0;
-    double human_min_cell_pop           = 50.0;
-    double human_cluster_radius_km      = 0.0;
-    float  human_outbreak_min_density   = 0.0f;
-    double human_cluster_max_core_pop   = 0.0;
-    std::string human_foci_coords       = "";
-    float  transmission_focus_threshold =
-        mal_abm_fast::TransmissionParams{}.focus_threshold;
-    int    transmission_snapshot_every  = 0;
-    std::string transmission_log_path;
 
     // ─── Spatial & Temporal ──────────────────────────────────────────────
     run->add_option("--aoi", aoi_slug,
@@ -831,34 +924,40 @@ OUTPUT
         ->default_val("")
         ->group("Transmission (SEIR-SEI)");
 
-    CLI11_PARSE(app, argc, argv);
+    try {
+        app.parse(argc, argv);
+    } catch (const CLI::ParseError& e) {
+        exit_code = app.exit(e);
+        return false;
+    }
 
     // If no subcommand was given, print help and exit.
     if (!run->parsed()) {
         std::cout << app.help();
-        return EXIT_SUCCESS;
+        exit_code = EXIT_SUCCESS;
+        return false;
     }
 
     // -- Ensemble member under the state API: this run is rollout `rollout_index` of `n_rollouts`.
     // The hook's values replace the command line's --n-rollouts, which must stay at its default.
     const bool single_slot = hook != nullptr && hook->n_rollouts > 0;
-    int run_index = 0;
     if (hook && n_rollouts != 1) {
         std::cerr << "abm_run: the state API takes the ensemble size as an argument, not --n-rollouts\n";
-        return EXIT_FAILURE;
+        exit_code = EXIT_FAILURE;
+        return false;
     }
     if (single_slot) {
         if (hook->rollout_index < 0 || hook->rollout_index >= hook->n_rollouts) {
             std::cerr << "abm_run: rollout_index " << hook->rollout_index << " outside an ensemble of "
                       << hook->n_rollouts << "\n";
-            return EXIT_FAILURE;
+            exit_code = EXIT_FAILURE;
+            return false;
         }
         run_index = hook->rollout_index;
         n_rollouts = hook->n_rollouts;
     }
 
     // -- Seeding config: parse --seeding-mode into a SeedingConfig ---
-    mal_abm_fast::SeedingConfig seeding_config;
     if (seeding_mode == "uniform") {
         seeding_config.mode = mal_abm_fast::SeedingMode::UNIFORM;
     } else if (seeding_mode == "random-viable") {
@@ -870,12 +969,14 @@ OUTPUT
                 parse_detection_points(detection_points_str);
         } catch (const CLI::ValidationError& e) {
             std::cerr << "abm_run: " << e.what() << "\n";
-            return EXIT_FAILURE;
+            exit_code = EXIT_FAILURE;
+            return false;
         }
         if (seeding_config.detections.empty()) {
             std::cerr << "abm_run: --seeding-mode=explicit requires "
                          "at least one point in --detection-points\n";
-            return EXIT_FAILURE;
+            exit_code = EXIT_FAILURE;
+            return false;
         }
     } else if (seeding_mode == "host-weighted") {
         seeding_config.mode = mal_abm_fast::SeedingMode::HOST_WEIGHTED;
@@ -883,7 +984,8 @@ OUTPUT
         std::cerr << "abm_run: unknown --seeding-mode '" << seeding_mode
                   << "' (expected 'random-viable', 'uniform', "
                       "'explicit', or 'host-weighted')\n";
-        return EXIT_FAILURE;
+        exit_code = EXIT_FAILURE;
+        return false;
     }
     seeding_config.detection_radius_km  = detection_radius_km;
     seeding_config.n_detections         = n_detections;
@@ -901,22 +1003,26 @@ OUTPUT
                 mal_abm_fast::load_scenario_spec(scenario_path));
         } catch (const std::exception& e) {
             std::cerr << "abm_run: " << e.what() << "\n";
-            return EXIT_FAILURE;
+            exit_code = EXIT_FAILURE;
+            return false;
         }
         if (spec->seed != static_cast<uint64_t>(seed)) {
             std::cerr << "abm_run: scenario seed " << spec->seed
                       << " differs from --seed " << seed
                       << " (the scenario file is the single source)\n";
-            return EXIT_FAILURE;
+            exit_code = EXIT_FAILURE;
+            return false;
         }
         if (spec->days != days) {
             std::cerr << "abm_run: scenario days " << spec->days
                       << " differ from --days " << days << "\n";
-            return EXIT_FAILURE;
+            exit_code = EXIT_FAILURE;
+            return false;
         }
         if (n_rollouts != 1) {
             std::cerr << "abm_run: --scenario requires --n-rollouts 1\n";
-            return EXIT_FAILURE;
+            exit_code = EXIT_FAILURE;
+            return false;
         }
         seeding_config.mode = mal_abm_fast::SeedingMode::SCENARIO;
         seeding_config.scenario = spec;
@@ -929,12 +1035,12 @@ OUTPUT
     }
 
     // -- AOI resolution ------------------------------------------------
-    mal_abm_fast::AOI aoi;
     try {
         aoi = resolve_aoi(aoi_slug, bbox_str, crs, resolution_m, scale_str);
     } catch (const CLI::ValidationError& e) {
         std::cerr << "abm_run: " << e.what() << "\n";
-        return EXIT_FAILURE;
+        exit_code = EXIT_FAILURE;
+        return false;
     }
 
     // -- Swarm-site field (plan §8.2, Paso 8): one field per rollout. A file given with
@@ -943,9 +1049,8 @@ OUTPUT
     // disk) from its own master seed (seed + i), exactly as a single run with that seed
     // would, and writes it beside the output (see rollout_swarm_sites_path).
     seeding_config.swarm_sites_path = swarm_sites_path;
-    std::vector<std::string> rollout_swarm_path(n_rollouts, swarm_sites_path);
-    std::vector<mal_abm_fast::SwarmFieldRecipe> rollout_swarm_recipe(
-        n_rollouts, seeding_config.swarm_recipe);
+    rollout_swarm_path.assign(n_rollouts, swarm_sites_path);
+    rollout_swarm_recipe.assign(n_rollouts, seeding_config.swarm_recipe);
     if (swarm_sites_path.empty() &&
         !(seeding_config.scenario && !seeding_config.scenario->swarm_sites.empty())) {
         const auto& mating = mal_abm_fast::load_config().mating;
@@ -970,7 +1075,8 @@ OUTPUT
                     mal_abm_fast::write_swarm_sites_json(file, gen.sites);
                 } catch (const std::exception& e) {
                     std::cerr << "abm_run: " << e.what() << "\n";
-                    return EXIT_FAILURE;
+                    exit_code = EXIT_FAILURE;
+                    return false;
                 }
                 rollout_swarm_path[i] = file;
                 auto& recipe = rollout_swarm_recipe[i];
@@ -997,7 +1103,6 @@ OUTPUT
     // std::chrono::year/month/day are C++20. If a non-valid date is
     // given (e.g. month=13 from the caller side-stepping CLI11's
     // check), the sys_days construction throws.
-    std::chrono::sys_days start_date;
     try {
         start_date = std::chrono::sys_days{
             std::chrono::year{year} /
@@ -1006,13 +1111,14 @@ OUTPUT
         };
     } catch (const std::exception& e) {
         std::cerr << "abm_run: invalid year/month: " << e.what() << "\n";
-        return EXIT_FAILURE;
+        exit_code = EXIT_FAILURE;
+        return false;
     }
 
     // -- Shared ClimateEngine (memory optimization) ----------------------
     // Load climate data once and share across all rollouts.
     // This reduces memory from O(n_rollouts * n_days * grid_size) to O(n_days * grid_size).
-    auto shared_climate = std::make_shared<mal_abm_fast::ClimateEngine>();
+    shared_climate = std::make_shared<mal_abm_fast::ClimateEngine>();
     try {
         const bool is_nc = env_path.size() >= 3
             && env_path.substr(env_path.size() - 3) == ".nc";
@@ -1048,11 +1154,11 @@ OUTPUT
                   << " grid)\n";
     } catch (const std::exception& e) {
         std::cerr << "abm_run: ClimateEngine load failed: " << e.what() << "\n";
-        return EXIT_FAILURE;
+        exit_code = EXIT_FAILURE;
+        return false;
     }
 
     // -- Transmission config (M7.4/M7.4.1) ---------------------------
-    mal_abm_fast::TransmissionParams transmission_params;
     transmission_params.enabled = enable_transmission;
     transmission_params.beta_hv = beta_hv;
     transmission_params.beta_vh = beta_vh;
@@ -1107,7 +1213,8 @@ OUTPUT
                            "a reserved state sidecar ("
                         << tx_abs.string()
                         << "); choose a different log path or output stem\n";
-                    return EXIT_FAILURE;
+                    exit_code = EXIT_FAILURE;
+                    return false;
                 }
             }
             if (enable_transmission) {
@@ -1123,7 +1230,8 @@ OUTPUT
                            "the automatic transmission debug log ("
                         << tx_abs.string()
                         << "); choose a different log path or output stem\n";
-                    return EXIT_FAILURE;
+                    exit_code = EXIT_FAILURE;
+                    return false;
                 }
             }
         }
@@ -1142,10 +1250,57 @@ OUTPUT
     // Threads are shared between the rollouts and the flight pass inside each
     // one (a second, nested level). With one rollout they all go to the flights.
     const int total_threads = omp_get_max_threads();
-    const int rollout_threads = std::max(1, std::min(n_rollouts, total_threads));
+    rollout_threads = std::max(1, std::min(n_rollouts, total_threads));
     // An ensemble member gets its share of the threads: total / n_rollouts (the other members are other processes).
-    const int flight_threads = std::max(1, total_threads / (single_slot ? n_rollouts : rollout_threads));
+    flight_threads = std::max(1, total_threads / (single_slot ? n_rollouts : rollout_threads));
     omp_set_max_active_levels(2);
+    return true;
+}
+
+int mal_abm_fast::run_cli(int argc, char** argv, mal_abm_fast::RunHook* hook) {
+    using mal_abm_fast::RunFailed;
+    RunConfig c;
+    int exit_code = EXIT_SUCCESS;
+    if (!build_config(argc, argv, hook, c, exit_code)) return exit_code;
+
+    // (C): the rollouts read the state that build_config settled.
+    auto& year = c.year;
+    auto& month = c.month;
+    auto& seed = c.seed;
+    auto& days = c.days;
+    auto& warmup_bands = c.warmup_bands;
+    auto& n_rollouts = c.n_rollouts;
+    auto& snapshot_every = c.snapshot_every;
+    auto& max_population = c.max_population;
+    auto& output_path = c.output_path;
+    auto& lc_artifact_path = c.lc_artifact_path;
+    auto& hosts_path = c.hosts_path;
+    auto& wind_field_path = c.wind_field_path;
+    auto& debug_population = c.debug_population;
+    auto& cohort_log_path = c.cohort_log_path;
+    auto& gif_path = c.gif_path;
+    auto& gif_every = c.gif_every;
+    auto& gif_fps = c.gif_fps;
+    auto& gif_max_width = c.gif_max_width;
+    auto& enable_transmission = c.enable_transmission;
+    auto& debug_files = c.debug_files;
+    auto& heuristic_mode_arg = c.heuristic_mode_arg;
+    auto& round_model_arg = c.round_model_arg;
+    auto& round_model_dir_arg = c.round_model_dir_arg;
+    auto& human_cluster_radius_km = c.human_cluster_radius_km;
+    auto& transmission_snapshot_every = c.transmission_snapshot_every;
+    auto& transmission_log_path = c.transmission_log_path;
+    auto& seeding_config = c.seeding_config;
+    auto& aoi = c.aoi;
+    auto& transmission_params = c.transmission_params;
+    auto& rollout_swarm_path = c.rollout_swarm_path;
+    auto& rollout_swarm_recipe = c.rollout_swarm_recipe;
+    auto& start_date = c.start_date;
+    auto& shared_climate = c.shared_climate;
+    auto& run_index = c.run_index;
+    auto& rollout_threads = c.rollout_threads;
+    auto& flight_threads = c.flight_threads;
+
     auto run_rollout = [&](int i) {
         const uint64_t seed_rollout =
             static_cast<uint64_t>(seed) + static_cast<uint64_t>(i);
