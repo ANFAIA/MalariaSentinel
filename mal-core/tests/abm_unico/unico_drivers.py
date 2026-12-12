@@ -19,6 +19,8 @@ REPO = Path(__file__).resolve().parents[3]          # repository root
 HERE = Path(__file__).resolve().parent
 REFERENCE_JSON = HERE / "reference_hashes.json"
 REFERENCE_DIR = REPO / "data" / "migration-reference"
+SYNTHETIC_AOI_SLUG = "accra-synth-10x10"
+DEBUG_ROLE = "_transmission_debug.jsonl"      # guarda n_rollouts: differs by design in an ensemble
 
 
 @dataclass(frozen=True)
@@ -185,6 +187,29 @@ class FrozenCliReference:
 
     def sidecars(self, name: str) -> dict[str, dict]:
         return self._load()["runs"][name].get("sidecars", {})
+
+    def rollout_data(self, name: str) -> dict[str, dict[str, str]]:
+        """Frozen per-rollout data digests of an ensemble entry (keys: rollout number as a string)."""
+        data = self._load()
+        if name not in data.get("runs", {}) or "rollout_data" not in data["runs"][name]:
+            raise ReferenceMissing(f"referencia sin rollout_data: {name}")
+        return data["runs"][name]["rollout_data"]
+
+    def solo_data(self, seed: int) -> dict[str, str]:
+        """Data digests (role -> digest) of the frozen single-rollout run of `seed` (`solo_seed<seed>`).
+
+        The role is the file name after the base stem `<aoi>_abm_seed<seed>`; JSON files are left out.
+        """
+        base = f"{SYNTHETIC_AOI_SLUG}_abm_seed{seed:04d}"
+        files = self.files(f"solo_seed{seed}")
+        roles = {}
+        for n, d in files.items():
+            if n.endswith(".json"):
+                continue
+            if not n.startswith(base):
+                raise AssertionError(f"solo_seed{seed}: data file {n} does not belong to seed {seed}")
+            roles[n[len(base):]] = d
+        return roles
 
     def verdicts(self) -> dict[str, str]:
         return self._load()["verdicts"]

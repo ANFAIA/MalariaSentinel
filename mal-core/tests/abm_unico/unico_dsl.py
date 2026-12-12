@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from unico_drivers import (AbmAccess, Edit, FrozenCliReference, Input, RunResult, Until, scan_hook,
+from unico_drivers import (DEBUG_ROLE, AbmAccess, Edit, FrozenCliReference, Input, RunResult, Until, scan_hook,
                            scan_second_path)
 
 STANDARD = Input(kind="standard", seed=1, days=10)
@@ -32,6 +32,11 @@ def given_standard_input() -> Input:
 
 def given_reference_input(name: str) -> Input:
     return REFERENCE_INPUTS[name]
+
+
+def given_plain_input(seed: int = 1, days: int = 30) -> Input:
+    """The synthetic AOI without a scenario (kind 'plain'): the input of the ensemble reference."""
+    return Input(kind="plain", seed=seed, days=days)
 
 
 def given_scenario(kind: str, seed: int = 1, days: int = 10, **options) -> Input:
@@ -184,13 +189,23 @@ def then_failed_and_message_has(run: RunResult, *fragments: str) -> None:
         assert f.lower() in low, f"message lacks {f!r}: {run.message!r}"
 
 
-def then_rollouts_equal_solo_runs(w: World, inp: Input, run: RunResult, rollouts: tuple[int, ...]) -> None:
-    """The data of rollout k (1-based) equals the data of running seed base+k-1 alone."""
+def then_rollouts_equal_solo_runs(w: World, run: RunResult, rollouts: tuple[int, ...]) -> None:
+    """Data of rollout k (1-based) equals the frozen single run of seed k (`solo_seed<k>`), except the debug log."""
     for k in rollouts:
-        solo = w.sut.run_abm(Input(inp.kind, inp.seed + k - 1, inp.days, inp.options), rollouts=1)
-        assert solo.exit_code == 0, f"solo run of rollout {k} failed: {solo.message}"
-        assert k in run.rollout_data, f"no data for rollout {k}"
-        assert run.rollout_data[k] == solo.rollout_data[1], f"rollout {k} differs from its solo run"
+        got = {r: d for r, d in run.rollout_data.get(k, {}).items() if r != DEBUG_ROLE}
+        solo = {r: d for r, d in w.reference.solo_data(k).items() if r != DEBUG_ROLE}
+        assert got, f"no data for rollout {k}"
+        assert got == solo, (f"rollout {k} differs from solo_seed{k}: missing {sorted(set(solo) - set(got))}, "
+                             f"extra {sorted(set(got) - set(solo))}, "
+                             f"different {sorted(r for r in got if r in solo and got[r] != solo[r])}")
+
+
+def then_rollouts_equal_reference(w: World, run: RunResult, reference_name: str, rollouts: tuple[int, ...]) -> None:
+    """Data of each listed rollout (1-based) equals the frozen rollout of the same number in `reference_name`."""
+    ref = w.reference.rollout_data(reference_name)
+    for k in rollouts:
+        assert run.rollout_data.get(k), f"no data for rollout {k}"
+        assert run.rollout_data[k] == ref[str(k)], f"rollout {k} differs from {reference_name} rollout {k}"
 
 
 def then_ensemble_names_follow_reference(w: World, run: RunResult, reference_name: str) -> None:
@@ -200,8 +215,7 @@ def then_ensemble_names_follow_reference(w: World, run: RunResult, reference_nam
     ref_side = w.reference.sidecars(reference_name)
     assert ref_side, "the reference has no sidecars to compare"
     for n, s in ref_side.items():
-        got = run.sidecars.get(n, {})
-        assert (got.get("n_rollouts"), got.get("rollout_index")) == (s.get("n_rollouts"), s.get("rollout_index")), n
+        assert run.sidecars.get(n) == s, f"sidecar {n}: got {run.sidecars.get(n)}, expected {s}"
 
 
 def then_days_completed(run: RunResult, n: int) -> None:

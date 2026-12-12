@@ -16,28 +16,30 @@ def test_S7_an_engine_failure_arrives_as_an_error(w):
 def test_S8_ensemble(w):
     """S8. Ensemble.
 
-    Dado tres rollouts con la semilla base 1 (semillas 1, 2 y 3)
+    Dado tres rollouts con la semilla base 1 (semillas 1, 2 y 3) sobre el AOI sintético sin escenario, 30 días
     Cuando se ejecuta el ABM
-    Entonces hay los mismos nombres y sidecar que da hoy la CLI para un ensemble de tres, y los datos de cada rollout
-      son idénticos a ejecutar esa semilla sola
+    Entonces hay los mismos nombres y sidecar que la referencia `ensemble3`, y los datos de cada rollout k son
+      idénticos a los de la referencia `solo_seed<k>` (ejecutar solo la semilla k), salvo `_transmission_debug.jsonl`
     """
-    std = given_standard_input()
-    run = when_run_abm(w, std, rollouts=3)
+    inp = given_plain_input(seed=1, days=30)
+    run = when_run_abm(w, inp, rollouts=3)
     then_ensemble_names_follow_reference(w, run, "ensemble3")
-    then_rollouts_equal_solo_runs(w, std, run, (1, 2, 3))
+    then_rollouts_equal_solo_runs(w, run, (1, 2, 3))
 
 
 def test_S8b_one_rollout_fails(w):
     """S8b. Un rollout falla.
 
-    Dado tres rollouts con la semilla base 1, el rollout 2 (semilla 2) falla (fallo inyectado en el lanzador)
+    Dado tres rollouts con la semilla base 1 sobre el AOI sintético sin escenario, 30 días, en los que el rollout 2
+      (semilla 2) falla (el fallo se inyecta en el lanzador de procesos)
     Cuando se ejecuta el ABM
-    Entonces el código es distinto de 0, el mensaje contiene «rollout 2», y los rollouts 1 y 3 son los de una ejecución sin fallo
+    Entonces el código es distinto de 0, el mensaje contiene «rollout 2», y los ficheros de los rollouts 1 y 3 son
+      los de la referencia `ensemble3` (la ejecución sin fallo)
     """
-    std = given_standard_input()
-    run = when_run_abm(w, std, rollouts=3, failing_rollout=2)
+    inp = given_plain_input(seed=1, days=30)
+    run = when_run_abm(w, inp, rollouts=3, failing_rollout=2)
     then_failed_and_message_has(run, "rollout 2")
-    then_rollouts_equal_solo_runs(w, std, run, (1, 3))
+    then_rollouts_equal_reference(w, run, "ensemble3", (1, 3))
 
 
 def test_S9_time_limit(w):

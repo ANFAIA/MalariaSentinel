@@ -81,8 +81,8 @@ def _sidecars(out: Path, files: dict[str, str]) -> dict[str, dict]:
             data = json.loads((out / name).read_text())
         except (OSError, ValueError):
             continue
-        if isinstance(data, dict):
-            res[name] = {k: data[k] for k in SIDECAR_KEYS if k in data}
+        # as gen_reference._compact: a JSON that is not an object has none of the keys, so it is {}
+        res[name] = {k: data[k] for k in SIDECAR_KEYS if isinstance(data, dict) and k in data}
     return res
 
 
@@ -469,11 +469,12 @@ class HandleDriver(AbmAccess):
 
     # -- environment ---------------------------------------------------------------------------
     def read_bites(self, run: RunResult) -> list:
-        """The bite rows of the run's Parquet files, read in this process (pyarrow loaded here)."""
-        import pyarrow.parquet as pq
+        """The bite rows of the run's Parquet files, read in a clean child process (decision 2 of the plan:
+        in this process the module's Arrow and pyarrow clash, ArrowKeyError)."""
+        from mal_core.abm.clean_parquet import read_parquet_clean
         rows: list = []
         for p in sorted(Path(run.output_dir).glob("*bites*.parquet")):
-            rows += pq.read_table(p).to_pylist()
+            rows += read_parquet_clean(p)
         return rows
 
     def read_bites_clean_process(self, run: RunResult) -> list:
