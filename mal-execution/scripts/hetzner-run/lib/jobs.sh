@@ -40,7 +40,7 @@ _ensure_local_path() {
 #   not already present, the download+ingest prep). Uses the lightweight
 #   uv profile so torch/fastapi are not installed on the VM.
 #   verify_env_bands=1: inject a 1-day ABM probe (env NC + 100 m artefact)
-#   that FAILS unless the binary runs to completion — guards against GDAL
+#   that FAILS unless the engine runs to completion — guards against GDAL
 #   driver versions that do not expose plain 2-D NetCDF variables (the
 #   netCDF-C fallback in env_reader must also have worked).
 _build_sim_cmd() {
@@ -56,9 +56,10 @@ _build_sim_cmd() {
 
   local verify_cmd=""
   if [[ "$verify_env_bands" == "1" ]]; then
-    # NOTE: use the freshly built binary (build/src/mal_abm_fast) — the
-    # bin/ copy carries a platform suffix that must be resolved ON the VM.
-    verify_cmd="mal-core/src/mal_core/abm/build/src/mal_abm_fast run --aoi $aoi --env data/$aoi/${aoi}_regional_2024_2025_env.nc --lc-class-fractions data/$aoi/${aoi}_lc_class_fractions_100m.nc --year $year --month $month --days 1 --seed 1 --n-rollouts 1 --snapshot-every 1 --output /tmp/verify_d1.tif --hosts data/$aoi/${aoi}_host_static.nc --seeding-mode host-weighted > /work/verify_env_bands.log 2>&1 && echo '[verify-env-bands] OK' && "
+    # The probe is the production route (malariasim abm, in-process through
+    # the mal_abm_state Handle), one day, so the env NC and the 100 m artefact
+    # are read from the manifest exactly as a real run reads them.
+    verify_cmd="uv run malariasim abm --aoi $aoi --year $year --month $month --days 1 --seed 1 --n-rollouts 1 --snapshot-every 1 --seeding-mode host-weighted --output-dir /tmp/verify_d1 > /work/verify_env_bands.log 2>&1 && echo '[verify-env-bands] OK' && "
   fi
 
   local cmd="cd /work/code/$repo_name && uv sync $sync_args && uv run malariasim abm --compile && "

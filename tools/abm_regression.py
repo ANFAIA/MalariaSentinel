@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Byte-level regression of the ABM binary (plan rendimiento-abm, phase 1.0).
+"""Byte-level regression of the ABM engine (plan rendimiento-abm, phase 1.0).
+
+Each case runs in a child process through the state API (``mal_abm_state.create_engine_cli``),
+the in-process route the CLI uses; the outputs are written by the same C++ code as the command line.
 
 Runs fixed cases and hashes every output file. Cases are built from the committed
 test fixtures plus a synthetic wind file written here, so they need no data
@@ -8,7 +11,7 @@ outside the repository.
     uv run --project mal-core python tools/abm_regression.py record
     uv run --project mal-core python tools/abm_regression.py check --threads 1 4 8
 
-``record`` stores the hashes of the current binary; ``check`` runs again, with
+``record`` stores the hashes of the current engine; ``check`` runs again, with
 each thread count, and fails on the first file that differs. The hashes depend on
 the compiler and the maths library, so the file is keyed by platform.
 """
@@ -106,12 +109,24 @@ def heuristic_flags(name: str) -> list[str]:
     return ["--round-model-dir", str(ROUND_MODELS)] if name in MOBILITY_CASES else ["--heuristic-mode", "oracle"]
 
 
-def run_case(binary: Path, name: str, out: Path, threads: int) -> None:
+# Child-process body: builds the engine from the argv (a JSON list on stdin, without the
+# subcommand), runs the days and writes the outputs, as the command line does.
+ENGINE_CASE = """
+import json, sys
+from mal_core.abm.state_module import import_state_module
+argv = json.loads(sys.stdin.read())
+engine = import_state_module().create_engine_cli(argv)
+engine.run_until(int(argv[argv.index("--days") + 1]))
+engine.write_outputs()
+"""
+
+
+def run_case(name: str, out: Path, threads: int) -> None:
     speed, extra = CASES[name]
     out.mkdir(parents=True, exist_ok=True)
     wind = write_wind(out.parent / f"wind_{name}.nc", speed)
-    cmd = [
-        str(binary), "run", "--bbox", BBOX, "--crs", "EPSG:4326", "--resolution-m", "1000",
+    argv = [
+        "--bbox", BBOX, "--crs", "EPSG:4326", "--resolution-m", "1000",
         "--year", "2024", "--month", "1", "--seed", "42", "--days", "60",
         "--seeding-mode", "uniform", "--seed-adults-per-patch", "2000",
         "--seed-immatures-per-patch", "3000",
@@ -124,9 +139,10 @@ def run_case(binary: Path, name: str, out: Path, threads: int) -> None:
     ]
     env = {**os.environ, "MAL_MODEL_CONSTANTS": str(constants_for(name, out.parent)),
            "OMP_NUM_THREADS": str(threads)}
-    res = subprocess.run(cmd, capture_output=True, text=True, env=env, check=False)
+    res = subprocess.run([sys.executable, "-c", ENGINE_CASE], input=json.dumps(argv),
+                         capture_output=True, text=True, env=env, check=False)
     if res.returncode:
-        sys.exit(f"{name}: binary failed ({res.returncode})\n{res.stderr[-2000:]}")
+        sys.exit(f"{name}: engine failed ({res.returncode})\n{res.stderr[-2000:]}")
 
 
 def digests(out: Path) -> dict[str, str]:
@@ -159,7 +175,6 @@ def summary(out: Path) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("mode", choices=["record", "check"])
-    ap.add_argument("--binary", type=Path, default=ABM / "build/src/mal_abm_fast")
     ap.add_argument("--threads", type=int, nargs="+", default=[1])
     ap.add_argument("--case", nargs="+", choices=list(CASES), default=list(CASES))
     ap.add_argument("--keep", type=Path, help="write the outputs here instead of a temporary dir")
@@ -171,7 +186,7 @@ def main() -> int:
         for name in args.case:
             for n in (args.threads if args.mode == "check" else [1]):
                 out = root / f"{name}_t{n}"
-                run_case(args.binary.resolve(), name, out, n)
+                run_case(name, out, n)
                 got = digests(out)
                 if args.mode == "record":
                     golden[name] = got

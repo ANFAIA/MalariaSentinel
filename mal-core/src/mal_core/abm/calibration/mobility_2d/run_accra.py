@@ -35,7 +35,7 @@ def main() -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--threads", type=int, default=None)
     ap.add_argument("--no-debug", action="store_true")
-    ap.add_argument("--seeding-mode", default=None, help="forwarded to the binary (e.g. uniform)")
+    ap.add_argument("--seeding-mode", default=None, help="forwarded to the engine (e.g. uniform)")
     ap.add_argument("--seed-adults-per-patch", type=int, default=None)
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
