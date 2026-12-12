@@ -273,6 +273,18 @@ std::string rollout_transmission_debug_log_path(
     return p.has_parent_path() ? (p.parent_path() / stem).string() : stem;
 }
 
+// Swarm-site field file of one rollout, beside --output. Rollout 0 keeps the
+// legacy `swarm_sites.json`; rollout i > 0 follows the `_seedNNNN` convention of
+// the other per-rollout files, with the rollout index as the suffix.
+std::string rollout_swarm_sites_path(const std::filesystem::path& out_dir,
+                                     int rollout_index) {
+    if (rollout_index == 0) return (out_dir / "swarm_sites.json").string();
+    std::ostringstream name;
+    name << "swarm_sites_seed" << std::setw(4) << std::setfill('0')
+         << rollout_index << ".json";
+    return (out_dir / name.str()).string();
+}
+
 // Build the per-rollout TRANSMISSION GIF path (plan 05 §1.3). This GIF is
 // produced AUTOMATICALLY on any run with transmission enabled (no new flag),
 // so it cannot depend on `--gif`. Base: the map-1 GIF's directory + stem
@@ -907,11 +919,15 @@ OUTPUT
         return EXIT_FAILURE;
     }
 
-    // -- Swarm-site field (plan §8.2, Paso 8): resolved ONCE per run, shared by every
-    // rollout. A file given with --swarm-sites wins; a scenario that declares its
-    // own sites carries them; otherwise the field is generated (hard-core Poisson
-    // disk, explicit seed derived from the master seed) and written beside the output.
+    // -- Swarm-site field (plan §8.2, Paso 8): one field per rollout. A file given with
+    // --swarm-sites wins for every rollout; a scenario that declares its own sites
+    // carries them; otherwise each rollout i generates its own field (hard-core Poisson
+    // disk) from its own master seed (seed + i), exactly as a single run with that seed
+    // would, and writes it beside the output (see rollout_swarm_sites_path).
     seeding_config.swarm_sites_path = swarm_sites_path;
+    std::vector<std::string> rollout_swarm_path(n_rollouts, swarm_sites_path);
+    std::vector<mal_abm_fast::SwarmFieldRecipe> rollout_swarm_recipe(
+        n_rollouts, seeding_config.swarm_recipe);
     if (swarm_sites_path.empty() &&
         !(seeding_config.scenario && !seeding_config.scenario->swarm_sites.empty())) {
         const auto& mating = mal_abm_fast::load_config().mating;
@@ -922,34 +938,38 @@ OUTPUT
         if (density > 0.0) {
             const double width_m  = static_cast<double>(aoi.cells_per_side()) * aoi.resolution_m;
             const double height_m = static_cast<double>(mal_abm_fast::cells_per_side_h(aoi)) * aoi.resolution_m;
-            const uint64_t field_seed = mal_abm_fast::derive_substream_seed(
-                static_cast<uint64_t>(seed), "swarm_sites");
-            const auto gen = mal_abm_fast::generate_swarm_sites(
-                width_m, height_m, density, mating.swarm_min_separation_m, field_seed);
             std::filesystem::path out_dir = std::filesystem::path(output_path).parent_path();
             if (out_dir.empty()) out_dir = ".";
-            const std::string file = (out_dir / "swarm_sites.json").string();
-            try {
-                mal_abm_fast::write_swarm_sites_json(file, gen.sites);
-            } catch (const std::exception& e) {
-                std::cerr << "abm_run: " << e.what() << "\n";
-                return EXIT_FAILURE;
-            }
-            seeding_config.swarm_sites_path = file;
-            seeding_config.swarm_recipe.generated = true;
-            seeding_config.swarm_recipe.width_m = width_m;
-            seeding_config.swarm_recipe.height_m = height_m;
-            seeding_config.swarm_recipe.density_per_km2 = density;
-            seeding_config.swarm_recipe.min_separation_m = mating.swarm_min_separation_m;
-            seeding_config.swarm_recipe.seed = field_seed;
-            seeding_config.swarm_recipe.path = file;
-            std::cout << "abm_run: generated " << gen.sites.size() << " swarm sites ("
-                      << density << " per km2, min separation "
-                      << mating.swarm_min_separation_m << " m, source '"
-                      << mating.swarm_markers_source << "') -> " << file << "\n";
-            if (gen.saturated) {
-                std::cerr << "abm_run: WARNING the separation left no room for the "
-                          << gen.target << " sites asked for; the field is saturated\n";
+            for (int i = 0; i < n_rollouts; ++i) {
+                const uint64_t seed_i = static_cast<uint64_t>(seed) + static_cast<uint64_t>(i);
+                const uint64_t field_seed = mal_abm_fast::derive_substream_seed(
+                    seed_i, "swarm_sites");
+                const auto gen = mal_abm_fast::generate_swarm_sites(
+                    width_m, height_m, density, mating.swarm_min_separation_m, field_seed);
+                const std::string file = rollout_swarm_sites_path(out_dir, i);
+                try {
+                    mal_abm_fast::write_swarm_sites_json(file, gen.sites);
+                } catch (const std::exception& e) {
+                    std::cerr << "abm_run: " << e.what() << "\n";
+                    return EXIT_FAILURE;
+                }
+                rollout_swarm_path[i] = file;
+                auto& recipe = rollout_swarm_recipe[i];
+                recipe.generated = true;
+                recipe.width_m = width_m;
+                recipe.height_m = height_m;
+                recipe.density_per_km2 = density;
+                recipe.min_separation_m = mating.swarm_min_separation_m;
+                recipe.seed = field_seed;
+                recipe.path = file;
+                std::cout << "abm_run: generated " << gen.sites.size() << " swarm sites ("
+                          << density << " per km2, min separation "
+                          << mating.swarm_min_separation_m << " m, source '"
+                          << mating.swarm_markers_source << "') -> " << file << "\n";
+                if (gen.saturated) {
+                    std::cerr << "abm_run: WARNING the separation left no room for the "
+                              << gen.target << " sites asked for; the field is saturated\n";
+                }
             }
         }
     }
@@ -1110,6 +1130,10 @@ OUTPUT
         const uint64_t seed_rollout =
             static_cast<uint64_t>(seed) + static_cast<uint64_t>(i);
         mal_abm_fast::Prng rng(seed_rollout);
+        // This rollout's own swarm-site field (see the field block above).
+        mal_abm_fast::SeedingConfig rollout_seeding = seeding_config;
+        rollout_seeding.swarm_sites_path = rollout_swarm_path[i];
+        rollout_seeding.swarm_recipe = rollout_swarm_recipe[i];
 
         // Clone the shared climate engine for this thread (shares multi-day
         // buffers but has independent single-day accessor arrays)
@@ -1125,7 +1149,7 @@ OUTPUT
             try {
                 engine_ptr = std::make_unique<mal_abm_fast::Engine>(
                     aoi, thread_climate, rng, start_date,
-                    seeding_config, hosts_path,
+                    rollout_seeding, hosts_path,
                     wind_field_path, transmission_params, warmup_bands,
                     mal_abm_fast::PoolRunOptions{seed_rollout, lc_artifact_path});
             } catch (const std::exception& e) {
