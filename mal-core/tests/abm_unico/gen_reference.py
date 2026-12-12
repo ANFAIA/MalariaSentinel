@@ -10,16 +10,23 @@ Trabaja sobre una copia temporal del AOI: el harness declara el escenario en el
 
 Uso (desde mal-core):
     uv run python tests/abm_unico/gen_reference.py <entrada>
+    uv run python tests/abm_unico/gen_reference.py verdicts
+
+``verdicts`` ejecuta las suites del harness de escenarios por la CLI vieja (ROUTE='cli') en
+una copia temporal del árbol y guarda ``reference_hashes.json["verdicts"]``: un veredicto por
+escenario del catálogo (pasa, falla_esperado, informativo, omitido).
 """
 from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
@@ -207,9 +214,133 @@ def generate(name: str) -> dict[str, Any]:
     return result
 
 
+# ----------------------------------------------------------------------------
+# Veredictos de los escenarios del catálogo (S11, fase 0)
+#
+# Las suites del harness (test_scenarios.py, test_bite_scenarios.py, test_pool_scenarios.py)
+# se ejecutan con MAL_SCENARIO_ROUTE=cli en una copia temporal del árbol: sus fixtures
+# regeneran el AOI sintético en runs/synthetic, y ese directorio no debe tocarse. Cada test se
+# asigna a un escenario por su parametrización ([E20]) o por su nombre (test_e20_...,
+# test_e_df_...). Un escenario recibe:
+#   falla_esperado  si algún test suyo es xfail (strict, la clasificación de pytest);
+#   informativo     si su spec es mode "report" y ninguno falla ni es xfail;
+#   omitido         si no hay tests que lo cubran o todos se saltan;
+#   pasa            en el resto.
+# Un test que falla no encaja en las cuatro categorías: el veredicto sale "falla".
+# ----------------------------------------------------------------------------
+
+VERDICT_SUITES = (
+    "mal-core/src/mal_core/abm/tests/test_scenarios.py",
+    "mal-core/src/mal_core/abm/tests/test_bite_scenarios.py",
+    "mal-core/src/mal_core/abm/tests/test_pool_scenarios.py",
+)
+SCENARIOS_REL = Path("mal-core/src/mal_core/abm/tests/scenarios")
+COPY_TREES = ("mal-core/src", "mal-core/config", "mal-commonlib/src", "mal-execution/scripts")
+COPY_IGNORE = shutil.ignore_patterns("__pycache__", "build", ".pytest_cache", "*.pyc")
+
+
+def catalog_ids() -> list[str]:
+    """Los identificadores de primer nivel de catalog.yaml, en su orden."""
+    text = (REPO / SCENARIOS_REL / "catalog.yaml").read_text()
+    return re.findall(r"^(E[\w-]*):\s*$", text, flags=re.M)
+
+
+def _outcomes(junit: Path) -> list[tuple[str, str]]:
+    """(nombre del test, resultado) de un informe JUnit de pytest."""
+    out = []
+    for case in ET.parse(junit).getroot().iter("testcase"):
+        kids = {c.tag: c for c in case}
+        if "failure" in kids or "error" in kids:
+            outcome = "falla"
+        elif "skipped" in kids:
+            outcome = "xfail" if kids["skipped"].get("type") == "pytest.xfail" else "skipped"
+        else:
+            outcome = "passed"
+        out.append((case.get("name", ""), outcome))
+    return out
+
+
+def _scenario_of(test_name: str) -> str | None:
+    """El escenario que cubre un test: por su parametrización o por el prefijo de su nombre."""
+    m = re.search(r"\[(E-DF|E\d{2})(?=[\]-])", test_name)
+    if m:
+        return m.group(1)
+    if test_name.startswith("test_e_df"):
+        return "E-DF"
+    m = re.match(r"test_e(\d{2})_", test_name)
+    return f"E{m.group(1)}" if m else None
+
+
+def _verdict(outcomes: set[str], mode: str | None) -> str:
+    if not outcomes or outcomes <= {"skipped"}:
+        return "omitido"
+    if "falla" in outcomes:
+        return "falla"
+    if "xfail" in outcomes:
+        return "falla_esperado"
+    if mode == "report":
+        return "informativo"
+    return "pasa"
+
+
+def generate_verdicts() -> tuple[dict[str, str], dict[str, set[str]]]:
+    """Ejecuta las suites por la CLI vieja en una copia temporal y devuelve el veredicto de cada
+    escenario del catálogo y los resultados de los tests que lo cubren."""
+    ids = catalog_ids()
+    with tempfile.TemporaryDirectory(prefix="abm_unico_verdicts_") as tmp:
+        tmp_path = Path(tmp)
+        dest = tmp_path / "tree"
+        for rel in COPY_TREES:
+            shutil.copytree(REPO / rel, dest / rel, ignore=COPY_IGNORE)
+        # El AOI de origen es un enlace simbólico a data/ (solo lectura); copytree lo sigue.
+        shutil.copytree(REPO / "data" / "accra-coastal-test",
+                        dest / "data" / "accra-coastal-test", ignore=COPY_IGNORE)
+        junit = tmp_path / "junit.xml"
+        env = {**os.environ, "MAL_SCENARIO_ROUTE": "cli", "PYTHONDONTWRITEBYTECODE": "1",
+               "PYTHONPATH": os.pathsep.join([str(dest / "mal-core" / "src"),
+                                              str(dest / "mal-commonlib" / "src")])}
+        proc = subprocess.run(
+            [sys.executable, "-m", "pytest", *VERDICT_SUITES, "-p", "no:cacheprovider", "-q",
+             "-o", "junit_family=xunit2", f"--junitxml={junit}",
+             # fija la ruta del harness (h.ROUTE == "api") en lugar de comprobar un comportamiento
+             "--deselect", "mal-core/src/mal_core/abm/tests/test_scenarios.py::"
+             "test_e07_emergence_is_observable_through_the_state_api_without_debug"],
+            cwd=dest, env=env, capture_output=True, text=True)
+        print(proc.stdout.splitlines()[-1] if proc.stdout.strip() else "(sin salida de pytest)")
+        if not junit.exists():
+            raise RuntimeError(f"pytest no produjo informe JUnit; cola de stderr:\n{proc.stderr[-1500:]}")
+        outcomes = _outcomes(junit)
+
+    covered: dict[str, set[str]] = {sid: set() for sid in ids}
+    for name, outcome in outcomes:
+        sid = _scenario_of(name)
+        if sid in covered:
+            covered[sid].add(outcome)
+    verdicts: dict[str, str] = {}
+    for sid in ids:
+        spec = json.loads((REPO / SCENARIOS_REL / f"{sid}.json").read_text())
+        verdicts[sid] = _verdict(covered[sid], spec.get("mode"))
+    return verdicts, covered
+
+
+def verdicts_main() -> int:
+    verdicts, covered = generate_verdicts()
+    doc: dict[str, Any] = {}
+    if OUT_FILE.exists():
+        doc = json.loads(OUT_FILE.read_text())
+    doc["verdicts"] = verdicts
+    OUT_FILE.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
+    for sid, verdict in verdicts.items():
+        print(f"{sid:6s} {verdict:15s} resultados de tests: {', '.join(sorted(covered[sid])) or '-'}")
+    print(f"{len(verdicts)} escenarios -> {OUT_FILE} (clave 'verdicts')")
+    return 0
+
+
 def main(argv: list[str]) -> int:
+    if len(argv) == 2 and argv[1] == "verdicts":
+        return verdicts_main()
     if len(argv) != 2 or argv[1] not in ENTRIES:
-        print(f"usage: gen_reference.py {{{'|'.join(sorted(ENTRIES))}}}", file=sys.stderr)
+        print(f"usage: gen_reference.py {{{'|'.join(sorted(ENTRIES))}|verdicts}}", file=sys.stderr)
         return 2
     name = argv[1]
     result = generate(name)

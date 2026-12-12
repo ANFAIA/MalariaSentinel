@@ -5253,5 +5253,38 @@
       }
     }
   },
-  "verdicts": {}
+  "verdicts": {
+    "E00": "pasa",
+    "E01": "pasa",
+    "E02": "informativo",
+    "E03": "pasa",
+    "E04": "pasa",
+    "E05": "pasa",
+    "E06": "pasa",
+    "E07": "pasa",
+    "E08": "pasa",
+    "E09": "pasa",
+    "E10": "informativo",
+    "E11": "pasa",
+    "E12": "pasa",
+    "E13": "falla_esperado",
+    "E14": "pasa",
+    "E15": "pasa",
+    "E16": "informativo",
+    "E17": "pasa",
+    "E18": "pasa",
+    "E19": "pasa",
+    "E20": "pasa",
+    "E21": "pasa",
+    "E22": "pasa",
+    "E24": "informativo",
+    "E25": "informativo",
+    "E26": "pasa",
+    "E28": "pasa",
+    "E27": "informativo",
+    "E-DF": "pasa",
+    "E40": "pasa",
+    "E41": "informativo",
+    "E42": "informativo"
+  }
 }
