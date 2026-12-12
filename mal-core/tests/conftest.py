@@ -2,17 +2,10 @@
 from __future__ import annotations
 
 import json
-import os
 import sys
 from pathlib import Path
 
 import pytest
-
-# Two OpenMP runtimes in one process: torch ships its own libomp and the engine module links the
-# Homebrew one. Since the engine runs in-process (plan abm-handle-unico) a test session that imports
-# torch (training tests) and then builds an engine aborts ("Fatal Python error: Aborted"). This is
-# the usual workaround; it is NOT a fix (see the plan, "Hallazgo de la fase 6"). Tests only.
-os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 
 # Helper modules such as `_habitat_fixtures` live next to the tests and are
 # imported by module name. pytest's default "prepend" import mode adds this
