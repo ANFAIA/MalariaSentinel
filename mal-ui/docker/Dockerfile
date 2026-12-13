@@ -1,0 +1,39 @@
+# syntax=docker/dockerfile:1
+# Imagen de pruebas de interfaz de mal-ui (spike F-1). Arquitectura: linux/arm64 (Mac con OrbStack).
+# Base fijada por digest (debian:trixie-slim, arm64).
+FROM debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+
+ARG RUST_VERSION=1.92.0
+ARG TAURI_DRIVER_VERSION=2.0.5
+ENV DEBIAN_FRONTEND=noninteractive \
+    RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo \
+    PATH=/opt/cargo/bin:$PATH
+
+# 1) Dependencias del motor C++ y de Tauri/WebKitGTK.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates curl wget gnupg lsb-release git build-essential pkg-config file \
+      cmake ninja-build libomp-dev \
+      libgdal-dev libnetcdf-dev libeigen3-dev nlohmann-json3-dev libcli11-dev \
+      libgtest-dev pybind11-dev python3-dev python3 python3-pip python3-venv \
+      libwebkit2gtk-4.1-dev webkit2gtk-driver libgtk-3-dev libayatana-appindicator3-dev \
+      librsvg2-dev libssl-dev libxdo-dev \
+      xvfb xauth dbus-x11 libgl1-mesa-dri fonts-dejavu-core \
+      nodejs npm \
+    && rm -rf /var/lib/apt/lists/*
+
+# 2) Apache Arrow / Parquet (no estan en Debian): repositorio oficial de Apache.
+RUN wget -q https://packages.apache.org/artifactory/arrow/debian/apache-arrow-apt-source-latest-trixie.deb \
+    && apt-get install -y ./apache-arrow-apt-source-latest-trixie.deb && rm *.deb \
+    && apt-get update && apt-get install -y --no-install-recommends libarrow-dev libparquet-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# 3) Rust fijado y tauri-driver fijado.
+RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain ${RUST_VERSION} \
+    && cargo install tauri-driver --version =${TAURI_DRIVER_VERSION} --locked \
+    && rm -rf /opt/cargo/registry /opt/cargo/git
+
+# 4) Cliente de pruebas.
+RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir pytest==8.3.4 selenium==4.27.1
+ENV PATH=/opt/venv/bin:$PATH
+
+WORKDIR /work

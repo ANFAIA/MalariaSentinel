@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>mal-ui spike</title></head>
+<body>
+  <h1>Spike F-1</h1>
+  <p>Dia: <span id="day" aria-live="polite" data-day="0">0</span></p>
+  <div role="grid" aria-label="Mapa 3x3" id="map"></div>
+  <button id="step" aria-label="Avanzar un dia">Avanzar</button>
+  <script>
+    const map = document.getElementById('map');
+    for (let r = 0; r < 3; r++) {
+      const row = document.createElement('div'); row.setAttribute('role', 'row');
+      for (let c = 0; c < 3; c++) {
+        const cell = document.createElement('div');
+        cell.setAttribute('role', 'gridcell');
+        cell.dataset.row = r; cell.dataset.col = c;
+        cell.textContent = r + ',' + c; cell.style.display = 'inline-block'; cell.style.width = '3em';
+        row.appendChild(cell);
+      }
+      map.appendChild(row);
+    }
+    const day = document.getElementById('day');
+    document.getElementById('step').addEventListener('click', () => {
+      const d = Number(day.dataset.day) + 1;
+      day.dataset.day = d; day.textContent = d;
+    });
+  </script>
+</body></html>

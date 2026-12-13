@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "minimal-app",
+  "version": "0.0.1",
+  "identifier": "org.anfaia.malui.spike",
+  "build": { "frontendDist": "../dist" },
+  "app": {
+    "windows": [{ "title": "mal-ui spike", "width": 600, "height": 500 }],
+    "security": { "csp": null }
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.png"] }
+}
