@@ -105,6 +105,40 @@ test("DOM: the controls exist with the exact aria-labels and input type", async 
   p.q(`button${label("continue until")}`);
   assert.equal(p.q(`input${label("continue until day")}`).getAttribute("type"), "number");
   p.q(label("edit tools"));
+  for (const t of ["add", "edit", "remove", "set constant"]) p.q(`${label("edit tools")} button${label(t)}`);
+});
+
+test("DOM: the four edit tools sit inside the container and follow the edit offer by state", async () => {
+  const p = page(10);
+  const tools = ["add", "edit", "remove", "set constant"];
+  const check = (on: boolean): void => {
+    for (const t of tools) {
+      const e = p.q(`${label("edit tools")} button${label(t)}`);
+      assert.equal(e.getAttribute("data-offered"), on ? "true" : null, `${state(p)}: ${t} data-offered`);
+      assert.equal(e.hasAttribute("disabled"), !on, `${state(p)}: ${t} disabled`);
+    }
+  };
+  check(false);
+  await launch(p);
+  check(true);
+  await click(p, "continue");
+  check(false);
+  await click(p, "pause");
+  await until(p, () => state(p) === "paused");
+  check(true);
+  await click(p, "add"); // F1: the tools are only offered, a click changes nothing
+  assert.equal(state(p), "paused");
+});
+
+test("the failed status carries data-failed-day", async () => {
+  const p = page();
+  setField(p, "population limit", "1");
+  await launch(p);
+  assert.equal(status(p).hasAttribute("data-failed-day"), false);
+  await click(p, "continue");
+  await until(p, () => state(p) === "failed");
+  await until(p, () => status(p).hasAttribute("data-failed-day"));
+  assert.equal(Number(status(p).getAttribute("data-failed-day")) >= 1, true);
 });
 
 test("DOM: the map is a grid with data-rows/cols/day, gridcells with data-row/col/adults, and a log legend", async () => {
