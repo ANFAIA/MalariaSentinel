@@ -69,11 +69,9 @@ impl PythonBridge {
         flag("month", "month", &mut a);
         flag("seed", "seed", &mut a);
         flag("days", "days", &mut a);
-        flag("threads", "threads", &mut a);
+        // `threads` and `population_limit` are not options of `malariasim abm`: they are engine configuration keys
+        // and are applied to the printed config (see `apply_engine_overrides`).
         flag("seeding-mode", "seeding_mode", &mut a);
-        if matches!(options.get("population_limit"), Some(v) if v.as_i64().unwrap_or(0) > 0) {
-            flag("population-limit", "population_limit", &mut a);
-        }
         if options.get("enable_transmission").and_then(Value::as_bool) == Some(true) {
             a.push("--enable-transmission".into());
         }
@@ -98,6 +96,7 @@ impl ConfigProvider for PythonBridge {
         let stdout = String::from_utf8_lossy(&out.stdout);
         if out.status.success() {
             return serde_json::from_str::<Value>(stdout.trim())
+                .map(|c| apply_engine_overrides(c, options))
                 .map_err(|e| LaunchError::new(format!("the configuration bridge printed no JSON: {e}"), None));
         }
         // exit code != 0: `{"error":{"option":..,"message":..}}` on stdout (contract section 2)
@@ -109,6 +108,42 @@ impl ConfigProvider for PythonBridge {
         }
         let tail: String = String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("").to_string();
         Err(LaunchError::new(format!("the configuration bridge failed ({}): {tail}", out.status), None))
+    }
+}
+
+/// The options that are engine configuration keys and not flags of `malariasim abm`: `threads` and
+/// `population_limit` (key `max_population`, 0 = no limit).
+pub fn apply_engine_overrides(mut config: Value, options: &Value) -> Value {
+    if let Some(t) = options.get("threads").and_then(Value::as_i64) {
+        config["threads"] = json!(t);
+    }
+    if let Some(limit) = options.get("population_limit").and_then(Value::as_i64) {
+        if limit > 0 {
+            config["max_population"] = json!(limit);
+        }
+    }
+    config
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bridge_flags_are_only_those_of_malariasim_abm() {
+        let b = PythonBridge { command: vec!["malariasim".into()], data_root: None, workdir: None };
+        let a = b.args(&json!({"region":"accra-coastal-test","seed":1,"days":30,"threads":1,"population_limit":50,"n_rollouts":1}));
+        assert!(!a.iter().any(|x| x == "--threads" || x == "--population-limit"), "{a:?}");
+        assert!(a.contains(&"--print-engine-config".to_string()) && a.contains(&"--aoi".to_string()));
+    }
+
+    #[test]
+    fn threads_and_population_limit_go_into_the_config() {
+        let c = apply_engine_overrides(json!({"days":30}), &json!({"threads":1,"population_limit":50}));
+        assert_eq!(c["threads"], 1);
+        assert_eq!(c["max_population"], 50);
+        let c = apply_engine_overrides(json!({"days":30}), &json!({"population_limit":0}));
+        assert!(c.get("max_population").is_none());
     }
 }
 
@@ -132,12 +167,6 @@ impl ConfigProvider for FixtureConfig {
                 return Err(LaunchError::new(format!("unknown region '{asked}'"), Some("region")));
             }
         }
-        let mut config = self.config.clone();
-        if let Some(limit) = options.get("population_limit").and_then(Value::as_i64) {
-            if limit > 0 {
-                config["max_population"] = json!(limit);
-            }
-        }
-        Ok(config)
+        Ok(apply_engine_overrides(self.config.clone(), options))
     }
 }
