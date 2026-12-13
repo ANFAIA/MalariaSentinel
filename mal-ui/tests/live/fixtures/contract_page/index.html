@@ -1,0 +1,163 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Fixture page of the UI-driver checks: implements the DOM of mal-ui/docs/ui-contract.md section 4 with a
+     simple state machine (no engine, no dependencies). Query: ?tick=<ms per simulated day> (default 150). -->
+<html lang="en">
+<head><meta charset="utf-8"><title>contract page</title></head>
+<body>
+<form aria-label="launch form" onsubmit="return false">
+  <input aria-label="region" value="accra-coastal-test">
+  <input aria-label="year" type="number" value="2024">
+  <input aria-label="month" type="number" value="1">
+  <input aria-label="seed" type="number" value="1">
+  <input aria-label="days" type="number" value="30">
+  <input aria-label="threads" type="number" value="1">
+  <input aria-label="seeding mode" value="default">
+  <input aria-label="transmission" type="checkbox" checked>
+  <input aria-label="population limit" type="number" value="0">
+  <input aria-label="rollouts" type="number" value="1">
+  <input aria-label="gif" type="checkbox">
+  <button type="button" aria-label="launch">launch</button>
+</form>
+
+<div role="status" aria-live="polite" data-state="none" data-day="0" data-days-total="0"></div>
+<dl aria-label="options shown"></dl>
+
+<div>
+  <button aria-label="continue" disabled>continue</button>
+  <button aria-label="pause" disabled>pause</button>
+  <input aria-label="continue until day" type="number">
+  <button aria-label="continue until" disabled>continue until</button>
+</div>
+
+<div role="grid" aria-label="map" data-rows="3" data-cols="4" data-day="0"></div>
+<div aria-label="map scale" data-log="true">adults per cell</div>
+
+<dl aria-label="now summary"></dl>
+<div id="alert-slot"></div>
+
+<script>
+"use strict";
+const TICK = Number(new URLSearchParams(location.search).get("tick") || 150);
+const ROWS = 3, COLS = 4;
+const REGIONS = ["accra-coastal-test", "ghana"];
+const MODES = ["default", "random", "uniform"];
+const METRICS = ["females", "males", "infectious", "eggs", "larvae", "pupae", "wet_pools", "pools", "pools_with_immatures"];
+const ACTIVE = ["idle", "running", "pausing", "paused"];
+const $ = (l) => document.querySelector(`[aria-label="${l}"]`);
+const statusEl = document.querySelector('[role="status"]');
+
+// the automaton ---------------------------------------------------------------
+const sim = {state: "none", day: 0, total: 0, options: null, until: null, timer: null, pauseRequested: false};
+
+function adults(day) { return 100 + 10 * day + (sim.options.seed % 7); }     // deterministic
+function summaryOf(day) {
+  const a = adults(day), f = Math.ceil(a / 2), m = a - f;
+  return {females: f, males: m, infectious: Math.floor(f / 10), eggs: 5 * day, larvae: 4 * day, pupae: 3 * day,
+          wet_pools: 2, pools: 4, pools_with_immatures: 1};
+}
+
+function showAlert(reason, option) {
+  clearAlert();
+  const a = document.createElement("div");
+  a.setAttribute("role", "alert"); a.setAttribute("data-reason", reason);
+  if (option) a.setAttribute("data-option", option);
+  a.textContent = option ? `${reason}: ${option}` : reason;
+  document.getElementById("alert-slot").appendChild(a);
+}
+function clearAlert() { document.getElementById("alert-slot").innerHTML = ""; }
+
+function render() {
+  statusEl.setAttribute("data-state", sim.state);
+  statusEl.setAttribute("data-day", String(sim.day));
+  statusEl.setAttribute("data-days-total", String(sim.total));
+  const can = (b, on) => { b.disabled = !on; if (on) b.setAttribute("data-offered", "true"); else b.removeAttribute("data-offered"); };
+  const idleOrPaused = sim.state === "idle" || sim.state === "paused";
+  can($("continue"), idleOrPaused);
+  can($("continue until"), idleOrPaused);
+  can($("pause"), sim.state === "running");
+  can($("launch"), true);
+  $("launch").setAttribute("data-offered", "true");
+  const od = $("options shown"); od.innerHTML = "";
+  if (sim.options) for (const [k, v] of Object.entries(sim.options)) {
+    const dd = document.createElement("dd"); dd.setAttribute("data-option", k); dd.setAttribute("data-value", String(v));
+    dd.textContent = String(v); od.appendChild(dd);
+  }
+  const sd = $("now summary"); sd.innerHTML = "";
+  const grid = $("map"); grid.innerHTML = "";
+  grid.setAttribute("data-day", String(sim.day));
+  if (sim.options && sim.state !== "none") {
+    const s = summaryOf(sim.day);
+    for (const k of METRICS) {
+      const dd = document.createElement("dd"); dd.setAttribute("data-metric", k); dd.textContent = String(s[k]); sd.appendChild(dd);
+    }
+    const total = s.females + s.males;                 // spread the adults over the cells, exact sum
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const i = r * COLS + c, n = Math.floor(total / (ROWS * COLS)) + (i < total % (ROWS * COLS) ? 1 : 0);
+      const cell = document.createElement("div");
+      cell.setAttribute("role", "gridcell"); cell.setAttribute("data-row", String(r));
+      cell.setAttribute("data-col", String(c)); cell.setAttribute("data-adults", String(n));
+      grid.appendChild(cell);
+    }
+  }
+}
+
+function validate(o) {
+  if (!REGIONS.includes(o.region)) return ["region", "unknown region"];
+  if (!MODES.includes(o.seeding_mode)) return ["seeding_mode", "invalid option"];
+  if (!(o.days >= 1)) return ["days", "invalid option"];
+  if (o.n_rollouts > 1) return ["n_rollouts", "not available in live"];
+  if (o.gif) return ["gif", "not available in live"];
+  return null;
+}
+function readForm() {
+  const v = (l) => $(l).value;
+  return {region: v("region"), year: Number(v("year")), month: Number(v("month")), seed: Number(v("seed")),
+          days: Number(v("days")), threads: Number(v("threads")), seeding_mode: v("seeding mode"),
+          enable_transmission: $("transmission").checked, population_limit: Number(v("population limit")),
+          n_rollouts: Number(v("rollouts")), gif: $("gif").checked};
+}
+
+function stopTimer() { if (sim.timer) { clearInterval(sim.timer); sim.timer = null; } }
+function tick() {
+  const next = sim.day + 1;
+  const o = sim.options;
+  if (o.population_limit > 0 && adults(next) > o.population_limit) {      // the engine breaks during `next`
+    stopTimer(); sim.state = "failed"; render(); showAlert("population limit exceeded"); return;
+  }
+  sim.day = next;
+  if (sim.day >= sim.total) { stopTimer(); sim.state = "finished"; }
+  else if (sim.pauseRequested || (sim.until !== null && sim.day >= sim.until)) {
+    stopTimer(); sim.state = "paused"; sim.pauseRequested = false; sim.until = null;
+  }
+  render();
+}
+function run(until) {
+  sim.until = until; sim.state = "running"; render();
+  sim.timer = setInterval(tick, TICK);
+}
+
+$("launch").addEventListener("click", () => {
+  clearAlert();
+  if (ACTIVE.includes(sim.state)) { showAlert("a simulation is already active"); return; }
+  const o = readForm(), bad = validate(o);
+  if (bad) { showAlert(bad[1], bad[0]); return; }
+  sim.options = o; sim.day = 0; sim.total = o.days; sim.state = "idle"; sim.pauseRequested = false; sim.until = null;
+  render();
+});
+$("continue").addEventListener("click", () => { clearAlert(); if (sim.state === "idle" || sim.state === "paused") run(null); });
+$("continue until").addEventListener("click", () => {
+  clearAlert();
+  if (sim.state !== "idle" && sim.state !== "paused") return;
+  const n = Number($("continue until day").value);
+  if (!(n > sim.day)) { showAlert("the day has passed"); return; }
+  run(Math.min(n, sim.total));
+});
+$("pause").addEventListener("click", () => {
+  clearAlert();
+  if (sim.state === "running") { sim.pauseRequested = true; sim.state = "pausing"; render(); }
+});
+render();
+</script>
+</body>
+</html>

@@ -90,11 +90,21 @@ class _Composite:
         return getattr(self._empty, op)
 
 
+def _ui_driver():
+    """The real `[UI]` driver where its environment exists (the Linux container with tauri-driver and the
+    application: `MAL_UI_APP_BIN`); the empty SUT everywhere else, so the red check on the Mac is unchanged."""
+    import real_ui
+    empty = EmptyDriver("ui", UI_OPS)
+    return _Composite(real_ui.UiDriver(), empty) if real_ui.available() else empty
+
+
 def composite_sut() -> Sut:
     return Sut(_Composite(PartialHostDriver(), EmptyDriver("host", HOST_OPS)),
-               EmptyDriver("ui", UI_OPS),
+               _ui_driver(),
                _Composite(ViewDriver(), EmptyDriver("view", VIEW_OPS)))
 
 
 def close_sut(sut: Sut) -> None:
     sut.view._real.close()
+    if isinstance(sut.ui, _Composite):
+        sut.ui._real.close()

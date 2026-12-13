@@ -1,0 +1,429 @@
+# SPDX-License-Identifier: MIT
+"""Layer 3: the real ``[UI]`` driver of the live-simulation scenarios (plan abm-en-directo, section 4).
+
+It drives the real application through ``tauri-driver`` (WebDriver, Selenium client) and reads the page ONLY
+through the published contract (``mal-ui/docs/ui-contract.md``, section 4): ARIA roles and labels plus ``data-*``
+attributes. No selector by CSS class, no selector by visible text.
+
+Runs only in the Linux container (``mal-ui/docker/run.sh``). Selenium is imported lazily, so importing this module
+on macOS never fails and the red harness (``red_check.py``) keeps working: ``available()`` tells ``real_drivers``
+whether to wire this driver at all (``MAL_UI_APP_BIN`` set, ``selenium`` importable, ``tauri-driver`` on PATH).
+
+Configuration (environment, read when the driver is built):
+
+* ``MAL_UI_APP_BIN``: the application binary ``tauri-driver`` launches.
+* ``MAL_UI_START_URL`` (optional): a URL the webview is navigated to after each start. Used by ``driver_checks`` to
+  load the contract fixture page in the minimal spike app; the real application leaves it unset.
+
+Operations the DOM of F1 does not carry are NOT defined here: ``real_drivers`` falls back to the empty SUT for them.
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import time
+from urllib.request import urlopen
+
+POLL_S = 0.05
+DEFAULT_TIMEOUT_S = 60
+TERMINAL = ("finished", "failed")
+
+# option keys of the plan/contract (section 5) -> aria-label of the form field (section 4)
+FIELD_LABEL = {
+    "region": "region", "year": "year", "month": "month", "seed": "seed", "days": "days", "threads": "threads",
+    "seeding_mode": "seeding mode", "enable_transmission": "transmission", "population_limit": "population limit",
+    "n_rollouts": "rollouts", "rollouts": "rollouts", "gif": "gif",
+}
+INT_OPTIONS = {"year", "month", "seed", "days", "threads", "population_limit", "n_rollouts"}
+BOOL_OPTIONS = {"enable_transmission", "gif"}
+
+# One script reads everything the driver needs from the contract DOM. `withCells` adds the grid's cells.
+# It also installs (once per page) the recorder: a MutationObserver that stores one entry per published
+# update, i.e. per change of (state, day, summary, map); this is what `series` and `observe_updates` read.
+_JS = r"""
+function snap(withCells) {
+  const num = (s) => { const t = String(s == null ? "" : s).replace(/[^0-9.\-]/g, ""); return t === "" ? null : Number(t); };
+  const st = document.querySelector('[role="status"][data-state]');
+  const al = document.querySelector('[role="alert"]');
+  const dl = document.querySelector('dl[aria-label="now summary"]');
+  const od = document.querySelector('dl[aria-label="options shown"]');
+  const grid = document.querySelector('[role="grid"][aria-label="map"]');
+  const scale = document.querySelector('[aria-label="map scale"]');
+  const launch = document.querySelector('button[aria-label="launch"]');
+  const out = {state: st ? st.getAttribute("data-state") : null,
+               day: st ? num(st.getAttribute("data-day")) : null,
+               daysTotal: st ? num(st.getAttribute("data-days-total")) : null,
+               failedDay: st && st.hasAttribute("data-failed-day") ? num(st.getAttribute("data-failed-day")) : null,
+               alert: al ? {reason: al.getAttribute("data-reason"), option: al.getAttribute("data-option"),
+                            text: al.textContent.trim(),
+                            failedDay: al.hasAttribute("data-failed-day") ? num(al.getAttribute("data-failed-day")) : null} : null,
+               launchEnabled: !!launch && !launch.disabled,
+               offered: [], options: null, summary: null, grid: null, scale: null};
+  document.querySelectorAll('[data-offered="true"]').forEach((e) => {
+    const l = e.getAttribute("aria-label");
+    if (l && !e.disabled) out.offered.push(l);
+  });
+  if (od) { out.options = {}; od.querySelectorAll("dd[data-option]").forEach((e) => { out.options[e.getAttribute("data-option")] = e.getAttribute("data-value"); }); }
+  if (dl) { out.summary = {}; dl.querySelectorAll("[data-metric]").forEach((e) => {
+    out.summary[e.getAttribute("data-metric")] = num(e.hasAttribute("data-value") ? e.getAttribute("data-value") : e.textContent); }); }
+  if (grid) {
+    const cells = grid.querySelectorAll('[role="gridcell"]');
+    let sum = 0; const list = [];
+    cells.forEach((c) => { const a = num(c.getAttribute("data-adults")) || 0; sum += a;
+      if (withCells) list.push([num(c.getAttribute("data-row")), num(c.getAttribute("data-col")), a]); });
+    out.grid = {rows: num(grid.getAttribute("data-rows")), cols: num(grid.getAttribute("data-cols")),
+                day: num(grid.getAttribute("data-day")), n: cells.length, sum: sum};
+    if (withCells) out.grid.cells = list;
+  }
+  if (scale) out.scale = {log: scale.getAttribute("data-log") === "true", text: scale.textContent.trim()};
+  return out;
+}
+function install() {
+  if (window.__malRec) return;
+  const rec = {log: [], key: null};
+  window.__malRec = rec;
+  const take = () => {
+    const s = snap(true);
+    if (!s.state) return;
+    const cells = s.grid ? s.grid.cells.map((c) => [c[0], c[1]]) : [];
+    const key = JSON.stringify([s.state, s.day, s.summary, s.grid && [s.grid.day, s.grid.sum, s.grid.n]]);
+    if (key === rec.key) return;
+    rec.key = key;
+    rec.log.push({state: s.state, day: s.day, daysTotal: s.daysTotal, summary: s.summary,
+                  mapSum: s.grid ? s.grid.sum : null, mapDay: s.grid ? s.grid.day : null, cells: cells});
+  };
+  new MutationObserver(take).observe(document.documentElement,
+    {subtree: true, childList: true, attributes: true, characterData: true});
+  take();
+}
+install();
+"""
+
+_SNAP = _JS + "\nreturn snap(false);"
+_SNAP_CELLS = _JS + "\nreturn snap(true);"
+_LOG = _JS + "\nreturn window.__malRec.log;"
+
+
+def available() -> bool:
+    """True when this driver can run: the app binary is configured, Selenium imports and tauri-driver exists."""
+    if not os.environ.get("MAL_UI_APP_BIN") or shutil.which("tauri-driver") is None:
+        return False
+    try:
+        import selenium  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+def _typed(name: str, raw):
+    """A ``data-value`` string back to the type the plan's options use."""
+    if raw is None:
+        return None
+    if name in BOOL_OPTIONS or raw in ("true", "false"):
+        return raw == "true"
+    if name in INT_OPTIONS:
+        try:
+            return int(float(raw))
+        except ValueError:
+            return raw
+    return raw
+
+
+class UiDriver:
+    """The real application through tauri-driver. Starts lazily on the first operation."""
+
+    def __init__(self, app: str | None = None, start_url: str | None = None, port: int = 4444) -> None:
+        self._app = app or os.environ.get("MAL_UI_APP_BIN")
+        self._start_url = start_url or os.environ.get("MAL_UI_START_URL")
+        self._port = port
+        self._proc = None
+        self._d = None
+
+    # ------------------------------------------------------------------ session ---
+    def _driver(self):
+        if self._d is not None:
+            return self._d
+        from selenium import webdriver  # lazy: only exists in the Linux container
+        if self._proc is None:
+            self._proc = subprocess.Popen(["tauri-driver", "--port", str(self._port)])
+            for _ in range(100):
+                try:
+                    urlopen(f"http://127.0.0.1:{self._port}/status", timeout=1)
+                    break
+                except Exception:
+                    time.sleep(0.2)
+        opts = webdriver.ChromeOptions()  # only a W3C capabilities container (see the F-1 spike)
+        opts.set_capability("browserName", "wry")
+        opts.set_capability("tauri:options", {"application": self._app})
+        self._d = webdriver.Remote(command_executor=f"http://127.0.0.1:{self._port}", options=opts)
+        if self._start_url:
+            self._d.get(self._start_url)
+        return self._d
+
+    def _quit_session(self) -> None:
+        if self._d is not None:
+            try:
+                self._d.quit()
+            finally:
+                self._d = None
+
+    def close(self) -> None:
+        self._quit_session()
+        if self._proc is not None:
+            self._proc.terminate()
+            try:
+                self._proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                self._proc.kill()
+            self._proc = None
+
+    def restart_application(self) -> None:
+        """Closes the application and starts a new one (a new WebDriver session)."""
+        self._quit_session()
+        self._driver()
+
+    # ------------------------------------------------------------------ reading ---
+    def _snap(self, cells: bool = False) -> dict:
+        s = self._driver().execute_script(_SNAP_CELLS if cells else _SNAP)
+        if s["state"] is None:
+            raise RuntimeError('the page has no <div role="status" data-state>: contract section 4 not met')
+        return s
+
+    def _by_label(self, label: str, root=None):
+        from selenium.webdriver.common.by import By
+        return (root or self._driver()).find_element(By.CSS_SELECTOR, f'[aria-label="{label}"]')
+
+    def _wait(self, predicate, timeout: float, what: str):
+        end = time.monotonic() + timeout
+        while True:
+            s = self._snap()
+            if predicate(s):
+                return s
+            if time.monotonic() >= end:
+                raise TimeoutError(f"timed out after {timeout} s waiting for {what}; "
+                                   f"last seen state={s['state']} day={s['day']}")
+            time.sleep(POLL_S)
+
+    # ------------------------------------------------------------------ launch ---
+    def launch(self, options: dict, timeout: float = DEFAULT_TIMEOUT_S) -> None:
+        """Fills the launch form by aria-label and presses launch; returns when the page answered
+        (an error alert appeared or the simulation state changed)."""
+        from selenium.common.exceptions import NoSuchElementException
+        from selenium.webdriver.support.ui import Select
+        pre = self._snap()
+        form = self._by_label("launch form")
+        for key, value in options.items():
+            label = FIELD_LABEL.get(key, key.replace("_", " "))
+            try:
+                el = self._by_label(label, form)
+            except NoSuchElementException:
+                raise KeyError(f"the launch form has no field aria-label={label!r} (option {key!r})") from None
+            tag, kind = el.tag_name.lower(), (el.get_attribute("type") or "").lower()
+            if kind == "checkbox":
+                if el.is_selected() != bool(value):
+                    el.click()
+            elif tag == "select":
+                Select(el).select_by_value(str(value).lower() if isinstance(value, bool) else str(value))
+            else:
+                text = str(value).lower() if isinstance(value, bool) else str(value)
+                el.clear()
+                if text:
+                    el.send_keys(text)
+        self._by_label("launch").click()
+        self._wait(lambda s: self._answered(pre, s), timeout, "the launch to be answered")
+
+    @staticmethod
+    def _answered(pre: dict, now: dict) -> bool:
+        return (now["alert"] is not None and now["alert"] != pre["alert"]) or \
+            (now["state"], now["day"], now["daysTotal"], now["options"]) != \
+            (pre["state"], pre["day"], pre["daysTotal"], pre["options"])
+
+    # ------------------------------------------------------------------ state ---
+    def state(self) -> str:
+        return self._snap()["state"]
+
+    def day(self) -> int:
+        return int(self._snap()["day"])
+
+    def days_total(self) -> int:
+        return int(self._snap()["daysTotal"])
+
+    def simulation_exists(self) -> bool:
+        return self.state() != "none"
+
+    def completed_days(self) -> int:
+        """Days completed = the day shown (a failed day D+1 leaves D completed)."""
+        return self.day()
+
+    def options_shown(self) -> dict:
+        opts = self._snap()["options"]
+        if opts is None:
+            raise RuntimeError('the page has no <dl aria-label="options shown">')
+        return {k: _typed(k, v) for k, v in opts.items()}
+
+    def summary(self, day: int | None = None) -> dict | None:
+        """The "Now" summary of the day shown (key `day` = that day). F1 shows no other day:
+        asking for a different one raises LookupError."""
+        s = self._snap()
+        if s["summary"] is None:
+            return None
+        if day is not None and day != s["day"]:
+            raise LookupError(f"the summary shown is of day {s['day']}, not of day {day}")
+        out = {"day": int(s["day"]), **{k: v for k, v in s["summary"].items()}}
+        if "infectious" in out:                      # the DSL says infectious_adults, the contract says infectious
+            out["infectious_adults"] = out["infectious"]
+        return out
+
+    def series(self, kind: str) -> list:
+        """Only `population` exists in F1: one point per completed day, accumulated from the updates the driver
+        observed since the page loaded. Every other series is the empty SUT's NotImplementedError."""
+        if kind != "population":
+            raise NotImplementedError(f"empty SUT: ui.series({kind!r}) (the F1 DOM carries no such series)")
+        self._snap()
+        last = {}
+        for e in self._driver().execute_script(_LOG):
+            if e["day"] is not None and e["day"] >= 1 and e["summary"]:
+                last[e["day"]] = e
+        points = []
+        for d in sorted(last):
+            m = last[d]["summary"]
+            points.append({"day": d, "adults": m["females"] + m["males"], **m})
+        return points
+
+    # ------------------------------------------------------------------ controls ---
+    def tools_offered(self) -> set:
+        """Names of the offered controls: each element with data-offered="true" and not disabled, by aria-label
+        with spaces as underscores ("continue", "pause", "continue_until", ...), plus "launch" when the launch button
+        is enabled (the contract gives launch no data-offered)."""
+        s = self._snap()
+        tools = {label.replace(" ", "_") for label in s["offered"]}
+        if s["launchEnabled"]:
+            tools.add("launch")
+        return tools
+
+    def _offered(self, label: str) -> bool:
+        return label in self._snap()["offered"]
+
+    def continue_(self, until: int | None = None, timeout: float = DEFAULT_TIMEOUT_S) -> None:
+        """Presses "continue", or types the day in "continue until day" and presses "continue until".
+        Returns when the page answered (alert, or a change of state or day)."""
+        label = "continue" if until is None else "continue until"
+        if not self._offered(label):
+            raise RuntimeError(f"{label!r} is not offered in state {self.state()!r}")
+        pre = self._snap()
+        if until is not None:
+            box = self._by_label("continue until day")
+            box.clear()
+            box.send_keys(str(until))
+        self._by_label(label).click()
+        self._wait(lambda s: (s["alert"] is not None and s["alert"] != pre["alert"]) or
+                   (s["state"], s["day"]) != (pre["state"], pre["day"]), timeout, f"{label!r} to be answered")
+
+    def pause(self) -> None:
+        """Presses "pause". When it is not offered (already paused or finished) there is nothing to press (L13)."""
+        if self._offered("pause"):
+            self._by_label("pause").click()
+
+    def wait_until_day_beyond(self, n: int, timeout: float = DEFAULT_TIMEOUT_S) -> None:
+        self._wait(lambda s: s["day"] is not None and s["day"] > n, timeout, f"the day to go beyond {n}")
+
+    def wait_until_state(self, state: str, timeout: float = DEFAULT_TIMEOUT_S) -> None:
+        def reached(s):
+            if s["state"] == state:
+                return True
+            if s["state"] in TERMINAL:   # a terminal state never changes: do not wait the whole timeout
+                raise AssertionError(f"waiting for {state!r} but the simulation is {s['state']!r} at day {s['day']}")
+            return False
+        self._wait(reached, timeout, f"state {state!r}")
+
+    def hold_for(self, seconds: float) -> None:
+        time.sleep(seconds)
+
+    # ------------------------------------------------------------------ map ---
+    def map_cells(self) -> int:
+        return self._grid()["n"]
+
+    def map_sum(self) -> int:
+        return int(self._grid()["sum"])
+
+    def map_label_day(self) -> int:
+        return int(self._grid()["day"])
+
+    def region_size(self) -> tuple:
+        g = self._grid()
+        return int(g["rows"]), int(g["cols"])
+
+    def adults_by_cell(self) -> dict:
+        return {(int(r), int(c)): int(a) for r, c, a in self._grid(cells=True)["cells"]}
+
+    def scale_label(self, kind: str = "map") -> dict:
+        if kind != "map":
+            raise NotImplementedError(f"empty SUT: ui.scale_label({kind!r}) (the F1 DOM has only the map scale)")
+        s = self._snap()["scale"]
+        if s is None:
+            raise RuntimeError('the page has no [aria-label="map scale"]')
+        return s
+
+    def _grid(self, cells: bool = False) -> dict:
+        g = self._snap(cells)["grid"]
+        if g is None:
+            raise RuntimeError('the page has no <div role="grid" aria-label="map">')
+        return g
+
+    # ------------------------------------------------------------------ errors ---
+    def error_shown(self) -> bool:
+        return self._snap()["alert"] is not None
+
+    def reason(self) -> str | None:
+        """The domain phrase of the visible error (``data-reason``), or None when no error is shown."""
+        a = self._snap()["alert"]
+        if a is None:
+            return None
+        return a["reason"] or a["text"]
+
+    def message_names(self) -> list:
+        """The option(s) the visible error names (``data-option``), in the form's wording and in the key wording
+        ("seeding mode" and "seeding_mode"; "rollouts" and "n_rollouts")."""
+        a = self._snap()["alert"]
+        if a is None or not a["option"]:
+            return []
+        raw = a["option"].strip()
+        names = {raw, raw.replace("_", " "), raw.replace(" ", "_")}
+        if raw.replace("_", " ") == "n rollouts":
+            names.add("rollouts")
+        return sorted(names)
+
+    def failed_day(self) -> int | None:
+        """The day during which the engine failed. The contract's DOM has no attribute for it, so: an optional
+        ``data-failed-day`` (status or alert) when the page offers it, else the day after the last completed one."""
+        s = self._snap()
+        if s["state"] != "failed":
+            return None
+        for v in (s["failedDay"], (s["alert"] or {}).get("failedDay")):
+            if v is not None:
+                return int(v)
+        return int(s["day"]) + 1
+
+    # ------------------------------------------------------------------ updates ---
+    def observe_updates(self, n: int, timeout: float = DEFAULT_TIMEOUT_S) -> list:
+        """The next `n` published day-boundary updates (one per distinct day), sampled by the page's own DOM
+        mutations (never by a timer). Each is {state, day, days_total, <summary metrics>, map_sum, map_label_day,
+        view_cells}; the whole map is the view in F1."""
+        self._snap()
+        start = len(self._boundaries())
+        end = time.monotonic() + timeout
+        while True:
+            fresh = self._boundaries()[start:]
+            if len(fresh) >= n:
+                break
+            if time.monotonic() >= end:
+                raise TimeoutError(f"timed out after {timeout} s waiting for {n} updates (got {len(fresh)})")
+            time.sleep(POLL_S)
+        return [{"state": e["state"], "day": e["day"], "days_total": e["daysTotal"], **(e["summary"] or {}),
+                 "map_sum": e["mapSum"], "map_label_day": e["mapDay"],
+                 "view_cells": [tuple(c) for c in e["cells"]]} for e in fresh[:n]]
+
+    def _boundaries(self) -> list:
+        log = self._driver().execute_script(_LOG)
+        return [e for i, e in enumerate(log) if i == 0 or e["day"] != log[i - 1]["day"]]

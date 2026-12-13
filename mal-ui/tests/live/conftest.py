@@ -12,6 +12,10 @@ from dsl import World  # noqa: E402
 from real_host import wire_real_host  # noqa: E402
 
 
+# driver_checks verify the real UI driver against a fixture page, in the container (see its README): not scenarios
+collect_ignore = ["driver_checks", "fixtures"]
+
+
 def pytest_configure(config):
     for m in ("host", "ui", "view"):
         config.addinivalue_line("markers", f"{m}: scenario level [{m}] of the plan abm-en-directo")
