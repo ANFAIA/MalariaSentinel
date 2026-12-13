@@ -19,7 +19,7 @@ Resolved: amendment approved 2026-12-13 (one action = one change).
 ## Green loop
 
 Rules: one scenario at a time; add only what it needs; never edit layers 1-3 to make a test pass.
-Order per the phases of the plan (P0 data -> F-1 spike -> F0a/F0b -> F1 ...). Green so far: L17, L19, L20, L21, L27 (level `[vista]`, `green.txt`).
+Order per the phases of the plan (P0 data -> F-1 spike -> F0a/F0b -> F1 ...). Green so far: L1 (`[host]`, F0b); L17, L19, L20, L21, L27 (`[vista]`) (`green.txt`).
 
 ### [vista] scenarios green (2026-12-13)
 
@@ -38,3 +38,23 @@ domain reasons instead of engine codes; tests reach drivers only through the DSL
 L8 reads the day after the pause is taken; L35 observes "pausing"; `[vista]` scenarios run against their own driver;
 `EmptyDriver` rejects undeclared operations; `red_check.py` also checks the contract statically.
 Three amendments to layer 1 (L1, L37, L42) were approved by the author and recorded in section 8 of the plan.
+
+## F0b (2026-12-13): L1 green, level [host]
+
+- Layer 4: the plain C ABI `mal_abm_state_capi` (`mal-core/src/mal_core/abm/include/mal_abm_state.h`, `src/state_capi.cpp`,
+  tests `tests/test_state_capi.cpp`) and the new operation `read_summary` of the state core.
+- Layer 3 (partial): `real_host.py` is the real `[host]` driver. Implemented: `run_previous_route` (pybind module
+  `mal_abm_state`, `read_stats` + `read_pools`) and `run_embedded` (the C ABI loaded with ctypes). Both run in their own
+  process (`engine_worker.py`), take the configuration from `run_abm_from_manifest` (stopped before the engine) and read the
+  data of `accra-coastal-test` from `~/.cache/malariasentinel/data` (`MAL_UI_DATA_ROOT` overrides it). The worker runs with
+  the workspace `.venv` (`MAL_UI_ENGINE_PYTHON` overrides it), so the red check works from any interpreter. Every other
+  `[host]` operation stays the empty SUT's `NotImplementedError`.
+- `conftest.py`: one additive line (`wire_real_host`) replaces the empty `[host]` driver. Layers 1 and 2 untouched.
+- L1 takes about 2.5 minutes (the previous route reads the pools every day: 132 s; the embedded route: 26 s).
+- `red_check.py`: 54 red for the right reason, L1 the only pass.
+
+### [host] L1 green (2026-12-13)
+
+- ABI: `mal_abm_state_capi` (`mal-core/src/mal_core/abm/include/mal_abm_state.h`), `read_summary` in the state core.
+- Layer 3: `real_host.py` + `engine_worker.py`: each route in its own process; the embedded route loads the C library with ctypes.
+- L1 takes ~2.5 min (the previous route reads the pools every day): it is not a fast CI test.

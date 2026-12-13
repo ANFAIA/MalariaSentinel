@@ -1,6 +1,8 @@
 # src/CMakeLists.txt — mal_abm_fast core library. There is no CLI binary: the command-line run is
 # run_cli.cpp, driven by the state API (mal_abm_state).
 
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)   # the shared library of the C ABI embeds the static ones
+
 add_library(mal_abm_fast_core STATIC
     run_cli.cpp
     run_config.cpp
@@ -123,3 +125,22 @@ if(pybind11_FOUND AND Python_FOUND)
     pybind11_add_module(mal_abm_state pybind_module.cpp)
     target_link_libraries(mal_abm_state PRIVATE mal_abm_state_core mal_abm_fast_core mal_abm_fast::warnings)
 endif()
+
+# ---------------------------------------------------------------------------
+# The plain C ABI of the state API (plan abm-en-directo, F0b): include/mal_abm_state.h. JSON text in and out, no
+# Python, no C++ exception across the boundary. Built twice from one source: a static library for the consumers
+# that link everything themselves (the transitive link interface of the target carries the engine and its
+# dependencies) and a shared library (libmal_abm_state_capi.dylib/.so) that carries the engine inside it and
+# exports only the mal_abm_state_* functions of the header.
+# ---------------------------------------------------------------------------
+add_library(mal_abm_state_capi STATIC state_capi.cpp)
+target_include_directories(mal_abm_state_capi PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../include)
+target_link_libraries(mal_abm_state_capi PUBLIC mal_abm_state_core PRIVATE mal_abm_fast::warnings)
+
+add_library(mal_abm_state_capi_shared SHARED state_capi.cpp)
+set_target_properties(mal_abm_state_capi_shared PROPERTIES
+    OUTPUT_NAME mal_abm_state_capi
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON)
+target_include_directories(mal_abm_state_capi_shared PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../include)
+target_link_libraries(mal_abm_state_capi_shared PRIVATE mal_abm_state_core mal_abm_fast::warnings)

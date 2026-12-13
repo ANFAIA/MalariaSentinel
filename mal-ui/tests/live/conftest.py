@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from real_drivers import close_sut, composite_sut  # noqa: E402
 from dsl import World  # noqa: E402
+from real_host import wire_real_host  # noqa: E402
 
 
 def pytest_configure(config):
@@ -19,6 +20,6 @@ def pytest_configure(config):
 @pytest.fixture
 def w():
     """The world of one scenario. Real operations where they exist, the empty SUT for the rest."""
-    sut = composite_sut()
+    sut = wire_real_host(composite_sut())
     yield World(sut=sut)
     close_sut(sut)

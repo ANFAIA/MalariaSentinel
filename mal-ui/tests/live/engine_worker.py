@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: MIT
+"""One run of the engine in its own process, by one of the two routes (plan abm-en-directo, scenario L1).
+
+Run as ``python engine_worker.py previous|embedded`` with the options of the DSL as JSON on stdin; prints one JSON
+line on stdout: the daily series ``[{day, adults, eggs, larvae, pupae, people_by_state}, ...]``.
+
+* ``previous``: the engine as it was used before the C ABI: the pybind module ``mal_abm_state``
+  (``create_engine_cli`` + ``run_until``, the readers ``read_stats`` and ``read_pools``).
+* ``embedded``: the same engine through the plain C ABI (``mal_abm_state.h``), loaded with ctypes. The pybind module
+  is never imported in this process, so the two OpenMP runtimes cannot meet.
+
+Both routes get the configuration from the code of ``malariasim abm`` (``run_abm_from_manifest``, stopped at the
+point where it hands the flags to the engine), so they build the same engine with the same data.
+Each route is a separate process: the pytest process loads neither.
+"""
+from __future__ import annotations
+
+import ctypes
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+DATA_ROOT = Path(os.environ.get("MAL_UI_DATA_ROOT", Path.home() / ".cache" / "malariasentinel" / "data"))
+ABM_DIR = Path(__file__).resolve().parents[3] / "mal-core" / "src" / "mal_core" / "abm"
+ROUTE_KEYS = ("region", "year", "month", "seed", "days", "threads", "population_limit")
+
+
+class _Captured(Exception):
+    def __init__(self, flags):
+        self.flags = flags
+
+
+def engine_config(options: dict, out_dir: str) -> dict:
+    """The config dict `malariasim abm` hands to the engine for these options (the run itself is not started)."""
+    from mal_core.abm import wrapper
+
+    def capture(flags, timeout_s=None, clock=None):
+        raise _Captured(wrapper.clean_flags(flags))
+
+    wrapper.run_in_process = capture
+    extra = {k: v for k, v in options.items() if k not in ROUTE_KEYS}
+    if options.get("population_limit"):
+        extra["max_population"] = options["population_limit"]
+    try:
+        wrapper.run_abm_from_manifest(
+            aoi=options["region"], year=options["year"], month=options["month"], days=options["days"],
+            seed=options["seed"], output_dir=out_dir, data_root=DATA_ROOT, threads=options["threads"], **extra)
+    except _Captured as got:
+        return got.flags
+    raise RuntimeError("run_abm_from_manifest did not reach the engine")
+
+
+def previous_route(config: dict, days: int) -> list[dict]:
+    from mal_core.abm.state_module import create_engine_cli_with_cause, import_state_module
+
+    module = import_state_module()
+    engine = create_engine_cli_with_cause(module, config)
+    series = []
+    for day in range(1, days + 1):
+        engine.run_until(day)
+        stats = engine.read_stats()[-1]
+        pools = engine.read_pools()
+        series.append({"day": day, "adults": stats["adults"],
+                       "eggs": sum(p["eggs"] for p in pools), "larvae": sum(p["larvae"] for p in pools),
+                       "pupae": sum(p["pupae"] for p in pools), "people_by_state": stats["people_by_state"]})
+    return series
+
+
+class CAbi:
+    """ctypes view of include/mal_abm_state.h."""
+
+    def __init__(self, path: Path) -> None:
+        lib = ctypes.CDLL(str(path))
+        c_char_pp, vp = ctypes.POINTER(ctypes.c_char_p), ctypes.c_void_p
+        lib.mal_abm_state_abi_version.restype = ctypes.c_int
+        lib.mal_abm_state_create.argtypes = [ctypes.c_char_p, ctypes.POINTER(vp), ctypes.POINTER(vp)]
+        lib.mal_abm_state_create.restype = ctypes.c_int
+        lib.mal_abm_state_call.argtypes = [vp, ctypes.c_char_p, ctypes.c_char_p]
+        lib.mal_abm_state_call.restype = vp                  # not c_char_p: the string must be freed by the library
+        lib.mal_abm_state_destroy.argtypes = [vp]
+        lib.mal_abm_state_free_string.argtypes = [vp]
+        self.lib = lib
+        self.engine = vp()
+        assert lib.mal_abm_state_abi_version() == 1
+
+    def _take(self, ptr) -> dict:
+        try:
+            return json.loads(ctypes.string_at(ptr).decode("utf-8"))
+        finally:
+            self.lib.mal_abm_state_free_string(ptr)
+
+    def create(self, config: dict) -> dict:
+        out = ctypes.c_void_p()
+        self.lib.mal_abm_state_create(json.dumps(config).encode(), ctypes.byref(self.engine), ctypes.byref(out))
+        return self._take(out)
+
+    def call(self, op: str, **args):
+        env = self._take(self.lib.mal_abm_state_call(self.engine, op.encode(), json.dumps(args).encode()))
+        if not env["ok"]:
+            raise RuntimeError(f"{op}: {env['error']}")
+        return env["result"]
+
+    def destroy(self) -> None:
+        self.lib.mal_abm_state_destroy(self.engine)
+        self.engine = ctypes.c_void_p()
+
+
+def capi_library() -> Path:
+    if os.environ.get("MAL_ABM_CAPI_LIB"):
+        return Path(os.environ["MAL_ABM_CAPI_LIB"])
+    for suffix in ("dylib", "so"):
+        p = ABM_DIR / "build" / "src" / f"libmal_abm_state_capi.{suffix}"
+        if p.exists():
+            return p
+    raise FileNotFoundError("libmal_abm_state_capi not built: run `malariasim abm --compile`")
+
+
+def embedded_route(config: dict, days: int) -> list[dict]:
+    abi = CAbi(capi_library())
+    made = abi.create(config)
+    if not made["ok"]:
+        raise RuntimeError(f"create: {made['error']}")
+    series = []
+    try:
+        for day in range(1, days + 1):
+            abi.call("run_until", day=day)
+            s = abi.call("read_summary")
+            stats = abi.call("read_stats")[-1]
+            series.append({"day": day, "adults": s["females"] + s["males"], "eggs": s["eggs"], "larvae": s["larvae"],
+                           "pupae": s["pupae"], "people_by_state": stats["people_by_state"]})
+    finally:
+        abi.destroy()
+    return series
+
+
+def main() -> None:
+    route = sys.argv[1]
+    options = json.load(sys.stdin)
+    with tempfile.TemporaryDirectory(prefix="mal_ui_live_") as out_dir:
+        config = engine_config(options, out_dir)
+        series = (previous_route if route == "previous" else embedded_route)(config, int(options["days"]))
+        if route == "embedded":
+            assert "mal_abm_state" not in sys.modules, "the pybind module must not be loaded on the embedded route"
+    sys.stdout.write("\nSERIES " + json.dumps(series) + "\n")
+
+
+if __name__ == "__main__":
+    main()
