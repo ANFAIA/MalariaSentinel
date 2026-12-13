@@ -35,6 +35,22 @@ fn close(state: tauri::State<'_, Arc<Backend>>) -> Value {
     state.close()
 }
 
+/// Edit tools (contract section 3): an accepted change is in the `changes` of `get_state`.
+#[tauri::command(async)]
+fn set_constant(state: tauri::State<'_, Arc<Backend>>, path: String, value: Value) -> Value {
+    state.set_constant(&path, value)
+}
+
+#[tauri::command(async)]
+fn add_mosquitoes(
+    state: tauri::State<'_, Arc<Backend>>,
+    cell: (i64, i64),
+    positions: Vec<(f64, f64)>,
+    sex: String,
+) -> Value {
+    state.add_mosquitoes(cell, &positions, &sex)
+}
+
 pub fn run(context: tauri::Context<tauri::Wry>) {
     let app = tauri::Builder::default()
         .setup(|app| {
@@ -54,7 +70,9 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![launch, continue_run, pause, get_state, close])
+        .invoke_handler(tauri::generate_handler![
+            launch, continue_run, pause, get_state, close, set_constant, add_mosquitoes
+        ])
         .build(context)
         .expect("error while building the tauri application");
     app.run(|handle, event| {
