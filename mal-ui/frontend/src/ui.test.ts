@@ -368,3 +368,45 @@ test("no pause offered in idle: nothing running to pause", async () => {
   await launch(p);
   assert.equal(offered(p, "pause"), false);
 });
+
+// --- series of the GIF metrics (contract section 4; L29-L33) ------------------------------------
+
+test("DOM: population and weather have one point per day, weather the last 90, no transmission blocks without it (L29-L33)", async () => {
+  const p = page(0);
+  await p.app.settled();
+  assert.ok(p.q('[aria-label="population series"] [data-no-days]'), "day 0: no days yet (L33)");
+  assert.ok(p.q('[aria-label="weather series"] [data-no-days]'), "day 0: no days yet (L33)");
+  assert.equal(p.doc.querySelector('[aria-label="SEIR series"]'), null);
+  setField(p, "region", "accra-coastal-test");
+  setField(p, "days", "91");
+  await launch(p);
+  setField(p, "continue until day", "10");
+  await click(p, "continue until");
+  await until(p, () => state(p) === "paused");
+  assert.equal(p.all('[aria-label="population series"] li[data-day]').length, 10, "L29: one point per day");
+  assert.ok(p.q('[aria-label="population scale"]').getAttribute("data-log") === "true", "L29: log scale");
+  for (const f of ["data-adults", "data-eggs", "data-larvae", "data-pupae"]) {
+    assert.ok(p.q('[aria-label="population series"] li[data-day]').hasAttribute(f), `L29: ${f}`);
+  }
+  await click(p, "continue");
+  await until(p, () => state(p) === "finished");
+  const weather = p.all('[aria-label="weather series"] li[data-day]');
+  assert.equal(weather.length, 90, "L30: at most 90 days");
+  assert.equal(weather[0]?.getAttribute("data-day"), "2");
+  assert.equal(weather[89]?.getAttribute("data-day"), "91");
+  for (const f of ["data-rain", "data-temperature", "data-moisture"]) assert.ok(weather[0]?.hasAttribute(f), `L30: ${f}`);
+});
+
+test("DOM: with transmission the SEIR, bites and infectious-vector blocks are shown (L31, L32)", async () => {
+  const p = page(0);
+  setField(p, "region", "accra-coastal-test");
+  setField(p, "transmission", true);
+  await launch(p);
+  setField(p, "continue until day", "10");
+  await click(p, "continue until");
+  await until(p, () => state(p) === "paused");
+  for (const name of ["SEIR series", "bites per day series", "infectious vectors series"]) {
+    assert.ok(p.doc.querySelector(`[aria-label="${name}"]`), `L31: ${name} shown`);
+  }
+  assert.ok(p.q('[aria-label="bites per day series"] li[data-day]').hasAttribute("data-bites"));
+});

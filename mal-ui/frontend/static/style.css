@@ -13,3 +13,8 @@ button[disabled], input[disabled] { opacity: 0.45; }
 [role=gridcell] { width: 1.6rem; height: 1.6rem; }
 dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.2rem; margin: 0; }
 dd { margin: 0; }
+
+/* series (F3): one item per day; the bar length is the value on a log scale */
+.series ol.series-days { list-style: none; padding: 0; margin: 0; font-size: 0.85em; max-height: 14em; overflow-y: auto; }
+.series ol.series-days li { margin: 0 0 4px; }
+.series .bar { display: block; height: 6px; background: #c0392b; border-radius: 2px; }

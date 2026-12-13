@@ -54,7 +54,7 @@ export interface App {
 }
 
 export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
-  let current: StateReply = { state: "none", day: 0, days_total: 0, options: {} };
+  let current: StateReply = { state: "none", day: 0, days_total: 0, options: {}, history: [] };
   let pending: Promise<void> = Promise.resolve();
   const track = (p: Promise<void>): void => {
     pending = pending.then(() => p, () => p);
@@ -113,12 +113,13 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const summary = el(doc, "dl", { "aria-label": "now summary" });
   const grid = el(doc, "div", { role: "grid", "aria-label": "map" });
   const legend = el(doc, "div", { "aria-label": "map scale", "data-log": "true" }, "adults per cell");
+  const seriesBox = el(doc, "div", { class: "series" });
 
   const left = el(doc, "section", { class: "left" });
   left.append(el(doc, "h2", {}, "Launch"), form);
   const right = el(doc, "section", { class: "right" });
   right.append(status, alertSlot, controls, editTools, el(doc, "h3", {}, "Options shown"), optionsShown,
-    el(doc, "h3", {}, "Now"), summary, el(doc, "h3", {}, "Map"), grid, legend);
+    el(doc, "h3", {}, "Now"), summary, el(doc, "h3", {}, "Map"), grid, legend, seriesBox);
   root.replaceChildren(left, right);
 
   // --- rendering ----------------------------------------------------------------------------
@@ -196,6 +197,75 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     }));
   }
 
+  /** Bar length on a log scale: 0 = empty bar, the largest value = full bar (the page's "data-log" encoding). */
+  const logBar = (value: number, max: number): string => {
+    const t = max <= 0 || value <= 0 ? 0 : Math.log1p(value) / Math.log1p(max);
+    return `${Math.round(100 * t)}%`;
+  };
+
+  /** A series block: a heading, the notice "no days yet" when there is no completed day, or one item per day. */
+  function seriesBlock(name: string, title: string, items: { day: number; attrs: Record<string, number>; text: string; bar?: number }[], extra: HTMLElement[] = []): HTMLElement {
+    const block = el(doc, "div", { "aria-label": `${name} series` });
+    block.append(el(doc, "h4", {}, title), ...extra);
+    if (items.length === 0) {
+      block.append(el(doc, "p", { "data-no-days": "true" }, "no days yet"));
+      return block;
+    }
+    const max = items.reduce((m, i) => Math.max(m, i.bar ?? 0), 0);
+    const list = el(doc, "ol", { class: "series-days" });
+    list.append(...items.map((i) => {
+      const li = el(doc, "li", { "data-day": i.day, ...i.attrs }, i.text);
+      if (i.bar !== undefined) {
+        const bar = el(doc, "span", { class: "bar" });
+        bar.setAttribute("style", `width:${logBar(i.bar, max)}`);
+        li.append(bar);
+      }
+      return li;
+    }));
+    block.append(list);
+    return block;
+  }
+
+  /** The population, weather and (with transmission) SEIR, bites and infectious-vector series, one point per day. */
+  function renderSeries(history: Summary[], now: Summary | undefined): void {
+    const population = history.map((h) => ({
+      day: h.day,
+      attrs: { "data-adults": h.females + h.males, "data-eggs": h.eggs, "data-larvae": h.larvae, "data-pupae": h.pupae },
+      text: `day ${h.day}: adults ${h.females + h.males}, eggs ${h.eggs}, larvae ${h.larvae}, pupae ${h.pupae}`,
+      bar: h.females + h.males,
+    }));
+    const scale = el(doc, "div", { "aria-label": "population scale", "data-log": "true" }, "adults per day, bars on a log scale");
+    const blocks: HTMLElement[] = [seriesBlock("population", "Population", population, [scale])];
+
+    const weather = history.slice(-90).map((h) => {
+      const attrs: Record<string, number> = {};
+      if (h.rain_mm !== null) attrs["data-rain"] = h.rain_mm;
+      if (h.temperature_c !== null) attrs["data-temperature"] = h.temperature_c;
+      if (h.moisture_z !== null) attrs["data-moisture"] = h.moisture_z;
+      const rain = h.rain_mm === null ? "n/a" : `${h.rain_mm} mm`;
+      const temp = h.temperature_c === null ? "n/a" : `${h.temperature_c} C`;
+      const moist = h.moisture_z === null ? "n/a" : String(h.moisture_z);
+      return { day: h.day, attrs, text: `day ${h.day}: rain ${rain}, temperature ${temp}, moisture z ${moist}` };
+    });
+    blocks.push(seriesBlock("weather", "Weather, last 90 days", weather));
+
+    if (now !== undefined && now.transmission !== null) {
+      // only the days that carry transmission (the run was launched with it)
+      const days = history.flatMap((h) => (h.transmission === null ? [] : [{ h, t: h.transmission }]));
+      blocks.push(seriesBlock("SEIR", "SEIR (humans)", days.map(({ h, t }) => ({
+        day: h.day, attrs: { "data-s": t.human_s, "data-e": t.human_e, "data-i": t.human_i, "data-r": t.human_r },
+        text: `day ${h.day}: S ${t.human_s}, E ${t.human_e}, I ${t.human_i}, R ${t.human_r}`,
+      }))));
+      blocks.push(seriesBlock("bites per day", "Bites per day", days.map(({ h, t }) => ({
+        day: h.day, attrs: { "data-bites": t.bites }, text: `day ${h.day}: bites ${t.bites}`, bar: t.bites,
+      }))));
+      blocks.push(seriesBlock("infectious vectors", "Infectious vectors (total)", days.map(({ h, t }) => ({
+        day: h.day, attrs: { "data-infectious-vectors": t.vector_i }, text: `day ${h.day}: infectious vectors ${t.vector_i}`,
+      }))));
+    }
+    seriesBox.replaceChildren(...blocks);
+  }
+
   function showError(reason: string, option?: string): void {
     const label = optionLabel(option);
     const a = el(doc, "div", { role: "alert", "data-reason": reason, "data-option": label },
@@ -218,14 +288,16 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     renderOptions();
     renderSummary(current.summary);
     renderMap(lastMap, current.day);
+    renderSeries(current.history, current.summary);
   }
 
   const offUpdate = backend.onUpdate((u) => {
-    current = { ...current, state: u.state, day: u.day, days_total: u.days_total, summary: u.summary };
+    current = { ...current, state: u.state, day: u.day, days_total: u.days_total, summary: u.summary, history: u.history };
     lastMap = u.map;
     renderStatus();
     renderSummary(u.summary);
     renderMap(u.map, u.day);
+    renderSeries(u.history, u.summary);
     if (u.state === "failed") track(refresh()); // the failed day and reason come with get_state
   });
 

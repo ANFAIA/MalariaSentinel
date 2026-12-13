@@ -5,19 +5,26 @@ import type { LaunchOptions } from "./options.ts";
 
 export type SimState = "none" | "idle" | "running" | "pausing" | "paused" | "finished" | "failed";
 
+/** Transmission of the completed day (contract section 3); `null` in the summary when the run has no transmission. */
+export interface Transmission {
+  human_s: number; human_e: number; human_i: number; human_r: number; vector_i: number; bites: number;
+}
 export interface Summary {
   day: number; females: number; males: number; infectious: number; eggs: number; larvae: number;
   pupae: number; wet_pools: number; pools: number; pools_with_immatures: number;
+  /** Weather of the day: land means (null when the grid does not carry them) and the pluvial moisture z in [0,1]. */
+  rain_mm: number | null; temperature_c: number | null; moisture_z: number | null;
+  transmission: Transmission | null;
 }
 export interface MapCell { row: number; col: number; adults: number }
 export interface MapData { rows: number; cols: number; cells: MapCell[] }
 
-/** Payload of the `sim-update` event. */
-export interface SimUpdate { state: SimState; day: number; days_total: number; summary: Summary; map: MapData }
+/** Payload of the `sim-update` event. `history` = the summaries of the completed days (day 1 on). */
+export interface SimUpdate { state: SimState; day: number; days_total: number; summary: Summary; history: Summary[]; map: MapData }
 
 export interface StateReply {
   state: SimState; day: number; days_total: number; options: LaunchOptions;
-  summary?: Summary; failed_day?: number; reason?: string;
+  summary?: Summary; history: Summary[]; failed_day?: number; reason?: string;
 }
 
 export type Failure = { ok: false; reason: string; option?: string };
@@ -163,6 +170,7 @@ export class MockBackend implements Backend {
   #pauseRequested = false;
   #failedDay: number | undefined;
   #reason: string | undefined;
+  #history: Summary[] = [];
   #timer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(config: MockConfig = {}) {
@@ -185,6 +193,7 @@ export class MockBackend implements Backend {
     this.#pauseRequested = false;
     this.#failedDay = undefined;
     this.#reason = undefined;
+    this.#history = [];
     this.#setState("idle");
     return { ok: true, state: "idle" };
   }
@@ -209,7 +218,7 @@ export class MockBackend implements Backend {
   }
 
   async getState(): Promise<StateReply> {
-    const reply: StateReply = { state: this.#state, day: this.#day, days_total: this.#daysTotal, options: { ...this.#options } };
+    const reply: StateReply = { state: this.#state, day: this.#day, days_total: this.#daysTotal, options: { ...this.#options }, history: [...this.#history] };
     if (this.#state !== "none") reply.summary = this.#summary();
     if (this.#failedDay !== undefined) reply.failed_day = this.#failedDay;
     if (this.#reason !== undefined) reply.reason = this.#reason;
@@ -253,6 +262,7 @@ export class MockBackend implements Backend {
       this.#setState("failed");
       return;
     }
+    this.#history.push(this.#summary());
     if (this.#day >= this.#daysTotal) this.#setState("finished");
     else if (this.#stopAt !== null && this.#day >= this.#stopAt) this.#setState("paused");
     else if (this.#pauseRequested) this.#setState("paused");
@@ -285,15 +295,20 @@ export class MockBackend implements Backend {
     const total = this.#cells().reduce((a, c) => a + c.adults, 0);
     const males = Math.floor(total * 0.4);
     const d = this.#day;
+    const infectious = Math.floor(total * 0.05 * (d / Math.max(this.#daysTotal, 1)));
     return {
-      day: d, females: total - males, males, infectious: Math.floor(total * 0.05 * (d / Math.max(this.#daysTotal, 1))),
+      day: d, females: total - males, males, infectious,
       eggs: d * 120, larvae: d * 90, pupae: d * 30, wet_pools: 12, pools: 20, pools_with_immatures: d === 0 ? 0 : 9,
+      rain_mm: d === 0 ? null : 2 + (d % 5), temperature_c: d === 0 ? null : 26 + (d % 3), moisture_z: d === 0 ? null : 0.5,
+      transmission: this.#options["enable_transmission"] === true
+        ? { human_s: 100 - d, human_e: d, human_i: 0, human_r: 0, vector_i: infectious, bites: d }
+        : null,
     };
   }
 
   #emit(): void {
     const update: SimUpdate = {
-      state: this.#state, day: this.#day, days_total: this.#daysTotal, summary: this.#summary(),
+      state: this.#state, day: this.#day, days_total: this.#daysTotal, summary: this.#summary(), history: [...this.#history],
       map: { rows: this.#rows, cols: this.#cols, cells: this.#cells() },
     };
     for (const l of [...this.#listeners]) l(update);
