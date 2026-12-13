@@ -13,3 +13,8 @@ button[disabled], input[disabled] { opacity: 0.45; }
 [role=gridcell] { width: 1.6rem; height: 1.6rem; }
 dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.2rem; margin: 0; }
 dd { margin: 0; }
+/* F5 edit mode (A6): the placement frame is three cells square and the cell is its centre; the cell is zoomed to 12rem
+   so that a position can be clicked with the mouse. */
+.placement { position: relative; width: 36rem; height: 36rem; border: 1px dashed #888; margin: 0.5rem 0; background: #fafafa; }
+.placement-cell { position: absolute; left: 12rem; top: 12rem; width: 12rem; height: 12rem; border: 2px solid #333; box-sizing: border-box; background: #fff; cursor: crosshair; }
+[role=grid][data-zoomed] { width: max-content; }

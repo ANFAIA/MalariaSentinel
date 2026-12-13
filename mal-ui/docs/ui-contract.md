@@ -47,12 +47,14 @@ Comandos (`invoke`):
 | `launch` | `{options}` (ver §5) | `{ok, state:"idle"}` o error con `option` (L5) |
 | `continue_run` | `{until?: int}` | `{ok}`; sin `until` corre hasta pausa o fin; con `until` termina `paused` en ese día; `until <= día actual` → `the day has passed` (L12) |
 | `pause` | `{}` | `{ok}`; ya pausada/terminada: `{ok}` sin cambios y sin error (L13) |
-| `get_state` | `{}` | `{state, day, days_total, options, summary?, failed_day?, reason?}` |
+| `get_state` | `{}` | `{state, day, days_total, options, summary?, failed_day?, reason?, changes}` |
 | `close` | `{}` | termina el avance y libera el motor en ≤ 10 s (L2) |
+| `set_constant` | `{path, value}` (`path` como en la ABI; `species.active.<x>` es la especie activa) | `{ok}`; en idle o paused. Rechazo: `{ok:false, reason}` con el motivo de §3 de la ABI (L36). Aceptado: entrada `constant` en `changes` (L42) |
+| `add_mosquitoes` | `{cell:[row,col], positions:[[fx,fy],...], sex:"female"\|"male"}` | `{ok}`: un mosquito por posición, en la celda (`col+fx`, `row+fy` de la celda, `fy` desde el borde norte; fracciones en [0,1)). Una acción = una entrada `mosquito` en `changes` con el número añadido (L37, L42). Si el motor rechaza a mitad, quedan los añadidos antes y la entrada dice cuántos (`value`). Posición fuera de la celda: `position outside the cell`; límite: `population limit exceeded` (L46) |
 
 Evento `sim-update` (backend → frontend) en cada límite de día y en cada cambio de estado:
 `{state, day, days_total, summary, map}` con `summary` = resultado de `read_summary` de la ABI
-(`day, females, males, infectious, eggs, larvae, pupae, wet_pools, pools, pools_with_immatures`) y
+(`day, females, males, infectious, eggs, larvae, pupae, wet_pools, pools, pools_with_immatures, people`) y
 `map` = `{rows, cols, cells:[{row, col, adults}]}` (F1 envía el mapa completo; el recorte por vista llega en F4).
 
 ## 4. DOM (D3 = b: ARIA + `data-*`)
@@ -63,13 +65,16 @@ El driver lee **solo** esto; ningún selector por clase CSS o texto.
 |---|---|
 | Formulario de lanzamiento | `<form aria-label="launch form">`; campos: `aria-label` = `region`, `year`, `month`, `seed`, `days`, `threads`, `seeding mode`, `transmission` (checkbox), `population limit`, `rollouts`, `gif` (el formulario ofrece los flags de `malariasim abm`; `rollouts`>1 y `gif` se admiten escribir pero se rechazan al lanzar, L5) |
 | Botón lanzar | `<button aria-label="launch">` |
-| Estado | `<div role="status" aria-live="polite" data-state="..." data-day="N" data-days-total="M">`; con `data-state="failed"` lleva además `data-failed-day="D"` (el día durante el cual falló el motor; los días completados son `data-day`) |
+| Estado | `<div role="status" aria-live="polite" data-state="..." data-day="N" data-days-total="M" data-edits="K">`; con `data-state="failed"` lleva además `data-failed-day="D"` (el día durante el cual falló el motor; los días completados son `data-day`). `data-edits` cuenta las ediciones (constante o adición) que el backend ha contestado: el driver espera a que suba |
 | Opciones mostradas | `<dl aria-label="options shown">` con un `<dd data-option="<nombre>" data-value="<valor>">` por opción |
 | Controles | `<button aria-label="continue">`, `<button aria-label="pause">`, `<input aria-label="continue until day" type="number">` + `<button aria-label="continue until">`; un control no ofrecido lleva `disabled` **y** no se renderiza `data-offered`; uno ofrecido lleva `data-offered="true"` |
-| Mapa | `<div role="grid" aria-label="map" data-rows="R" data-cols="C" data-day="N">` con `<div role="gridcell" data-row data-col data-adults>`; leyenda `<div aria-label="map scale" data-log="true">adults per cell</div>` |
-| Resumen | `<dl aria-label="now summary">` con `<dd data-metric="females|males|infectious|eggs|larvae|pupae|wet_pools|pools|pools_with_immatures">` |
-| Herramientas de edición | `<div aria-label="edit tools" data-offered?>` que contiene `<button aria-label="add">`, `"edit"`, `"remove"`, `"set constant"`; cada uno lleva `data-offered="true"` solo cuando el estado es `idle` o `paused` (si no, `disabled` y sin `data-offered`). En F1 solo se ofrecen: un clic no hace nada (la edición es F5) |
-| Aviso de error | `<div role="alert" data-reason="..." data-option="...">` presente solo si hay error visible |
+| Mapa | `<div role="grid" aria-label="map" data-rows="R" data-cols="C" data-day="N">` con `<div role="gridcell" data-row data-col data-adults>`; leyenda `<div aria-label="map scale" data-log="true">adults per cell</div>`. En modo añadir (ver herramientas) el mapa lleva `data-zoomed="true"` y solo contiene la celda elegida |
+| Resumen | `<dl aria-label="now summary">` con `<dd data-metric="females|males|infectious|eggs|larvae|pupae|wet_pools|pools|pools_with_immatures|people">` |
+| Herramientas de edición | `<div aria-label="edit tools" data-offered?>` que contiene `<button aria-label="add">`, `"edit"`, `"remove"`, `"set constant"`; cada uno lleva `data-offered="true"` solo cuando el estado es `idle` o `paused` (si no, `disabled` y sin `data-offered`). F5: `set constant` abre el formulario de constantes y `add` el de añadir; `edit` y `remove` se ofrecen pero aún no hacen nada (L38-L40, L43 esperan a la lista de individuos de F4) |
+| Formulario de constantes | `<form aria-label="constant form" hidden>` (visible tras `set constant`) con `<input aria-label="constant">` (ruta del motor), `<input type="number" aria-label="value">` y `<button type="submit" aria-label="apply constant">`. Un valor vacío o no numérico se rechaza en la interfaz (`a number is required`) |
+| Formulario de añadir | `<form aria-label="add form" hidden>` con `<select aria-label="kind">` (solo `mosquito`), `<select aria-label="sex">` (`female`/`male`), `<button aria-label="cancel add">`, `<button aria-label="confirm add">`. Con una celda elegida: `<div aria-label="placement" data-row data-col hidden>` es un marco de tres por tres celdas cuyo centro es `<div aria-label="placement cell">` (la celda). Un clic dentro de la celda añade una posición; uno fuera lo refuta la interfaz con `position outside the cell` (no llega al backend). `<ol aria-label="pending positions">` lista las posiciones con `<li data-fx data-fy>`. Confirmar sin posiciones: `a position is required`. Elegir la celda: un clic en `role="gridcell"` del mapa completo |
+| Cambios | `<ol aria-label="changes">` con un `<li data-day data-kind data-target? data-value>` por cambio aceptado, en orden (L42). `kind` es `constant` o `mosquito` |
+| Aviso de error | `<div role="alert" data-reason="..." data-option="...">` presente solo si hay error visible. Motivos de edición (F5): los de §3 y `the value is not valid: <motivo del motor>`, `the constant cannot be changed now: <motivo del motor>`, `the simulation is running`, `the sex is not valid`, `the cell is outside the map` |
 | Reglas de actualización | Cada acción (lanzar, continuar, pausar) quita el `alert` anterior antes de empezar; `status`, `summary` y `map` se actualizan en la misma tarea de DOM al llegar un `sim-update` |
 | Cierre | la ventana se cierra por el evento de cierre de Tauri (no solo al terminar la sesión WebDriver) |
 

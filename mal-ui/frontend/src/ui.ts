@@ -1,7 +1,7 @@
 // The DOM of the live-simulation page, exactly as mal-ui/docs/ui-contract.md section 4 (ARIA + data-*).
 // No framework: `mount` builds the page once and updates it from the backend replies and `sim-update` events.
 
-import type { Backend, SimState, SimUpdate, StateReply, Summary } from "./backend.ts";
+import type { Backend, Change, SimState, SimUpdate, StateReply, Summary } from "./backend.ts";
 import { FIELDS, optionLabel, parseForm, type Field, type LaunchOptions } from "./options.ts";
 import { View } from "./view.ts";
 
@@ -26,7 +26,16 @@ export function offeredIn(state: SimState): Offered {
 /** The edit tools offered while the state can be edited (section 4 of the contract). */
 export const EDIT_TOOLS = ["add", "edit", "remove", "set constant"] as const;
 
-const METRICS = ["females", "males", "infectious", "eggs", "larvae", "pupae", "wet_pools", "pools", "pools_with_immatures"] as const;
+const METRICS = ["females", "males", "infectious", "eggs", "larvae", "pupae", "wet_pools", "pools", "pools_with_immatures", "people"] as const;
+
+/** Engine paths of the constants the form offers (the alias `species.active.` is the active species). */
+const CONSTANT_CHOICES = ["species.active.male_daily_survival", "transmission.initial_vector_infected_frac"];
+
+/** The outside-the-cell reason: the UI refuses a click outside the cell before anything reaches the backend. */
+const R_OUTSIDE = "position outside the cell";
+
+/** Editing is possible in idle and paused only (A4). */
+const isEditable = (state: SimState): boolean => state === "idle" || state === "paused";
 
 type Attrs = Record<string, string | number | boolean | undefined>;
 
@@ -54,7 +63,7 @@ export interface App {
 }
 
 export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
-  let current: StateReply = { state: "none", day: 0, days_total: 0, options: {} };
+  let current: StateReply = { state: "none", day: 0, days_total: 0, options: {}, changes: [] };
   let pending: Promise<void> = Promise.resolve();
   const track = (p: Promise<void>): void => {
     pending = pending.then(() => p, () => p);
@@ -97,7 +106,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   form.append(basic, advancedBox, launchButton);
 
   // --- status, controls, summary, map -------------------------------------------------------
-  const status = el(doc, "div", { role: "status", "aria-live": "polite" });
+  const status = el(doc, "div", { role: "status", "aria-live": "polite", "data-edits": 0 });
   const optionsShown = el(doc, "dl", { "aria-label": "options shown" });
   const continueBtn = el(doc, "button", { type: "button", "aria-label": "continue" }, "Continue");
   const pauseBtn = el(doc, "button", { type: "button", "aria-label": "pause" }, "Pause");
@@ -106,9 +115,35 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const controls = el(doc, "div", { class: "controls", "aria-label": "controls" });
   controls.append(continueBtn, pauseBtn, untilInput, untilBtn);
   const editTools = el(doc, "div", { "aria-label": "edit tools" });
-  // F1: the four tools are only offered (presence and `data-offered`); they do nothing yet (editing is F5).
+  // F5: "set constant" and "add" open their forms; "edit" and "remove" are offered but do nothing yet (L38-L40, L43).
   const editButtons = EDIT_TOOLS.map((t) => el(doc, "button", { type: "button", "aria-label": t, class: "edit-tool" }, t));
   editTools.append(...editButtons);
+  const constantForm = el(doc, "form", { "aria-label": "constant form", hidden: true });
+  const constantName = el(doc, "input", { type: "text", "aria-label": "constant", list: "constant-choices", required: true });
+  const constantChoices = el(doc, "datalist", { id: "constant-choices" });
+  constantChoices.append(...CONSTANT_CHOICES.map((c) => el(doc, "option", { value: c })));
+  const constantValue = el(doc, "input", { type: "number", "aria-label": "value", step: "any" });
+  constantForm.append(
+    el(doc, "label", {}, "Constant "), constantName, constantChoices,
+    el(doc, "label", {}, " Value "), constantValue,
+    el(doc, "button", { type: "submit", "aria-label": "apply constant" }, "Apply constant"),
+  );
+  const addForm = el(doc, "form", { "aria-label": "add form", hidden: true });
+  const kindSelect = el(doc, "select", { "aria-label": "kind" }, undefined);
+  kindSelect.append(el(doc, "option", { value: "mosquito" }, "mosquito"));
+  const sexSelect = el(doc, "select", { "aria-label": "sex" });
+  sexSelect.append(el(doc, "option", { value: "female" }, "female"), el(doc, "option", { value: "male" }, "male"));
+  const addHint = el(doc, "p", { class: "help" }, "Click a cell of the map, then click each position inside it.");
+  const cancelAdd = el(doc, "button", { type: "button", "aria-label": "cancel add" }, "Cancel");
+  const confirmAdd = el(doc, "button", { type: "button", "aria-label": "confirm add" }, "Add");
+  addForm.append(el(doc, "label", {}, "Kind "), kindSelect, el(doc, "label", {}, " Sex "), sexSelect, addHint,
+    cancelAdd, confirmAdd);
+  // the placement frame is three cells wide and high; the cell itself is its centre (a click outside it is refused)
+  const placement = el(doc, "div", { "aria-label": "placement", class: "placement", hidden: true });
+  const placementCell = el(doc, "div", { "aria-label": "placement cell", class: "placement-cell" });
+  placement.append(placementCell);
+  const pendingList = el(doc, "ol", { "aria-label": "pending positions" });
+  const changesList = el(doc, "ol", { "aria-label": "changes" });
   const alertSlot = el(doc, "div", { class: "alert-slot" });
   const summary = el(doc, "dl", { "aria-label": "now summary" });
   const grid = el(doc, "div", { role: "grid", "aria-label": "map" });
@@ -117,12 +152,24 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const left = el(doc, "section", { class: "left" });
   left.append(el(doc, "h2", {}, "Launch"), form);
   const right = el(doc, "section", { class: "right" });
-  right.append(status, alertSlot, controls, editTools, el(doc, "h3", {}, "Options shown"), optionsShown,
-    el(doc, "h3", {}, "Now"), summary, el(doc, "h3", {}, "Map"), grid, legend);
+  right.append(status, alertSlot, controls, editTools, constantForm, addForm, el(doc, "h3", {}, "Changes"), changesList,
+    el(doc, "h3", {}, "Options shown"), optionsShown,
+    el(doc, "h3", {}, "Now"), summary, el(doc, "h3", {}, "Map"), grid, placement, pendingList, legend);
   root.replaceChildren(left, right);
 
   // --- rendering ----------------------------------------------------------------------------
   let lastMap: SimUpdate["map"] | null = null;
+  // edit mode (F5): which tool is open; in add mode the chosen cell and the positions clicked inside it
+  let constantOpen = false;
+  let addOpen = false;
+  let addCell: [number, number] | null = null;
+  let addPositions: [number, number][] = [];
+  // the number of edits the backend has answered (`data-edits` on the status): a driver waits for it to go up
+  let editCount = 0;
+  const answered = (): void => {
+    editCount += 1;
+    status.setAttribute("data-edits", String(editCount));
+  };
 
   const setOffered = (e: HTMLElement, offered: boolean): void => {
     if (offered) {
@@ -140,6 +187,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     status.setAttribute("data-days-total", String(current.days_total));
     status.textContent = current.state === "none" ? "No simulation" : `${current.state}: day ${current.day} of ${current.days_total}`;
     const o = offeredIn(current.state);
+    if (!isEditable(current.state)) closeEditing();
     setOffered(continueBtn, o.continue);
     setOffered(pauseBtn, o.pause);
     setOffered(untilInput, o.until);
@@ -154,6 +202,40 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     if (current.state === "failed" && current.reason !== undefined && alertSlot.firstChild === null) {
       showError(current.reason);
     }
+  }
+
+  function closeEditing(): void {
+    constantOpen = false;
+    addOpen = false;
+    addCell = null;
+    addPositions = [];
+  }
+
+  /** The forms and the placement frame follow the edit state (they are hidden outside idle and paused). */
+  function renderEditing(): void {
+    const editing = isEditable(current.state);
+    constantForm.hidden = !(editing && constantOpen);
+    addForm.hidden = !(editing && addOpen);
+    placement.hidden = !(editing && addOpen && addCell !== null);
+    if (addCell !== null) {
+      placement.setAttribute("data-row", String(addCell[0]));
+      placement.setAttribute("data-col", String(addCell[1]));
+    } else {
+      placement.removeAttribute("data-row");
+      placement.removeAttribute("data-col");
+    }
+    pendingList.replaceChildren(...addPositions.map(([fx, fy]) =>
+      el(doc, "li", { "data-fx": fx.toFixed(4), "data-fy": fy.toFixed(4) }, `(${fx.toFixed(2)}, ${fy.toFixed(2)})`)));
+    pendingList.hidden = !(editing && addOpen && addCell !== null);
+  }
+
+  function renderChanges(): void {
+    const items = (current.changes ?? []).map((c: Change) => {
+      const what = c.kind === "constant" ? `${c.target ?? ""} = ${c.value}` : `${c.value} ${c.kind} added`;
+      return el(doc, "li", { "data-day": c.day, "data-kind": c.kind, "data-target": c.target, "data-value": c.value },
+        `day ${c.day}: ${what}`);
+    });
+    changesList.replaceChildren(...items);
   }
 
   function renderOptions(): void {
@@ -187,7 +269,9 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     const byCell = new Map(map.cells.map((c) => [`${c.row},${c.col}`, c.adults]));
     const max = map.cells.reduce((m, c) => Math.max(m, c.adults), 0);
     // F1: the view is the whole territory; the view logic decides which cells are painted.
-    const held = new View(map.rows, map.cols).cellsHeld();
+    // Add mode (F5, A6): the view is the one cell chosen for the addition, and nothing else.
+    const held = addCell !== null ? [addCell] : new View(map.rows, map.cols).cellsHeld();
+    grid.toggleAttribute("data-zoomed", addCell !== null);
     grid.replaceChildren(...held.map(([row, col]) => {
       const adults = byCell.get(`${row},${col}`) ?? 0;
       const cell = el(doc, "div", { role: "gridcell", "data-row": row, "data-col": col, "data-adults": adults });
@@ -218,6 +302,8 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     renderOptions();
     renderSummary(current.summary);
     renderMap(lastMap, current.day);
+    renderChanges();
+    renderEditing();
   }
 
   const offUpdate = backend.onUpdate((u) => {
@@ -226,12 +312,13 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     renderStatus();
     renderSummary(u.summary);
     renderMap(u.map, u.day);
+    renderEditing();
     if (u.state === "failed") track(refresh()); // the failed day and reason come with get_state
   });
 
   async function refresh(): Promise<void> {
     const s = await backend.getState();
-    current = { ...s };
+    current = { ...s, changes: s.changes ?? [] };
     renderAll();
   }
 
@@ -259,6 +346,90 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     if (!reply.ok) showError(reply.reason, reply.option);
     await refresh();
   }
+
+  // --- edit tools (F5) ---------------------------------------------------------------------
+  async function setConstantCommand(path: string, value: number): Promise<void> {
+    clearError();
+    const reply = await backend.setConstant(path, value);
+    if (!reply.ok) showError(reply.reason, reply.option);
+    answered();
+    await refresh();
+  }
+
+  async function addCommand(cell: [number, number], positions: [number, number][]): Promise<void> {
+    clearError();
+    const sex = sexSelect.value === "male" ? "male" : "female";
+    const reply = await backend.addMosquitoes(cell, positions, sex);
+    // the attempt is used up either way: a refused one leaves the cell chosen, with its positions cleared
+    addPositions = [];
+    if (reply.ok) {
+      closeEditing();
+    } else {
+      showError(reply.reason, reply.option);
+    }
+    answered();
+    await refresh();
+  }
+
+  constantForm.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    clearError();
+    const path = constantName.value.trim();
+    if (path === "") {
+      showError("a constant name is required");
+      return;
+    }
+    if (constantValue.value.trim() === "" || !Number.isFinite(Number(constantValue.value))) {
+      showError("a number is required");
+      return;
+    }
+    track(setConstantCommand(path, Number(constantValue.value)));
+  });
+  editButtons.find((b) => b.getAttribute("aria-label") === "set constant")?.addEventListener("click", () => {
+    constantOpen = true;
+    renderEditing();
+  });
+  editButtons.find((b) => b.getAttribute("aria-label") === "add")?.addEventListener("click", () => {
+    closeEditing();
+    addOpen = true;
+    renderEditing();
+  });
+  cancelAdd.addEventListener("click", () => {
+    closeEditing();
+    clearError();
+    renderAll();
+  });
+  // add mode: a click on a cell of the whole map chooses the cell; the view then holds only that cell
+  grid.addEventListener("click", (ev) => {
+    if (!addOpen || addCell !== null) return;
+    const target = (ev.target as Element | null)?.closest('[role="gridcell"]');
+    if (!target) return;
+    addCell = [Number(target.getAttribute("data-row")), Number(target.getAttribute("data-col"))];
+    addPositions = [];
+    renderAll();
+  });
+  // a click inside the cell adds a position (fractions of the cell, fy from its north border); outside it is refused
+  placement.addEventListener("click", (ev) => {
+    const r = placementCell.getBoundingClientRect();
+    const fx = (ev.clientX - r.left) / r.width;
+    const fy = (ev.clientY - r.top) / r.height;
+    if (!(fx >= 0 && fx < 1 && fy >= 0 && fy < 1)) {
+      showError(R_OUTSIDE);
+      renderEditing();
+      return;
+    }
+    clearError();
+    addPositions.push([fx, fy]);
+    renderEditing();
+  });
+  confirmAdd.addEventListener("click", () => {
+    if (addCell === null) return;
+    if (addPositions.length === 0) {
+      showError("a position is required");
+      return;
+    }
+    track(addCommand(addCell, [...addPositions]));
+  });
 
   form.addEventListener("submit", (ev) => {
     ev.preventDefault();
