@@ -316,3 +316,11 @@ target_link_libraries(test_swarm_stimulus
     PRIVATE mal_abm_fast_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
 )
 gtest_discover_tests(test_swarm_stimulus DISCOVERY_TIMEOUT 30)
+
+# Plan abm-en-directo F0a: the refusals of the state API and their stable codes. Links the state core, which has
+# no pybind11 (a build of this test proves the core stands without Python).
+add_executable(test_state_error test_state_error.cpp)
+target_link_libraries(test_state_error
+    PRIVATE mal_abm_state_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_state_error DISCOVERY_TIMEOUT 30)

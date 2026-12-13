@@ -46,7 +46,25 @@ top-level `mal-abm-fast/` package no longer exists).
 | `include/mal_abm_fast/pool_*.hpp`, `src/pool_*.cpp`, `exploration.*` | Individual breeding pools (see the section above) |
 | `cmake/` | Compiler-warning flags module |
 | `mal-core/tests/test_spec_retirement_abm.py` | Output-contract checks (bands, sidecar keys, naming, NoData) |
-| `mal_abm_state` (pybind11 module) | The only compiled artefact the Python side loads. `malariasim abm --compile` builds it and copies it to the place `compile.py` sets |
+| `mal_abm_state` (pybind11 module) | The only compiled artefact the Python side loads. `malariasim abm --compile` builds it and copies it to the place `compile.py` sets. Since plan `abm-en-directo` (F0a) it is a thin layer (`src/pybind_module.cpp`, with the Python <-> JSON conversion in `src/pybind_json.hpp`) over the library `mal_abm_state_core` (next section) |
+
+## The state API core (`mal_abm_state_core`, plan `abm-en-directo` F0a)
+
+The logic behind the Python `Engine` is plain C++ with no pybind11: a static library that the binding and, in F0b, a C ABI call. Arguments and results are `nlohmann::json`; every refusal is a `StateError`.
+
+| Files (`include/mal_abm_fast/`, `src/`) | Role |
+|---|---|
+| `state_api.hpp` | The public header, namespace `mal_abm_fast::state`: `Handle` (the engine, its thread of whole days, hold, pause, `run_until`, `continue_run`, the edit log) and one free function per operation. Conventions of the JSON values are at its top |
+| `state_handle.cpp` | `Handle` run control, `create_engine_cli` (the engine of a command-line run from its options), `write_outputs`, the day-boundary re-derivation of the constants, `Handle::log_edit` |
+| `state_read.cpp` | The readings: `read_mosquitos`, `read_people`, `read_bites`, `read_pools`, `read_cohorts`, `read_swarms`, `read_stats`, `read_kind`, `read_one`, `read_in_cells`, `read_mark`, `read_density_grid`, `animation_frame`, `debug_view`, `legacy_consumers` |
+| `state_constants.cpp` | `read_constants`, `change_constant` (every class of refusal: unused, python-only, identity, construction, initial condition, inactive species row, wrong type or value), `override_forcing`, `read_forcing`. Reads the lists `src/constants_*.txt` (compile definitions of the library) |
+| `state_entities.cpp` | `add_entity`, `remove_entity`, `edit_entity` for mosquito, persona, charca, cohorte, enjambre |
+| `state_error.hpp`, `state_error.cpp` | `StateError{token, message}` (`what()` is `"TOKEN: message"`, as the tests compare) and the stable code of each token |
+| `state_internal.hpp` | Helpers shared by the translation units (not public) |
+
+Tokens and their stable codes (the table the C ABI of F0b publishes; numbers are never reused): `RUN_IN_PROGRESS` 1, `ENGINE_BROKEN` 2, `DAY_PASSED` 3, `RUN_ENDED` 4, `DAY_UNAVAILABLE` 5, `NOT_FOUND` 6, `OUT_OF_MAP` 7, `WRONG_TYPE` 8, `WRONG_VALUE` 9, `READ_ONLY` 10, `IMMUTABLE_FIELD` 11, `DERIVED_FIELD` 12, `REMOVE_NOT_SUPPORTED` 13, `CONSTANT_NOT_DELETABLE` 14, `CAPACITY_EXCEEDED` 15, `POPULATION_MAX` 16, `NOT_IMPLEMENTED` 17, `ENGINE_FAILED` 18; 0 is no error and 1000 a token outside the table. `tests/test_state_error.cpp` pins the table.
+
+Known defect, kept in F0a on purpose (it is corrected in F5, scenario L43 of the plan): `entities_edited` is set before an order is validated, so a refused order still blocks the later edits of the initial condition.
 
 ## Individual breeding pools (plan `charcas-individuales`)
 
@@ -139,7 +157,7 @@ not validated), L12 (the oracle is expensive: calibration only).
 | File | Role |
 |---|---|
 | `include/mal_abm_fast/swarm_site_field.hpp`, `src/swarm_site_field.cpp` | The static swarm-site field: hard-core Poisson-disk generator (seed from `--seed`, minimum separation `mating.swarm_min_separation_m` = 0 m, a pure Poisson process (the author's decision; the YAML notes that a value above 0 would give a Poisson disk, citing 11.32 m from Ouédraogo 2025), density `mating.swarm_markers_per_km2`), the spatial index, and the artefact `swarm_sites.json` (a JSON list of `{id, x_m, y_m, marker_type}` in projected metres of the AOI). |
-| `src/coordinator.cpp` | `load_swarm_field`: resolves the field once per run (scenario sites, else `--swarm-sites`, else none) and caches it. A state-API edit of `mating.swarm_markers_per_km2` or `mating.swarm_min_separation_m` regenerates it before the first day, when this run generated the field (`regenerate_swarm_field_if_changed`, `pybind_module.cpp`). |
+| `src/coordinator.cpp` | `load_swarm_field`: resolves the field once per run (scenario sites, else `--swarm-sites`, else none) and caches it. A state-API edit of `mating.swarm_markers_per_km2` or `mating.swarm_min_separation_m` regenerates it before the first day, when this run generated the field (`regenerate_swarm_field_if_changed`, `state_handle.cpp`). |
 | `src/mosquito_submodel.cpp` | `assign_pending_males` (site chosen at birth, weight females in reach x (1 + males assigned), loose option), `swarm_night_pass` (M(s), M_disp(s), quotas, pairing draw, retry without expiry, E43 diagnostics) and the male's own survival (`species.<row>.male_daily_survival`). |
 
 `--swarm-sites <file>` (wrapper: manifest key `swarm_sites`, optional) pins the field of the
@@ -268,7 +286,7 @@ malariasim abm --aoi ghana --days 30 --seed 1
 malariasim abm --worktree .gitagent/worktree --aoi ghana --days 30 --seed 1
 ```
 
-The Handle is the `Engine` object of the `mal_abm_state` module. It has ONE
+The Handle is the `Engine` object of the `mal_abm_state` module (the `mal_abm_fast::state::Handle` of the core library). It has ONE
 constructor, `create_engine_cli(config, rollout_index=0, n_rollouts=1)`. `config` is a dict whose keys are the
 flags below in snake_case (`--resolution-m` is `resolution_m`) and whose values are typed:
 `bool` for the switches, `int`, `float`, `str` (paths already resolved, as strings). The

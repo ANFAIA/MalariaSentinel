@@ -37,8 +37,12 @@ from pathlib import Path
 ABM = Path(__file__).resolve().parents[1]          # mal-core/src/mal_core/abm
 REPO = Path(__file__).resolve().parents[5]         # repository root
 
-# C++ files that parse or dump the configuration; their words are not a read by the engine.
-SKIP = {"config.cc", "config.hpp", "config_json.cpp", "config_json.hpp", "config_dump.cpp", "pybind_module.cpp"}
+# C++ files that parse or dump the configuration; their words are not a read by the engine. The state API (the
+# binding and the pybind-free library it calls, plan abm-en-directo F0a) names constants as strings to edit
+# or re-derive them: that is not a read of the dynamics either.
+SKIP = {"config.cc", "config.hpp", "config_json.cpp", "config_json.hpp", "config_dump.cpp", "pybind_module.cpp",
+        "pybind_json.hpp", "state_api.hpp", "state_internal.hpp", "state_error.hpp", "state_error.cpp",
+        "state_handle.cpp", "state_read.cpp", "state_constants.cpp", "state_entities.cpp"}
 
 # Python roots scanned for readers (relative to the repository root).
 PY_ROOTS = ["mal-core/src", "mal-commonlib/src", "mal-execution", "tools"]

@@ -92,17 +92,34 @@ target_link_libraries(mal_pool_female PUBLIC mal_abm_fast_core)
 target_link_libraries(mal_abm_fast_core PUBLIC mal_pool_geo mal_pool_aquatic mal_pool_female)
 
 # ---------------------------------------------------------------------------
+# State API core (plan abm-en-directo, F0a): the whole logic of the state API as plain C++, JSON in and
+# out, StateError for the refusals. NO pybind11 or Python here: the Python binding below and the C ABI of
+# F0b (plan abm-en-directo) are thin layers over this library.
+# ---------------------------------------------------------------------------
+add_library(mal_abm_state_core STATIC
+    state_error.cpp
+    state_handle.cpp
+    state_read.cpp
+    state_constants.cpp
+    state_entities.cpp
+)
+target_compile_definitions(mal_abm_state_core PRIVATE
+    MAL_UNUSED_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_unused.txt"
+    MAL_PYTHON_ONLY_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_python_only.txt"
+    MAL_CONSTRUCTION_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_construction.txt"
+    MAL_IDENTITY_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_identity.txt"
+    MAL_API_FIXED_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_api_fixed.txt")
+target_include_directories(mal_abm_state_core PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(mal_abm_state_core PUBLIC mal_abm_fast_core PRIVATE mal_abm_fast::warnings)
+
+# ---------------------------------------------------------------------------
 # State API binding (plan abm-state-api, P1a). Additive and optional: built only
 # when pybind11 is available (`pip install pybind11`; pass -Dpybind11_DIR=...).
+# A thin layer: Python <-> JSON conversion (pybind_json.hpp) and calls into mal_abm_state_core.
 # ---------------------------------------------------------------------------
 find_package(Python 3.12 COMPONENTS Interpreter Development.Module QUIET)
 find_package(pybind11 CONFIG QUIET)
 if(pybind11_FOUND AND Python_FOUND)
     pybind11_add_module(mal_abm_state pybind_module.cpp)
-    target_compile_definitions(mal_abm_state PRIVATE MAL_UNUSED_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_unused.txt"
-        MAL_PYTHON_ONLY_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_python_only.txt"
-        MAL_CONSTRUCTION_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_construction.txt"
-        MAL_IDENTITY_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_identity.txt"
-        MAL_API_FIXED_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_api_fixed.txt")
-    target_link_libraries(mal_abm_state PRIVATE mal_abm_fast_core mal_abm_fast::warnings)
+    target_link_libraries(mal_abm_state PRIVATE mal_abm_state_core mal_abm_fast_core mal_abm_fast::warnings)
 endif()
