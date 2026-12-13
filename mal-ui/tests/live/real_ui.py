@@ -27,7 +27,8 @@ from urllib.request import urlopen
 
 POLL_S = 0.05
 PAGE_READY_S = 15
-DEFAULT_TIMEOUT_S = 60
+# a 91-day run takes more than a minute (about a second per day): the plazo of a wait is the whole run, never less
+DEFAULT_TIMEOUT_S = 300
 TERMINAL = ("finished", "failed")
 
 # option keys of the plan/contract (section 5) -> aria-label of the form field (section 4)
@@ -100,6 +101,26 @@ function install() {
 }
 install();
 """
+
+# The series of the page: one <li data-day> per completed day inside <div aria-label="<name> series">; every
+# data-* attribute other than data-day is a value (contract section 4). Returns null when the block is missing.
+_SERIES_JS = r"""
+const block = document.querySelector('[aria-label="' + arguments[0] + ' series"]');
+if (!block) return null;
+const num = (t) => (t == null || t === "" ? null : Number(t));
+return [...block.querySelectorAll("li[data-day]")].map((li) => {
+  const out = {day: num(li.getAttribute("data-day"))};
+  for (const a of li.attributes) {
+    if (a.name.startsWith("data-") && a.name !== "data-day") out[a.name.slice(5)] = num(a.value);
+  }
+  return out;
+});
+"""
+
+# Name of a series or a scale in the page (contract section 4), by the kind the scenarios use.
+SERIES_NAME = {"population": "population", "weather": "weather", "seir": "SEIR",
+               "bites": "bites per day", "infectious_vectors": "infectious vectors"}
+SCALE_NAME = {"map": "map scale", "population": "population scale"}
 
 _SNAP = _JS + "\nreturn snap(false);"
 _SNAP_CELLS = _JS + "\nreturn snap(true);"
@@ -289,20 +310,32 @@ class UiDriver:
         return out
 
     def series(self, kind: str) -> list:
-        """Only `population` exists in F1: one point per completed day, accumulated from the updates the driver
-        observed since the page loaded. Every other series is the empty SUT's NotImplementedError."""
-        if kind != "population":
-            raise NotImplementedError(f"empty SUT: ui.series({kind!r}) (the F1 DOM carries no such series)")
+        """The points of a series of the page, one per completed day, in day order. `population` gives adults,
+        eggs, larvae and pupae; `weather` gives rain, temperature and moisture (the last 90 days). The transmission
+        series are only checked for their presence (`series_shown`): their values are not read yet."""
+        if kind not in ("population", "weather"):
+            raise NotImplementedError(f"empty SUT: ui.series({kind!r}) (no reading of that series yet)")
         self._snap()
-        last = {}
-        for e in self._driver().execute_script(_LOG):
-            if e["day"] is not None and e["day"] >= 1 and e["summary"]:
-                last[e["day"]] = e
-        points = []
-        for d in sorted(last):
-            m = last[d]["summary"]
-            points.append({"day": d, "adults": m["females"] + m["males"], **m})
+        points = self._driver().execute_script(_SERIES_JS + "\n", SERIES_NAME[kind])
+        if points is None:
+            raise RuntimeError(f'the page has no <div aria-label="{SERIES_NAME[kind]} series">')
         return points
+
+    def series_shown(self, kind: str) -> bool:
+        """True when the page shows the block of that series (contract section 4, the transmission blocks)."""
+        if kind not in SERIES_NAME:
+            raise NotImplementedError(f"empty SUT: ui.series_shown({kind!r})")
+        self._snap()
+        return bool(self._driver().execute_script(
+            'return document.querySelector(\'[aria-label="\' + arguments[0] + \' series"]\') !== null;',
+            SERIES_NAME[kind]))
+
+    def no_days_notice(self, kind: str) -> bool:
+        """True when the block of that series says it has no completed day yet."""
+        self._snap()
+        return bool(self._driver().execute_script(
+            'return document.querySelector(\'[aria-label="\' + arguments[0] + \' series"] [data-no-days]\') !== null;',
+            SERIES_NAME[kind]))
 
     # ------------------------------------------------------------------ controls ---
     def tools_offered(self) -> set:
@@ -371,11 +404,16 @@ class UiDriver:
         return {(int(r), int(c)): int(a) for r, c, a in self._grid(cells=True)["cells"]}
 
     def scale_label(self, kind: str = "map") -> dict:
-        if kind != "map":
-            raise NotImplementedError(f"empty SUT: ui.scale_label({kind!r}) (the F1 DOM has only the map scale)")
-        s = self._snap()["scale"]
+        """The text and the `data-log` flag of the scale of the map or of the population series."""
+        if kind not in SCALE_NAME:
+            raise NotImplementedError(f"empty SUT: ui.scale_label({kind!r})")
+        self._snap()
+        s = self._driver().execute_script(
+            'const e = document.querySelector(\'[aria-label="\' + arguments[0] + \'"]\');'
+            ' return e === null ? null : {log: e.getAttribute("data-log") === "true", text: e.textContent.trim()};',
+            SCALE_NAME[kind])
         if s is None:
-            raise RuntimeError('the page has no [aria-label="map scale"]')
+            raise RuntimeError(f'the page has no [aria-label="{SCALE_NAME[kind]}"]')
         return s
 
     def _grid(self, cells: bool = False) -> dict:
