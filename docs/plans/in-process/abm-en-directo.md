@@ -2,7 +2,7 @@
 
 * **Author:** david-fm
 * **Date:** 2026-12-13
-* **Status:** **Capa 1 CONGELADA el 2026-12-13** (etiqueta `atdd-layer1-frozen-abm-en-directo`). Cambios solo por el control de cambios (§8). D1–D5 decididas; supuestos A1–A7 aceptados.
+* **Status:** **Capa 1 CONGELADA el 2026-12-13** (enmendada en L1, L37 y L42 el mismo día, §8) (etiqueta `atdd-layer1-frozen-abm-en-directo`). Cambios solo por el control de cambios (§8). D1–D5 decididas; supuestos A1–A7 aceptados.
 * **Método:** EGM + ATDD. Los escenarios (§2) son la especificación; los ficheros se derivan de los tests que fallan.
 * **Rama de trabajo:** `sim/abm-state-api` (continúa el plan completado `docs/plans/completed/abm-state-api/`).
 * **IDs:** los escenarios de este plan se llaman `L1`…`L46` (de *live*) para no chocar con los `S*` de `abm_state_api`.
@@ -71,7 +71,7 @@ Este plan construye el **emulador en directo**: una aplicación de escritorio (T
 
 **L1: el motor embebido da las mismas respuestas que la vía anterior**
 ```gherkin
-Given a 10x10 synthetic region, seed 20261117, 30 days, 1 thread
+Given the region accra-coastal-test, seed 20261117, 30 days, 1 thread
 When I run it to the end with the engine as used before this change
 And I run it to the end with the engine embedded in the application
 Then the daily adults, eggs, larvae and pupae are equal on all 30 days
@@ -399,7 +399,7 @@ And the change is not in the list of changes
 **L37: añadir mosquitos a una celda los suma**
 ```gherkin
 Given a live simulation paused at day 10 and the cell (4, 6) holding N adult mosquitoes
-When I add 5 female mosquitoes in the cell (4, 6), choosing for each a position inside the cell
+When I add 5 female mosquitoes in one action in the cell (4, 6), choosing for each a position inside the cell
 Then the cell holds N+5 adult mosquitoes
 And the total adults grow by 5
 ```
@@ -437,9 +437,9 @@ Then the cell lists K+1 breeding pools
 **L42: la lista de cambios recoge lo aceptado, en orden y con su día**
 ```gherkin
 Given a live simulation paused at day 10
-When I add 5 mosquitoes, continue until day 12, set the male daily survival to 0.50
+When I add 5 mosquitoes in one action, continue until day 12, set the male daily survival to 0.50
 And I try to set the male daily survival to 1.7
-Then the list of changes has 2 entries, in that order, each with its day, kind and value
+Then the list of changes has 2 entries (the addition of the 5 mosquitoes is one entry), in that order, each with its day, kind and value
 And the rejected change is not in it
 ```
 
@@ -486,6 +486,8 @@ And the mosquito population is equal to what it was
 
 ## 3. Vocabulario DSL (capa 2)
 
+> **Fuente vigente:** `mal-ui/tests/live/dsl.py` (DSL) y `drivers.py` (operaciones de los drivers). La lista de abajo es la intención inicial y se queda corta: el DSL real añade lecturas (`read_*`), comprobaciones de contrato y el vocabulario de la vista.
+
 Solo lo que usan los escenarios; sin HTTP, JSON, elementos de pantalla ni ficheros.
 
 ```
@@ -504,7 +506,7 @@ when_pause(w) -> int                         # día en el que quedó
 when_zoom_on(w, rows, cols) / when_move_view(w, d_row, d_col) / when_zoom_out(w)
 when_open(w, kind, id) -> dict
 when_set_constant(w, key, value) -> Result
-when_add(w, kind, cell, position, spec) -> Result   # position: dentro de la celda, elegida como lo haría el usuario
+when_add(w, kind, cell, position, spec) -> Result   # position: un punto dentro de la celda, o una lista de puntos (una sola acción que añade varios individuos, un solo cambio); elegidos como lo haría el usuario
 when_edit(w, kind, id, changes) -> Result
 when_remove(w, kind, id) -> Result
 when_close_application(w) -> seconds
@@ -535,7 +537,7 @@ then_no_process_alive(w)
 * **Driver `[UI]`:** `tauri-driver` (WebDriver) contra la aplicación Tauri real; cliente Selenium dentro de `pytest` (sin runner de Gherkin). Corre solo en el contenedor Linux (Xvfb + `WebKitWebDriver`); no funciona en macOS.
 * **Driver `[host]`:** `pytest` llama directamente a la ABI C del motor (o a un test de Rust). Corre en el Mac y en el contenedor, sin Docker obligatorio.
 * **Driver `[vista]`:** tests unitarios del frontend (sin navegador de Tauri).
-* **Motor:** real, sin simulaciones, sobre el AOI sintético de `tests/_synthetic_aoi.py`.
+* **Motor:** real, sin simulaciones, sobre la región de prueba `accra-coastal-test` con los datos de enero a marzo de 2024 que dejan `download` e `ingest` (P0). Se leen con `--data-root ~/.cache/malariasentinel/data`.
 * **Esperas:** sondear el estado con plazo máximo; nunca esperas fijas, salvo "el día se mantiene" de L8 (3 s tras confirmar la pausa).
 * **ABI:** cada excepción del motor (`RUN_IN_PROGRESS`, `NOT_FOUND`, `REMOVE_NOT_SUPPORTED`…) se traduce a un código estable en el JSON de respuesta; la tabla token → código se publica con la ABI y los tests `[UI]` comprueban el *motivo* mostrado, no el texto.
 * **Concurrencia de la ABI:** `run_until`, lecturas y ediciones se serializan; `pause` y `completed_days` son llamables en cualquier momento y no esperan al día en curso.
@@ -608,3 +610,7 @@ Avance de un día; velocidad de reproducción; AOI grande (rendimiento del zoom)
 | Fecha | Escenario | Antes | Después | Motivo |
 |---|---|---|---|---|
 | 2026-12-13 | todos | Borrador v1: S1–S39, sobre un día 0 "pausado" por retención | v2: L1–L43; día 0 en reposo | Primera revisión Goldfish (3 informes): el modo con retención rechaza lecturas; S39 no podía fallar; S30 no era una propiedad válida |
+| 2026-12-13 | todos | v2: región `synth-10x10`, supuestos A1 y A6 anteriores | v3 (y v4): región `accra-coastal-test` de enero a marzo de 2024 (91 días); A1 con formulario gráfico; A6 con colocación con el ratón; añadidos L44–L46 | Correcciones del autor antes de congelar la capa 1 (anterior a la etiqueta); se registra aquí por trazabilidad |
+| 2026-12-13 | L1 | `Given a 10x10 synthetic region, seed 20261117, 30 days, 1 thread` | `Given the region accra-coastal-test, seed 20261117, 30 days, 1 thread` | Resto de la sustitución de región de la v3; detectado por la segunda revisión Goldfish. Aprobado por el autor |
+| 2026-12-13 | L42 | "I add 5 mosquitoes" con 2 entradas esperadas, ambiguo frente a L37 | "I add 5 mosquitoes in one action"; la adición de los 5 es **una** entrada de la lista | L37 coloca cada mosquito con el ratón; una acción con 5 posiciones es un cambio. Aprobado por el autor |
+| 2026-12-13 | L37 | "I add 5 female mosquitoes ... choosing for each a position" (sin definir si es una o cinco acciones) | "... in one action ..."; añadir mosquitos es una acción con una o varias posiciones y genera una entrada en la lista de cambios | Deja L37 coherente con L42; señalado por la revisión Goldfish del diff de las enmiendas. Aprobado por el autor |

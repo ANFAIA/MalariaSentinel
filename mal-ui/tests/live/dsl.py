@@ -1,0 +1,439 @@
+# SPDX-License-Identifier: MIT
+"""Layer 2: domain vocabulary of the live-simulation scenarios (plan abm-en-directo, section 3).
+
+Nothing here names a selector, a URL, a JSON key or a file: that is layer 3 (``drivers.py``).
+Cells are ``(row, column)``, base 0; ranges are inclusive. ``Series`` is a list of dicts, one per day.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from statistics import mean
+
+
+SEED = 20261117
+REGION = "accra-coastal-test"
+
+
+@dataclass
+class World:
+    sut: object          # the three drivers (drivers.Sut)
+    cell: tuple | None = None
+    memo: dict = field(default_factory=dict)   # what a scenario remembers (the options it launched)
+
+    @property
+    def host(self):
+        return self.sut.host
+
+    @property
+    def ui(self):
+        return self.sut.ui
+
+    @property
+    def view(self):
+        return self.sut.view
+
+
+# ------------------------------------------------------------------ given_ ---
+def given_options(w, region=REGION, seed=SEED, days=30, threads=1, population_limit=0, **flags):
+    return {"region": region, "year": 2024, "month": 1, "seed": seed, "days": days,
+            "threads": threads, "population_limit": population_limit, **flags}
+
+
+def given_limit_that_breaks_on_day(w, options, day):
+    return w.host.limit_that_breaks_on_day(options, day)
+
+
+def given_live_simulation(w, options=None, at_day=0, state="idle"):
+    """A live simulation launched with `options`, brought to `at_day` in `state`
+    (idle | paused | running | finished)."""
+    options = options or given_options(w)
+    w.memo["options"] = options
+    w.ui.launch(options)
+    if state == "idle":
+        return
+    if state == "finished":
+        w.ui.continue_(until=options["days"])
+        w.ui.wait_until_state("finished")
+        return
+    if at_day > 0:
+        w.ui.continue_(until=at_day)
+        w.ui.wait_until_state("paused")
+    if state == "running":
+        w.ui.continue_()
+        w.ui.wait_until_day_beyond(at_day)
+
+
+def given_view(w, rows, cols):
+    w.ui.zoom_on(rows, cols)
+
+
+def given_cell_with_mosquitoes(w, minimum=1):
+    w.cell = w.ui.find_cell_with_mosquitoes(minimum)
+    return w.cell
+
+
+def given_cell_without_mosquitoes(w):
+    w.cell = w.ui.find_cell_without_mosquitoes()
+    return w.cell
+
+
+def given_cell_with_person(w):
+    w.cell = w.ui.find_cell_with_person()
+    return w.cell
+
+
+# ------------------------------------------------------------------ when_ ----
+def when_launch(w, options):
+    w.memo["options"] = options
+    return w.ui.launch(options)
+
+
+def when_batch_run(w, options):
+    return w.host.run_batch(options)
+
+
+def when_continue(w, until=None):
+    return w.ui.continue_(until=until)
+
+
+def when_pause(w):
+    return w.ui.pause()
+
+
+def when_wait_until_paused(w):
+    w.ui.wait_until_state("paused")
+
+
+def when_zoom_on(w, rows, cols):
+    w.ui.zoom_on(rows, cols)
+
+
+def when_move_view(w, d_row=0, d_col=0):
+    w.ui.move_view(d_row, d_col)
+
+
+def when_zoom_out(w):
+    w.ui.zoom_out()
+
+
+def when_open(w, kind, id):
+    return w.ui.open_individual(kind, id)
+
+
+def when_set_constant(w, key, value):
+    return w.ui.set_constant(key, value)
+
+
+def when_add(w, kind, cell, position, spec=None):
+    return w.ui.add(kind, cell, position, spec or {})
+
+
+def when_begin_add(w, kind, cell):
+    return w.ui.begin_add(kind, cell)
+
+
+def when_edit(w, kind, id, changes):
+    return w.ui.edit(kind, id, changes)
+
+
+def when_remove(w, kind, id):
+    return w.ui.remove(kind, id)
+
+
+def when_restart_application(w):
+    w.ui.restart_application()
+
+
+def when_observe_updates(w, n):
+    return w.ui.observe_updates(n)
+
+
+_SITUATION_DAY = {"running": 3, "idle": 0, "paused": 10}
+
+
+def given_simulation_in_situation(w, situation):
+    """running between day 3 and 4 | idle at day 0 | paused at day 10."""
+    return w.host.start_simulation(situation, _SITUATION_DAY[situation])
+
+
+def when_close_application(w, handle):
+    return w.host.close_application(handle)
+
+
+def when_wait_until_day_beyond(w, n):
+    w.ui.wait_until_day_beyond(n)
+
+
+# ------------------------------------------------------------------ then_ ----
+def then_day_is(w, n):
+    assert w.ui.day() == n, f"day shown is {w.ui.day()}, expected {n}"
+
+
+def then_state_is(w, state):
+    assert w.ui.state() == state, f"state is {w.ui.state()}, expected {state}"
+
+
+def then_total_days_is(w, n):
+    assert w.ui.days_total() == n
+
+
+def then_options_shown_are(w, options):
+    shown = w.ui.options_shown()
+    for k, v in options.items():
+        assert shown.get(k) == v, f"option {k}: shown {shown.get(k)!r}, given {v!r}"
+
+
+def then_state_can_be_read_and_edited(w):
+    assert w.ui.tools_offered() >= {"add", "edit", "remove", "set_constant"}
+    then_state_can_be_read(w)
+
+
+def then_state_can_be_read(w, day=None):
+    s = w.ui.summary()
+    assert s is not None and s.get("day") == w.ui.day()
+    if day is not None:
+        assert s["day"] == day
+
+
+def then_no_simulation_created(w):
+    assert not w.ui.simulation_exists()
+
+
+def then_message_names(w, option):
+    assert option in w.ui.message_names()
+
+
+def then_rejected_with_a_reason(w):
+    assert w.ui.reason()
+
+
+def then_rejected(w, reason):
+    assert w.ui.reason() == reason, f"reason {w.ui.reason()!r}, expected {reason!r}"
+
+
+def then_accepted(w):
+    assert w.ui.reason() is None and not w.ui.error_shown()
+
+
+def then_no_error_shown(w):
+    assert not w.ui.error_shown()
+
+
+def then_series_points(w, kind, n):
+    assert len(w.ui.series(kind)) == n, f"{kind}: {len(w.ui.series(kind))} points, expected {n}"
+
+
+def then_series_one_per_completed_day(w):
+    days = [p["day"] for p in w.ui.series("population")]
+    assert days == list(range(1, w.ui.completed_days() + 1)), days
+
+
+def then_series_days_are(w, kind, first, last):
+    days = [p["day"] for p in w.ui.series(kind)]
+    assert days == list(range(first, last + 1)), days
+
+
+def then_series_fields(w, kind, fields):
+    for p in w.ui.series(kind):
+        assert set(fields) <= set(p), f"{kind}: missing {set(fields) - set(p)}"
+
+
+def then_series_say_no_days_yet(w):
+    for kind in ("population", "weather"):
+        assert w.ui.no_days_notice(kind)
+
+
+def then_series_shown(w, kind, shown=True):
+    assert w.ui.series_shown(kind) == shown
+
+
+def then_scale_is_log(w, label_contains, kind="map"):
+    sc = w.ui.scale_label(kind)
+    assert sc["log"] and label_contains in sc["text"]
+
+
+def then_equal_series(w, a, b, fields=("adults",), days=None):
+    assert len(a) == len(b) and len(a) > 0
+    if days is not None:
+        assert len(a) == days
+    for pa, pb in zip(a, b):
+        for f in fields:
+            assert pa[f] == pb[f], f"day {pa['day']}: {f} {pa[f]} != {pb[f]}"
+
+
+def then_map_has_all_region_cells(w):
+    r, c = w.ui.region_size()
+    assert w.ui.map_cells() == r * c
+
+
+def then_map_sum_equals_summary_adults(w):
+    s = w.ui.summary()
+    assert w.ui.map_sum() == s["females"] + s["males"]
+
+
+def then_map_labelled_day(w, n):
+    assert w.ui.map_label_day() == n
+
+
+def then_summary_has(w, keys):
+    assert set(keys) <= set(w.ui.summary())
+
+
+def then_summary_coherent(w):
+    s = w.ui.summary()
+    assert s["infectious_adults"] <= s["females"] + s["males"]
+    assert s["wet_pools"] <= s["pools"] and s["pools_with_immatures"] <= s["pools"]
+
+
+def then_view_holds(w, rows, cols):
+    expected = {(r, c) for r in range(rows[0], rows[1] + 1) for c in range(cols[0], cols[1] + 1)}
+    assert set(w.ui.view_cells()) == expected
+
+
+def then_view_holds_all_region_cells(w):
+    r, c = w.ui.region_size()
+    assert len(w.ui.view_cells()) == r * c
+
+
+def then_no_cell_of_column_held(w, col):
+    assert all(c != col for _, c in w.ui.view_cells())
+
+
+def then_view_shows_individuals(w):
+    assert w.ui.view_mode() == "individuals"
+
+
+def then_view_shows_aggregates(w):
+    assert w.ui.view_mode() == "aggregates"
+
+
+def then_listed(w, kind, n=None, id=None, at_least=1):
+    items = w.ui.listed(kind)
+    assert len(items) >= at_least, f"{kind}: nothing listed"
+    if n is not None:
+        assert len(items) == n, f"{kind}: {len(items)} listed, expected {n}"
+    if id is not None:
+        assert any(i["id"] == id for i in items)
+    return items
+
+
+def then_not_listed(w, kind, id):
+    items = w.ui.listed(kind)
+    assert items, f"{kind}: the view lists nothing, so 'not listed' proves nothing"
+    assert all(i["id"] != id for i in items)
+
+
+def then_entries_show(w, kind, fields):
+    for i in w.ui.listed(kind):
+        assert set(fields) <= set(i)
+
+
+def then_says_no_mosquitoes(w):
+    assert w.ui.no_mosquitoes_notice()
+
+
+def then_individual_detail_shows(w, detail, fields, id=None):
+    assert set(fields) <= set(detail)
+    if id is not None:
+        assert detail["id"] == id
+
+
+def then_tools_not_offered(w, tools):
+    assert not (set(tools) & w.ui.tools_offered())
+
+
+def then_tools_offered(w, tools):
+    assert set(tools) <= w.ui.tools_offered()
+
+
+def then_placement_limited_to(w, cell):
+    assert w.ui.placement_limited_to(cell)
+
+
+def then_changes(w):
+    return w.ui.changes()
+
+
+def then_population_unchanged(w, before):
+    now = w.ui.population_snapshot()
+    assert set(before) == set(now) and {"males", "females", "people", "pools"} <= set(now)
+    assert now == before
+
+
+def then_failed_during_day(w, day, reason):
+    assert w.ui.failed_day() == day and w.ui.reason() == reason
+
+
+def then_no_process_alive(w):
+    assert w.host.application_processes_alive() == 0
+
+
+def then_equal_cells(w, expected_by_cell):
+    got = w.ui.adults_by_cell()
+    for cell in set(got) | set(expected_by_cell):
+        assert got.get(cell, 0) == expected_by_cell.get(cell, 0), \
+            f"cell {cell}: {got.get(cell, 0)} != {expected_by_cell.get(cell, 0)}"
+
+
+def then_mean_lower(w, lower, higher):
+    assert mean(lower) < mean(higher), f"{mean(lower)} is not lower than {mean(higher)}"
+
+
+def then_day_stays_for(w, seconds):
+    """The day shown does not change during `seconds` (the only fixed wait of the plan, L8)."""
+    d = w.ui.day()
+    w.ui.hold_for(seconds)
+    assert w.ui.day() == d
+
+
+def when_wait_until_state(w, state):
+    w.ui.wait_until_state(state)
+
+
+# ---- reads (a test reads through these, never through a driver) ----------------------------
+def read_summary(w): return w.ui.summary()
+def read_series(w, kind): return w.ui.series(kind)
+def read_listed(w, kind): return w.ui.listed(kind)
+def read_adults_by_cell(w): return w.ui.adults_by_cell()
+def read_population_snapshot(w): return w.ui.population_snapshot()
+def read_region_size(w): return w.ui.region_size()
+def read_completed_days(w): return w.ui.completed_days()
+def read_changes(w): return w.ui.changes()
+def read_day(w): return w.ui.day()
+def read_reason(w): return w.ui.reason()
+def read_tools_offered(w): return w.ui.tools_offered()
+def read_scale(w, kind="map"): return w.ui.scale_label(kind)
+def host_run_previous_route(w, o): return w.host.run_previous_route(o)
+def host_run_embedded(w, o): return w.host.run_embedded(o)
+def host_adults_by_cell_at(w, o, day): return w.host.adults_by_cell_at(o, day)
+def host_population_at(w, o, day): return w.host.population_at(o, day)
+
+
+# ---- [vista]: the view logic alone, against its own driver --------------------------------
+def given_view_logic(w, region=REGION):
+    """The zoom logic over the grid of `region`, with no simulation behind it."""
+    rows, cols = w.host.region_size(region)
+    w.view.set_grid(rows, cols)
+    return rows, cols
+
+
+def view_zoom_on(w, rows, cols): w.view.zoom_on(rows, cols)
+def view_move(w, d_row=0, d_col=0): w.view.move_view(d_row, d_col)
+def view_zoom_out(w): w.view.zoom_out()
+
+
+def then_view_logic_holds(w, rows, cols):
+    expected = {(r, c) for r in range(rows[0], rows[1] + 1) for c in range(cols[0], cols[1] + 1)}
+    assert set(w.view.cells_held()) == expected
+
+
+def then_view_logic_holds_all(w, rows, cols):
+    assert len(w.view.cells_held()) == rows * cols
+
+
+def then_view_logic_has_no_cell_of_column(w, col):
+    assert all(c != col for _, c in w.view.cells_held())
+
+
+def then_view_logic_mode(w, mode):
+    assert w.view.mode() == mode
