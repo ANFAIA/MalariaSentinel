@@ -27,6 +27,11 @@ export class View {
     this.#colRange = [this.#colRange[0] + dCol, this.#colRange[1] + dCol];
   }
 
+  zoomOut(): void {
+    this.#rowRange = [0, this.rows - 1];
+    this.#colRange = [0, this.cols - 1];
+  }
+
   cellsHeld(): Cell[] {
     const cells: Cell[] = [];
     for (let r = this.#rowRange[0]; r <= this.#rowRange[1]; r++) {

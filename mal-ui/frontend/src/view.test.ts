@@ -21,3 +21,10 @@ test("L19: moving the view one column right holds rows 2-4, columns 6-8, and no 
   assert.deepEqual(key(v.cellsHeld()), expected.sort());
   assert.ok(v.cellsHeld().every(([, c]) => c !== 5));
 });
+
+test("L20: zooming out holds all the cells of the grid", () => {
+  const v = new View(56, 61);
+  v.zoomOn([2, 4], [5, 7]);
+  v.zoomOut();
+  assert.equal(v.cellsHeld().length, 56 * 61);
+});
