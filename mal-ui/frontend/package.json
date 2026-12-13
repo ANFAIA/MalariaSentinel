@@ -1,0 +1,15 @@
+{
+  "name": "mal-ui-frontend",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Frontend of the MalariaSentinel live-simulation app (strict TypeScript, no framework).",
+  "scripts": {
+    "test": "node --test \"src/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}
