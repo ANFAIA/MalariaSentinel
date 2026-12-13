@@ -52,6 +52,9 @@ struct Core {
     days_total: i64,
     options: Value,
     summary: Option<Value>,
+    /// The summary of every completed day (day 1 on), in order: the population and weather series and the
+    /// transmission series of the page (contract section 3, `history`). Cleared by a new launch.
+    history: Vec<Value>,
     map: Option<Value>,
     failed_day: Option<i64>,
     reason: Option<String>,
@@ -70,6 +73,7 @@ impl Core {
             days_total: 0,
             options: json!({}),
             summary: None,
+            history: Vec::new(),
             map: None,
             failed_day: None,
             reason: None,
@@ -88,6 +92,7 @@ impl Core {
         if let Some(s) = &self.summary {
             v["summary"] = s.clone();
         }
+        v["history"] = json!(self.history);
         if let Some(d) = self.failed_day {
             v["failed_day"] = json!(d);
         }
@@ -101,6 +106,7 @@ impl Core {
     fn update_json(&self) -> Value {
         let mut v = json!({"state": self.state.as_str(), "day": self.day, "days_total": self.days_total,
                            "summary": self.summary.clone().unwrap_or(Value::Null),
+                           "history": self.history,
                            "map": self.map.clone().unwrap_or(Value::Null)});
         if let Some(d) = self.failed_day {
             v["failed_day"] = json!(d);
@@ -230,6 +236,7 @@ impl Backend {
                 c.days_total = days_total;
                 c.options = options;
                 c.summary = Some(summary);
+                c.history.clear();
                 c.map = Some(map);
                 c.failed_day = None;
                 c.reason = None;
@@ -398,6 +405,9 @@ fn run_loop(shared: Arc<Shared>, engine: Arc<Engine>, until: Option<i64>) {
             }
             Ok((summary, map)) => {
                 c.day = summary.get("day").and_then(Value::as_i64).unwrap_or(target);
+                if c.day >= 1 {
+                    c.history.push(summary.clone());
+                }
                 c.summary = Some(summary);
                 c.map = Some(map);
                 let paused = c.pause_requested;
