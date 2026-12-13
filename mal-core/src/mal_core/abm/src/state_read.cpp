@@ -242,6 +242,9 @@ Json read_summary(Handle& h) {
     out["wet_pools"] = pools_wet;
     out["pools"] = pools_total;
     out["pools_with_immatures"] = pools_imm;
+    // Plan abm-en-directo L36/L46 (F5): the people are part of the population the edits leave unchanged.
+    const HumanCompartmentGrid* people = h.engine->human_population();
+    out["people"] = people ? static_cast<int64_t>(people->people().size()) : int64_t{0};
     return out;
 }
 

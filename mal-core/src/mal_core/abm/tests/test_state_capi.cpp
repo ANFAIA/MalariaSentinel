@@ -148,8 +148,9 @@ TEST(StateCapi, CreateReadRunReadDestroy) {
     ASSERT_TRUE(s0.at("ok").get<bool>()) << s0.dump();
     const json& r0 = s0.at("result");
     for (const char* k : {"day", "females", "males", "infectious", "eggs", "larvae", "pupae", "wet_pools", "pools",
-                          "pools_with_immatures"})
+                          "pools_with_immatures", "people"})
         EXPECT_TRUE(r0.contains(k)) << k;
+    EXPECT_EQ(r0.at("people").get<size_t>(), call(e, "read_people").at("result").size());
     EXPECT_EQ(r0.at("day"), 0);
     EXPECT_EQ(call(e, "read_stats").at("result"), json::array());
 

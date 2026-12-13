@@ -42,7 +42,7 @@
  *                edit_entity {kind,ident,changes:{...}}   write_outputs {}
  *  The operations are those of the Python module `mal_abm_state` (same names, same meaning, same refusals) plus
  *  `read_summary`: {day, females, males, infectious, eggs, larvae, pupae, wet_pools, pools,
- *  pools_with_immatures} (the "Now" panel of the GIF; `day` is the number of completed days it describes).
+ *  pools_with_immatures, people} (the "Now" panel of the GIF; `day` is the number of completed days it describes).
  *  `kind` of a reading is one of "mosquito", "persona", "picadura", "charca", "cohorte", "enjambre",
  *  "estadistica"; of an edit, one of "mosquito", "persona", "charca", "cohorte", "enjambre". A cell is the array [row, col] (never a tuple). Operations of the Python module that have no
  *  place here: launch/stop_in/wait_idle/release_*, the debug and legacy consumers.
