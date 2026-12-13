@@ -1,0 +1,280 @@
+// The DOM of the live-simulation page, exactly as mal-ui/docs/ui-contract.md section 4 (ARIA + data-*).
+// No framework: `mount` builds the page once and updates it from the backend replies and `sim-update` events.
+
+import type { Backend, SimState, SimUpdate, StateReply, Summary } from "./backend.ts";
+import { FIELDS, optionLabel, parseForm, type Field, type LaunchOptions } from "./options.ts";
+import { View } from "./view.ts";
+
+export interface Offered { readonly continue: boolean; readonly pause: boolean; readonly until: boolean; readonly edit: boolean }
+
+/** Which controls are offered in each state (section 4: not offered = `disabled` and no `data-offered`). */
+export function offeredIn(state: SimState): Offered {
+  switch (state) {
+    case "idle":
+    case "paused":
+      return { continue: true, pause: state === "paused", until: true, edit: true };
+    case "running":
+      return { continue: false, pause: true, until: false, edit: false };
+    case "finished":
+      // Pausing a finished simulation is a harmless no-op (L13), so the control stays available.
+      return { continue: false, pause: true, until: false, edit: false };
+    default: // none, pausing, failed
+      return { continue: false, pause: false, until: false, edit: false };
+  }
+}
+
+const METRICS = ["females", "males", "infectious", "eggs", "larvae", "pupae", "wet_pools", "pools", "pools_with_immatures"] as const;
+
+type Attrs = Record<string, string | number | boolean | undefined>;
+
+function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, attrs: Attrs = {}, text?: string): HTMLElementTagNameMap[K] {
+  const e = doc.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === undefined || v === false) continue;
+    e.setAttribute(k, v === true ? "" : String(v));
+  }
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+/** Log-scale colour of a cell: 0 adults = very light, the busiest cell = dark red. */
+export function cellColor(adults: number, max: number): string {
+  const t = max <= 0 || adults <= 0 ? 0 : Math.log1p(adults) / Math.log1p(max);
+  const light = Math.round(95 - 60 * t);
+  return `hsl(${Math.round(50 - 50 * t)}, 85%, ${light}%)`;
+}
+
+export interface App {
+  /** Resolves when the pending asynchronous work of the last action has settled (for tests). */
+  settled(): Promise<void>;
+  destroy(): void;
+}
+
+export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
+  let current: StateReply = { state: "none", day: 0, days_total: 0, options: {} };
+  let pending: Promise<void> = Promise.resolve();
+  const track = (p: Promise<void>): void => {
+    pending = pending.then(() => p, () => p);
+  };
+
+  // --- launch form -------------------------------------------------------------------------
+  const form = el(doc, "form", { "aria-label": "launch form", novalidate: true });
+  const inputs = new Map<string, HTMLInputElement>();
+  const basic = el(doc, "div", { class: "fields" });
+  const advancedBox = el(doc, "details", { class: "advanced" });
+  advancedBox.append(el(doc, "summary", {}, "Advanced options"));
+  const advancedFields = el(doc, "div", { class: "fields" });
+  advancedBox.append(advancedFields);
+
+  const addField = (parent: HTMLElement, fld: Field): void => {
+    const id = `f-${fld.key}`;
+    const wrap = el(doc, "div", { class: "field" });
+    const input = el(doc, "input", {
+      id, name: fld.key, "aria-label": fld.label, "aria-describedby": `${id}-help`, title: fld.help,
+      type: fld.kind === "bool" ? "checkbox" : fld.kind === "text" ? "text" : "number",
+      step: fld.kind === "float" ? "any" : fld.kind === "int" ? 1 : undefined,
+      min: fld.min, max: fld.max,
+      list: fld.choices !== undefined ? `${id}-choices` : undefined,
+    });
+    if (fld.kind === "bool") input.checked = fld.def === true;
+    else input.value = String(fld.def);
+    inputs.set(fld.key, input);
+    const label = el(doc, "label", { for: id }, fld.label);
+    wrap.append(label, input);
+    if (fld.choices !== undefined) {
+      const dl = el(doc, "datalist", { id: `${id}-choices` });
+      for (const c of fld.choices) dl.append(el(doc, "option", { value: c }));
+      wrap.append(dl);
+    }
+    wrap.append(el(doc, "small", { id: `${id}-help`, class: "help" }, fld.help));
+    parent.append(wrap);
+  };
+  for (const fld of FIELDS) addField(fld.advanced ? advancedFields : basic, fld);
+  const launchButton = el(doc, "button", { type: "submit", "aria-label": "launch" }, "Launch");
+  form.append(basic, advancedBox, launchButton);
+
+  // --- status, controls, summary, map -------------------------------------------------------
+  const status = el(doc, "div", { role: "status", "aria-live": "polite" });
+  const optionsShown = el(doc, "dl", { "aria-label": "options shown" });
+  const continueBtn = el(doc, "button", { type: "button", "aria-label": "continue" }, "Continue");
+  const pauseBtn = el(doc, "button", { type: "button", "aria-label": "pause" }, "Pause");
+  const untilInput = el(doc, "input", { type: "number", "aria-label": "continue until day", min: 1, step: 1 });
+  const untilBtn = el(doc, "button", { type: "button", "aria-label": "continue until" }, "Continue until");
+  const controls = el(doc, "div", { class: "controls", "aria-label": "controls" });
+  controls.append(continueBtn, pauseBtn, untilInput, untilBtn);
+  const editTools = el(doc, "div", { "aria-label": "edit tools" });
+  const alertSlot = el(doc, "div", { class: "alert-slot" });
+  const summary = el(doc, "dl", { "aria-label": "now summary" });
+  const grid = el(doc, "div", { role: "grid", "aria-label": "map" });
+  const legend = el(doc, "div", { "aria-label": "map scale", "data-log": "true" }, "adults per cell");
+
+  const left = el(doc, "section", { class: "left" });
+  left.append(el(doc, "h2", {}, "Launch"), form);
+  const right = el(doc, "section", { class: "right" });
+  right.append(status, alertSlot, controls, editTools, el(doc, "h3", {}, "Options shown"), optionsShown,
+    el(doc, "h3", {}, "Now"), summary, el(doc, "h3", {}, "Map"), grid, legend);
+  root.replaceChildren(left, right);
+
+  // --- rendering ----------------------------------------------------------------------------
+  let lastMap: SimUpdate["map"] | null = null;
+
+  const setOffered = (e: HTMLElement, offered: boolean): void => {
+    if (offered) {
+      e.setAttribute("data-offered", "true");
+      e.removeAttribute("disabled");
+    } else {
+      e.removeAttribute("data-offered");
+      e.setAttribute("disabled", "");
+    }
+  };
+
+  function renderStatus(): void {
+    status.setAttribute("data-state", current.state);
+    status.setAttribute("data-day", String(current.day));
+    status.setAttribute("data-days-total", String(current.days_total));
+    status.textContent = current.state === "none" ? "No simulation" : `${current.state}: day ${current.day} of ${current.days_total}`;
+    const o = offeredIn(current.state);
+    setOffered(continueBtn, o.continue);
+    setOffered(pauseBtn, o.pause);
+    setOffered(untilInput, o.until);
+    setOffered(untilBtn, o.until);
+    setOffered(editTools, o.edit);
+    if (current.state === "failed" && current.reason !== undefined && alertSlot.firstChild === null) {
+      showError(current.reason);
+    }
+  }
+
+  function renderOptions(): void {
+    const rows: HTMLElement[] = [];
+    for (const [k, v] of Object.entries(current.options)) {
+      rows.push(el(doc, "dd", { "data-option": k, "data-value": String(v) }, `${k}: ${String(v)}`));
+    }
+    optionsShown.replaceChildren(...rows);
+  }
+
+  function renderSummary(s: Summary | undefined): void {
+    if (s === undefined) {
+      summary.replaceChildren();
+      return;
+    }
+    summary.replaceChildren(...METRICS.map((m) => el(doc, "dd", { "data-metric": m, "data-value": s[m] }, String(s[m]))));
+  }
+
+  function renderMap(map: SimUpdate["map"] | null, day: number): void {
+    if (map === null) {
+      grid.removeAttribute("data-rows");
+      grid.removeAttribute("data-cols");
+      grid.setAttribute("data-day", String(day));
+      grid.replaceChildren();
+      return;
+    }
+    grid.setAttribute("data-rows", String(map.rows));
+    grid.setAttribute("data-cols", String(map.cols));
+    grid.setAttribute("data-day", String(day));
+    grid.setAttribute("style", `--cols:${map.cols}`);
+    const byCell = new Map(map.cells.map((c) => [`${c.row},${c.col}`, c.adults]));
+    const max = map.cells.reduce((m, c) => Math.max(m, c.adults), 0);
+    // F1: the view is the whole territory; the view logic decides which cells are painted.
+    const held = new View(map.rows, map.cols).cellsHeld();
+    grid.replaceChildren(...held.map(([row, col]) => {
+      const adults = byCell.get(`${row},${col}`) ?? 0;
+      const cell = el(doc, "div", { role: "gridcell", "data-row": row, "data-col": col, "data-adults": adults });
+      cell.setAttribute("style", `background:${cellColor(adults, max)}`);
+      return cell;
+    }));
+  }
+
+  function showError(reason: string, option?: string): void {
+    const label = optionLabel(option);
+    const a = el(doc, "div", { role: "alert", "data-reason": reason, "data-option": label },
+      label === undefined ? reason : `${label}: ${reason}`);
+    alertSlot.replaceChildren(a);
+    for (const [key, input] of inputs) {
+      const fieldLabel = FIELDS.find((x) => x.key === key)?.label;
+      if (label !== undefined && fieldLabel === label) input.setAttribute("aria-invalid", "true");
+      else input.removeAttribute("aria-invalid");
+    }
+  }
+
+  function clearError(): void {
+    alertSlot.replaceChildren();
+    for (const input of inputs.values()) input.removeAttribute("aria-invalid");
+  }
+
+  function renderAll(): void {
+    renderStatus();
+    renderOptions();
+    renderSummary(current.summary);
+    renderMap(lastMap, current.day);
+  }
+
+  const offUpdate = backend.onUpdate((u) => {
+    current = { ...current, state: u.state, day: u.day, days_total: u.days_total, summary: u.summary };
+    lastMap = u.map;
+    renderStatus();
+    renderSummary(u.summary);
+    renderMap(u.map, u.day);
+    if (u.state === "failed") track(refresh()); // the failed day and reason come with get_state
+  });
+
+  async function refresh(): Promise<void> {
+    const s = await backend.getState();
+    current = { ...s };
+    renderAll();
+  }
+
+  // --- actions ------------------------------------------------------------------------------
+  async function onLaunch(): Promise<void> {
+    clearError();
+    const raw: Record<string, string | boolean> = {};
+    for (const [key, input] of inputs) raw[key] = input.type === "checkbox" ? input.checked : input.value;
+    const parsed = parseForm(raw);
+    if ("error" in parsed) {
+      showError(parsed.error.reason, parsed.error.option);
+      return;
+    }
+    const reply = await backend.launch(parsed.options as LaunchOptions);
+    if (!reply.ok) {
+      showError(reply.reason, reply.option);
+      return;
+    }
+    await refresh();
+  }
+
+  async function command(run: () => ReturnType<Backend["pause"]>): Promise<void> {
+    clearError();
+    const reply = await run();
+    if (!reply.ok) showError(reply.reason, reply.option);
+    await refresh();
+  }
+
+  form.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    track(onLaunch());
+  });
+  continueBtn.addEventListener("click", () => track(command(() => backend.continueRun())));
+  pauseBtn.addEventListener("click", () => track(command(() => backend.pause())));
+  untilBtn.addEventListener("click", () => {
+    const text = untilInput.value.trim();
+    const n = Number(text);
+    if (text === "" || !Number.isInteger(n)) {
+      showError("a whole day number is required", "continue until day");
+      return;
+    }
+    track(command(() => backend.continueRun(n)));
+  });
+
+  renderAll();
+  track(refresh());
+
+  return {
+    settled: async () => {
+      let p: Promise<void>;
+      do {
+        p = pending;
+        await p;
+      } while (p !== pending);
+    },
+    destroy: () => offUpdate(),
+  };
+}
