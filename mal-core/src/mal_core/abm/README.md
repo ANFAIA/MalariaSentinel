@@ -97,7 +97,7 @@ compares the code, never the message. Operations are those of the Python `Engine
   of completed days. A pool removed by an edit is not counted (the GIF has no removal).
 - The `[host]` scenario L1 of the plan (`mal-ui/tests/live`) compares this route with the pybind one over 30 days.
 
-Known defect, kept in F0a on purpose (it is corrected in F5, scenario L43 of the plan): `entities_edited` is set before an order is validated, so a refused order still blocks the later edits of the initial condition.
+`entities_edited` is set only when an order is accepted, so a refused order does not block the later edits of the initial condition (plan abm-en-directo, L43).
 
 ## Individual breeding pools (plan `charcas-individuales`)
 
