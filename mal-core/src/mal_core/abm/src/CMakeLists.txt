@@ -101,6 +101,7 @@ add_library(mal_abm_state_core STATIC
     state_handle.cpp
     state_read.cpp
     state_constants.cpp
+    state_entities.cpp
 )
 target_compile_definitions(mal_abm_state_core PRIVATE
     MAL_UNUSED_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_unused.txt"
