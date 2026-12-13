@@ -95,7 +95,6 @@ L11 passes since the layer-1 typo fix (`day=30`, commit e57d520); verified in th
 
 ### Blocked: change control
 
-<<<<<<< HEAD
 - L45: the Given cannot be established with a seed alone. The engine fails on the first day whose population exceeds the
   limit, so a limit that makes it fail on day 4 needs days 1-3 at or below the limit and day 4 above it. In the reference runs
   (accra-coastal-test, no transmission, 1 thread, days 1-4) day 1 is 118-134 adults in every seed and the adults fall
@@ -119,7 +118,6 @@ L11 passes since the layer-1 typo fix (`day=30`, commit e57d520); verified in th
 
 Full run of the green set in the container: 34 passed (L1-L10, L12, L13, L14-L17, L19-L21, L27-L33; L2, L5, L12, L13
 parametrised). Frontend `npm test`: 42 pass. `cargo test` in `mal-ui/src-tauri`: 7 pass.
-=======
 - L11: the test asks `then_state_can_be_read(w, day=3)` after finishing at day 30; the Gherkin says "the state at day 30".
   The page shows day 30, so `s["day"] == 3` can never hold: typo in layer 1/2 (`day=3` should be `day=30`).
 - L45: the Given cannot be established. In the reference run (accra-coastal-test, seed 20261117, no transmission, 1 thread)
@@ -147,4 +145,3 @@ parametrised). Frontend `npm test`: 42 pass. `cargo test` in `mal-ui/src-tauri`:
 - L46: the population limit from the reference run after day 3 (79 adults) is below the population of day 1 (125 adults),
   so the engine fails on day 1 and the live simulation never reaches day 3. Needs other options or a limit rule (section 8).
 - L38, L39, L40, L41, L43: need the individuals list and zoom of F4 (not in main), and the breeding pool add (L41).
->>>>>>> sim/F5-edits
