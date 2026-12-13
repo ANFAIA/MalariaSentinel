@@ -41,6 +41,13 @@ def engine_python() -> str:
     return str(venv) if venv.exists() else sys.executable
 
 
+def malariasim_command() -> list:
+    """The command of `malariasim`: `MAL_UI_MALARIASIM` (a command line), else the workspace environment's script."""
+    if os.environ.get("MAL_UI_MALARIASIM"):
+        return os.environ["MAL_UI_MALARIASIM"].split()
+    return [str(Path(engine_python()).with_name("malariasim"))]
+
+
 def sim_host_binary() -> Path:
     """The headless backend (`mal-ui/src-tauri/src/bin/sim_host.rs`), built once per process (a no-op when current).
     `MAL_UI_SIM_HOST` names a ready binary instead."""
@@ -167,6 +174,47 @@ class RealHost:
     def run_embedded(self, options: dict) -> list:
         """The same engine through the plain C ABI, loaded with ctypes."""
         return self._run("embedded", options)
+
+    def run_batch(self, options: dict) -> list:
+        """`malariasim abm` with the options (the command line of the batch run), daily adults from its cohort log.
+        The command line has no `--threads`: one thread is asked with `OMP_NUM_THREADS=1` (the engine's `threads` = 0
+        means "whatever OpenMP gives")."""
+        cli = ["abm", "--aoi", options["region"], "--year", str(options["year"]), "--month", str(options["month"]),
+               "--days", str(options["days"]), "--seed", str(options["seed"]), "--data-root", str(DATA_ROOT)]
+        if options.get("enable_transmission"):
+            cli.append("--enable-transmission")
+        if options.get("seeding_mode"):
+            cli += ["--seeding-mode", str(options["seeding_mode"])]
+        with tempfile.TemporaryDirectory(prefix="mal_ui_batch_") as out_dir:
+            cohort = Path(out_dir) / "cohort.json"
+            done = subprocess.run([*malariasim_command(), *cli, "--output-dir", out_dir, "--cohort-log", str(cohort)],
+                                  capture_output=True, text=True, timeout=TIMEOUT_S, cwd=REPO,
+                                  env={**os.environ, "OMP_NUM_THREADS": str(options.get("threads", 1))})
+            if done.returncode != 0 or not cohort.exists():
+                raise RuntimeError(f"malariasim abm failed ({done.returncode}):\n{(done.stdout + done.stderr)[-2000:]}")
+            daily = json.loads(cohort.read_text())["daily"]
+        # cohort entry `day` k (0-based) is the state after the k+1-th day
+        return [{"day": d["day"] + 1, "adults": d["n_adults"], "eggs": d["n_eggs"], "larvae": d["n_larvae"],
+                 "pupae": d["n_pupae"]} for d in daily]
+
+    def population_at(self, options: dict, day: int) -> int:
+        """Mosquitoes (adult agents, what the engine's population limit counts) after `day`, in a reference run."""
+        return self._reference_adults({**options, "days": day})[day - 1]
+
+    def limit_that_breaks_on_day(self, options: dict, day: int) -> int:
+        """The population limit that makes the engine fail during `day`: the population after day-1 in a reference run
+        with the same seed. Raises if the population never exceeds it on `day`, or was higher before."""
+        adults = self._reference_adults({**options, "days": day})
+        limit = adults[day - 2]
+        if not adults[day - 1] > limit:
+            raise AssertionError(f"the population does not grow on day {day}: {adults[day - 2]} -> {adults[day - 1]}")
+        if any(a > limit for a in adults[:day - 2]):
+            raise AssertionError(f"the population after day {day - 1} ({limit}) is not its maximum so far: {adults}")
+        return limit
+
+    def _reference_adults(self, options: dict) -> list:
+        """Adults per day of a run to the end, with the options (embedded route, the engine of the application)."""
+        return [p["adults"] for p in self._run("embedded", {**options, "population_limit": 0})]
 
 
 def wire_real_host(sut):

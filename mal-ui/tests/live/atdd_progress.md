@@ -69,3 +69,34 @@ Three amendments to layer 1 (L1, L37, L42) were approved by the author and recor
   the Homebrew `rustc` does not start on this machine (missing libLLVM). `CARGO_TARGET_DIR=~/.cache/malariasentinel-ui/<worktree>/cargo-target`.
 - Layer 3: `real_host.py` implements `start_simulation`, `close_application`, `application_processes_alive` with
   `sim_host` (built on first use); the configuration comes from `engine_worker.py config` (new additive route).
+
+## F1 assembly (2026-12-13): the application runs end to end in the container
+
+Chain exercised: Gherkin -> DSL -> `real_ui.py` (Selenium) -> `tauri-driver` -> WebKitGTK window -> frontend -> Tauri IPC ->
+Rust backend -> C ABI (`libmal_abm_state_capi.so`) -> C++ core; the configuration comes from the subprocess
+`malariasim abm --print-engine-config`.
+
+- Image `malariasentinel-ui:f1` (`mal-ui/docker/Dockerfile`): system dependencies, Rust 1.92, tauri-driver 2.0.5, uv 0.12.5,
+  Node 24.11 (the frontend runs `.ts` natively). Code and caches are volumes (`mal-ui/docker/run.sh`): cargo, cmake, uv
+  (cache, Python 3.12, venv), `node_modules`, the pybind build, and the data (`/data`, read-only, `MAL_UI_DATA_ROOT`).
+- `mal-ui/docker/build-app.sh [python|frontend|abi|app]`, `mal-ui/docker/run-scenarios.sh [pytest args]`.
+- Frontend: the four edit tools (`add`, `edit`, `remove`, `set constant`) inside `edit tools`, offered in idle/paused, no
+  behaviour (F5); `data-failed-day` on the failed status. Contract section 4 updated.
+- Driver `real_ui.py` (verified again against the fixture page, 24 checks): waits for the page to be ready after the window
+  opens; scrolls an element into view before clicking (the map makes the page taller than the window and a click below the
+  fold did nothing).
+- `real_host.py`: `run_batch` (`malariasim abm ... --cohort-log`, daily adults; `OMP_NUM_THREADS` stands for the thread count
+  because the command has no `--threads`), `population_at`, `limit_that_breaks_on_day`.
+
+### [UI] green in the container
+
+L3, L4, L5 (x5), L6, L7, L8, L9, L10, L12 (x2), L13 (x2). Together with L1, L2, L17, L19, L20, L21, L27.
+
+### Blocked: change control
+
+- L11: the test asks `then_state_can_be_read(w, day=3)` after finishing at day 30; the Gherkin says "the state at day 30".
+  The page shows day 30, so `s["day"] == 3` can never hold: typo in layer 1/2 (`day=3` should be `day=30`).
+- L45: the Given cannot be established. In the reference run (accra-coastal-test, seed 20261117, no transmission, 1 thread)
+  the adults are 125, 103, 79, 59, 47, 43, 37, 29, 29, 27, 24, 19 for days 1-12: they never grow on day 4, so no limit makes the
+  engine fail during day 4 (a limit below 125 fails on day 1). The scenario needs other options (seed, region or transmission)
+  in layer 1/2, or a different definition of the failing day.
