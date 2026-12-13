@@ -1,0 +1,26 @@
+[package]
+name = "mal-ui"
+version = "0.0.1"
+edition = "2021"
+default-run = "mal-ui"
+
+[lib]
+name = "mal_ui_lib"
+path = "src/lib.rs"
+
+[[bin]]
+name = "mal-ui"
+path = "src/main.rs"
+
+[[bin]]
+name = "sim_host"
+path = "src/bin/sim_host.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+libloading = "0.8"

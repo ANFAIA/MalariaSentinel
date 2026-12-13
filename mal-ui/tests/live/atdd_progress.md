@@ -19,7 +19,7 @@ Resolved: amendment approved 2026-12-13 (one action = one change).
 ## Green loop
 
 Rules: one scenario at a time; add only what it needs; never edit layers 1-3 to make a test pass.
-Order per the phases of the plan (P0 data -> F-1 spike -> F0a/F0b -> F1 ...). Green so far: L1 (`[host]`, F0b); L17, L19, L20, L21, L27 (`[vista]`) (`green.txt`).
+Order per the phases of the plan (P0 data -> F-1 spike -> F0a/F0b -> F1 ...). Green so far: L1 (`[host]`, F0b); L2 (`[host]`, F1 backend); L17, L19, L20, L21, L27 (`[vista]`) (`green.txt`).
 
 ### [vista] scenarios green (2026-12-13)
 
@@ -58,3 +58,14 @@ Three amendments to layer 1 (L1, L37, L42) were approved by the author and recor
 - ABI: `mal_abm_state_capi` (`mal-core/src/mal_core/abm/include/mal_abm_state.h`), `read_summary` in the state core.
 - Layer 3: `real_host.py` + `engine_worker.py`: each route in its own process; the embedded route loads the C library with ctypes.
 - L1 takes ~2.5 min (the previous route reads the pools every day): it is not a fast CI test.
+
+## F1 backend (2026-12-13): L2 green, level [host]
+
+- Crate `mal-ui/src-tauri` (Tauri 2, own `Cargo.lock`): `abi.rs` (libloading wrapper of the C ABI), `config.rs`
+  (`ConfigProvider`: `PythonBridge`, `FixtureConfig`), `backend.rs` (state machine, day-by-day loop, `sim-update`),
+  `app.rs` (Tauri commands), `src/bin/sim_host.rs` (the same backend without a window, JSON lines on stdin/stdout).
+- `cargo test` in `mal-ui/src-tauri` runs 7 tests against the real ABI (idle after launch, continue until, one event
+  per day, pause mid-run, close, population-limit failure). Use the rustup toolchain (`~/.cargo/bin` first in PATH):
+  the Homebrew `rustc` does not start on this machine (missing libLLVM). `CARGO_TARGET_DIR=~/.cache/malariasentinel-ui/<worktree>/cargo-target`.
+- Layer 3: `real_host.py` implements `start_simulation`, `close_application`, `application_processes_alive` with
+  `sim_host` (built on first use); the configuration comes from `engine_worker.py config` (new additive route).
