@@ -319,6 +319,14 @@ malariasim abm --aoi ghana --days 30 --seed 1
 malariasim abm --worktree .gitagent/worktree --aoi ghana --days 30 --seed 1
 ```
 
+`malariasim abm ... --print-engine-config` prints that config as JSON on stdout (sorted keys) and exits 0 without
+running the engine or creating the output directory: it is the same construction as the run
+(`build_engine_flags()` in `wrapper.py`, shared with `run_abm_from_manifest()`), so the live interface and the batch
+run hand the engine the same dict. It accepts every flag of `abm` with the same defaults. An option that cannot be
+taken exits 1 with `{"error": {"option": "<name>", "message": "..."}}` on stdout; the names are `seeding mode`, `days`
+(1..731), `region` (unknown AOI without bbox), `rollouts` (`--n-rollouts` > 1), `gif` (`--gif`) and `data root` (missing
+dataset files).
+
 The Handle is the `Engine` object of the `mal_abm_state` module (the `mal_abm_fast::state::Handle` of the core library). It has ONE
 constructor, `create_engine_cli(config, rollout_index=0, n_rollouts=1)`. `config` is a dict whose keys are the
 flags below in snake_case (`--resolution-m` is `resolution_m`) and whose values are typed:

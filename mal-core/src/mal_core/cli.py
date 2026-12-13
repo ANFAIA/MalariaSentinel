@@ -239,6 +239,20 @@ def ingest(
     typer.echo(f"Ingest results: {list(results.keys())}")
 
 
+def _print_engine_config(run_kwargs: dict) -> None:
+    """``abm --print-engine-config``: the engine config as JSON on stdout (exit 0), or the option error (exit 1)."""
+    import json
+
+    from .abm.wrapper import OptionError, engine_config_from_manifest
+
+    try:
+        config = engine_config_from_manifest(**run_kwargs)
+    except OptionError as exc:
+        typer.echo(json.dumps({"error": {"option": exc.option, "message": str(exc)}}))
+        raise typer.Exit(code=1) from None
+    typer.echo(json.dumps(config, sort_keys=True, default=str))
+
+
 @app.command(cls=_GifAwareCommand)
 @_requires_model_constants
 def abm(
@@ -296,6 +310,7 @@ def abm(
     human_infectious_days: int | None = typer.Option(None, "--human-infectious-days", help="Human infectious duration in days. Default: model_constants.yaml transmission.human_infectious_days."),
     immunity_duration_days: int | None = typer.Option(None, "--immunity-duration-days", help="Duration of temporary human immunity in days. Default: model_constants.yaml transmission.human_immunity_days."),
     enable_immunity: bool = typer.Option(False, "--enable-immunity", help="Enable temporary human immunity waning."),
+    print_engine_config: bool = typer.Option(False, "--print-engine-config", help="Print to stdout the JSON config the engine would receive and exit 0, without running or writing anything. An invalid option prints {\"error\":{\"option\",\"message\"}} and exits 1. --n-rollouts > 1 and --gif are refused."),
 ) -> None:
     """Run the agent-based malaria simulation or compile the C++ engine.
 
@@ -337,6 +352,12 @@ def abm(
         if not aoi:
             return
 
+    if not aoi and print_engine_config:
+        import json
+
+        typer.echo(json.dumps({"error": {"option": "region", "message": "Missing option '--aoi'."}}))
+        raise typer.Exit(code=1)
+
     if not aoi:
         typer.echo(
             "Error: Missing option '--aoi'. Specify --aoi <slug> to run simulation, "
@@ -350,8 +371,7 @@ def abm(
     # The C++ engine needs an explicit bbox for AOI slugs it does not know.
     bbox_kwargs = {"bbox": bbox} if bbox else {}
 
-    try:
-        result = run_abm_from_manifest(
+    run_kwargs = dict(
             aoi=aoi,
             year=year,
             month=month,
@@ -399,7 +419,14 @@ def abm(
             gif_fps=gif_fps,
             gif_max_width=gif_max_width,
             **bbox_kwargs,
-        )
+    )
+
+    if print_engine_config:
+        _print_engine_config(run_kwargs)
+        return
+
+    try:
+        result = run_abm_from_manifest(**run_kwargs)
     except (ValueError, FileNotFoundError) as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1)
