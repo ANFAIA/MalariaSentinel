@@ -7,9 +7,16 @@
 #include <map>
 #include <set>
 
+#include <algorithm>
+
+#include "mal_abm_fast/climate.hpp"
+#include "mal_abm_fast/config.hpp"
+#include "mal_abm_fast/coordinator.hpp"
 #include "mal_abm_fast/debug_parquet_writer.hpp"
+#include "mal_abm_fast/habitat_availability.hpp"
 #include "mal_abm_fast/state_api.hpp"
 #include "mal_abm_fast/state_view.hpp"
+#include "mal_abm_fast/transmission.hpp"
 #include "state_internal.hpp"
 
 namespace mal_abm_fast::state {
@@ -206,6 +213,92 @@ Json read_stats(Handle& h) {
     return out;
 }
 
+// ---- Weather of the completed day (the "Weather" panel and the moisture of the GIF, viz.cpp) ----------------
+// Land: the static habitat planes with a signal, minus the ocean fill of air_temp_c (a 0.0 block of at least 1 % of
+// the grid); when that leaves less than 1 % of the grid, the whole grid (the GIF's rule). Pluvial cells: a cell
+// where a non-persistent habitat type has a potential above 0. Moisture z: the mean over the pluvial cells, in [0,1].
+// A value is `null` when the grid does not carry it (the GIF prints "n/a").
+namespace {
+
+struct WeatherNow {
+    Json rain_mm, temperature_c, moisture_z;
+};
+
+std::vector<uint8_t> land_mask(const ClimateEngine& c) {
+    const size_t n = static_cast<size_t>(c.h()) * static_cast<size_t>(c.w());
+    const size_t need = std::max<size_t>(1, n / 100);
+    const std::vector<float>* planes[] = {&c.jrc_persistent(), &c.lc_built(), &c.lc_wetland(),
+                                          &c.lc_open_plus_water(), &c.lc_crop()};
+    std::vector<uint8_t> land(n, 0);
+    for (const auto* p : planes) {
+        if (p->size() != n) continue;
+        for (size_t i = 0; i < n; ++i) if ((*p)[i] > 0.0f) land[i] = 1;   // any plane with a signal
+    }
+    const auto& temp = c.temp_d();
+    if (temp.size() == n) {
+        size_t zeros = 0;
+        for (size_t i = 0; i < n; ++i) if (temp[i] == 0.0f) ++zeros;
+        if (zeros >= need)
+            for (size_t i = 0; i < n; ++i) if (temp[i] == 0.0f) land[i] = 0;
+    }
+    size_t cells = 0;
+    for (uint8_t v : land) cells += v;
+    if (cells < need) std::fill(land.begin(), land.end(), uint8_t{1});
+    return land;
+}
+
+std::vector<uint8_t> pluvial_mask(const ClimateEngine& c) {
+    const size_t n = static_cast<size_t>(c.h()) * static_cast<size_t>(c.w());
+    std::vector<uint8_t> pluvial(n, 0);
+    const auto& persistent = load_config().habitat_types.persistent_zone;
+    for (int32_t r = 0; r < c.h(); ++r)
+        for (int32_t k = 0; k < c.w(); ++k) {
+            const auto hh = habitat_potential(c.habitat_features_at(r, k));
+            for (size_t g = 0; g < kNumZoneId; ++g)
+                if (!persistent[g] && hh[g] > 0.0f) { pluvial[static_cast<size_t>(r) * c.w() + k] = 1; break; }
+        }
+    return pluvial;
+}
+
+// The mean of the finite values of `v` over the cells of `mask` (null when there is none or the grid is short).
+Json masked_mean(const std::vector<float>& v, const std::vector<uint8_t>& mask, bool clamp01) {
+    if (v.size() != mask.size()) return Json(nullptr);
+    double sum = 0.0;
+    size_t k = 0;
+    for (size_t i = 0; i < v.size(); ++i) {
+        if (!mask[i] || !std::isfinite(v[i])) continue;
+        sum += clamp01 ? std::clamp(static_cast<double>(v[i]), 0.0, 1.0) : static_cast<double>(v[i]);
+        ++k;
+    }
+    return k == 0 ? Json(nullptr) : Json(sum / static_cast<double>(k));
+}
+
+WeatherNow weather_now(const Engine& e) {
+    const ClimateEngine& c = e.climate();
+    const auto land = land_mask(c);
+    WeatherNow w;
+    w.rain_mm = masked_mean(c.rain_daily(), land, false);
+    w.temperature_c = masked_mean(c.temp_d(), land, false);
+    w.moisture_z = masked_mean(e.coordinator().z_grid(), pluvial_mask(c), true);
+    return w;
+}
+
+}  // namespace
+
+// The human and vector compartments of the completed day (the SEIR panel, the infectious vectors) and the bites of
+// that day. `null` when the run has no transmission model. The model numbers its days from 0: day D is recorded as D-1.
+Json transmission_now(Handle& h) {
+    const TransmissionModel* tx = h.engine->transmission();
+    if (tx == nullptr) return Json(nullptr);
+    TransmissionDailyStats s{};
+    for (const auto& r : tx->history()) if (r.day + 1 == h.completed()) s = r;
+    Json t = Json::object();
+    t["human_s"] = s.human_s; t["human_e"] = s.human_e; t["human_i"] = s.human_i; t["human_r"] = s.human_r;
+    t["vector_i"] = s.vector_i;
+    t["bites"] = static_cast<int64_t>(h.engine->submodel().bite_ledger().events_today().size());
+    return t;
+}
+
 // The summary of the day the interface shows ("Now" panel of the GIF, viz.cpp): the adults by sex and the infectious
 // ones (count_frame, as the GIF), the aquatic stages (total_by_stage of the bank) and the pool counts (wet, with
 // immatures: a sub-cohort with count > 0, as collect_pool_immatures). `day` is the number of completed days the
@@ -242,6 +335,12 @@ Json read_summary(Handle& h) {
     out["wet_pools"] = pools_wet;
     out["pools"] = pools_total;
     out["pools_with_immatures"] = pools_imm;
+    // Weather of the completed day and transmission (plan abm-en-directo, F3; the panels of the GIF, viz.cpp).
+    const WeatherNow wn = weather_now(*h.engine);
+    out["rain_mm"] = wn.rain_mm;
+    out["temperature_c"] = wn.temperature_c;
+    out["moisture_z"] = wn.moisture_z;
+    out["transmission"] = transmission_now(h);
     return out;
 }
 
