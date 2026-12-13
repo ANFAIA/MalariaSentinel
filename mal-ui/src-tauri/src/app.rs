@@ -25,6 +25,12 @@ fn pause(state: tauri::State<'_, Arc<Backend>>) -> Value {
     state.pause()
 }
 
+/// `set_view {rows, cols}`: inclusive ranges of the view (contract section 3).
+#[tauri::command(async)]
+fn set_view(state: tauri::State<'_, Arc<Backend>>, rows: [i64; 2], cols: [i64; 2]) -> Value {
+    state.set_view(rows, cols)
+}
+
 #[tauri::command(async)]
 fn get_state(state: tauri::State<'_, Arc<Backend>>) -> Value {
     state.get_state()
@@ -54,7 +60,7 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![launch, continue_run, pause, get_state, close])
+        .invoke_handler(tauri::generate_handler![launch, continue_run, pause, set_view, get_state, close])
         .build(context)
         .expect("error while building the tauri application");
     app.run(|handle, event| {

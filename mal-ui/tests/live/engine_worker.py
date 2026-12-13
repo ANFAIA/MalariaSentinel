@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: MIT
 """One run of the engine in its own process, by one of the two routes (plan abm-en-directo, scenario L1).
 
-Run as ``python engine_worker.py previous|embedded`` with the options of the DSL as JSON on stdin; prints one JSON
-line on stdout: the daily series ``[{day, adults, eggs, larvae, pupae, people_by_state}, ...]``.
+Run as ``python engine_worker.py previous|embedded|cells`` with the options of the DSL as JSON on stdin; prints one
+JSON line on stdout: the daily series ``[{day, adults, eggs, larvae, pupae, people_by_state}, ...]``, or for ``cells``
+the density grid after the last day ``[[row, col, adults], ...]``.
 
 * ``previous``: the engine as it was used before the C ABI: the pybind module ``mal_abm_state``
   (``create_engine_cli`` + ``run_until``, the readers ``read_stats`` and ``read_pools``).
@@ -135,6 +136,20 @@ def embedded_route(config: dict, days: int) -> list[dict]:
     return series
 
 
+def cells_route(config: dict, days: int) -> list[list]:
+    """The density grid of the engine after `days` (the adults of every cell, `read_density_grid`): the reference of
+    the per-cell scenarios (L18), run through the C ABI like the application."""
+    abi = CAbi(capi_library())
+    made = abi.create(config)
+    if not made["ok"]:
+        raise RuntimeError(f"create: {made['error']}")
+    try:
+        abi.call("run_until", day=days)
+        return abi.call("read_density_grid")
+    finally:
+        abi.destroy()
+
+
 def main() -> None:
     route = sys.argv[1]
     options = json.load(sys.stdin)
@@ -143,8 +158,12 @@ def main() -> None:
         return
     with tempfile.TemporaryDirectory(prefix="mal_ui_live_") as out_dir:
         config = engine_config(options, out_dir)
-        series = (previous_route if route == "previous" else embedded_route)(config, int(options["days"]))
-        if route == "embedded":
+        days = int(options["days"])
+        if route == "cells":
+            series = cells_route(config, days)
+        else:
+            series = (previous_route if route == "previous" else embedded_route)(config, days)
+        if route in ("embedded", "cells"):
             assert "mal_abm_state" not in sys.modules, "the pybind module must not be loaded on the embedded route"
     sys.stdout.write("\nSERIES " + json.dumps(series) + "\n")
 

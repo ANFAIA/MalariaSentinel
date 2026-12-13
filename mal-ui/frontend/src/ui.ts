@@ -1,7 +1,9 @@
 // The DOM of the live-simulation page, exactly as mal-ui/docs/ui-contract.md section 4 (ARIA + data-*).
 // No framework: `mount` builds the page once and updates it from the backend replies and `sim-update` events.
 
-import type { Backend, SimState, SimUpdate, StateReply, Summary } from "./backend.ts";
+import type {
+  Backend, Individuals, MapData, MosquitoEntry, SimState, SimUpdate, StateReply, Summary,
+} from "./backend.ts";
 import { FIELDS, optionLabel, parseForm, type Field, type LaunchOptions } from "./options.ts";
 import { View } from "./view.ts";
 
@@ -113,16 +115,38 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const summary = el(doc, "dl", { "aria-label": "now summary" });
   const grid = el(doc, "div", { role: "grid", "aria-label": "map" });
   const legend = el(doc, "div", { "aria-label": "map scale", "data-log": "true" }, "adults per cell");
+  // Zoom: the cells of the view, inclusive and 0-based. The view is pure logic (view.ts); the backend gets its bounds.
+  const zoomRowFrom = el(doc, "input", { type: "number", "aria-label": "zoom rows from", min: 0, step: 1 });
+  const zoomRowTo = el(doc, "input", { type: "number", "aria-label": "zoom rows to", min: 0, step: 1 });
+  const zoomColFrom = el(doc, "input", { type: "number", "aria-label": "zoom columns from", min: 0, step: 1 });
+  const zoomColTo = el(doc, "input", { type: "number", "aria-label": "zoom columns to", min: 0, step: 1 });
+  const zoomButton = el(doc, "button", { type: "button", "aria-label": "zoom" }, "Zoom");
+  const zoomOutButton = el(doc, "button", { type: "button", "aria-label": "zoom out" }, "Zoom out");
+  const zoomBox = el(doc, "div", { "aria-label": "zoom controls" });
+  const labelled = (text: string, input: HTMLElement): HTMLElement => {
+    const label = el(doc, "label", {}, `${text} `);
+    label.append(input);
+    return label;
+  };
+  zoomBox.append(labelled("rows from", zoomRowFrom), labelled("rows to", zoomRowTo),
+    labelled("columns from", zoomColFrom), labelled("columns to", zoomColTo), zoomButton, zoomOutButton);
+  // Individuals of the one cell in view (replaced by each update; empty when the view holds more than one cell).
+  const individualsSlot = el(doc, "div", { class: "individuals-slot" });
 
   const left = el(doc, "section", { class: "left" });
   left.append(el(doc, "h2", {}, "Launch"), form);
   const right = el(doc, "section", { class: "right" });
   right.append(status, alertSlot, controls, editTools, el(doc, "h3", {}, "Options shown"), optionsShown,
-    el(doc, "h3", {}, "Now"), summary, el(doc, "h3", {}, "Map"), grid, legend);
+    el(doc, "h3", {}, "Now"), summary, el(doc, "h3", {}, "Map"), zoomBox, grid, legend, individualsSlot);
   root.replaceChildren(left, right);
 
   // --- rendering ----------------------------------------------------------------------------
-  let lastMap: SimUpdate["map"] | null = null;
+  let lastMap: MapData | null = null;
+  let lastIndividuals: Individuals | null = null;
+  let view: View | null = null;            // the view of the grid of the simulation (created with its first map)
+  let pendingZoom: [[number, number], [number, number]] | null = null; // a zoom asked before any map existed
+  let selected: { kind: "mosquito"; id: number } | null = null;        // the individual whose detail is open
+  let viewSyncAfterLaunch = false;        // the launch sent the view again: the backend computes the individuals
 
   const setOffered = (e: HTMLElement, offered: boolean): void => {
     if (offered) {
@@ -172,28 +196,123 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     summary.replaceChildren(...METRICS.map((m) => el(doc, "dd", { "data-metric": m, "data-value": s[m] }, String(s[m]))));
   }
 
-  function renderMap(map: SimUpdate["map"] | null, day: number): void {
+  const viewMode = (): "individuals" | "aggregates" => view?.mode() ?? "aggregates";
+
+  /** The map as the backend sent it: only the cells in view (section 3 of the contract), in row order. */
+  function renderMap(map: MapData | null, day: number): void {
+    grid.setAttribute("data-day", String(day));
     if (map === null) {
       grid.removeAttribute("data-rows");
       grid.removeAttribute("data-cols");
-      grid.setAttribute("data-day", String(day));
+      grid.removeAttribute("data-mode");
       grid.replaceChildren();
       return;
     }
     grid.setAttribute("data-rows", String(map.rows));
     grid.setAttribute("data-cols", String(map.cols));
-    grid.setAttribute("data-day", String(day));
-    grid.setAttribute("style", `--cols:${map.cols}`);
-    const byCell = new Map(map.cells.map((c) => [`${c.row},${c.col}`, c.adults]));
-    const max = map.cells.reduce((m, c) => Math.max(m, c.adults), 0);
-    // F1: the view is the whole territory; the view logic decides which cells are painted.
-    const held = new View(map.rows, map.cols).cellsHeld();
-    grid.replaceChildren(...held.map(([row, col]) => {
-      const adults = byCell.get(`${row},${col}`) ?? 0;
+    grid.setAttribute("data-mode", viewMode());
+    const cells = [...map.cells].sort((a, b) => a.row - b.row || a.col - b.col);
+    const columnsInView = Math.max(1, new Set(cells.map((c) => c.col)).size);
+    grid.setAttribute("style", `--cols:${columnsInView}`);
+    const max = cells.reduce((m, c) => Math.max(m, c.adults), 0);
+    grid.replaceChildren(...cells.map(({ row, col, adults }) => {
       const cell = el(doc, "div", { role: "gridcell", "data-row": row, "data-col": col, "data-adults": adults });
       cell.setAttribute("style", `background:${cellColor(adults, max)}`);
       return cell;
     }));
+  }
+
+  /** The individuals of the one cell in view, with the open detail of a mosquito (contract section 4). */
+  function renderIndividuals(): void {
+    const held = view?.mode() === "individuals" ? view.cellsHeld()[0] : undefined;
+    const data = lastIndividuals;
+    if (held === undefined || data === null || data.cell[0] !== held[0] || data.cell[1] !== held[1]) {
+      individualsSlot.replaceChildren();
+      return;
+    }
+    const [row, col] = held;
+    const section = el(doc, "section", { "aria-label": "individuals", "data-row": row, "data-col": col });
+    section.append(el(doc, "h3", {}, `Individuals in cell (${row}, ${col})`));
+    if (data.mosquitoes.length === 0) {
+      section.append(el(doc, "p", { "data-no-mosquitoes": true }, "There are no mosquitoes in this cell."));
+    }
+    const mosquitoList = el(doc, "ul", { "aria-label": "mosquitoes" });
+    for (const m of data.mosquitoes) mosquitoList.append(mosquitoItem(m));
+    const personList = el(doc, "ul", { "aria-label": "people" });
+    for (const p of data.people) {
+      personList.append(el(doc, "li", { "data-kind": "person", "data-id": p.id }, `person ${p.id}`));
+    }
+    const poolList = el(doc, "ul", { "aria-label": "pools" });
+    for (const p of data.pools) {
+      poolList.append(el(doc, "li", {
+        "data-kind": "pool", "data-id": p.id, "data-habitat": p.habitat, "data-wet": String(p.wet), "data-eggs": p.eggs,
+        "data-larvae": p.larvae, "data-pupae": p.pupae,
+      }, `pool ${p.id}: ${p.habitat}`));
+    }
+    section.append(el(doc, "h4", {}, "Mosquitoes"), mosquitoList, el(doc, "h4", {}, "People"), personList,
+      el(doc, "h4", {}, "Pools"), poolList);
+    const picked = selected === null ? undefined : data.mosquitoes.find((m) => m.id === selected?.id);
+    if (picked !== undefined) section.append(mosquitoDetail(picked));
+    individualsSlot.replaceChildren(section);
+  }
+
+  function mosquitoItem(m: MosquitoEntry): HTMLElement {
+    const item = el(doc, "li", {
+      "data-kind": "mosquito", "data-id": m.id, "data-sex": m.sex, "data-age": m.age,
+      "data-gonotrophic-state": m.gonotrophic_state, "data-infection-state": m.infection_state,
+    });
+    const open = el(doc, "button", { type: "button", "aria-label": "open", "data-kind": "mosquito", "data-id": m.id },
+      `mosquito ${m.id}: ${m.sex}, ${m.age} days`);
+    open.addEventListener("click", () => {
+      selected = { kind: "mosquito", id: m.id };
+      renderIndividuals();
+    });
+    item.append(open);
+    return item;
+  }
+
+  function mosquitoDetail(m: MosquitoEntry): HTMLElement {
+    const fields: [string, string][] = [
+      ["id", String(m.id)], ["sex", m.sex], ["age", String(m.age)], ["gonotrophic_state", m.gonotrophic_state],
+      ["infection_state", m.infection_state], ["position", m.position.join(", ")], ["cell", m.cell.join(", ")],
+    ];
+    const list = el(doc, "dl");
+    for (const [field, value] of fields) {
+      list.append(el(doc, "dt", {}, field), el(doc, "dd", { "data-field": field, "data-value": value }, value));
+    }
+    const section = el(doc, "section", { "aria-label": "individual detail", "data-kind": "mosquito", "data-id": m.id });
+    section.append(el(doc, "h4", {}, `Mosquito ${m.id}`), list);
+    return section;
+  }
+
+  function ensureView(map: MapData): View {
+    if (view === null || view.rows !== map.rows || view.cols !== map.cols) view = new View(map.rows, map.cols);
+    return view;
+  }
+
+  /** Sends the bounds of the view to the backend: from then on the updates carry only those cells. */
+  async function applyView(): Promise<void> {
+    if (view === null) return;
+    const { rows, cols } = view.bounds();
+    const reply = await backend.setView(rows, cols);
+    if (!reply.ok) showError(reply.reason, reply.option);
+  }
+
+  /** Redraws what the view decides at once (the mode and the individuals); the cells follow with the update. */
+  function renderView(): void {
+    grid.setAttribute("data-mode", viewMode());
+    renderIndividuals();
+  }
+
+  function zoomTo(rows: [number, number], cols: [number, number]): void {
+    if (view === null) {
+      pendingZoom = [rows, cols];
+      return;
+    }
+    clearError();
+    view.zoomOn(rows, cols);
+    renderView();
+    track(applyView());
   }
 
   function showError(reason: string, option?: string): void {
@@ -218,14 +337,28 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     renderOptions();
     renderSummary(current.summary);
     renderMap(lastMap, current.day);
+    renderIndividuals();
   }
 
   const offUpdate = backend.onUpdate((u) => {
     current = { ...current, state: u.state, day: u.day, days_total: u.days_total, summary: u.summary };
     lastMap = u.map;
+    lastIndividuals = u.individuals;
+    if (u.map !== null) {
+      ensureView(u.map);
+      if (pendingZoom !== null) {
+        view?.zoomOn(...pendingZoom);
+        pendingZoom = null;
+      }
+    }
     renderStatus();
     renderSummary(u.summary);
     renderMap(u.map, u.day);
+    renderIndividuals();
+    if (viewSyncAfterLaunch && u.state === "idle") {
+      viewSyncAfterLaunch = false;
+      track(applyView()); // a new simulation starts with the whole territory on the backend: send the view again
+    }
     if (u.state === "failed") track(refresh()); // the failed day and reason come with get_state
   });
 
@@ -245,8 +378,10 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       showError(parsed.error.reason, parsed.error.option);
       return;
     }
+    viewSyncAfterLaunch = true;
     const reply = await backend.launch(parsed.options as LaunchOptions);
     if (!reply.ok) {
+      viewSyncAfterLaunch = false;
       showError(reply.reason, reply.option);
       return;
     }
@@ -263,6 +398,24 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   form.addEventListener("submit", (ev) => {
     ev.preventDefault();
     track(onLaunch());
+  });
+  zoomButton.addEventListener("click", () => {
+    const values = [zoomRowFrom, zoomRowTo, zoomColFrom, zoomColTo].map((input) => {
+      const text = input.value.trim();
+      return text !== "" && Number.isInteger(Number(text)) && Number(text) >= 0 ? Number(text) : null;
+    });
+    if (values.includes(null)) {
+      showError("zoom needs whole cell numbers from 0");
+      return;
+    }
+    const [r0, r1, c0, c1] = values as [number, number, number, number];
+    zoomTo([r0, r1], [c0, c1]);
+  });
+  zoomOutButton.addEventListener("click", () => {
+    if (view === null) return;
+    view.zoomOut();
+    renderView();
+    track(applyView());
   });
   continueBtn.addEventListener("click", () => track(command(() => backend.continueRun())));
   pauseBtn.addEventListener("click", () => track(command(() => backend.pause())));

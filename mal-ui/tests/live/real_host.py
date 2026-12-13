@@ -197,6 +197,11 @@ class RealHost:
         return [{"day": d["day"] + 1, "adults": d["n_adults"], "eggs": d["n_eggs"], "larvae": d["n_larvae"],
                  "pupae": d["n_pupae"]} for d in daily]
 
+    def adults_by_cell_at(self, options: dict, day: int) -> dict:
+        """Adults per cell after `day` of a reference run with the options (the engine's density grid, C ABI)."""
+        grid = self._run("cells", {**options, "days": day})
+        return {(int(r), int(c)): int(n) for r, c, n in grid}
+
     def population_at(self, options: dict, day: int) -> int:
         """Mosquitoes (adult agents, what the engine's population limit counts) after `day`, in a reference run."""
         return self._reference_adults({**options, "days": day})[day - 1]

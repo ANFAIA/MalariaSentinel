@@ -47,13 +47,18 @@ Comandos (`invoke`):
 | `launch` | `{options}` (ver §5) | `{ok, state:"idle"}` o error con `option` (L5) |
 | `continue_run` | `{until?: int}` | `{ok}`; sin `until` corre hasta pausa o fin; con `until` termina `paused` en ese día; `until <= día actual` → `the day has passed` (L12) |
 | `pause` | `{}` | `{ok}`; ya pausada/terminada: `{ok}` sin cambios y sin error (L13) |
+| `set_view` | `{rows: [r0, r1], cols: [c0, c1]}` (intervalos cerrados, base 0, recortados al mapa; `lo > hi` = vista vacía) | `{ok}`. Fija la vista: a partir de ahí cada `sim-update` lleva solo las celdas de la vista (L18, L22). Con exactamente una celda, lleva sus individuos; si la simulación avanza, llegan en el siguiente límite de día (L23-L25). La vista persiste entre lanzamientos |
 | `get_state` | `{}` | `{state, day, days_total, options, summary?, failed_day?, reason?}` |
 | `close` | `{}` | termina el avance y libera el motor en ≤ 10 s (L2) |
 
 Evento `sim-update` (backend → frontend) en cada límite de día y en cada cambio de estado:
-`{state, day, days_total, summary, map}` con `summary` = resultado de `read_summary` de la ABI
-(`day, females, males, infectious, eggs, larvae, pupae, wet_pools, pools, pools_with_immatures`) y
-`map` = `{rows, cols, cells:[{row, col, adults}]}` (F1 envía el mapa completo; el recorte por vista llega en F4).
+`{state, day, days_total, summary, map, individuals}` con `summary` = resultado de `read_summary` de la ABI
+(`day, females, males, infectious, eggs, larvae, pupae, wet_pools, pools, pools_with_immatures`; siempre del territorio
+completo) y `map` = `{rows, cols, cells:[{row, col, adults}]}`: `rows` y `cols` son las dimensiones del territorio y
+`cells` solo las celdas de la vista (F4). `individuals` es `null` salvo con una sola celda en vista:
+`{cell: [r, c], mosquitoes: [{id, sex, age, gonotrophic_state, infection_state, position: [x, y], cell}],
+people: [{id, cell}], pools: [{id, cell, habitat, wet, eggs, larvae, pupae}]}`. `age` son días; las personas y las
+charcas son las de la celda (`read_in_cells`); solo mosquitos adultos.
 
 ## 4. DOM (D3 = b: ARIA + `data-*`)
 
@@ -66,7 +71,10 @@ El driver lee **solo** esto; ningún selector por clase CSS o texto.
 | Estado | `<div role="status" aria-live="polite" data-state="..." data-day="N" data-days-total="M">`; con `data-state="failed"` lleva además `data-failed-day="D"` (el día durante el cual falló el motor; los días completados son `data-day`) |
 | Opciones mostradas | `<dl aria-label="options shown">` con un `<dd data-option="<nombre>" data-value="<valor>">` por opción |
 | Controles | `<button aria-label="continue">`, `<button aria-label="pause">`, `<input aria-label="continue until day" type="number">` + `<button aria-label="continue until">`; un control no ofrecido lleva `disabled` **y** no se renderiza `data-offered`; uno ofrecido lleva `data-offered="true"` |
-| Mapa | `<div role="grid" aria-label="map" data-rows="R" data-cols="C" data-day="N">` con `<div role="gridcell" data-row data-col data-adults>`; leyenda `<div aria-label="map scale" data-log="true">adults per cell</div>` |
+| Mapa | `<div role="grid" aria-label="map" data-rows="R" data-cols="C" data-day="N" data-mode="individuals\|aggregates">` con `<div role="gridcell" data-row data-col data-adults>` (solo las celdas de la vista; `data-mode` es `individuals` con una sola celda); leyenda `<div aria-label="map scale" data-log="true">adults per cell</div>` |
+| Zoom | `<div aria-label="zoom controls">` con `<input aria-label="zoom rows from\|zoom rows to\|zoom columns from\|zoom columns to" type="number">` (base 0, extremos incluidos), `<button aria-label="zoom">` y `<button aria-label="zoom out">`. Siempre disponible (también con la simulación en marcha). Pedir un zoom no válido muestra `role="alert"` |
+| Individuos de la celda | `<section aria-label="individuals" data-row data-col>` solo con una celda en vista y `individuals` recibido; `<p data-no-mosquitoes>` si no hay mosquitos; `<ul aria-label="mosquitoes">`, `"people"`, `"pools"` con un `<li data-kind="mosquito\|person\|pool" data-id="…">` por entrada (mosquito: `data-sex`, `data-age`, `data-gonotrophic-state`, `data-infection-state`; charca: `data-habitat`, `data-wet`, `data-eggs`, `data-larvae`, `data-pupae`). Cada mosquito lleva `<button aria-label="open" data-kind="mosquito" data-id="…">` |
+| Detalle de un individuo | `<section aria-label="individual detail" data-kind data-id>` tras abrir un mosquito; `<dd data-field="id\|sex\|age\|gonotrophic_state\|infection_state\|position\|cell" data-value="…">` |
 | Resumen | `<dl aria-label="now summary">` con `<dd data-metric="females|males|infectious|eggs|larvae|pupae|wet_pools|pools|pools_with_immatures">` |
 | Herramientas de edición | `<div aria-label="edit tools" data-offered?>` que contiene `<button aria-label="add">`, `"edit"`, `"remove"`, `"set constant"`; cada uno lleva `data-offered="true"` solo cuando el estado es `idle` o `paused` (si no, `disabled` y sin `data-offered`). En F1 solo se ofrecen: un clic no hace nada (la edición es F5) |
 | Aviso de error | `<div role="alert" data-reason="..." data-option="...">` presente solo si hay error visible |

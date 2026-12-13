@@ -12,8 +12,21 @@ export interface Summary {
 export interface MapCell { row: number; col: number; adults: number }
 export interface MapData { rows: number; cols: number; cells: MapCell[] }
 
-/** Payload of the `sim-update` event. */
-export interface SimUpdate { state: SimState; day: number; days_total: number; summary: Summary; map: MapData }
+export interface MosquitoEntry {
+  id: number; sex: string; age: number; gonotrophic_state: string; infection_state: string;
+  position: [number, number]; cell: [number, number];
+}
+export interface PersonEntry { id: number; cell: [number, number] }
+export interface PoolEntry {
+  id: number; cell: [number, number]; habitat: string; wet: boolean; eggs: number; larvae: number; pupae: number;
+}
+/** The individuals of the one cell in view (contract section 3). */
+export interface Individuals { cell: [number, number]; mosquitoes: MosquitoEntry[]; people: PersonEntry[]; pools: PoolEntry[] }
+
+/** Payload of the `sim-update` event. `map` holds only the cells in view; `individuals` only when one cell is in view. */
+export interface SimUpdate {
+  state: SimState; day: number; days_total: number; summary: Summary; map: MapData; individuals: Individuals | null;
+}
 
 export interface StateReply {
   state: SimState; day: number; days_total: number; options: LaunchOptions;
@@ -33,6 +46,8 @@ export interface Backend {
   launch(options: LaunchOptions): Promise<Reply<{ state: "idle" }>>;
   continueRun(until?: number): Promise<Reply>;
   pause(): Promise<Reply>;
+  /** The view as inclusive ranges (`[lo, hi]`, lo > hi for an empty view); the updates then carry the cells in view. */
+  setView(rows: readonly [number, number], cols: readonly [number, number]): Promise<Reply>;
   getState(): Promise<StateReply>;
   close(): Promise<void>;
   /** Subscribe to `sim-update`; returns the unsubscribe function. */
@@ -87,6 +102,9 @@ export class TauriBackend implements Backend {
   }
   pause(): Promise<Reply> {
     return this.#call("pause");
+  }
+  setView(rows: readonly [number, number], cols: readonly [number, number]): Promise<Reply> {
+    return this.#call("set_view", { rows: [...rows], cols: [...cols] });
   }
   async getState(): Promise<StateReply> {
     return (await this.#invoke("get_state", {})) as StateReply;
@@ -164,6 +182,8 @@ export class MockBackend implements Backend {
   #failedDay: number | undefined;
   #reason: string | undefined;
   #timer: ReturnType<typeof setTimeout> | null = null;
+  /** Inclusive view ranges as set by `setView`; null = the whole territory. */
+  #view: [number, number, number, number] | null = null;
 
   constructor(config: MockConfig = {}) {
     this.#tickMs = config.tickMs ?? 200;
@@ -197,6 +217,12 @@ export class MockBackend implements Backend {
     this.#pauseRequested = false;
     this.#setState("running");
     this.#schedule();
+    return { ok: true };
+  }
+
+  async setView(rows: readonly [number, number], cols: readonly [number, number]): Promise<Reply> {
+    this.#view = [rows[0], rows[1], cols[0], cols[1]];
+    if (this.#state !== "none") this.#emit();
     return { ok: true };
   }
 
@@ -281,6 +307,26 @@ export class MockBackend implements Backend {
     return cells;
   }
 
+  /** The bounds of the view, clipped to the grid (lo > hi when empty). */
+  #bounds(): [number, number, number, number] {
+    const [r0, r1, c0, c1] = this.#view ?? [0, this.#rows - 1, 0, this.#cols - 1];
+    return [Math.max(r0, 0), Math.min(r1, this.#rows - 1), Math.max(c0, 0), Math.min(c1, this.#cols - 1)];
+  }
+
+  #individuals(cells: MapCell[]): Individuals | null {
+    const [r0, r1, c0, c1] = this.#bounds();
+    if (!(r0 === r1 && c0 === c1)) return null;
+    const cell = cells.find((c) => c.row === r0 && c.col === c0);
+    const n = Math.min(cell?.adults ?? 0, 5);
+    const at: [number, number] = [r0, c0];
+    const mosquitoes: MosquitoEntry[] = Array.from({ length: n }, (_, i) => ({
+      id: (r0 * 100 + c0) * 100 + i, sex: i % 2 === 0 ? "female" : "male", age: this.#day,
+      gonotrophic_state: "host_seeking", infection_state: "susceptible", position: [c0 * 100 + i, r0 * 100], cell: at,
+    }));
+    const people: PersonEntry[] = [{ id: r0 * 100 + c0, cell: at }];
+    return { cell: at, mosquitoes, people, pools: [] };
+  }
+
   #summary(): Summary {
     const total = this.#cells().reduce((a, c) => a + c.adults, 0);
     const males = Math.floor(total * 0.4);
@@ -292,9 +338,12 @@ export class MockBackend implements Backend {
   }
 
   #emit(): void {
+    const [r0, r1, c0, c1] = this.#bounds();
+    const all = this.#cells();
+    const cells = all.filter((c) => c.row >= r0 && c.row <= r1 && c.col >= c0 && c.col <= c1);
     const update: SimUpdate = {
       state: this.#state, day: this.#day, days_total: this.#daysTotal, summary: this.#summary(),
-      map: { rows: this.#rows, cols: this.#cols, cells: this.#cells() },
+      map: { rows: this.#rows, cols: this.#cols, cells }, individuals: this.#individuals(all),
     };
     for (const l of [...this.#listeners]) l(update);
   }
