@@ -1,48 +1,21 @@
 // SPDX-License-Identifier: MIT
-// pybind11_module.cpp — Python binding of the ABM state API (plan abm-state-api, P1a).
+// pybind_module.cpp — Python binding of the ABM state API (plan abm-state-api; thin since plan abm-en-directo, F0a).
 //
-// Additive: nothing in the engine changes. The module builds an `Engine` from a
-// plain Python dict (an AOI, an env NetCDF, and a scenario: pools, adults, people),
-// runs it day by day and reads its state. Only the walking skeleton is here
-// (S0a, S1): create, run_until, completed_days, read of mosquitos and people.
+// The logic of the state API (run control, readings, constants, forcings, entity edits, the edit log and the
+// refusals) lives in the library mal_abm_state_core (include/mal_abm_fast/state_api.hpp), which knows nothing of
+// Python: its arguments and results are nlohmann::json and its refusals are `StateError` ("TOKEN: message"; a
+// std::runtime_error, hence a Python RuntimeError with the same text as always).
+//
+// This file only converts Python values to and from JSON (pybind_json.hpp), releases the GIL around the calls
+// that run days or build an engine, and names the methods of the Python class `Engine`.
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
-#include "pybind_json.hpp"
-
-#include <atomic>
-#include <chrono>
-#include <condition_variable>
-#include <iostream>
 #include <memory>
-#include <mutex>
-#include <thread>
-#include <omp.h>
-#include <stdexcept>
 #include <string>
 
-#include "engine.hpp"
-#include "aoi.hpp"
-#include "mal_abm_fast/state_view.hpp"
-#include "mal_abm_fast/debug_parquet_writer.hpp"
-#include "seeding.hpp"
-#include "mobility_hash.hpp"
-#include "config.hpp"
-#include "mal_abm_fast/config_json.hpp"
-#include <filesystem>
-#include <map>
-#include <fstream>
-#include <regex>
-#include <sstream>
-#include <set>
-#include <functional>
-#include "mal_abm_fast/run_cli.hpp"
 #include "mal_abm_fast/state_api.hpp"
-#include "mal_abm_fast/run_config.hpp"
-#include <nlohmann/json.hpp>
-#include <optional>
-#include "mal_abm_fast/pool_oviposition.hpp"
-#include <cmath>
+#include "pybind_json.hpp"
 
 namespace py = pybind11;
 using namespace mal_abm_fast;
@@ -65,14 +38,13 @@ std::unique_ptr<Handle> create_engine_cli(const py::dict& config, int rollout_in
     return state::create_engine_cli(dict, rollout_index, n_rollouts);
 }
 
-
-}  // namespace
-
 // A state API reader as a Python method: the core returns JSON, the binding turns it into Python values.
 template <class F>
 auto json_reader(F f) {
     return [f](Handle& h) { return pyjson::json_to_py(f(h)); };
 }
+
+}  // namespace
 
 PYBIND11_MODULE(mal_abm_state, m) {
     m.doc() = "State API of the ABM (plan abm-state-api). Walking skeleton: S0a, S1.";

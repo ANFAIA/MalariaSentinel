@@ -117,7 +117,7 @@ std::unique_ptr<Handle> create_engine_cli(const Json& config, int rollout_index 
 // ---- readings (state_read.cpp): lists of objects, one per entity; a cell is [row, col] ----
 Json read_mosquitos(Handle& h);
 Json read_people(Handle& h);
-/// `day` >= 0 asks for that day's bites: only the last completed day is kept (DAY_UNAVAILABLE otherwise).
+/// A non-negative `day` asks for the bites of that day: only the last completed day is kept (DAY_UNAVAILABLE otherwise).
 Json read_bites(Handle& h, int day = -1);
 Json read_pools(Handle& h);
 Json read_cohorts(Handle& h);

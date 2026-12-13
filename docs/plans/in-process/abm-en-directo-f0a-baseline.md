@@ -24,3 +24,18 @@ Plan: `docs/plans/in-process/abm-en-directo.md`, fase F0a. Rama `sim/handle-core
 ## Puerta de F0a
 
 Tras cada paso y al final: el mismo comando, en serie, debe dar `332 passed` y el mismo conjunto de identificadores.
+
+## Resultado final de F0a (misma orden, en serie, módulo recompilado con `malariasim abm --compile`)
+
+| Momento | Resultado | Conjunto de identificadores |
+|---|---|---|
+| Línea base (2 ejecuciones) | `332 passed` (60,9 s y 53,7 s) | referencia |
+| Tras el paso 1 (Handle y control) | `332 passed` | idéntico |
+| Tras el paso 2 (lecturas) | `332 passed` | idéntico |
+| Tras el paso 3 (constantes y forzamientos) | `332 passed` | idéntico |
+| Tras el paso 4 (entidades) | `332 passed` | idéntico |
+| Final (compilación desde `--compile`) | `332 passed, 7 warnings in 54.73s` | idéntico (`diff` vacío) |
+
+`py::` en `pybind_module.cpp`: 165 antes, 20 después; los helpers de conversión (`pybind_json.hpp`) tienen 36. En el resto de `src/` e `include/` no queda ninguna referencia a pybind11 salvo comentarios y el `CMakeLists.txt` que construye el módulo.
+
+Fuera de la puerta: las suites `mal-core/tests/abm_unico`, `mal-core/src/mal_core/abm/tests/*.py` y `tests/test_q_package.py` exigen `runs/synthetic/accra-synth-10x10` (gitignored, se construye con `make_synthetic_aoi.py` desde `accra-coastal-test`); no se pueden ejecutar en un worktree nuevo, ni antes ni después del cambio.
