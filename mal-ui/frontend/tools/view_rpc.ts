@@ -27,6 +27,8 @@ function handle(op: string, args: unknown[]): unknown {
     case "zoom_out":
       current().zoomOut();
       return null;
+    case "mode":
+      return current().mode();
     case "cells_held":
       return current().cellsHeld();
     default:

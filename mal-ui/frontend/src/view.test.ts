@@ -38,3 +38,11 @@ test("L21: a zoom leaving the map is clipped to its 4 cells and does not throw",
     `${rows - 2},${cols - 2}`, `${rows - 2},${cols - 1}`, `${rows - 1},${cols - 2}`, `${rows - 1},${cols - 1}`,
   ].sort());
 });
+
+test("L27: a view of exactly one cell shows individuals, any other view shows aggregates", () => {
+  const v = new View(56, 61);
+  v.zoomOn([4, 4], [6, 6]);
+  assert.equal(v.mode(), "individuals");
+  v.zoomOn([3, 5], [5, 7]);
+  assert.equal(v.mode(), "aggregates");
+});

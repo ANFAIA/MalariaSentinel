@@ -9,6 +9,8 @@ function clip(range: Range, size: number): Range {
   return [Math.max(range[0], 0), Math.min(range[1], size - 1)];
 }
 
+export type Mode = "individuals" | "aggregates";
+
 export class View {
   readonly rows: number;
   readonly cols: number;
@@ -35,6 +37,11 @@ export class View {
   zoomOut(): void {
     this.#rowRange = [0, this.rows - 1];
     this.#colRange = [0, this.cols - 1];
+  }
+
+  /** Assumption A7: individuals when the view holds exactly one cell, aggregates otherwise. */
+  mode(): Mode {
+    return this.cellsHeld().length === 1 ? "individuals" : "aggregates";
   }
 
   cellsHeld(): Cell[] {

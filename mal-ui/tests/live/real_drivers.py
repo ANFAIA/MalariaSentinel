@@ -67,6 +67,9 @@ class ViewDriver:
     def zoom_out(self) -> None:
         self._call("zoom_out")
 
+    def mode(self) -> str:
+        return self._call("mode")
+
     def cells_held(self) -> list[tuple[int, int]]:
         return [tuple(c) for c in self._call("cells_held")]
 
