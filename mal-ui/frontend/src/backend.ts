@@ -11,11 +11,13 @@ export interface Transmission {
 }
 export interface Summary {
   day: number; females: number; males: number; infectious: number; eggs: number; larvae: number;
-  pupae: number; wet_pools: number; pools: number; pools_with_immatures: number;
+  pupae: number; wet_pools: number; pools: number; pools_with_immatures: number; people: number;
   /** Weather of the day: land means (null when the grid does not carry them) and the pluvial moisture z in [0,1]. */
   rain_mm: number | null; temperature_c: number | null; moisture_z: number | null;
   transmission: Transmission | null;
 }
+/** One accepted change of the simulation (contract section 3): a constant, or one addition of mosquitoes. */
+export interface Change { day: number; kind: string; target?: string; value: number }
 export interface MapCell { row: number; col: number; adults: number }
 export interface MapData { rows: number; cols: number; cells: MapCell[] }
 
@@ -24,7 +26,7 @@ export interface SimUpdate { state: SimState; day: number; days_total: number; s
 
 export interface StateReply {
   state: SimState; day: number; days_total: number; options: LaunchOptions;
-  summary?: Summary; history: Summary[]; failed_day?: number; reason?: string;
+  summary?: Summary; history: Summary[]; failed_day?: number; reason?: string; changes: Change[];
 }
 
 export type Failure = { ok: false; reason: string; option?: string };
@@ -34,6 +36,7 @@ export const REASONS = {
   active: "a simulation is already active",
   dayPassed: "the day has passed",
   populationLimit: "population limit exceeded",
+  outside: "position outside the cell",
 } as const;
 
 export interface Backend {
@@ -42,6 +45,10 @@ export interface Backend {
   pause(): Promise<Reply>;
   getState(): Promise<StateReply>;
   close(): Promise<void>;
+  /** Edit tools (F5): a constant of the engine, by its engine path, in an idle or paused simulation. */
+  setConstant(path: string, value: number): Promise<Reply>;
+  /** One action: one mosquito per position, each a fraction [fx, fy) of `cell` ([row, col]), fy from the north. */
+  addMosquitoes(cell: [number, number], positions: [number, number][], sex: "female" | "male"): Promise<Reply>;
   /** Subscribe to `sim-update`; returns the unsubscribe function. */
   onUpdate(listener: (update: SimUpdate) => void): () => void;
 }
@@ -100,6 +107,12 @@ export class TauriBackend implements Backend {
   }
   async close(): Promise<void> {
     await this.#invoke("close", {});
+  }
+  setConstant(path: string, value: number): Promise<Reply> {
+    return this.#call("set_constant", { path, value });
+  }
+  addMosquitoes(cell: [number, number], positions: [number, number][], sex: "female" | "male"): Promise<Reply> {
+    return this.#call("add_mosquitoes", { cell, positions, sex });
   }
   onUpdate(listener: (update: SimUpdate) => void): () => void {
     let off: (() => void) | null = null;
@@ -171,6 +184,7 @@ export class MockBackend implements Backend {
   #failedDay: number | undefined;
   #reason: string | undefined;
   #history: Summary[] = [];
+  #changes: Change[] = [];
   #timer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(config: MockConfig = {}) {
@@ -194,6 +208,7 @@ export class MockBackend implements Backend {
     this.#failedDay = undefined;
     this.#reason = undefined;
     this.#history = [];
+    this.#changes = [];
     this.#setState("idle");
     return { ok: true, state: "idle" };
   }
@@ -218,11 +233,33 @@ export class MockBackend implements Backend {
   }
 
   async getState(): Promise<StateReply> {
-    const reply: StateReply = { state: this.#state, day: this.#day, days_total: this.#daysTotal, options: { ...this.#options }, history: [...this.#history] };
+    const reply: StateReply = {
+      state: this.#state, day: this.#day, days_total: this.#daysTotal, options: { ...this.#options },
+      history: [...this.#history], changes: this.#changes.map((c) => ({ ...c })),
+    };
     if (this.#state !== "none") reply.summary = this.#summary();
     if (this.#failedDay !== undefined) reply.failed_day = this.#failedDay;
     if (this.#reason !== undefined) reply.reason = this.#reason;
     return reply;
+  }
+
+  async setConstant(path: string, value: number): Promise<Reply> {
+    if (!this.#isEditable()) return fail("the simulation is running");
+    this.#changes.push({ day: this.#day, kind: "constant", target: path, value });
+    return { ok: true };
+  }
+
+  async addMosquitoes(cell: [number, number], positions: [number, number][], sex: "female" | "male"): Promise<Reply> {
+    if (!this.#isEditable()) return fail("the simulation is running");
+    if (positions.some(([fx, fy]) => !(fx >= 0 && fx < 1 && fy >= 0 && fy < 1))) return fail(REASONS.outside);
+    void cell;
+    void sex;
+    this.#changes.push({ day: this.#day, kind: "mosquito", value: positions.length });
+    return { ok: true };
+  }
+
+  #isEditable(): boolean {
+    return this.#state === "idle" || this.#state === "paused";
   }
 
   async close(): Promise<void> {
@@ -299,6 +336,7 @@ export class MockBackend implements Backend {
     return {
       day: d, females: total - males, males, infectious,
       eggs: d * 120, larvae: d * 90, pupae: d * 30, wet_pools: 12, pools: 20, pools_with_immatures: d === 0 ? 0 : 9,
+      people: 0,
       rain_mm: d === 0 ? null : 2 + (d % 5), temperature_c: d === 0 ? null : 26 + (d % 3), moisture_z: d === 0 ? null : 0.5,
       transmission: this.#options["enable_transmission"] === true
         ? { human_s: 100 - d, human_e: d, human_i: 0, human_r: 0, vector_i: infectious, bites: d }

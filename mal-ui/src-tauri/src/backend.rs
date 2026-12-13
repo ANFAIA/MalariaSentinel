@@ -18,6 +18,8 @@ use std::time::{Duration, Instant};
 pub const R_ACTIVE: &str = "a simulation is already active";
 pub const R_PASSED: &str = "the day has passed";
 pub const R_POPULATION: &str = "population limit exceeded";
+pub const R_PEOPLE: &str = "people cannot be removed";
+pub const R_OUTSIDE: &str = "position outside the cell";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum State {
@@ -58,6 +60,10 @@ struct Core {
     map: Option<Value>,
     failed_day: Option<i64>,
     reason: Option<String>,
+    /// Metres of a cell (the engine configuration's `resolution_m`): a position is cell fraction * this.
+    cell_size_m: f64,
+    /// The accepted changes of this simulation, in order: {day, kind, target?, value} (contract section 3).
+    changes: Vec<Value>,
     engine: Option<Arc<Engine>>,
     pause_requested: bool,
     closing: bool,
@@ -77,6 +83,8 @@ impl Core {
             map: None,
             failed_day: None,
             reason: None,
+            cell_size_m: 0.0,
+            changes: Vec::new(),
             engine: None,
             pause_requested: false,
             closing: false,
@@ -99,6 +107,7 @@ impl Core {
         if let Some(r) = &self.reason {
             v["reason"] = json!(r);
         }
+        v["changes"] = json!(self.changes);
         v
     }
 
@@ -178,6 +187,19 @@ fn read_map(engine: &Engine) -> Result<Value, AbiError> {
               "cells": cells}))
 }
 
+/// The domain phrase of a refused edit (contract section 3); the engine's own words only when no phrase fits.
+fn edit_reason(e: &AbiError) -> String {
+    match e.token.as_str() {
+        "POPULATION_MAX" => R_POPULATION.to_string(),
+        "REMOVE_NOT_SUPPORTED" => R_PEOPLE.to_string(),
+        "OUT_OF_MAP" => R_OUTSIDE.to_string(),
+        "WRONG_VALUE" | "WRONG_TYPE" => format!("the value is not valid: {}", e.message),
+        "READ_ONLY" => format!("the constant cannot be changed now: {}", e.message),
+        _ if !e.message.is_empty() => e.message.clone(),
+        _ => "the engine refused the change".to_string(),
+    }
+}
+
 fn reason_of(e: &AbiError) -> String {
     match e.token.as_str() {
         "POPULATION_MAX" => R_POPULATION.to_string(),
@@ -229,11 +251,13 @@ impl Backend {
                 s.changed.notify_all();
                 launch_err(e)
             }
-            Ok((engine, days_total, summary, map)) => {
+            Ok((engine, days_total, summary, map, cell_size_m)) => {
                 c.engine = Some(Arc::new(engine));
                 c.state = State::Idle;
                 c.day = 0;
                 c.days_total = days_total;
+                c.cell_size_m = cell_size_m;
+                c.changes = Vec::new();
                 c.options = options;
                 c.summary = Some(summary);
                 c.history.clear();
@@ -248,9 +272,10 @@ impl Backend {
         }
     }
 
-    fn build_engine(&self, options: &Value) -> Result<(Engine, i64, Value, Value), LaunchError> {
+    fn build_engine(&self, options: &Value) -> Result<(Engine, i64, Value, Value, f64), LaunchError> {
         let s = &self.shared;
         let config = s.provider.engine_config(options)?;
+        let cell_size_m = config.get("resolution_m").and_then(Value::as_f64).unwrap_or(0.0);
         let api = s.api().map_err(|e| LaunchError::new(format!("the engine library is not available: {}", e.message), None))?;
         let (engine, made) = Engine::create(&api, &config).map_err(|e| {
             LaunchError::new(format!("the engine could not be created: {}", e.message), None)
@@ -263,7 +288,7 @@ impl Backend {
         let read = |e: AbiError| LaunchError::new(format!("the initial state could not be read: {}", e.message), None);
         let summary = engine.call("read_summary", &json!({})).map_err(read)?;
         let map = read_map(&engine).map_err(read)?;
-        Ok((engine, days_total, summary, map))
+        Ok((engine, days_total, summary, map, cell_size_m))
     }
 
     /// `continue_run {until?}`.
@@ -337,6 +362,91 @@ impl Backend {
             }
             c = s.changed.wait_timeout(c, deadline - now).unwrap_or_else(|p| p.into_inner()).0;
         }
+    }
+
+    /// The engine of an idle or paused simulation, and the day it stands at. Edits need that state (L35, A4).
+    fn editable(&self) -> Result<(Arc<Engine>, i64), Value> {
+        let c = self.shared.lock();
+        match c.state {
+            State::Idle | State::Paused => {
+                let engine = Arc::clone(c.engine.as_ref().expect("an idle or paused simulation has an engine"));
+                Ok((engine, c.day))
+            }
+            State::Running | State::Pausing => Err(err_json("the simulation is running", None)),
+            State::Finished => Err(err_json("the simulation has finished", None)),
+            State::Failed => Err(err_json("the simulation has failed", None)),
+            State::None => Err(err_json("there is no simulation", None)),
+        }
+    }
+
+    /// Re-reads the summary and the map after an accepted edit and publishes them (`sim-update`).
+    fn publish_after_edit(&self, engine: &Engine, change: Value) -> Value {
+        let s = &self.shared;
+        let read = engine.call("read_summary", &json!({})).and_then(|sum| Ok((sum, read_map(engine)?)));
+        let mut c = s.lock();
+        if let Ok((sum, map)) = read {
+            c.summary = Some(sum);
+            c.map = Some(map);
+        }
+        c.changes.push(change);
+        s.publish(&c);
+        json!({"ok": true})
+    }
+
+    /// `set_constant {path, value}`: an accepted constant is one entry of the changes, with its day.
+    pub fn set_constant(&self, path: &str, value: Value) -> Value {
+        let (engine, day) = match self.editable() {
+            Ok(v) => v,
+            Err(e) => return e,
+        };
+        match engine.call("change_constant", &json!({"path": path, "value": value})) {
+            Err(e) => err_json(&edit_reason(&e), None),
+            Ok(_) => self.publish_after_edit(&engine, json!({"day": day, "kind": "constant", "target": path, "value": value})),
+        }
+    }
+
+    /// `add_mosquitoes {cell:[row,col], positions:[[fx,fy],...], sex}`: one action adds one mosquito per position,
+    /// each at the metric position (col + fx, row + fy) of the cell (fractions in [0, 1), fy from the north border).
+    /// The positions are checked before anything is added; an engine refusal in the middle keeps the ones before it
+    /// (one change of the list, with the number added).
+    pub fn add_mosquitoes(&self, cell: (i64, i64), positions: &[(f64, f64)], sex: &str) -> Value {
+        let (engine, day) = match self.editable() {
+            Ok(v) => v,
+            Err(e) => return e,
+        };
+        if sex != "female" && sex != "male" {
+            return err_json("the sex is not valid", Some("sex"));
+        }
+        if positions.iter().any(|&(fx, fy)| !(0.0..1.0).contains(&fx) || !(0.0..1.0).contains(&fy)) {
+            return err_json(R_OUTSIDE, None);
+        }
+        let shape = match engine.call("grid_shape", &json!({})) {
+            Ok(v) => v,
+            Err(e) => return err_json(&edit_reason(&e), None),
+        };
+        let (rows, cols) = (shape[0].as_i64().unwrap_or(0), shape[1].as_i64().unwrap_or(0));
+        let (row, col) = cell;
+        if row < 0 || col < 0 || row >= rows || col >= cols {
+            return err_json("the cell is outside the map", None);
+        }
+        let res = self.shared.lock().cell_size_m;
+        if res <= 0.0 {
+            return err_json("the cell size of the simulation is unknown", None);
+        }
+        let mut added = 0i64;
+        for &(fx, fy) in positions {
+            let x = (col as f64 + fx) * res;
+            let y = (rows as f64 - row as f64 - fy) * res;
+            let data = json!({"sex": sex, "pos_x_m": x, "pos_y_m": y});
+            if let Err(e) = engine.call("add_entity", &json!({"kind": "mosquito", "data": data})) {
+                if added > 0 {
+                    let _ = self.publish_after_edit(&engine, json!({"day": day, "kind": "mosquito", "value": added}));
+                }
+                return err_json(&edit_reason(&e), None);
+            }
+            added += 1;
+        }
+        self.publish_after_edit(&engine, json!({"day": day, "kind": "mosquito", "value": added}))
     }
 
     /// `close {}`: ends the advance (at the day boundary in progress) and releases the engine.

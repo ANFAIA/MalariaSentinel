@@ -341,6 +341,9 @@ Json read_summary(Handle& h) {
     out["temperature_c"] = wn.temperature_c;
     out["moisture_z"] = wn.moisture_z;
     out["transmission"] = transmission_now(h);
+    // Plan abm-en-directo L36/L46 (F5): the people are part of the population the edits leave unchanged.
+    const HumanCompartmentGrid* people = h.engine->human_population();
+    out["people"] = people ? static_cast<int64_t>(people->people().size()) : int64_t{0};
     return out;
 }
 

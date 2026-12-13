@@ -31,6 +31,10 @@ PAGE_READY_S = 15
 DEFAULT_TIMEOUT_S = 300
 TERMINAL = ("finished", "failed")
 
+# constants of the plan's scenarios -> engine paths (the alias `species.active.` is the active species)
+CONSTANT_PATH = {"male_daily_survival": "species.active.male_daily_survival",
+                 "initial_vector_infected_frac": "transmission.initial_vector_infected_frac"}
+
 # option keys of the plan/contract (section 5) -> aria-label of the form field (section 4)
 FIELD_LABEL = {
     "region": "region", "year": "year", "month": "month", "seed": "seed", "days": "days", "threads": "threads",
@@ -79,6 +83,14 @@ function snap(withCells) {
     if (withCells) out.grid.cells = list;
   }
   if (scale) out.scale = {log: scale.getAttribute("data-log") === "true", text: scale.textContent.trim()};
+  out.edits = st && st.hasAttribute("data-edits") ? num(st.getAttribute("data-edits")) : null;
+  out.changes = [];
+  document.querySelectorAll('ol[aria-label="changes"] > li').forEach((li) => out.changes.push(
+    {day: num(li.getAttribute("data-day")), kind: li.getAttribute("data-kind"),
+     target: li.getAttribute("data-target"), value: num(li.getAttribute("data-value"))}));
+  const pl = document.querySelector('[aria-label="placement"]');
+  out.placement = pl && !pl.hidden && pl.hasAttribute("data-row") ?
+    [num(pl.getAttribute("data-row")), num(pl.getAttribute("data-col"))] : null;
   return out;
 }
 function install() {
@@ -421,6 +433,104 @@ class UiDriver:
         if g is None:
             raise RuntimeError('the page has no <div role="grid" aria-label="map">')
         return g
+
+    # ------------------------------------------------------------------ edits (F5) ---
+    def _edit_answered(self, pre: dict, timeout: float, what: str) -> dict:
+        """Waits until the page has answered the last edit (its `data-edits` counter went up)."""
+        return self._wait(lambda s: (s["edits"] or 0) > (pre["edits"] or 0), timeout, what)
+
+    def set_constant(self, key: str, value, timeout: float = DEFAULT_TIMEOUT_S) -> None:
+        """"set constant" -> the constant form -> the path and the value -> "apply constant"; returns when answered."""
+        if not self._offered("set constant"):
+            raise RuntimeError(f"'set constant' is not offered in state {self.state()!r}")
+        path = CONSTANT_PATH.get(key, key)
+        self._click(self._by_label("set constant"))
+        form = self._by_label("constant form")
+        name = self._by_label("constant", form)
+        name.clear()
+        name.send_keys(path)
+        field = self._by_label("value", form)
+        field.clear()
+        field.send_keys(str(value))
+        pre = self._snap()
+        self._click(self._by_label("apply constant", form))
+        self._edit_answered(pre, timeout, "the constant to be answered")
+
+    def _placement(self):
+        return self._by_label("placement")
+
+    def _grid_cell(self, cell):
+        from selenium.webdriver.common.by import By
+        row, col = cell
+        return self._driver().find_element(
+            By.CSS_SELECTOR, f'[role="grid"][aria-label="map"] [role="gridcell"][data-row="{row}"][data-col="{col}"]')
+
+    def begin_add(self, kind: str, cell, timeout: float = DEFAULT_TIMEOUT_S) -> None:
+        """"add", then the cell: the view holds only that cell and the placement frame is shown (A6)."""
+        if kind != "mosquito":
+            raise NotImplementedError(f"empty SUT: ui.begin_add({kind!r}) (the add form offers mosquitoes)")
+        if not self._offered("add"):
+            raise RuntimeError(f"'add' is not offered in state {self.state()!r}")
+        self._click(self._by_label("add"))
+        self._click(self._grid_cell(cell))
+        self._wait(lambda s: s["placement"] == [cell[0], cell[1]], timeout, f"the placement of cell {cell}")
+
+    def _click_in_placement(self, fx: float, fy: float) -> None:
+        """One click at the fraction (fx, fy) of the cell (fy from its north border), at the frame's offset."""
+        frame = self._placement()
+        geo = self._driver().execute_script(
+            "const f = arguments[0].getBoundingClientRect();"
+            "const c = arguments[0].querySelector('[aria-label=\"placement cell\"]').getBoundingClientRect();"
+            "arguments[0].scrollIntoView({block: 'center'});"
+            "return {left: c.left - f.left, top: c.top - f.top, w: c.width, h: c.height, fw: f.width, fh: f.height};", frame)
+        # Selenium's offset of move_to_element_with_offset is measured from the element's CENTRE (W3C origin "element")
+        dx = geo["left"] + fx * geo["w"] - geo["fw"] / 2
+        dy = geo["top"] + fy * geo["h"] - geo["fh"] / 2
+        from selenium.webdriver.common.action_chains import ActionChains
+        ActionChains(self._driver()).move_to_element_with_offset(frame, dx, dy).click().perform()
+
+    def add(self, kind: str, cell, position, spec=None, timeout: float = DEFAULT_TIMEOUT_S) -> None:
+        """Adds one individual per position (a tuple, or a list of tuples in one action) in `cell`; returns when answered.
+        A click the page refuses (outside the cell) is answered by the page itself: the confirm is then not pressed."""
+        from selenium.webdriver.support.ui import Select
+        if self._snap()["placement"] != [cell[0], cell[1]]:
+            self.begin_add(kind, cell, timeout)
+        positions = [position] if isinstance(position, tuple) else list(position)
+        for fx, fy in positions:
+            self._click_in_placement(fx, fy)
+        sex = (spec or {}).get("sex", "female")
+        form = self._by_label("add form")
+        Select(self._by_label("sex", form)).select_by_value(sex)
+        if self._snap()["alert"] is not None:
+            return
+        pre = self._snap()
+        self._click(self._by_label("confirm add", form))
+        self._edit_answered(pre, timeout, "the addition to be answered")
+
+    def changes(self) -> list:
+        """The accepted changes of the simulation, in order: {day, kind, target, value} (the list of the page)."""
+        return [{"day": int(c["day"]), "kind": c["kind"], "target": c["target"], "value": c["value"]}
+                for c in self._snap()["changes"]]
+
+    def population_snapshot(self) -> dict:
+        s = self.summary()
+        return {k: int(s[k]) for k in ("males", "females", "people", "pools")}
+
+    def placement_limited_to(self, cell) -> bool:
+        """True when the placement frame is for that cell and the view holds only that cell."""
+        return self._snap()["placement"] == [cell[0], cell[1]] and \
+            [(int(r), int(c)) for r, c, _ in self._grid(cells=True)["cells"]] == [(cell[0], cell[1])]
+
+    def view_cells(self) -> list:
+        return [(int(r), int(c)) for r, c, _ in self._grid(cells=True)["cells"]]
+
+    def find_cell_with_mosquitoes(self, minimum: int = 1):
+        """The cell with the most adults (the first in reading order on a tie), if it holds at least `minimum`."""
+        cells = self.adults_by_cell()
+        best = max(sorted(cells), key=lambda c: cells[c], default=None)
+        if best is None or cells[best] < minimum:
+            raise LookupError(f"no cell holds {minimum} adult mosquito(es)")
+        return best
 
     # ------------------------------------------------------------------ errors ---
     def error_shown(self) -> bool:

@@ -95,6 +95,7 @@ L11 passes since the layer-1 typo fix (`day=30`, commit e57d520); verified in th
 
 ### Blocked: change control
 
+<<<<<<< HEAD
 - L45: the Given cannot be established with a seed alone. The engine fails on the first day whose population exceeds the
   limit, so a limit that makes it fail on day 4 needs days 1-3 at or below the limit and day 4 above it. In the reference runs
   (accra-coastal-test, no transmission, 1 thread, days 1-4) day 1 is 118-134 adults in every seed and the adults fall
@@ -118,3 +119,32 @@ L11 passes since the layer-1 typo fix (`day=30`, commit e57d520); verified in th
 
 Full run of the green set in the container: 34 passed (L1-L10, L12, L13, L14-L17, L19-L21, L27-L33; L2, L5, L12, L13
 parametrised). Frontend `npm test`: 42 pass. `cargo test` in `mal-ui/src-tauri`: 7 pass.
+=======
+- L11: the test asks `then_state_can_be_read(w, day=3)` after finishing at day 30; the Gherkin says "the state at day 30".
+  The page shows day 30, so `s["day"] == 3` can never hold: typo in layer 1/2 (`day=3` should be `day=30`).
+- L45: the Given cannot be established. In the reference run (accra-coastal-test, seed 20261117, no transmission, 1 thread)
+  the adults are 125, 103, 79, 59, 47, 43, 37, 29, 29, 27, 24, 19 for days 1-12: they never grow on day 4, so no limit makes the
+  engine fail during day 4 (a limit below 125 fails on day 1). The scenario needs other options (seed, region or transmission)
+  in layer 1/2, or a different definition of the failing day.
+
+## F5 edits (2026-12-14): L34, L35, L37, L44 green, level [UI]
+
+- Engine: `entities_edited` is set only by an accepted edit (`state_entities.cpp`, public functions). Test: `test_state_error`
+  and `test_state_capi` green. L43 itself needs the individuals list (F4) to pick the person it removes: not run yet.
+- Summary: `read_summary` gains `people` (ABI and pybind; C test checks it against `read_people`).
+- Backend: `set_constant` and `add_mosquitoes` (one action = one change; positions checked in the backend); `changes`
+  in `get_state`; the cell size is the engine configuration's `resolution_m`.
+- Frontend: forms for the constant and for adding, the add mode (the view holds the chosen cell, a placement frame of
+  three cells with the cell at its centre; a click outside the cell is refused by the page), the list of changes,
+  `data-edits` on the status. Contract section 3 and 4 updated.
+- Driver: the click offset of `move_to_element_with_offset` is measured from the element's centre (W3C origin "element").
+
+### Blocked (change control, not changed)
+
+- L36 and L42 (its rejection): the engine accepts `male_daily_survival = 1.7` (`change_constant` only refuses negative
+  values of some constants), so the scenario's rejection cannot happen. Needs a range rule in the engine or a change of the
+  scenario (plan section 8).
+- L46: the population limit from the reference run after day 3 (79 adults) is below the population of day 1 (125 adults),
+  so the engine fails on day 1 and the live simulation never reaches day 3. Needs other options or a limit rule (section 8).
+- L38, L39, L40, L41, L43: need the individuals list and zoom of F4 (not in main), and the breeding pool add (L41).
+>>>>>>> sim/F5-edits

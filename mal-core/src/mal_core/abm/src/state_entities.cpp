@@ -3,8 +3,8 @@
 // pools, aquatic cohorts and swarm sites. Plain C++ (no pybind11): an entity is a JSON object. Every accepted order
 // is appended to the edit log of the handle (state_handle.cpp, Handle::log_edit); a refused one is not.
 //
-// Known defect, kept on purpose in F0a (plan abm-en-directo, F5 / L43): `entities_edited` is set BEFORE the order is
-// validated, so a refused order still blocks the later edits of the initial condition.
+// `entities_edited` is set only when an order is accepted (the public functions at the end of this file), so a refused
+// order does not block the later edits of the initial condition (plan abm-en-directo, L43).
 #include <algorithm>
 #include <cmath>
 #include <set>
@@ -353,7 +353,6 @@ void remove_swarm(Handle& h, int64_t id) {
 
 Json add_entity_impl(Handle& h, const std::string& kind, const Json& d) {
     h.guard_idle();
-    h.entities_edited = true;
     require_object(d, "an entity is an object");
     Json out = Json::object();
     if (kind == "mosquito") {
@@ -385,7 +384,6 @@ Json add_entity_impl(Handle& h, const std::string& kind, const Json& d) {
 
 void remove_entity_impl(Handle& h, const std::string& kind, int64_t id) {
     h.guard_idle();
-    h.entities_edited = true;
     if (kind == "mosquito") {
         MosquitoSubmodel& sub = h.engine->submodel_mutable();
         const int64_t i = sub.api_index_of(id);
@@ -405,7 +403,6 @@ void remove_entity_impl(Handle& h, const std::string& kind, int64_t id) {
 
 Json edit_entity_impl(Handle& h, const std::string& kind, const Json& ident, const Json& changes) {
     h.guard_idle();
-    h.entities_edited = true;
     require_object(changes, "the changes are an object");
     if (kind == "constante") {
         if (changes.contains("delete")) refuse("CONSTANT_NOT_DELETABLE", "");
@@ -465,17 +462,20 @@ Json edit_entity_impl(Handle& h, const std::string& kind, const Json& ident, con
 
 Json add_entity(Handle& h, const std::string& kind, const Json& d) {
     Json out = add_entity_impl(h, kind, d);
+    h.entities_edited = true;
     h.log_edit("add", kind, out["id"], d);
     return out;
 }
 
 void remove_entity(Handle& h, const std::string& kind, int64_t id) {
     remove_entity_impl(h, kind, id);
+    h.entities_edited = true;
     h.log_edit("remove", kind, Json(id), Json::object());
 }
 
 Json edit_entity(Handle& h, const std::string& kind, const Json& ident, const Json& changes) {
     Json out = edit_entity_impl(h, kind, ident, changes);
+    h.entities_edited = true;
     h.log_edit("edit", kind, ident, changes);
     return out;
 }

@@ -177,7 +177,7 @@ test("DOM: the summary has one dd per metric and its sum matches the map (L28)",
   await click(p, "continue");
   await until(p, () => state(p) === "finished");
   const metrics = p.all('dl[aria-label="now summary"] dd[data-metric]').map((d) => d.getAttribute("data-metric"));
-  assert.deepEqual(metrics, ["females", "males", "infectious", "eggs", "larvae", "pupae", "wet_pools", "pools", "pools_with_immatures"]);
+  assert.deepEqual(metrics, ["females", "males", "infectious", "eggs", "larvae", "pupae", "wet_pools", "pools", "pools_with_immatures", "people"]);
   const val = (m: string): number => Number(p.q(`[data-metric="${m}"]`).textContent);
   const total = p.all('[role="gridcell"]').reduce((a, c) => a + Number(c.getAttribute("data-adults")), 0);
   assert.equal(val("females") + val("males"), total);
@@ -258,7 +258,7 @@ test("L11: when finished, continuing is not offered and the state can still be r
     assert.equal(p.q(label(name)).hasAttribute("data-offered"), false);
   }
   assert.ok(p.all('[role="gridcell"]').length > 0);
-  assert.equal(p.all("[data-metric]").length, 9);
+  assert.equal(p.all("[data-metric]").length, 10);
 });
 
 test("L6: launching with a simulation active shows the alert and the first one is untouched", async () => {
