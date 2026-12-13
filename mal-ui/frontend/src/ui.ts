@@ -23,6 +23,9 @@ export function offeredIn(state: SimState): Offered {
   }
 }
 
+/** The edit tools offered while the state can be edited (section 4 of the contract). */
+export const EDIT_TOOLS = ["add", "edit", "remove", "set constant"] as const;
+
 const METRICS = ["females", "males", "infectious", "eggs", "larvae", "pupae", "wet_pools", "pools", "pools_with_immatures"] as const;
 
 type Attrs = Record<string, string | number | boolean | undefined>;
@@ -103,6 +106,9 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const controls = el(doc, "div", { class: "controls", "aria-label": "controls" });
   controls.append(continueBtn, pauseBtn, untilInput, untilBtn);
   const editTools = el(doc, "div", { "aria-label": "edit tools" });
+  // F1: the four tools are only offered (presence and `data-offered`); they do nothing yet (editing is F5).
+  const editButtons = EDIT_TOOLS.map((t) => el(doc, "button", { type: "button", "aria-label": t, class: "edit-tool" }, t));
+  editTools.append(...editButtons);
   const alertSlot = el(doc, "div", { class: "alert-slot" });
   const summary = el(doc, "dl", { "aria-label": "now summary" });
   const grid = el(doc, "div", { role: "grid", "aria-label": "map" });
@@ -139,6 +145,12 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     setOffered(untilInput, o.until);
     setOffered(untilBtn, o.until);
     setOffered(editTools, o.edit);
+    for (const b of editButtons) setOffered(b, o.edit);
+    if (current.state === "failed" && current.failed_day !== undefined) {
+      status.setAttribute("data-failed-day", String(current.failed_day));
+    } else {
+      status.removeAttribute("data-failed-day");
+    }
     if (current.state === "failed" && current.reason !== undefined && alertSlot.firstChild === null) {
       showError(current.reason);
     }

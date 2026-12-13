@@ -36,4 +36,20 @@ RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-too
 RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir pytest==8.3.4 selenium==4.27.1
 ENV PATH=/opt/venv/bin:$PATH
 
+# 5) Assembly (F1): Python workspace for the configuration bridge (`malariasim abm --print-engine-config`).
+#    System libraries for the Python wheels that build from source on aarch64; uv pinned. The interpreter (3.12,
+#    the workspace needs <3.13 and Debian ships 3.13), the venv and the uv cache live in volumes (run.sh), not here.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      libgdal-dev libhdf4-alt-dev libhdf5-dev libhdf5-serial-dev libproj-dev libgeos-dev libffi-dev \
+    && rm -rf /var/lib/apt/lists/* \
+    && /opt/venv/bin/pip install --no-cache-dir uv==0.12.5
+
+# 6) Node 24 (runs the frontend's `.ts` natively: tools/build.ts, tools/view_rpc.ts); Debian's Node 20 cannot.
+ARG NODE_VERSION=24.11.0
+RUN apt-get update && apt-get install -y --no-install-recommends xz-utils && rm -rf /var/lib/apt/lists/* \
+    && curl -fsSL https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-arm64.tar.xz | tar -xJ -C /opt \
+    && ln -sf /opt/node-v${NODE_VERSION}-linux-arm64/bin/node /usr/local/bin/node \
+    && ln -sf /opt/node-v${NODE_VERSION}-linux-arm64/bin/npm /usr/local/bin/npm \
+    && ln -sf /opt/node-v${NODE_VERSION}-linux-arm64/bin/npx /usr/local/bin/npx
+
 WORKDIR /work

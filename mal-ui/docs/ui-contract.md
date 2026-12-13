@@ -63,12 +63,14 @@ El driver lee **solo** esto; ningún selector por clase CSS o texto.
 |---|---|
 | Formulario de lanzamiento | `<form aria-label="launch form">`; campos: `aria-label` = `region`, `year`, `month`, `seed`, `days`, `threads`, `seeding mode`, `transmission` (checkbox), `population limit`, `rollouts`, `gif` (el formulario ofrece los flags de `malariasim abm`; `rollouts`>1 y `gif` se admiten escribir pero se rechazan al lanzar, L5) |
 | Botón lanzar | `<button aria-label="launch">` |
-| Estado | `<div role="status" aria-live="polite" data-state="..." data-day="N" data-days-total="M">` |
+| Estado | `<div role="status" aria-live="polite" data-state="..." data-day="N" data-days-total="M">`; con `data-state="failed"` lleva además `data-failed-day="D"` (el día durante el cual falló el motor; los días completados son `data-day`) |
 | Opciones mostradas | `<dl aria-label="options shown">` con un `<dd data-option="<nombre>" data-value="<valor>">` por opción |
 | Controles | `<button aria-label="continue">`, `<button aria-label="pause">`, `<input aria-label="continue until day" type="number">` + `<button aria-label="continue until">`; un control no ofrecido lleva `disabled` **y** no se renderiza `data-offered`; uno ofrecido lleva `data-offered="true"` |
 | Mapa | `<div role="grid" aria-label="map" data-rows="R" data-cols="C" data-day="N">` con `<div role="gridcell" data-row data-col data-adults>`; leyenda `<div aria-label="map scale" data-log="true">adults per cell</div>` |
 | Resumen | `<dl aria-label="now summary">` con `<dd data-metric="females|males|infectious|eggs|larvae|pupae|wet_pools|pools|pools_with_immatures">` |
+| Herramientas de edición | `<div aria-label="edit tools" data-offered?>` que contiene `<button aria-label="add">`, `"edit"`, `"remove"`, `"set constant"`; cada uno lleva `data-offered="true"` solo cuando el estado es `idle` o `paused` (si no, `disabled` y sin `data-offered`). En F1 solo se ofrecen: un clic no hace nada (la edición es F5) |
 | Aviso de error | `<div role="alert" data-reason="..." data-option="...">` presente solo si hay error visible |
+| Reglas de actualización | Cada acción (lanzar, continuar, pausar) quita el `alert` anterior antes de empezar; `status`, `summary` y `map` se actualizan en la misma tarea de DOM al llegar un `sim-update` |
 | Cierre | la ventana se cierra por el evento de cierre de Tauri (no solo al terminar la sesión WebDriver) |
 
 ## 5. Opciones de lanzamiento (forma)

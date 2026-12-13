@@ -26,6 +26,7 @@ import time
 from urllib.request import urlopen
 
 POLL_S = 0.05
+PAGE_READY_S = 15
 DEFAULT_TIMEOUT_S = 60
 TERMINAL = ("finished", "failed")
 
@@ -185,7 +186,13 @@ class UiDriver:
 
     # ------------------------------------------------------------------ reading ---
     def _snap(self, cells: bool = False) -> dict:
-        s = self._driver().execute_script(_SNAP_CELLS if cells else _SNAP)
+        script = _SNAP_CELLS if cells else _SNAP
+        s = self._driver().execute_script(script)
+        # right after the window opens the page may still be loading (module script, async backend): wait for it
+        end = time.monotonic() + PAGE_READY_S
+        while s["state"] is None and time.monotonic() < end:
+            time.sleep(POLL_S)
+            s = self._driver().execute_script(script)
         if s["state"] is None:
             raise RuntimeError('the page has no <div role="status" data-state>: contract section 4 not met')
         return s
@@ -193,6 +200,12 @@ class UiDriver:
     def _by_label(self, label: str, root=None):
         from selenium.webdriver.common.by import By
         return (root or self._driver()).find_element(By.CSS_SELECTOR, f'[aria-label="{label}"]')
+
+    def _click(self, el) -> None:
+        """Clicks after scrolling the element to the middle of the window: with a tall page (the map) a plain click
+        on an element below the fold lands outside the viewport and does nothing."""
+        self._driver().execute_script("arguments[0].scrollIntoView({block: 'center'});", el)
+        el.click()
 
     def _wait(self, predicate, timeout: float, what: str):
         end = time.monotonic() + timeout
@@ -222,7 +235,7 @@ class UiDriver:
             tag, kind = el.tag_name.lower(), (el.get_attribute("type") or "").lower()
             if kind == "checkbox":
                 if el.is_selected() != bool(value):
-                    el.click()
+                    self._click(el)
             elif tag == "select":
                 Select(el).select_by_value(str(value).lower() if isinstance(value, bool) else str(value))
             else:
@@ -230,7 +243,7 @@ class UiDriver:
                 el.clear()
                 if text:
                     el.send_keys(text)
-        self._by_label("launch").click()
+        self._click(self._by_label("launch"))
         self._wait(lambda s: self._answered(pre, s), timeout, "the launch to be answered")
 
     @staticmethod
@@ -316,14 +329,14 @@ class UiDriver:
             box = self._by_label("continue until day")
             box.clear()
             box.send_keys(str(until))
-        self._by_label(label).click()
+        self._click(self._by_label(label))
         self._wait(lambda s: (s["alert"] is not None and s["alert"] != pre["alert"]) or
                    (s["state"], s["day"]) != (pre["state"], pre["day"]), timeout, f"{label!r} to be answered")
 
     def pause(self) -> None:
         """Presses "pause". When it is not offered (already paused or finished) there is nothing to press (L13)."""
         if self._offered("pause"):
-            self._by_label("pause").click()
+            self._click(self._by_label("pause"))
 
     def wait_until_day_beyond(self, n: int, timeout: float = DEFAULT_TIMEOUT_S) -> None:
         self._wait(lambda s: s["day"] is not None and s["day"] > n, timeout, f"the day to go beyond {n}")
