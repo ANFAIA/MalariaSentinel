@@ -100,3 +100,19 @@ L3, L4, L5 (x5), L6, L7, L8, L9, L10, L12 (x2), L13 (x2). Together with L1, L2, 
   the adults are 125, 103, 79, 59, 47, 43, 37, 29, 29, 27, 24, 19 for days 1-12: they never grow on day 4, so no limit makes the
   engine fail during day 4 (a limit below 125 fails on day 1). The scenario needs other options (seed, region or transmission)
   in layer 1/2, or a different definition of the failing day.
+
+## F3 (2026-12-14): map and metrics, green L14, L15, L16, L28-L33 [UI] and [vista] set
+
+- ABI (`mal_abm_state` v1, additive): `read_summary` gains `rain_mm`, `temperature_c` (land means of the day, the GIF's
+  land rule), `moisture_z` (mean of the pluvial z) and `transmission` (null without transmission; else human SEIR,
+  `vector_i`, `bites`). Header documented; `test_state_capi.cpp` checks the new keys.
+- Backend (`backend.rs`): `history` = summaries of the completed days (day 1 on), in `sim-update` and `get_state`.
+- Frontend: series blocks `population`, `weather` (last 90 days), and with transmission `SEIR`, `bites per day`,
+  `infectious vectors`; log-scaled bars. Contract section 4 and 3 updated (informed change).
+- Driver `real_ui.py`: `series` (population, weather) and `series_shown`, `no_days_notice`, `scale_label` read the DOM.
+  `DEFAULT_TIMEOUT_S` raised 60 -> 300 s: a 91-day run is longer than a minute (L30).
+- Environment, not code: the pybind module `mal_abm_state` must be built for Python 3.12 (the worker's interpreter) and
+  copied to `mal-core/src/mal_core/abm/build/src` in the container cache. Without it L1 and L4 fail on import.
+
+Full run of the green set in the container: 34 passed (L1-L10, L12, L13, L14-L17, L19-L21, L27-L33; L2, L5, L12, L13
+parametrised). Frontend `npm test`: 42 pass. `cargo test` in `mal-ui/src-tauri`: 7 pass.
