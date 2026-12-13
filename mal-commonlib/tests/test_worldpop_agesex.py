@@ -214,10 +214,19 @@ def test_the_ingest_writes_the_variable_and_fills_nodata(tmp_path, monkeypatch):
     sex_da = _da(0.0, "worldpop_male_fraction")
     sex_da.values[:] = frac
 
-    monkeypatch.setattr(ingest_hosts, "load_worldpop_population", lambda *a, **k: _da(10.0, "pop"))
-    monkeypatch.setattr(ingest_hosts, "load_glw_livestock", lambda *a, **k: _da(1.0, "glw"))
-    monkeypatch.setattr(ingest_hosts, "load_ghsl_urban_class", lambda *a, **k: _da(50.0, "smod"))
-    monkeypatch.setattr(ingest_hosts, "load_worldpop_male_fraction", lambda *a, **k: sex_da)
+    # The ingest reads the downloaded rasters through the manifest: replace that reader.
+    keys = ingest_hosts.HOST_INPUT_KEYS
+    by_key = {keys["human"]: _da(10.0, "pop"), keys["urban_class"]: _da(50.0, "smod"),
+              keys["male_fraction"]: sex_da,
+              **{keys[f"glw_{sp}"]: _da(1.0, "glw") for sp in ingest_hosts.LIVESTOCK_SPECIES}}
+    state = {"sex_fails": False}
+
+    def _reader(aoi_slug, key, data_dir, *, required):
+        if key == keys["male_fraction"] and state["sex_fails"]:
+            raise RuntimeError("offline")
+        return by_key[key]
+
+    monkeypatch.setattr(ingest_hosts, "_downloaded_raster", _reader)
     monkeypatch.setattr(ingest_hosts, "register_dataset", lambda *a, **k: None)
 
     out = ingest_hosts.build_host_dataset(
@@ -229,10 +238,7 @@ def test_the_ingest_writes_the_variable_and_fills_nodata(tmp_path, monkeypatch):
     assert out["male_fraction_filled_cells"] == 1
 
     # A failing loader leaves the variable out instead of breaking the ingest.
-    def _boom(*a, **k):
-        raise RuntimeError("offline")
-
-    monkeypatch.setattr(ingest_hosts, "load_worldpop_male_fraction", _boom)
+    state["sex_fails"] = True
     out2 = ingest_hosts.build_host_dataset(
         aoi, output_dir=tmp_path / "b", skip_buildings=True, skip_wildlife=True)
     with xr.open_dataset(out2["nc_path"]) as ds:

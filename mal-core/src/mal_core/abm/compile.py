@@ -108,7 +108,8 @@ def _find_macos_prefixes() -> list[str]:
     for opt_root in (brew_opt, usr_local_opt):
         if not opt_root.is_dir():
             continue
-        for pkg in ("gdal", "eigen", "nlohmann-json", "googletest", "cli11", "libomp"):
+        for pkg in ("gdal", "eigen", "nlohmann-json", "googletest", "cli11", "libomp",
+                    "apache-arrow", "netcdf"):
             pfx = opt_root / pkg
             if pfx.is_dir():
                 prefixes.append(str(pfx))
@@ -175,6 +176,16 @@ def compile_abm(
         ]
         if shutil.which("ninja"):
             configure_cmd.extend(["-G", "Ninja"])
+
+        # The state module needs pybind11 and the interpreter that has it: hand both
+        # to CMake instead of relying on its own search (which misses a venv).
+        try:
+            import pybind11
+
+            configure_cmd.append(f"-Dpybind11_DIR={pybind11.get_cmake_dir()}")
+            configure_cmd.append(f"-DPython_EXECUTABLE={sys.executable}")
+        except ImportError:  # check_state_module_prerequisites reported it already
+            pass
 
         if sys.platform == "darwin":
             prefixes = _find_macos_prefixes()

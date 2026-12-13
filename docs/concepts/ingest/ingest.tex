@@ -75,10 +75,10 @@ This list is a filter, not a courtesy. If a reader is looking for the following,
 elsewhere.
 
 \begin{itemize}
-\item \textbf{It is not the download stage.} The environment path fetches nothing: it resolves
-already-downloaded files through the manifest (\S\ref{sec:envinputs}). The host
-path \emph{does} fetch, through the provider loaders it calls directly
-(\S\ref{sec:hostdownloads}) --- an asymmetry the stage does not hide. 
+\item \textbf{It is not the download stage.} Both paths resolve already-downloaded files
+through the manifest (\S\ref{sec:envinputs}, \S\ref{sec:hostdownloads}); neither calls a
+provider loader. The one exception is the 100\,m land-cover artefact, which the stage builds from
+Earth Engine itself (\S\ref{sec:lc100m}) --- an asymmetry the stage does not hide. 
 \item \textbf{It is not
 the simulator.} No mosquito is drawn and no day is stepped. The dynamic parts of the habitat
 model --- the two temporal responses, the daily accuracy, the daily capacity --- are computed by
@@ -156,7 +156,7 @@ potential and no candidate threshold exist in the pool design. \\
 \end{longtable}
 \end{center}
 
-\subsection{The 100\,m class-count artefact}
+\subsection{The 100\,m class-count artefact} \label{sec:lc100m}
 
 For each block of a fixed geographic lattice of side \mskey{pools.block_degrees} degrees (about
 100\,m), the artefact stores, for each of the nine Dynamic World classes (water, trees, grass,
@@ -197,7 +197,12 @@ The stage is reached in two ways.
 
 \begin{description}
 \item[The command line.] \code{malariasim ingest} is a subcommand with the options \code{--aoi},
-\code{--year}, \code{--month}, \code{--output-dir}, \code{--data-dir} and \code{--what}
+\code{--year}, \code{--month}, \code{--data-root}, \code{--data-dir} and \code{--what}. The AOI
+directory is \code{<data-root>/<aoi>} (the root of \code{download --output-dir}), so
+\code{malariasim ingest --aoi <aoi>} after a download needs no other option. The time window is
+the period the download wrote (manifest key \code{era5\_air\_temp\_daily}); \code{--year}
+narrows it to one downloaded year and \code{--month} is ignored. The environment artefact is
+registered under every downloaded year, with \code{required\_for\_abm} true
 \src{mal-core/src/mal\_core/cli.py:198--206}. The switch \code{--what} selects which of the
 two builders runs; \code{all} is the default \src{mal-core/src/mal\_core/cli.py:196--239}.
 \item[Python.] The two builders are importable and independent
@@ -227,36 +232,21 @@ GeoPackage & yes \\ \code{host\_static} & \code{build\_host\_dataset} &
 \end{center}
 
 \smallskip \noindent The \emph{required for the engine} column is the catalogue's own
-declaration \src{mal-core/src/mal\_core/download/catalog.py:55--92}. It is worth noting that the
-\emph{manifest entry} written for the environment NetCDF and the habitat GeoPackage does
-\emph{not} carry that flag: those two registrations do not pass \code{required\_for\_abm}
-\src{mal-core/src/mal\_core/ingest/env.py},
-\src{mal-core/src/mal\_core/ingest/env.py}, and the manifest writer therefore stores
-the default \code{False} \src{mal-core/src/mal\_core/download/manifest.py:118--189}. The
-verified manifest for Ghana shows \code{required\_for\_abm: false} on both entries while the
-host grid carries \code{true}. The completeness check the engine
-performs before it runs (\S\ref{sec:seam}) therefore does not police the environment artefacts
-on this flag.
+declaration \src{mal-core/src/mal\_core/download/catalog.py:55--92}. The manifest entry written for
+the environment NetCDF carries that flag too (one entry per downloaded year, all naming the same
+file), as do the host grid and the 100\,m artefact, so the completeness check the engine performs
+before it runs (\S\ref{sec:seam}) polices them.
 
 \subsection{Where the CLI puts things, and where the manifest says they are}
 
-The CLI's defaults for the two builders are not mutually consistent, and the inconsistency is
-observable rather than theoretical. The environment builder is called with the output directory
-serving as \emph{both} input directory and output directory, and with the data root taken as the
-parent of that directory \src{mal-core/src/mal\_core/cli.py:221--222}. The host builder is
-called with the output directory only \src{mal-core/src/mal\_core/cli.py:225}. Meanwhile the host builder registers its artefact with
-the default data root, not with the directory it wrote to
-\src{mal-core/src/mal\_core/ingest/hosts.py:219--240}.
-
-The consequence, stated as a described situation: an operator runs the documented command
-\code{malariasim ingest --aoi ghana --what env} with the default output directory. The
-environment builder looks for the manifest in its own output directory rather than in the AOI's
-data directory, and the build fails immediately with a missing-required-input error naming the
-download command that would fix it \src{mal-core/src/mal\_core/ingest/daily\_nc.py:186--190},
-\src{mal-core/src/mal\_core/download/catalog.py:176--268}. A run that does succeed can leave the
-NetCDF in one directory, the host grid in another, and the manifest entries naming files that
-are not where the manifest says they are --- which the completeness validator reports as missing
-\src{mal-core/src/mal\_core/download/manifest.py:192--245}.
+Both builders work in one directory, the AOI directory \code{<data-root>/<aoi>} that the download
+stage filled (default root \code{data}, the same default as \code{download --output-dir}). They
+read the manifest there, write their artefact beside the downloaded files, and register it in the
+same data root. \code{malariasim ingest --aoi <aoi>} after \code{malariasim download --aoi <aoi>
+--years <y> --months <m,...>} therefore needs no further option, and its time window is the period
+the download wrote. Before this change the defaults disagreed (an output directory
+\code{runs/ingest} served as input directory and the host grid registered in another root), and the
+command only worked with \code{--data-dir} spelled out.
 
 \section{The spatial frame} \label{sec:frame}
 
@@ -452,19 +442,23 @@ reprojected onto the environment grid, one month at a time, with a bilinear resa
 \src{mal-core/src/mal\_core/ingest/daily\_nc.py:550--578}. Everything else arrives already on
 the AOI grid.
 
-\subsection{The host path downloads} \label{sec:hostdownloads}
+\subsection{The host path reads the download} \label{sec:hostdownloads}
 
-The host builder does not go through the manifest. It calls the provider loaders directly:
+The host builder reads the rasters the download stage registered (keys \code{worldpop},
+\code{glw\_<species>}, \code{ghsl\_urban}, \code{buildings}, \code{wildlife\_proxy} and
+\code{worldpop\_male\_fraction}) from the AOI directory's manifest, and calls no provider. A
+population or livestock key missing from the manifest is fatal; for the other four the documented
+fallback applies with a warning (urban-class heuristic, constant 0.3, no male fraction).
+\emph{Historical note, kept because the line numbers below describe it:} before this change the
+builder called the provider loaders directly:
 WorldPop population \src{mal-core/src/mal\_core/ingest/hosts.py:80}, GLW4 livestock
 \src{mal-core/src/mal\_core/ingest/hosts.py:98}, GHS-SMOD urban class
 \src{mal-core/src/mal\_core/ingest/hosts.py:117}, Overture building footprints
 \src{mal-core/src/mal\_core/ingest/hosts.py:152}, the derived wildlife host proxy
 \src{mal-core/src/mal\_core/ingest/hosts.py:175}, and the WorldPop age and sex structure that gives the
 fraction of men per cell \src{mal-core/src/mal\_core/ingest/hosts.py:196}. Each of those loaders fetches from its
-provider when its cache is cold. So a ``run ingest'' on a machine with an empty cache performs
-network transfers on the host path, and performs none on the environment path. The retired
-specification's claim that ingest never downloads holds only for the environment path
-(\S\ref{sec:open} question 1).
+provider when its cache is cold; that is no longer the case, and a ``run ingest'' performs network
+transfers only for the 100\,m artefact.
 
 \section{The environment build: order of operations and its consequences} \label{sec:order}
 

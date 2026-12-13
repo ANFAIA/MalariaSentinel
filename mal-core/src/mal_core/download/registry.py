@@ -93,6 +93,7 @@ def discover_downloaders() -> dict[str, DownloaderSpec]:
                 # --- explicitly excluded (not ABM defaults) ---
                 "hydrorivers": [],
                 "smap": [],
+                "modis": [],  # retired: no NDVI consumer (see dem/modis above)
             }
             profile_formats = {
                 "era5": {"air_temp_daily": "daily", "wind_6hourly": "daily"},

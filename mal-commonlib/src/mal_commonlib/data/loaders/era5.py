@@ -525,11 +525,20 @@ def load_era5_wind_6hourly(
     if merged_path.exists() and merged_path.stat().st_size > 0 and _wind_covers(
         merged_path, years, months_int
     ):
-        return xr.open_dataset(merged_path)
-
-    ds = _download_era5_wind(years, months=months, cache_dir=cache_dir)
-    ds.to_netcdf(merged_path)
-    return ds
+        ds = xr.open_dataset(merged_path)
+    else:
+        ds = _download_era5_wind(years, months=months, cache_dir=cache_dir)
+        ds.to_netcdf(merged_path)
+    # Return exactly the requested (year, month) pairs: a cached file may hold
+    # more (it is named by year), and the manifest period must match the request.
+    if not np.issubdtype(ds.valid_time.dtype, np.datetime64):
+        return ds
+    t = ds.valid_time.dt
+    keep = np.zeros(ds.sizes["valid_time"], dtype=bool)
+    for y in years:
+        for m in months_int:
+            keep |= ((t.year == y) & (t.month == m)).values
+    return ds.isel(valid_time=keep)
 
 
 DOWNLOADER = {

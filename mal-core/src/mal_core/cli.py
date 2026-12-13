@@ -2,7 +2,7 @@
 
 Pipeline order (each stage reads artefacts from the previous one):
     1. malariasim download --aoi {aoi} --datasets era5,chirps
-    2. malariasim ingest --aoi {aoi} --year {year} --month {month}
+    2. malariasim ingest --aoi {aoi}
     3. malariasim abm --aoi {aoi} --days 30
     4. malariasim score --run-dir {dir}
     5. malariasim train --run-dir {dir} --epochs 50
@@ -199,39 +199,42 @@ def download(
 @_requires_model_constants
 def ingest(
     aoi: str = typer.Option("ghana", "--aoi", help="AOI slug"),
-    year: int = typer.Option(2024, "--year", help="Year"),
-    month: int = typer.Option(6, "--month", help="Month"),
-    output_dir: Path = typer.Option(Path("runs/ingest"), "--output-dir"),
-    data_dir: Path | None = typer.Option(None, "--data-dir", help="Downloaded AOI directory"),
+    year: int | None = typer.Option(None, "--year", help="Restrict to one downloaded year (default: every year the download covers)"),
+    month: int | None = typer.Option(None, "--month", help="Ignored (kept for old scripts): the window is what was downloaded"),
+    data_root: Path = typer.Option(Path("data"), "--data-root", help="Data root; the AOI directory is <data-root>/<aoi> (same as `download --output-dir`)"),
+    data_dir: Path | None = typer.Option(None, "--data-dir", help="AOI directory, when it is not <data-root>/<aoi>"),
     what: str = typer.Option("all", "--what", help="What to build: env, hosts, all"),
 ) -> None:
-    """Build ABM-ready artifacts for an AOI.
+    """Build ABM-ready artifacts for an AOI from what `download` wrote.
 
-    Builds environmental tensors and host density grids.
-    Use --what to build a specific component.
+    Reads only the files listed in <data-root>/<aoi>/manifest.json and writes
+    the daily env NetCDF, the 100 m land-cover artefact and the host grid
+    next to them, registering each in the manifest. The time window is the
+    period that was downloaded.
 
     Key parameters:
       --what: env (daily env NC + 100 m land-cover artefact), hosts (host_static.nc),
               or all (default)
+
+    Example:
+      malariasim download --aoi accra-coastal-test --years 2024 --months 1,2,3
+      malariasim ingest --aoi accra-coastal-test
     """
     from .ingest import build_env_tensor, build_host_dataset
 
     results = {}
     from mal_commonlib.aoi import AOI as _AOI
     aoi_obj = _AOI.from_slug(aoi) if isinstance(aoi, str) else aoi
-    if what in ("env", "all"):
-        chosen_data_dir = data_dir or output_dir
-        result = build_env_tensor(aoi=aoi, year=year, month=month, output_dir=chosen_data_dir, data_root=chosen_data_dir.parent)
-        results["env"] = result
+    aoi_dir = data_dir if data_dir else data_root / aoi
+    root = aoi_dir.parent
     if what in ("hosts", "all"):
-        # With --data-dir the hosts file lands in the AOI data dir and is registered in
-        # its data root (as the env artefact is); without it the old behaviour is kept.
-        hosts_dir = data_dir if data_dir else output_dir
-        result = build_host_dataset(
-            aoi=aoi_obj, output_dir=hosts_dir,
-            data_root=hosts_dir.parent if data_dir else None,
+        results["hosts"] = build_host_dataset(
+            aoi=aoi_obj, output_dir=aoi_dir, data_root=root,
         )
-        results["hosts"] = result
+    if what in ("env", "all"):
+        results["env"] = build_env_tensor(
+            aoi=aoi, year=year, month=month, output_dir=aoi_dir, data_root=root,
+        )
 
     typer.echo(f"Ingest results: {list(results.keys())}")
 

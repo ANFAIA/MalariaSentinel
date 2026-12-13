@@ -205,7 +205,8 @@ fetches no time-series product at all. \code{--months} selects the calendar
 months within those years: the runner passes the argument to every loader
 it calls (\code{runner.py:128}, \code{...:165}, \code{...:194}), but only
 four loaders honour it --- CHIRPS (\code{.../chirps.py:364,393-394}), both
-ERA5 outputs (\code{.../era5.py:301,316-317}, \code{...:371,395-398}),
+ERA5 outputs (\code{.../era5.py:301,316-317}, \code{...:371,395-398}; the wind output
+returns exactly the requested months even when its cached merged file holds more),
 MODIS (\code{.../modis.py:391,407-408}) and SMAP
 (\code{.../smap.py:289,309-310}) --- and the months are 1-indexed calendar
 months, defaulting to all twelve. The file those four loaders write then
@@ -478,13 +479,9 @@ five livestock species to GLW, \code{urban\_class} to GHSL,
 the coastline loader. SMAP and the retired hydrorivers loader are explicitly
 excluded by empty lists.
 
-The \code{modis} loader declares no \code{abm\_default\_outputs} and has no
-entry in the profile table, so its value is \code{None}
-(\code{mal-core/src/mal\_core/download/registry.py:92-94}); the filter at
-\code{.../runner.py:109-110} then does not exclude it. A default run
-therefore fetches MODIS NDVI even though no consumer in the current contract
-reads it. This is a live inconsistency, recorded in
-Section~\ref{sec:discrepancies}.
+The \code{modis} loader is an entry of the profile table with an empty list,
+like SMAP and hydrorivers: no consumer in the current contract reads NDVI, so
+a default run fetches nothing from it (it is still recorded as \code{ok}).
 
 The membership of the profile, loader by loader, is as follows. The first
 column is the loader; the second says whether a default run fetches anything
@@ -507,7 +504,7 @@ Loader & In the default profile? & Outputs kept \\
 \code{wildlife} & yes & \code{wildlife\_host\_proxy} (static) \\
 \code{coastline} & yes & \code{land\_mask} (static) \\
 \code{smap} & \textbf{no} & none: the profile list is empty, so every output is filtered out; the loader is still recorded as \code{ok} although it fetched nothing \\
-\code{modis} & \textbf{yes, inconsistently} & \code{ndvi}: the loader declares no \code{abm\_default\_outputs} and has no entry in the profile table, so nothing excludes it, and no consumer in the current contract reads the product \\
+\code{modis} & \textbf{no} & none: the profile list is empty (no consumer reads NDVI); recorded as \code{ok} although it fetched nothing \\
 \midrule
 \end{longtable}
 
@@ -1957,10 +1954,8 @@ range (\code{.../jrc\_gsw.py:74-76}, \code{...:289-293}); \textbf{the Dynamic
 World loader refuses years before the record starts}
 (\code{.../dynamic\_world.py:106}, \code{...:361-364}).
 \item \textbf{Modis, SMAP and the retired hydrorivers loader} are the three
-special cases of the profile table: SMAP and hydrorivers are entries with
-empty lists, and \code{modis} is not an entry of the table at all, which is
-why it is not excluded
-(\code{registry.py:55-75}).
+special cases of the profile table: all three are entries with empty lists,
+so a default run fetches nothing from them (\code{registry.py:55-75}).
 \end{enumerate}
 
 \subsection{Readings of the code, not configured values}
@@ -2024,10 +2019,6 @@ so that they are not lost.
 \item \code{cli.py:171-173} and \code{abm/wrapper.py:118-121} advertise a
 \code{--all} flag the CLI does not define; the behaviour is obtained by
 omitting \code{--datasets} and \code{--outputs}.
-\item \code{registry.py:55-75} and \code{runner.py:109-110}: \code{modis} is
-absent from the profile table and declares no \code{abm\_default\_outputs},
-so its value is \code{None} and the filter does not exclude it --- a default
-run fetches MODIS NDVI, which no current consumer reads.
 \item \code{runner.py:203-209}: the \code{"sum"} and \code{"first"} reduction
 branches are unreachable, because no loader declares a \code{reductions} map.
 \item \code{tools/gen\_concepts\_values.py:334}: the generated dataset

@@ -25,12 +25,42 @@ from mal_commonlib.data.host_utils import (
     build_host_static_nc,
     write_manifest,
 )
-from mal_commonlib.data.loaders.ghsl import load_ghsl_urban_class
-from mal_commonlib.data.loaders.glw import load_glw_livestock
-from mal_commonlib.data.loaders.worldpop import load_worldpop_population
-from mal_commonlib.data.loaders.worldpop_agesex import load_worldpop_male_fraction
+import rioxarray  # noqa: F401 — registers the .rio accessor
 
 from ._shared import register_dataset
+
+#: Manifest keys of the downloaded rasters this stage consumes (written by
+#: ``malariasim download``). The ingest never fetches from a provider: a key
+#: missing from the manifest is "not downloaded".
+HOST_INPUT_KEYS: dict[str, str] = {
+    "human": "worldpop",
+    "urban_class": "ghsl_urban",
+    "building_fraction": "buildings",
+    "wildlife_host_proxy": "wildlife_proxy",
+    "male_fraction": "worldpop_male_fraction",
+    **{f"glw_{sp}": f"glw_{sp}" for sp in ("cattle", "goats", "sheep", "pigs", "chickens")},
+}
+
+
+def _downloaded_raster(aoi_slug: str, key: str, data_dir: pathlib.Path, *, required: bool):
+    """Open the raster the download stage registered under ``key``.
+
+    The manifest of ``data_dir`` is the only source: no provider call, no
+    conventional-name fallback. ``required`` inputs missing from the manifest
+    raise; optional ones return ``None`` and the caller applies its documented
+    fallback.
+    """
+    from ..download.catalog import resolve
+
+    path = resolve(aoi_slug, key, data_dir=data_dir)
+    if path is None:
+        if required:
+            raise FileNotFoundError(
+                f"host ingest: '{key}' is not in the manifest of {data_dir}. "
+                f"Run: malariasim download --aoi {aoi_slug}"
+            )
+        return None
+    return rioxarray.open_rasterio(path, masked=False).squeeze("band", drop=True)
 
 LIVESTOCK_SPECIES: list[str] = ["cattle", "goats", "sheep", "pigs", "chickens"]
 
@@ -39,8 +69,7 @@ def build_host_dataset(
     aoi: AOI,
     *,
     output_dir: pathlib.Path,
-    worldpop_year: int = 2019,
-    cache_dir: pathlib.Path | None = None,
+    data_dir: pathlib.Path | None = None,
     skip_buildings: bool = False,
     skip_wildlife: bool = False,
     skip_sex: bool = False,
@@ -51,8 +80,9 @@ def build_host_dataset(
     Args:
         aoi: the AOI object.
         output_dir: directory for host_static.nc + manifest.
-        worldpop_year: WorldPop product year.
-        cache_dir: local cache for downloads.
+        data_dir: AOI directory whose manifest lists the downloaded rasters
+            (default: ``output_dir``). The rasters are read from there; this
+            stage does not call any provider.
         skip_buildings: skip Overture buildings (use urban_class heuristic).
         skip_wildlife: skip wildlife host proxy (use the neutral constant
             applied in this module).
@@ -63,6 +93,7 @@ def build_host_dataset(
     Returns:
         dict with 'nc_path', 'manifest_path', and stats.
     """
+    data_dir = pathlib.Path(data_dir) if data_dir else pathlib.Path(output_dir)
     h, w = aoi.cells_per_side()
     target_transform = from_bounds(*aoi.bbox, w, h)
     grid_spec = {
@@ -78,7 +109,7 @@ def build_host_dataset(
     }
 
     # 1. Human population (WorldPop, ~100m) — sum-preserving aggregation
-    pop_da = load_worldpop_population(aoi, year=worldpop_year, cache_dir=cache_dir)
+    pop_da = _downloaded_raster(aoi.slug, HOST_INPUT_KEYS["human"], data_dir, required=True)
     human = aggregate_to_grid(
         pop_da.values,
         pop_da.rio.transform(),
@@ -96,7 +127,8 @@ def build_host_dataset(
     livestock_totals: dict[str, np.ndarray] = {}
 
     for species in LIVESTOCK_SPECIES:
-        livestock_da = load_glw_livestock(aoi, species=species, cache_dir=cache_dir)
+        livestock_da = _downloaded_raster(
+            aoi.slug, HOST_INPUT_KEYS[f"glw_{species}"], data_dir, required=True)
         livestock_arr = aggregate_to_grid(
             livestock_da.values,
             livestock_da.rio.transform(),
@@ -115,7 +147,7 @@ def build_host_dataset(
 
     # 3. Urban/rural classification (GHSL, 250m) — nearest-neighbour
     try:
-        smod_da = load_ghsl_urban_class(aoi, cache_dir=cache_dir)
+        smod_da = _downloaded_raster(aoi.slug, HOST_INPUT_KEYS["urban_class"], data_dir, required=True)
         urban_class = aggregate_to_grid(
             smod_da.values.astype(np.float32),
             smod_da.rio.transform(),
@@ -148,9 +180,8 @@ def build_host_dataset(
         building_frac = np.where(urban_class == 30, 0.6, 0.1).astype(np.float32)
     else:
         try:
-            from mal_commonlib.data.loaders.buildings import load_buildings_fraction
-
-            bld_da = load_buildings_fraction(aoi, cache_dir=cache_dir)
+            bld_da = _downloaded_raster(
+                aoi.slug, HOST_INPUT_KEYS["building_fraction"], data_dir, required=True)
             building_frac = aggregate_to_grid(
                 bld_da.values,
                 bld_da.rio.transform(),
@@ -171,9 +202,8 @@ def build_host_dataset(
         wildlife_proxy = np.full((h, w), 0.3, dtype=np.float32)
     else:
         try:
-            from mal_commonlib.data.loaders.wildlife import load_wildlife_host_proxy
-
-            wl_da = load_wildlife_host_proxy(aoi, cache_dir=cache_dir)
+            wl_da = _downloaded_raster(
+                aoi.slug, HOST_INPUT_KEYS["wildlife_host_proxy"], data_dir, required=True)
             wildlife_proxy = aggregate_to_grid(
                 wl_da.values,
                 wl_da.rio.transform(),
@@ -194,7 +224,8 @@ def build_host_dataset(
     male_fraction = None
     if not skip_sex:
         try:
-            sex_da = load_worldpop_male_fraction(aoi, cache_dir=cache_dir)
+            sex_da = _downloaded_raster(
+                aoi.slug, HOST_INPUT_KEYS["male_fraction"], data_dir, required=True)
             male_fraction = sex_da.values.astype(np.float32)
             default = float(CONFIG["mobility"]["male_fraction_default"])
             no_data = (male_fraction == _NODATA) | ~np.isfinite(male_fraction)

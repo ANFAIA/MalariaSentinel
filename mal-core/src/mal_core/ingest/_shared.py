@@ -32,3 +32,29 @@ def register_dataset(
     from mal_core.download.manifest import update_dataset
 
     update_dataset(aoi_slug, dataset_name, year, filename, type=type, required_for_abm=required_for_abm, variables=variables, format=format, license=license, attribution=attribution, data_root=data_root)
+
+
+#: Manifest key whose ``period`` fixes the days the downloaded environment covers.
+PERIOD_KEY = "era5_air_temp_daily"
+
+
+def downloaded_years(aoi_slug: str, data_dir: Path) -> list[int]:
+    """Years covered by the downloaded daily environment (manifest ``period``).
+
+    The ingest takes its time window from what the download stage wrote, not
+    from arguments of its own: the span of ``era5_air_temp_daily`` in the
+    manifest of ``data_dir``.
+
+    Raises:
+        FileNotFoundError: the manifest has no such entry or no period.
+    """
+    from ..download.catalog import load_local_manifest
+
+    entry = load_local_manifest(data_dir).get(PERIOD_KEY)
+    period = (entry or {}).get("period")
+    if not period:
+        raise FileNotFoundError(
+            f"ingest: '{PERIOD_KEY}' (with its period) is not in the manifest of "
+            f"{data_dir}. Run: malariasim download --aoi {aoi_slug} --years <y> --months <m,...>"
+        )
+    return list(range(int(period["start"][:4]), int(period["end"][:4]) + 1))
