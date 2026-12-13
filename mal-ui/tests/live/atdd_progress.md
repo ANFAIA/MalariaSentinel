@@ -19,7 +19,16 @@ Resolved: amendment approved 2026-12-13 (one action = one change).
 ## Green loop
 
 Rules: one scenario at a time; add only what it needs; never edit layers 1-3 to make a test pass.
-Order per the phases of the plan (P0 data -> F-1 spike -> F0a/F0b -> F1 ...). Green so far: none (`green.txt` is empty).
+Order per the phases of the plan (P0 data -> F-1 spike -> F0a/F0b -> F1 ...). Green so far: L17, L19, L20, L21, L27 (level `[vista]`, `green.txt`).
+
+### [vista] scenarios green (2026-12-13)
+
+- Logic: `mal-ui/frontend/src/view.ts` (pure TypeScript, no DOM) with `node:test` unit tests
+  (`npm test`, `npm run typecheck` in `mal-ui/frontend`; Node runs `.ts` natively, `tsc` only type-checks).
+- Layer 3: `real_drivers.py` (`ViewDriver` over `frontend/tools/view_rpc.ts`, JSON lines; `PartialHostDriver.region_size`
+  from `AOI.cells_per_side()`, same ceil formula as the engine). `conftest.py` composes real operation or empty SUT.
+- Unspecified, to confirm: moving the view clips at the map edge (the window shrinks, it does not keep its size);
+  a zoom wholly outside the map holds no cell (mode `aggregates`).
 
 ## Second Goldfish review (DSL and drivers only), 2026-12-13
 
