@@ -142,6 +142,18 @@ Json animation_frame(Handle& h);
 /// The consumers as they read before the migration (the reference S25 compares against).
 Json legacy_consumers(Handle& h);
 
+// ---- constants and forcings (state_constants.cpp) ----
+/// Every constant of the engine: [{path, value, type, unused, python_only, construction_only, identity_only,
+/// initial_condition}, ...] plus one {type: "table"} row per species table.
+Json read_constants(Handle& h);
+/// Edits one constant (a number, a boolean or a list of them; `species.active.*` is an alias of the active row).
+/// Refusals: NOT_FOUND, READ_ONLY, WRONG_TYPE, WRONG_VALUE, NOT_IMPLEMENTED; the edit counts from the next day.
+void change_constant(Handle& h, const std::string& raw_path, const Json& value);
+/// Overrides the rain of a cell [row, col] from `day` on (a future day only).
+void override_forcing(Handle& h, int day, const Json& cell, const std::string& var, double value);
+/// The forcing of a cell on a day: the override in force or the climate's value (a number).
+Json read_forcing(Handle& h, int day, const Json& cell, const std::string& var);
+
 /// The files the command line writes at the end of the run (final snapshot, cohort log, manifest...).
 void write_outputs(Handle& h);
 
