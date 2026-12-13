@@ -90,16 +90,18 @@ Rust backend -> C ABI (`libmal_abm_state_capi.so`) -> C++ core; the configuratio
 
 ### [UI] green in the container
 
-L3, L4, L5 (x5), L6, L7, L8, L9, L10, L12 (x2), L13 (x2). Together with L1, L2, L17, L19, L20, L21, L27.
+L3, L4, L5 (x5), L6, L7, L8, L9, L10, L11, L12 (x2), L13 (x2). Together with L1, L2, L17, L19, L20, L21, L27.
+L11 passes since the layer-1 typo fix (`day=30`, commit e57d520); verified in the container on 2026-12-13.
 
 ### Blocked: change control
 
-- L11: the test asks `then_state_can_be_read(w, day=3)` after finishing at day 30; the Gherkin says "the state at day 30".
-  The page shows day 30, so `s["day"] == 3` can never hold: typo in layer 1/2 (`day=3` should be `day=30`).
-- L45: the Given cannot be established. In the reference run (accra-coastal-test, seed 20261117, no transmission, 1 thread)
-  the adults are 125, 103, 79, 59, 47, 43, 37, 29, 29, 27, 24, 19 for days 1-12: they never grow on day 4, so no limit makes the
-  engine fail during day 4 (a limit below 125 fails on day 1). The scenario needs other options (seed, region or transmission)
-  in layer 1/2, or a different definition of the failing day.
+- L45: the Given cannot be established with a seed alone. The engine fails on the first day whose population exceeds the
+  limit, so a limit that makes it fail on day 4 needs days 1-3 at or below the limit and day 4 above it. In the reference runs
+  (accra-coastal-test, no transmission, 1 thread, days 1-4) day 1 is 118-134 adults in every seed and the adults fall
+  until day 3. Scanned 55 seeds (20261117-20261171): only seed 20261167 grows on day 4 (82 -> 83), and it does not meet the
+  condition: with limit 82 the engine aborts on day 1 (`population 126 exceeds --max-population 82`). A different
+  seed cannot fix this with the current options; it needs a change in layer 1/2 (options, region or transmission, or the
+  definition of the failing day), which needs the author's approval.
 
 ## F3 (2026-12-14): map and metrics, green L14, L15, L16, L28-L33 [UI] and [vista] set
 
