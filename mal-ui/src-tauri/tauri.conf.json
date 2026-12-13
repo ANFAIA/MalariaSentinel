@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "mal-ui",
+  "version": "0.0.1",
+  "identifier": "org.anfaia.malui",
+  "build": { "frontendDist": "../frontend/dist" },
+  "app": {
+    "windows": [{ "label": "main", "title": "MalariaSentinel", "width": 1200, "height": 800 }],
+    "security": { "csp": null }
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.png"] }
+}

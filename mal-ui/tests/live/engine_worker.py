@@ -138,6 +138,9 @@ def embedded_route(config: dict, days: int) -> list[dict]:
 def main() -> None:
     route = sys.argv[1]
     options = json.load(sys.stdin)
+    if route == "config":                       # `engine_worker.py config <out_dir>`: only the config, for the Rust host
+        sys.stdout.write("\nCONFIG " + json.dumps(engine_config(options, sys.argv[2])) + "\n")
+        return
     with tempfile.TemporaryDirectory(prefix="mal_ui_live_") as out_dir:
         config = engine_config(options, out_dir)
         series = (previous_route if route == "previous" else embedded_route)(config, int(options["days"]))

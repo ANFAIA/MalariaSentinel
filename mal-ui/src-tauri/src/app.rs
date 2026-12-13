@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: MIT
+//! The Tauri layer (contract section 3): commands `launch`, `continue_run`, `pause`, `get_state`, `close`, and the
+//! `sim-update` event. All the logic is in `backend`.
+
+use crate::abi::default_library_path;
+use crate::backend::Backend;
+use crate::config::PythonBridge;
+use serde_json::Value;
+use std::sync::Arc;
+use tauri::{Emitter, Manager, RunEvent, WindowEvent};
+
+/// Commands run on Tauri's async pool, not on the main thread: `launch` blocks for the whole creation of the engine.
+#[tauri::command(async)]
+fn launch(state: tauri::State<'_, Arc<Backend>>, options: Value) -> Value {
+    state.launch(options)
+}
+
+#[tauri::command(async)]
+fn continue_run(state: tauri::State<'_, Arc<Backend>>, until: Option<i64>) -> Value {
+    state.continue_run(until)
+}
+
+#[tauri::command(async)]
+fn pause(state: tauri::State<'_, Arc<Backend>>) -> Value {
+    state.pause()
+}
+
+#[tauri::command(async)]
+fn get_state(state: tauri::State<'_, Arc<Backend>>) -> Value {
+    state.get_state()
+}
+
+#[tauri::command(async)]
+fn close(state: tauri::State<'_, Arc<Backend>>) -> Value {
+    state.close()
+}
+
+pub fn run(context: tauri::Context<tauri::Wry>) {
+    let app = tauri::Builder::default()
+        .setup(|app| {
+            let handle = app.handle().clone();
+            let emit = Arc::new(move |payload: Value| {
+                let _ = handle.emit("sim-update", payload);
+            });
+            let backend = Backend::new(Arc::new(PythonBridge::from_env()), default_library_path(), emit);
+            app.manage(Arc::new(backend));
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            // The window closes only after the engine is released (at most one day of computation).
+            if let WindowEvent::CloseRequested { .. } = event {
+                if let Some(b) = window.app_handle().try_state::<Arc<Backend>>() {
+                    b.close();
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![launch, continue_run, pause, get_state, close])
+        .build(context)
+        .expect("error while building the tauri application");
+    app.run(|handle, event| {
+        if let RunEvent::Exit = event {
+            if let Some(b) = handle.try_state::<Arc<Backend>>() {
+                b.close();
+            }
+        }
+    });
+}
