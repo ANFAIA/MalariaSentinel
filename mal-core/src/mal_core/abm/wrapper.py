@@ -226,6 +226,50 @@ def validate_request(aoi: str, data_root: Path | None) -> None:
                 f"'datasets.{key}'{flag}")
 
 
+class OptionError(ValueError):
+    """An invalid or unavailable option of the run; ``option`` is its human name (``days``, ``region``, ...)."""
+
+    def __init__(self, option: str, message: str) -> None:
+        super().__init__(message)
+        self.option = option
+
+
+# The values the engine accepts for the options that ``engine_config_from_manifest`` checks before any engine
+# exists (the table of the engine is ``run_config.cpp``: ``days`` 1..731, ``seeding_mode`` enum).
+SEEDING_MODES = ("random-viable", "uniform", "explicit", "host-weighted")
+DAYS_RANGE = (1, 731)
+
+
+def check_live_options(days: Any, seeding_mode: str | None, n_rollouts: Any, gif: Any) -> None:
+    """Refuse the options a live run cannot take, each one naming its option (``OptionError``)."""
+    if seeding_mode is not None and seeding_mode not in SEEDING_MODES:
+        raise OptionError("seeding mode", f"unknown seeding mode '{seeding_mode}' (expected one of {', '.join(SEEDING_MODES)})")
+    lo, hi = DAYS_RANGE
+    if isinstance(days, bool) or not isinstance(days, int) or not lo <= days <= hi:
+        raise OptionError("days", f"days must be an integer between {lo} and {hi}, got {days!r}")
+    if int(n_rollouts or 1) > 1:
+        raise OptionError("rollouts", "a live simulation runs a single rollout; n-rollouts greater than 1 is not available")
+    if gif is not None and gif is not False:
+        raise OptionError("gif", "a live simulation does not write a GIF; the gif option is not available")
+
+
+def engine_config_from_manifest(**kwargs: Any) -> dict[str, Any]:
+    """The config dict ``run_abm_from_manifest`` would hand to the engine, without running or writing anything.
+
+    Takes the same arguments as ``run_abm_from_manifest`` (``timeout`` and ``clock`` are ignored). It first
+    checks the options a live run cannot take (``check_live_options``); a bad request raises ``OptionError``
+    naming the option (an unknown region -> ``region``, missing data files -> ``data root``). No directory is created.
+    """
+    check_live_options(kwargs.get("days", 30), kwargs.get("seeding_mode"), kwargs.get("n_rollouts", 1), kwargs.get("gif"))
+    kwargs.pop("timeout", None)
+    kwargs.pop("clock", None)
+    try:
+        flags, _ = build_engine_flags(create_output_dir=False, **kwargs)
+    except FileNotFoundError as exc:
+        raise OptionError("data root", str(exc)) from exc
+    return clean_flags(flags)
+
+
 def run_abm_from_manifest(
     aoi: str,
     year: int = 2024,
@@ -273,13 +317,45 @@ def run_abm_from_manifest(
     and vector seeding/exposure/EIP event counts. This is distinct from the
     legacy ``emit_transmission_log`` daily summary JSON.
     """
+    flags, output_path = build_engine_flags(
+        aoi, year=year, month=month, days=days, seed=seed, n_rollouts=n_rollouts, output_dir=output_dir,
+        data_root=data_root, scenario=scenario, use_lc_artifact=use_lc_artifact, **kwargs)
+
+    log.info("Running ABM for %s (year=%d, seed=%d)", aoi, year, seed)
+    result = run_in_process(flags, timeout_s=timeout, clock=clock)
+
+    return {"output_path": str(output_path), **result}
+
+
+def build_engine_flags(
+    aoi: str,
+    year: int = 2024,
+    month: int = 1,
+    days: int = 30,
+    seed: int = 1,
+    n_rollouts: int = 1,
+    output_dir: str | Path | None = None,
+    data_root: str | Path | None = None,
+    scenario: str | None = None,
+    use_lc_artifact: bool | None = None,
+    create_output_dir: bool = True,
+    **kwargs,
+) -> tuple[dict[str, Any], Path]:
+    """The flag dict of a run and its output path: the one construction ``run_abm_from_manifest`` and
+    ``engine_config_from_manifest`` share (see ``run_abm_from_manifest`` for the arguments).
+
+    ``create_output_dir=False`` leaves the file system untouched (the config is only read).
+    """
     from mal_core.download.catalog import (
         INGEST_ARTIFACTS, resolve, resolve_scenario, resolve_swarm_sites,
     )
     from mal_core.download.manifest import validate_completeness
 
     data_root = Path(data_root) if data_root else None
-    validate_request(aoi, data_root)
+    try:
+        validate_request(aoi, data_root)
+    except ValueError as exc:
+        raise OptionError("region", str(exc)) from exc
     complete = validate_completeness(aoi, data_root=data_root)
     if complete:  # non-empty list = missing files
         raise FileNotFoundError(
@@ -298,7 +374,7 @@ def run_abm_from_manifest(
     except ValueError:
         catalog_aoi = None
     if catalog_aoi is None and not kwargs.get("bbox"):
-        raise ValueError(
+        raise OptionError("region", 
             f"el AOI '{aoi}' no es un slug del catálogo (aois.yaml) y no se pasó bbox: "
             "un AOI fuera del catálogo necesita su bbox (y resolution_m y scale)"
         )
@@ -329,7 +405,8 @@ def run_abm_from_manifest(
     if output_dir is None:
         output_dir = Path("runs") / aoi
     output_dir = Path(output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
+    if create_output_dir:
+        output_dir.mkdir(parents=True, exist_ok=True)
     output_path = output_dir / f"{aoi}_abm_seed{seed:04d}.tif"
 
     flags: dict[str, Any] = {
@@ -424,8 +501,4 @@ def run_abm_from_manifest(
         flags["round_model_dir"] = str(DEFAULT_ROUND_MODEL_DIR)
 
     flags.update(kwargs)
-
-    log.info("Running ABM for %s (year=%d, seed=%d)", aoi, year, seed)
-    result = run_in_process(flags, timeout_s=timeout, clock=clock)
-
-    return {"output_path": str(output_path), **result}
+    return flags, output_path
