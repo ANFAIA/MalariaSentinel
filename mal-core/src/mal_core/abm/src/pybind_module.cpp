@@ -49,47 +49,6 @@ using namespace mal_abm_fast;
 
 namespace {
 
-template <class T>
-T get(const py::dict& d, const char* k, T dflt) {
-    return d.contains(k) ? d[k].cast<T>() : dflt;
-}
-
-GonotrophicState parse_state(const std::string& s) {
-    if (s == "TENERAL") return GonotrophicState::TENERAL;
-    if (s == "HOST_SEEKING") return GonotrophicState::HOST_SEEKING;
-    if (s == "GRAVID") return GonotrophicState::GRAVID;
-    if (s == "RESTING") return GonotrophicState::RESTING;
-    if (s == "BLOOD_FED") return GonotrophicState::BLOOD_FED;
-    if (s == "MATE_SEEKING") return GonotrophicState::MATE_SEEKING;
-    if (s == "EGG_MATURING") return GonotrophicState::EGG_MATURING;
-    if (s == "OVIPOSITION_SEEKING") return GonotrophicState::OVIPOSITION_SEEKING;
-    throw std::invalid_argument("unknown gonotrophic state: " + s);
-}
-
-// Public vocabulary of the gonotrophic state (the API reading and the editing orders).
-const char* public_state(uint8_t s) {
-    static const char* n[] = {"teneral", "mate_seeking", "host_seeking", "host_approach", "probing", "fed",
-                              "resting", "egg_maturing", "gravid", "oviposition_seeking", "ovipositing"};
-    return s < 11 ? n[s] : "?";
-}
-
-const char* state_name(uint8_t s) {
-    switch (static_cast<GonotrophicState>(s)) {
-        case GonotrophicState::TENERAL: return "TENERAL";
-        case GonotrophicState::MATE_SEEKING: return "MATE_SEEKING";
-        case GonotrophicState::HOST_SEEKING: return "HOST_SEEKING";
-        case GonotrophicState::HOST_APPROACH: return "HOST_APPROACH";
-        case GonotrophicState::PROBING: return "PROBING";
-        case GonotrophicState::BLOOD_FED: return "BLOOD_FED";
-        case GonotrophicState::RESTING: return "RESTING";
-        case GonotrophicState::EGG_MATURING: return "EGG_MATURING";
-        case GonotrophicState::GRAVID: return "GRAVID";
-        case GonotrophicState::OVIPOSITION_SEEKING: return "OVIPOSITION_SEEKING";
-        case GonotrophicState::OVIPOSITING: return "OVIPOSITING";
-    }
-    return "?";
-}
-
 using state::Handle;
 using state::refuse;
 
@@ -119,14 +78,6 @@ void regenerate_swarm_field_if_changed(CoordinatorModel& coord, MosquitoSubmodel
         try { write_swarm_sites_json(rc.path, gen.sites); }
         catch (const std::exception& e) { std::cerr << "state API: swarm field not written: " << e.what() << "\n"; }
     }
-}
-
-// Cell of a position under the API's definition (plan §2): origin SW, x east, y north;
-// north and west borders belong to the cell, south and east do not.
-py::tuple api_cell(const AOI& aoi, double x, double y) {
-    int32_t r = 0, c = 0;
-    xy_to_cell(aoi, x, y, r, c);               // the single definition (aoi.hpp)
-    return py::make_tuple(r, c);
 }
 
 // Constants read only while the engine is built (the generation of the pools and of the swarm sites,
@@ -270,185 +221,6 @@ std::unique_ptr<Handle> create_engine_cli(const py::dict& config, int rollout_in
     }
     py::gil_scoped_release nogil;
     return state::create_engine_cli(dict, rollout_index, n_rollouts);
-}
-
-
-py::list read_mosquitos(Handle& h) {
-    h.guard_readable();
-    const MosquitoSoA& s = h.engine->submodel().soa();
-    const AOI& aoi = h.engine->aoi();
-    py::list out;
-    for (int64_t i = 0; i < s.n_alive; ++i) {
-        if (s.stage[i] != 1) continue;                      // adults only
-        py::dict m;
-        m["id"] = s.uid[i];
-        m["sex"] = s.sex[i] == 1 ? "female" : "male";
-        m["pos_x_m"] = static_cast<double>(s.pos_x[i]);
-        m["pos_y_m"] = static_cast<double>(s.pos_y[i]);
-        m["cell"] = api_cell(aoi, s.pos_x[i], s.pos_y[i]);
-        m["age_days"] = h.completed() - static_cast<int>(s.born_day[i]);
-        m["gonotrophic_state"] = public_state(s.gonotrophic_state[i]);
-        m["days_in_state"] = static_cast<int>(s.gonotrophic_timer[i]);
-        m["cycles_completed"] = static_cast<int>(s.gonotrophic_cycles[i]);
-        m["infection_state"] = s.vector_state[i] == 2 ? "infeccioso" : (s.vector_state[i] == 1 ? "expuesto" : "susceptible");
-        m["incubation_progress"] = static_cast<double>(s.parasite_eip_progress[i]);
-        if (s.target_pool_id[i] == kNoPool) m["destination_pool"] = py::none();
-        else m["destination_pool"] = static_cast<int64_t>(s.target_pool_id[i]);
-        if (s.sex[i] == 1) {
-            m["swarm_status"] = py::none();
-            m["swarm_site_id"] = py::none();
-            m["inseminated"] = s.inseminated[i] != 0;
-            m["nights_uninseminated"] = static_cast<int>(s.nights_uninseminated[i]);
-        } else {
-            const int32_t site = s.swarm_site_id[i];
-            m["swarm_status"] = site >= 0 ? "en sitio" : (site == kSwarmSitePending ? "pendiente" : "suelto");
-            m["swarm_site_id"] = site >= 0 ? py::cast(site) : py::none();
-            m["inseminated"] = py::none();
-            m["nights_uninseminated"] = py::none();
-        }
-        out.append(m);
-    }
-    return out;
-}
-
-py::list read_people(Handle& h) {
-    h.guard_readable();
-    py::list out;
-    const HumanCompartmentGrid* g = h.engine->human_population();
-    if (!g) return out;
-    const HumanSoA& s = g->people();
-    for (size_t i = 0; i < s.size(); ++i) {
-        py::dict p;
-        p["id"] = s.human_id[i];
-        p["pos_x_m"] = static_cast<double>(s.cur_x[i]);
-        p["pos_y_m"] = static_cast<double>(s.cur_y[i]);
-        static const char* pn[] = {"susceptible", "expuesto", "infeccioso", "recuperado"};
-        const uint8_t st = s.state[i];
-        p["state"] = pn[st < 4 ? st : 0];
-        p["days_left"] = st == 0 ? py::object(py::none()) : py::object(py::int_(static_cast<int>(s.timer[i])));
-        p["sex"] = s.male[i] ? "male" : "female";
-        p["home_x_m"] = static_cast<double>(s.home_x[i]);
-        p["home_y_m"] = static_cast<double>(s.home_y[i]);
-        {
-            const int32_t W = h.engine->aoi().cells_per_side();
-            p["home_cell"] = py::make_tuple(s.cell_id[i] / W, s.cell_id[i] % W);
-            p["cell"] = api_cell(h.engine->aoi(), s.cur_x[i], s.cur_y[i]);
-        }
-        out.append(p);
-    }
-    return out;
-}
-
-
-py::list read_bites(Handle& h, int day = -1) {
-    h.guard_readable();
-    // The bites are those of the last completed day only (plan S15b).
-    if (day >= 0 && day != h.completed()) refuse("DAY_UNAVAILABLE", "that day is no longer available");
-    py::list out;
-    for (const auto& e : h.engine->submodel().bite_ledger().events_today()) {
-        py::dict b;
-        b["mosquito"] = e.mosquito_uid;
-        if (e.human_id >= 0) b["person"] = py::cast(e.human_id); else b["person"] = "animal";
-        b["day_phase"] = static_cast<int>(e.phase);
-        b["cell"] = py::make_tuple(e.row, e.col);
-        b["pos_x_m"] = static_cast<double>(e.x);
-        b["pos_y_m"] = static_cast<double>(e.y);
-        b["exposed"] = e.new_infection;
-        out.append(b);
-    }
-    return out;
-}
-
-py::list read_pools(Handle& h) {
-    h.guard_readable();
-    py::list out;
-    const PoolRuntime* pr = h.engine->pools();
-    if (!pr) return out;
-    const IPoolWorld& w = pr->world();
-    static const char* tn[] = {"open", "crop", "urban", "surface", "wetland"};
-    for (size_t i = 0; i < w.size(); ++i) {
-        const Pool& p = w.pool(static_cast<uint32_t>(i));
-        if (static_cast<const PoolWorld&>(w).removed(p.id)) continue;
-        py::dict d;
-        d["id"] = static_cast<int64_t>(p.id);
-        d["pos_x_m"] = static_cast<double>(p.x);
-        d["pos_y_m"] = static_cast<double>(p.y);
-        // The cell the pool is indexed by (the grid of the environment), with the same row and column as the cell of
-        // its position: the pool is read where the registry keeps it.
-        d["cell"] = py::make_tuple(static_cast<int64_t>(p.cell / static_cast<uint32_t>(pr->grid_w())),
-                                   static_cast<int64_t>(p.cell % static_cast<uint32_t>(pr->grid_w())));
-        d["area_m2"] = static_cast<double>(p.area_m2);
-        d["type"] = p.xi == 0.0f ? "permanent" : "temporary";
-        d["habitat"] = tn[static_cast<int>(p.type)];
-        d["wet"] = w.is_wet(p.id);
-        d["dry_streak_days"] = w.dry_streak_days(p.id);
-        d["eggs"] = static_cast<int64_t>(pr->bank().count_by_stage(p.id, AquaticStage::EGG));
-        d["larvae"] = static_cast<int64_t>(pr->bank().count_by_stage(p.id, AquaticStage::LARVA));
-        d["pupae"] = static_cast<int64_t>(pr->bank().count_by_stage(p.id, AquaticStage::PUPA));
-        out.append(d);
-    }
-    return out;
-}
-
-py::list read_cohorts(Handle& h) {
-    h.guard_readable();
-    py::list out;
-    const PoolRuntime* pr = h.engine->pools();
-    if (!pr) return out;
-    static const char* sn[] = {"huevo", "larva", "pupa"};
-    const_cast<PoolRuntime*>(pr)->bank().assign_uids();
-    for (const auto& c : pr->bank().subcohorts()) {
-        const int64_t id = static_cast<int64_t>(c.uid);
-        if (c.count <= 0) continue;
-        py::dict d;
-        d["id"] = id;
-        d["pool"] = static_cast<int64_t>(c.pool_id);
-        d["arrival_day"] = c.arrival_day;
-        d["stage"] = sn[static_cast<int>(c.stage)];
-        d["instar"] = static_cast<int>(c.instar);
-        d["n"] = c.count;
-        out.append(d);
-    }
-    return out;
-}
-
-py::list read_swarms(Handle& h) {
-    h.guard_readable();
-    py::list out;
-    const SwarmSiteField* f = h.engine->submodel().swarm_field();
-    if (!f) return out;
-    const MosquitoSoA& s = h.engine->submodel().soa();
-    const auto& caps = h.engine->submodel().swarm_capacities();
-    const auto& sites = f->sites();
-    for (size_t k = 0; k < sites.size(); ++k) {
-        int64_t occ = 0;
-        for (int64_t i = 0; i < s.n_alive; ++i)
-            if (s.stage[i] == 1 && s.sex[i] == 0 && s.swarm_site_id[i] == sites[k].id) ++occ;
-        py::dict d;
-        d["id"] = sites[k].id;
-        d["pos_x_m"] = sites[k].x_m;
-        d["pos_y_m"] = sites[k].y_m;
-        d["cell"] = api_cell(h.engine->aoi(), sites[k].x_m, sites[k].y_m);
-        d["capacity"] = k < caps.size() ? caps[k] : static_cast<int64_t>(0);
-        d["occupancy"] = occ;
-        out.append(d);
-    }
-    return out;
-}
-
-py::list read_stats(Handle& h) {
-    h.guard_readable();
-    py::list out;
-    for (const auto& r : h.history) {
-        py::dict d;
-        d["day"] = r.day; d["adults"] = r.adults; d["births"] = r.births; d["deaths"] = r.deaths;
-        d["immatures_total"] = r.immatures; d["people_bitten"] = r.bitten;
-        py::dict pbs;
-        for (const auto& kv : r.pbs) pbs[py::str(kv.first)] = kv.second;
-        d["people_by_state"] = pbs;
-        out.append(d);
-    }
-    return out;
 }
 
 
@@ -705,71 +477,6 @@ double read_forcing(Handle& h, int day, const py::object& cell, const std::strin
     return c.rain_band(c.base_day() + day - 1)[static_cast<size_t>(idx)];
 }
 
-
-// ---- Consumers (plan P2): the debug view and the animation frame, read through the shared state view.
-py::dict debug_view(Handle& h) {
-    h.guard_idle();
-    const auto dir = std::filesystem::temp_directory_path() / ("abm_state_debug_" + std::to_string(reinterpret_cast<uintptr_t>(&h)));
-    std::filesystem::create_directories(dir);
-    DebugParquetWriter w((dir / "view").string());
-    w.record_day(*h.engine, h.completed());
-    py::dict out;
-    py::list paths;
-    for (const auto& p : w.finish()) paths.append(p);
-    out["paths"] = paths;
-    return out;
-}
-
-py::dict animation_frame(Handle& h) {
-    h.guard_idle();
-    const ClimateEngine& c = h.engine->climate();
-    const FrameCounts f = count_frame(read_adult_views(*h.engine), c.h(), c.w());
-    py::dict out;
-    out["n_females"] = f.n_females; out["n_males"] = f.n_males; out["n_infected"] = f.n_infected;
-    py::list cells;
-    for (int32_t r = 0; r < f.h; ++r)
-        for (int32_t k = 0; k < f.w; ++k) {
-            const uint32_t n = f.cell_adults[static_cast<size_t>(r) * f.w + k];
-            if (n) cells.append(py::make_tuple(r, k, n));
-        }
-    out["cells"] = cells;
-    return out;
-}
-
-// The two consumers as they read before the migration: straight from the engine's arrays.
-// Kept only as the reference that S25 compares against; retired with it.
-py::dict legacy_consumers(Handle& h) {
-    h.guard_idle();
-    const MosquitoSoA& soa = h.engine->submodel().agents();
-    const AOI& aoi = h.engine->aoi();
-    const ClimateEngine& c = h.engine->climate();
-    py::list rows;
-    int64_t nf = 0, nm = 0, ni = 0;
-    std::map<std::pair<int, int>, int> cells;
-    for (int64_t i = 0; i < soa.n_alive; ++i) {
-        const size_t si = static_cast<size_t>(i);
-        if (soa.stage[si] != 1) continue;
-        float x = si < soa.pos_x.size() ? soa.pos_x[si] : std::nanf("");
-        float y = si < soa.pos_y.size() ? soa.pos_y[si] : std::nanf("");
-        if (std::isnan(x) || std::isnan(y)) {
-            const XY xy = lonlat_to_xy(aoi, soa.lon[si], soa.lat[si]);
-            x = static_cast<float>(xy.x); y = static_cast<float>(xy.y);
-        }
-        rows.append(py::make_tuple(soa.uid[si], int(soa.sex[si]), x, y, int(soa.row[si]), int(soa.col[si]),
-                                   int(soa.stage_age[si]), public_state(soa.gonotrophic_state[si]),
-                                   int(soa.swarm_site_id[si]), int(soa.inseminated[si]), int(soa.nights_uninseminated[si])));
-        if (soa.sex[si] == 1) ++nf; else ++nm;
-        if (soa.vector_state[si] == static_cast<uint8_t>(VectorTransmissionState::INFECTIOUS)) ++ni;
-        const int r = std::clamp<int>(soa.row[si], 0, c.h() - 1), k = std::clamp<int>(soa.col[si], 0, c.w() - 1);
-        ++cells[{r, k}];
-    }
-    py::dict out;
-    out["rows"] = rows; out["n_females"] = nf; out["n_males"] = nm; out["n_infected"] = ni;
-    py::list cl;
-    for (const auto& kv : cells) cl.append(py::make_tuple(kv.first.first, kv.first.second, kv.second));
-    out["cells"] = cl;
-    return out;
-}
 
 py::list read_constants(Handle& h) {
     h.guard_readable();
@@ -1250,51 +957,10 @@ py::dict edit_entity(Handle& h, const std::string& kind, const py::object& ident
 
 }  // namespace
 
-// Reading by kind: one entry point for the single read, the read by cells and the marks.
-py::list read_kind(Handle& h, const std::string& kind) {
-    if (kind == "mosquito") return read_mosquitos(h);
-    if (kind == "persona") return read_people(h);
-    if (kind == "picadura") return read_bites(h);
-    if (kind == "charca") return read_pools(h);
-    if (kind == "cohorte") return read_cohorts(h);
-    if (kind == "enjambre") return read_swarms(h);
-    if (kind == "estadistica") return read_stats(h);
-    refuse("NOT_IMPLEMENTED", "read(" + kind + ")");
-}
-
-py::dict read_one(Handle& h, const std::string& kind, int64_t id) {
-    for (auto item : read_kind(h, kind)) {
-        py::dict d = item.cast<py::dict>();
-        if (d["id"].cast<int64_t>() == id) return d;
-    }
-    refuse("NOT_FOUND", "");
-}
-
-// The entities of a kind that sit in any of the cells (each once). A cell outside the map is refused.
-py::list read_in_cells(Handle& h, const std::string& kind, const py::list& cells) {
-    const AOI& aoi = h.engine->aoi();
-    const int32_t rows = cells_per_side_h(aoi), cols = aoi.cells_per_side();
-    std::set<std::pair<int, int>> wanted;
-    for (auto c : cells) {
-        auto rc = c.cast<std::pair<int, int>>();
-        if (rc.first < 0 || rc.first >= rows || rc.second < 0 || rc.second >= cols) refuse("OUT_OF_MAP", "fuera del mapa");
-        wanted.insert(rc);
-    }
-    std::set<int64_t> seen;
-    py::list out;
-    for (auto item : read_kind(h, kind)) {
-        py::dict d = item.cast<py::dict>();
-        auto rc = d["cell"].cast<std::pair<int, int>>();
-        if (wanted.count(rc) && seen.insert(d["id"].cast<int64_t>()).second) out.append(d);
-    }
-    return out;
-}
-
-// What a reader must say about the state it read: a broken engine, or statistics with no day yet.
-py::object read_mark(Handle& h, const std::string& kind) {
-    if (h.broken) return py::str("fallido durante el día " + std::to_string(h.broken_day));
-    if (kind == "estadistica" && h.completed() == 0) return py::str("sin días");
-    return py::none();
+// A state API reader as a Python method: the core returns JSON, the binding turns it into Python values.
+template <class F>
+auto json_reader(F f) {
+    return [f](Handle& h) { return pyjson::json_to_py(f(h)); };
 }
 
 PYBIND11_MODULE(mal_abm_state, m) {
@@ -1313,34 +979,27 @@ PYBIND11_MODULE(mal_abm_state, m) {
         .def("broken_day", [](const Handle& h) { return h.broken_day; })
         .def("max_days", [](const Handle& h) { return h.max_days; })
         .def("completed_days", &Handle::completed)
-        .def("read_mosquitos", &read_mosquitos)
-        .def("read_people", &read_people)
-        .def("read_bites", &read_bites, py::arg("day") = -1)
-        .def("read_pools", &read_pools)
-        .def("read_cohorts", &read_cohorts)
-        .def("read_swarms", &read_swarms)
-        .def("read_stats", &read_stats)
+        .def("read_mosquitos", json_reader(&state::read_mosquitos))
+        .def("read_people", json_reader(&state::read_people))
+        .def("read_bites", [](Handle& h, int day) { return pyjson::json_to_py(state::read_bites(h, day)); }, py::arg("day") = -1)
+        .def("read_pools", json_reader(&state::read_pools))
+        .def("read_cohorts", json_reader(&state::read_cohorts))
+        .def("read_swarms", json_reader(&state::read_swarms))
+        .def("read_stats", json_reader(&state::read_stats))
         .def("write_outputs", [](Handle& h) { state::write_outputs(h); })
-        .def("read_one", &read_one, py::arg("kind"), py::arg("id"))
-        .def("read_in_cells", &read_in_cells, py::arg("kind"), py::arg("cells"))
-        .def("read_mark", &read_mark, py::arg("kind"))
+        .def("read_one", [](Handle& h, const std::string& kind, int64_t id) { return pyjson::json_to_py(state::read_one(h, kind, id)); }, py::arg("kind"), py::arg("id"))
+        .def("read_in_cells", [](Handle& h, const std::string& kind, const py::list& cells) { return pyjson::json_to_py(state::read_in_cells(h, kind, pyjson::py_arg_to_json(cells))); }, py::arg("kind"), py::arg("cells"))
+        .def("read_mark", [](Handle& h, const std::string& kind) { return pyjson::json_to_py(state::read_mark(h, kind)); }, py::arg("kind"))
         .def("last_warnings", [](const Handle& h) { return h.warnings; })
         .def("read_constants", &read_constants)
         .def("change_constant", &change_constant)
         .def("override_forcing", &override_forcing)
         .def("read_forcing", &read_forcing)
-        .def("read_density_grid", [](Handle& h) {
-            // The engine's own per-cell adult counts (the grid the state COG and the outbreak gate read).
-            h.guard_idle();
-            py::list out;
-            for (const auto& t : h.engine->submodel().adult_density_by_cell(h.engine->aoi()))
-                out.append(py::make_tuple(std::get<0>(t), std::get<1>(t), std::get<2>(t)));
-            return out;
-        })
-        .def("debug_view", &debug_view)
-        .def("animation_frame", &animation_frame)
-        .def("legacy_consumers", &legacy_consumers)
-        .def("grid_shape", [](Handle& h) { const AOI& a = h.engine->aoi(); return py::make_tuple(cells_per_side_h(a), a.cells_per_side()); })
+        .def("read_density_grid", [](Handle& h) { return pyjson::json_to_py(state::read_density_grid(h), false, true); })
+        .def("debug_view", json_reader(&state::debug_view))
+        .def("animation_frame", json_reader(&state::animation_frame))
+        .def("legacy_consumers", json_reader(&state::legacy_consumers))
+        .def("grid_shape", [](Handle& h) { return pyjson::json_to_py(state::grid_shape(h), true); })
         .def("read_edit_log", [](Handle& h) { return pyjson::json_to_py(h.log); })
         .def("add_entity", &add_entity)
         .def("remove_entity", &remove_entity)

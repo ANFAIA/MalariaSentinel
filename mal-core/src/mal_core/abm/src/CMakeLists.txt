@@ -99,6 +99,7 @@ target_link_libraries(mal_abm_fast_core PUBLIC mal_pool_geo mal_pool_aquatic mal
 add_library(mal_abm_state_core STATIC
     state_error.cpp
     state_handle.cpp
+    state_read.cpp
 )
 target_compile_definitions(mal_abm_state_core PRIVATE
     MAL_UNUSED_CONSTANTS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/constants_unused.txt"

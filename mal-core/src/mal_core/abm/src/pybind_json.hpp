@@ -84,7 +84,7 @@ inline Json py_arg_to_json(const py::handle& v) {
 }
 
 /// JSON as a Python value. The arrays under the keys "cell", "home_cell" and "object" become tuples (a cell is a
-/// tuple in the Python API) and the items of the array under "cells" too. `tuple_self` makes the top-level array a
+/// tuple in the Python API) and the items of the arrays under "cells" and "rows" too. `tuple_self` makes the top-level array a
 /// tuple; `tuple_items` makes each item of the top-level array one.
 inline py::object json_to_py(const Json& j, bool tuple_self = false, bool tuple_items = false) {
     switch (j.type()) {
@@ -99,7 +99,7 @@ inline py::object json_to_py(const Json& j, bool tuple_self = false, bool tuple_
             for (auto it = j.begin(); it != j.end(); ++it) {
                 const std::string& k = it.key();
                 const bool t = k == "cell" || k == "home_cell" || k == "object";
-                d[py::str(k)] = json_to_py(it.value(), t, k == "cells");
+                d[py::str(k)] = json_to_py(it.value(), t, k == "cells" || k == "rows");
             }
             return d;
         }

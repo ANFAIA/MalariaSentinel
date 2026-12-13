@@ -114,6 +114,34 @@ void check_rollout_args(int rollout_index, int n_rollouts);
 /// Slow (reads the data): a caller with a GIL releases it around this call.
 std::unique_ptr<Handle> create_engine_cli(const Json& config, int rollout_index = 0, int n_rollouts = 1);
 
+// ---- readings (state_read.cpp): lists of objects, one per entity; a cell is [row, col] ----
+Json read_mosquitos(Handle& h);
+Json read_people(Handle& h);
+/// `day` >= 0 asks for that day's bites: only the last completed day is kept (DAY_UNAVAILABLE otherwise).
+Json read_bites(Handle& h, int day = -1);
+Json read_pools(Handle& h);
+Json read_cohorts(Handle& h);
+Json read_swarms(Handle& h);
+Json read_stats(Handle& h);
+/// One reader by kind ("mosquito", "persona", "picadura", "charca", "cohorte", "enjambre", "estadistica").
+Json read_kind(Handle& h, const std::string& kind);
+/// The entity of that kind with that id (NOT_FOUND when none).
+Json read_one(Handle& h, const std::string& kind, int64_t id);
+/// The entities of a kind in any of the cells (a list of [row, col]); a cell outside the map is OUT_OF_MAP.
+Json read_in_cells(Handle& h, const std::string& kind, const Json& cells);
+/// What a reader must say about the state it read: null, a string for a broken engine, or for statistics with no day.
+Json read_mark(Handle& h, const std::string& kind);
+/// The engine's per-cell adult counts: a list of [row, col, n].
+Json read_density_grid(Handle& h);
+/// [rows, columns] of the AOI grid.
+Json grid_shape(Handle& h);
+/// {"paths": [...]}: the --debug Parquet view of the current state.
+Json debug_view(Handle& h);
+/// {"n_females", "n_males", "n_infected", "cells": [[row, col, n], ...]}: the animation frame.
+Json animation_frame(Handle& h);
+/// The consumers as they read before the migration (the reference S25 compares against).
+Json legacy_consumers(Handle& h);
+
 /// The files the command line writes at the end of the run (final snapshot, cohort log, manifest...).
 void write_outputs(Handle& h);
 
