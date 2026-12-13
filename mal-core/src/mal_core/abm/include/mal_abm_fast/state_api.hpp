@@ -123,6 +123,9 @@ Json read_pools(Handle& h);
 Json read_cohorts(Handle& h);
 Json read_swarms(Handle& h);
 Json read_stats(Handle& h);
+/// The summary of the completed day the interface shows (the "Now" panel of the GIF): {day, females, males,
+/// infectious, eggs, larvae, pupae, wet_pools, pools, pools_with_immatures}. Not a kind of `read_kind`.
+Json read_summary(Handle& h);
 /// One reader by kind ("mosquito", "persona", "picadura", "charca", "cohorte", "enjambre", "estadistica").
 Json read_kind(Handle& h, const std::string& kind);
 /// The entity of that kind with that id (NOT_FOUND when none).

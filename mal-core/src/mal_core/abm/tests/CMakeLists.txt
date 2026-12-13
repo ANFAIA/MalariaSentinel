@@ -324,3 +324,14 @@ target_link_libraries(test_state_error
     PRIVATE mal_abm_state_core GTest::gtest GTest::gtest_main mal_abm_fast::warnings
 )
 gtest_discover_tests(test_state_error DISCOVERY_TIMEOUT 30)
+
+# Plan abm-en-directo F0b: the plain C ABI (mal_abm_state.h): errors as JSON, the table of codes, the life of an
+# engine through the C functions only, the operations callable from another thread.
+add_executable(test_state_capi test_state_capi.cpp)
+target_compile_definitions(test_state_capi PRIVATE
+    MAL_ABM_TEST_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+)
+target_link_libraries(test_state_capi
+    PRIVATE mal_abm_state_capi nlohmann_json::nlohmann_json GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_state_capi DISCOVERY_TIMEOUT 30)

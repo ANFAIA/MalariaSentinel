@@ -206,6 +206,45 @@ Json read_stats(Handle& h) {
     return out;
 }
 
+// The summary of the day the interface shows ("Now" panel of the GIF, viz.cpp): the adults by sex and the infectious
+// ones (count_frame, as the GIF), the aquatic stages (total_by_stage of the bank) and the pool counts (wet, with
+// immatures: a sub-cohort with count > 0, as collect_pool_immatures). `day` is the number of completed days the
+// numbers describe. A pool taken away by an edit (removed) is not counted: the GIF has no removal.
+Json read_summary(Handle& h) {
+    h.guard_readable();
+    const ClimateEngine& c = h.engine->climate();
+    const FrameCounts f = count_frame(read_adult_views(*h.engine), c.h(), c.w());
+    int64_t eggs = 0, larvae = 0, pupae = 0, pools_total = 0, pools_wet = 0, pools_imm = 0;
+    if (const PoolRuntime* pr = h.engine->pools()) {
+        const auto& bank = pr->bank();
+        eggs = static_cast<int64_t>(bank.total_by_stage(AquaticStage::EGG));
+        larvae = static_cast<int64_t>(bank.total_by_stage(AquaticStage::LARVA));
+        pupae = static_cast<int64_t>(bank.total_by_stage(AquaticStage::PUPA));
+        const IPoolWorld& w = pr->world();
+        const PoolWorld& pw = static_cast<const PoolWorld&>(w);
+        std::vector<uint8_t> imm(w.size(), 0);
+        for (const auto& sc : bank.subcohorts())
+            if (sc.count > 0 && sc.pool_id < imm.size()) imm[sc.pool_id] = 1;
+        for (size_t i = 0; i < w.size(); ++i) {
+            const uint32_t id = static_cast<uint32_t>(i);
+            if (pw.removed(id)) continue;
+            ++pools_total;
+            if (w.is_wet(id)) ++pools_wet;
+            if (imm[i]) ++pools_imm;
+        }
+    }
+    Json out = Json::object();
+    out["day"] = h.completed();
+    out["females"] = static_cast<int64_t>(f.n_females);
+    out["males"] = static_cast<int64_t>(f.n_males);
+    out["infectious"] = static_cast<int64_t>(f.n_infected);
+    out["eggs"] = eggs; out["larvae"] = larvae; out["pupae"] = pupae;
+    out["wet_pools"] = pools_wet;
+    out["pools"] = pools_total;
+    out["pools_with_immatures"] = pools_imm;
+    return out;
+}
+
 // Reading by kind: one entry point for the single read, the read by cells and the marks.
 Json read_kind(Handle& h, const std::string& kind) {
     if (kind == "mosquito") return read_mosquitos(h);
