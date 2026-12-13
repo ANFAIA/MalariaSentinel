@@ -6,10 +6,16 @@
   "description": "Frontend of the MalariaSentinel live-simulation app (strict TypeScript, no framework).",
   "scripts": {
     "test": "node --test \"src/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build": "node tools/build.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "esbuild": "^0.28.2",
+    "linkedom": "^0.18.15",
     "typescript": "^5.9.0"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0"
   }
 }

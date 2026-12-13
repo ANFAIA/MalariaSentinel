@@ -1,0 +1,15 @@
+:root { font-family: system-ui, sans-serif; color: #1c1c1c; background: #fafafa; }
+body { margin: 0; }
+#app { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; gap: 1.5rem; padding: 1rem; }
+.field { display: grid; grid-template-columns: 11rem 1fr; gap: 0.1rem 0.5rem; align-items: center; margin-bottom: 0.4rem; }
+.field .help { grid-column: 2; color: #666; }
+input[type=text], input[type=number] { padding: 0.2rem 0.3rem; }
+[aria-invalid=true] { outline: 2px solid #c0392b; }
+button { padding: 0.35rem 0.8rem; margin-right: 0.3rem; }
+button[disabled], input[disabled] { opacity: 0.45; }
+[role=alert] { background: #fdecea; border: 1px solid #c0392b; padding: 0.5rem; margin: 0.5rem 0; }
+[role=status] { font-weight: 600; padding: 0.4rem 0; }
+[role=grid] { display: grid; grid-template-columns: repeat(var(--cols, 10), 1.6rem); gap: 1px; width: max-content; }
+[role=gridcell] { width: 1.6rem; height: 1.6rem; }
+dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.2rem; margin: 0; }
+dd { margin: 0; }
