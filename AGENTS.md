@@ -231,7 +231,7 @@ The manifest (`data/<aoi>/manifest.json`) is the **single source of truth** for 
 
 **Loading is not downloading**: the loaders in `mal_commonlib.data.loaders` always fetch from the provider; there is no `load_or_download` symbol. The manifest is *written* by the download runner and *read* by the consumers. Never hardcode paths; resolve them from the manifest.
 
-**ABM manifest mode**: `run_abm_from_manifest()` reads manifest, validates completeness, resolves paths, builds the engine in-process through the Handle (`create_engine_cli(argv)` of the `mal_abm_state` module; an ensemble runs one Python process per rollout). Run `malariasim abm --aoi <aoi>` directly (CLI subcommand per stage).
+**ABM manifest mode**: `run_abm_from_manifest()` reads manifest, validates completeness, resolves paths, builds the engine in-process through the Handle (`create_engine_cli(config)` of the `mal_abm_state` module: one typed dict, with an optional inline `world`; an ensemble runs one Python process per rollout). Run `malariasim abm --aoi <aoi>` directly (CLI subcommand per stage).
 
 **Adding a new dataset**: create loader module with `DOWNLOADER` dict → register in `registry.py` → run `malariasim download` → mark `required_for_abm` if ABM needs it. See `docs/concepts/download/download.tex` (the registry and the loader table) and `mal-core/src/mal_core/download/registry.py`.
 

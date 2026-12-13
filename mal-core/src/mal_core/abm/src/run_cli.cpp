@@ -44,7 +44,6 @@
 #include <string>
 #include <regex>
 
-#include <CLI/CLI.hpp>
 #include <omp.h>
 
 #include "engine.hpp"
@@ -59,45 +58,10 @@
 #include "transmission_debug_log.hpp"
 #include "debug_parquet_writer.hpp"
 #include "mal_abm_fast/run_cli.hpp"
+#include "mal_abm_fast/run_config.hpp"
+#include <nlohmann/json.hpp>
 
 namespace {
-
-// Minimal in-repo slug registry (mirrors scripts/build_env.py and
-// `mal_ghana_sim.abm.run._DEFAULT_REGISTRY`). Only "ghana" is
-// registered; custom bboxes use --bbox "W,S,E,N".
-mal_abm_fast::AOI resolve_aoi(const std::string& aoi_slug,
-                              const std::string& bbox_str,
-                              const std::string& crs,
-                              int resolution_m,
-                              const std::string& scale) {
-    mal_abm_fast::AOI aoi;
-    if (!bbox_str.empty()) {
-        // Parse "W,S,E,N" — sscanf handles the float conversion.
-        const int n = std::sscanf(
-            bbox_str.c_str(), "%lf,%lf,%lf,%lf",
-            &aoi.west, &aoi.south, &aoi.east, &aoi.north);
-        if (n != 4) {
-            throw CLI::ValidationError(
-                "--bbox must be 4 floats 'W,S,E,N'");
-        }
-        aoi.slug = aoi_slug.empty() ? "custom" : aoi_slug;
-    } else if (aoi_slug == "ghana") {
-        // resolution_m/scale keep their YAML-bound member defaults here;
-        // the caller overwrites both right after this block.
-        aoi = mal_abm_fast::AOI{-3.5, 4.5, 1.5, 11.5, "EPSG:4326", "ghana"};
-    } else if (!aoi_slug.empty()) {
-        throw CLI::ValidationError(
-            "unknown --aoi slug '" + aoi_slug +
-            "'; use --bbox for a custom region");
-    } else {
-        throw CLI::ValidationError(
-            "either --aoi or --bbox is required");
-    }
-    aoi.crs          = crs;
-    aoi.resolution_m = resolution_m;
-    aoi.scale        = scale;
-    return aoi;
-}
 
 // F1.c: build the per-rollout output path. The base `output_path`
 // is the user-supplied `--output` value (e.g. `state.tif` or
@@ -319,39 +283,6 @@ std::string rollout_transmission_gif_path(const std::string& gif_path,
                                : name.str();
 }
 
-// Parse a "lat1,lon1;lat2,lon2;..." string into a list of
-// DetectionPoint. The default per-point adult / larva counts are
-// taken from the supplied SeedingConfig so the user can override
-// them on a per-point basis in a future version (today the
-// per-point fields are ignored — see the implementation).
-std::vector<mal_abm_fast::DetectionPoint> parse_detection_points(
-    const std::string& csv_str) {
-    std::vector<mal_abm_fast::DetectionPoint> out;
-    if (csv_str.empty()) return out;
-    std::stringstream ss(csv_str);
-    std::string pair_str;
-    while (std::getline(ss, pair_str, ';')) {
-        if (pair_str.empty()) continue;
-        // Allow either "lat,lon" or "lon,lat" via the
-        // --detection-points-fmt flag (default: "lat,lon").
-        // For now we only support the documented "lat,lon" form.
-        double lat = 0.0, lon = 0.0;
-        const int n = std::sscanf(pair_str.c_str(), "%lf,%lf", &lat, &lon);
-        if (n != 2) {
-            throw CLI::ValidationError(
-                "--detection-points: each point must be 'lat,lon' "
-                "(got '" + pair_str + "')");
-        }
-        mal_abm_fast::DetectionPoint dp;
-        dp.lat = lat;
-        dp.lon = lon;
-        dp.n_adults = 50;  // overwritten by SeedingConfig defaults below
-        dp.n_larvae = 30;
-        out.push_back(dp);
-    }
-    return out;
-}
-
 }  // namespace
 
 // A failure of the run is thrown as RunFailed: the state API receives its code.
@@ -360,107 +291,13 @@ std::vector<mal_abm_fast::DetectionPoint> parse_detection_points(
 }
 
 namespace {
-
-/// The state of one command-line run (stage 5.1 of the state-API plan): what `build_config` reads
-/// from the command line and the input data, and what the rollouts of `RunSession::create` then use. The caller
-/// keeps it alive for the whole run; it is never copied.
-struct RunConfig {
-    std::string aoi_slug;
-    std::string bbox_str;
-    std::string crs         = "EPSG:4326";
-    int         resolution_m = static_cast<int>(
-        mal_abm_fast::load_config().ingest.cell_size_hint_m);
-    std::string scale_str   = "regional";
-    int         year        = 2024;
-    int         month       = 6;
-    int         seed        = 1;
-    std::string scenario_path;   // --scenario <file.json> (plan 13.2)
-    std::string swarm_sites_path;   // --swarm-sites <swarm_sites.json> (plan §8.2, Paso 8)
-    int         days        = 30;
-    int         warmup_bands = 0;
-    int         n_rollouts  = 1;
-    int         snapshot_every = 0;
-    int64_t     max_population = 0;
-    int         threads = 0;
-    std::string env_path;
-    std::string output_path;
-    std::string lc_artifact_path;   // pool route
-
-    std::string seeding_mode = "random-viable";
-    double      detection_radius_km = 5.0;
-    int         n_detections = 3;
-    int         n_adults_per_detection = 50;
-    int         n_larvae_per_detection = 30;
-    std::string detection_points_str;
-    int32_t     seed_adults_per_patch = 30;      // UNIFORM mode
-    int32_t     seed_immatures_per_patch = 270;  // UNIFORM mode
-    double      host_seeding_radius_km = 5.0;    // HOST_WEIGHTED mode
-
-    // Host data (optional; if not provided, no host-seeking).
-    std::string hosts_path;
-
-    // Wind field (optional; M7.6 windborne migration).
-    std::string wind_field_path;
-
-    bool debug_population = false;
-    std::string cohort_log_path;
-
-    // Native GIF (plan 04): rendered in-process from live engine state.
-    std::string gif_path;
-    int gif_every     = 1;
-    int gif_fps       = 6;
-    int gif_max_width = 1280;
-
-    // Transmission (M7.4/M7.4.1 SEIR-SEI). Model values come from
-    // model_constants.yaml (transmission:); the CLI only overrides them.
-    bool   enable_transmission          = false;
-    bool   debug_files                  = false;   // --debug (Paso 2b)
-    std::string heuristic_mode_arg;                // --heuristic-mode ("" = the YAML's)
-    std::string round_model_arg;                   // --round-model (a trained q, JSON)
-    std::string round_model_dir_arg;               // --round-model-dir (<dir>/<species>.json)
-    float  beta_hv = static_cast<float>(mal_abm_fast::load_config().transmission.beta_hv);
-    float  beta_vh = static_cast<float>(mal_abm_fast::load_config().transmission.beta_vh);
-    int    human_incubation_days = mal_abm_fast::load_config().transmission.human_incubation_days;
-    int    human_infectious_days = mal_abm_fast::load_config().transmission.human_infectious_days;
-    int    immunity_duration_days = mal_abm_fast::load_config().transmission.human_immunity_days;
-    bool   enable_immunity              = false;
-    double initial_human_prevalence =
-        mal_abm_fast::load_config().transmission.initial_human_prevalence;
-    double initial_vector_infected_frac =
-        mal_abm_fast::load_config().transmission.initial_vector_infected_frac;
-    std::string human_seeding_mode      = "random-viable";
-    int    human_outbreak_day           = 0;
-    int    human_outbreak_foci          = 3;
-    double human_outbreak_cases         = 50.0;
-    double human_min_cell_pop           = 50.0;
-    double human_cluster_radius_km      = 0.0;
-    float  human_outbreak_min_density   = 0.0f;
-    double human_cluster_max_core_pop   = 0.0;
-    std::string human_foci_coords       = "";
-    float  transmission_focus_threshold =
-        mal_abm_fast::TransmissionParams{}.focus_threshold;
-    int    transmission_snapshot_every  = 0;
-    std::string transmission_log_path;
-
-    // ─── Settled by build_config: the objects and values the rollouts share ──
-    mal_abm_fast::SeedingConfig seeding_config;
-    mal_abm_fast::AOI aoi;
-    mal_abm_fast::TransmissionParams transmission_params;
-    std::vector<std::string> rollout_swarm_path;
-    std::vector<mal_abm_fast::SwarmFieldRecipe> rollout_swarm_recipe;
-    std::chrono::sys_days start_date;
-    std::shared_ptr<mal_abm_fast::ClimateEngine> shared_climate;
-    int run_index = 0;
-    int flight_threads = 1;
-};
-
+using RunConfig = mal_abm_fast::Config;
 }  // namespace
 
 // (A) + (B) of the command line: parse and validate the options, then load the data and build the
 // objects the rollouts share. Fills `c`. Throws RunFailed when the run ends here (help, or a failure).
-static void build_config(int argc, char** argv, int rollout_index, int ensemble, RunConfig& c) {
+static void build_config(const nlohmann::json& dict, int rollout_index, int ensemble, RunConfig& c) {
     auto& aoi_slug = c.aoi_slug;
-    auto& bbox_str = c.bbox_str;
     auto& crs = c.crs;
     auto& resolution_m = c.resolution_m;
     auto& scale_str = c.scale_str;
@@ -483,7 +320,6 @@ static void build_config(int argc, char** argv, int rollout_index, int ensemble,
     auto& n_detections = c.n_detections;
     auto& n_adults_per_detection = c.n_adults_per_detection;
     auto& n_larvae_per_detection = c.n_larvae_per_detection;
-    auto& detection_points_str = c.detection_points_str;
     auto& seed_adults_per_patch = c.seed_adults_per_patch;
     auto& seed_immatures_per_patch = c.seed_immatures_per_patch;
     auto& host_seeding_radius_km = c.host_seeding_radius_km;
@@ -530,417 +366,11 @@ static void build_config(int argc, char** argv, int rollout_index, int ensemble,
     auto& run_index = c.run_index;
     auto& flight_threads = c.flight_threads;
 
-    CLI::App app;
-    app.description(R"mal(
-mal_abm_fast — Mosquito ABM for malaria transmission modelling
-
-An agent-based model (ABM) simulating Anopheles gambiae population dynamics,
-dispersal, and transmission potential. The engine is written in C++20 with
-OpenMP parallelism for multi-rollout execution.
-
-ARCHITECTURE
-  Engine
-    ├── ClimateEngine      — daily temperature + rainfall, habitat statics
-    ├── PoolWorld         — breeding pools from the 100 m artefact (registry, search index)
-    ├── HostLandscape       — human/livestock density grids (optional)
-    ├── CoordinatorModel   — pool water state, state aggregation
-    └── MosquitoSubmodel   — population lifecycle
-          ├── AquaticCohortBank  — egg → larva → pupa development
-          ├── GonotrophicCycle   — female biting/oviposition state machine
-          ├── host_cascade       — perception cascade and flight of the female
-          └── MosquitoSoA       — 17 parallel vectors (SoA layout)
-
-DAILY SIMULATION LOOP (Engine::step)
-  1. coord_->set_climate_day(day)      — select today's climate slice
-  2. coord_->update_habitat_day()      — pluvial z advance; per-cell S and K
-  3. coord_->to_dataframe()            — build PatchState vector (candidate
-                                        cell union from potential floor)
-  4. sub_->advance_day()               — the 5-step mosquito lifecycle:
-       a. AquaticCohortBank::advance_day()
-          — thermal development (Briere-1 / Quadratic per stage)
-          — Beverton-Holt density-dependent larval mortality
-          — desiccation on inactive patches (grace + daily rate)
-          — stage promotion: EGG→L1→L2→L3→L4→Pupa
-       b. collect_emergence()          — pupa → new adults (TENERAL)
-       c. Gonotrophic cycle (females)
-          — TENERAL → HOST_SEEKING → BLOOD_FEED → GRAVID → OVIPOSITING
-          — host-seeking: perception cascade towards individual people
-       d. adult_dispersal()            — windborne migration only
-       e. adult_mortality()            — Lardeux thermo-dependent model
-  5. divergence check                  — population bounds
-  6. advance date by 1 day
-
-OUTPUT
-  State COG (.tif): 1 band (contract 5.0 — raw adult counts per cell)
-    Band 1 — adult_cell_count (adults at their current position)
-  Sidecar JSON: metadata, rollout info, contract version
-)mal");
-    app.set_version_flag("--version", "0.1.0");
-
-    // --run subcommand
-    auto* run = app.add_subcommand("run", "Run the ABM simulation");
-
-
-    // ─── Spatial & Temporal ──────────────────────────────────────────────
-    run->add_option("--aoi", aoi_slug,
-                    "Area of Interest slug. Built-in: 'ghana'. "
-                    "Use --bbox for custom regions.")
-        ->group("Spatial & Temporal");
-    run->add_option("--bbox", bbox_str,
-                    "Custom bounding box 'W,S,E,N' in EPSG:4326 degrees. "
-                    "Overrides --aoi. Example: '-3.5,4.5,1.5,11.5'")
-        ->group("Spatial & Temporal");
-    run->add_option("--crs", crs,
-                    "Coordinate Reference System (default 'EPSG:4326').")
-        ->group("Spatial & Temporal");
-    run->add_option("--resolution-m", resolution_m,
-                    "Ground cell resolution in metres "
-                    "(default from model_constants.yaml). "
-                    "Controls patch density: smaller = more patches.")
-        ->group("Spatial & Temporal");
-    run->add_option("--scale", scale_str,
-                    "AOI scale: 'regional' | 'national' | 'continental'.")
-        ->group("Spatial & Temporal");
-    run->add_option("--year", year, "Start year (1st day of run).")
-        ->required()
-        ->group("Spatial & Temporal");
-    run->add_option("--month", month, "Start month (1..12).")
-        ->required()
-        ->check(CLI::Range(1, 12))
-        ->group("Spatial & Temporal");
-    run->add_option("--seed", seed, "RNG seed (default 1). "
-                    "Each rollout gets seed+i.")
-        ->default_val(1)
-        ->group("Spatial & Temporal");
-    run->add_option("--days", days, "One continuous simulation (1..731 days; 2024+2025 = 731).")
-        ->default_val(30)
-        ->check(CLI::Range(1, 731))
-        ->group("Spatial & Temporal");
-    run->add_option("--warmup-bands", warmup_bands,
-                    "Warm-up: integrate the pluvial state causally over "
-                    "this many env-NC bands before the simulation start "
-                    "(band index --warmup-bands becomes the start day). "
-                    "Default 0 = cold start (legacy band-0 semantics).")
-        ->default_val(0)
-        ->check(CLI::Range(0, 731))
-        ->group("Spatial & Temporal");
-    run->add_option("--n-rollouts", n_rollouts,
-                    "One rollout per process; an ensemble is one process per rollout "
-                    "(state API: rollout_index / n_rollouts). Must stay 1.")
-        ->default_val(1)
-        ->check(CLI::PositiveNumber)
-        ->group("Spatial & Temporal");
-    run->add_option("--threads", threads,
-                    "OpenMP threads for parallel rollouts (0=auto).")
-        ->default_val(0)
-        ->check(CLI::NonNegativeNumber)
-        ->group("Spatial & Temporal");
-
-    // ─── Input Data ──────────────────────────────────────────────────────
-    run->add_option("--env", env_path,
-                    "Daily env NC: rainfall + air_temp_c; static habitat planes "
-                    "(jrc_persistent, lc_built, lc_wetland, lc_open_plus_water, "
-                    "lc_crop) per contract v3.0.")
-        ->required()
-        ->group("Input Data");
-    run->add_option("--lc-class-fractions", lc_artifact_path,
-                    "100 m land-cover class-count artefact (contract habitat 5.0). "
-                    "Read only with the pool route: the pool registry is "
-                    "generated from it (a scenario with explicit pools needs none).")
-        ->check(CLI::ExistingFile)
-        ->group("Input Data");
-    run->add_option("--output", output_path,
-                    "Output state COG path (.tif). An ensemble member writes "
-                    "<stem>_seed{NNNN}.tif.")
-        ->required()
-        ->group("Input Data");
-    run->add_option("--hosts", hosts_path,
-                    "Host density grid (.nc). Enables host-seeking model "
-                    "with human/cattle/goat/sheep/wildlife density per cell.")
-        ->group("Input Data");
-    run->add_option("--wind-field", wind_field_path,
-                    "ERA5 6-hourly wind field NetCDF (u100, v100). Enables "
-                    "windborne long-range migration with night-only flight "
-                    "(18-06h) during monsoon/Harmattan season (M7.6).")
-        ->group("Input Data");
-
-    // ─── Scenario (plan 13.2) ────────────────────────────────────────────
-    run->add_option("--scenario", scenario_path,
-                    "Scenario JSON: individuals at metric AOI positions. "
-                    "Forces SCENARIO seeding, human seeding 'none' and "
-                    "initial human prevalence 0. Its seed and days must equal "
-                    "--seed and --days; requires --n-rollouts 1.");
-
-    run->add_option("--swarm-sites", swarm_sites_path,
-                    "swarm_sites.json: the static swarm-site field (a JSON list of "
-                    "{id, x_m, y_m, marker_type} in projected metres of the AOI; "
-                    "manifest key 'swarm_sites'). Without it the field is generated "
-                    "from mating.swarm_markers_per_km2 with a seed derived from --seed "
-                    "and written to swarm_sites.json beside --output.");
-
-    // ─── Seeding ─────────────────────────────────────────────────────────
-    run->add_option("--seeding-mode", seeding_mode,
-                    "Population initialisation mode:\n"
-                    "  random-viable (default) — N random viable patches, "
-                    "each seeded with adults + larvae\n"
-                    "  uniform — fixed adult/immature counts in every "
-                    "candidate patch (via --seed-adults-per-patch / "
-                    "--seed-immatures-per-patch)\n"
-                    "  explicit — user lat/lon points snapped to nearest "
-                    "habitat patch\n"
-                    "  host-weighted — N viable patches sampled in "
-                    "proportion to nearby host abundance weighted by the "
-                    "species' host preferences (requires --hosts)")
-        ->default_val("random-viable")
-        ->group("Seeding");
-    run->add_option("--seed-adults-per-patch", seed_adults_per_patch,
-                    "UNIFORM mode: adult females+males seeded in every "
-                    "candidate patch (explicit count, independent of "
-                    "any capacity). Default 30 reproduces the retired "
-                    "capacity-fraction seeding mix (10% adults).")
-        ->default_val(30)
-        ->check(CLI::NonNegativeNumber)
-        ->group("Seeding");
-    run->add_option("--seed-immatures-per-patch", seed_immatures_per_patch,
-                    "UNIFORM mode: immatures (eggs+larvae+pupae, "
-                    "age-structured) seeded in every candidate patch. "
-                    "Default 270 reproduces the retired "
-                    "capacity-fraction seeding mix (90% immatures).")
-        ->default_val(270)
-        ->check(CLI::NonNegativeNumber)
-        ->group("Seeding");
-    run->add_option("--host-seeding-radius-km", host_seeding_radius_km,
-                    "HOST_WEIGHTED mode: search radius (km) around each "
-                    "viable patch for host cells when computing its seed "
-                    "weight.")
-        ->default_val(5.0)
-        ->check(CLI::PositiveNumber)
-        ->group("Seeding");
-    run->add_option("--detection-radius-km", detection_radius_km,
-                    "Max snap distance (km) from explicit point to "
-                    "nearest patch. EXPLICIT mode only.")
-        ->default_val(5.0)
-        ->check(CLI::PositiveNumber)
-        ->group("Seeding");
-    run->add_option("--n-detections", n_detections,
-                    "Number of random viable patches to seed. "
-                    "RANDOM_VIABLE mode only.")
-        ->default_val(3)
-        ->check(CLI::NonNegativeNumber)
-        ->group("Seeding");
-    run->add_option("--n-adults-per-detection", n_adults_per_detection,
-                    "Adult mosquitoes per detection point. "
-                    "RANDOM_VIABLE / EXPLICIT modes.")
-        ->default_val(50)
-        ->check(CLI::NonNegativeNumber)
-        ->group("Seeding");
-    run->add_option("--n-larvae-per-detection", n_larvae_per_detection,
-                    "Larvae per detection point. "
-                    "RANDOM_VIABLE / EXPLICIT modes.")
-        ->default_val(30)
-        ->check(CLI::NonNegativeNumber)
-        ->group("Seeding");
-    run->add_option("--detection-points", detection_points_str,
-                    "Explicit detection points: 'lat,lon;lat,lon;...'. "
-                    "Example: '5.6,-0.2;9.4,-0.8'. EXPLICIT mode only.")
-        ->group("Seeding");
-
-    // ─── Output & Debug ──────────────────────────────────────────────────
-    run->add_option("--snapshot-every", snapshot_every,
-                    "Intermediate snapshot interval in days (0 = final "
-                    "only). Intermediate files: <stem>_dayNNN.tif.")
-        ->default_val(0)
-        ->check(CLI::NonNegativeNumber)
-        ->group("Output & Debug");
-    run->add_option("--max-population", max_population,
-                    "Operational population guard (0 = disabled). If the "
-                    "total adult count exceeds this value the run aborts "
-                    "with an error. Numerical sanity check, not a "
-                    "biological capacity.")
-        ->default_val(0)
-        ->check(CLI::NonNegativeNumber)
-        ->group("Output & Debug");
-    run->add_flag("--debug-population", debug_population,
-                  "Stderr diagnostics: daily n_alive, n_adults, n_larvae, "
-                  "Lardeux p_d, births/deaths/maturation. "
-                  "Rate-limited: daily for first 10 days, then every 5.")
-        ->group("Output & Debug");
-    run->add_option("--emit-cohort-log", cohort_log_path,
-                    "Path for daily cohort log JSON. Fields: day, n_alive, "
-                    "n_adults, n_larvae, n_births, n_deaths, n_maturation, "
-                    "eip_frac.")
-        ->default_val("")
-        ->group("Output & Debug");
-    run->add_option("--gif", gif_path,
-                    "Render a native in-process GIF of the run to this path. "
-                    "One frame per simulated day by default; the renderer "
-                    "never aborts the simulation.")
-        ->default_val("")
-        ->group("Output & Debug");
-    run->add_option("--gif-every", gif_every,
-                    "Emit one GIF frame every N simulated days (default 1).")
-        ->default_val(1)
-        ->check(CLI::Range(1, 100000))
-        ->group("Output & Debug");
-    run->add_option("--gif-fps", gif_fps,
-                    "GIF playback rate in frames per second (default 6).")
-        ->default_val(6)
-        ->check(CLI::Range(1, 120))
-        ->group("Output & Debug");
-    run->add_option("--gif-max-width", gif_max_width,
-                    "GIF canvas width in pixels, clamped to [640, 2048] "
-                    "(default 1280; height = 0.60 × width).")
-        ->default_val(1280)
-        ->check(CLI::Range(1, 8192))
-        ->group("Output & Debug");
-
-    // ─── Transmission (SEIR-SEI) ─────────────────────────────────────────
-    run->add_option("--heuristic-mode", heuristic_mode_arg,
-                    "Phase 1 of the non-human bites (plan "
-                    "individualization-calibracion-picaduras): 'oracle' lets the "
-                    "full perception cascade decide the human round and records the "
-                    "reference truth (expensive: calibration only); 'approx' uses "
-                    "the trained model q of the calibration package (needs "
-                    "--round-model or --round-model-dir; refused without one). "
-                    "Default: host_seeking.heuristic_mode of the YAML. The mode is "
-                    "recorded in <stem>_run_manifest.json.")
-        ->check(CLI::IsMember({"approx", "oracle"}))
-        ->group("Output & Debug");
-    run->add_option("--round-model", round_model_arg,
-                    "Trained model q (JSON written by mal_core.abm.calibration.q_package). "
-                    "Refused unless it was trained for this run's species and cascade.")
-        ->group("Output & Debug");
-    run->add_option("--round-model-dir", round_model_dir_arg,
-                    "Directory holding one trained model per species, <dir>/<species>.json "
-                    "(used when --round-model is not given). Env fallback: MAL_ROUND_MODEL_DIR.")
-        ->group("Output & Debug");
-    run->add_flag("--debug", debug_files,
-                  "Write the per-day debug Parquet files next to the output "
-                  "(<stem>_agents, _humans [E/I/R only], _bites, _mating). "
-                  "Independent of --scenario and of the GIF; the size is yours.")
-        ->group("Output & Debug");
-    run->add_flag("--enable-transmission", enable_transmission,
-                  "Enable spatial SEIR-SEI malaria transmission model.")
-        ->group("Transmission (SEIR-SEI)");
-    run->add_option("--beta-hv", beta_hv,
-                    "Human-to-vector transmission probability per bite "
-                    "(default from model_constants.yaml).")
-        ->group("Transmission (SEIR-SEI)");
-    run->add_option("--beta-vh", beta_vh,
-                    "Vector-to-human transmission probability per bite "
-                    "(default from model_constants.yaml).")
-        ->group("Transmission (SEIR-SEI)");
-    run->add_option("--human-incubation-days", human_incubation_days,
-                    "Human intrinsic incubation period E_H -> I_H in days "
-                    "(default from model_constants.yaml).")
-        ->check(CLI::PositiveNumber)
-        ->group("Transmission (SEIR-SEI)");
-    run->add_option("--human-infectious-days", human_infectious_days,
-                    "Human infectious duration I_H in days "
-                    "(default from model_constants.yaml).")
-        ->check(CLI::PositiveNumber)
-        ->group("Transmission (SEIR-SEI)");
-    run->add_option("--immunity-duration-days", immunity_duration_days,
-                    "Duration of temporary human immunity R_H in days "
-                    "(default from model_constants.yaml).")
-        ->check(CLI::PositiveNumber)
-        ->group("Transmission (SEIR-SEI)");
-    run->add_flag("--enable-immunity", enable_immunity,
-                  "Enable temporary human immunity (R_H -> S_H waning). Default false (SIS-like).")
-        ->group("Transmission (SEIR-SEI)");
-    run->add_option("--initial-human-prevalence", initial_human_prevalence,
-                    "Initial infectious fraction of human population "
-                    "(default from model_constants.yaml).")
-        ->group("Transmission (SEIR-SEI)");
-    run->add_option("--human-seeding-mode", human_seeding_mode,
-                    "Human infection seeding mode: 'random-viable' | 'explicit' | 'uniform-legacy' | 'none' (default 'random-viable').")
-        ->default_val("random-viable")
-        ->group("Transmission (SEIR-SEI)");
-    run->add_option("--human-outbreak-day", human_outbreak_day,
-                    "Day of simulation to trigger human outbreak (default 0).")
-        ->default_val(0)
-        ->group("Transmission (SEIR-SEI)");
-    run->add_option("--human-outbreak-foci", human_outbreak_foci,
-                    "Number of random foci for human outbreak (default 3).")
-        ->default_val(3)
-        ->group("Transmission (SEIR-SEI)");
-    run->add_option("--human-outbreak-cases", human_outbreak_cases,
-                    "Infectious human cases seeded per focus (default 50.0).")
-        ->default_val(50.0)
-        ->group("Transmission (SEIR-SEI)");
-    run->add_option("--human-min-cell-pop", human_min_cell_pop,
-                    "Minimum cell population to qualify as candidate focus (default 50.0).")
-        ->default_val(50.0)
-        ->group("Transmission (SEIR-SEI)");
-    run->add_option("--human-foci-coords", human_foci_coords,
-                    "Explicit foci coordinates 'r1,c1:N1;r2,c2:N2' for explicit mode.")
-        ->default_val("")
-        ->group("Transmission (SEIR-SEI)");
-    run->add_option("--human-cluster-radius-km", human_cluster_radius_km,
-                    "Concentrated-outbreak mode: ONE spatial cluster (core "
-                    "= highest-population viable cell, or the explicit "
-                    "coord) with cases split ~ cell population over "
-                    "satellites within this radius. 0 = legacy independent "
-                    "foci. --human-outbreak-cases is the TOTAL cluster "
-                    "size in this mode.")
-        ->default_val(0.0)
-        ->check(CLI::NonNegativeNumber)
-        ->group("Transmission (SEIR-SEI)");
-    run->add_option("--human-outbreak-min-density", human_outbreak_min_density,
-                    "Adaptive trigger: outbreak waits until the best viable "
-                    "cell reaches this many adult mosquitoes (individuals "
-                    "per cell; the retired normalized value corresponds "
-                    "to 500 adults under the old capacity normalization). "
-                    "0 = trigger "
-                    "exactly on --human-outbreak-day.")
-        ->default_val(0.0f)
-        ->check(CLI::NonNegativeNumber)
-        ->group("Transmission (SEIR-SEI)");
-    run->add_option("--human-cluster-max-core-pop", human_cluster_max_core_pop,
-                    "Cluster core population cap: cells denser than this "
-                    "are not cores (vectors dilute across thousands of "
-                    "humans, R<<1). 0 = no cap.")
-        ->default_val(0.0)
-        ->check(CLI::NonNegativeNumber)
-        ->group("Transmission (SEIR-SEI)");
-    run->add_option("--initial-vector-infected-frac",
-                    initial_vector_infected_frac,
-                    "Initial infectious fraction of adult female mosquitoes "
-                    "(default from model_constants.yaml).")
-        ->group("Transmission (SEIR-SEI)");
-    run->add_option("--transmission-focus-threshold", transmission_focus_threshold,
-                    "Prevalence threshold for active transmission focus band "
-                    "(default from TransmissionParams).")
-        ->group("Transmission (SEIR-SEI)");
-    run->add_option("--transmission-snapshot-every", transmission_snapshot_every,
-                    "Intermediate transmission snapshot interval in days "
-                    "(0 = final snapshot only; no per-day transmission COGs).")
-        ->default_val(0)
-        ->group("Transmission (SEIR-SEI)");
-    run->add_option("--emit-transmission-log", transmission_log_path,
-                    "Path for daily transmission log JSON.")
-        ->default_val("")
-        ->group("Transmission (SEIR-SEI)");
-
-    try {
-        app.parse(argc, argv);
-    } catch (const CLI::ParseError& e) {
-        throw mal_abm_fast::RunFailed{app.exit(e)};
-    }
-
-    // If no subcommand was given, print help and exit.
-    if (!run->parsed()) {
-        std::cout << app.help();
-        throw mal_abm_fast::RunFailed{EXIT_SUCCESS};
-    }
+    // The configuration: read, typed and validated at one place (run_config.cpp).
+    mal_abm_fast::Config::from_json(dict, c);
 
     // -- One process is one rollout of an ensemble: `rollout_index` of `ensemble`. The ensemble size is an
     // argument (the state API's rollout_index / n_rollouts); --n-rollouts stays at 1.
-    if (n_rollouts != 1) {
-        std::cerr << "abm_run: un ensemble se ejecuta como un proceso por rollout; "
-                     "use rollout_index/n_rollouts\n";
-        fail_run();
-    }
     if (rollout_index < 0 || rollout_index >= ensemble) {
         std::cerr << "abm_run: rollout_index " << rollout_index << " outside an ensemble of "
                   << ensemble << "\n";
@@ -956,18 +386,7 @@ OUTPUT
         seeding_config.mode = mal_abm_fast::SeedingMode::RANDOM_VIABLE;
     } else if (seeding_mode == "explicit") {
         seeding_config.mode = mal_abm_fast::SeedingMode::EXPLICIT;
-        try {
-            seeding_config.detections =
-                parse_detection_points(detection_points_str);
-        } catch (const CLI::ValidationError& e) {
-            std::cerr << "abm_run: " << e.what() << "\n";
-            fail_run();
-        }
-        if (seeding_config.detections.empty()) {
-            std::cerr << "abm_run: --seeding-mode=explicit requires "
-                         "at least one point in --detection-points\n";
-            fail_run();
-        }
+        seeding_config.detections = c.detection_points;
     } else if (seeding_mode == "host-weighted") {
         seeding_config.mode = mal_abm_fast::SeedingMode::HOST_WEIGHTED;
     } else {
@@ -984,30 +403,21 @@ OUTPUT
     seeding_config.n_immatures_per_patch = seed_immatures_per_patch;
     seeding_config.host_weight_radius_km = host_seeding_radius_km;
 
-    // -- Scenario: the file fixes the population; the CLI must agree -------
-    if (!scenario_path.empty()) {
-        std::shared_ptr<const mal_abm_fast::ScenarioSpec> spec;
-        try {
+    // -- Scenario: one type, two origins. The file fixes the population and the CLI must agree; the
+    // inline `world` is built from the same fields (its seed and days ARE the config's: nothing to agree).
+    if (!scenario_path.empty() || c.has_world) {
+        std::shared_ptr<const mal_abm_fast::ScenarioSpec> spec = c.world_spec;
+        if (!c.has_world) {
             spec = std::make_shared<const mal_abm_fast::ScenarioSpec>(
                 mal_abm_fast::load_scenario_spec(scenario_path));
-        } catch (const std::exception& e) {
-            std::cerr << "abm_run: " << e.what() << "\n";
-            fail_run();
-        }
-        if (spec->seed != static_cast<uint64_t>(seed)) {
-            std::cerr << "abm_run: scenario seed " << spec->seed
-                      << " differs from --seed " << seed
-                      << " (the scenario file is the single source)\n";
-            fail_run();
-        }
-        if (spec->days != days) {
-            std::cerr << "abm_run: scenario days " << spec->days
-                      << " differ from --days " << days << "\n";
-            fail_run();
-        }
-        if (n_rollouts != 1) {
-            std::cerr << "abm_run: --scenario requires --n-rollouts 1\n";
-            fail_run();
+            if (spec->seed != static_cast<uint64_t>(seed))
+                throw std::runtime_error("config: scenario seed " + std::to_string(spec->seed) +
+                    " differs from 'seed' " + std::to_string(seed) + " (the scenario file is the single source)");
+            if (spec->days != days)
+                throw std::runtime_error("config: scenario days " + std::to_string(spec->days) +
+                    " differ from 'days' " + std::to_string(days));
+            if (n_rollouts != 1)
+                throw std::runtime_error("config: 'scenario' requires a single rollout");
         }
         seeding_config.mode = mal_abm_fast::SeedingMode::SCENARIO;
         seeding_config.scenario = spec;
@@ -1019,13 +429,12 @@ OUTPUT
         initial_human_prevalence = kNoSeededPrevalence;
     }
 
-    // -- AOI resolution ------------------------------------------------
-    try {
-        aoi = resolve_aoi(aoi_slug, bbox_str, crs, resolution_m, scale_str);
-    } catch (const CLI::ValidationError& e) {
-        std::cerr << "abm_run: " << e.what() << "\n";
-        fail_run();
-    }
+    // -- AOI: the caller resolves the catalogue and sends the bbox; the engine knows no slug.
+    aoi.west = c.bbox[0]; aoi.south = c.bbox[1]; aoi.east = c.bbox[2]; aoi.north = c.bbox[3];
+    aoi.slug = aoi_slug.empty() ? "custom" : aoi_slug;
+    aoi.crs = crs;
+    aoi.resolution_m = resolution_m;
+    aoi.scale = scale_str;
 
     // -- Swarm-site field (plan §8.2, Paso 8): one field per rollout. A file given with
     // --swarm-sites wins for every rollout; a scenario that declares its own sites
@@ -1301,9 +710,22 @@ struct RunSession::Impl {
                 wind_field_path, transmission_params, warmup_bands,
                 mal_abm_fast::PoolRunOptions{seed_rollout, lc_artifact_path});
         } catch (const std::exception& e) {
-            std::cerr << "abm_run: rollout " << i
-                      << " failed to build engine: " << e.what() << "\n";
-            fail_run();
+            throw std::runtime_error("rollout " + std::to_string(i) + " failed to build engine: " + e.what());
+        }
+        {   // swarm capacities of the scenario's sites (the file may give them, the inline world does)
+            const auto* sc = seeding_config.scenario.get();
+            bool any = false, all = true;
+            if (sc) for (const auto& st : sc->swarm_sites) { any = any || st.capacity > 0; all = all && st.capacity > 0; }
+            if (any && !all) throw std::runtime_error("config: swarm_sites: give 'capacity' to all the sites or to none");
+            if (any) {
+                std::vector<int64_t> caps;
+                for (const auto& st : sc->swarm_sites) caps.push_back(st.capacity);
+                engine->submodel_mutable().set_swarm_capacities(caps);
+            }
+        }
+        // An inline world is readable before the first day: its pool cohorts are seeded now.
+        if (c.has_world) {
+            if (auto* pr = engine->pools_mutable()) pr->api_seed_now();
         }
         engine->set_max_population(max_population);
         engine->set_flight_threads(flight_threads);
@@ -1327,8 +749,7 @@ struct RunSession::Impl {
             }
             engine->validate_heuristic();     // fail fast: approx needs the model q
         } catch (const std::exception& e) {
-            std::cerr << "abm_run: " << e.what() << "\n";
-            fail_run();
+            throw std::runtime_error(e.what());
         }
 
         // -- debug instrumentation (M7.0 population-crash investigation)
@@ -1337,7 +758,8 @@ struct RunSession::Impl {
         }
 
         // -- Rollout output path --------------------------------------
-        rollout_path = rollout_output_path(output_path, i, n_rollouts);
+        // A world given inline may run without outputs (no `output`): nothing is written then.
+        if (!output_path.empty()) rollout_path = rollout_output_path(output_path, i, n_rollouts);
 
         // -- Foci audit log sidecar (plan §5.2) ------------------------
         if (enable_transmission && !rollout_path.empty()) {
@@ -1519,6 +941,8 @@ struct RunSession::Impl {
     // What the command line writes at the end of the rollout: the GIFs, the cohort and transmission
     // logs, the debug Parquet, and the final snapshots.
     void finish() {
+        if (c.output_path.empty())
+            throw std::runtime_error("config: this run has no 'output': there is nothing to write");
         auto& days = c.days;
         auto& year = c.year;
         auto& month = c.month;
@@ -1699,9 +1123,9 @@ RunSession::RunSession() : p_(std::make_unique<Impl>()) {}
 
 RunSession::~RunSession() = default;
 
-std::unique_ptr<RunSession> RunSession::create(int argc, char** argv, int rollout_index, int n_rollouts) {
+std::unique_ptr<RunSession> RunSession::create(const nlohmann::json& dict, int rollout_index, int n_rollouts) {
     std::unique_ptr<RunSession> session(new RunSession());
-    build_config(argc, argv, rollout_index, n_rollouts, session->p_->c);
+    build_config(dict, rollout_index, n_rollouts, session->p_->c);
     session->p_->index = rollout_index;
     session->p_->start();
     return session;
@@ -1710,6 +1134,8 @@ std::unique_ptr<RunSession> RunSession::create(int argc, char** argv, int rollou
 Engine& RunSession::engine() { return *p_->engine; }
 
 int RunSession::days() const { return p_->c.days; }
+
+const Config& RunSession::config() const { return p_->c; }
 
 std::chrono::sys_days RunSession::start() const { return p_->c.start_date; }
 

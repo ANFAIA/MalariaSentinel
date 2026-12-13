@@ -245,6 +245,12 @@ target_link_libraries(test_pool_artifact_reader
 )
 gtest_discover_tests(test_pool_artifact_reader DISCOVERY_TIMEOUT 30)
 list(APPEND POOL_TEST_TARGETS test_pool_artifact_reader)
+add_executable(test_lc_artifact_validation test_lc_artifact_validation.cpp)
+target_link_libraries(test_lc_artifact_validation
+    PRIVATE mal_pool_geo GTest::gtest GTest::gtest_main mal_abm_fast::warnings
+)
+gtest_discover_tests(test_lc_artifact_validation DISCOVERY_TIMEOUT 30)
+list(APPEND POOL_TEST_TARGETS test_lc_artifact_validation)
 add_executable(test_competition test_competition.cpp)
 target_link_libraries(test_competition
     PRIVATE mal_pool_aquatic GTest::gtest GTest::gtest_main mal_abm_fast::warnings

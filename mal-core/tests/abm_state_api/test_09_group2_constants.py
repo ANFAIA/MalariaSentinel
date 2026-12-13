@@ -26,7 +26,7 @@ GRAVID = [{"x": 3000.0 + 60.0 * (i % 10), "y": 3000.0 + 60.0 * (i // 10), "sex":
 def _field(w, name, spec):
     """A field from a spec the vocabulary does not express yet (a drying pool threshold, moisture that
     follows the rain): the engine is registered with the driver like any other."""
-    w.sut._engines[name] = w.sut._call(lambda: w.sut._m.create_engine(spec))
+    w.sut._engines[name] = w.sut._call(lambda: w.sut._m.create_engine_cli(w.sut._world_config(spec)))
     w.engines.append(name)
     return name
 

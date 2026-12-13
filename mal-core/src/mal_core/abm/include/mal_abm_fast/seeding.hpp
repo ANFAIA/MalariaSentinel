@@ -28,6 +28,7 @@
 // ready to disperse on day 1. Larvae start at `eip_progress = 0`
 // and must accumulate growing-degree-days before promotion.
 #pragma once
+#include <nlohmann/json_fwd.hpp>
 
 #include <array>
 #include <cstdint>
@@ -158,6 +159,9 @@ struct ScenarioSpec {
 // Parse and validate one scenario JSON. Throws std::runtime_error with the
 // offending key path on any violation.
 ScenarioSpec load_scenario_spec(const std::string& path);
+// The same parse and validation on a JSON value already in memory; `source` names it in the messages.
+// `load_scenario_spec` reads a file and calls this; the `world` of the engine config calls it too.
+ScenarioSpec parse_scenario_spec(const nlohmann::json& root, const std::string& source);
 
 // A scenario position resolved against the grid: the candidate-cell patch
 // id (registered by the coordinator), the grid cell, and the EPSG:4326

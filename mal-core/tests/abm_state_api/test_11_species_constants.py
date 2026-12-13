@@ -29,7 +29,7 @@ FOREST_REASON = "no pool type reads the forest weight: only the five pool types 
 def _field(w, name, spec):
     """A field from a spec the vocabulary does not express yet (a salinity environment): the engine is registered
     with the driver like any other."""
-    w.sut._engines[name] = w.sut._call(lambda: w.sut._m.create_engine(spec))
+    w.sut._engines[name] = w.sut._call(lambda: w.sut._m.create_engine_cli(w.sut._world_config(spec)))
     w.engines.append(name)
     return name
 

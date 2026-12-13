@@ -1,6 +1,6 @@
 """Wiring tests for the native `malariasim abm --gif` path (plan 04).
 
-The wrapper tests fix the argv that the in-process run hands to the Handle (``create_engine_cli``):
+The wrapper tests fix the config dict that the in-process run hands to the Handle (``create_engine_cli``):
 the Handle's constructor is replaced by a recorder, so no engine runs.
 """
 from __future__ import annotations
@@ -26,25 +26,20 @@ class _FakeEngine:
         return False
 
 
-def _record_argv(monkeypatch) -> list[list[str]]:
-    """Replace ``create_engine_cli`` by a recorder; returns the list of argv it received."""
+def _record_config(monkeypatch) -> list[dict]:
+    """Replace ``create_engine_cli`` by a recorder; returns the list of config dicts it received."""
     from mal_core.abm import state_module
 
-    argvs: list[list[str]] = []
+    configs: list[dict] = []
 
     class _Module:
         @staticmethod
-        def create_engine_cli(argv, **_kwargs):
-            argvs.append(list(argv))
+        def create_engine_cli(config, **_kwargs):
+            configs.append(dict(config))
             return _FakeEngine()
 
     monkeypatch.setattr(state_module, "import_state_module", lambda: _Module)
-    return argvs
-
-
-def _value(argv: list[str], flag: str) -> str:
-    """The value that follows ``flag`` in the argv (the flag must be there)."""
-    return argv[argv.index(flag) + 1]
+    return configs
 
 
 def _fake_abm(monkeypatch):
@@ -123,7 +118,7 @@ def test_wrapper_maps_gif_to_default_artifact_path(monkeypatch, tmp_path):
     """`gif=""` (bare flag) becomes `<output_dir>/<aoi>_abm_seedNNNN.gif`."""
     from mal_core.abm import wrapper as wrapper_mod
 
-    argvs = _record_argv(monkeypatch)
+    configs = _record_config(monkeypatch)
     _patch_resolve(monkeypatch, tmp_path)
 
     result = wrapper_mod.run_abm_from_manifest(
@@ -133,19 +128,19 @@ def test_wrapper_maps_gif_to_default_artifact_path(monkeypatch, tmp_path):
     )
 
     assert result["returncode"] == 0
-    (argv,) = argvs
-    gif = _value(argv, "--gif")
+    (cfg,) = configs
+    gif = cfg["gif"]
     assert gif == str(tmp_path / "ghana_abm_seed0007.gif")
-    assert _value(argv, "--gif-every") == "3"
-    assert _value(argv, "--gif-fps") == "5"
-    assert _value(argv, "--gif-max-width") == "720"
+    assert cfg["gif_every"] == 3
+    assert cfg["gif_fps"] == 5
+    assert cfg["gif_max_width"] == 720
     assert Path(gif).suffix == ".gif"
 
 
 def test_wrapper_honours_explicit_gif_path(monkeypatch, tmp_path):
     from mal_core.abm import wrapper as wrapper_mod
 
-    argvs = _record_argv(monkeypatch)
+    configs = _record_config(monkeypatch)
     _patch_resolve(monkeypatch, tmp_path)
 
     explicit = tmp_path / "nested" / "run.gif"
@@ -154,8 +149,8 @@ def test_wrapper_honours_explicit_gif_path(monkeypatch, tmp_path):
         output_dir=tmp_path, data_root=tmp_path, use_lc_artifact=False, gif=str(explicit),
     )
 
-    (argv,) = argvs
-    assert _value(argv, "--gif") == str(explicit)
+    (cfg,) = configs
+    assert cfg["gif"] == str(explicit)
 
 
 def test_wrapper_transmission_sets_trans_log_and_keeps_gif(monkeypatch, tmp_path):
@@ -164,7 +159,7 @@ def test_wrapper_transmission_sets_trans_log_and_keeps_gif(monkeypatch, tmp_path
     required — the binary auto-emits `<stem>_transmission.gif` itself."""
     from mal_core.abm import wrapper as wrapper_mod
 
-    argvs = _record_argv(monkeypatch)
+    configs = _record_config(monkeypatch)
     _patch_resolve(monkeypatch, tmp_path)
 
     wrapper_mod.run_abm_from_manifest(
@@ -173,15 +168,15 @@ def test_wrapper_transmission_sets_trans_log_and_keeps_gif(monkeypatch, tmp_path
         enable_transmission=True,
     )
 
-    (argv,) = argvs
+    (cfg,) = configs
     # Transmission daily-log sibling uses the `_transmission` naming that the
     # binary's automatic `_transmission.gif` also follows.
-    assert _value(argv, "--emit-transmission-log").endswith("_transmission_daily.json")
+    assert cfg["emit_transmission_log"].endswith("_transmission_daily.json")
     # The habitat GIF is still mapped to its default; no extra GIF kwarg.
-    assert _value(argv, "--gif") == str(tmp_path / "ghana_abm_seed0007.gif")
-    # enable_transmission reaches the engine (a switch: no value), which then emits the GIF.
-    assert "--enable-transmission" in argv
-    assert not any(a.startswith("--transmission-gif") for a in argv)
+    assert cfg["gif"] == str(tmp_path / "ghana_abm_seed0007.gif")
+    # enable_transmission reaches the engine as a bool, which then emits the GIF.
+    assert cfg["enable_transmission"] is True
+    assert not any(k.startswith("transmission_gif") for k in cfg)
 
 
 def test_wrapper_without_transmission_omits_trans_artifacts(monkeypatch, tmp_path):
@@ -189,7 +184,7 @@ def test_wrapper_without_transmission_omits_trans_artifacts(monkeypatch, tmp_pat
     therefore emits no `_transmission.gif`)."""
     from mal_core.abm import wrapper as wrapper_mod
 
-    argvs = _record_argv(monkeypatch)
+    configs = _record_config(monkeypatch)
     _patch_resolve(monkeypatch, tmp_path)
 
     wrapper_mod.run_abm_from_manifest(
@@ -197,6 +192,6 @@ def test_wrapper_without_transmission_omits_trans_artifacts(monkeypatch, tmp_pat
         output_dir=tmp_path, data_root=tmp_path, use_lc_artifact=False, gif="",
     )
 
-    (argv,) = argvs
-    assert "--emit-transmission-log" not in argv
-    assert "--enable-transmission" not in argv
+    (cfg,) = configs
+    assert "emit_transmission_log" not in cfg
+    assert "enable_transmission" not in cfg

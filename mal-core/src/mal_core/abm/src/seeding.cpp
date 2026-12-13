@@ -34,6 +34,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <set>
 #include <stdexcept>
 #include <vector>
@@ -342,9 +343,13 @@ GonotrophicState parse_state(const std::string& name, const std::string& path,
     if (name == "BLOOD_FED") return GonotrophicState::BLOOD_FED;
     if (name == "RESTING")  return GonotrophicState::RESTING;
     if (name == "GRAVID")   return GonotrophicState::GRAVID;
+    if (name == "MATE_SEEKING") return GonotrophicState::MATE_SEEKING;
+    if (name == "EGG_MATURING") return GonotrophicState::EGG_MATURING;
+    if (name == "OVIPOSITION_SEEKING") return GonotrophicState::OVIPOSITION_SEEKING;
     scenario_fail(path, where,
                   "unsupported agent state '" + name +
-                  "' (expected TENERAL, HOST_SEEKING, BLOOD_FED, RESTING or GRAVID)");
+                  "' (expected TENERAL, MATE_SEEKING, HOST_SEEKING, BLOOD_FED, RESTING, EGG_MATURING, "
+                  "GRAVID or OVIPOSITION_SEEKING)");
 }
 
 // Stage names: EGG, L1..L4 (LARVA with instar), PUPA.
@@ -469,6 +474,10 @@ ScenarioSpec load_scenario_spec(const std::string& path) {
     } catch (const std::exception& e) {
         throw std::runtime_error("scenario '" + path + "': invalid JSON: " + e.what());
     }
+    return parse_scenario_spec(root, path);
+}
+
+ScenarioSpec parse_scenario_spec(const nlohmann::json& root, const std::string& path) {
     check_keys(root,
                {"id", "mode", "seed", "days", "agents", "aquatic", "humans",
                 "livestock", "overrides", "variants", "expectations",
@@ -745,7 +754,7 @@ ScenarioSpec load_scenario_spec(const std::string& path) {
         for (size_t i = 0; i < root.at("swarm_sites").size(); ++i) {
             const std::string where = "$.swarm_sites[" + std::to_string(i) + "]";
             const Json& sj = root.at("swarm_sites")[i];
-            check_keys(sj, {"id", "x_m", "y_m", "marker_type"}, path, where);
+            check_keys(sj, {"id", "x_m", "y_m", "marker_type", "capacity"}, path, where);
             SwarmSite st;
             const double id = number_field(sj, "id", path, where);
             if (id < 0.0 || id != std::floor(id)) {
@@ -758,6 +767,12 @@ ScenarioSpec load_scenario_spec(const std::string& path) {
                 scenario_fail(path, where + ".marker_type", "required string");
             }
             st.marker_type = sj.at("marker_type").get<std::string>();
+            if (sj.contains("capacity")) {
+                if (!sj.at("capacity").is_number_integer() || sj.at("capacity").get<int64_t>() < 1) {
+                    scenario_fail(path, where + ".capacity", "must be an integer >= 1");
+                }
+                st.capacity = sj.at("capacity").get<int64_t>();
+            }
             if (!sids.insert(st.id).second) scenario_fail(path, where + ".id", "repeated id");
             spec.swarm_sites.push_back(std::move(st));
         }
@@ -779,6 +794,18 @@ ScenarioSpec load_scenario_spec(const std::string& path) {
                 scenario_fail(path, "$.agents[" + std::to_string(i) + "].swarm_site_id",
                               "site " + std::to_string(sid) + " is not in $.swarm_sites");
             }
+        }
+    }
+    {   // the seeding must respect the capacity of each swarm (plan D-capacity, S43d)
+        std::map<int32_t, int64_t> assigned;
+        for (const auto& a : spec.agents)
+            if (a.sex == AdultSex::MALE && a.swarm_site_id >= 0) ++assigned[a.swarm_site_id];
+        for (const auto& st : spec.swarm_sites) {
+            const auto it = assigned.find(st.id);
+            if (st.capacity > 0 && it != assigned.end() && it->second > st.capacity)
+                scenario_fail(path, "$.swarm_sites", "CAPACITY_EXCEEDED: site " + std::to_string(st.id) +
+                              " holds " + std::to_string(it->second) + " males, capacity " +
+                              std::to_string(st.capacity));
         }
     }
     if (root.contains("observe_from_day")) {

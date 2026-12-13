@@ -158,12 +158,12 @@ def test_extra_block_degrees_is_refused_as_the_identity_of_the_artefact(w):
 
 # --------------------------------------------------- ingest: sentinel ---
 def _cli_with_output(w, name, out_dir, days=3):
-    args = ["--aoi", "state-api", "--bbox", ",".join(map(str, w.sut._BBOX)), "--resolution-m", "1000",
-            "--env", str(w.sut._fx / "tiny_env.nc"),
-            "--lc-class-fractions", str(w.sut._fx / "tiny_lc_class_fractions_100m.nc"),
-            "--days", str(days), "--seed", "7", "--year", "2024", "--month", "6",
-            "--heuristic-mode", "oracle", "--output", str(out_dir / "ref.tif")]
-    w.sut._engines[name] = w.sut._call(lambda: w.sut._m.create_engine_cli(args))
+    config = {"aoi": "state-api", "bbox": list(w.sut._BBOX), "resolution_m": 1000,
+              "env": str(w.sut._fx / "tiny_env.nc"),
+              "lc_class_fractions": str(w.sut._fx / "tiny_lc_class_fractions_100m.nc"),
+              "days": days, "seed": 7, "year": 2024, "month": 6,
+              "heuristic_mode": "oracle", "output": str(out_dir / "ref.tif")}
+    w.sut._engines[name] = w.sut._call(lambda: w.sut._m.create_engine_cli(config))
     w.engines.append(name)
     return name
 

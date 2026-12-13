@@ -60,18 +60,19 @@ def write_wind(path: Path, speed: float, days: int = 70) -> Path:
     return path
 
 
-# name -> (wind speed in m/s, extra flags). Light wind lets females land; strong
-# wind exercises the blocked micro-steps.
-CASES: dict[str, tuple[float, list[str]]] = {
-    "plain": (0.25, []),
-    "transmission": (0.25, ["--enable-transmission", "--human-seeding-mode", "uniform-legacy", "--initial-human-prevalence", "0.3",
-                            "--initial-vector-infected-frac", "0.1", "--gif", "{out}/run.gif",
-                            "--gif-every", "5", "--emit-transmission-log", "{out}/tx.json"]),
-    "windy": (3.0, ["--enable-transmission", "--human-seeding-mode", "uniform-legacy", "--initial-human-prevalence", "0.3",
-                    "--initial-vector-infected-frac", "0.1"]),
-    "rollouts": (0.6, ["--n-rollouts", "4", "--enable-transmission",
-                       "--human-seeding-mode", "uniform-legacy", "--initial-human-prevalence", "0.3",
-                       "--initial-vector-infected-frac", "0.1"]),
+# name -> (wind speed in m/s, extra config keys). Light wind lets females land; strong
+# wind exercises the blocked micro-steps. The keys are the run's config names (snake_case); `{out}` is
+# replaced by the case's output folder.
+CASES: dict[str, tuple[float, dict]] = {
+    "plain": (0.25, {}),
+    "transmission": (0.25, {"enable_transmission": True, "human_seeding_mode": "uniform-legacy",
+                            "initial_human_prevalence": 0.3, "initial_vector_infected_frac": 0.1,
+                            "gif": "{out}/run.gif", "gif_every": 5, "emit_transmission_log": "{out}/tx.json"}),
+    "windy": (3.0, {"enable_transmission": True, "human_seeding_mode": "uniform-legacy",
+                    "initial_human_prevalence": 0.3, "initial_vector_infected_frac": 0.1}),
+    "rollouts": (0.6, {"n_rollouts": 4, "enable_transmission": True,
+                       "human_seeding_mode": "uniform-legacy", "initial_human_prevalence": 0.3,
+                       "initial_vector_infected_frac": 0.1}),
 }
 
 
@@ -80,7 +81,7 @@ CASES: dict[str, tuple[float, list[str]]] = {
 # plan: byte-identical to the run before the mechanism existed), so they run with a
 # copy of the constants whose `out_radius_person_m` is 0; the `mobility_*` cases run
 # with the shipped constants and pin the mechanism-on behaviour.
-MOBILITY_CASES: dict[str, tuple[float, list[str]]] = {
+MOBILITY_CASES: dict[str, tuple[float, dict]] = {
     "mobility": (0.25, CASES["transmission"][1]),
     "mobility_windy": (3.0, CASES["windy"][1]),
 }
@@ -105,19 +106,22 @@ def constants_for(name: str, workdir: Path) -> Path:
 ROUND_MODELS = REPO / "mal-core/config/round_models"
 
 
-def heuristic_flags(name: str) -> list[str]:
-    return ["--round-model-dir", str(ROUND_MODELS)] if name in MOBILITY_CASES else ["--heuristic-mode", "oracle"]
+def heuristic_config(name: str) -> dict:
+    return {"round_model_dir": str(ROUND_MODELS)} if name in MOBILITY_CASES else {"heuristic_mode": "oracle"}
 
 
-# Child-process body: builds the engine from the argv (a JSON list on stdin, without the
-# subcommand), runs the days and writes the outputs, as the command line does.
+# Child-process body: builds the engine from the config dict (JSON on stdin). `n_rollouts` is an argument
+# of the binding, not a key of the config; the days are run and the outputs written, as the command line does.
 ENGINE_CASE = """
 import json, sys
 from mal_core.abm.state_module import import_state_module
-argv = json.loads(sys.stdin.read())
-engine = import_state_module().create_engine_cli(argv)
-engine.run_until(int(argv[argv.index("--days") + 1]))
-engine.write_outputs()
+config = json.loads(sys.stdin.read())
+n_rollouts = config.pop("n_rollouts", 1)
+for index in range(n_rollouts):          # one engine per member of the ensemble, seed = seed + index
+    engine = import_state_module().create_engine_cli(config, rollout_index=index, n_rollouts=n_rollouts)
+    engine.run_until(int(config["days"]))
+    engine.write_outputs()
+    del engine                           # the handle closes the run: its logs are complete
 """
 
 
@@ -125,21 +129,22 @@ def run_case(name: str, out: Path, threads: int) -> None:
     speed, extra = CASES[name]
     out.mkdir(parents=True, exist_ok=True)
     wind = write_wind(out.parent / f"wind_{name}.nc", speed)
-    argv = [
-        "--bbox", BBOX, "--crs", "EPSG:4326", "--resolution-m", "1000",
-        "--year", "2024", "--month", "1", "--seed", "42", "--days", "60",
-        "--seeding-mode", "uniform", "--seed-adults-per-patch", "2000",
-        "--seed-immatures-per-patch", "3000",
-        "--env", str(FIXTURES / "tiny_env.nc"),
-        "--lc-class-fractions", str(FIXTURES / "tiny_lc_class_fractions_100m.nc"),
-        "--hosts", str(FIXTURES / "tiny_hosts.nc"), "--wind-field", str(wind),
-        "--emit-cohort-log", str(out / "cohort.json"), "--debug",
-        "--output", str(out / "state.tif"), "--threads", str(threads),
-        *heuristic_flags(name), *[e.replace("{out}", str(out)) for e in extra],
-    ]
+    config = {
+        "bbox": [float(c) for c in BBOX.split(",")], "crs": "EPSG:4326", "resolution_m": 1000,
+        "year": 2024, "month": 1, "seed": 42, "days": 60,
+        "seeding_mode": "uniform", "seed_adults_per_patch": 2000,
+        "seed_immatures_per_patch": 3000,
+        "env": str(FIXTURES / "tiny_env.nc"),
+        "lc_class_fractions": str(FIXTURES / "tiny_lc_class_fractions_100m.nc"),
+        "hosts": str(FIXTURES / "tiny_hosts.nc"), "wind_field": str(wind),
+        "emit_cohort_log": str(out / "cohort.json"), "debug": True,
+        "output": str(out / "state.tif"), "threads": threads,
+        **heuristic_config(name),
+        **{k: (v.replace("{out}", str(out)) if isinstance(v, str) else v) for k, v in extra.items()},
+    }
     env = {**os.environ, "MAL_MODEL_CONSTANTS": str(constants_for(name, out.parent)),
            "OMP_NUM_THREADS": str(threads)}
-    res = subprocess.run([sys.executable, "-c", ENGINE_CASE], input=json.dumps(argv),
+    res = subprocess.run([sys.executable, "-c", ENGINE_CASE], input=json.dumps(config),
                          capture_output=True, text=True, env=env, check=False)
     if res.returncode:
         sys.exit(f"{name}: engine failed ({res.returncode})\n{res.stderr[-2000:]}")

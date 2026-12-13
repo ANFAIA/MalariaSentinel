@@ -2,7 +2,8 @@
 
 ``python -m mal_core.abm.rollout_worker --index I --n-rollouts N`` reads one JSON object on stdin,
 ``{"flags": {...}, "timeout_s": number | null}``, and runs rollout I (0-based) of N through
-``wrapper.run_rollout``. The exit code is the run's (0, 1 or 124); its message goes to stderr.
+``wrapper.run_rollout``. The flags are the run's config dict in JSON: the values keep their types (bool,
+int, float, str; a path arrives as its string), and ``null`` values are dropped by ``wrapper.clean_flags``. The exit code is the run's (0, 1 or 124); its message goes to stderr.
 
 ``launch`` is the one place an ensemble member is started as a process; ``wrapper`` calls it.
 """

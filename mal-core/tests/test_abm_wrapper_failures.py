@@ -3,8 +3,9 @@
 S7: an engine exception on day N gives a non-zero code and a message with «rollout 1» and «día N».
 S9: a time limit stops the run at the end of a completed day (code 124, «timeout», the days done),
     and the process can build and run another engine afterwards.
-S6c: an invalid request (a manifest without its required fields, an AOI that does not exist,
-    ``--days 0``) is refused before the engine is built, with a message that names the problem.
+S6c: an invalid request (a manifest without its required fields, an AOI that does not exist) is refused
+    before the engine is built, with a message that names the problem. The value checks of the run
+    (``--days 0``) are the engine's and are tested with it.
 
 The runs use temporary copies of the synthetic AOI (``_synthetic_aoi.copy_aoi``):
 the real AOI is never written.
@@ -117,19 +118,6 @@ def test_S9_a_second_engine_runs_after_a_timeout(tmp_path):
 
 # ---------------------------------------------------------------- S6c: invalid requests
 
-def test_S6c_days_zero_is_refused_before_the_engine(tmp_path, monkeypatch):
-    from mal_core.abm import wrapper
-
-    harness = _harness()
-    data_root = _copy_aoi(tmp_path)
-    monkeypatch.setattr(wrapper, "run_in_process",
-                        lambda *a, **k: pytest.fail("the engine must not be built"))
-
-    with pytest.raises(ValueError, match="0"):
-        wrapper.run_abm_from_manifest(aoi=harness.AOI_SLUG, data_root=data_root, bbox=harness.AOI_BBOX,
-                                      days=0, output_dir=tmp_path / "out")
-
-
 def test_S6c_unknown_aoi_is_refused_and_named(tmp_path, monkeypatch):
     from mal_core.abm import wrapper
 
@@ -167,11 +155,6 @@ def test_S6c_cli_reports_each_invalid_request_with_nonzero_exit(tmp_path):
     harness = _harness()
     data_root = _copy_aoi(tmp_path)
     runner = CliRunner()
-
-    zero = runner.invoke(app, ["abm", "--aoi", harness.AOI_SLUG, "--data-root", str(data_root),
-                               "--days", "0", "--output-dir", str(tmp_path / "out")])
-    assert zero.exit_code != 0
-    assert "0" in zero.output and "--days" in zero.output
 
     unknown = runner.invoke(app, ["abm", "--aoi", "no-existe-aoi", "--data-root", str(tmp_path / "data"),
                                   "--days", "1", "--output-dir", str(tmp_path / "out")])

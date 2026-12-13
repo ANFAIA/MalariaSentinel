@@ -52,10 +52,18 @@ struct PoolArtifact {
 };
 
 /// Reads and validates the artefact. Throws std::runtime_error with a message
-/// that names the file when: the file is missing or unreadable, a required
-/// variable/attribute is absent, `contract_version != expected_version`,
-/// the shape is wrong, or any block's counts sum to more than 100.
+/// that names the file and the failed check when: the file is missing or
+/// unreadable, global `contract` is not 'habitat', a required variable or
+/// attribute is absent, `contract_version != expected_version`, the dimensions
+/// are not (block_y, block_x, class=9), `class_count` is not uint8, or any
+/// block's counts sum to more than 100.
 PoolArtifact read_pool_artifact(const std::string& path,
                                 const std::string& expected_version = kPoolArtifactVersion);
+
+/// Validates the 100 m class-count artefact at `path` against the contract
+/// `habitat` (version kPoolArtifactVersion) with every check of
+/// read_pool_artifact, without building the pool world. Throws
+/// std::runtime_error with the same messages as the reader.
+void validate_lc_artifact(const std::string& path);
 
 }  // namespace mal_abm_fast

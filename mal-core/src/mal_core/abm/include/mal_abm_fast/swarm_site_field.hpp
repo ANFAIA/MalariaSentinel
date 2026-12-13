@@ -41,6 +41,7 @@ struct SwarmSite {
     double x_m = 0.0;
     double y_m = 0.0;
     std::string marker_type;
+    int64_t capacity = 0;   // males the site holds; 0 = drawn from the size law
 };
 
 /// Immutable set of swarm sites with a spatial index (hash grid).

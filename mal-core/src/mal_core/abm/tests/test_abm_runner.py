@@ -3,7 +3,7 @@
 These tests verify the *flag plumbing* and *chunking logic* without
 requiring a compiled C++ binary or real geospatial data. The default route runs the engine in
 this process through the ``mal_abm_state`` Handle: the tests replace the Handle's constructor by a
-recorder (``create_engine_cli``), so the argv is fixed and no engine runs.
+recorder (``create_engine_cli``), so the config dict is fixed and no engine runs.
 """
 from __future__ import annotations
 
@@ -28,41 +28,36 @@ class _FakeEngine:
         return False
 
 
-def _record_argv(monkeypatch) -> list[list[str]]:
-    """Replace ``create_engine_cli`` by a recorder; returns the list of argv it received."""
+def _record_config(monkeypatch) -> list[dict]:
+    """Replace ``create_engine_cli`` by a recorder; returns the list of config dicts it received."""
     from mal_core.abm import state_module
 
-    argvs: list[list[str]] = []
+    configs: list[dict] = []
 
     class _Module:
         @staticmethod
-        def create_engine_cli(argv, **_kwargs):
-            argvs.append(list(argv))
+        def create_engine_cli(config, **_kwargs):
+            configs.append(dict(config))
             return _FakeEngine()
 
     monkeypatch.setattr(state_module, "import_state_module", lambda: _Module)
-    return argvs
-
-
-def _value(argv: list[str], flag: str) -> str:
-    """The value that follows ``flag`` in the argv (the flag must be there)."""
-    return argv[argv.index(flag) + 1]
+    return configs
 
 # ── Flag plumbing ─────────────────────────────────────────────────
 
 class TestFlagPlumbing:
-    """Verify that flags reach the engine (the argv of create_engine_cli) correctly."""
+    """Verify that flags reach the engine (the config of create_engine_cli) correctly."""
 
     def test_run_abm_passes_snapshot_every(self, monkeypatch):
         """run_abm() should include snapshot_every in flags."""
         from mal_core.abm.runner import run_abm
 
-        argvs = _record_argv(monkeypatch)
+        configs = _record_config(monkeypatch)
         result = run_abm(aoi="ghana", year=2024, month=1, days=7, seed=1, snapshot_every=1)
 
         assert result["returncode"] == 0, result["stderr"]
-        (argv,) = argvs
-        assert _value(argv, "--snapshot-every") == "1"
+        (cfg,) = configs
+        assert cfg["snapshot_every"] == 1
 
     def test_run_abm_passes_timeout(self):
         """run_abm()'s timeout reaches the in-process run as its time limit."""
@@ -88,41 +83,43 @@ class TestFlagPlumbing:
                 )
                 assert out.exists()
 
-    def test_run_abm_rejects_bad_days(self):
-        """days out of range should raise ValueError."""
+
+# ── Config of the Handle (typed values) ──────────────────────────
+
+class TestFlagsToHandleConfig:
+    """The flags of the in-process run reach create_engine_cli as typed values in its config dict."""
+
+    def test_bool_flag_true_is_passed_as_true(self, monkeypatch):
+        """A boolean flag reaches the config as a bool."""
         from mal_core.abm.runner import run_abm
 
-        with pytest.raises(ValueError, match="days must be"):
-            run_abm(aoi="ghana", days=0)
-        with pytest.raises(ValueError, match="days must be"):
-            run_abm(aoi="ghana", days=732)
-
-
-# ── Argv of the Handle (flag formatting) ─────────────────────────
-
-class TestFlagsToHandleArgv:
-    """Test the flag-to-argv conversion of the in-process run (the argv create_engine_cli receives)."""
-
-    def test_bool_flag_true(self, monkeypatch):
-        """Boolean True should produce --flag (no value)."""
-        from mal_core.abm.runner import run_abm
-
-        argvs = _record_argv(monkeypatch)
+        configs = _record_config(monkeypatch)
         run_abm(aoi="ghana", debug=True, days=7)
 
-        (argv,) = argvs
-        assert "--debug" in argv
-        assert _value(argv, "--days") == "7"
+        (cfg,) = configs
+        assert cfg["debug"] is True
+        assert cfg["days"] == 7
 
-    def test_snapshot_every_in_flags(self, monkeypatch):
-        """snapshot_every should appear as --snapshot-every in the argv."""
+    def test_bool_flag_false_is_passed_as_false(self, monkeypatch):
+        """A boolean False is a value of the config (the binding checks it), not an absent key."""
         from mal_core.abm.runner import run_abm
 
-        argvs = _record_argv(monkeypatch)
+        configs = _record_config(monkeypatch)
+        run_abm(aoi="ghana", debug=False, days=7)
+
+        (cfg,) = configs
+        assert cfg["debug"] is False
+
+    def test_snapshot_every_in_flags(self, monkeypatch):
+        """snapshot_every should reach the config as snapshot_every."""
+        from mal_core.abm.runner import run_abm
+
+        configs = _record_config(monkeypatch)
         run_abm(aoi="ghana", snapshot_every=1, days=7)
 
-        (argv,) = argvs
-        assert _value(argv, "--snapshot-every") == "1"
+        (cfg,) = configs
+        assert cfg["snapshot_every"] == 1
+        assert "n_rollouts" not in cfg
 
 
 # ── run_abm_from_manifest snapshot_every ─────────────────────────
@@ -131,10 +128,10 @@ class TestManifestWrapper:
     """Test that run_abm_from_manifest includes snapshot_every."""
 
     def test_snapshot_every_default_in_flags(self, monkeypatch):
-        """Default snapshot_every=1 should be in the argv the engine receives."""
+        """Default snapshot_every=1 should be in the config the engine receives."""
         from mal_core.abm.wrapper import run_abm_from_manifest
 
-        argvs = _record_argv(monkeypatch)
+        configs = _record_config(monkeypatch)
         out_dir = None
         with tempfile.TemporaryDirectory() as tmp, \
                 patch("mal_core.download.manifest.validate_completeness", return_value=[]), \
@@ -148,5 +145,10 @@ class TestManifestWrapper:
             )
 
         assert result["returncode"] == 0, result["stderr"]
-        (argv,) = argvs
-        assert _value(argv, "--snapshot-every") == "1"
+        (cfg,) = configs
+        assert cfg["snapshot_every"] == 1
+        assert cfg["aoi"] == "ghana"
+        assert cfg["bbox"] == [-3.5, 4.5, 1.5, 11.5]      # the catalog grid, sent with every catalog run
+        assert cfg["resolution_m"] == 1000
+        assert cfg["scale"] == "regional"
+        assert all(v is not None for v in cfg.values())

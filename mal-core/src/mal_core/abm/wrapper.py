@@ -13,7 +13,6 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable
 
-from .argv import argv_from_flags          # noqa: F401  (re-exported: the run's argv builder)
 from .rollout_worker import launch as _launch_process
 from .state_module import create_engine_cli_with_cause
 
@@ -23,6 +22,40 @@ log = logging.getLogger(__name__)
 DEFAULT_ROUND_MODEL_DIR = Path(__file__).resolve().parents[3] / "config" / "round_models"
 
 
+def _bbox_array(value: Any) -> Any:
+    """``bbox`` as the engine takes it: an array of four numbers [W, S, E, N].
+
+    A command-line string ``"W,S,E,N"`` is split; a tuple becomes a list. A value that is not four numbers
+    is returned as it came, so the engine names the key that is wrong."""
+    if isinstance(value, str):
+        try:
+            return [float(part) for part in value.split(",")]
+        except ValueError:
+            return value
+    if isinstance(value, tuple):
+        return list(value)
+    return value
+
+
+def clean_flags(flags: dict[str, Any]) -> dict[str, Any]:
+    """The config dict the engine receives from a flag dict.
+
+    Drops the keys whose value is ``None`` (the binding refuses a ``None`` value) and ``n_rollouts`` (it is
+    an argument of ``create_engine_cli``, not a key of the dict). Paths become strings, ``bbox`` an array of
+    four numbers; every other value keeps its type (bool, int, float, str) for the binding to check.
+    """
+    config: dict[str, Any] = {}
+    for key, value in flags.items():
+        if key == "n_rollouts" or value is None:
+            continue
+        if isinstance(value, Path):
+            value = str(value)
+        elif key == "bbox":
+            value = _bbox_array(value)
+        config[key] = value
+    return config
+
+
 def run_in_process(
     flags: dict[str, Any],
     timeout_s: float | None = None,
@@ -30,7 +63,7 @@ def run_in_process(
 ) -> dict[str, Any]:
     """Run one simulation in this process, through the ``mal_abm_state`` Handle.
 
-    The engine is built from the same argv the command line takes (``create_engine_cli``), its days
+    The engine is built from the config dict of the run (``create_engine_cli``), its days
     are run one by one and the final outputs are written by the code of the command line. Returns
     ``stdout``, ``stderr`` and ``returncode``.
 
@@ -63,10 +96,10 @@ def run_rollout(
 ) -> dict[str, Any]:
     """Run rollout ``index`` (0-based) of an ensemble of ``n_rollouts`` (1 = the single run), in this process.
 
-    The engine is created with ``create_engine_cli(argv, rollout_index=index, n_rollouts=n_rollouts)``:
-    the binding applies the seed ``--seed + index`` and the member's file names. ``n_rollouts`` is not
-    part of the argv (the binding refuses it there). Messages name the rollout 1-based, as
-    ``rollout <index+1>``. See ``run_in_process`` for the return shape and the failures.
+    The engine is created with ``create_engine_cli(config, rollout_index=index, n_rollouts=n_rollouts)``,
+    where ``config = clean_flags(flags)``: the binding applies the seed ``seed + index`` and the member's
+    file names. ``n_rollouts`` is not a key of the config (the binding refuses it there). Messages name the
+    rollout 1-based, as ``rollout <index+1>``. See ``run_in_process`` for the return shape and the failures.
     """
     from mal_core.abm.state_module import import_state_module
 
@@ -75,9 +108,9 @@ def run_rollout(
     now = clock or time.monotonic
     started = now()
     label = f"rollout {index + 1}"
-    argv = argv_from_flags({k: v for k, v in flags.items() if k != "n_rollouts"})
+    config = clean_flags(flags)
     try:
-        engine = create_engine_cli_with_cause(module, argv, rollout_index=index, n_rollouts=n_rollouts)
+        engine = create_engine_cli_with_cause(module, config, rollout_index=index, n_rollouts=n_rollouts)
     except RuntimeError as exc:
         return {"stdout": "", "stderr": f"{label}: no arrancó el motor: {exc}", "returncode": 1}
 
@@ -145,21 +178,19 @@ def _run_ensemble(flags: dict[str, Any], n_rollouts: int, timeout_s: float | Non
     return {"stdout": "", "stderr": "\n".join(messages), "returncode": code if code > 0 else 1}
 
 
-def validate_request(aoi: str, days: int, data_root: Path | None) -> None:
+def validate_request(aoi: str, data_root: Path | None) -> None:
     """Refuse an invalid request before any engine exists. Each message names what is wrong.
 
-    Checks the day count, that the AOI exists (catalog slug or a manifest under the data root),
-    and that its manifest has the fields the ABM reads (``aoi``, ``datasets``) and declares every
-    dataset the ABM requires: the ``INGEST_ARTIFACTS`` with ``required_for_abm=True`` of the download
-    catalog (``env``, ``host_static``). The land-cover artefact is not checked here: a scenario run
-    may go without it, and ``run_abm_from_manifest`` checks it where it is used.
+    Checks that the AOI exists (catalog slug or a manifest under the data root), and that its manifest
+    has the fields the ABM reads (``aoi``, ``datasets``) and declares every dataset the ABM requires: the
+    ``INGEST_ARTIFACTS`` with ``required_for_abm=True`` of the download catalog (``env``, ``host_static``).
+    The land-cover artefact is not checked here: a scenario run may go without it, and
+    ``run_abm_from_manifest`` resolves it where it is used. The value ranges and the types of the run
+    (days, month, ...) are checked by the engine, not here.
     """
     from mal_commonlib.aoi import AOI
     from mal_core.download.catalog import INGEST_ARTIFACTS
     from mal_core.download.manifest import DATA_ROOT
-
-    if isinstance(days, bool) or not isinstance(days, int) or days < 1:
-        raise ValueError(f"--days debe ser un entero de al menos 1 (recibido: {days})")
 
     root = data_root or DATA_ROOT
     manifest_path = Path(root) / aoi / "manifest.json"
@@ -216,9 +247,10 @@ def run_abm_from_manifest(
     Reads manifest, validates completeness, resolves paths, then runs the
     simulation in this process through the ``mal_abm_state`` Handle (``run_in_process``).
 
-    Invalid requests (``days < 1``, an AOI that does not exist, a manifest without its required
-    fields) raise ``ValueError`` before the engine is built. ``timeout`` (seconds) is the time limit
-    of the in-process run: see ``run_in_process``; ``clock`` is its test seam.
+    Invalid requests (an AOI that does not exist, a manifest without its required fields) raise
+    ``ValueError`` before the engine is built; the value checks of the run (``days``, ``month``, ...) are
+    made by the engine. ``timeout`` (seconds) is the time limit of the in-process run: see
+    ``run_in_process``; ``clock`` is its test seam.
 
     ``scenario`` selects one declared scenario definition (manifest key
     ``scenario:<id>``) and is forwarded to the binary as ``--scenario``. It is
@@ -229,10 +261,9 @@ def run_abm_from_manifest(
 
     ``use_lc_artifact`` forwards the 100 m land-cover class-count artefact
     (manifest key ``lc_class_fractions_100m``, contract ``habitat`` 5.0) as
-    ``--lc-class-fractions``, after validating that it exists and carries the
-    expected contract version. The default (None) passes the artefact, except
-    for a scenario run on an AOI without one (a pool scenario declares its pools explicitly; the
-    engine fails if it does not). True forces it, False never passes it.
+    ``lc_class_fractions``; the engine checks the file and its contract. The default (None) passes the
+    artefact, except for a scenario run on an AOI without one (a pool scenario declares its pools
+    explicitly; the engine fails if it does not). True forces it, False never passes it.
 
     When ``enable_transmission`` is true, the binary also writes a versioned
     per-run JSONL debug artifact beside its automatic transmission GIF:
@@ -248,7 +279,7 @@ def run_abm_from_manifest(
     from mal_core.download.manifest import validate_completeness
 
     data_root = Path(data_root) if data_root else None
-    validate_request(aoi, days, data_root)
+    validate_request(aoi, data_root)
     complete = validate_completeness(aoi, data_root=data_root)
     if complete:  # non-empty list = missing files
         raise FileNotFoundError(
@@ -258,17 +289,19 @@ def run_abm_from_manifest(
 
     data_dir = (data_root or Path("data")) / aoi
 
-    # The C++ engine only knows "ghana" natively; for any other catalog slug
-    # forward the aois.yaml bbox/resolution/scale. Custom slugs keep using the
-    # caller-provided --bbox.
-    catalog_aoi = None
-    if not kwargs.get("bbox"):
-        try:
-            from mal_commonlib.aoi import AOI
+    # The grid of the run comes from the catalog (aois.yaml) for every catalog slug, so the engine never
+    # needs an AOI of its own. A slug outside the catalog must come with its bbox from the caller.
+    from mal_commonlib.aoi import AOI
 
-            catalog_aoi = AOI.from_slug(str(aoi))
-        except ValueError:
-            catalog_aoi = None
+    try:
+        catalog_aoi = AOI.from_slug(str(aoi))
+    except ValueError:
+        catalog_aoi = None
+    if catalog_aoi is None and not kwargs.get("bbox"):
+        raise ValueError(
+            f"el AOI '{aoi}' no es un slug del catálogo (aois.yaml) y no se pasó bbox: "
+            "un AOI fuera del catálogo necesita su bbox (y resolution_m y scale)"
+        )
 
     env_path = resolve(
         aoi, INGEST_ARTIFACTS["env"].key, year=year,
@@ -316,11 +349,11 @@ def run_abm_from_manifest(
     flags["emit_cohort_log"] = str(cohort_log)
 
     if catalog_aoi is not None:
-        flags["bbox"] = ",".join(f"{coord:g}" for coord in catalog_aoi.bbox)
+        flags["bbox"] = [float(coord) for coord in catalog_aoi.bbox]
         flags["resolution_m"] = catalog_aoi.resolution_m
         flags["scale"] = catalog_aoi.scale.value
 
-    if kwargs.get("enable_transmission") or kwargs.get("enable-transmission"):
+    if kwargs.get("enable_transmission"):
         trans_log = kwargs.pop("emit_transmission_log", None) or kwargs.pop("transmission_log", None)
         if trans_log is None:
             trans_log = output_dir / f"{aoi}_abm_seed{seed:04d}_transmission_daily.json"
@@ -328,8 +361,6 @@ def run_abm_from_manifest(
 
     pass_artifact = True if use_lc_artifact is None else use_lc_artifact
     if pass_artifact:
-        from mal_core.ingest.daily_nc import validate_lc_class_fractions_100m
-
         lc_path = resolve(
             aoi, INGEST_ARTIFACTS["lc_class_fractions_100m"].key,
             data_dir=data_dir, data_root=data_root,
@@ -343,7 +374,6 @@ def run_abm_from_manifest(
                 f"with mal_core.ingest.daily_nc.build_lc_class_fractions_100m."
             )
         if pass_artifact:
-            validate_lc_class_fractions_100m(lc_path)
             flags["lc_class_fractions"] = lc_path
 
     if hosts_path:

@@ -34,7 +34,7 @@ def _scenario(w, name, days, **flags):
 
 
 def _register(w, name, spec):
-    w.sut._engines[name] = w.sut._call(lambda: w.sut._m.create_engine(spec))
+    w.sut._engines[name] = w.sut._call(lambda: w.sut._m.create_engine_cli(w.sut._world_config(spec)))
     w.engines.append(name)
     return name
 

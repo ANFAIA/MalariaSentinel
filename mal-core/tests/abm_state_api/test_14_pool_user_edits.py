@@ -122,12 +122,12 @@ def test_user_pool_added_then_removed_is_not_touched_by_the_pool_law(w):
 def _cli_on_a_taller_aoi(w, name, out_dir):
     """The command line on the tiny environment (8 x 8 cells) with an AOI of 9 rows of 1 km: the pools are indexed on
     the grid of the environment, and the AOI accepts positions up to 9 km north."""
-    args = ["--aoi", "state-api", "--bbox", "0.0,0.0,0.0719,0.0810", "--resolution-m", "1000",
-            "--env", str(w.sut._fx / "tiny_env.nc"),
-            "--lc-class-fractions", str(w.sut._fx / "tiny_lc_class_fractions_100m.nc"),
-            "--days", "3", "--seed", "7", "--year", "2024", "--month", "6",
-            "--heuristic-mode", "oracle", "--output", str(out_dir / "ref.tif")]
-    w.sut._engines[name] = w.sut._call(lambda: w.sut._m.create_engine_cli(args))
+    config = {"aoi": "state-api", "bbox": [0.0, 0.0, 0.0719, 0.0810], "resolution_m": 1000,
+              "env": str(w.sut._fx / "tiny_env.nc"),
+              "lc_class_fractions": str(w.sut._fx / "tiny_lc_class_fractions_100m.nc"),
+              "days": 3, "seed": 7, "year": 2024, "month": 6,
+              "heuristic_mode": "oracle", "output": str(out_dir / "ref.tif")}
+    w.sut._engines[name] = w.sut._call(lambda: w.sut._m.create_engine_cli(config))
     w.engines.append(name)
     return name
 

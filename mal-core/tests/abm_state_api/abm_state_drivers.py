@@ -266,23 +266,65 @@ class BindingStateApi(EmptyStateApi):
 
     def create_engine_cli(self, name, days=3, seed=7, **flags):
         """The engine of the command line (create_engine_cli) on the fixtures of the reference field. Each keyword
-        is a command-line option (underscores become dashes); a boolean is a switch passed only when true."""
+        is a key of the config dict (the run's flag names in snake_case); a boolean is passed as its value."""
         import tempfile
         from pathlib import Path
 
+        from mal_core.abm.wrapper import clean_flags
+
         out = Path(tempfile.mkdtemp(prefix="cli_engine_"))
-        args = ["--aoi", "state-api", "--bbox", ",".join(map(str, self._BBOX)), "--resolution-m", "1000",
-                "--env", str(self._fx / "tiny_env.nc"),
-                "--lc-class-fractions", str(self._fx / "tiny_lc_class_fractions_100m.nc"),
-                "--days", str(days), "--seed", str(seed), "--year", "2024", "--month", "6",
-                "--heuristic-mode", "oracle", "--output", str(out / "ref.tif")]
-        for key, value in flags.items():
-            if isinstance(value, bool):
-                if value:
-                    args.append("--" + key.replace("_", "-"))
-            else:
-                args += ["--" + key.replace("_", "-"), str(value)]
-        self._engines[name] = self._call(lambda: self._m.create_engine_cli(args))
+        config = {"aoi": "state-api", "bbox": list(self._BBOX), "resolution_m": 1000,
+                  "env": str(self._fx / "tiny_env.nc"),
+                  "lc_class_fractions": str(self._fx / "tiny_lc_class_fractions_100m.nc"),
+                  "days": days, "seed": seed, "year": 2024, "month": 6,
+                  "heuristic_mode": "oracle", "output": str(out / "ref.tif")}
+        config.update(flags)
+        config = clean_flags(config)
+        self._engines[name] = self._call(lambda: self._m.create_engine_cli(config))
+
+    @staticmethod
+    def _world_config(spec: dict) -> dict:
+        """The single-constructor form of a minimal spec: a config dict with an inline `world`. Everything the
+        retired create_engine(spec) fixed implicitly is explicit here (oracle heuristic, mobility and transmission
+        off, the moisture index, the pool type, the default area and xi of a pool, the default stage)."""
+        def pool(p):
+            return {"x": p["x"], "y": p["y"], "area_m2": p.get("area_m2", 100.0), "xi": p.get("xi", 0.0), "type": "Open"}
+
+        def aquatic(a):
+            stage = a.get("stage", "egg")
+            e = {"stage": stage, "count": a["count"], "pool": a["pool"], "development": a.get("development", 0.0)}
+            if stage == "larva":
+                e["instar"] = a.get("instar", 1)
+            return e
+
+        def adult(a):
+            e = dict(a)
+            e.setdefault("sex", "female")
+            return e
+
+        world = {"bbox": spec["bbox"], "z_fixed": spec.get("z_fixed", 1.0),
+                 "pools": [pool(p) for p in spec.get("pools", [])],
+                 "aquatic": [aquatic(a) for a in spec.get("aquatic", [])],
+                 "swarm_sites": [{"x": w["x"], "y": w["y"], "capacity": w.get("capacity", 100)}
+                                 for w in spec.get("swarm_sites", [])],
+                 "adults": [adult(a) for a in spec.get("adults", [])],
+                 "people": list(spec.get("people", []))}
+        if spec.get("population_limit"):
+            world["population_limit"] = spec["population_limit"]
+        config = {"world": world, "env": spec["env_path"], "seed": spec["seed"], "days": spec["days"],
+                  "year": spec.get("year", 2024), "month": spec.get("month", 1),
+                  "resolution_m": spec.get("resolution_m", 1000), "heuristic_mode": "oracle",
+                  "mobility": bool(spec.get("mobility", False)),
+                  "enable_transmission": bool(spec.get("transmission", False))}
+        if spec.get("transmission"):
+            config["enable_immunity"] = bool(spec.get("immunity", False))
+        if spec.get("threads"):
+            config["threads"] = spec["threads"]
+        if spec.get("hosts_path"):
+            config["hosts"] = spec["hosts_path"]
+        if spec.get("wind_field_path"):
+            config["wind_field"] = spec["wind_field_path"]
+        return config
 
     def create_engine(self, name, profile="reference", seed=7, days=30, **options):
         if options.pop("wide", False):
@@ -333,7 +375,8 @@ class BindingStateApi(EmptyStateApi):
             uv = options["wind_migration"]
             u, v = (uv["u"], uv["v"]) if isinstance(uv, dict) else (3.0, 0.0)
             spec["wind_field_path"] = self._wind_field(float(u), float(v))
-        self._engines[name] = self._call(lambda: self._m.create_engine(spec))
+        config = self._world_config(spec)
+        self._engines[name] = self._call(lambda: self._m.create_engine_cli(config))
 
     _TEXT = {
         "RUN_IN_PROGRESS": "la ejecución está en marcha",
@@ -428,7 +471,7 @@ class BindingStateApi(EmptyStateApi):
         return {"completed_days": e.completed_days(), "items": items, "mark": mark}
 
     def constants_inventory(self):
-        e = next(iter(self._engines.values()), None) or self._m.create_engine(self._spec("reference", 7, 1))
+        e = next(iter(self._engines.values()), None) or self._m.create_engine_cli(self._world_config(self._spec("reference", 7, 1)))
         return e.read_constants()
 
     def _read_constant(self, e, filt):

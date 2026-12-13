@@ -70,6 +70,11 @@ PoolArtifact read_pool_artifact(const std::string& path, const std::string& expe
     NcFile f;
     check(nc_open(path.c_str(), NC_NOWRITE, &f.id), path, "cannot open as NetCDF");
 
+    const std::string contract = read_text_attr(f.id, path, "contract");
+    if (contract != "habitat") {
+        fail(path, "global attribute 'contract' is '" + contract + "', expected 'habitat'");
+    }
+
     PoolArtifact out;
     out.contract_version = read_text_attr(f.id, path, "contract_version");
     if (out.contract_version != expected_version) {
@@ -89,6 +94,16 @@ PoolArtifact read_pool_artifact(const std::string& path, const std::string& expe
     check(nc_inq_var(f.id, varid, nullptr, &xtype, &ndims, dimids, nullptr), path,
           "cannot inspect 'class_count'");
     if (ndims != 3) fail(path, "'class_count' must have 3 dimensions (block_y, block_x, class)");
+    std::string dim_names[3];
+    for (int d = 0; d < 3; ++d) {
+        char name[NC_MAX_NAME + 1] = {};
+        check(nc_inq_dimname(f.id, dimids[d], name), path, "cannot read dimension name");
+        dim_names[d] = name;
+    }
+    if (dim_names[0] != "block_y" || dim_names[1] != "block_x" || dim_names[2] != "class") {
+        fail(path, "'class_count' dimensions are (" + dim_names[0] + ", " + dim_names[1] + ", " +
+                       dim_names[2] + "), expected (block_y, block_x, class)");
+    }
     if (xtype != NC_UBYTE) fail(path, "'class_count' must be uint8");
     size_t dims[3] = {0, 0, 0};
     for (int d = 0; d < 3; ++d) {
@@ -114,6 +129,12 @@ PoolArtifact read_pool_artifact(const std::string& path, const std::string& expe
         }
     }
     return out;
+}
+
+void validate_lc_artifact(const std::string& path) {
+    // Same checks as the reader, without any use of the counts beyond the
+    // block-sum check: the pools are not built.
+    (void)read_pool_artifact(path, kPoolArtifactVersion);
 }
 
 }  // namespace mal_abm_fast

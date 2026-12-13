@@ -377,10 +377,10 @@ TEST(ScenarioSeeding, InvalidAgentSexIsRejected) {
 }
 
 TEST(ScenarioSeeding, InvalidAgentStateIsRejected) {
-    // A valid enum value the loader does not support (MATE_SEEKING) and an
+    // A valid enum value the loader does not support (PROBING) and an
     // unknown name must both fail, with the path of the state field.
     const std::string unsupported = load_error("state_mate",
-        R"({"id":"s","seed":1,"days":1,"agents":[{"x":0,"y":0,"sex":"FEMALE","state":"MATE_SEEKING"}]})");
+        R"({"id":"s","seed":1,"days":1,"agents":[{"x":0,"y":0,"sex":"FEMALE","state":"PROBING"}]})");
     EXPECT_NE(unsupported.find("$.agents[0].state"), std::string::npos) << unsupported;
     EXPECT_NE(unsupported.find("unsupported agent state"), std::string::npos) << unsupported;
 

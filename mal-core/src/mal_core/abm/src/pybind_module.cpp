@@ -35,6 +35,9 @@
 #include <set>
 #include <functional>
 #include "mal_abm_fast/run_cli.hpp"
+#include "mal_abm_fast/run_config.hpp"
+#include <nlohmann/json.hpp>
+#include <optional>
 #include "mal_abm_fast/pool_oviposition.hpp"
 #include <cmath>
 
@@ -467,139 +470,34 @@ ModelConfig pristine_config() {
     return parse_config_file(resolve_config_path());
 }
 
-std::unique_ptr<Handle> create_engine(const py::dict& spec) {
-    std::lock_guard<std::mutex> cfg_lock(Handle::cfg_mutex());
-    mutable_config_for_state_api() = pristine_config();
-    AOI aoi;
-    const auto bbox = spec["bbox"].cast<std::vector<double>>();   // west, south, east, north
-    aoi.west = bbox.at(0); aoi.south = bbox.at(1); aoi.east = bbox.at(2); aoi.north = bbox.at(3);
-    aoi.crs = "EPSG:4326";
-    aoi.slug = get<std::string>(spec, "slug", "state-api");
-    aoi.resolution_m = get<int>(spec, "resolution_m", 1000);
-    aoi.scale = "regional";
-
-    auto sc = std::make_shared<ScenarioSpec>();
-    sc->id = aoi.slug;
-    sc->mode = "report";
-    sc->seed = spec["seed"].cast<uint64_t>();
-    sc->days = spec["days"].cast<int>();
-    if (spec.contains("z_fixed") && spec["z_fixed"].is_none()) sc->z_fixed.reset();   // moisture follows the climate rain
-    else sc->z_fixed = get<double>(spec, "z_fixed", 1.0);
-    uint32_t pid = 0;
-    for (auto item : get<py::list>(spec, "pools", py::list())) {
-        auto p = item.cast<py::dict>();
-        ScenarioPool pool;
-        pool.id = pid++;
-        pool.x = p["x"].cast<double>();
-        pool.y = p["y"].cast<double>();
-        pool.area_m2 = get<double>(p, "area_m2", 100.0);
-        pool.xi = get<double>(p, "xi", 0.0);
-        pool.type = PoolType::Open;
-        sc->pools.push_back(pool);
+// A Python value as a typed JSON value (no text in between): bool, int, float, str, list, dict, None.
+nlohmann::json py_to_json(const py::handle& v, const std::string& where) {
+    using J = nlohmann::json;
+    if (v.is_none()) return J(nullptr);
+    if (py::isinstance<py::bool_>(v)) return J(v.cast<bool>());
+    if (py::isinstance<py::int_>(v)) {
+        try { return J(v.cast<int64_t>()); }
+        catch (const py::cast_error&) { throw std::runtime_error("config: '" + where + "' is an integer out of range"); }
     }
-    for (auto item : get<py::list>(spec, "aquatic", py::list())) {
-        auto a = item.cast<py::dict>();
-        ScenarioAquatic aq;
-        const std::string st = get<std::string>(a, "stage", "egg");
-        aq.stage = st == "pupa" ? AquaticStage::PUPA : (st == "larva" ? AquaticStage::LARVA : AquaticStage::EGG);
-        aq.instar = static_cast<uint8_t>(get<int>(a, "instar", aq.stage == AquaticStage::LARVA ? 1 : 0));
-        aq.development = static_cast<float>(get<double>(a, "development", 0.0));
-        aq.count = a["count"].cast<int64_t>();
-        aq.pool_id = a["pool"].cast<int64_t>();
-        sc->aquatic.push_back(aq);
-    }
-    int32_t sid = 0;
-    std::vector<int64_t> capacities;
-    for (auto item : get<py::list>(spec, "swarm_sites", py::list())) {
-        auto w = item.cast<py::dict>();
-        SwarmSite site;
-        site.id = sid++;
-        site.x_m = w["x"].cast<double>();
-        site.y_m = w["y"].cast<double>();
-        site.marker_type = "state-api";
-        sc->swarm_sites.push_back(site);
-        capacities.push_back(get<int64_t>(w, "capacity", 100));
-    }
-    for (auto item : get<py::list>(spec, "adults", py::list())) {
-        auto a = item.cast<py::dict>();
-        ScenarioAgent ag;
-        if (a.contains("lat") && a.contains("lon")) {
-            // Metric convention (plan §2, P1b): the east-west scale uses the cosine of the point's own latitude.
-            const double lat = a["lat"].cast<double>(), lon = a["lon"].cast<double>();
-            const double mpd = kMetresPerDegLat();
-            ag.x = (lon - aoi.west) * mpd * std::cos(lat * M_PI / 180.0);
-            ag.y = (lat - aoi.south) * mpd;
-        } else {
-            ag.x = a["x"].cast<double>();
-            ag.y = a["y"].cast<double>();
+    if (py::isinstance<py::float_>(v)) return J(v.cast<double>());
+    if (py::isinstance<py::str>(v)) return J(v.cast<std::string>());
+    if (py::isinstance<py::dict>(v)) {
+        J o = J::object();
+        for (auto kv : v.cast<py::dict>()) {
+            if (!py::isinstance<py::str>(kv.first)) throw std::runtime_error("config: '" + where + "' has a key that is not a string");
+            const std::string k = kv.first.cast<std::string>();
+            o[k] = py_to_json(kv.second, where.empty() ? k : where + "." + k);
         }
-        ag.sex = get<std::string>(a, "sex", "female") == "male" ? AdultSex::MALE : AdultSex::FEMALE;
-        ag.state = parse_state(get<std::string>(a, "state", "HOST_SEEKING"));
-        ag.age_days = get<int>(a, "age_days", 0);
-        ag.inseminated = get<bool>(a, "inseminated", false);
-        ag.swarm_site_id = get<int>(a, "swarm_site", kSwarmSitePending);
-        sc->agents.push_back(ag);
+        return o;
     }
-    for (auto item : get<py::list>(spec, "people", py::list())) {
-        auto h = item.cast<py::dict>();
-        ScenarioHuman hs;
-        hs.x = h["x"].cast<double>();
-        hs.y = h["y"].cast<double>();
-        hs.state = get<std::string>(h, "state", "SUSCEPTIBLE");
-        hs.timer_days = get<double>(h, "timer_days", 0.0);
-        sc->humans.push_back(hs);
+    if (py::isinstance<py::list>(v) || py::isinstance<py::tuple>(v)) {
+        J a = J::array();
+        size_t i = 0;
+        for (auto item : v) a.push_back(py_to_json(item, where + "[" + std::to_string(i++) + "]"));
+        return a;
     }
-    {   // the seeding must respect the capacity of each swarm (plan D-capacity, S43d)
-        std::map<int32_t, int64_t> assigned;
-        for (const auto& a : sc->agents) if (a.sex == AdultSex::MALE && a.swarm_site_id >= 0) ++assigned[a.swarm_site_id];
-        for (const auto& kv : assigned)
-            if (kv.first < static_cast<int32_t>(capacities.size()) && kv.second > capacities[static_cast<size_t>(kv.first)])
-                refuse("CAPACITY_EXCEEDED", "");
-    }
-    SeedingConfig cfg;
-    cfg.mode = SeedingMode::SCENARIO;
-    cfg.scenario = sc;
-
-    const auto start = std::chrono::sys_days{std::chrono::year{get<int>(spec, "year", 2024)} /
-                                             std::chrono::month{static_cast<unsigned>(get<int>(spec, "month", 1))} /
-                                             std::chrono::day{1}};
-    Prng rng(sc->seed);
-    auto h = std::make_unique<Handle>();
-    h->start = start;
-    h->max_days = sc->days;
-    h->threads = get<int>(spec, "threads", 0);
-    TransmissionParams tp;
-    if (get<bool>(spec, "transmission", false)) {
-        tp.enabled = true;
-        tp.immunity_enabled = get<bool>(spec, "immunity", false);
-    }
-    // Optional wind field (NetCDF with u100/v100, as the command line's --wind-field): without it the
-    // migration by wind and the flight hours of the dispersal section have no field to act on.
-    h->engine = std::make_unique<Engine>(aoi, spec["env_path"].cast<std::string>(), rng, start, 0, cfg,
-                                         get<std::string>(spec, "hosts_path", ""),
-                                         get<std::string>(spec, "wind_field_path", ""), tp,
-                                         PoolRunOptions{sc->seed, ""});
-    if (HumanCompartmentGrid* g = h->engine->human_population_mutable()) {
-        MobilityConfig mc = make_mobility_config(load_config().mobility);
-        if (!get<bool>(spec, "mobility", false)) mc.out_radius_person_m = 0.0f;   // the reference field has it off
-        g->set_mobility(mc);
-        h->mobility = mc;
-        h->mobility_on = get<bool>(spec, "mobility", false);
-    }
-    h->cfg = pristine_config();
-    Handle* hp = h.get();
-    h->engine->set_forcing_hook([hp](int32_t day_index, ClimateEngine& c) {
-        for (const auto& o : hp->overrides)
-            if (day_index + 1 >= o.from_day && static_cast<size_t>(o.cell) < c.rain_mutable().size()) c.rain_mutable()[static_cast<size_t>(o.cell)] = static_cast<float>(o.value);
-    });
-    h->log = py::list();
-    h->engine->set_heuristic_mode(HeuristicMode::ORACLE);
-    if (!capacities.empty()) h->engine->submodel_mutable().set_swarm_capacities(capacities);
-    h->next_swarm_id = sid;
-    if (PoolRuntime* pr = h->engine->pools_mutable()) pr->api_seed_now();
-    const int64_t cap = get<int64_t>(spec, "population_limit", 0);
-    if (cap > 0) h->engine->set_max_population(cap);
-    return h;
+    throw std::runtime_error("config: '" + where + "' has a value of type " +
+                             std::string(py::str(py::type::of(v).attr("__name__"))) + " that a config cannot hold");
 }
 
 Handle::~Handle() {
@@ -611,16 +509,17 @@ Handle::~Handle() {
 // `rollout_index` / `n_rollouts`: this engine is rollout `rollout_index` of an ensemble of `n_rollouts`
 // (one process per member; seed = --seed + rollout_index, the member's own file names and sidecar).
 // The defaults (0, 1) are the single rollout of the command line.
-std::unique_ptr<Handle> create_engine_cli(const std::vector<std::string>& args,
-                                          int rollout_index = 0, int n_rollouts = 1) {
+std::unique_ptr<Handle> create_engine_cli(const py::dict& config, int rollout_index = 0, int n_rollouts = 1) {
     if (n_rollouts < 1 || rollout_index < 0 || rollout_index >= n_rollouts)
         refuse("WRONG_VALUE", "create_engine_cli: rollout_index " + std::to_string(rollout_index)
                + " outside an ensemble of " + std::to_string(n_rollouts));
+    nlohmann::json dict;
+    try {
+        dict = py_to_json(config, "");
+    } catch (const std::exception& e) {
+        refuse("WRONG_VALUE", e.what());
+    }
     auto h = std::make_unique<Handle>();
-    std::vector<std::string> argv_s{"mal_abm_fast", "run"};
-    argv_s.insert(argv_s.end(), args.begin(), args.end());
-    std::vector<char*> av;
-    for (auto& s : argv_s) av.push_back(s.data());
     std::unique_ptr<RunSession> session;
     int rc = 0;
     std::string msg;
@@ -629,24 +528,32 @@ std::unique_ptr<Handle> create_engine_cli(const std::vector<std::string>& args,
         std::lock_guard<std::mutex> cfg_lock(Handle::cfg_mutex());
         mutable_config_for_state_api() = pristine_config();
         try {
-            session = RunSession::create(static_cast<int>(av.size()), av.data(), rollout_index, n_rollouts);
+            session = RunSession::create(dict, rollout_index, n_rollouts);
         } catch (const RunFailed& f) {
             rc = f.code;
         } catch (const std::exception& e) {
             rc = 1; msg = e.what();
         }
     }
-    if (!session)
-        refuse("ENGINE_FAILED", "the command-line run did not start (code " + std::to_string(rc) + ") " + msg);
+    if (!session) {
+        if (msg.find("CAPACITY_EXCEEDED") != std::string::npos) refuse("CAPACITY_EXCEEDED", msg);
+        refuse("ENGINE_FAILED", "the run did not start (code " + std::to_string(rc) + ") " + msg);
+    }
     h->engine = std::shared_ptr<Engine>(&session->engine(), [](Engine*) {});   // owned by the session
     h->start = session->start();
     h->max_days = session->days();
+    const Config& cfg = session->config();
+    const std::optional<bool> mobility_key = cfg.mobility;
+    const int32_t n_sites = cfg.world_spec ? static_cast<int32_t>(cfg.world_spec->swarm_sites.size()) : 0;
+    h->next_swarm_id = n_sites;
     h->cli = std::move(session);
     h->cfg = pristine_config();
     if (HumanCompartmentGrid* g = h->engine->human_population_mutable()) {
-        h->mobility = make_mobility_config(load_config().mobility);
-        h->mobility_on = h->mobility.enabled();
-        (void)g;
+        MobilityConfig mc = make_mobility_config(load_config().mobility);
+        if (mobility_key.has_value() && !*mobility_key) mc.out_radius_person_m = 0.0f;   // the key switches it off
+        h->mobility = mc;
+        h->mobility_on = mobility_key.has_value() ? *mobility_key : mc.enabled();
+        if (mobility_key.has_value()) g->set_mobility(mc);
     }
     Handle* hp = h.get();
     h->engine->set_forcing_hook([hp](int32_t day_index, ClimateEngine& c) {
@@ -1742,7 +1649,6 @@ PYBIND11_MODULE(mal_abm_state, m) {
         .def("add_entity", &add_entity)
         .def("remove_entity", &remove_entity)
         .def("edit_entity", &edit_entity);
-    m.def("create_engine_cli", &create_engine_cli, py::arg("args"), py::arg("rollout_index") = 0,
+    m.def("create_engine_cli", &create_engine_cli, py::arg("config"), py::arg("rollout_index") = 0,
           py::arg("n_rollouts") = 1);
-    m.def("create_engine", &create_engine, py::arg("spec"));
 }

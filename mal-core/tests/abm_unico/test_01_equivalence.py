@@ -23,12 +23,11 @@ def test_S2_determinism(w):
 @pytest.mark.parametrize("args,fragment", [
     ({"aoi": AOI, "days": 10, "manifest_missing": "hosts"}, "hosts"),
     ({"aoi": "no-such-aoi", "days": 10}, "no-such-aoi"),
-    ({"aoi": AOI, "days": 0}, "--days"),
-], ids=["manifest-missing-field", "unknown-aoi", "zero-days"])
+], ids=["manifest-missing-field", "unknown-aoi"])
 def test_S6c_invalid_inputs(w, args, fragment):
     """S6c. Entradas inválidas.
 
-    Dado un manifiesto al que le falta un campo, un AOI que no existe, o `--days 0`
+    Dado un manifiesto al que le falta un campo, o un AOI que no existe
     Cuando se ejecuta `malariasim abm`
     Entonces el código es distinto de 0 y el mensaje nombra el elemento inválido
     """

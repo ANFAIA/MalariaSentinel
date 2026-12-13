@@ -17,7 +17,7 @@ EDIT_DAY = 2
 def _field(w, name, spec):
     """A field built from a spec that the vocabulary does not express yet (dry pools, an environment
     without salinity): the engine is registered with the driver like any other."""
-    w.sut._engines[name] = w.sut._call(lambda: w.sut._m.create_engine(spec))
+    w.sut._engines[name] = w.sut._call(lambda: w.sut._m.create_engine_cli(w.sut._world_config(spec)))
     w.engines.append(name)
     return name
 

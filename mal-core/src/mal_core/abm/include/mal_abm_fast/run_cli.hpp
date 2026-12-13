@@ -4,10 +4,12 @@
 
 #include <chrono>
 #include <memory>
+#include <nlohmann/json_fwd.hpp>
 
 namespace mal_abm_fast {
 
 class Engine;
+struct Config;
 
 /// A run that ends with an exit code: a failure, or the help / version of the command line (code 0, no
 /// run). Thrown by RunSession::create.
@@ -22,14 +24,15 @@ struct RunFailed {
 /// of the threads. The session owns the engine: it is destroyed with the session.
 class RunSession {
 public:
-    /// Throws RunFailed on a failure, and on the help of the command line (code 0, no run).
-    static std::unique_ptr<RunSession> create(int argc, char** argv, int rollout_index, int n_rollouts);
+    /// Throws RunFailed on a failure and std::runtime_error ("config: ...") on an invalid configuration.
+    static std::unique_ptr<RunSession> create(const nlohmann::json& dict, int rollout_index, int n_rollouts);
     ~RunSession();
     RunSession(const RunSession&) = delete;
     RunSession& operator=(const RunSession&) = delete;
 
     Engine& engine();
     int days() const;
+    const Config& config() const;
     std::chrono::sys_days start() const;
     void after_day(int d);
     void finish();

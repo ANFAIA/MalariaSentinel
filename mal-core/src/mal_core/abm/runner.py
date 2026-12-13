@@ -9,9 +9,6 @@ from .wrapper import run_in_process
 
 log = logging.getLogger(__name__)
 
-# Maximum days the C++ binary accepts in a single invocation.
-_CPP_MAX_DAYS = 731
-
 # Default timeout for the C++ binary (seconds).  Single-month runs
 # typically finish within 300 s; a full 731-day daily-snapshot run may
 # need significantly more.  Callers can override via *timeout*.
@@ -46,7 +43,7 @@ def run_abm(
     seed : int
         RNG seed.
     days : int
-        Number of simulation days (max 731 per C++ binary).
+        Number of simulation days (the engine checks the range).
     n_rollouts : int
         Number of parallel rollouts.
     snapshot_every : int
@@ -66,9 +63,6 @@ def run_abm(
     dict
         Keys: ``stdout``, ``stderr``, ``returncode``, ``output_path``.
     """
-    if days < 1 or days > _CPP_MAX_DAYS:
-        raise ValueError(f"days must be 1..{_CPP_MAX_DAYS}, got {days}")
-
     flags: dict[str, Any] = {
         "aoi": aoi,
         "year": year,

@@ -35,6 +35,7 @@ fs::path write_nc(const std::string& name, const std::string& version,
     nc_def_dim(ncid, "class", 9, &dc);
     const int dims[3] = {dy, dx, dc};
     nc_def_var(ncid, "class_count", NC_UBYTE, 3, dims, &var);
+    nc_put_att_text(ncid, NC_GLOBAL, "contract", 7, "habitat");
     nc_put_att_text(ncid, NC_GLOBAL, "contract_version", version.size(), version.c_str());
     const double bd = 0.0009;
     nc_put_att_double(ncid, NC_GLOBAL, "block_degrees", NC_DOUBLE, 1, &bd);

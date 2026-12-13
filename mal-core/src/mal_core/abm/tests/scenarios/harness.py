@@ -1,8 +1,8 @@
 """Scenario harness (plan 13.3.1): runs one scenario directly on the ``mal_abm_state`` Handle.
 
 The flags of a run are resolved from the AOI's manifest (``resolve`` / ``resolve_scenario``, the keys the
-production wrapper reads); the argv is built by ``mal_core.abm.argv.argv_from_flags``; the engine is
-created with ``create_engine_cli(argv)``, advanced day by day, and its outputs are written by the code of
+production wrapper reads); the config dict of the run is ``wrapper.clean_flags(flags)``; the engine is
+created with ``create_engine_cli(config)``, advanced day by day, and its outputs are written by the code of
 the command line. The observables that the files do not carry are read from the engine. The harness has
 one route: it does not go through the production entry point of the runs.
 
@@ -419,11 +419,10 @@ def _scenario_flags(
 
     The keys are the ones the production wrapper resolves for a scenario run (env, hosts, wind, the
     scenario file, the 100 m land-cover artefact when declared, the swarm-site field when declared, the
-    round models), so the argv is the one the command line receives. The manifest must already declare
+    round models), so the config is the one the production run hands to the engine. The manifest must already declare
     ``scenario:<id>`` (``_declare``). Raises ``FileNotFoundError`` for a missing required input."""
     from mal_core.download.catalog import INGEST_ARTIFACTS, resolve, resolve_scenario, resolve_swarm_sites
     from mal_core.download.manifest import validate_completeness
-    from mal_core.ingest.daily_nc import validate_lc_class_fractions_100m
 
     complete = validate_completeness(AOI_SLUG, data_root=data_root)
     if complete:
@@ -454,7 +453,6 @@ def _scenario_flags(
     lc_path = resolve(AOI_SLUG, INGEST_ARTIFACTS["lc_class_fractions_100m"].key,
                       data_dir=data_dir, data_root=data_root)
     if lc_path:                                    # a scenario run on an AOI without it goes without
-        validate_lc_class_fractions_100m(lc_path)
         flags["lc_class_fractions"] = lc_path
     if hosts_path:
         flags["hosts"] = hosts_path
@@ -474,16 +472,16 @@ def _scenario_flags(
 
 def _run_handle(flags: dict[str, Any], track: list[str] | None) -> None:
     """One run in this process on the Handle, day by day, as the wrapper's rollout does it:
-    ``create_engine_cli(argv)``, ``run_until(day)`` for each day, ``write_outputs()``, then the engine is
+    ``create_engine_cli(config)``, ``run_until(day)`` for each day, ``write_outputs()``, then the engine is
     dropped (the command-line run closes there, so its debug log is complete). With ``track`` the
     first position of every adult that was not seeded is written to ``<stem>_api_observed.json``.
     Raises ``RuntimeError`` (the engine's failure, naming the day) when the engine fails."""
-    from mal_core.abm.argv import argv_from_flags
     from mal_core.abm.state_module import create_engine_cli_with_cause, import_state_module
+    from mal_core.abm.wrapper import clean_flags
 
     module = import_state_module()
     days = int(flags["days"])
-    engine = create_engine_cli_with_cause(module, argv_from_flags(flags), rollout_index=0, n_rollouts=1)
+    engine = create_engine_cli_with_cause(module, clean_flags(flags), rollout_index=0, n_rollouts=1)
     emerged = bool(track) and "emergence" in track
     first: dict[int, list[float]] = {}
     seeded = 0

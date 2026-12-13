@@ -2,7 +2,7 @@
 
 Replaces the former ctest ``ConfigEngineGolden`` (``test_config_engine_golden.cpp``), which ran the
 ``mal_abm_fast`` binary through ``std::system``. The same four facts are checked here, through the
-``mal_abm_state`` binding: the engine is built by ``create_engine_cli`` from the argv the command line
+``mal_abm_state`` binding: the engine is built by ``create_engine_cli`` from the config the command line
 would take, and the files are written by the same code that writes them for the command line.
 
 * The collision guards of ``--emit-transmission-log`` (the state sidecars, the automatic debug log) reject
@@ -19,12 +19,12 @@ from pathlib import Path
 import pytest
 
 from mal_core.abm.state_module import import_state_module
-from mal_core.abm.wrapper import argv_from_flags
+from mal_core.abm.wrapper import clean_flags
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 BBOX = "0.0,5.7,0.07223082372340844,5.771873683468865"
 SEED = 42
-REFUSED = "ENGINE_FAILED"  # create_engine_cli refuses a run whose argv does not start (run_cli exit != 0)
+REFUSED = "ENGINE_FAILED"  # create_engine_cli refuses a run whose config does not start (run_cli exit != 0)
 
 
 @pytest.fixture(scope="module")
@@ -38,8 +38,8 @@ def _fixtures_present():
         assert (FIXTURES / name).exists(), f"golden fixture missing: {FIXTURES / name}"
 
 
-def _argv(out_dir: Path, output: str = "state.tif", **extra) -> list[str]:
-    """The argv of the golden run (the flags of the former ctest command line, without the verb ``run``)."""
+def _config(out_dir: Path, output: str = "state.tif", **extra) -> dict:
+    """The config of the golden run (the flags of the former ctest command line, without the verb ``run``)."""
     flags = {
         "bbox": BBOX,
         "crs": "EPSG:4326",
@@ -56,25 +56,25 @@ def _argv(out_dir: Path, output: str = "state.tif", **extra) -> list[str]:
         "output": out_dir / output,
     }
     flags.update(extra)
-    return argv_from_flags(flags)
+    return clean_flags(flags)
 
 
-def _assert_refused_without_output(state, argv: list[str], colliding: Path) -> None:
+def _assert_refused_without_output(state, config: dict, colliding: Path) -> None:
     with pytest.raises(RuntimeError, match=REFUSED):
-        state.create_engine_cli(argv)
+        state.create_engine_cli(config)
     assert not colliding.exists(), f"collision path must not be written: {colliding}"
 
 
 def test_colliding_transmission_log_path_is_rejected(state, tmp_path):
     colliding = tmp_path / "state.json"
-    argv = _argv(tmp_path, emit_transmission_log=colliding)
-    _assert_refused_without_output(state, argv, colliding)
+    config = _config(tmp_path, emit_transmission_log=colliding)
+    _assert_refused_without_output(state, config, colliding)
 
 
 def test_colliding_transmission_debug_log_path_is_rejected(state, tmp_path):
     colliding = tmp_path / "state_transmission_debug.jsonl"
-    argv = _argv(tmp_path, emit_transmission_log=colliding)
-    _assert_refused_without_output(state, argv, colliding)
+    config = _config(tmp_path, emit_transmission_log=colliding)
+    _assert_refused_without_output(state, config, colliding)
 
 
 # Same guard, diagnostic sidecars: the engine writes `_aquatic.json` unconditionally (submodel present)
@@ -82,18 +82,18 @@ def test_colliding_transmission_debug_log_path_is_rejected(state, tmp_path):
 @pytest.mark.parametrize("suffix", ["_aquatic.json", "_foci.json"])
 def test_colliding_diagnostic_sidecar_paths_are_rejected(state, tmp_path, suffix):
     colliding = tmp_path / ("state" + suffix)
-    argv = _argv(tmp_path, emit_transmission_log=colliding)
-    _assert_refused_without_output(state, argv, colliding)
+    config = _config(tmp_path, emit_transmission_log=colliding)
+    _assert_refused_without_output(state, config, colliding)
 
 
 # With N rollouts the requested log stem is replaced by one file per rollout: `transmission_seedNNNN.json`.
-# The binding takes the rollout as an argument, not as a flag (the argv refuses --n-rollouts).
+# The binding takes the rollout as an argument, not as a key of the config (the config refuses n_rollouts).
 def test_multi_rollout_transmission_log_names_are_unique(state, tmp_path):
     requested = tmp_path / "transmission_log.json"
-    argv = _argv(tmp_path, emit_transmission_log=requested, heuristic_mode="oracle")  # no trained q for this fixture (stage C2)
+    config = _config(tmp_path, emit_transmission_log=requested, heuristic_mode="oracle")  # no trained q for this fixture (stage C2)
     n_rollouts = 2
     for index in range(n_rollouts):
-        engine = state.create_engine_cli(argv, rollout_index=index, n_rollouts=n_rollouts)
+        engine = state.create_engine_cli(config, rollout_index=index, n_rollouts=n_rollouts)
         try:
             engine.run_until(1)
             engine.write_outputs()

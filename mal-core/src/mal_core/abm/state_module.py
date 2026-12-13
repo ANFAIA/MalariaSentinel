@@ -94,17 +94,18 @@ def _captured_stderr() -> Iterator[dict[str, str]]:
             box["text"] = tmp.read().decode("utf-8", errors="replace")
 
 
-def create_engine_cli_with_cause(module: Any, argv: list[str], **kwargs: Any) -> Any:
-    """``module.create_engine_cli(argv, **kwargs)``, with the engine's own cause in the error.
+def create_engine_cli_with_cause(module: Any, config: dict[str, Any], **kwargs: Any) -> Any:
+    """``module.create_engine_cli(config, **kwargs)``, with the engine's own cause in the error.
 
-    When the command-line run does not start, the binding raises a RuntimeError whose text has no
-    cause (the run wrote it to stderr). That text is appended to the message here, so every caller
-    that reports the error shows why the engine refused."""
+    ``config`` is the run's dict of typed values (the flag names in snake_case, see ``wrapper.clean_flags``);
+    it is handed to the binding as it is. When the engine does not start, the binding raises a RuntimeError
+    whose text has no cause (the run wrote it to stderr). That text is appended to the message here, so
+    every caller that reports the error shows why the engine refused."""
     refusal: RuntimeError | None = None
     engine = None
     with _captured_stderr() as box:
         try:
-            engine = module.create_engine_cli(argv, **kwargs)
+            engine = module.create_engine_cli(config, **kwargs)
         except RuntimeError as exc:
             refusal = exc
     cause = box["text"].strip()

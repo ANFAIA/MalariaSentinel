@@ -415,7 +415,7 @@ def test_cli_rejects_broken_yaml_before_running(tmp_path, monkeypatch):
 def test_abm_cli_defers_transmission_defaults_to_yaml(monkeypatch):
     """C1: no transmission model value may be pinned by the Python CLI.
 
-    With no flag, the wrapper receives ``None`` and omits the argv entry,
+    With no flag, the wrapper receives ``None`` and omits the key from the config,
     so the C++ engine reads model_constants.yaml itself.
     """
     import mal_core.abm as abm_pkg

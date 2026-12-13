@@ -268,9 +268,15 @@ malariasim abm --aoi ghana --days 30 --seed 1
 malariasim abm --worktree .gitagent/worktree --aoi ghana --days 30 --seed 1
 ```
 
-The Handle is the `Engine` object of the `mal_abm_state` module. It has two
-constructors: `create_engine_cli(argv)` for real AOIs (the flags below, without
-any subcommand) and `create_engine(spec)` for small test worlds. Code that needs
+The Handle is the `Engine` object of the `mal_abm_state` module. It has ONE
+constructor, `create_engine_cli(config, rollout_index=0, n_rollouts=1)`. `config` is a dict whose keys are the
+flags below in snake_case (`--resolution-m` is `resolution_m`) and whose values are typed:
+`bool` for the switches, `int`, `float`, `str` (paths already resolved, as strings). The
+Python side resolves the manifest, the catalog grid (`bbox`, `resolution_m`, `scale`) and
+the paths; the engine checks the types, the ranges (`days` 1..731, `month` 1..12, ...), the
+existence of the files and the artefact contracts, and names the key in its error. A key
+whose value is `None` is not sent (the wrapper drops it). `n_rollouts` is not a key: it is
+the argument that the ensemble passes to each member. Code that needs
 the engine (the wrapper, the scenario harness, the tests) uses the Handle
 directly; there is no binary and no child process.
 
@@ -280,10 +286,10 @@ own seed.
 
 ### Key CLI flags (groups)
 
-These are the flags that `create_engine_cli(argv)` accepts. Main groups:
+These are the flags (the keys of the config, in snake_case) that `create_engine_cli` accepts. Main groups:
 
 - **Grid/inputs**: `--aoi` | `--bbox/--crs/--resolution-m/--scale`, `--env`, `--lc-class-fractions`, `--hosts`, `--wind-field`
-- **Run shape**: `--year --month --days(1..731) --seed --n-rollouts --threads --snapshot-every --max-population`
+- **Run shape**: `--year --month --days(1..731) --seed --n-rollouts --threads --snapshot-every --max-population` (`n_rollouts` is an argument of the constructor, not a key)
 - **Threads**: `--threads` (0 = all) is split between the rollouts of an ensemble (one process per rollout, same quota rule as before) and, inside each one, the host-seeking flights. Results do not depend on the number of threads; `tools/abm_regression.py check --threads 1 8` verifies it byte for byte.
 - **Mosquito dynamics**: `--disperse-prob/--disperse-sigma-m/--disperse-max-m`, `--larva-bh-alpha`, `--seeding-mode`, `--init-frac`, detection-seeding flags (`--detection-points`, `--n-adults-per-detection`, …)
 - **Transmission**: `--beta-hv`, `--beta-vh`, `--human-incubation-days`, `--human-infectious-days`, `--immunity-duration-days`, `--initial-human-prevalence`, outbreak flags (`--human-outbreak-day/--foci/--cases/--min-density`, `--human-foci-coords`, …)

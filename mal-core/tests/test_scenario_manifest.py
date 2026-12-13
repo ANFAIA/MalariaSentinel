@@ -23,6 +23,8 @@ from mal_core.download.manifest import validate_completeness
 from typer.testing import CliRunner
 
 AOI = "synth-test"
+# A slug outside the catalog needs its grid from the caller (the engine has no AOI of its own).
+BBOX = "-0.2,5.7,-0.10971147034573944,5.789842104336081"
 
 
 def _write_manifest(root: Path, datasets: dict) -> Path:
@@ -148,7 +150,7 @@ def test_catalog_status_lists_declared_scenarios_only(root):
     assert not any(r["key"] == "scenario" for r in catalog_status(AOI, data_root=root))
 
 
-# --- --scenario reaches create_engine_cli ------------------------------------
+# --- scenario reaches create_engine_cli ---------------------------------------
 
 class _FakeEngine:
     """The surface of the Handle that the in-process run uses, with no simulation behind it."""
@@ -166,51 +168,51 @@ class _FakeEngine:
         return False
 
 
-def _fake_handle(monkeypatch) -> list[list[str]]:
-    """Replace the Handle's constructor by a recorder. Returns the list that collects the argv of every
+def _fake_handle(monkeypatch) -> list[dict]:
+    """Replace the Handle's constructor by a recorder. Returns the list that collects the config dict of every
     ``create_engine_cli`` call; no engine runs."""
     from mal_core.abm import state_module
 
-    argvs: list[list[str]] = []
+    configs: list[dict] = []
 
     class _Module:
         @staticmethod
-        def create_engine_cli(argv, **_kwargs):
-            argvs.append(list(argv))
+        def create_engine_cli(config, **_kwargs):
+            configs.append(dict(config))
             return _FakeEngine()
 
     monkeypatch.setattr(state_module, "import_state_module", lambda: _Module)
-    return argvs
+    return configs
 
 
 def _run_from_manifest(root: Path, monkeypatch, scenario):
-    """Run the production path (``run_abm_from_manifest``, in process) with a fake Handle; return the argv
-    that ``create_engine_cli`` received."""
+    """Run the production path (``run_abm_from_manifest``, in process) with a fake Handle; return the config
+    dict that ``create_engine_cli`` received."""
     from mal_core.abm import wrapper
 
-    argvs = _fake_handle(monkeypatch)
+    configs = _fake_handle(monkeypatch)
     result = wrapper.run_abm_from_manifest(
         aoi=AOI,
         days=1,
+        bbox=BBOX,
         output_dir=root.parent / "runs",
         data_root=root,
         scenario=scenario,
         use_lc_artifact=False,   # these tests read the --scenario flag, not the 100 m artefact
     )
     assert result["returncode"] == 0
-    assert len(argvs) == 1
-    return argvs[0]
+    assert len(configs) == 1
+    return configs[0]
 
 
-def test_scenario_flag_reaches_create_engine_cli(root, monkeypatch):
-    cmd = _run_from_manifest(root, monkeypatch, scenario="E02")
-    i = cmd.index("--scenario")
-    assert cmd[i + 1] == str(root / AOI / "scenarios" / "E02.json")
+def test_scenario_key_reaches_create_engine_cli(root, monkeypatch):
+    cfg = _run_from_manifest(root, monkeypatch, scenario="E02")
+    assert cfg["scenario"] == str(root / AOI / "scenarios" / "E02.json")
 
 
-def test_no_scenario_means_no_scenario_flag(root, monkeypatch):
-    cmd = _run_from_manifest(root, monkeypatch, scenario=None)
-    assert "--scenario" not in cmd
+def test_no_scenario_means_no_scenario_key(root, monkeypatch):
+    cfg = _run_from_manifest(root, monkeypatch, scenario=None)
+    assert "scenario" not in cfg
 
 
 def test_undeclared_scenario_never_builds_the_engine(tmp_path, monkeypatch):
@@ -226,7 +228,7 @@ def test_undeclared_scenario_never_builds_the_engine(tmp_path, monkeypatch):
     monkeypatch.setattr(state_module, "import_state_module", boom)
     with pytest.raises(FileNotFoundError, match="E01.*not declared"):
         wrapper.run_abm_from_manifest(
-            aoi=AOI, days=1, output_dir=tmp_path / "runs", data_root=r, scenario="E01",
+            aoi=AOI, days=1, bbox=BBOX, output_dir=tmp_path / "runs", data_root=r, scenario="E01",
         )
 
 

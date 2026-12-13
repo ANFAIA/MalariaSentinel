@@ -8,10 +8,10 @@ Still NotImplementedError: the validate-* commands of run_command (no scenario c
 
 Where the engines and runs come from:
 * `reference_field`: the spec of the reference field of the API tests (`BindingStateApi._reference_spec`,
-  160 adults, 10 people, 2 pools, on the fixtures of `abm/tests/fixtures`) through `create_engine(spec)`.
+  160 adults, 10 people, 2 pools, on the fixtures of `abm/tests/fixtures`) through `create_engine_cli` with an inline `world`.
 * `standard` (E00), `transmission` (E09), `pools` (E20, variant n32), scenario ids (E07, ...): the
   production wrapper (`run_abm_from_manifest`) builds the run; its flags are captured without running
-  the binary, and the same argv opens the engine with `create_engine_cli(argv)`. `plain` is the AOI
+  the binary, and the same config opens the engine with `create_engine_cli(config)`. `plain` is the AOI
   without a scenario.
 * Every run works on a COPY of the synthetic AOI in a temporary directory (as the runs of the reference generator did); the
   scenario is declared in that copy only. The real `data/` is never written.
@@ -170,8 +170,8 @@ def _inject_failure(rollout: int | None) -> Iterator[None]:
         W._launch_rollout = original
 
 
-def _captured_argv(run_kwargs: dict[str, Any]) -> list[str]:
-    """The command-line arguments the wrapper gives the engine, captured without running anything."""
+def _captured_config(run_kwargs: dict[str, Any]) -> dict[str, Any]:
+    """The config dict the wrapper gives the engine, captured without running anything."""
     import mal_core.abm.wrapper as W
     captured: dict[str, Any] = {}
 
@@ -186,8 +186,8 @@ def _captured_argv(run_kwargs: dict[str, Any]) -> list[str]:
     finally:
         W.run_in_process = original
     if not captured:
-        raise RuntimeError("el wrapper no pasó los flags por run_in_process: no hay argv que capturar")
-    return W.argv_from_flags(captured)
+        raise RuntimeError("el wrapper no pasó los flags por run_in_process: no hay config que capturar")
+    return W.clean_flags(captured)
 
 
 class HandleDriver(AbmAccess):
@@ -275,8 +275,9 @@ class HandleDriver(AbmAccess):
             sys.path.insert(0, api_dir)
         from abm_state_drivers import BindingStateApi     # the reference spec of the API tests
         m = self._module()
-        spec = BindingStateApi(m, FIXTURES)._reference_spec(inp.seed, inp.days)
-        return m.create_engine(spec), None
+        api = BindingStateApi(m, FIXTURES)
+        spec = api._reference_spec(inp.seed, inp.days)
+        return m.create_engine_cli(api._world_config(spec)), None
 
     def _scenario_engine(self, inp: Input, tmp: Path):
         """Engine of a scenario (or of the plain AOI) on a private copy of the AOI, and its output folder."""
@@ -288,8 +289,8 @@ class HandleDriver(AbmAccess):
         consts_dir = tmp / "consts"
         with harness._constants_for(False, consts_dir), \
                 harness._spec_constants(extra["config_overrides"], consts_dir / (sid or "plain")):
-            argv = _captured_argv(kw)
-            return self._module().create_engine_cli(argv), out
+            config = _captured_config(kw)
+            return self._module().create_engine_cli(config), out
 
     def open_engine(self, inp: Input) -> str:
         name = self._new_name()
@@ -381,7 +382,7 @@ class HandleDriver(AbmAccess):
                          rollout_data=rollout_data)
 
     def _final_state(self, kw: dict[str, Any], days: int, tmp: Path) -> tuple:
-        """The state read at the end of a complete run: the engine of the same argv, run to the end.
+        """The state read at the end of a complete run: the engine of the same config, run to the end.
         Built in a folder of its own, so no output of the run is touched."""
         from mal_core.abm.tests.scenarios import harness
         probe = {**kw, "output_dir": tmp / "probe_out", "timeout": None, "clock": None}
@@ -389,7 +390,7 @@ class HandleDriver(AbmAccess):
         consts_dir = tmp / "probe_consts"
         with harness._constants_for(False, consts_dir), \
                 harness._spec_constants(None, consts_dir / "plain"):
-            e = self._module().create_engine_cli(_captured_argv(probe))
+            e = self._module().create_engine_cli(_captured_config(probe))
             try:
                 for d in range(1, days + 1):
                     e.run_until(d)
