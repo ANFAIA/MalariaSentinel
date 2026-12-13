@@ -8,6 +8,8 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
+#include "pybind_json.hpp"
+
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -35,6 +37,7 @@
 #include <set>
 #include <functional>
 #include "mal_abm_fast/run_cli.hpp"
+#include "mal_abm_fast/state_api.hpp"
 #include "mal_abm_fast/run_config.hpp"
 #include <nlohmann/json.hpp>
 #include <optional>
@@ -87,9 +90,8 @@ const char* state_name(uint8_t s) {
     return "?";
 }
 
-[[noreturn]] void refuse(const std::string& token, const std::string& msg = "") {
-    throw std::runtime_error(token + ": " + msg);
-}
+using state::Handle;
+using state::refuse;
 
 // The size law of the swarm capacities, from the constants that give it.
 SwarmSizeLaw swarm_law_of(const MatingCfg& mc) {
@@ -118,213 +120,6 @@ void regenerate_swarm_field_if_changed(CoordinatorModel& coord, MosquitoSubmodel
         catch (const std::exception& e) { std::cerr << "state API: swarm field not written: " << e.what() << "\n"; }
     }
 }
-
-// Engine handle: the run is a loop of whole days. The stop flag is honoured only at a
-// day boundary; the engine is read or edited only while no day is being computed.
-struct Handle {
-    // The engine. A command-line run (create_engine_cli) owns it through `cli`: this pointer is then not owning.
-    std::shared_ptr<Engine> engine;
-    std::chrono::sys_days start;
-    int32_t max_days = 0;
-    int threads = 0;
-    MobilityConfig mobility;
-    bool mobility_on = false;                // the spec switched the daily mobility on
-    std::vector<std::string> warnings;       // of the last run order (e.g. RUN_ENDED_BEFORE_DAY)
-    bool cfg_dirty = false;                  // a constant was edited since the last day: re-derive at the boundary
-    bool cold_start_dirty = false;           // the pluvial cold start was edited (only before the first day)
-    bool entities_edited = false;            // an entity was added, removed or edited before the day: a re-seed would undo it
-    ModelConfig cfg;                        // this engine's constants (plan D1, interim)
-    py::list log;                            // edit log (accepted edits only)
-    struct Override { int from_day; int cell; std::string var; double value; };
-    std::vector<Override> overrides;
-    std::string yaml_text;                   // the YAML with this engine's edits, empty until the first edit
-    int32_t next_swarm_id = 0;
-
-    std::atomic<bool> running{false}, stop_req{false}, broken{false};
-    std::string broken_msg, broken_text;
-    int broken_day = 0;
-    std::mutex m;
-    std::condition_variable cv;
-    bool hold_released = true;
-    int hold_day = -1;
-    std::thread worker;
-    int stop_target = -1;
-    struct DayRecord { int day; int64_t adults, births, deaths, immatures, bitten; std::map<std::string, int64_t> pbs; };
-    std::vector<DayRecord> history;
-
-    // The command-line run this engine belongs to (create_engine_cli): it writes the same outputs.
-    std::unique_ptr<RunSession> cli;
-    ~Handle();
-
-    int completed() const { return (engine->current_date() - start).count(); }
-
-    // One engine computes at a time: its own constants are installed in the process-wide
-    // configuration before each day (interim form of the per-engine copy, plan D1/P4).
-    static std::mutex& cfg_mutex() { static std::mutex m; return m; }
-    // Day boundary (never mid-day: edits are refused while running): the structures that copied the
-    // YAML when the engine was built are re-derived from this engine's constants, so that an edited
-    // constant counts from the next day. The caller holds the process lock with `cfg` installed.
-    void refresh_constants() {
-        MosquitoSubmodel& sub = engine->submodel_mutable();
-        sub.redraw_swarm_capacities(swarm_law_of(load_config().mating));   // K(s) follows the size law
-        sub.gonotrophic_params_mutable() = GonotrophicParams();
-        sub.set_cascade(CascadeParams::for_species(sub.species_params().id), sub.micro_seed());
-        if (PoolRuntime* pr = engine->pools_mutable()) {
-            pr->refresh_config();
-            // The registry follows the pool constants; a pool that goes is taken away from the females that target it,
-            // as the state API removes a pool (remove_pool).
-            std::vector<uint32_t> removed;
-            pr->refresh_registry(removed);
-            if (!removed.empty()) {
-                std::vector<uint8_t> gone(pr->world().size(), 0);
-                for (const uint32_t id : removed) gone[id] = 1;
-                MosquitoSoA& s = sub.soa_mutable();
-                for (size_t i = 0; i < s.uid.size(); ++i) {
-                    if (s.target_pool_id[i] < gone.size() && gone[s.target_pool_id[i]] != 0) {
-                        s.target_pool_id[i] = kNoPool;
-                        s.days_searched[i] = 0;
-                    }
-                }
-            }
-        }
-        if (cold_start_dirty) {
-            // the warm-up of the pluvial state starts again from the edited cold start (no day completed yet)
-            engine->coordinator_mutable().reset_cold_start(static_cast<float>(load_config().pluvial.cold_start_z));
-            cold_start_dirty = false;
-        }
-        if (TransmissionModel* tm = engine->transmission_mutable()) {
-            TransmissionParams& tp = tm->params_mutable();
-            const TransmissionParams fresh;                       // reads the installed constants
-            tp.beta_hv = fresh.beta_hv; tp.beta_vh = fresh.beta_vh;
-            tp.human_incubation_days = fresh.human_incubation_days;
-            tp.human_infectious_days = fresh.human_infectious_days;
-            tp.immunity_duration_days = fresh.immunity_duration_days;
-        }
-        if (HumanCompartmentGrid* g = engine->human_population_mutable()) {
-            const TransmissionCfg& tc = load_config().transmission;
-            g->set_durations(tc.human_incubation_days, tc.human_infectious_days, tc.human_immunity_days);
-            MobilityConfig mc = make_mobility_config(load_config().mobility);
-            if (!mobility_on) mc.out_radius_person_m = 0.0f;
-            mobility = mc;
-            g->set_mobility(mc);
-        }
-    }
-    void step_locked() {
-        std::lock_guard<std::mutex> lk(cfg_mutex());
-        mutable_config_for_state_api() = cfg;
-        // The species row is copied once at construction: refresh the fields read from the YAML.
-        MosquitoSubmodel& sub = engine->submodel_mutable();
-        SpeciesParams sp = sub.species_params();
-        const SpeciesParams fresh = species_params_for(sp.id);
-        sp.activity_weights = fresh.activity_weights;
-        sp.pref_human = fresh.pref_human; sp.pref_cattle = fresh.pref_cattle; sp.pref_goat = fresh.pref_goat;
-        sp.pref_sheep = fresh.pref_sheep; sp.pref_wildlife = fresh.pref_wildlife; sp.p_animal = fresh.p_animal;
-        sp.salinity_opt_ppt = fresh.salinity_opt_ppt; sp.salinity_hi_tol_ppt = fresh.salinity_hi_tol_ppt;
-        sp.salinity_slope = fresh.salinity_slope; sp.male_ratio = fresh.male_ratio;
-        sp.male_daily_survival = fresh.male_daily_survival;
-        sub.set_species(sp);
-        if (cfg_dirty) { refresh_constants(); cfg_dirty = false; }
-        const int day_index = completed();
-        engine->step();
-        if (cli) cli->after_day(day_index);              // what the command line writes after each day
-    }
-    void join() { if (worker.joinable()) worker.join(); }
-
-    void release_all() {
-        { std::lock_guard<std::mutex> lk(m); stop_req = true; hold_released = true; hold_day = -1; }
-        cv.notify_all();
-        join();
-    }
-
-    void apply_threads() {
-        if (threads > 0) { omp_set_num_threads(threads); engine->set_flight_threads(threads); }
-    }
-
-    void run_loop(int target) {
-        while (completed() < target && (hold_day != -1 || !stop_req.load())) {
-            const int next = completed() + 1;
-            if (hold_day == next) {
-                std::unique_lock<std::mutex> lk(m);
-                hold_day = -1;
-                cv.wait(lk, [&] { return hold_released; });
-            }
-            try {
-                step_locked();
-                record_day();
-            } catch (const std::exception& e) {
-                broken = true; broken_day = next;
-                broken_msg = std::string(e.what()).find("max-population") != std::string::npos
-                                 ? "POPULATION_MAX" : std::string("ENGINE_FAILED");
-                broken_text = e.what();
-                break;
-            }
-        }
-        running = false;
-    }
-
-    void record_day() {
-        DayRecord r{completed(), 0, 0, 0, 0, 0, {}};
-        const DailyStats& st = engine->last_day_stats();
-        r.adults = st.n_adults; r.births = st.n_births; r.deaths = st.n_deaths;
-        if (const PoolRuntime* pr = engine->pools()) {
-            const auto& b = pr->bank();
-            r.immatures = static_cast<int64_t>(b.total_by_stage(AquaticStage::EGG) + b.total_by_stage(AquaticStage::LARVA) +
-                                               b.total_by_stage(AquaticStage::PUPA));
-        }
-        static const char* pn[] = {"susceptible", "expuesto", "infeccioso", "recuperado"};
-        if (const HumanCompartmentGrid* g = engine->human_population()) {
-            const HumanSoA& hs = g->people();
-            for (size_t i = 0; i < hs.size(); ++i) r.pbs[pn[hs.state[i] < 4 ? hs.state[i] : 0]]++;
-        }
-        for (const auto& e : engine->submodel().bite_ledger().events_today()) if (e.human_id >= 0) r.bitten++;
-        history.push_back(std::move(r));
-    }
-
-    void guard_idle() {
-        if (broken) refuse("ENGINE_BROKEN", broken_msg);
-        if (running) refuse("RUN_IN_PROGRESS", "the run is in progress");
-    }
-    void guard_readable() { if (running) refuse("RUN_IN_PROGRESS", "the run is in progress"); }
-
-    // Returns the day reached. `day` beyond the end stops at the end.
-    int run_until(int day) {
-        join();
-        guard_idle();
-        if (day < completed()) refuse("DAY_PASSED", "day already passed");
-        const int target = std::min(day, max_days);
-        stop_req = false; running = true;
-        apply_threads();
-        run_loop(target);
-        if (broken) refuse(broken_msg, broken_text);
-        warnings.clear();
-        if (completed() < day) warnings.push_back("RUN_ENDED_BEFORE_DAY");   // the order asked for more days than were run
-        return completed();
-    }
-
-    void stop_in(int n) { guard_idle(); stop_target = completed() + n; }
-
-    int continue_run(int until) {
-        join();
-        guard_idle();
-        if (completed() >= max_days) refuse("RUN_ENDED", "the simulation ended");
-        int target = until >= 0 ? until : max_days;
-        if (stop_target >= 0) { target = std::min(target, stop_target); stop_target = -1; }
-        return run_until(std::max(target, completed()));
-    }
-
-    void launch(int hold, int until) {
-        join();
-        guard_idle();
-        { std::lock_guard<std::mutex> lk(m); hold_day = hold; hold_released = false; stop_req = false; }
-        running = true;
-        apply_threads();
-        const int target = std::min(until >= 0 ? until : max_days, max_days);
-        worker = std::thread([this, target] { run_loop(target); });
-    }
-    void release_hold() { { std::lock_guard<std::mutex> lk(m); hold_released = true; } cv.notify_all(); }
-    void wait_idle() { join(); }
-    void stop_now() { stop_req = true; }
-};
 
 // Cell of a position under the API's definition (plan §2): origin SW, x east, y north;
 // north and west borders belong to the cell, south and east do not.
@@ -464,116 +259,19 @@ void apply_initial_seeding(Handle& h, const std::string& path, const ModelConfig
     }
 }
 
-// The constants of a new engine: read from the file again at every construction (MAL_MODEL_CONSTANTS as it is now),
-// never from the process singleton, which an earlier engine may have edited. The command-line binary keeps load_config().
-ModelConfig pristine_config() {
-    return parse_config_file(resolve_config_path());
-}
-
-// A Python value as a typed JSON value (no text in between): bool, int, float, str, list, dict, None.
-nlohmann::json py_to_json(const py::handle& v, const std::string& where) {
-    using J = nlohmann::json;
-    if (v.is_none()) return J(nullptr);
-    if (py::isinstance<py::bool_>(v)) return J(v.cast<bool>());
-    if (py::isinstance<py::int_>(v)) {
-        try { return J(v.cast<int64_t>()); }
-        catch (const py::cast_error&) { throw std::runtime_error("config: '" + where + "' is an integer out of range"); }
-    }
-    if (py::isinstance<py::float_>(v)) return J(v.cast<double>());
-    if (py::isinstance<py::str>(v)) return J(v.cast<std::string>());
-    if (py::isinstance<py::dict>(v)) {
-        J o = J::object();
-        for (auto kv : v.cast<py::dict>()) {
-            if (!py::isinstance<py::str>(kv.first)) throw std::runtime_error("config: '" + where + "' has a key that is not a string");
-            const std::string k = kv.first.cast<std::string>();
-            o[k] = py_to_json(kv.second, where.empty() ? k : where + "." + k);
-        }
-        return o;
-    }
-    if (py::isinstance<py::list>(v) || py::isinstance<py::tuple>(v)) {
-        J a = J::array();
-        size_t i = 0;
-        for (auto item : v) a.push_back(py_to_json(item, where + "[" + std::to_string(i++) + "]"));
-        return a;
-    }
-    throw std::runtime_error("config: '" + where + "' has a value of type " +
-                             std::string(py::str(py::type::of(v).attr("__name__"))) + " that a config cannot hold");
-}
-
-Handle::~Handle() {
-    release_all();
-    engine.reset();                                  // a command-line run: not owning (the session owns it)
-    cli.reset();                                     // the run's engine is destroyed here: its logs are completed
-}
-
-// `rollout_index` / `n_rollouts`: this engine is rollout `rollout_index` of an ensemble of `n_rollouts`
-// (one process per member; seed = --seed + rollout_index, the member's own file names and sidecar).
-// The defaults (0, 1) are the single rollout of the command line.
+// The engine of a command-line run, built from the options dict (the work is the core's; the GIL is released).
 std::unique_ptr<Handle> create_engine_cli(const py::dict& config, int rollout_index = 0, int n_rollouts = 1) {
-    if (n_rollouts < 1 || rollout_index < 0 || rollout_index >= n_rollouts)
-        refuse("WRONG_VALUE", "create_engine_cli: rollout_index " + std::to_string(rollout_index)
-               + " outside an ensemble of " + std::to_string(n_rollouts));
+    state::check_rollout_args(rollout_index, n_rollouts);
     nlohmann::json dict;
     try {
-        dict = py_to_json(config, "");
+        dict = pyjson::py_to_json(config, "");
     } catch (const std::exception& e) {
         refuse("WRONG_VALUE", e.what());
     }
-    auto h = std::make_unique<Handle>();
-    std::unique_ptr<RunSession> session;
-    int rc = 0;
-    std::string msg;
-    {
-        py::gil_scoped_release nogil;
-        std::lock_guard<std::mutex> cfg_lock(Handle::cfg_mutex());
-        mutable_config_for_state_api() = pristine_config();
-        try {
-            session = RunSession::create(dict, rollout_index, n_rollouts);
-        } catch (const RunFailed& f) {
-            rc = f.code;
-        } catch (const std::exception& e) {
-            rc = 1; msg = e.what();
-        }
-    }
-    if (!session) {
-        if (msg.find("CAPACITY_EXCEEDED") != std::string::npos) refuse("CAPACITY_EXCEEDED", msg);
-        refuse("ENGINE_FAILED", "the run did not start (code " + std::to_string(rc) + ") " + msg);
-    }
-    h->engine = std::shared_ptr<Engine>(&session->engine(), [](Engine*) {});   // owned by the session
-    h->start = session->start();
-    h->max_days = session->days();
-    const Config& cfg = session->config();
-    const std::optional<bool> mobility_key = cfg.mobility;
-    const int32_t n_sites = cfg.world_spec ? static_cast<int32_t>(cfg.world_spec->swarm_sites.size()) : 0;
-    h->next_swarm_id = n_sites;
-    h->cli = std::move(session);
-    h->cfg = pristine_config();
-    if (HumanCompartmentGrid* g = h->engine->human_population_mutable()) {
-        MobilityConfig mc = make_mobility_config(load_config().mobility);
-        if (mobility_key.has_value() && !*mobility_key) mc.out_radius_person_m = 0.0f;   // the key switches it off
-        h->mobility = mc;
-        h->mobility_on = mobility_key.has_value() ? *mobility_key : mc.enabled();
-        if (mobility_key.has_value()) g->set_mobility(mc);
-    }
-    Handle* hp = h.get();
-    h->engine->set_forcing_hook([hp](int32_t day_index, ClimateEngine& c) {
-        for (const auto& o : hp->overrides)
-            if (day_index + 1 >= o.from_day && static_cast<size_t>(o.cell) < c.rain_mutable().size()) c.rain_mutable()[static_cast<size_t>(o.cell)] = static_cast<float>(o.value);
-    });
-    h->log = py::list();
-    return h;
+    py::gil_scoped_release nogil;
+    return state::create_engine_cli(dict, rollout_index, n_rollouts);
 }
 
-// The files the command line writes at the end of the run (final snapshot, cohort log, run manifest...).
-void write_outputs(Handle& h) {
-    h.guard_idle();
-    if (!h.cli) refuse("NOT_IMPLEMENTED", "write_outputs(engine not built from the command line)");
-    // The files take the constants of this engine as they are now (an edit counts in what is written after it), so
-    // the configuration is installed for the write as it is for a day.
-    std::lock_guard<std::mutex> lk(Handle::cfg_mutex());
-    mutable_config_for_state_api() = h.cfg;
-    h.cli->finish();
-}
 
 py::list read_mosquitos(Handle& h) {
     h.guard_readable();
@@ -861,9 +559,7 @@ std::string type_of_json(const ::nlohmann::json& v) {
 }
 
 void log_edit(Handle& h, const std::string& op, const std::string& kind, const py::object& object, const py::dict& values) {
-    py::dict e;
-    e["day"] = h.completed(); e["op"] = op; e["kind"] = kind; e["object"] = object; e["values"] = values;
-    h.log.append(e);
+    h.log_edit(op, kind, pyjson::py_arg_to_json(object), pyjson::py_arg_to_json(values));
 }
 
 // The species rows other than the active one (species.default_species, the row the engine is built with). The
@@ -1624,7 +1320,7 @@ PYBIND11_MODULE(mal_abm_state, m) {
         .def("read_cohorts", &read_cohorts)
         .def("read_swarms", &read_swarms)
         .def("read_stats", &read_stats)
-        .def("write_outputs", &write_outputs)
+        .def("write_outputs", [](Handle& h) { state::write_outputs(h); })
         .def("read_one", &read_one, py::arg("kind"), py::arg("id"))
         .def("read_in_cells", &read_in_cells, py::arg("kind"), py::arg("cells"))
         .def("read_mark", &read_mark, py::arg("kind"))
@@ -1645,7 +1341,7 @@ PYBIND11_MODULE(mal_abm_state, m) {
         .def("animation_frame", &animation_frame)
         .def("legacy_consumers", &legacy_consumers)
         .def("grid_shape", [](Handle& h) { const AOI& a = h.engine->aoi(); return py::make_tuple(cells_per_side_h(a), a.cells_per_side()); })
-        .def("read_edit_log", [](Handle& h) { return py::list(h.log); })
+        .def("read_edit_log", [](Handle& h) { return pyjson::json_to_py(h.log); })
         .def("add_entity", &add_entity)
         .def("remove_entity", &remove_entity)
         .def("edit_entity", &edit_entity);

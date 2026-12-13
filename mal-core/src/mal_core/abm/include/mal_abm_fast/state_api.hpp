@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: MIT
+// state_api.hpp — the state API of the ABM engine as plain C++ (library mal_abm_state_core).
+//
+// Plan abm-en-directo, F0a. Everything the Python module `mal_abm_state` does lives here, with no
+// pybind11: arguments and results are `nlohmann::json`, refusals are `StateError` (state_error.hpp).
+// The Python binding (pybind_module.cpp) is a thin layer that converts py::dict / py::list to and from
+// JSON and calls these functions; the plain C ABI of F0b does the same with JSON text.
+//
+// Conventions of the JSON values (what the Python binding turns back into tuples):
+//  - a cell is a two-element array [row, col]; a position is metres from the SW corner of the AOI;
+//  - an entity is an object; ids are integers; "kind" is one of the Spanish names the API has always
+//    used ("mosquito", "persona", "picadura", "charca", "cohorte", "enjambre", "estadistica", "constante").
+//
+// Concurrency: one engine computes at a time (process lock around each day). `run_until`,
+// `continue_run`, reads and edits must be called from one thread at a time per Handle; `stop_now`,
+// `is_running`, `completed` and `release_hold` may be called at any time.
+#pragma once
+
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include <nlohmann/json.hpp>
+
+#include "mal_abm_fast/config.hpp"
+#include "mal_abm_fast/engine.hpp"
+#include "mal_abm_fast/mobility_hash.hpp"
+#include "mal_abm_fast/run_cli.hpp"
+#include "mal_abm_fast/state_error.hpp"
+
+namespace mal_abm_fast::state {
+
+using Json = nlohmann::json;
+
+/// Engine handle: the run is a loop of whole days. The stop flag is honoured only at a day boundary;
+/// the engine is read or edited only while no day is being computed.
+struct Handle {
+    // The engine. A command-line run (create_engine_cli) owns it through `cli`: this pointer is then not owning.
+    std::shared_ptr<Engine> engine;
+    std::chrono::sys_days start;
+    int32_t max_days = 0;
+    int threads = 0;
+    MobilityConfig mobility;
+    bool mobility_on = false;                // the spec switched the daily mobility on
+    std::vector<std::string> warnings;       // of the last run order (e.g. RUN_ENDED_BEFORE_DAY)
+    bool cfg_dirty = false;                  // a constant was edited since the last day: re-derive at the boundary
+    bool cold_start_dirty = false;           // the pluvial cold start was edited (only before the first day)
+    bool entities_edited = false;            // an entity was added, removed or edited before the day: a re-seed would undo it
+    ModelConfig cfg;                         // this engine's constants (plan D1, interim)
+    Json log = Json::array();                // edit log (accepted edits only), in order
+    struct Override { int from_day; int cell; std::string var; double value; };
+    std::vector<Override> overrides;
+    std::string yaml_text;                   // the YAML with this engine's edits, empty until the first edit
+    int32_t next_swarm_id = 0;
+
+    std::atomic<bool> running{false}, stop_req{false}, broken{false};
+    std::string broken_msg, broken_text;
+    int broken_day = 0;
+    std::mutex m;
+    std::condition_variable cv;
+    bool hold_released = true;
+    int hold_day = -1;
+    std::thread worker;
+    int stop_target = -1;
+    struct DayRecord { int day; int64_t adults, births, deaths, immatures, bitten; std::map<std::string, int64_t> pbs; };
+    std::vector<DayRecord> history;
+
+    // The command-line run this engine belongs to (create_engine_cli): it writes the same outputs.
+    std::unique_ptr<RunSession> cli;
+    ~Handle();
+
+    int completed() const { return (engine->current_date() - start).count(); }
+
+    /// One engine computes at a time: its own constants are installed in the process-wide
+    /// configuration before each day (interim form of the per-engine copy, plan D1/P4).
+    static std::mutex& cfg_mutex() { static std::mutex m; return m; }
+
+    void refresh_constants();
+    void step_locked();
+    void join() { if (worker.joinable()) worker.join(); }
+    void release_all();
+    void apply_threads();
+    void run_loop(int target);
+    void record_day();
+
+    /// RUN_IN_PROGRESS / ENGINE_BROKEN guards.
+    void guard_idle();
+    void guard_readable();
+
+    /// Returns the day reached. `day` beyond the end stops at the end.
+    int run_until(int day);
+    void stop_in(int n);
+    int continue_run(int until);
+    void launch(int hold, int until);
+    void release_hold();
+    void wait_idle() { join(); }
+    void stop_now() { stop_req = true; }
+
+    /// Appends an accepted edit to the log: {day, op, kind, object, values}.
+    void log_edit(const std::string& op, const std::string& kind, Json object, Json values);
+};
+
+/// Throws WRONG_VALUE when `rollout_index` is outside an ensemble of `n_rollouts`.
+void check_rollout_args(int rollout_index, int n_rollouts);
+
+/// Builds the engine of a command-line run from its options (the JSON dict of RunSession::create).
+/// Slow (reads the data): a caller with a GIL releases it around this call.
+std::unique_ptr<Handle> create_engine_cli(const Json& config, int rollout_index = 0, int n_rollouts = 1);
+
+/// The files the command line writes at the end of the run (final snapshot, cohort log, manifest...).
+void write_outputs(Handle& h);
+
+}  // namespace mal_abm_fast::state
