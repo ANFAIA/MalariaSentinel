@@ -28,3 +28,13 @@ test("L20: zooming out holds all the cells of the grid", () => {
   v.zoomOut();
   assert.equal(v.cellsHeld().length, 56 * 61);
 });
+
+test("L21: a zoom leaving the map is clipped to its 4 cells and does not throw", () => {
+  const rows = 56;
+  const cols = 61;
+  const v = new View(rows, cols);
+  assert.doesNotThrow(() => v.zoomOn([rows - 2, rows + 1], [cols - 2, cols + 1]));
+  assert.deepEqual(key(v.cellsHeld()), [
+    `${rows - 2},${cols - 2}`, `${rows - 2},${cols - 1}`, `${rows - 1},${cols - 2}`, `${rows - 1},${cols - 1}`,
+  ].sort());
+});

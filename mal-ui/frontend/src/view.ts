@@ -4,6 +4,11 @@
 export type Range = readonly [number, number];
 export type Cell = readonly [number, number];
 
+/** Clip an inclusive range to 0..size-1; a range wholly outside the map becomes empty (lo > hi). */
+function clip(range: Range, size: number): Range {
+  return [Math.max(range[0], 0), Math.min(range[1], size - 1)];
+}
+
 export class View {
   readonly rows: number;
   readonly cols: number;
@@ -18,13 +23,13 @@ export class View {
   }
 
   zoomOn(rows: Range, cols: Range): void {
-    this.#rowRange = rows;
-    this.#colRange = cols;
+    this.#rowRange = clip(rows, this.rows);
+    this.#colRange = clip(cols, this.cols);
   }
 
   moveView(dRow: number, dCol: number): void {
-    this.#rowRange = [this.#rowRange[0] + dRow, this.#rowRange[1] + dRow];
-    this.#colRange = [this.#colRange[0] + dCol, this.#colRange[1] + dCol];
+    this.#rowRange = clip([this.#rowRange[0] + dRow, this.#rowRange[1] + dRow], this.rows);
+    this.#colRange = clip([this.#colRange[0] + dCol, this.#colRange[1] + dCol], this.cols);
   }
 
   zoomOut(): void {
