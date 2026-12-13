@@ -191,7 +191,7 @@ def test_L11_reaching_the_last_day_leaves_it_finished(w):
     when_wait_until_state(w, "finished")
     then_state_is(w, "finished")
     then_tools_not_offered(w, ["continue"])
-    then_state_can_be_read(w, day=3)
+    then_state_can_be_read(w, day=30)
 
 
 @pytest.mark.ui
