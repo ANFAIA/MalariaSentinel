@@ -22,6 +22,11 @@ export class View {
     this.#colRange = cols;
   }
 
+  moveView(dRow: number, dCol: number): void {
+    this.#rowRange = [this.#rowRange[0] + dRow, this.#rowRange[1] + dRow];
+    this.#colRange = [this.#colRange[0] + dCol, this.#colRange[1] + dCol];
+  }
+
   cellsHeld(): Cell[] {
     const cells: Cell[] = [];
     for (let r = this.#rowRange[0]; r <= this.#rowRange[1]; r++) {

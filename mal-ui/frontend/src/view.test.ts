@@ -11,3 +11,13 @@ test("L17: zooming on rows 2-4 and columns 5-7 holds exactly those 9 cells", () 
   for (let r = 2; r <= 4; r++) for (let c = 5; c <= 7; c++) expected.push(`${r},${c}`);
   assert.deepEqual(key(v.cellsHeld()), expected.sort());
 });
+
+test("L19: moving the view one column right holds rows 2-4, columns 6-8, and no cell of column 5", () => {
+  const v = new View(56, 61);
+  v.zoomOn([2, 4], [5, 7]);
+  v.moveView(0, 1);
+  const expected: string[] = [];
+  for (let r = 2; r <= 4; r++) for (let c = 6; c <= 8; c++) expected.push(`${r},${c}`);
+  assert.deepEqual(key(v.cellsHeld()), expected.sort());
+  assert.ok(v.cellsHeld().every(([, c]) => c !== 5));
+});

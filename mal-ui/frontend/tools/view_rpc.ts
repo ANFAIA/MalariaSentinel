@@ -21,6 +21,9 @@ function handle(op: string, args: unknown[]): unknown {
     case "zoom_on":
       current().zoomOn(args[0] as Range, args[1] as Range);
       return null;
+    case "move_view":
+      current().moveView(args[0] as number, args[1] as number);
+      return null;
     case "cells_held":
       return current().cellsHeld();
     default:

@@ -61,6 +61,9 @@ class ViewDriver:
     def zoom_on(self, rows, cols) -> None:
         self._call("zoom_on", list(rows), list(cols))
 
+    def move_view(self, d_row: int, d_col: int) -> None:
+        self._call("move_view", d_row, d_col)
+
     def cells_held(self) -> list[tuple[int, int]]:
         return [tuple(c) for c in self._call("cells_held")]
 
