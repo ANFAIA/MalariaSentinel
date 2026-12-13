@@ -59,10 +59,43 @@ The logic behind the Python `Engine` is plain C++ with no pybind11: a static lib
 | `state_read.cpp` | The readings: `read_mosquitos`, `read_people`, `read_bites`, `read_pools`, `read_cohorts`, `read_swarms`, `read_stats`, `read_kind`, `read_one`, `read_in_cells`, `read_mark`, `read_density_grid`, `animation_frame`, `debug_view`, `legacy_consumers` |
 | `state_constants.cpp` | `read_constants`, `change_constant` (every class of refusal: unused, python-only, identity, construction, initial condition, inactive species row, wrong type or value), `override_forcing`, `read_forcing`. Reads the lists `src/constants_*.txt` (compile definitions of the library) |
 | `state_entities.cpp` | `add_entity`, `remove_entity`, `edit_entity` for mosquito, persona, charca, cohorte, enjambre |
+| `state_capi.cpp` (`include/mal_abm_state.h`) | The C ABI over this library (next section) |
 | `state_error.hpp`, `state_error.cpp` | `StateError{token, message}` (`what()` is `"TOKEN: message"`, as the tests compare) and the stable code of each token |
 | `state_internal.hpp` | Helpers shared by the translation units (not public) |
 
 Tokens and their stable codes (the table the C ABI of F0b publishes; numbers are never reused): `RUN_IN_PROGRESS` 1, `ENGINE_BROKEN` 2, `DAY_PASSED` 3, `RUN_ENDED` 4, `DAY_UNAVAILABLE` 5, `NOT_FOUND` 6, `OUT_OF_MAP` 7, `WRONG_TYPE` 8, `WRONG_VALUE` 9, `READ_ONLY` 10, `IMMUTABLE_FIELD` 11, `DERIVED_FIELD` 12, `REMOVE_NOT_SUPPORTED` 13, `CONSTANT_NOT_DELETABLE` 14, `CAPACITY_EXCEEDED` 15, `POPULATION_MAX` 16, `NOT_IMPLEMENTED` 17, `ENGINE_FAILED` 18; 0 is no error and 1000 a token outside the table. `tests/test_state_error.cpp` pins the table.
+
+### The C ABI (`mal_abm_state_capi`, plan `abm-en-directo` F0b)
+
+The door for programs that are not C++ or Python (the Rust crate of F1, a ctypes test). Header: `include/mal_abm_state.h` (the
+contract is written there once: envelope, codes, operations, threads, NaN, memory); source: `src/state_capi.cpp`; tests:
+`tests/test_state_capi.cpp`. It links `mal_abm_state_core` and nothing of Python. CMake builds it twice from one source:
+`mal_abm_state_capi` (static; its link interface carries the engine and its dependencies, for CMake consumers) and
+`mal_abm_state_capi_shared` (`libmal_abm_state_capi.dylib` / `.so`, in `build/src/`; the engine is inside it and only the
+`mal_abm_state_*` functions are exported). A Rust crate should link the shared one.
+
+| Function | Role |
+|---|---|
+| `mal_abm_state_create(config_json, &engine, &out_json)` | Engine from the JSON dict `create_engine_cli` takes; returns 0 or the error code |
+| `mal_abm_state_call(engine, op, args_json)` | One call by operation name; always a JSON envelope |
+| `mal_abm_state_stop_now / _is_running / _completed_days` | The only calls that may overlap a running day, from any thread |
+| `mal_abm_state_destroy`, `_free_string`, `_code_table`, `_abi_version` | End the engine; free a returned string; the token -> code table; the ABI version |
+
+Envelope: `{"ok":true,"result":...}` or `{"ok":false,"error":{"code":18,"token":"ENGINE_FAILED","message":"..."}}`; a caller
+compares the code, never the message. Operations are those of the Python `Engine` (same names and refusals), plus
+`read_summary` (below); a cell is `[row, col]`. No C++ exception crosses the boundary.
+
+- **NaN:** JSON has no NaN; every non-finite number is written as `null` (e.g. `read_forcing`), and input is strict JSON.
+- **Threads:** calls through one engine are serialized by a mutex (a read during `run_until` waits, it does not fail with
+  `RUN_IN_PROGRESS`); `stop_now` is honoured at a day boundary and is lost if no run is in progress; `destroy` must not overlap
+  another call (it sends `stop_now` and waits for the call in progress). Two engines in one process take turns (the global
+  `cfg_mutex`, decision D1 interim). Never load torch (another OpenMP runtime) in the same process.
+- **Memory:** every returned string is `malloc`'d by the library and freed with `mal_abm_state_free_string`.
+- **`read_summary`** (`state_read.cpp`, also in `state_api.hpp`; not a kind of `read_kind`, `read_stats` is unchanged):
+  `{day, females, males, infectious, eggs, larvae, pupae, wet_pools, pools, pools_with_immatures}`, computed as the "Now" panel of
+  the GIF (`viz.cpp`: `count_frame` of the adult view, `bank.total_by_stage`, the wet and immature pool counts). `day` is the number
+  of completed days. A pool removed by an edit is not counted (the GIF has no removal).
+- The `[host]` scenario L1 of the plan (`mal-ui/tests/live`) compares this route with the pybind one over 30 days.
 
 Known defect, kept in F0a on purpose (it is corrected in F5, scenario L43 of the plan): `entities_edited` is set before an order is validated, so a refused order still blocks the later edits of the initial condition.
 
