@@ -77,6 +77,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   // --- launch form -------------------------------------------------------------------------
   const form = el(doc, "form", { "aria-label": "launch form", novalidate: true });
   const inputs = new Map<string, HTMLInputElement>();
+  const fieldErrors = new Map<string, HTMLElement>();
   const basicFields = el(doc, "div", { class: "fields" });
   const basic = el(doc, "details", { class: "basic", open: true });
   basic.append(el(doc, "summary", {}, "Basic options"), basicFields);
@@ -89,7 +90,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     const id = `f-${fld.key}`;
     const wrap = el(doc, "div", { class: "field" });
     const input = el(doc, "input", {
-      id, name: fld.key, "aria-label": fld.label, "aria-describedby": `${id}-help`, title: fld.help,
+      id, name: fld.key, "aria-label": fld.label, "aria-describedby": `${id}-help ${id}-error`, title: fld.help,
       type: fld.kind === "bool" ? "checkbox" : fld.kind === "text" ? "text" : "number",
       step: fld.kind === "float" ? "any" : fld.kind === "int" ? 1 : undefined,
       min: fld.min, max: fld.max,
@@ -106,6 +107,10 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       wrap.append(dl);
     }
     wrap.append(el(doc, "small", { id: `${id}-help`, class: "help" }, fld.help));
+    // the refusal of this field at launch (set by showError: aria-invalid on the input, this text is its description)
+    const inline = el(doc, "span", { id: `${id}-error`, class: "field-error", "data-option": fld.label, hidden: true });
+    fieldErrors.set(fld.key, inline);
+    wrap.append(inline);
     wrap.append(el(doc, "span", { class: "default" }, `default: ${fld.def === "" ? "not given" : String(fld.def)}`));
     parent.append(wrap);
   };
@@ -623,19 +628,32 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
 
   function showError(reason: string, option?: string): void {
     const label = optionLabel(option);
-    const a = el(doc, "div", { role: "alert", "data-reason": reason, "data-option": label },
-      label === undefined ? reason : `${label}: ${reason}`);
+    // a reason that names its option already ("days must be ...") is shown as it is
+    const text = label === undefined || reason.startsWith(`${label} `) ? reason : `${label}: ${reason}`;
+    const a = el(doc, "div", { role: "alert", "data-reason": reason, "data-option": label }, text);
     alertSlot.replaceChildren(a);
     for (const [key, input] of inputs) {
       const fieldLabel = FIELDS.find((x) => x.key === key)?.label;
-      if (label !== undefined && fieldLabel === label) input.setAttribute("aria-invalid", "true");
+      const marked = label !== undefined && fieldLabel === label;
+      if (marked) input.setAttribute("aria-invalid", "true");
       else input.removeAttribute("aria-invalid");
+      // the inline message of the field, next to it (aria-describedby): the same reason, not a second alert
+      const inline = fieldErrors.get(key);
+      if (inline !== undefined) {
+        inline.textContent = marked ? reason : "";
+        if (marked) inline.removeAttribute("hidden");
+        else inline.setAttribute("hidden", "");
+      }
     }
   }
 
   function clearError(): void {
     alertSlot.replaceChildren();
     for (const input of inputs.values()) input.removeAttribute("aria-invalid");
+    for (const inline of fieldErrors.values()) {
+      inline.textContent = "";
+      inline.setAttribute("hidden", "");
+    }
   }
 
   function renderAll(): void {
