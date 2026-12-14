@@ -31,8 +31,10 @@ malariasim abm --print-engine-config --aoi <aoi> --year <y> --month <m> --seed <
 imprime en stdout el JSON de configuración que `malariasim abm` entregaría al motor (el mismo que `run_abm_from_manifest`
 construye justo antes de `run_in_process`) y sale con código 0 sin ejecutar nada; los errores de opciones salen con código
 distinto de 0 y un JSON `{"error":{"option":"<nombre>","message":"..."}}` en stdout. El formulario traduce las opciones a
-los mismos flags. Opción avanzada añadida: `population_limit` (clave `max_population` del motor). Rutas de datos:
-`--data-root`, por defecto `~/.cache/malariasentinel/data`.
+los mismos flags: solo las opciones vivas de la tabla de §5 (`LIVE_FLAGS` de `config.rs`); las que no son vivas se rechazan
+antes, en `launch`. Opción avanzada añadida: `population_limit` (clave `max_population` del motor). Rutas de datos:
+`--data-root` (la opción del formulario; si está vacía, la del entorno `MAL_UI_DATA_ROOT`), por defecto
+`~/.cache/malariasentinel/data`.
 
 ## 3. IPC Tauri (frontend ⇄ backend)
 
@@ -44,7 +46,7 @@ Comandos (`invoke`):
 
 | Comando | Argumentos | Respuesta |
 |---|---|---|
-| `launch` | `{options}` (ver §5) | `{ok, state:"idle"}` o error con `option` (L5) |
+| `launch` | `{options}` (ver §5) | `{ok, state:"idle"}` o error con `option` (L5). Se rechaza, nombrando la opción: más de un rollout (`rollouts`), un GIF (`gif`), y cualquier opción marcada "no en directo" en §5 que no esté en su valor por defecto (p. ej. `output dir`, `compile`, `gif every`; motivo `<opción> is not available in the live simulation`) |
 | `continue_run` | `{until?: int}` | `{ok}`; sin `until` corre hasta pausa o fin; con `until` termina `paused` en ese día; `until <= día actual` → `the day has passed` (L12) |
 | `pause` | `{}` | `{ok}`; ya pausada/terminada: `{ok}` sin cambios y sin error (L13) |
 | `set_view` | `{rows: [r0, r1], cols: [c0, c1]}` (intervalos cerrados, base 0, recortados al mapa; `lo > hi` = vista vacía) | `{ok}`. Fija la vista: a partir de ahí cada `sim-update` lleva solo las celdas de la vista (L18, L22). Con exactamente una celda, lleva sus individuos; si la simulación avanza, llegan en el siguiente límite de día (L23-L25). La vista persiste entre lanzamientos |
@@ -80,7 +82,7 @@ El driver lee **solo** esto; ningún selector por clase CSS o texto.
 
 | Elemento | Atributos |
 |---|---|
-| Formulario de lanzamiento | `<form aria-label="launch form">`; campos: `aria-label` = `region`, `year`, `month`, `seed`, `days`, `threads`, `seeding mode`, `transmission` (checkbox), `population limit`, `rollouts`, `gif` (el formulario ofrece los flags de `malariasim abm`; `rollouts`>1 y `gif` se admiten escribir pero se rechazan al lanzar, L5) |
+| Formulario de lanzamiento | `<form aria-label="launch form">`; campos: `aria-label` = `region`, `year`, `month`, `seed`, `days`, `threads`, `seeding mode`, `transmission` (checkbox), `population limit`, `rollouts`, `gif` (el formulario ofrece los flags de `malariasim abm`; `rollouts`>1 y `gif` se admiten escribir pero se rechazan al lanzar, L5). Las opciones avanzadas (`<details class="advanced">`, "Advanced options") son el resto de la tabla de §5, cada una con su `aria-label` = su etiqueta |
 | Botón lanzar | `<button aria-label="launch">` |
 | Estado | `<div role="status" aria-live="polite" data-state="..." data-day="N" data-days-total="M" data-edits="K">`; con `data-state="failed"` lleva además `data-failed-day="D"` (el día durante el cual falló el motor; los días completados son `data-day`). `data-edits` cuenta las ediciones (constante o adición) que el backend ha contestado: el driver espera a que suba |
 | Opciones mostradas | `<dl aria-label="options shown">` con un `<dd data-option="<nombre>" data-value="<valor>">` por opción |
@@ -102,6 +104,73 @@ El driver lee **solo** esto; ningún selector por clase CSS o texto.
 
 ## 5. Opciones de lanzamiento (forma)
 
-`{region, year, month, seed, days, threads, seeding_mode, enable_transmission, population_limit, n_rollouts, gif}` (el
-formulario puede ofrecer más flags de `malariasim abm`; estos son los que usan los escenarios de F1). Opciones por defecto
-del formulario = las de `malariasim abm`. `options_shown` devuelve el mismo diccionario con los valores efectivos.
+`options` es un diccionario con las claves de la tabla. El formulario ofrece **todos los flags de `malariasim abm`** (la
+columna "flag") más las dos claves del motor (`threads`, `population_limit`). Los campos básicos son `region`, `year`,
+`month`, `seed`, `days`, `threads`, `seeding mode`, `transmission`, `population limit`, `rollouts` y `gif`; el resto va en
+"Advanced options" (`<details class="advanced">`). Cada campo tiene como `aria-label` su etiqueta (columna "etiqueta").
+Opciones por defecto del formulario = las de `malariasim abm` (`vacío` = no dada: vale el valor por defecto del motor,
+p. ej. `model_constants.yaml`; no se envía). `options_shown` devuelve el mismo diccionario con los valores efectivos.
+
+Validación en el formulario, la misma que la del comando: enteros donde el flag es entero, `days` de 1 a 731 (el motor
+no admite más), `month` de 1 a 12, `year` de 1900 a 2100, y los mínimos que ya tenía el formulario. Los modos de siembra
+son sugerencias (`datalist`): un `seeding mode` desconocido lo rechaza el comando nombrando la opción; `human seeding mode`
+no lo valida el comando al generar la configuración (queda para el motor, sin nombre de opción). El comando no valida rangos
+de probabilidades ni valores negativos (los acepta al generar la configuración), así que el formulario tampoco los valida.
+
+"No en directo" (plan §7): el formulario las ofrece, y al lanzar se rechazan con `{ok:false, reason, option}` si su valor no
+es el por defecto (§3, `launch`). Son `rollouts` (más de 1), `gif` (y las de su familia), `compile`, `clean`, `worktree`,
+`timeout`, `cohort_log`, `output dir` (distinto de `runs/abm`) y `debug`.
+
+| clave | etiqueta (aria-label) | flag de `malariasim abm` | por defecto | en directo |
+|---|---|---|---|---|
+| `region` | region | `--aoi` | `ghana` | sí |
+| `year` | year | `--year` | `2024` | sí |
+| `month` | month | `--month` | `1` | sí |
+| `seed` | seed | `--seed` | `1` | sí |
+| `days` | days | `--days` | `30` | sí |
+| `threads` | threads | (clave del motor) | `1` | clave del motor |
+| `seeding_mode` | seeding mode | `--seeding-mode` | `random-viable` | sí |
+| `enable_transmission` | transmission | `--enable-transmission` | no | sí |
+| `population_limit` | population limit | (clave del motor) | `0` | clave del motor |
+| `n_rollouts` | rollouts | `--n-rollouts` | `1` | no en directo: rechazada salvo por defecto |
+| `gif` | gif | `--gif` | no | no en directo: rechazada salvo por defecto |
+| `bbox` | bbox | `--bbox` | vacío | sí |
+| `data_root` | data root | `--data-root` | vacío | sí |
+| `scenario` | scenario | `--scenario` | vacío | sí |
+| `snapshot_every` | snapshot every | `--snapshot-every` | `1` | sí |
+| `cohort_log` | cohort log | `--cohort-log` | vacío | no en directo: rechazada salvo por defecto |
+| `timeout` | timeout | `--timeout` | vacío | no en directo: rechazada salvo por defecto |
+| `output_dir` | output dir | `--output-dir` | `runs/abm` | no en directo: rechazada salvo por defecto |
+| `gif_every` | gif every | `--gif-every` | `1` | no en directo: rechazada salvo por defecto |
+| `gif_fps` | gif fps | `--gif-fps` | `6` | no en directo: rechazada salvo por defecto |
+| `gif_max_width` | gif max width | `--gif-max-width` | `1280` | no en directo: rechazada salvo por defecto |
+| `compile` | compile | `--compile` | no | no en directo: rechazada salvo por defecto |
+| `clean` | clean | `--clean` | no | no en directo: rechazada salvo por defecto |
+| `worktree` | worktree | `--worktree` | vacío | no en directo: rechazada salvo por defecto |
+| `debug` | debug | `--debug` | no | no en directo: rechazada salvo por defecto |
+| `seed_adults_per_patch` | seed adults per patch | `--seed-adults-per-patch` | `30` | sí |
+| `seed_immatures_per_patch` | seed immatures per patch | `--seed-immatures-per-patch` | `270` | sí |
+| `host_seeding_radius_km` | host seeding radius km | `--host-seeding-radius-km` | `5` | sí |
+| `n_detections` | n detections | `--n-detections` | `3` | sí |
+| `n_adults_per_detection` | n adults per detection | `--n-adults-per-detection` | `50` | sí |
+| `n_larvae_per_detection` | n larvae per detection | `--n-larvae-per-detection` | `30` | sí |
+| `detection_points` | detection points | `--detection-points` | vacío | sí |
+| `detection_radius_km` | detection radius km | `--detection-radius-km` | `5` | sí |
+| `transmission_snapshot_every` | transmission snapshot every | `--transmission-snapshot-every` | `0` | sí |
+| `human_seeding_mode` | human seeding mode | `--human-seeding-mode` | `random-viable` | sí |
+| `human_outbreak_day` | human outbreak day | `--human-outbreak-day` | `0` | sí |
+| `human_outbreak_foci` | human outbreak foci | `--human-outbreak-foci` | `3` | sí |
+| `human_outbreak_cases` | human outbreak cases | `--human-outbreak-cases` | `50` | sí |
+| `human_min_cell_pop` | human min cell pop | `--human-min-cell-pop` | `50` | sí |
+| `human_foci_coords` | human foci coords | `--human-foci-coords` | vacío | sí |
+| `human_cluster_radius_km` | human cluster radius km | `--human-cluster-radius-km` | `0` | sí |
+| `human_outbreak_min_density` | human outbreak min density | `--human-outbreak-min-density` | `0` | sí |
+| `human_cluster_max_core_pop` | human cluster max core pop | `--human-cluster-max-core-pop` | `0` | sí |
+| `initial_human_prevalence` | initial human prevalence | `--initial-human-prevalence` | vacío | sí |
+| `initial_vector_infected_frac` | initial vector infected frac | `--initial-vector-infected-frac` | vacío | sí |
+| `beta_hv` | beta hv | `--beta-hv` | vacío | sí |
+| `beta_vh` | beta vh | `--beta-vh` | vacío | sí |
+| `human_incubation_days` | human incubation days | `--human-incubation-days` | vacío | sí |
+| `human_infectious_days` | human infectious days | `--human-infectious-days` | vacío | sí |
+| `enable_immunity` | immunity | `--enable-immunity` | no | sí |
+| `immunity_duration_days` | immunity duration days | `--immunity-duration-days` | vacío | sí |

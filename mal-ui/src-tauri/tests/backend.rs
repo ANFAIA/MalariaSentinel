@@ -120,6 +120,24 @@ fn launch_refuses_rollouts_and_gif_naming_the_option() {
 }
 
 #[test]
+fn launch_refuses_the_other_options_not_available_live_and_names_them() {
+    let r = rig();
+    let mut o = options(30);
+    o["compile"] = json!(true);
+    assert_eq!(
+        r.backend.launch(o),
+        json!({"ok": false, "reason": "compile is not available in the live simulation", "option": "compile"})
+    );
+    let mut o = options(30);
+    o["output_dir"] = json!("elsewhere");
+    assert_eq!(r.backend.launch(o)["option"], "output dir");
+    let mut o = options(30);
+    o["gif_every"] = json!(3);
+    assert_eq!(r.backend.launch(o)["option"], "gif every");
+    assert_eq!(r.backend.get_state()["state"], "none");
+}
+
+#[test]
 fn continue_until_pauses_exactly_there_and_a_passed_day_is_rejected() {
     let r = rig();
     r.backend.launch(options(30));

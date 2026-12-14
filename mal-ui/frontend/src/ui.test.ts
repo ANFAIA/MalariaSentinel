@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { parseHTML } from "linkedom";
 import { MockBackend } from "./backend.ts";
 import { cellColor, mount, offeredIn, type App } from "./ui.ts";
+import { FIELDS } from "./options.ts";
 
 interface Page { doc: Document; app: App; backend: MockBackend; q: (sel: string) => HTMLElement; all: (sel: string) => HTMLElement[] }
 
@@ -57,6 +58,17 @@ test("DOM: the launch form has the aria-labelled fields and the launch button", 
   }
   assert.equal(p.q(label("transmission")).getAttribute("type"), "checkbox");
   p.q(`button${label("launch")}`);
+});
+
+test("DOM: the form offers every option of malariasim abm, each with its default (options.ts)", () => {
+  const p = page();
+  for (const fld of FIELDS) {
+    const input = p.q(`form[aria-label="launch form"] ${label(fld.label)}`) as HTMLInputElement;
+    assert.equal(input.getAttribute("type"), fld.kind === "bool" ? "checkbox" : fld.kind === "text" ? "text" : "number", fld.key);
+    if (fld.kind === "bool") assert.equal(input.checked, fld.def === true, fld.key);
+    else assert.equal(input.value, String(fld.def), fld.key);
+  }
+  assert.equal(p.q(label("gif every")).closest("details")?.getAttribute("class"), "advanced");
 });
 
 test("DOM: before launching, status is none, day 0 of 0, nothing offered, no alert", async () => {
