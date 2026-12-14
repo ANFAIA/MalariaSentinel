@@ -5,8 +5,9 @@ import type {
   Backend, Change, Detail, Individuals, Layers, MapData, MosquitoEntry, PersonEntry, SimState, SimUpdate, StateReply, Summary,
 } from "./backend.ts";
 import {
-  boundsOf, countOf, decadeLabel, densityColor, densityRamp, densityT, drawDensity, drawDetail, drawHumans, drawPanels,
-  drawWater, fitRect, type Modality, shortCount, type ViewBounds, zoomLevel,
+  ALL_LAYERS, boundsOf, countOf, decadeLabel, densityColor, densityRamp, densityT, drawDensity, drawDetail, drawHumans,
+  drawPanels, drawWater, fitRect, hitDetail, type Layer, type Level, type Modality, shortCount, STATE_LETTER, type ViewBounds,
+  zoomLevel, type Hit,
 } from "./gif.ts";
 import { checkForm, FIELDS, formValuesFor, optionLabel, type Field, type FormError, type LaunchOptions } from "./options.ts";
 import { axisOf, cellColor, lineRuns, type AxisKind } from "./chart.ts";
@@ -270,8 +271,36 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const bar = el(doc, "div", { class: "toolbar" });
   bar.append(status, alertSlot, controls, controlsHint, editTools);
   const mapPanel = el(doc, "div", { class: "panel map-panel" });
+  // the zoom view's own controls: one checkbox per layer, and a compact legend of its symbols (shown with the detail)
+  const zoomPanel = el(doc, "div", { class: "zoom-panel", hidden: true });
+  const layerGroup = el(doc, "div", { role: "group", "aria-label": "zoom layers", class: "zoom-layers" });
+  const layerNames: [Layer, string][] = [["mosquitoes", "mosquitoes"], ["pools", "pools"], ["swarms", "swarm sites"],
+    ["people", "people"], ["interactions", "flights and bites"]];
+  const layerBoxes = layerNames.map(([layer, text]) => {
+    const box = el(doc, "input", { type: "checkbox", "aria-label": `show ${text}`, checked: true });
+    box.addEventListener("change", () => {
+      if (box.checked) zoomLayers.add(layer); else zoomLayers.delete(layer);
+      paintMaps();
+    });
+    const label = el(doc, "label", { class: "layer-toggle" });
+    label.append(box, doc.createTextNode(` ${text}`));
+    layerGroup.append(label);
+    return box;
+  });
+  const zoomLegend = el(doc, "div", { "aria-label": "zoom legend", class: "zoom-legend" });
+  /** One symbol and its name: a swatch (CSS shape) and a label, kept together when the legend wraps. */
+  const legendItem = (swatch: string, text: string): HTMLElement => {
+    const item = el(doc, "span", { class: "legend-item" });
+    item.append(el(doc, "span", { class: `sw sw-${swatch}`, "aria-hidden": "true" }), el(doc, "span", {}, text));
+    return item;
+  };
+  zoomLegend.append(legendItem("female", "female (colour = state)"), legendItem("male", "male"), legendItem("infected", "infectious"), legendItem("wet", "wet pool"), legendItem("dry", "dry pool"), legendItem("swarm", "swarm site"), legendItem("cluster", "several here (xN)"), legendItem("person", "person: S E I R"), legendItem("flight", "flight / bite"));
+  const zoomHint = el(doc, "p", { class: "zoom-hint" }, "Hover an individual for its data; shift+click keeps it highlighted (Esc clears).");
+  zoomPanel.append(layerGroup, zoomLegend, zoomHint);
+  // the tooltip of the individual under the pointer (aria-hidden: the same facts are in the lists below)
+  const zoomTip = el(doc, "div", { class: "zoom-tip", "aria-hidden": "true", hidden: true });
   mapPanel.append(el(doc, "h3", {}, "Map"), viewToggle, zoomBox, zoomSlot, mapEmpty, mapsRow, panelsBox, legendRow,
-    placement, pendingList, individualsSlot);
+    zoomPanel, placement, pendingList, individualsSlot);
   centre.append(bar, constantForm, addForm, mapPanel);
   const right = el(doc, "section", { class: "panel side-panel" });
   right.append(el(doc, "h2", {}, "Now"), summary, el(doc, "h2", {}, "Series"), seriesBox,
@@ -301,6 +330,12 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   let lastIndividuals: Individuals | null = null;
   let lastDetail: Detail | null = null;
   let lastLayers: Layers | null = null;
+  // the zoom view (individuals): the layers shown (checkboxes), the individual under the pointer and the selected one
+  const zoomLayers = new Set<Layer>(ALL_LAYERS);
+  let zoomHover: string | null = null;
+  let zoomSelected: string | null = null;
+  let zoomGeom: { rect: { x: number; y: number; w: number; h: number; s: number }; b: ViewBounds; level: Level;
+    d: Detail } | null = null;
   let modality: Modality = "base";   // the GIF's two views; the transmission one only with transmission enabled
   let view: View | null = null;            // the view of the grid of the simulation (created with its first map)
   let focusKey: [number, number] | null = null; // the cell of the tab order (U2), kept over the map's updates
@@ -551,29 +586,34 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       drawDensity(ctx, rect, rect.s, b, map.cells, cellKm2(map), sW, sH);
       const d = lastDetail;
       const same = d !== null && d.rows[0] === b.r0 && d.rows[1] === b.r1 && d.cols[0] === b.c0 && d.cols[1] === b.c1;
-      if (same && level !== "map") drawDetail(ctx, rect, rect.s, b, d, modality, level);
-      drawCaption(ctx, "adults per km²", sW);
+      zoomGeom = same && d !== null && level !== "map" ? { rect, b, level, d } : null;
+      if (zoomGeom !== null && d !== null) {
+        drawDetail(ctx, rect, rect.s, b, d, modality, level, { layers: zoomLayers, focus: zoomSelected ?? zoomHover });
+      }
+      drawCaption(ctx, "adults per km²", sW, sH);
     }
     const wctx = sizeCanvas(waterCanvas, sW, sH);
     if (wctx !== null) {
       if (modality === "transmission") drawHumans(wctx, rect, rect.s, b, lastLayers, sW, sH);
       else drawWater(wctx, rect, rect.s, b, lastLayers, sW, sH);
-      drawCaption(wctx, modality === "transmission" ? "human infection (red), exposed (yellow)" : "share of wet pools", sW);
+      drawCaption(wctx, modality === "transmission" ? "human infection (red), exposed (yellow)" : "share of wet pools", sW, sH);
     }
+    setHidden(zoomPanel, zoomGeom === null);
+    if (zoomGeom === null) zoomTip.hidden = true;
     const pw = panelsBox.clientWidth || sW;
     const pctx = sizeCanvas(panelsCanvas, pw, PANELS_HEIGHT);
     if (pctx !== null) drawPanels(pctx, pw, PANELS_HEIGHT, current.history, modality);
   }
 
-  /** A caption in the top-left corner of a map: what its colours are. */
-  function drawCaption(ctx: CanvasRenderingContext2D, text: string, w: number): void {
+  /** A caption in the bottom-left corner of a map (the top-left corner is the first cell's coordinates): what its colours are. */
+  function drawCaption(ctx: CanvasRenderingContext2D, text: string, w: number, h: number): void {
     ctx.save();
     ctx.font = "12px system-ui, sans-serif";
     const tw = ctx.measureText(text).width;
-    ctx.fillStyle = "rgba(13, 15, 19, 0.72)";
-    ctx.fillRect(6, 6, Math.min(w - 12, tw + 12), 20);
+    ctx.fillStyle = "rgba(13, 15, 19, 0.78)";
+    ctx.fillRect(6, h - 26, Math.min(w - 12, tw + 12), 20);
     ctx.fillStyle = "#e4e7ee";
-    ctx.fillText(text, 12, 20);
+    ctx.fillText(text, 12, h - 11);
     ctx.restore();
   }
 
@@ -910,6 +950,45 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     paintMaps();
   });
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => paintMaps()).observe(stage);
+  stage.append(zoomTip);
+  // the individual under the pointer: a tooltip, and a click selects it (its interactions are then drawn strong)
+  const hitAt = (ev: PointerEvent): Hit | null => {
+    const g = zoomGeom;
+    if (g === null) return null;
+    const box = stage.getBoundingClientRect();
+    return hitDetail(g.rect, g.rect.s, g.b, g.d, g.level, { layers: zoomLayers, focus: null }, ev.clientX - box.left, ev.clientY - box.top);
+  };
+  stage.addEventListener("pointermove", (ev) => {
+    const hit = hitAt(ev);
+    const next = hit?.key ?? null;
+    if (next !== zoomHover) { zoomHover = next; paintMaps(); }
+    if (hit === null || hit.lines.length === 0) { zoomTip.hidden = true; return; }
+    const box = stage.getBoundingClientRect();
+    zoomTip.replaceChildren(...hit.lines.map((l) => el(doc, "div", {}, l)));
+    zoomTip.hidden = false;
+    const left = Math.min(ev.clientX - box.left + 12, box.width - 230);
+    zoomTip.style.left = `${Math.max(4, left)}px`;
+    zoomTip.style.top = `${Math.max(4, ev.clientY - box.top + 12)}px`;
+  });
+  stage.addEventListener("pointerleave", () => {
+    zoomHover = null;
+    zoomTip.hidden = true;
+    paintMaps();
+  });
+  // shift+click keeps an individual selected (captured before the cell, so the cell menu does not open for it); a plain
+  // click is the cell's, as in the contract (U1)
+  stage.addEventListener("click", (ev) => {
+    if (!ev.shiftKey) return;
+    const hit = hitAt(ev as PointerEvent);
+    if (hit === null || hit.key === null) return;
+    ev.stopPropagation();
+    ev.preventDefault();
+    zoomSelected = hit.key === zoomSelected ? null : hit.key;
+    paintMaps();
+  }, { capture: true });
+  root.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && zoomSelected !== null) { zoomSelected = null; paintMaps(); }
+  });
 
   function zoomTo(rows: [number, number], cols: [number, number]): void {
     if (view === null) {

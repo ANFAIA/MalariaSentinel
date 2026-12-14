@@ -224,178 +224,412 @@ export function drawHumans(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, layer
   }
 }
 
-/** Shape of a pool: the GIF draws a disc per pool; a dry one is pale sand, a wet one blue, immatures add a ring. */
-function drawPools(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, pools: readonly DetailPool[], r: number): void {
-  for (const p of pools) {
-    const [x, y] = pointIn(rect, s, b, p.cell, p.frac);
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = p.wet ? PAL.wet : PAL.sandDry;
-    ctx.fill();
-    if (p.eggs + p.larvae + p.pupae > 0) {
-      ctx.lineWidth = 1.2;
-      ctx.strokeStyle = PAL.imm;
+// ---- The zoom view (individuals). Hierarchy, back to front: the cells (faint, with their coordinates), the breeding
+// water and the swarm sites (context), the people (transmission), the mosquitoes (the subject), and the interactions
+// (flights and bites: thin and faint, strong only for the focused individual). Each kind has its own shape, not only
+// its colour; crowded points are grouped into a cluster with a count (x37).
+
+export type Layer = "mosquitoes" | "pools" | "swarms" | "people" | "interactions";
+export const ALL_LAYERS: readonly Layer[] = ["mosquitoes", "pools", "swarms", "people", "interactions"];
+
+/** What the zoom draws: the shown layers, and the individual in focus (hovered or selected), as a key. */
+export interface DetailView { layers: ReadonlySet<Layer>; focus: string | null }
+
+/** The key of an individual: "m:<id>" mosquito, "p:<id>" pool, "s:<id>" swarm site, "h:<id>" person. */
+type Point = { key: string; x: number; y: number; m?: DetailMosquito };
+
+const SHAPE_R = { cell: { pool: 7, mos: 4.2, person: 3.6 }, cells: { pool: 3, mos: 2.4, person: 1.8 } };
+
+function sizes(level: Level, s: number) {
+  const base = level === "cell" ? SHAPE_R.cell : SHAPE_R.cells;
+  const k = level === "cell" ? Math.min(1.3, Math.max(0.8, s / 170)) : 1;
+  return { pool: base.pool * k, mos: base.mos * k, person: base.person * k };
+}
+
+/** The bin (px) inside which individuals are grouped: a seventh of a cell in one cell, a third of it in several. */
+function binOf(level: Level, s: number): number {
+  return Math.max(9, level === "cell" ? s / 7 : s / 1.5);
+}
+
+/** Groups points that fall in one bin of `bin` px: a bin of at least `min` points is a cluster with its count. */
+export function groupPoints<T extends { x: number; y: number }>(items: T[], bin: number, min = 4):
+  { singles: T[]; clusters: { x: number; y: number; items: T[] }[] } {
+  const bins = new Map<string, T[]>();
+  for (const it of items) {
+    const k = `${Math.floor(it.x / bin)}:${Math.floor(it.y / bin)}`;
+    const list = bins.get(k);
+    if (list) list.push(it); else bins.set(k, [it]);
+  }
+  const singles: T[] = [];
+  const clusters: { x: number; y: number; items: T[] }[] = [];
+  for (const list of bins.values()) {
+    if (list.length < min) { singles.push(...list); continue; }
+    const x = list.reduce((a, p) => a + p.x, 0) / list.length;
+    const y = list.reduce((a, p) => a + p.y, 0) / list.length;
+    clusters.push({ x, y, items: list });
+  }
+  return { singles, clusters };
+}
+
+/** Points of the view in canvas px, per kind (mosquitoes, pools, swarm sites, people). */
+function pointsOf(rect: Rect, s: number, b: ViewBounds, d: Detail): {
+  mos: Point[]; pools: Point[]; swarms: Point[]; people: Point[];
+} {
+  const at = (cell: [number, number], frac: [number, number]): [number, number] => pointIn(rect, s, b, cell, frac);
+  const mos = d.mosquitoes.map((m) => { const [x, y] = at(m.cell, m.frac); return { key: `m:${m.id}`, x, y, m }; });
+  const pools = d.pools.map((p) => { const [x, y] = at(p.cell, p.frac); return { key: `p:${p.id}`, x, y }; });
+  const swarms = d.swarms.map((w) => { const [x, y] = at(w.cell, w.frac); return { key: `s:${w.id}`, x, y }; });
+  const people = d.people.map((p) => { const [x, y] = at(p.cell, p.frac); return { key: `h:${p.id}`, x, y }; });
+  return { mos, pools, swarms, people };
+}
+
+const STATE_COLOUR: Record<string, string> = { susceptible: PAL.seirS, exposed: PAL.seirE, infectious: PAL.seirI, recovered: PAL.seirR };
+export const STATE_LETTER: Record<string, string> = { susceptible: "S", exposed: "E", infectious: "I", recovered: "R" };
+
+/** The cell grid with the coordinates of each cell (row, column), faint: the frame the individuals sit in. */
+function cellFrame(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, level: Level): void {
+  const nc = b.c1 - b.c0 + 1, nr = b.r1 - b.r0 + 1;
+  ctx.strokeStyle = "rgba(160, 170, 185, 0.22)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = 0; i <= nc; i++) { const x = Math.round(rect.x + i * s) + 0.5; ctx.moveTo(x, rect.y); ctx.lineTo(x, rect.y + rect.h); }
+  for (let j = 0; j <= nr; j++) { const y = Math.round(rect.y + j * s) + 0.5; ctx.moveTo(rect.x, y); ctx.lineTo(rect.x + rect.w, y); }
+  ctx.stroke();
+  ctx.font = `${level === "cell" ? 12 : 10}px system-ui, sans-serif`;
+  ctx.textBaseline = "top";
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "rgba(13, 15, 19, 0.85)";
+  ctx.fillStyle = "rgba(236, 240, 246, 0.95)";
+  for (let r = b.r0; r <= b.r1; r++) {
+    for (let c = b.c0; c <= b.c1; c++) {
+      const x = rect.x + (c - b.c0) * s, y = rect.y + (r - b.r0) * s;
+      const text = level === "cell" ? `row ${r}, col ${c}` : s >= 30 ? `${r},${c}` : "";
+      if (text === "") continue;
+      ctx.strokeText(text, x + 4, y + 3);
+      ctx.fillText(text, x + 4, y + 3);
+    }
+  }
+  ctx.textBaseline = "alphabetic";
+}
+
+/** Draws the zoom view: the layers asked for, the interactions of the focused individual strong, the rest faint. */
+export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: Detail, modality: Modality,
+  level: Level, view: DetailView): void {
+  const sz = sizes(level, s);
+  const P = pointsOf(rect, s, b, d);
+  const focusKey = view.focus;
+  // the focused mosquito, or the mosquitoes that relate to a focused pool, swarm site or bite
+  const focusMos = new Set<number>();
+  if (focusKey?.startsWith("m:")) focusMos.add(Number(focusKey.slice(2)));
+  if (focusKey?.startsWith("p:")) for (const m of d.mosquitoes) if (m.destination_pool === Number(focusKey.slice(2))) focusMos.add(m.id);
+  if (focusKey?.startsWith("s:")) for (const m of d.mosquitoes) if (m.swarm_site_id === Number(focusKey.slice(2))) focusMos.add(m.id);
+  if (focusKey?.startsWith("h:")) for (const bt of d.bites) if (bt.person === Number(focusKey.slice(2))) focusMos.add(bt.mosquito);
+
+  // 1. the cells: the density under it is dimmed so the individuals read above it
+  ctx.fillStyle = "rgba(13, 15, 19, 0.7)";
+  ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+  cellFrame(ctx, rect, s, b, level);
+
+  // 2. context: the breeding water (wet = filled blue, dry = hollow sand dashed) and the swarm sites (diamonds).
+  // Crowded pools are a cluster, coloured by the share of wet ones.
+  if (view.layers.has("pools")) {
+    const { singles, clusters } = groupPoints(P.pools, Math.max(binOf(level, s), 2 * sz.pool + 2));
+    const poolByKey = new Map(d.pools.map((p) => [`p:${p.id}`, p]));
+    for (const c of clusters) {
+      const wet = c.items.filter((q) => poolByKey.get(q.key)?.wet === true).length;
+      const r = Math.min(14, 4 + 2 * Math.log10(c.items.length + 1));
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+      ctx.globalAlpha = 0.45;
+      ctx.fillStyle = wet / c.items.length >= 0.5 ? PAL.wet : PAL.sandDry;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = "rgba(0, 0, 0, 0.5)";
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+      if (r >= 8) {
+        ctx.font = "bold 9px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(`x${c.items.length}`, c.x, c.y + 0.5);
+        ctx.textAlign = "start";
+        ctx.textBaseline = "alphabetic";
+      }
+    }
+    for (const q of singles) {
+      const p = poolByKey.get(q.key);
+      if (p === undefined) continue;
+      const [x, y] = pointIn(rect, s, b, p.cell, p.frac);
+      ctx.beginPath();
+      ctx.arc(x, y, sz.pool, 0, Math.PI * 2);
+      if (p.wet) {
+        ctx.globalAlpha = 0.5;
+        ctx.fillStyle = PAL.wet;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = "rgba(120, 180, 240, 0.8)";
+      } else {
+        ctx.setLineDash([2, 2]);
+        ctx.strokeStyle = "rgba(222, 196, 140, 0.8)";
+      }
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (p.eggs + p.larvae + p.pupae > 0) {
+        ctx.beginPath();
+        ctx.arc(x, y, sz.pool + 2.5, 0, Math.PI * 2);
+        ctx.strokeStyle = PAL.imm;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+    }
+  }
+  if (view.layers.has("swarms")) {
+    for (const w of d.swarms) {
+      const [x, y] = pointIn(rect, s, b, w.cell, w.frac);
+      const r = Math.max(4, sz.mos * 1.6);
+      ctx.beginPath();
+      ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath();
+      ctx.fillStyle = "rgba(226, 220, 205, 0.12)";
+      ctx.fill();
+      ctx.strokeStyle = PAL.male;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 2]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (level === "cell") {
+        ctx.font = "11px system-ui, sans-serif";
+        ctx.fillStyle = PAL.male;
+        ctx.fillText(`swarm ${w.occupancy} males`, x + r + 3, y + 4);
+      }
+    }
+  }
+
+  // 3. interactions: flights to the destination (pool, swarm site), bites. Faint by default; strong when focused.
+  if (view.layers.has("interactions")) {
+    const flight = (x0: number, y0: number, x1: number, y1: number, strong: boolean): void => {
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.strokeStyle = strong ? "rgba(255, 220, 120, 0.95)" : "rgba(255, 190, 60, 0.14)";
+      ctx.lineWidth = strong ? 1.3 : 0.6;
+      ctx.stroke();
+    };
+    const poolAt = new Map(d.pools.map((p) => [p.id, p]));
+    const swarmAt = new Map(d.swarms.map((w) => [w.id, w]));
+    for (const m of d.mosquitoes) {
+      const [x, y] = pointIn(rect, s, b, m.cell, m.frac);
+      let t: [number, number] | undefined;
+      if (m.destination_pool !== null && poolAt.has(m.destination_pool)) {
+        const p = poolAt.get(m.destination_pool)!;
+        t = pointIn(rect, s, b, p.cell, p.frac);
+      } else if (m.swarm_site_id !== null && swarmAt.has(m.swarm_site_id)) {
+        const w = swarmAt.get(m.swarm_site_id)!;
+        t = pointIn(rect, s, b, w.cell, w.frac);
+      }
+      if (t !== undefined) flight(x, y, t[0], t[1], focusMos.has(m.id));
+    }
+    if (modality === "transmission") {
+      for (const bt of d.bites) {
+        const [x, y] = pointIn(rect, s, b, bt.cell, bt.frac);
+        const strong = focusMos.has(bt.mosquito) || focusKey === `h:${bt.person}`;
+        ctx.strokeStyle = strong ? PAL.biteHuman : "rgba(255, 210, 90, 0.35)";
+        ctx.lineWidth = strong ? 1.6 : 0.8;
+        const k = strong ? 4 : 2.5;
+        ctx.beginPath();
+        ctx.moveTo(x - k, y - k); ctx.lineTo(x + k, y + k); ctx.moveTo(x + k, y - k); ctx.lineTo(x - k, y + k);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // 4. people (transmission): squares by SEIR state, grouped when crowded
+  if (view.layers.has("people") && modality === "transmission") {
+    const people = P.people.map((p, i) => ({ ...p, state: d.people[i]!.state }));
+    const { singles, clusters } = groupPoints(people, binOf(level, s));
+    for (const p of singles) {
+      const r = sz.person;
+      ctx.fillStyle = STATE_COLOUR[(p as { state: string }).state] ?? PAL.seirS;
+      ctx.globalAlpha = 0.85;
+      ctx.fillRect(p.x - r, p.y - r, 2 * r, 2 * r);
+      ctx.globalAlpha = 1;
+      if (level === "cell" && r >= 4) {
+        ctx.font = `bold ${Math.round(r * 1.6)}px system-ui, sans-serif`;
+        ctx.fillStyle = "#0d0f13";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(STATE_LETTER[(p as { state: string }).state] ?? "S", p.x, p.y + 0.5);
+        ctx.textAlign = "start";
+        ctx.textBaseline = "alphabetic";
+      }
+    }
+    for (const c of clusters) drawCluster(ctx, c.x, c.y, c.items.length, PAL.seirS, "sq", level);
+  }
+
+  // 5. mosquitoes: females are discs (colour = state), males triangles, infectious ones a red outline, inseminated a dashed
+  // ring. Crowded spots are clusters with the count (x37).
+  if (view.layers.has("mosquitoes")) {
+    // the focused mosquito is never in a cluster: it is drawn alone, with its halo
+    const focusPt = P.mos.find((p) => p.key === focusKey);
+    const { singles, clusters } = groupPoints(P.mos.filter((p) => p !== focusPt), binOf(level, s));
+    if (focusPt !== undefined) singles.push(focusPt);
+    for (const p of singles) drawMosquito(ctx, p.x, p.y, p.m!, sz.mos, focusKey === p.key || focusMos.has(p.m!.id));
+    for (const c of clusters) drawCluster(ctx, c.x, c.y, c.items.length, "#c9d1dd", "disc", level);
+  }
+
+  // 6. the focused individual: a halo, so the eye finds it
+  if (focusKey !== null) {
+    const hit = P.mos.find((p) => p.key === focusKey) ?? P.pools.find((p) => p.key === focusKey)
+      ?? P.swarms.find((p) => p.key === focusKey) ?? P.people.find((p) => p.key === focusKey);
+    if (hit !== undefined) {
+      ctx.beginPath();
+      ctx.arc(hit.x, hit.y, sz.mos * 2.2 + 3, 0, Math.PI * 2);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.5;
       ctx.stroke();
     }
   }
 }
 
-/** The colour of a female by her gonotrophic state (the GIF's three colours: host seeking, blood-fed, gravid). */
+/** A cluster: one shape with its count when it is large enough to hold the figure; a dot otherwise. */
+function drawCluster(ctx: Ctx, x: number, y: number, n: number, colour: string, shape: "disc" | "sq", level: Level): void {
+  // big enough for its figure: a count is printed on every cluster, so that "x37" reads at a glance
+  const r = Math.min(11, 5.5 + 2 * Math.log10(n + 1));
+  ctx.beginPath();
+  if (shape === "disc") ctx.arc(x, y, r, 0, Math.PI * 2);
+  else ctx.rect(x - r, y - r, 2 * r, 2 * r);
+  ctx.globalAlpha = 0.6;
+  ctx.fillStyle = colour;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = 0.6;
+  ctx.strokeStyle = PAL.outline;
+  ctx.stroke();
+  ctx.font = `bold ${r >= 8 ? 9 : 8}px system-ui, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.8)";
+  ctx.strokeText(`x${n}`, x, y + 0.5);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(`x${n}`, x, y + 0.5);
+  ctx.textAlign = "start";
+  ctx.textBaseline = "alphabetic";
+}
+
+/** The colour of a female by her gonotrophic state (host seeking, blood-fed, gravid). */
 export function femaleColor(state: string): string {
   if (["oviposition_seeking", "ovipositing", "gravid"].includes(state)) return PAL.gravid;
   if (["fed", "resting", "egg_maturing", "blood_fed"].includes(state)) return PAL.bloodFed;
   return PAL.hostSeek;
 }
 
-/**
- * The individuals of a small view: pools, swarm sites, people (transmission view), the flights of the mosquitoes to
- * their destination pool or swarm, the mosquitoes (females disc by state, males hollow, infectious ring red, a ring
- * for an oviposition), and the bites of the day (transmission view). `level` sets the sizes.
- */
-export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: Detail, modality: Modality,
-  level: Level): void {
-  const cell = level === "cell";
-  const rPool = cell ? Math.min(14, Math.max(3, 0.13 * s)) : Math.max(1.6, Math.min(4, 0.06 * s));
-  const rMos = cell ? Math.min(7, Math.max(2.4, 0.05 * s)) : Math.max(1.3, Math.min(3, 0.025 * s));
-  const poolAt = new Map<number, DetailPool>(d.pools.map((p) => [p.id, p]));
-  const swarmAt = new Map<number, [number, number]>(d.swarms.map((sw) => [sw.id, pointIn(rect, s, b, sw.cell, sw.frac)]));
-
-  // swarm sites: a dashed circle, the males in it counted in the cell view
-  for (const sw of d.swarms) {
-    const [x, y] = pointIn(rect, s, b, sw.cell, sw.frac);
-    ctx.save();
-    ctx.setLineDash([3, 3]);
-    ctx.strokeStyle = PAL.male;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(x, y, cell ? Math.max(6, 0.2 * s) : Math.max(4, 0.09 * s), 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-    if (cell) {
-      ctx.fillStyle = PAL.text;
-      ctx.font = "12px system-ui, sans-serif";
-      ctx.fillText(`swarm ${sw.occupancy}/${sw.capacity}`, x + 0.2 * s, y - 0.2 * s);
-    }
-  }
-
-  drawPools(ctx, rect, s, b, d.pools, rPool);
-
-  // oviposition: a female that is ovipositing sets a pulse on her target pool (the eggs go into it that day). The
-  // engine keeps no per-pool count of the day's eggs, so the pulse marks the females, not the number of eggs.
-  for (const m of d.mosquitoes) {
-    if (m.sex !== "female" || m.gonotrophic_state !== "ovipositing" || m.destination_pool === null) continue;
-    const p = poolAt.get(m.destination_pool);
-    if (p === undefined) continue;
-    const [x, y] = pointIn(rect, s, b, p.cell, p.frac);
-    ctx.beginPath();
-    ctx.arc(x, y, rPool + 3, 0, Math.PI * 2);
-    ctx.strokeStyle = PAL.gravid;
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-  }
-
-  // flights: a dim line from a mosquito to its destination pool or swarm site
-  ctx.lineWidth = 1;
-  ctx.setLineDash([2, 3]);
-  for (const m of d.mosquitoes) {
-    const [x, y] = pointIn(rect, s, b, m.cell, m.frac);
-    let target: [number, number] | undefined;
-    if (m.destination_pool !== null && poolAt.has(m.destination_pool)) {
-      const p = poolAt.get(m.destination_pool)!;
-      target = pointIn(rect, s, b, p.cell, p.frac);
-    } else if (m.swarm_site_id !== null && swarmAt.has(m.swarm_site_id)) {
-      target = swarmAt.get(m.swarm_site_id);
-    }
-    if (target === undefined) continue;
-    ctx.strokeStyle = m.sex === "male" ? "rgba(226, 220, 205, 0.45)" : "rgba(255, 190, 60, 0.4)";
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(target[0], target[1]);
-    ctx.stroke();
-  }
-  ctx.setLineDash([]);
-
-  if (modality === "transmission") {
-    for (const p of d.people) {
-      const [x, y] = pointIn(rect, s, b, p.cell, p.frac);
-      const colour = { susceptible: PAL.seirS, exposed: PAL.seirE, infectious: PAL.seirI, recovered: PAL.seirR }[p.state] ?? PAL.seirS;
-      const r = cell ? Math.max(2.5, Math.min(5, 0.05 * s)) : 1.4;
-      ctx.fillStyle = colour;
-      ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
-    }
-  }
-
-  for (const m of d.mosquitoes) drawMosquito(ctx, rect, s, b, m, rMos);
-
-  if (modality === "transmission") {
-    const infected = new Map<number, boolean>(d.mosquitoes.map((m) => [m.id, m.infection_state === "infeccioso"]));
-    for (const bite of d.bites) {
-      const [x, y] = pointIn(rect, s, b, bite.cell, bite.frac);
-      const side = cell ? 6 : 3.5;
-      const human = bite.person !== "animal";
-      ctx.fillStyle = human ? PAL.biteHuman : PAL.biteAnimal;
-      ctx.fillRect(x - side / 2, y - side / 2, side, side);
-      if (infected.get(bite.mosquito)) {
-        ctx.strokeStyle = PAL.infectious;
-        ctx.beginPath();
-        ctx.arc(x, y, side / 2 + 2, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      if (bite.exposed) {
-        ctx.strokeStyle = PAL.incidence;
-        ctx.beginPath();
-        ctx.arc(x, y, side + 2, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    }
-  }
-}
-
-function drawMosquito(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, m: DetailMosquito, r: number): void {
-  const [x, y] = pointIn(rect, s, b, m.cell, m.frac);
+function drawMosquito(ctx: Ctx, x: number, y: number, m: DetailMosquito, r: number, focused: boolean): void {
   const infectious = m.infection_state === "infeccioso";
-  const ovipositing = m.sex === "female" && ["oviposition_seeking", "ovipositing"].includes(m.gonotrophic_state);
+  ctx.beginPath();
   if (m.sex === "female") {
-    ctx.beginPath();
-    ctx.arc(x, y, r + 1, 0, Math.PI * 2);
-    ctx.fillStyle = PAL.outline;
-    ctx.fill();
-    ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fillStyle = femaleColor(m.gonotrophic_state);
     ctx.fill();
   } else {
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.strokeStyle = PAL.male;
-    ctx.lineWidth = 1.4;
-    ctx.stroke();
+    // a male: an upward triangle, the shape that says "male" without the colour
+    ctx.moveTo(x, y - r * 1.2); ctx.lineTo(x + r, y + r * 0.8); ctx.lineTo(x - r, y + r * 0.8); ctx.closePath();
+    ctx.fillStyle = PAL.male;
+    ctx.fill();
   }
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = PAL.outline;
+  ctx.stroke();
   if (infectious) {
     ctx.beginPath();
-    ctx.arc(x, y, r + 2, 0, Math.PI * 2);
+    ctx.arc(x, y, r + 2.2, 0, Math.PI * 2);
     ctx.strokeStyle = PAL.infectious;
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1.8;
     ctx.stroke();
   }
-  if (ovipositing) {
-    ctx.beginPath();
-    ctx.arc(x, y, r + 4, 0, Math.PI * 2);
-    ctx.strokeStyle = PAL.gravid;
-    ctx.lineWidth = 0.8;
-    ctx.stroke();
-  }
-  // mating: a female that has received sperm in a swarm carries a dashed white ring (the engine's `inseminated`)
   if (m.sex === "female" && m.inseminated === true) {
     ctx.save();
     ctx.setLineDash([1.5, 1.5]);
     ctx.beginPath();
-    ctx.arc(x, y, r + 6, 0, Math.PI * 2);
+    ctx.arc(x, y, r + 4.5, 0, Math.PI * 2);
     ctx.strokeStyle = PAL.male;
     ctx.lineWidth = 0.8;
     ctx.stroke();
     ctx.restore();
   }
+  if (focused) {
+    ctx.beginPath();
+    ctx.arc(x, y, r + 7, 0, Math.PI * 2);
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+}
+
+/** The individual under a point of the canvas (CSS px), or the cluster there: what the tooltip says. */
+export interface Hit { key: string | null; lines: string[] }
+
+export function hitDetail(rect: Rect, s: number, b: ViewBounds, d: Detail, level: Level, view: DetailView,
+  px: number, py: number): Hit | null {
+  const sz = sizes(level, s);
+  const P = pointsOf(rect, s, b, d);
+  const near = (pts: Point[], r: number): Point | null => {
+    let best: Point | null = null, bd = r * r;
+    for (const p of pts) {
+      const dd = (p.x - px) ** 2 + (p.y - py) ** 2;
+      if (dd <= bd) { bd = dd; best = p; }
+    }
+    return best;
+  };
+  const cell = (c: [number, number]): string => `row ${c[0]}, col ${c[1]}`;
+  if (view.layers.has("mosquitoes")) {
+    const mh = near(P.mos, sz.mos + 4);
+    if (mh?.m !== undefined) {
+      const m = mh.m;
+      return { key: mh.key, lines: [
+        `${m.sex === "female" ? "Female" : "Male"} ${m.id} · ${m.age_days} days old`,
+        `${m.gonotrophic_state.replace(/_/g, " ")} · ${m.infection_state}` +
+          (m.sex === "female" && m.inseminated === true ? " · inseminated" : ""),
+        m.swarm_site_id !== null ? `in swarm ${m.swarm_site_id}` : m.destination_pool !== null ? `flying to pool ${m.destination_pool}` : "",
+        cell(m.cell),
+      ].filter((l) => l !== "") };
+    }
+  }
+  if (view.layers.has("people") && d.people.length > 0) {
+    const ph = near(P.people, sz.person + 4);
+    if (ph !== null) {
+      const p = d.people.find((q) => `h:${q.id}` === ph.key)!;
+      return { key: ph.key, lines: [`Person ${p.id} · ${p.state}`, cell(p.cell)] };
+    }
+  }
+  if (view.layers.has("pools")) {
+    const ph = near(P.pools, sz.pool + 4);
+    if (ph !== null) {
+      const p = d.pools.find((q) => `p:${q.id}` === ph.key)!;
+      return { key: ph.key, lines: [
+        `Pool ${p.id} · ${p.wet ? "wet" : "dry"} · ${p.habitat} · ${Math.round(p.area_m2)} m²`,
+        `eggs ${p.eggs} · larvae ${p.larvae} · pupae ${p.pupae}`, cell(p.cell),
+      ] };
+    }
+  }
+  if (view.layers.has("swarms")) {
+    const sh = near(P.swarms, Math.max(6, sz.mos * 2));
+    if (sh !== null) {
+      const w = d.swarms.find((q) => `s:${q.id}` === sh.key)!;
+      return { key: sh.key, lines: [`Swarm site ${w.id} · ${w.occupancy} males of ${w.capacity}`, cell(w.cell)] };
+    }
+  }
+  // a crowded spot: say how many are there, without choosing one
+  if (view.layers.has("mosquitoes")) {
+    const near2 = P.mos.filter((p) => Math.hypot(p.x - px, p.y - py) <= 14);
+    if (near2.length >= 4) {
+      const f = near2.filter((p) => p.m?.sex === "female").length;
+      return { key: null, lines: [`${near2.length} mosquitoes here (${f} female, ${near2.length - f} male)`,
+        "zoom in to tell them apart"] };
+    }
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------------------------

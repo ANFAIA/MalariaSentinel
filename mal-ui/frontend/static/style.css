@@ -342,3 +342,27 @@ details.series-data > summary { font-size: 0.78rem; font-weight: 600; color: var
 /* long constant names wrap instead of pushing the panel wider than a phone screen (checked at 420 px) */
 section[aria-label="constants panel"] { min-width: 0; }
 section[aria-label="constants panel"] li, section[aria-label="constants panel"] li span { overflow-wrap: anywhere; }
+
+/* --- the zoom view: its layer checkboxes, its legend (the symbols of the canvas) and the tooltip of an individual */
+.zoom-panel { margin: 0.5rem 0 0.2rem; }
+.zoom-panel[hidden] { display: none; }
+.zoom-layers { display: flex; flex-wrap: wrap; gap: 0.3rem 0.8rem; font-size: 0.82rem; color: var(--muted); }
+.zoom-layers label { display: inline-flex; align-items: center; gap: 0.3rem; cursor: pointer; }
+.zoom-legend { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; margin-top: 0.45rem; font-size: 0.76rem; color: var(--muted); }
+.legend-item { display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
+.zoom-legend .sw { width: 0.8rem; height: 0.8rem; display: inline-block; box-sizing: border-box; }
+.sw-female { border-radius: 50%; background: #ffbe3c; border: 1px solid #0a0a0c; }
+.sw-male { clip-path: polygon(50% 0, 100% 100%, 0 100%); background: #e2dccd; border: 0; }
+.sw-infected { border-radius: 50%; border: 2px solid #ff2828; background: #ffbe3c; }
+.sw-wet { border-radius: 50%; background: #1e78d2; opacity: 0.55; }
+.sw-dry { border-radius: 50%; border: 1px dashed #dec48c; }
+.sw-swarm { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); border: 1px dashed #e2dccd; box-sizing: border-box; }
+.sw-cluster { border-radius: 50%; background: #c9d1dd; }
+.sw-person { background: #7896c8; }
+.sw-flight { height: 1px !important; background: #ffbe3c; opacity: 0.6; align-self: center; }
+.zoom-tip {
+  position: absolute; z-index: 3; pointer-events: none; max-width: 15rem; padding: 0.35rem 0.5rem; border-radius: 6px;
+  background: rgba(13, 15, 19, 0.92); color: #e4e7ee; font-size: 0.78rem; line-height: 1.35; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.zoom-tip[hidden] { display: none; }
+.zoom-hint { margin: 0.4rem 0 0; font-size: 0.74rem; color: var(--muted); }
