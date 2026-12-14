@@ -46,3 +46,24 @@ test("N2: options shown reads the field's label, the attributes keep the option'
   assert.equal(dd.textContent, "seeding mode: random-viable");
   assert.equal(p.q('dl[aria-label="options shown"] dd[data-option="population_limit"]').textContent, "population limit: 0");
 });
+
+test("N7: a listed person shows its state once, in the state select; without the select the text gives the state", async () => {
+  const p = page();
+  p.q('[aria-label="launch form"]').dispatchEvent(new (p.doc.defaultView as unknown as typeof globalThis).Event("submit", { cancelable: true }));
+  await p.app.settled();
+  // one cell in view: its individuals (the mock places one person, id 102, in cell 1,2)
+  (p.q('[aria-label="zoom rows from"]') as HTMLInputElement).value = "1";
+  (p.q('[aria-label="zoom rows to"]') as HTMLInputElement).value = "1";
+  (p.q('[aria-label="zoom columns from"]') as HTMLInputElement).value = "2";
+  (p.q('[aria-label="zoom columns to"]') as HTMLInputElement).value = "2";
+  p.q('[aria-label="zoom"]').click();
+  await p.app.settled();
+  const li = p.q('li[data-kind="person"][data-id="102"]');
+  assert.equal(li.getAttribute("data-state"), "susceptible");
+  // the row's own text (not the options of the select): the id only, the select gives the state
+  const own = [...li.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent ?? "").join("").trim();
+  assert.equal(own, "person 102");
+  const select = li.querySelector('select[aria-label="state"]') as HTMLSelectElement;
+  assert.ok(select, "the state select");
+  assert.equal(select.value, "susceptible");
+});

@@ -692,7 +692,9 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
 
   /** A person: `state` select (changing it edits the person) and the remove button (refused: L40). */
   function personItem(p: PersonEntry): HTMLElement {
-    const item = el(doc, "li", { "data-kind": "person", "data-id": p.id, "data-state": p.state }, `person ${p.id}: ${p.state}`);
+    // with the state select beside it the state is shown once, by the select (N7); without it, the text gives the state
+    const item = el(doc, "li", { "data-kind": "person", "data-id": p.id, "data-state": p.state },
+      isEditable(current.state) ? `person ${p.id}` : `person ${p.id}: ${p.state}`);
     if (isEditable(current.state)) {
       const select = el(doc, "select", { "aria-label": "state", "data-kind": "person", "data-id": p.id });
       // the listed state is the selected option (an attribute: the page and the DOM tests agree on it)
