@@ -573,13 +573,20 @@ class UiDriver:
         """The remove button of one listed individual; returns when the page answered, accepted or refused (L38, L40)."""
         from selenium.common.exceptions import NoSuchElementException
         from selenium.webdriver.common.by import By
-        try:
-            button = self._driver().find_element(
-                By.CSS_SELECTOR, f'button[aria-label="remove"][data-kind="{kind}"][data-id="{id}"]')
-        except NoSuchElementException:
-            raise LookupError(f"no {kind} {id} is listed with a remove button") from None
+        from selenium.common.exceptions import StaleElementReferenceException
+        sel = f'button[aria-label="remove"][data-kind="{kind}"][data-id="{id}"]'
+        end = time.monotonic() + timeout
         pre = self._snap()
-        self._click(button)
+        while True:   # the page re-renders on each update: the button can be replaced between find and click
+            try:
+                self._click(self._driver().find_element(By.CSS_SELECTOR, sel))
+                break
+            except NoSuchElementException:
+                raise LookupError(f"no {kind} {id} is listed with a remove button") from None
+            except StaleElementReferenceException:
+                if time.monotonic() >= end:
+                    raise
+                time.sleep(POLL_S)
         self._edit_answered(pre, timeout, f"the removal of {kind} {id} to be answered")
 
     def edit(self, kind: str, id: int, changes: dict, timeout: float = DEFAULT_TIMEOUT_S) -> None:
