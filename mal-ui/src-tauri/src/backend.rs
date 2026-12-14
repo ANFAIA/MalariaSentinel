@@ -296,6 +296,103 @@ fn engine_kind(kind: &str) -> Option<&'static str> {
 }
 
 /// The engine's name of a person state (the engine speaks Spanish; the contract speaks English).
+/// The gonotrophic states of a mosquito, in the engine's words (`public_state`, state_read.cpp).
+const GONOTROPHIC_STATES: [&str; 11] = [
+    "teneral", "mate_seeking", "host_seeking", "host_approach", "probing", "fed", "resting", "egg_maturing", "gravid",
+    "oviposition_seeking", "ovipositing",
+];
+
+/// What one edit of an individual asks of the engine, checked before the engine is asked (`plan_edit`).
+#[derive(Debug, PartialEq)]
+struct EditPlan {
+    /// The kind of the engine's order (`persona`, `mosquito`, `charca`).
+    engine_kind: &'static str,
+    /// The engine's changes; a position is added by the caller, once its metres are known.
+    changes: Value,
+    /// A cell that must be on the map (a move of a person).
+    check_cell: Option<[i64; 2]>,
+    /// A position: the cell and the fraction of it (x east, y from the north border), converted by the caller.
+    position: Option<([i64; 2], (f64, f64))>,
+    /// The field of the change list (`state=...`, `age_days=...`, `position`).
+    target: String,
+}
+
+fn cell_value(v: &Value) -> Option<[i64; 2]> {
+    let a = v.as_array()?;
+    (a.len() == 2).then(|| Some([a[0].as_i64()?, a[1].as_i64()?])).flatten()
+}
+
+/// A position `{cell: [row, col], at: [fx, fy]}`: fractions in [0, 1) of the cell (checked by the caller).
+fn position_value(v: &Value) -> Result<([i64; 2], (f64, f64)), Value> {
+    let bad = || err_json("the position is not valid", Some("position"));
+    let cell = cell_value(v.get("cell").ok_or_else(bad)?).ok_or_else(bad)?;
+    let at = v.get("at").and_then(Value::as_array).filter(|a| a.len() == 2).ok_or_else(bad)?;
+    let (fx, fy) = (at[0].as_f64().ok_or_else(bad)?, at[1].as_f64().ok_or_else(bad)?);
+    Ok((cell, (fx, fy)))
+}
+
+/// The order of one edit of an individual, or the refusal that the page shows. Only one field per edit (one change of the
+/// change list). The kinds and fields are the ones the engine's `edit_entity` takes (state_entities.cpp).
+fn plan_edit(kind: &str, changes: &Value) -> Result<EditPlan, Value> {
+    let fields = changes.as_object().filter(|o| o.len() == 1).ok_or_else(|| err_json("one field is changed at a time", None))?;
+    let (field, value) = fields.iter().next().ok_or_else(|| err_json("one field is changed at a time", None))?;
+    let plain = |engine_kind: &'static str, changes: Value, target: String| EditPlan {
+        engine_kind, changes, check_cell: None, position: None, target,
+    };
+    let invalid = |reason: &str| err_json(&format!("the value is not valid: {reason}"), Some(field));
+    match (kind, field.as_str()) {
+        ("person", "state") => {
+            let s = value.as_str().unwrap_or("");
+            let estate = engine_state(s).ok_or_else(|| err_json("the state is not valid", Some("state")))?;
+            Ok(plain("persona", json!({"state": estate}), format!("state={s}")))
+        }
+        ("person", "home_cell") => {
+            let cell = cell_value(value).ok_or_else(|| err_json("the cell is not valid", Some("home_cell")))?;
+            Ok(EditPlan {
+                engine_kind: "persona",
+                changes: json!({"home_cell": cell}),
+                check_cell: Some(cell),
+                position: None,
+                target: format!("home_cell={},{}", cell[0], cell[1]),
+            })
+        }
+        ("mosquito", "gonotrophic_state") => {
+            let s = value.as_str().unwrap_or("");
+            if !GONOTROPHIC_STATES.contains(&s) {
+                return Err(err_json("the state is not valid", Some(field)));
+            }
+            Ok(plain("mosquito", json!({"gonotrophic_state": s}), format!("gonotrophic_state={s}")))
+        }
+        ("mosquito", "infection_state") => {
+            let s = value.as_str().unwrap_or("");
+            if !["susceptible", "expuesto", "infeccioso"].contains(&s) {
+                return Err(err_json("the state is not valid", Some(field)));
+            }
+            Ok(plain("mosquito", json!({"infection_state": s}), format!("infection_state={s}")))
+        }
+        ("mosquito", "age_days") => {
+            let a = value.as_i64().filter(|a| *a >= 0).ok_or_else(|| invalid("the age is a whole number of days, 0 or more"))?;
+            Ok(plain("mosquito", json!({"age_days": a}), format!("age_days={a}")))
+        }
+        ("mosquito" | "pool", "position") => {
+            let (cell, at) = position_value(value)?;
+            Ok(EditPlan {
+                engine_kind: if kind == "pool" { "charca" } else { "mosquito" },
+                changes: json!({}),
+                check_cell: None,
+                position: Some((cell, at)),
+                target: "position".to_string(),
+            })
+        }
+        ("pool", "area_m2") => {
+            let a = value.as_f64().filter(|a| a.is_finite() && *a > 0.0).ok_or_else(|| invalid("the area is a positive number of square metres"))?;
+            Ok(plain("charca", json!({"area_m2": a}), format!("area_m2={a}")))
+        }
+        ("person" | "mosquito" | "pool", _) => Err(err_json("this field cannot be edited", Some(field))),
+        _ => Err(err_json("this kind of individual cannot be edited", Some("kind"))),
+    }
+}
+
 fn engine_state(state: &str) -> Option<&'static str> {
     match state {
         "susceptible" => Some("susceptible"),
@@ -658,25 +755,66 @@ impl Backend {
         }
     }
 
-    /// `edit_individual {kind, id, changes}`: a person's state, the one edit of an individual so far (L39). Accepted:
-    /// one entry of the changes (kind `person`, target `state=<state>`, value = id).
+    /// `edit_individual {kind, id, changes}`: one field of an individual per call (contract section 3; plan
+    /// abm-en-directo L39, and the completeness plan L52-L54). Accepted: one entry of the changes (kind = the kind,
+    /// target = the field, value = id). A person's `home_cell` is a move: the engine gives the person a new id (D15).
     pub fn edit_individual(&self, kind: &str, id: i64, changes: &Value) -> Value {
+        let plan = match plan_edit(kind, changes) {
+            Ok(p) => p,
+            Err(e) => return e,
+        };
         let (engine, day) = match self.editable() {
             Ok(v) => v,
             Err(e) => return e,
         };
-        if kind != "person" {
-            return err_json("this kind of individual cannot be edited", Some("kind"));
+        if let Some(cell) = plan.check_cell {
+            if let Err(e) = self.check_cell(&engine, cell) {
+                return e;
+            }
         }
-        let state = changes.get("state").and_then(Value::as_str).unwrap_or("");
-        let Some(estate) = engine_state(state) else {
-            return err_json("the state is not valid", Some("state"));
-        };
-        let edit = json!({"kind": "persona", "ident": id, "changes": {"state": estate}});
-        match engine.call("edit_entity", &edit) {
+        let mut edit = plan.changes;
+        if let Some((cell, at)) = plan.position {
+            let metres = match self.metres_in_cell(&engine, (cell[0], cell[1]), &[at]) {
+                Ok(m) => m[0],
+                Err(e) => return e,
+            };
+            edit["pos_x_m"] = json!(metres.0);
+            edit["pos_y_m"] = json!(metres.1);
+        }
+        let order = json!({"kind": plan.engine_kind, "ident": id, "changes": edit});
+        match engine.call("edit_entity", &order) {
             Err(e) => err_json(&edit_reason(&e), None),
-            Ok(_) => self.publish_after_edit(&engine, json!({"day": day, "kind": "person", "target": format!("state={state}"), "value": id})),
+            Ok(_) => self.publish_after_edit(&engine, json!({"day": day, "kind": kind, "target": plan.target, "value": id})),
         }
+    }
+
+    /// `read_constants {}`: every constant of the engine (value, type, and why it cannot be edited), as the engine lists
+    /// them. Readable while idle, paused or finished; while the engine runs the page keeps the last reading.
+    pub fn read_constants(&self) -> Value {
+        let engine = {
+            let c = self.shared.lock();
+            match c.state {
+                State::Idle | State::Paused | State::Finished => Arc::clone(c.engine.as_ref().expect("a stopped simulation has an engine")),
+                State::Running | State::Pausing => return err_json("the simulation is running", None),
+                State::Failed => return err_json("the simulation has failed", None),
+                State::None => return err_json("there is no simulation", None),
+            }
+        };
+        match engine.call("read_constants", &json!({})) {
+            Ok(list) => json!({"ok": true, "constants": list}),
+            Err(e) => err_json(&edit_reason(&e), None),
+        }
+    }
+
+    /// A cell given by the page, checked to be on the map. The engine's own check says "outside the cell", which is not
+    /// what a move to another cell means, so the page gets its own reason.
+    fn check_cell(&self, engine: &Engine, cell: [i64; 2]) -> Result<(), Value> {
+        let shape = engine.call("grid_shape", &json!({})).map_err(|e| err_json(&edit_reason(&e), None))?;
+        let (rows, cols) = (shape[0].as_i64().unwrap_or(0), shape[1].as_i64().unwrap_or(0));
+        if cell[0] < 0 || cell[1] < 0 || cell[0] >= rows || cell[1] >= cols {
+            return Err(err_json("the cell is outside the map", Some("home_cell")));
+        }
+        Ok(())
     }
 
     /// `close {}`: asks the advance to stop (`stop_now`), waits for its thread at most `CLOSE_WAIT`, then releases
@@ -807,5 +945,66 @@ mod engine_option_tests {
         assert_eq!(engine_option("the engine library is not available"), None);
         assert_eq!(engine_option("config: '' = 1"), None);
         assert_eq!(engine_option("config: 'a b' = 1"), None);
+    }
+}
+
+#[cfg(test)]
+mod plan_edit_tests {
+    use super::{err_json, plan_edit, EditPlan};
+    use serde_json::json;
+
+    #[test]
+    fn a_person_is_moved_to_a_cell_of_the_map_and_its_state_is_set() {
+        let p = plan_edit("person", &json!({"home_cell": [4, 6]})).unwrap();
+        assert_eq!(p.engine_kind, "persona");
+        assert_eq!(p.changes, json!({"home_cell": [4, 6]}));
+        assert_eq!(p.check_cell, Some([4, 6]));
+        assert_eq!(p.target, "home_cell=4,6");
+        let s = plan_edit("person", &json!({"state": "infectious"})).unwrap();
+        assert_eq!(s.changes, json!({"state": "infeccioso"}));
+        assert_eq!(s.target, "state=infectious");
+    }
+
+    #[test]
+    fn a_mosquito_takes_its_states_its_age_and_a_position_in_its_cell() {
+        let g = plan_edit("mosquito", &json!({"gonotrophic_state": "gravid"})).unwrap();
+        assert_eq!(g.changes, json!({"gonotrophic_state": "gravid"}));
+        let i = plan_edit("mosquito", &json!({"infection_state": "infeccioso"})).unwrap();
+        assert_eq!(i.changes, json!({"infection_state": "infeccioso"}));
+        let a = plan_edit("mosquito", &json!({"age_days": 0})).unwrap();
+        assert_eq!(a.changes, json!({"age_days": 0}));
+        let p = plan_edit("mosquito", &json!({"position": {"cell": [4, 6], "at": [0.25, 0.5]}})).unwrap();
+        assert_eq!(p.engine_kind, "mosquito");
+        assert_eq!(p.position, Some(([4, 6], (0.25, 0.5))));
+        assert_eq!(p.target, "position");
+    }
+
+    #[test]
+    fn a_pool_takes_its_area_and_a_position() {
+        let a = plan_edit("pool", &json!({"area_m2": 40.0})).unwrap();
+        assert_eq!(a, EditPlan { engine_kind: "charca", changes: json!({"area_m2": 40.0}), check_cell: None, position: None, target: "area_m2=40".to_string() });
+        let p = plan_edit("pool", &json!({"position": {"cell": [1, 2], "at": [0.1, 0.9]}})).unwrap();
+        assert_eq!(p.engine_kind, "charca");
+    }
+
+    #[test]
+    fn values_the_engine_would_not_take_are_refused_with_their_field() {
+        let bad_age = plan_edit("mosquito", &json!({"age_days": -1})).unwrap_err();
+        assert_eq!(bad_age, err_json("the value is not valid: the age is a whole number of days, 0 or more", Some("age_days")));
+        assert!(plan_edit("mosquito", &json!({"age_days": 2.5})).is_err());
+        assert!(plan_edit("pool", &json!({"area_m2": 0.0})).is_err());
+        assert!(plan_edit("pool", &json!({"area_m2": -3.0})).is_err());
+        assert_eq!(plan_edit("mosquito", &json!({"gonotrophic_state": "flying"})).unwrap_err(), err_json("the state is not valid", Some("gonotrophic_state")));
+        assert_eq!(plan_edit("mosquito", &json!({"infection_state": "recuperado"})).unwrap_err(), err_json("the state is not valid", Some("infection_state")));
+    }
+
+    #[test]
+    fn one_field_at_a_time_and_only_the_fields_the_engine_edits() {
+        assert_eq!(plan_edit("person", &json!({"state": "exposed", "home_cell": [1, 1]})).unwrap_err(), err_json("one field is changed at a time", None));
+        assert_eq!(plan_edit("person", &json!({})).unwrap_err(), err_json("one field is changed at a time", None));
+        // the sex and the id of a mosquito are fixed; a person cannot be removed (a different refusal, L40)
+        assert_eq!(plan_edit("mosquito", &json!({"sex": "male"})).unwrap_err(), err_json("this field cannot be edited", Some("sex")));
+        assert_eq!(plan_edit("pool", &json!({"gonotrophic_state": "fed"})).unwrap_err(), err_json("this field cannot be edited", Some("gonotrophic_state")));
+        assert_eq!(plan_edit("cohorte", &json!({"n": 3})).unwrap_err(), err_json("this kind of individual cannot be edited", Some("kind")));
     }
 }

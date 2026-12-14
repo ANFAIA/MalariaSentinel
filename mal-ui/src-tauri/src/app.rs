@@ -92,6 +92,12 @@ fn edit_individual(state: tauri::State<'_, Arc<Backend>>, kind: String, id: i64,
     state.edit_individual(&kind, id, &changes)
 }
 
+/// `read_constants {}`: every constant of the engine, with its value and why an edit is refused now (contract section 3).
+#[tauri::command(async)]
+fn read_constants(state: tauri::State<'_, Arc<Backend>>) -> Value {
+    state.read_constants()
+}
+
 /// `initial_options`: the launch options given to the app at start, `{ok, options}` with `options` null when none
 /// (contract section 3). The window fills its form with them; it does not launch.
 #[tauri::command]
@@ -143,7 +149,7 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
         })
         .invoke_handler(tauri::generate_handler![
             launch, continue_run, pause, set_view, get_state, close, set_constant, add_mosquitoes, add_pools,
-            remove_individual, edit_individual, initial_options
+            remove_individual, edit_individual, read_constants, initial_options
         ])
         .build(context)
         .expect("error while building the tauri application");
