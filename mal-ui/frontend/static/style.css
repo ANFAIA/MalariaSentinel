@@ -464,3 +464,7 @@ ul[aria-label="mosquitoes"] input, ul[aria-label="people"] input, ul[aria-label=
 .water-key { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; color: var(--muted); white-space: nowrap; }
 .water-key .grad { width: 7rem; height: 0.7rem; border-radius: 4px; border: 1px solid var(--line-strong); background: linear-gradient(to right, #dbe9f7, #08306b); }
 .water-key .no-pools { width: 0.8rem; height: 0.8rem; border-radius: 2px; background: #262a31; }
+
+/* the launch panel scrolls with the page, never inside a scroller of its own: WebKitDriver cannot clear or type into a
+   field of a scrolling box that it does not scroll (real_ui.py launch). */
+.control-panel { position: relative; max-height: none; overflow: visible; }
