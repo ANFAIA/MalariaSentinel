@@ -108,6 +108,24 @@ through the Python bridge, `[vista]` tests the frontend logic with Node, `[UI]` 
 The `[UI]` driver uses `tauri-driver`, which does not support macOS. Those scenarios therefore run in the Linux
 container (`mal-ui/docker/`, Xvfb). Build the container image first, as described in `mal-ui/docker/Dockerfile`.
 
+### Closing the window (L2)
+
+L2 (closing with the simulation running, idle or paused) closes the real window when a display is available (the
+container, Xvfb). The test starts the application through `tauri-driver`, brings the simulation to the situation
+through the page, then sends the window the `WM_DELETE_WINDOW` protocol message (what a window manager sends when the
+user clicks close). `xdotool windowclose` would destroy the window instead, and `wmctrl -c` needs a window manager,
+which Xvfb does not run, so the message is sent with Xlib (`_send_wm_delete_window` in `tests/live/real_host.py`).
+The test then checks that the application and the processes it started (WebKit helpers included) end within 10 s.
+The application logs `mal-ui: window close requested` and `mal-ui: advance stopped, engine released`.
+Without a display, L2 uses the headless backend (`sim_host`).
+
+```bash
+mal-ui/docker/run.sh /work/mal-ui/docker/run-scenarios.sh -s -k "L2_"
+```
+
+On close the backend asks the advance to stop (`stop_now`), waits for its thread at most `CLOSE_WAIT` (5 s), and then
+releases the engine. The window closes after that, so a close never waits longer than the limit.
+
 ### Headless backend on macOS
 
 `sim_host` runs the same backend as the window without a window. It reads JSON commands on stdin:

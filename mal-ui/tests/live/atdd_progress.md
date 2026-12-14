@@ -205,3 +205,20 @@ parametrised). Frontend `npm test`: 42 pass. `cargo test` in `mal-ui/src-tauri`:
   `--print-engine-config` (the form does not refuse them either); `--seeding-mode banana` is refused naming
   `seeding mode`; `--days 732` names `days`.
 - Container: `npm test` 52 pass; `cargo test` 7 + 8 + 2 pass.
+
+## L2 closes the real window (2026-12-14)
+
+- L2 `[host]` (running, idle, paused) closes the application window with the `WM_DELETE_WINDOW` message, not the headless
+  `close` command, when a display is available (container). `real_host.py`: `_start_window` (launch and situations
+  through the page, `real_ui`), `_close_window` (`_send_wm_delete_window`: Xlib ClientMessage via ctypes, because Xvfb
+  has no window manager; `xdotool windowclose` destroys the window and `wmctrl -c` needs a manager). The check: the
+  process tree (app + WebKit helpers) ends within 10 s, and `application_processes_alive` counts them again afterwards.
+  `sim_host` stays as the fallback without a display. Layers 1-2, the other tests, `dsl.py`, `drivers.py` untouched.
+- Backend (layer 4): `close` waits for the advance thread at most `CLOSE_WAIT` (5 s) after `stop_now`, then releases the
+  engine; past the limit the thread is left behind (the process ends). `app.rs` logs the window close.
+  New Rust test `close_is_harmless_without_a_simulation_and_when_repeated`.
+- Build: `build.rs` watches every file of `frontend/dist` (a rebuilt frontend had not been re-embedded: the binary kept the
+  empty dist from the first build). Dockerfile: `xdotool procps` layer (step 7).
+- Container results: `run-scenarios.sh -s -k "L2_"` 3 passed (the log shows the close path per case, e.g.
+  `processes ended in 2.08 s; still alive: none` for running); `-k "L3_ or L7_"` 2 passed; `cargo test --test backend close_is`
+  1 passed. Limitation: the headless fallback path was not run in the container (DISPLAY is always set there).

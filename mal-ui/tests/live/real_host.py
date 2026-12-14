@@ -10,6 +10,8 @@ C library, so two OpenMP runtimes (or torch) can never meet in one process.
 """
 from __future__ import annotations
 
+import ctypes
+import ctypes.util
 import json
 import os
 import queue
@@ -63,6 +65,89 @@ def sim_host_binary() -> Path:
             raise RuntimeError(f"cargo build of sim_host failed:\n{done.stderr[-2000:]}")
         _BUILT = True
     return CARGO_DIR / "debug" / "sim_host"
+
+
+# ---- the real window (L2 with a display): the application closed the way a user closes it ----
+# Used when the container has a display and the real `[UI]` driver is available; the headless `sim_host` is the
+# fallback everywhere else (macOS, no display).
+
+def _window_available() -> bool:
+    import real_ui
+    return real_ui.available() and bool(os.environ.get("DISPLAY"))
+
+
+def _alive(pid: int) -> bool:
+    """A process that has ended counts as ended, also while its parent has not reaped it yet (state Z)."""
+    out = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    return bool(out) and not out.startswith("Z")
+
+
+def _tree(pid: int) -> set:
+    """The process and every process it started (the WebKit helpers of the window included)."""
+    kids: dict = {}
+    for line in subprocess.run(["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True).stdout.splitlines():
+        parts = line.split()
+        if len(parts) == 2:
+            kids.setdefault(int(parts[1]), []).append(int(parts[0]))
+    found, todo = {pid}, [pid]
+    while todo:
+        for child in kids.get(todo.pop(), []):
+            if child not in found:
+                found.add(child)
+                todo.append(child)
+    return found
+
+
+def _application_pids() -> set:
+    """Every running process of the application binary (`mal-ui`)."""
+    return {int(p) for p in subprocess.run(["pgrep", "-x", "mal-ui"], capture_output=True, text=True).stdout.split()}
+
+
+def _visible_windows(pid: int) -> list:
+    done = subprocess.run(["xdotool", "search", "--onlyvisible", "--pid", str(pid)], capture_output=True, text=True)
+    return [int(w) for w in done.stdout.split()]
+
+
+class _XClientMessage(ctypes.Structure):
+    """`XClientMessageEvent` of Xlib (64-bit layout; ctypes aligns the fields like the C struct)."""
+    _fields_ = [("type", ctypes.c_int), ("serial", ctypes.c_ulong), ("send_event", ctypes.c_int),
+                ("display", ctypes.c_void_p), ("window", ctypes.c_ulong), ("message_type", ctypes.c_ulong),
+                ("format", ctypes.c_int), ("data", ctypes.c_long * 5)]
+
+
+def _send_wm_delete_window(window: int) -> None:
+    """Sends the `WM_DELETE_WINDOW` client message to `window`: what a window manager sends when the user closes the
+    window. Xvfb runs no window manager here, so `xdotool windowclose` (which destroys the window) and `wmctrl -c`
+    (which asks a manager) cannot do it; this is the protocol message itself."""
+    xlib = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
+    xlib.XOpenDisplay.restype = ctypes.c_void_p
+    xlib.XOpenDisplay.argtypes = [ctypes.c_char_p]
+    xlib.XInternAtom.restype = ctypes.c_ulong
+    xlib.XInternAtom.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
+    xlib.XSendEvent.restype = ctypes.c_int
+    xlib.XSendEvent.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_long, ctypes.c_void_p]
+    xlib.XFlush.argtypes = [ctypes.c_void_p]
+    xlib.XCloseDisplay.argtypes = [ctypes.c_void_p]
+    display = xlib.XOpenDisplay(os.environ["DISPLAY"].encode())
+    if not display:
+        raise RuntimeError(f"no X display {os.environ['DISPLAY']!r}")
+    try:
+        protocols = xlib.XInternAtom(display, b"WM_PROTOCOLS", 0)
+        delete = xlib.XInternAtom(display, b"WM_DELETE_WINDOW", 0)
+        event = _XClientMessage(type=33, window=window, message_type=protocols, format=32)  # 33 = ClientMessage
+        event.data[0] = delete
+        event.data[1] = 0                                                                 # CurrentTime
+        xlib.XSendEvent(display, window, 0, 0, ctypes.byref(event))                       # no mask: the owner client
+        xlib.XFlush(display)
+    finally:
+        xlib.XCloseDisplay(display)
+
+
+class _AppWindow:
+    """The application started as its window (tauri-driver), its simulation brought to the situation through the page."""
+
+    def __init__(self, ui, pid: int) -> None:
+        self.ui, self.pid = ui, pid
 
 
 class _SimHost:
@@ -128,9 +213,42 @@ class RealHost:
         path.write_text(lines[-1][len("CONFIG "):])
         return path
 
+    _window_pids: set = set()   # processes of the windows closed here (checked again by application_processes_alive)
+
     def start_simulation(self, situation: str, day: int):
-        """Starts the application (headless backend) and brings its simulation to `situation`:
-        running between day 3 and 4 | idle at day 0 | paused at day 10. Region accra-coastal-test, 30 days."""
+        """Starts the application and brings its simulation to `situation`: running between day 3 and 4 | idle at day 0 |
+        paused at day 10. Region accra-coastal-test, 30 days. With a display: the application as its window, driven
+        through the page; without one: the headless backend (`sim_host`)."""
+        if _window_available():
+            return self._start_window(situation, day)
+        return self._start_headless(situation, day)
+
+    def _start_window(self, situation: str, day: int) -> _AppWindow:
+        import real_ui
+        ui = real_ui.UiDriver()
+        try:
+            ui.launch({"region": REGION, "year": 2024, "month": 1, "seed": 20261117, "days": 30, "threads": 1,
+                       "population_limit": 0})
+            if situation == "running":
+                ui.continue_()
+                ui.wait_until_day_beyond(day - 1)
+                assert ui.state() == "running", ui.state()
+            elif situation == "paused":
+                ui.continue_(until=day)
+                ui.wait_until_state("paused")
+                assert ui.day() == day, ui.day()
+            else:
+                assert situation == "idle", situation
+                assert ui.state() == "idle", ui.state()
+            pids = _application_pids()
+            assert len(pids) == 1, f"expected one running application, found {sorted(pids)}"
+        except BaseException:
+            ui.close()   # a failed start must not keep its WebDriver session: the next start would be refused
+            raise
+        return _AppWindow(ui, pids.pop())
+
+    def _start_headless(self, situation: str, day: int):
+        """The headless backend (`sim_host`), the same situations as `_start_window`."""
         days = 30
         workdir = Path(tempfile.mkdtemp(prefix="mal_ui_host_"))
         sim = _SimHost(sim_host_binary(), self._config_fixture(workdir, days))
@@ -153,7 +271,10 @@ class RealHost:
         return sim
 
     def close_application(self, handle) -> float:
-        """Asks the application to close; returns the seconds until its process has ended."""
+        """Closes the application; returns the seconds until its processes have ended. A window is closed as a user
+        closes it (`WM_DELETE_WINDOW`); a headless backend is asked with the `close` command."""
+        if isinstance(handle, _AppWindow):
+            return self._close_window(handle)
         start = time.monotonic()
         handle.send("close", timeout=60)
         handle.proc.wait(timeout=60)
@@ -161,11 +282,36 @@ class RealHost:
         shutil.rmtree(handle.workdir, ignore_errors=True)
         return seconds
 
+    def _close_window(self, handle: _AppWindow) -> float:
+        tree = _tree(handle.pid)   # before the close: the application and the processes it started
+        windows = _visible_windows(handle.pid)
+        assert windows, f"no visible window of the application (pid {handle.pid})"
+        print(f"\n[host] L2 close path: real window close, WM_DELETE_WINDOW to window {windows[0]} "
+              f"(pid {handle.pid}, processes {sorted(tree)})")
+        start = time.monotonic()
+        _send_wm_delete_window(windows[0])
+        deadline = start + 60
+        while time.monotonic() < deadline and any(_alive(p) for p in tree):
+            time.sleep(0.05)
+        seconds = time.monotonic() - start
+        left = sorted(p for p in tree if _alive(p))
+        print(f"[host] L2 close path: processes ended in {seconds:.2f} s; still alive: {left or 'none'}")
+        RealHost._window_pids.update(tree)
+        try:
+            handle.ui.close()   # the WebDriver session and tauri-driver end after the window: not timed
+        except Exception as err:  # the application is gone; a session that cannot be deleted is not the scenario
+            print(f"[host] L2: ending the WebDriver session: {err!r}")
+        return seconds
+
     def application_processes_alive(self) -> int:
-        """Processes of the application still alive: the ones started here plus any `sim_host` of this build."""
+        """Processes of the application still alive: the windows closed here (and any `mal-ui` running), plus the
+        headless backends started here (and any `sim_host` of this build)."""
+        window = {p for p in RealHost._window_pids | _application_pids() if _alive(p)}
+        if not RealHost._sims:
+            return len(window)
         tracked = sum(1 for sim in RealHost._sims if sim.proc.poll() is None)
         found = subprocess.run(["pgrep", "-f", str(sim_host_binary())], capture_output=True, text=True)
-        return max(tracked, len(found.stdout.split()))
+        return max(tracked, len(found.stdout.split())) + len(window)
 
     def run_previous_route(self, options: dict) -> list:
         """The engine as used before the C ABI: the pybind module, day by day."""
