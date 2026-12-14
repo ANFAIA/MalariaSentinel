@@ -105,3 +105,17 @@ test("U7: the launch form is open before the launch and folds at it; its fields 
   assert.ok(p.q(`form[aria-label="launch form"] ${label("region")}`));
   assert.ok(p.q(`form[aria-label="launch form"] button${label("launch")}`));
 });
+
+test("P5: the constant form has no native validation (noValidate), so an empty value gets the interface's own message", async () => {
+  const p = page();
+  await submit(p);
+  await p.app.settled();
+  p.q('[aria-label="edit tools"] [aria-label="set constant"]').click();
+  await p.app.settled();
+  const form = p.q('form[aria-label="constant form"]');
+  assert.ok(form.hasAttribute("novalidate"), "the browser does not check the form");
+  (p.q('[aria-label="constant"]') as HTMLInputElement).value = "species.active.male_daily_survival";
+  form.dispatchEvent(new (p.doc.defaultView as unknown as typeof globalThis).Event("submit", { cancelable: true }));
+  await p.app.settled();
+  assert.equal(p.q('[role="alert"]').getAttribute("data-reason"), "a number is required");
+});

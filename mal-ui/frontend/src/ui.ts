@@ -157,7 +157,8 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   // each listed individual (its `remove` button, a person's `state` select), see `renderIndividuals`.
   const editButtons = EDIT_TOOLS.map((t) => el(doc, "button", { type: "button", "aria-label": t, class: "edit-tool" }, t));
   editTools.append(...editButtons);
-  const constantForm = el(doc, "form", { "aria-label": "constant form", hidden: true });
+  // P5: no native check (its Spanish bubble); the interface's messages are the ones shown ("a number is required")
+  const constantForm = el(doc, "form", { "aria-label": "constant form", hidden: true, novalidate: true });
   const constantName = el(doc, "input", { type: "text", "aria-label": "constant", list: "constant-choices", required: true });
   const constantChoices = el(doc, "datalist", { id: "constant-choices" });
   constantChoices.append(...CONSTANT_CHOICES.map((c) => el(doc, "option", { value: c })));
