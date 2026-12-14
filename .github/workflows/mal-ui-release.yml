@@ -1,0 +1,291 @@
+# Release of the mal-ui app (Tauri 2) with its C++ engine.
+#
+# Trigger: push of a tag `mal-ui-v<semver>` (e.g. mal-ui-v0.1.0), or manually (workflow_dispatch, optional version).
+# Output: a DRAFT GitHub release `mal-ui-v<version>` with the bundles of every platform that built:
+#   macOS arm64 (.dmg, .app.tar.gz) and x64 (best effort), Linux x86_64 (.deb, .AppImage) and arm64 (best effort),
+#   Windows x64 (.msi, -setup.exe; best effort), plus SHA256SUMS.txt.
+# The engine's shared library and its dependencies travel inside each bundle (mal-ui/release/stage-engine.sh).
+# Documentation: mal-ui/README.md, section "Release".
+#
+# A job that fails does not stop the others: the release job publishes what was built. Only the platforms marked
+# mandatory below must succeed for a complete release. Nothing is signed yet: the signing steps are commented out
+# in the build job, with the secrets they need.
+name: mal-ui-release
+
+on:
+  push:
+    tags:
+      - "mal-ui-v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version of the bundles, semver (e.g. 0.1.0). Empty: the version of mal-ui/src-tauri/tauri.conf.json."
+        required: false
+        default: ""
+
+# Read-only by default; the release job asks for write access on its own.
+permissions:
+  contents: read
+
+concurrency:
+  group: mal-ui-release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    # Best-effort platforms do not fail the workflow (the release job still runs with what was built).
+    continue-on-error: ${{ matrix.best_effort }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macos-arm64
+            os: macos-15
+            bundles: app,dmg
+            best_effort: false
+          - name: macos-x64
+            os: macos-15-intel
+            bundles: app,dmg
+            best_effort: true
+          - name: linux-x64
+            os: ubuntu-24.04
+            bundles: deb,appimage
+            best_effort: false
+          - name: linux-arm64
+            os: ubuntu-24.04-arm
+            bundles: deb,appimage
+            best_effort: true
+          - name: windows-x64
+            os: windows-2022
+            bundles: msi,nsis
+            best_effort: true
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            VERSION=${GITHUB_REF_NAME#mal-ui-v}
+          elif [ -n "$INPUT_VERSION" ]; then
+            VERSION=$INPUT_VERSION
+          else
+            VERSION=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' mal-ui/src-tauri/tauri.conf.json | head -n 1)
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::not a semver version: '$VERSION'"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "TAG=mal-ui-v$VERSION" >> "$GITHUB_ENV"
+
+      # --- Native dependencies of the engine (CMakeLists: GDAL, netCDF, Arrow/Parquet, Eigen, nlohmann-json, GTest,
+      # OpenMP) and of Tauri (Linux: WebKitGTK and friends). Versions are the ones the runner's package manager gives.
+      - name: Dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          brew install cmake ninja gdal netcdf apache-arrow eigen nlohmann-json cli11 libomp googletest hdf5 proj dylibbundler
+          {
+            printf 'CMAKE_PREFIX_PATH=%s\n' "$(for p in gdal eigen nlohmann-json cli11 libomp apache-arrow netcdf googletest hdf5 proj; do printf '%s;' "$(brew --prefix "$p")"; done)"
+            printf 'GDAL_DATA_SRC=%s\n' "$(brew --prefix gdal)/share/gdal"
+            printf 'PROJ_DATA_SRC=%s\n' "$(brew --prefix proj)/share/proj"
+          } >> "$GITHUB_ENV"
+
+      - name: Dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config file cmake ninja-build patchelf squashfs-tools libfuse2t64 \
+            libgdal-dev libnetcdf-dev libeigen3-dev nlohmann-json3-dev libgtest-dev \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev
+          # Apache Arrow and Parquet are not in Ubuntu: the Apache APT repository provides them.
+          curl -fsSL -o "$RUNNER_TEMP/apache-arrow-apt-source.deb" \
+            "https://packages.apache.org/artifactory/arrow/ubuntu/apache-arrow-apt-source-latest-noble.deb"
+          sudo apt-get install -y "$RUNNER_TEMP/apache-arrow-apt-source.deb"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libarrow-dev libparquet-dev
+          {
+            echo "GDAL_DATA_SRC=/usr/share/gdal"
+            echo "PROJ_DATA_SRC=/usr/share/proj"
+          } >> "$GITHUB_ENV"
+
+      - name: Dependencies (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          # Best effort: vcpkg builds Arrow and GDAL from source (a long job; the binary cache of vcpkg is not set up).
+          VCPKG_ROOT=$(cygpath -m "$VCPKG_INSTALLATION_ROOT")
+          "$VCPKG_ROOT/vcpkg.exe" install --triplet x64-windows-release gdal netcdf-c "arrow[parquet]" eigen3 nlohmann-json gtest
+          {
+            echo "CMAKE_TOOLCHAIN_FILE=$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+            echo "VCPKG_BIN=$VCPKG_ROOT/installed/x64-windows-release/bin"
+            echo "GDAL_DATA_SRC=$VCPKG_ROOT/installed/x64-windows-release/share/gdal"
+            echo "PROJ_DATA_SRC=$VCPKG_ROOT/installed/x64-windows-release/share/proj"
+          } >> "$GITHUB_ENV"
+
+      - name: Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+
+      - name: Rust
+        uses: dtolnay/rust-toolchain@8cab4547655b62d0ed0d7dbbfdf65b310593c75c # 1.92.0
+        with:
+          toolchain: 1.92.0
+
+      # --- The engine: the shared library the app loads with libloading (mal_abm_state_capi).
+      - name: Engine (C ABI library)
+        run: |
+          ABM=mal-core/src/mal_core/abm
+          BUILD="$RUNNER_TEMP/engine-build"
+          ARGS=(-DCMAKE_BUILD_TYPE=Release)
+          if [ "$RUNNER_OS" = Windows ]; then
+            ARGS+=(-G "Visual Studio 17 2022" -A x64 -DCMAKE_TOOLCHAIN_FILE="$CMAKE_TOOLCHAIN_FILE"
+                   -DVCPKG_TARGET_TRIPLET=x64-windows-release -DVCPKG_MANIFEST_MODE=OFF)
+          else
+            ARGS+=(-G Ninja)
+          fi
+          if [ -n "${CMAKE_PREFIX_PATH:-}" ]; then ARGS+=(-DCMAKE_PREFIX_PATH="$CMAKE_PREFIX_PATH"); fi
+          cmake -S "$ABM" -B "$BUILD" "${ARGS[@]}"
+          cmake --build "$BUILD" --config Release --target mal_abm_state_capi_shared --parallel
+
+      - name: Stage the engine next to the app
+        run: mal-ui/release/stage-engine.sh "$RUNNER_TEMP/engine-build" mal-ui/src-tauri/target/engine-staging
+
+      - name: Frontend (tests and bundle)
+        working-directory: mal-ui/frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          npm run build
+
+      # --- The app. The overrides of tauri.release.conf.json (bundle on, the staged engine as resources) and the
+      # version of the tag are merged over tauri.conf.json; the checked-in configuration keeps `cargo build` working.
+      - name: Bundles
+        working-directory: mal-ui/src-tauri
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          # --- Signing and notarization, NOT configured (no secrets exist yet). When they do, uncomment and add
+          # the secrets in the repository settings. Tauri signs and notarizes when these variables are set:
+          #   APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}                   # base64 of the Developer ID .p12
+          #   APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          #   APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}         # "Developer ID Application: ... (TEAMID)"
+          #   APPLE_ID: ${{ secrets.APPLE_ID }}                                     # notarization (Apple ID)
+          #   APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}                         # app-specific password
+          #   APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # The certificate must also be imported into a temporary keychain before this step (see Tauri's
+          # "Signing" guide). The dylibs in engine/ are signed by stage-engine.sh when APPLE_SIGNING_IDENTITY is set.
+          # Windows: a `bundle.windows.signCommand` (Azure Trusted Signing or signtool with a certificate from
+          # WINDOWS_CERTIFICATE / WINDOWS_CERTIFICATE_PASSWORD) would go in a release overlay file; not configured.
+        run: |
+          npx --yes --package @tauri-apps/cli@2.13.1 tauri build \
+            --bundles "${{ matrix.bundles }}" \
+            --config tauri.release.conf.json \
+            --config "{\"version\": \"$VERSION\"}"
+
+      - name: Collect the bundles
+        run: |
+          BUNDLE=mal-ui/src-tauri/target/release/bundle
+          mkdir -p dist
+          find "$BUNDLE" -maxdepth 2 -type f \
+            \( -name '*.dmg' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.msi' -o -name '*-setup.exe' \) \
+            -exec cp {} dist/ \;
+          if [ -d "$BUNDLE/macos/mal-ui.app" ]; then
+            tar -C "$BUNDLE/macos" -czf "dist/mal-ui_${VERSION}_${{ matrix.name }}.app.tar.gz" mal-ui.app
+          fi
+          if [ -z "$(ls -A dist)" ]; then
+            echo "::error::no bundle was produced in $BUNDLE"
+            exit 1
+          fi
+          ls -la dist
+
+      - name: Upload the bundles
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mal-ui-bundles-${{ matrix.name }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: draft release
+    needs: build
+    # Runs when the builds ended, whatever their result; it fails only when nothing was built.
+    if: ${{ always() && needs.build.result != 'cancelled' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      INPUT_VERSION: ${{ inputs.version }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            VERSION=${GITHUB_REF_NAME#mal-ui-v}
+          elif [ -n "$INPUT_VERSION" ]; then
+            VERSION=$INPUT_VERSION
+          else
+            VERSION=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' mal-ui/src-tauri/tauri.conf.json | head -n 1)
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "TAG=mal-ui-v$VERSION" >> "$GITHUB_ENV"
+
+      - name: Download the bundles
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: mal-ui-bundles-*
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        run: |
+          if [ -z "$(ls -A dist 2>/dev/null)" ]; then
+            echo "::error::no platform produced a bundle; see the build jobs"
+            exit 1
+          fi
+          (cd dist && sha256sum -- * > SHA256SUMS.txt)
+          ls -la dist
+
+      - name: Draft release
+        run: |
+          NOTES="$RUNNER_TEMP/notes.md"
+          {
+            echo "Draft of mal-ui $VERSION, built by the mal-ui-release workflow (run $GITHUB_RUN_ID)."
+            echo
+            echo "Bundles:"
+            for f in dist/*; do echo "- \`$(basename "$f")\`"; done
+            echo
+            echo "Not signed yet: macOS (Gatekeeper) and Windows (SmartScreen) warn on first launch."
+            echo "The engine library is inside each bundle; the app needs the Python workspace for the configuration"
+            echo "bridge and the data (mal-ui/README.md, section Release)."
+          } > "$NOTES"
+          PRERELEASE=()
+          if [[ "$VERSION" == *-* ]]; then PRERELEASE=(--prerelease); fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != true ]; then
+              echo "::error::release $TAG is already published; delete it or use another version"
+              exit 1
+            fi
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --notes-file "$NOTES"
+          else
+            gh release create "$TAG" dist/* --draft --title "mal-ui $VERSION" \
+              --notes-file "$NOTES" --target "$GITHUB_SHA" "${PRERELEASE[@]}"
+          fi

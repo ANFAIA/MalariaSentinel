@@ -3,6 +3,7 @@
 // (change_constant, with the refusals of every class of constant) and overriding or reading the rain forcing.
 // Plain C++ (no pybind11): values are JSON.
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -18,12 +19,22 @@ namespace mal_abm_fast::state {
 
 namespace {
 
+// The lists of constants (constants_*.txt) are read at run time. The path compiled into the library is the one of
+// the build tree, which a packaged copy of the library does not have: MAL_ABM_CONSTANTS_DIR, when set, names the
+// folder that holds the lists instead (the app sets it to its packaged copy).
+std::string constants_list_path(const char* compiled, const char* file_name) {
+    if (const char* dir = std::getenv("MAL_ABM_CONSTANTS_DIR"); dir != nullptr && *dir != '\0') {
+        return std::string(dir) + "/" + file_name;
+    }
+    return compiled;
+}
+
 // Constants read only while the engine is built (the generation of the pools and of the swarm sites,
 // the ingest of the host landscape, the weights of the seeding): editing one on a built engine would
 // change nothing, so the edit is refused (READ_ONLY) instead of being accepted without effect.
 bool is_construction_constant(const std::string& path) {
     static const std::set<std::string> s = [] {
-        std::set<std::string> u; std::ifstream f(MAL_CONSTRUCTION_CONSTANTS_FILE);
+        std::set<std::string> u; std::ifstream f(constants_list_path(MAL_CONSTRUCTION_CONSTANTS_FILE, "constants_construction.txt"));
         for (std::string line; std::getline(f, line);) if (!line.empty()) u.insert(line);
         return u; }();
     return s.count(path) > 0;
@@ -35,7 +46,7 @@ bool is_construction_constant(const std::string& path) {
 // before the first day only (change_constant).
 bool is_unused_constant(const std::string& path) {
     static const std::set<std::string> s = [] {
-        std::set<std::string> u; std::ifstream f(MAL_UNUSED_CONSTANTS_FILE);
+        std::set<std::string> u; std::ifstream f(constants_list_path(MAL_UNUSED_CONSTANTS_FILE, "constants_unused.txt"));
         for (std::string line; std::getline(f, line);) if (!line.empty()) u.insert(line);
         return u; }();
     return s.count(path) > 0;
@@ -45,7 +56,7 @@ bool is_unused_constant(const std::string& path) {
 // model): no dynamic reads them, so an edit would leave the loaded artefact out of step without a sign.
 bool is_identity_constant(const std::string& path) {
     static const std::set<std::string> s = [] {
-        std::set<std::string> u; std::ifstream f(MAL_IDENTITY_CONSTANTS_FILE);
+        std::set<std::string> u; std::ifstream f(constants_list_path(MAL_IDENTITY_CONSTANTS_FILE, "constants_identity.txt"));
         for (std::string line; std::getline(f, line);) if (!line.empty()) u.insert(line);
         return u; }();
     return s.count(path) > 0;
@@ -53,7 +64,7 @@ bool is_identity_constant(const std::string& path) {
 
 bool is_python_only_constant(const std::string& path) {
     static const std::set<std::string> s = [] {
-        std::set<std::string> u; std::ifstream f(MAL_PYTHON_ONLY_CONSTANTS_FILE);
+        std::set<std::string> u; std::ifstream f(constants_list_path(MAL_PYTHON_ONLY_CONSTANTS_FILE, "constants_python_only.txt"));
         for (std::string line; std::getline(f, line);) if (!line.empty()) u.insert(line);
         return u; }();
     return s.count(path) > 0;
@@ -72,7 +83,7 @@ bool is_initial_constant(const std::string& path) {
 // (path TAB reason), written by tools/gen_unused_constants.py into src/constants_api_fixed.txt.
 const std::map<std::string, std::string>& api_fixed_table() {
     static const std::map<std::string, std::string> t = [] {
-        std::map<std::string, std::string> m; std::ifstream f(MAL_API_FIXED_CONSTANTS_FILE);
+        std::map<std::string, std::string> m; std::ifstream f(constants_list_path(MAL_API_FIXED_CONSTANTS_FILE, "constants_api_fixed.txt"));
         for (std::string line; std::getline(f, line);) {
             const auto tab = line.find('\t');
             if (tab != std::string::npos) m[line.substr(0, tab)] = line.substr(tab + 1);
