@@ -158,7 +158,7 @@ test("P5: the constant form has no native validation (noValidate), so an empty v
   assert.equal(p.q('[role="alert"]').getAttribute("data-reason"), "a number is required");
 });
 
-test("set constant (U9): the constant form offers every constant the engine reports, as the panel below the map lists them", async () => {
+test("set constant (U12): the constant form offers every constant the engine reports, as the panel below the map lists them", async () => {
   const p = page();
   await submit(p);
   await p.app.settled();

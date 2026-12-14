@@ -164,6 +164,21 @@ Elementos añadidos después del contrato (solo añaden; ninguno cambia un atrib
 | `[role=gridcell]` `title` (P4) | el valor de la celda al pasar el ratón: "row 3, column 4: 686 adults" (texto no contractual, solo tooltip). El `aria-label` y los `data-*` no cambian |
 | `form[aria-label="constant form"]` con `novalidate` (P5) | el navegador no valida el formulario (no sale su aviso en español); el valor vacío lo rechaza la interfaz con `a number is required`. El `aria-label` no cambia |
 
+### 4.1 Adiciones de la edición (U9–U12)
+
+Adiciones de la iteración de edición (solo se añaden; lo anterior no cambia salvo lo que se indica).
+
+| Elemento | Qué es |
+|---|---|
+| `select[aria-label="individual kind"]` (en `section[aria-label="individuals"]`) | `all` (por defecto), `mosquito`, `person` o `pool`: muestra solo ese tipo. Los grupos de los demás tipos llevan `hidden` (U9) |
+| `input[type=search][aria-label="find individual"]` | cada palabra escrita debe estar en el texto del individuo (`data-search` de su `li`); los que no cumplen llevan `hidden`. Ningún `li` sale del DOM: sus botones (`open`, `remove`, `state`, los editores) siguen en la página (U9) |
+| `details[data-group="mosquito\|person\|pool"]` (uno por tipo, dentro de `section[aria-label="individuals"]`) | grupo plegable, abierto al principio, con `summary` que lleva `span.count`: el total, o "N de M" con un filtro (U9) |
+| `li[data-selected="true"]` (en `section[aria-label="individuals"]`) | el individuo elegido: con un clic en el zoom (U10) o con su botón `open`. Un mosquito elegido abre su detalle (`section[aria-label="individual detail"]`) |
+| Elegir en el zoom (U10) | en la vista de 1 a 36 celdas, un clic sin shift sobre un mosquito, persona o charca dibujado lo elige (su `li` queda `data-selected`, el lienzo lo resalta, el filtro se limpia para que se vea). Un clic en un sitio vacío sigue siendo el de la celda (U1), y en modo añadir el clic elige la celda. Por tanto, en la fila de las capas, el clic sin shift sobre un individuo ya no abre el menú de la celda |
+| `input[type=number][aria-label="add x in cell"]`, `input[type=number][aria-label="add y in cell"]`, `button[aria-label="add position"]` (en `div.add-pos-row` de `form[aria-label="add form"]`) | una posición tecleada, igual que un clic dentro de la celda: fracciones en [0, 1), y fuera `position outside the cell`. Visible con una celda elegida (U11) |
+| `div[aria-label="placement"][data-drawn]` | con la vista en esa única celda (la que se añade), el marco es esa celda dibujada como la dibuja el zoom (densidad, individuos, las posiciones ya pinchadas): el clic coloca dentro de ella. Sin esa vista el marco sigue siendo la celda coloreada (U11). `canvas.gif-canvas[aria-hidden]` dentro de `[aria-label="placement cell"]` |
+| `datalist#constant-choices` | las opciones son todas las constantes que da `read_constants` (las mismas que el panel de abajo), no dos. El `aria-label="constant"` no cambia (U12) |
+
 ## 5. Opciones de lanzamiento (forma)
 
 `options` es un diccionario con las claves de la tabla. El formulario ofrece **todos los flags de `malariasim abm`** (la
