@@ -133,7 +133,7 @@ export function mountConstantsPanel(doc: Document, backend: Backend, hooks: Pane
     const meta = META[c.path];
     const edit = editStateOf(c, state, day);
     const li = make("li", {
-      "data-path": c.path, "data-type": c.type, "data-editable": edit.editable,
+      "data-path": c.path, "data-type": c.type, "data-editable": String(edit.editable),
     });
     li.append(make("span", { class: "name" }, c.path));
     li.append(make("span", { "data-value": showValue(c.value) }, showValue(c.value)));
