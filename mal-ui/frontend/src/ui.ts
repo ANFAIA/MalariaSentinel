@@ -8,6 +8,8 @@ import { checkForm, FIELDS, formValuesFor, optionLabel, type Field, type FormErr
 import { axisOf, cellColor, legendTicks, lineRuns, rampColors, type AxisKind } from "./chart.ts";
 import { View } from "./view.ts";
 import { adultsWord, cellLabel, describePosition, moveCell, placeBubble } from "./map-cells.ts";
+import { mountConstantsPanel } from "./constants-panel.ts";
+import { mosquitoEditors, personMoveEditor, poolEditors, type EntityHooks } from "./entity-editor.ts";
 
 export { cellColor };
 
@@ -251,6 +253,22 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const layout = el(doc, "div", { class: "layout" });
   layout.append(left, centre, right);
   root.replaceChildren(header, layout);
+  // completeness (L47-L51): every constant of the engine, in its own panel below the map
+  const constants = mountConstantsPanel(doc, backend, {
+    onError: (reason, option) => showError(reason, option),
+    onAnswered: (reply) => {
+      clearError();
+      if (!reply.ok) showError(reply.reason, reply.option);
+      answered();
+      track(refresh());
+    },
+  });
+  centre.append(constants.element);
+  // the edit controls of a listed individual (L52-L54): in idle and paused only, as the other edit tools
+  const entityHooks: EntityHooks = {
+    edit: (kind, id, change) => individualCommand(() => backend.editIndividual(kind, id, change)),
+    refuse: (reason, option) => showError(reason, option),
+  };
 
   // --- rendering ----------------------------------------------------------------------------
   let lastMap: MapData | null = null;
@@ -664,6 +682,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
         "data-larvae": p.larvae, "data-pupae": p.pupae,
       }, `pool ${p.id}: ${p.habitat}`);
       appendRemove(item, "pool", p.id);
+      if (isEditable(current.state)) item.append(poolEditors(doc, p, entityHooks));
       poolList.append(item);
     }
     section.append(el(doc, "h4", {}, "Mosquitoes"), mosquitoList, el(doc, "h4", {}, "People"), personList,
@@ -706,6 +725,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       item.append(select);
     }
     appendRemove(item, "person", p.id);
+    if (isEditable(current.state)) item.append(personMoveEditor(doc, p, entityHooks));
     return item;
   }
 
@@ -728,6 +748,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     }
     const section = el(doc, "section", { "aria-label": "individual detail", "data-kind": "mosquito", "data-id": m.id });
     section.append(el(doc, "h4", {}, `Mosquito ${m.id}`), list);
+    if (isEditable(current.state)) section.append(mosquitoEditors(doc, m, entityHooks));
     return section;
   }
 
@@ -1277,6 +1298,9 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
         await p;
       } while (p !== pending);
     },
-    destroy: () => offUpdate(),
+    destroy: () => {
+      offUpdate();
+      constants.destroy();
+    },
   };
 }

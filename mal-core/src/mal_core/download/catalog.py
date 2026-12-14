@@ -60,12 +60,12 @@ INGEST_ARTIFACTS: dict[str, IngestArtifact] = {
         required_for_abm=True,
     ),
     # 100 m Dynamic World class counts (contract ``habitat`` 5.0): the only
-    # habitat input of the ABM (individual breeding pools). Built by the
-    # ingest stage (mal_core.ingest.env.build_env_tensor) when Earth Engine
-    # is available.
+    # habitat input of the ABM (individual breeding pools). Produced by the
+    # download stage (mal_core.download.lc_class_100m); ingest and the ABM only
+    # resolve it (mal_core.download.lc_class_100m.require_lc_artefact).
     "lc_class_fractions_100m": IngestArtifact(
         "lc_class_fractions_100m",
-        "mal_core.ingest.daily_nc.build_lc_class_fractions_100m",
+        "mal_core.download.lc_class_100m.run_lc_class_100m",
         "100 m land-cover class counts NetCDF (block_y, block_x, class=9, uint8)",
         required_for_abm=True,
     ),

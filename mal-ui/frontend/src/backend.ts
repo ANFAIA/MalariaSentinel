@@ -18,6 +18,15 @@ export interface Summary {
 }
 /** One accepted change of the simulation (contract section 3): a constant, or one addition of mosquitoes. */
 export interface Change { day: number; kind: string; target?: string; value: number }
+/** A value the engine takes for a constant: a number, a boolean or a list of numbers (`change_constant`). */
+export type ConstantValue = number | boolean | number[];
+/** One constant of the engine (contract section 3, `read_constants`): its value, its type, and why an edit is refused
+ * now whatever the value (`edit_refusal`, null when it can be changed). `initial_condition`: only before the first day. */
+export interface ConstantEntry {
+  path: string; value: ConstantValue | string | Record<string, unknown> | null; type: "number" | "integer" | "boolean" | "list" | "string" | "table";
+  unused: boolean; python_only: boolean; construction_only: boolean; identity_only: boolean; initial_condition: boolean;
+  edit_refusal: string | null;
+}
 export interface MapCell { row: number; col: number; adults: number }
 export interface MapData { rows: number; cols: number; cells: MapCell[] }
 
@@ -56,6 +65,16 @@ export const REASONS = {
   people: "people cannot be removed",
 } as const;
 
+/** One field of an individual to change (`edit_individual`). Positions are `{cell, at}`: `at` = [fx, fy] fractions of the cell. */
+export type IndividualChange =
+  | { state: string }
+  | { home_cell: [number, number] }
+  | { gonotrophic_state: string }
+  | { infection_state: string }
+  | { age_days: number }
+  | { position: { cell: [number, number]; at: [number, number] } }
+  | { area_m2: number };
+
 export interface Backend {
   launch(options: LaunchOptions): Promise<Reply<{ state: "idle" }>>;
   continueRun(until?: number): Promise<Reply>;
@@ -65,15 +84,18 @@ export interface Backend {
   getState(): Promise<StateReply>;
   close(): Promise<void>;
   /** Edit tools (F5): a constant of the engine, by its engine path, in an idle or paused simulation. */
-  setConstant(path: string, value: number): Promise<Reply>;
+  setConstant(path: string, value: ConstantValue): Promise<Reply>;
+  /** Every constant of the engine with its value and its refusal reason (`read_constants`); not while it runs. */
+  readConstants(): Promise<Reply<{ constants: ConstantEntry[] }>>;
   /** One action: one mosquito per position, each a fraction [fx, fy) of `cell` ([row, col]), fy from the north. */
   addMosquitoes(cell: [number, number], positions: [number, number][], sex: "female" | "male"): Promise<Reply>;
   /** One action: one breeding pool per position, placed as `addMosquitoes` places them (L41). */
   addPools(cell: [number, number], positions: [number, number][]): Promise<Reply>;
   /** Removes one individual of the cell in view by its kind (mosquito | person | pool) and id (L38, L40). */
   removeIndividual(kind: string, id: number): Promise<Reply>;
-  /** Edits one individual: a person's state (L39). */
-  editIndividual(kind: string, id: number, changes: { state?: string }): Promise<Reply>;
+  /** Edits one field of one individual (L39, L52-L54): a person's state or cell, a mosquito's gonotrophic or infection
+   * state, age or position, a pool's area or position. One field per call. */
+  editIndividual(kind: string, id: number, changes: IndividualChange): Promise<Reply>;
   /** The launch options given to the app at start (`--options`, contract section 3); `options` null when none. */
   initialOptions(): Promise<Reply<{ options: Record<string, unknown> | null }>>;
   /** Subscribe to `sim-update`; returns the unsubscribe function. */
@@ -141,8 +163,11 @@ export class TauriBackend implements Backend {
   initialOptions(): Promise<Reply<{ options: Record<string, unknown> | null }>> {
     return this.#call("initial_options");
   }
-  setConstant(path: string, value: number): Promise<Reply> {
+  setConstant(path: string, value: ConstantValue): Promise<Reply> {
     return this.#call("set_constant", { path, value });
+  }
+  readConstants(): Promise<Reply<{ constants: ConstantEntry[] }>> {
+    return this.#call("read_constants");
   }
   addMosquitoes(cell: [number, number], positions: [number, number][], sex: "female" | "male"): Promise<Reply> {
     return this.#call("add_mosquitoes", { cell, positions, sex });
@@ -153,7 +178,7 @@ export class TauriBackend implements Backend {
   removeIndividual(kind: string, id: number): Promise<Reply> {
     return this.#call("remove_individual", { kind, id });
   }
-  editIndividual(kind: string, id: number, changes: { state?: string }): Promise<Reply> {
+  editIndividual(kind: string, id: number, changes: IndividualChange): Promise<Reply> {
     return this.#call("edit_individual", { kind, id, changes });
   }
   onUpdate(listener: (update: SimUpdate) => void): () => void {
@@ -182,6 +207,22 @@ export interface MockConfig {
 }
 
 const KNOWN_REGIONS = ["ghana", "accra-coastal-test", "synth-10x10"];
+
+const PERSON_STATES = ["susceptible", "exposed", "infectious", "recovered"];
+
+/** The mock's constants: a few of the engine's, with the engine's reasons for the refusals (`read_constants`). */
+const MOCK_CONSTANTS: ConstantEntry[] = [
+  { path: "species.coluzzii.male_daily_survival", value: 0.773, type: "number", unused: false, python_only: false,
+    construction_only: false, identity_only: false, initial_condition: false, edit_refusal: null },
+  { path: "geodesy.metres_per_deg_lat", value: 111195.08, type: "number", unused: true, python_only: false,
+    construction_only: false, identity_only: false, initial_condition: false,
+    edit_refusal: "no reader of it reaches the state or an output" },
+  { path: "contracts.env_nc", value: "3.0", type: "string", unused: false, python_only: false, construction_only: false,
+    identity_only: false, initial_condition: false,
+    edit_refusal: "a string constant: the state API edits numbers, booleans and lists only" },
+  { path: "transmission.initial_vector_infected_frac", value: 0, type: "number", unused: false, python_only: false,
+    construction_only: false, identity_only: false, initial_condition: true, edit_refusal: null },
+];
 
 function fail(reason: string, option?: string): Failure {
   return option === undefined ? { ok: false, reason } : { ok: false, reason, option };
@@ -227,6 +268,8 @@ export class MockBackend implements Backend {
   #reason: string | undefined;
   #history: Summary[] = [];
   #changes: Change[] = [];
+  /** The mock's own copy of the constants (a set constant changes it). */
+  readonly #constants: ConstantEntry[] = MOCK_CONSTANTS.map((c) => ({ ...c }));
   #timer: ReturnType<typeof setTimeout> | null = null;
   /** Inclusive view ranges as set by `setView`; null = the whole territory. */
   #view: [number, number, number, number] | null = null;
@@ -299,10 +342,23 @@ export class MockBackend implements Backend {
     return reply;
   }
 
-  async setConstant(path: string, value: number): Promise<Reply> {
+  async setConstant(path: string, value: ConstantValue): Promise<Reply> {
     if (!this.#isEditable()) return fail("the simulation is running");
-    this.#changes.push({ day: this.#day, kind: "constant", target: path, value });
+    // the alias `species.active.<key>` is the active row (the species the engine was built with: coluzzii here)
+    const key = path.startsWith("species.active.") ? `species.coluzzii.${path.slice("species.active.".length)}` : path;
+    const entry = this.#constants.find((c) => c.path === key);
+    if (entry === undefined) return fail("the constant is not known", "constant");
+    if (entry.edit_refusal !== null) return fail(`the constant cannot be changed now: ${entry.edit_refusal}`);
+    if (typeof value !== "number") return fail("the value is not valid: a number was expected");
+    entry.value = value;
+    this.#changes.push({ day: this.#day, kind: "constant", target: path, value: value as number });
     return { ok: true };
+  }
+
+  async readConstants(): Promise<Reply<{ constants: ConstantEntry[] }>> {
+    if (this.#state === "running" || this.#state === "pausing") return fail("the simulation is running");
+    if (this.#state === "none") return fail("there is no simulation");
+    return { ok: true, constants: this.#constants.map((c) => ({ ...c })) };
   }
 
   async addMosquitoes(cell: [number, number], positions: [number, number][], sex: "female" | "male"): Promise<Reply> {
@@ -329,10 +385,18 @@ export class MockBackend implements Backend {
     return { ok: true };
   }
 
-  async editIndividual(kind: string, id: number, changes: { state?: string }): Promise<Reply> {
+  async editIndividual(kind: string, id: number, changes: IndividualChange): Promise<Reply> {
     if (!this.#isEditable()) return fail("the simulation is running");
-    if (kind !== "person" || changes.state === undefined) return fail("this kind of individual cannot be edited");
-    this.#changes.push({ day: this.#day, kind: "person", target: `state=${changes.state}`, value: id });
+    const [field, value] = Object.entries(changes)[0] ?? [];
+    if (field === undefined) return fail("one field is changed at a time");
+    const allowed: Record<string, string> = {
+      person: "state home_cell", mosquito: "gonotrophic_state infection_state age_days position", pool: "area_m2 position",
+    };
+    if (allowed[kind] === undefined) return fail("this kind of individual cannot be edited", "kind");
+    if (!allowed[kind].split(" ").includes(field)) return fail("this field cannot be edited", field);
+    if (field === "state" && kind === "person" && !PERSON_STATES.includes(String(value))) return fail("the state is not valid", "state");
+    const target = field === "position" ? "position" : `${field}=${String(value)}`;
+    this.#changes.push({ day: this.#day, kind, target, value: id });
     return { ok: true };
   }
 

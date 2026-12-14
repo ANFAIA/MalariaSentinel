@@ -678,8 +678,8 @@ def validate_lc_class_fractions_100m(
     path = pathlib.Path(path)
     if not path.exists():
         raise FileNotFoundError(
-            f"100 m land-cover artefact not found: {path}. Build it with "
-            f"mal_core.ingest.daily_nc.build_lc_class_fractions_100m."
+            f"100 m land-cover artefact not found: {path}. The download stage "
+            f"produces it: run `malariasim download` for this AOI."
         )
     want = HABITAT_CONTRACT_VERSION if expected_version is None else str(expected_version)
     with xr.open_dataset(path) as ds:
@@ -690,7 +690,7 @@ def validate_lc_class_fractions_100m(
         if got != want:
             raise ValueError(
                 f"{path.name}: contract_version {got!r} but this build needs "
-                f"{want!r}; rebuild the artefact (malariasim ingest)."
+                f"{want!r}; run the download stage again (malariasim download)."
             )
         if "class_count" not in ds:
             raise ValueError(f"{path.name}: missing variable 'class_count'")
@@ -739,71 +739,3 @@ def block_land_fraction_from_polygons(
     )
     frac = big.reshape(n_block_y, sub, n_block_x, sub).mean(axis=(1, 3), dtype=np.float32)
     return frac[::-1].astype(np.float32)  # raster row 0 = north -> artefact row 0 = south
-
-
-def build_lc_class_fractions_100m(
-    aoi: str,
-    data_dir: pathlib.Path,
-    *,
-    years: list[int],
-    output_dir: pathlib.Path | None = None,
-    cache_dir: pathlib.Path | None = None,
-    register: bool = True,
-) -> dict:
-    """Build the 100 m class-count artefact for an AOI (Earth Engine + GSHHG).
-
-    Runs ``load_dw_class_counts_100m`` with the GSHHG land polygons as coast
-    mask, writes ``<aoi>_lc_class_fractions_100m.nc`` and registers it in the
-    manifest under ``lc_class_fractions_100m``. NOT exercised by the offline
-    tests: it needs Earth Engine credentials and the GSHHG archive (the pieces
-    it composes are tested separately).
-    """
-    import geopandas as gpd
-    from shapely.geometry import box
-
-    from mal_commonlib.aoi import AOI
-    from mal_commonlib.data.loaders import coastline as _coast
-    from mal_commonlib.data.loaders import dynamic_world as _dw
-
-    from ..download.manifest import update_dataset
-
-    data_dir = pathlib.Path(data_dir)
-    output_dir = pathlib.Path(output_dir) if output_dir else data_dir
-    aoi_obj = AOI.from_slug(aoi)
-
-    shp = _coast._ensure_gshhg_shapefile(
-        _coast._ensure_cache_dir(None), _coast.default_resolution()
-    )
-    coast = gpd.read_file(shp)
-    if coast.crs is None:
-        coast = coast.set_crs("EPSG:4326")
-    bbox = _dw._aoi_bbox_wgs84(aoi_obj)
-    clipped = gpd.clip(coast, gpd.GeoDataFrame(geometry=[box(*bbox)], crs="EPSG:4326"))
-
-    def _land_fraction(ix0, iy0, nx, ny, b):
-        return block_land_fraction_from_polygons(clipped.geometry, ix0, iy0, nx, ny, b)
-
-    counts, meta = _dw.load_dw_class_counts_100m(
-        aoi_obj, years=years, land_fraction_fn=_land_fraction, cache_dir=cache_dir,
-    )
-    out = write_lc_class_fractions_100m(
-        counts, aoi=aoi, ix0=meta["ix0"], iy0=meta["iy0"],
-        year=max(meta["years"]), output_dir=output_dir,
-        block_degrees=meta["block_degrees"],
-    )
-    if register:
-        update_dataset(
-            aoi, LC_100M_MANIFEST_KEY, None, out.name,
-            type="static", format="nc", variables=["class_count"],
-            required_for_abm=True,
-            license=_dw.DOWNLOADER.get("license"),
-            attribution=_dw.DOWNLOADER.get("attribution"),
-            data_root=output_dir.parent,
-        )
-    return {
-        "lc_100m_path": str(out),
-        "format": "nc",
-        "aoi_slug": aoi,
-        "grid": f"{counts.shape[0]}x{counts.shape[1]} blocks",
-        "contract_version": HABITAT_CONTRACT_VERSION,
-    }

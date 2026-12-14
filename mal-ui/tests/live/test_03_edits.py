@@ -223,15 +223,16 @@ def test_L44_adding_centres_the_view_and_limits_the_position(w):
 @pytest.mark.ui
 def test_L46_adding_above_the_population_limit_is_rejected(w):
     """L46: adding above the population limit is rejected
-    Given a live simulation paused at day 3 with a population limit equal to the current mosquito population
+    Given a live simulation with uniform seeding paused at day 4 with a population limit equal to the current mosquito population
     When I add 1 female mosquito in the cell (4, 6)
     Then the change is rejected with the reason "population limit exceeded"
     And the mosquito population is equal to what it was
     """
-    base = given_options(w, days=30)
-    limit = host_population_at(w, base, 3)
-    given_live_simulation(w, given_options(w, days=30, population_limit=limit), at_day=3, state="paused")
-    cell = given_cell_with_mosquitoes(w, minimum=1)
+    base = given_options(w, days=30, seeding_mode="uniform")
+    limit = host_population_at(w, base, 4)
+    given_live_simulation(w, given_options(w, days=30, population_limit=limit, seeding_mode="uniform"),
+                          at_day=4, state="paused")
+    cell = (4, 6)
     before = read_population_snapshot(w)
     when_add(w, "mosquito", cell, position=(0.5, 0.5), spec={"sex": "female"})
     then_rejected(w, "population limit exceeded")

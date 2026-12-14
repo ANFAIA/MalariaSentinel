@@ -2,7 +2,7 @@
 
 * **Author:** david-fm
 * **Date:** 2026-12-13
-* **Status:** **Capa 1 CONGELADA el 2026-12-13** (enmendada en L1, L37 y L42 el mismo día, §8) (etiqueta `atdd-layer1-frozen-abm-en-directo`). Cambios solo por el control de cambios (§8). D1–D5 decididas; supuestos A1–A7 aceptados.
+* **Status:** **Capa 1 CONGELADA el 2026-12-13** (enmendada en L1, L37 y L42 el 2026-12-13, y en L43, L45 y L46 el 2026-12-14, §8) (etiqueta `atdd-layer1-frozen-abm-en-directo`). Cambios solo por el control de cambios (§8). D1–D5 decididas; supuestos A1–A7 aceptados.
 * **Método:** EGM + ATDD. Los escenarios (§2) son la especificación; los ficheros se derivan de los tests que fallan.
 * **Rama de trabajo:** `sim/abm-state-api` (continúa el plan completado `docs/plans/completed/abm-state-api/`).
 * **IDs:** los escenarios de este plan se llaman `L1`…`L46` (de *live*) para no chocar con los `S*` de `abm_state_api`.
@@ -466,20 +466,102 @@ El motor tiene un límite operativo de población (opción `max_population`; 0 =
 
 **L45: si el motor falla por el límite de población, la interfaz lo dice y conserva lo ya simulado**
 ```gherkin
-Given options whose population limit equals the mosquito population after day 3 in a reference run with the same seed, and that run has more mosquitoes after day 4
+Given options with uniform seeding whose population limit equals the largest mosquito population of days 1 to 3 in a reference run with the same seed, and that run has more mosquitoes after day 4
 When I launch the live simulation and continue it until day 10
 Then it shows it failed during day 4, with the reason "population limit exceeded"
 And 3 days are shown as completed
 And continuing is not offered, and launching a new simulation is
-And the state of day 3 can still be read
+And the daily series of days 1 to 3 can still be read, equal to the reference run
 ```
 
 **L46: añadir por encima del límite se rechaza**
 ```gherkin
-Given a live simulation paused at day 3 with a population limit equal to the current mosquito population
+Given a live simulation with uniform seeding paused at day 4 with a population limit equal to the current mosquito population
 When I add 1 female mosquito in the cell (4, 6)
 Then the change is rejected with the reason "population limit exceeded"
 And the mosquito population is equal to what it was
+```
+
+
+### Grupo I: completitud de edición (extensión aprobada por el autor, 2026-12-14)
+
+Extensión: añade escenarios nuevos (L47 en adelante). No modifica ni sustituye ninguno de L1–L46. Región, semilla,
+hilos y días como en las convenciones de §2. El panel de constantes lista las constantes del YAML agrupadas por su
+sección; la lectura es la operación `read_constants` de la ABI (con `edit_refusal`, añadido de forma aditiva).
+
+**L47: el motor expone todas sus constantes, y el motivo de no editar coincide con lo que acepta** `[host]`
+```gherkin
+Given the region accra-coastal-test, seed 20261117, 30 days, 1 thread, and an engine at day 0
+When I read every constant of the engine
+Then every value of model_constants.yaml is listed, as itself or as the table it belongs to (the weights and the preferences of a species),
+   except the aliases species.active.* and the values that do not reach the engine (habitat_types.types, wildlife.class_suitability.* and wildlife.weights.*, read by the Python pipeline only)
+And each constant with no refusal reason accepts its own current value as a change
+And each constant with a refusal reason refuses that change with that same reason
+```
+
+**L48: buscar por texto deja a la vista solo las constantes cuyo nombre lo contiene** `[vista]`
+```gherkin
+Given the constants panel lists the constants of the engine
+When I type "daily_survival" in the filter
+Then the constants shown are those whose path contains "daily_survival", in every group
+And a group with none of them is hidden
+```
+
+**L49: editar una constante del panel la aplica en pausa y queda en la lista de cambios** `[UI]`
+```gherkin
+Given a live simulation paused at day 10
+When I set species.coluzzii.male_daily_survival to 0.65 in the constants panel
+Then the panel shows 0.65 for species.coluzzii.male_daily_survival
+And the list of changes has one constant entry for it, at day 10, with value 0.65
+```
+
+**L50: un valor que el motor rechaza se explica en palabras de dominio y el panel conserva el valor** `[UI]`
+```gherkin
+Given a live simulation paused at day 10 whose panel shows species.coluzzii.male_daily_survival as 0.773
+When I set species.coluzzii.male_daily_survival to 1.7 in the constants panel
+Then an alert says the value is not valid: a daily survival is a probability, between 0 and 1
+And the panel still shows 0.773
+And the list of changes has no entry for species.coluzzii.male_daily_survival
+```
+
+**L51: una constante que ninguna lectura usa se muestra de solo lectura, con su motivo** `[UI]`
+```gherkin
+Given a live simulation at day 0
+When I look at geodesy.metres_per_deg_lat in the constants panel
+Then it has no field to type a value in and no apply button
+And it shows the reason "no reader of it reaches the state or an output"
+```
+
+**L52: un mosquito cambia su estado gonotrófico desde su detalle** `[UI]`
+```gherkin
+Given only the cell (4, 6) in view at day 10, listing a mosquito M
+When I set the gonotrophic state of M to gravid
+Then M is listed with the gonotrophic state gravid
+And the list of changes has a mosquito entry with target gonotrophic_state=gravid and value M
+```
+
+**L53: una charca cambia su área, y la lista de cambios lo recoge** `[UI]`
+```gherkin
+Given only the cell (4, 6) in view at day 10, listing a breeding pool P
+When I set the area of P to 40 square metres
+Then no error is shown
+And the list of changes has a pool entry with target area_m2=40 and value P
+```
+
+**L54: una persona se mueve a otra celda, con un identificador nuevo** `[UI]`
+```gherkin
+Given only the cell (4, 6) in view at day 10, listing a person P
+When I move P to the cell (4, 7)
+Then no error is shown
+And the cell (4, 6) lists one person fewer
+And the list of changes has a person entry with target home_cell=4,7 and value P
+```
+
+**L55: con la simulación en marcha el panel no ofrece editar, y lo dice** `[UI]`
+```gherkin
+Given a live simulation that is running
+Then the constants panel shows, for each constant, the reason "the simulation is running" and no apply button
+And once the simulation is paused, the apply buttons are offered
 ```
 
 ---
@@ -615,3 +697,8 @@ Avance de un día; velocidad de reproducción; AOI grande (rendimiento del zoom)
 | 2026-12-13 | L42 | "I add 5 mosquitoes" con 2 entradas esperadas, ambiguo frente a L37 | "I add 5 mosquitoes in one action"; la adición de los 5 es **una** entrada de la lista | L37 coloca cada mosquito con el ratón; una acción con 5 posiciones es un cambio. Aprobado por el autor |
 | 2026-12-13 | L37 | "I add 5 female mosquitoes ... choosing for each a position" (sin definir si es una o cinco acciones) | "... in one action ..."; añadir mosquitos es una acción con una o varias posiciones y genera una entrada en la lista de cambios | Deja L37 coherente con L42; señalado por la revisión Goldfish del diff de las enmiendas. Aprobado por el autor |
 | 2026-12-14 | L43 | `Given a live simulation at day 0` (opciones por defecto, sin transmisión) | `Given a live simulation at day 0 with transmission enabled` | Con el modelo de transmisión apagado el motor rechaza editar la fracción infecciosa inicial (`the transmission model is off`), así que el Then no podía cumplirse. Aprobado por el autor |
+| 2026-12-14 | L45 | `Given options whose population limit equals the mosquito population after day 3 in a reference run with the same seed, and that run has more mosquitoes after day 4`; `And the state of day 3 can still be read` | `Given options with uniform seeding whose population limit equals the largest mosquito population of days 1 to 3 in a reference run with the same seed, and that run has more mosquitoes after day 4`; `And the daily series of days 1 to 3 can still be read, equal to the reference run` | Con las opciones por defecto la población de adultos baja desde el día 1 (125, 103, 79...), así que el Given original era insatisfacible (ningún límite hace fallar el día 4). Con `seeding_mode=uniform` (`accra-coastal-test`, 1 hilo, semilla 20261117, enero 2024) los adultos por día son 97252, 78946, 64289, 121209 (día 4 > día 1), determinista y estable en 3 semillas. Con límite 97252 el motor falla el día 4 (`population 121209 exceeds --max-population 97252`) con 3 días completados. El Then del estado de día 3 se sustituye por la lectura de la serie diaria (la que la interfaz ya muestra, un punto por día completado), que se compara con la ejecución de referencia; el resumen y los mosquitos del día abortado no se leen. Aprobado por el autor |
+| 2026-12-14 | L46 | `Given a live simulation paused at day 3 with a population limit equal to the current mosquito population` | `Given a live simulation with uniform seeding paused at day 4 with a population limit equal to the current mosquito population` | Con las opciones por defecto la población baja desde el día 1: el límite del día 3 (79 adultos) está por debajo de la población del día 1 (125), el motor falla el día 1 y la simulación nunca llega al día 3. Con siembra uniforme el límite de la población del día 4 (121209) se fija y la adición de 1 hembra en la celda (4, 6) se rechaza (`POPULATION_MAX`) dejando el resumen igual; con límite 200000 se acepta. Aprobado por el autor |
+| 2026-12-14 | L47–L55 | (no existían) | Grupo I: completitud de edición (panel de constantes, edición de mosquitos, charcas y personas) | Extensión aprobada por el autor: completitud de edición. Ningún escenario anterior se modifica |
+| 2026-12-14 | L47 | `Then every value of model_constants.yaml is listed, except the aliases species.active.*` | `Then every value of model_constants.yaml is listed, as itself or as the table it belongs to (the weights and the preferences of a species), except the aliases species.active.* and the values that do not reach the engine (habitat_types.types, wildlife.class_suitability.*, wildlife.weights.*; read by the Python pipeline only)` | Medido en el motor: `read_constants` lista `species.<fila>.weights` y `.pref` como mapas enteros, y no recibe `wildlife.*` ni `habitat_types.types` (los lee solo el pipeline Python). Corrección propuesta por el agente antes del primer verde del Grupo I (dentro de la extensión aprobada); pendiente de confirmación del autor |
+| 2026-12-14 | L54 | `And P is no longer listed in the cell (4, 6)` | `And the cell (4, 6) lists one person fewer` | El id de una persona es posicional, `(celda << 32) | ranura` (human_state.cpp): al salir de su celda, otra persona de la misma celda puede tomar la ranura y, con ella, el id de P. Medido en la primera ejecución del Grupo I. Propuesta del agente, pendiente de confirmación del autor |

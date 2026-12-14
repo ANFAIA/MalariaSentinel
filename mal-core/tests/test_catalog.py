@@ -233,14 +233,14 @@ class TestIngestArtifactsTable:
         assert {"env", "host_static", "host_manifest",
                 "lc_class_fractions_100m"} == set(INGEST_ARTIFACTS)
         assert all(art.producer.startswith("mal_core.ingest.")
-                   for art in INGEST_ARTIFACTS.values())
+                   for key, art in INGEST_ARTIFACTS.items() if key != "lc_class_fractions_100m")
         assert INGEST_ARTIFACTS["env"].required_for_abm
         assert INGEST_ARTIFACTS["host_static"].required_for_abm
         assert not INGEST_ARTIFACTS["host_manifest"].required_for_abm
 
     def test_100m_artefact_is_required_for_abm(self):
         art = INGEST_ARTIFACTS["lc_class_fractions_100m"]
-        assert art.producer == "mal_core.ingest.daily_nc.build_lc_class_fractions_100m"
+        assert art.producer == "mal_core.download.lc_class_100m.run_lc_class_100m"
         assert art.required_for_abm
 
     def test_100m_producer_exists_and_has_the_manifest_key(self):

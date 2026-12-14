@@ -1590,6 +1590,19 @@ registered as \code{"time-series"} with \code{format="nc"} and a
 \code{"static"}.
 \end{itemize}
 
+\paragraph{The 100\,m habitat artefact is one of them.} This stage produces the static
+NetCDF \code{<aoi>\_lc\_class\_fractions\_100m.nc} (contract \code{habitat} 5.0) and the
+coastline mask \code{<aoi>\_coastline\_mask.gpkg} (manifest key \code{coastline\_mask}),
+in \code{mal\_core/download/lc\_class\_100m.py}. The mask is obtained first and registered;
+the artefact is built after it, from the land-cover provider, and is registered as required
+for the ABM with its contract version. The report gives each one a status:
+\code{downloaded}; \code{up to date} (a valid file recorded for the latest year, or a valid
+file without a contract version, which is re-registered without contacting a provider);
+\code{skipped} with a reason (for example \code{auth missing} when the Earth Engine credential
+file is absent; the run still exits normally); or \code{error} with a reason (the provider or
+the coastline source cannot be reached; no partial file is left). Ingest and the ABM never
+build it: they only check the entry, its contract version and its file.
+
 The consumption contract for all of them is the same and is enforced by the
 catalogue: a consumer asks for a manifest key, and the manifest answers with
 a path; if the path is absent the consumer is told which dataset is missing.
@@ -1813,12 +1826,12 @@ size of every v3.0 file downloaded is checked. The default dataset keeps its out
 manifest key. & No further change. \\
 Dynamic World & The download output is still the four areal fractions
 (\S\ref{sec:reduction}). A second reduction, counts per 100\,m block for the nine classes,
-exists in the loader module and is called by a builder of the ingest stage, not by
-\code{download}. & The counts become the one source of land cover. \\
+exists in the loader module and is built by this stage (\code{lc\_class\_100m.py}) after
+the coastline mask; ingest only resolves the file. & The counts become the one source of
+land cover. \\
 Habitat input & The GeoPackage under the \code{habitat} key is required with \code{env}
-(\S\ref{sec:consumption}). The class-count artefact is registered as not required. & The
-class-count artefact (habitat contract \mskey{contracts.habitat}) is required and the
-GeoPackage is not. \\
+(\S\ref{sec:consumption}). The class-count artefact is built by this stage and registered
+as required (habitat contract \mskey{contracts.habitat}). & The GeoPackage is not required. \\
 \bottomrule
 \end{longtable}
 \end{center}

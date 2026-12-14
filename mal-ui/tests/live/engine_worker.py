@@ -150,6 +150,31 @@ def cells_route(config: dict, days: int) -> list[list]:
         abi.destroy()
 
 
+def constants_route(config: dict) -> dict:
+    """Plan abm-en-directo, Grupo I (L47): every constant the engine lists, read by `read_constants`, and the outcome of a
+    change of each one to its own value (`change_constant`). The reason of the refusal is the one `read_constants` gives
+    (`edit_refusal`). Aliases (species.active.*) and tables are not listed; a text constant is tried too (the engine refuses it)."""
+    abi = CAbi(capi_library())
+    made = abi.create(config)
+    if not made["ok"]:
+        raise RuntimeError(f"create: {made['error']}")
+    checks = []
+    try:
+        for c in abi.call("read_constants"):
+            if c["type"] == "table" or c["path"].startswith("species.active."):
+                continue
+            entry = {"path": c["path"], "type": c["type"], "refusal": c["edit_refusal"], "accepted": None, "reason": None}
+            env = abi._take(abi.lib.mal_abm_state_call(abi.engine, b"change_constant",
+                                                       json.dumps({"path": c["path"], "value": c["value"]}).encode()))
+            entry["accepted"] = bool(env["ok"])
+            if not env["ok"]:
+                entry["reason"] = env["error"]["message"]
+            checks.append(entry)
+    finally:
+        abi.destroy()
+    return {"checks": checks}
+
+
 def main() -> None:
     route = sys.argv[1]
     options = json.load(sys.stdin)
@@ -161,6 +186,8 @@ def main() -> None:
         days = int(options["days"])
         if route == "cells":
             series = cells_route(config, days)
+        elif route == "constants":
+            series = constants_route(config)
         else:
             series = (previous_route if route == "previous" else embedded_route)(config, days)
         if route in ("embedded", "cells"):

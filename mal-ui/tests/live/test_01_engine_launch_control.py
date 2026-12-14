@@ -227,17 +227,17 @@ def test_L13_pausing_twice_does_no_harm(w, state, at_day):
 @pytest.mark.ui
 def test_L45_engine_failure_by_population_limit_is_reported(w):
     """L45: if the engine fails by the population limit, the interface says so and keeps what was simulated
-    Given options whose population limit equals the mosquito population after day 3 in a reference
-          run with the same seed, and that run has more mosquitoes after day 4
+    Given options with uniform seeding whose population limit equals the largest mosquito population of days 1 to 3
+          in a reference run with the same seed, and that run has more mosquitoes after day 4
     When I launch the live simulation and continue it until day 10
     Then it shows it failed during day 4, with the reason "population limit exceeded"
     And 3 days are shown as completed
     And continuing is not offered, and launching a new simulation is
-    And the state of day 3 can still be read
+    And the daily series of days 1 to 3 can still be read, equal to the reference run
     """
-    base = given_options(w, days=30)
+    base = given_options(w, days=30, seeding_mode="uniform")
     limit = given_limit_that_breaks_on_day(w, base, 4)
-    o = given_options(w, days=30, population_limit=limit)
+    o = given_options(w, days=30, population_limit=limit, seeding_mode="uniform")
     given_live_simulation(w, o)
     when_continue(w, until=10)
     when_wait_until_state(w, "failed")
@@ -245,4 +245,4 @@ def test_L45_engine_failure_by_population_limit_is_reported(w):
     assert read_completed_days(w) == 3
     then_tools_not_offered(w, ["continue"])
     then_tools_offered(w, ["launch"])
-    then_state_can_be_read(w, day=3)
+    then_daily_series_equal_reference(w, days=3)

@@ -82,32 +82,31 @@ manifest keys does it claim for them?**
   `mal-core/src/mal_core/ingest/daily_nc.py:455` (env NC name),
   `mal-core/src/mal_core/ingest/daily_nc.py:596-597` (`lc_class_fractions_100m` NC name),
   `mal-core/src/mal_core/ingest/hosts.py:186` (host NC name).
-- Answer: four artefact keys, of which three are marked
-  `required_for_abm=True` (`env`, `lc_class_fractions_100m`, `host_static`). On-disk names:
+- Answer: the stage builds and registers three keys: `env`, `host_static`,
+  `host_manifest`. The 100 m artefact `lc_class_fractions_100m` is a **download**
+  product since the move of `lc_class_fractions_100m` (plan
+  `docs/plans/in-process/lc_class_fractions_100m.md`): ingest claims no key for it and
+  only resolves it (`mal_core.download.lc_class_100m.require_lc_artefact`). Required
+  for the ABM: `env`, `host_static`, `lc_class_fractions_100m`. On-disk names:
   `<aoi>_regional_<y0>_<y1>_env.nc`, `<aoi>_lc_class_fractions_100m.nc`,
   `<aoi>_host_static.nc`, `host_manifest.json`. The `env` key is registered once
   per downloaded year, each year pointing at the same NetCDF.
 
 **4. Does ingest ever download anything?**
 
-- Citation: `mal-core/src/mal_core/ingest/daily_nc.py:87-98` and
-  `:186-190` (env inputs resolved from the manifest via
-  `catalog.resolve_inputs`), `mal-core/src/mal_core/ingest/hosts.py:14-66`
-  (`HOST_INPUT_KEYS`, `_downloaded_raster`: the host inputs are read from the
-  rasters that `download` registered, with no provider call), versus
-  `mal-core/src/mal_core/ingest/env.py:110-118` and
-  `mal-core/src/mal_core/ingest/daily_nc.py:744-760` (`build_lc_class_fractions_100m`,
-  which calls the Dynamic World loader on Earth Engine).
-- Answer: the **host path never downloads**: it resolves each host input in the
-  manifest and raises, naming `malariasim download`, when one is missing. The
-  **env path resolves its inputs from the manifest, but the `lc_class_fractions_100m`
-  artefact fetches from Earth Engine** (Dynamic World) and reads the GSHHG coast
-  archive; it is skipped with a warning when Earth Engine is unavailable. So the
-  stage does download, through that one artefact. The retired spec's claim that
-  "ingest never downloads" (`mal-core/src/mal_core/ingest/daily_nc.py`, INV-17) no
-  longer holds. → part (c).
-
-### The spatial frame
+- Citation: `mal-core/src/mal_core/ingest/hosts.py` (`_downloaded_raster`),
+  `mal-core/src/mal_core/ingest/env.py` (`build_env_tensor`),
+  `mal-core/src/mal_core/download/lc_class_100m.py` (`require_lc_artefact`,
+  `run_lc_class_100m`), `mal-core/tests/acceptance/lc_class_fractions_100m.feature`
+  (S2, S17: no network access is attempted for any order).
+- Answer: **no.** Every ingest order (`env`, `hosts`, `all`) reads the manifest of the
+  AOI and nothing else. The 100 m artefact is resolved with `require_lc_artefact`: a
+  missing entry, an entry without contract version, another version than 5.0, or a
+  missing file stops the stage with a message that names the download command. The
+  land-cover provider (Earth Engine) and the GSHHG coastline archive are contacted by
+  the **download** stage only (`run_lc_class_100m`). The offline tests of ingest run
+  with a network guard (`mal-core/tests/_network_guard.py`) that fails any non-loopback
+  connection and records the attempts.
 
 **5. What is the spatial frame of the stage, and who defines it?**
 
@@ -975,20 +974,21 @@ or **planned**.
 
 **50. What is the 100 m class-count artefact, and how does it differ from the four 1 km land-cover planes?**
 
-- Citation: `mal-commonlib/src/mal_commonlib/data/loaders/dynamic_world.py`
-  (`load_dw_class_counts_100m`, `apportion_counts`,
-  `apply_block_land_fraction`), `mal-core/src/mal_core/ingest/daily_nc.py`
-  (`write_lc_class_fractions_100m`, `build_lc_class_fractions_100m`),
-  `mal-core/src/mal_core/download/catalog.py` (`INGEST_ARTIFACTS`).
-- Answer: **built:** for each block of a fixed geographic lattice
-  (`pools.block_degrees`) nine counts (one per Dynamic World class) of 10 m
-  pixels, from 0 to 100, apportioned from class area fractions by largest
-  remainder, sea removed with the coastline polygons, static per AOI
-  (fractions averaged over years). The builder calls Earth Engine, is not
-  called by the `ingest` command, and registers the file as not required; the
-  provider-side route is not covered by the offline tests. **Planned:** the
-  file becomes a required input and the four 1 km planes are computed by
-  aggregating it.
+- Citation: `mal-core/src/mal_core/download/lc_class_100m.py`
+  (`run_lc_class_100m`, `require_lc_artefact`), `mal-core/src/mal_core/ingest/daily_nc.py`
+  (`write_lc_class_fractions_100m`, `validate_lc_class_fractions_100m`),
+  `mal-commonlib/src/mal_commonlib/data/loaders/dynamic_world.py`
+  (`load_dw_class_counts_100m`), `mal-core/src/mal_core/download/catalog.py`
+  (`INGEST_ARTIFACTS`).
+- Answer: for each block of a fixed geographic lattice (`pools.block_degrees`), nine
+  counts (one per Dynamic World class) of 10 m pixels, integers from 0 to 100,
+  apportioned from the class area fractions by largest remainder; sea is removed with
+  the coastline mask (`coastline_mask`, a download output registered before the
+  artefact); the file is static per AOI, with the fractions averaged over the
+  downloaded years, and its recorded year is the latest year. The download stage
+  builds it, registers it as required for the ABM with `contract_version` `habitat` 5.0,
+  and reports one of `downloaded`, `up to date`, `skipped` (with a reason) or `error`
+  (with a reason) for it.
 
 **51. What is retired, and what does a consumer of the GeoPackage have to do?**
 
@@ -1007,12 +1007,15 @@ or **planned**.
 
 **52. What is the failure mode when the new artefact is missing?**
 
-- Citation: `docs/plans/completed/charcas-individuales.md` (TP section 7:
-  the engine's reader compares the artefact's version and fails with a clear
-  message).
-- Answer: **planned:** the engine cannot generate pools without it, so it
-  fails at start-up with a message that names the missing artefact or the
-  version mismatch; the manifest marks it as required.
+- Citation: `mal-core/src/mal_core/download/lc_class_100m.py` (`require_lc_artefact`),
+  `mal-core/src/mal_core/abm/wrapper.py` (`build_engine_flags`),
+  `mal-core/tests/acceptance/lc_class_fractions_100m.feature` (S3, S12-S14, S17).
+- Answer: ingest and the ABM stop before they read anything else. A missing entry
+  names `lc_class_fractions_100m` and says the download stage produces it; an entry
+  without contract version, or with another version than 5.0, asks to run the download
+  stage again (the ABM does not guess the version); a missing file is named. The ABM
+  never builds the artefact itself.
+
 
 ---
 

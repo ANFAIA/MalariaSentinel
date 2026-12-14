@@ -27,7 +27,13 @@ const label = (name: string): string => `[aria-label="${name}"]`;
 test("the visible text of the page is in English after the main actions", async () => {
   const p = page();
   const shown: string[] = [];
-  const snapshot = (): void => { shown.push(p.doc.body.textContent ?? ""); };
+  // The constants panel shows the descriptions of model_constants.yaml, which are written in Spanish in the repository:
+  // that text is data from the configuration, not interface text, so it is left out of the check.
+  const snapshot = (): void => {
+    const all = p.doc.body.textContent ?? "";
+    const data = p.doc.querySelector('[aria-label="constants panel"]')?.textContent ?? "";
+    shown.push(data ? all.replace(data, "") : all);
+  };
 
   p.q(label("launch form")).dispatchEvent(new (p.doc.defaultView as unknown as typeof globalThis).Event("submit", { cancelable: true }));
   await p.app.settled();

@@ -750,3 +750,172 @@ class UiDriver:
     def _boundaries(self) -> list:
         log = self._driver().execute_script(_LOG)
         return [e for i, e in enumerate(log) if i == 0 or e["day"] != log[i - 1]["day"]]
+
+    # ------------------------------------------------- completeness (plan abm-en-directo, Grupo I: L49-L55) ---
+    # Added by the extension of 2026-12-14; the operations above are unchanged. The panel is `constants-panel.ts`,
+    # the edit controls of an individual are `entity-editor.ts` (contract section 4, the additions).
+    def _when_present(self, selector: str, timeout: float, what: str) -> None:
+        """Waits until an element matches the selector (the page renders after an update, not at once)."""
+        end = time.monotonic() + timeout
+        while not self._driver().execute_script("return document.querySelector(arguments[0]) !== null;", selector):
+            if time.monotonic() >= end:
+                raise LookupError(f"{what} is not on the page: {selector}")
+            time.sleep(POLL_S)
+
+    def _panel_row(self, path: str):
+        from selenium.common.exceptions import NoSuchElementException
+        from selenium.webdriver.common.by import By
+        selector = f'section[aria-label="constants panel"] li[data-path="{path}"]'
+        self._when_present(selector, DEFAULT_TIMEOUT_S, f"the constants panel row of {path}")
+        try:
+            return self._driver().find_element(By.CSS_SELECTOR, selector)
+        except NoSuchElementException:
+            raise LookupError(f"the constants panel does not list {path}") from None
+
+    def panel_value(self, path: str) -> str:
+        """The value the panel shows for a constant, as text (`data-value`)."""
+        from selenium.webdriver.common.by import By
+        return self._panel_row(path).find_element(By.CSS_SELECTOR, "[data-value]").get_attribute("data-value")
+
+    def panel_editable(self, path: str) -> bool:
+        return self._panel_row(path).get_attribute("data-editable") == "true"
+
+    def panel_offers_edit(self, path: str) -> bool:
+        """True when the row has a value field and an apply button."""
+        from selenium.webdriver.common.by import By
+        row = self._panel_row(path)
+        return bool(row.find_elements(By.CSS_SELECTOR, 'input[aria-label="constant value"]')) and \
+            bool(row.find_elements(By.CSS_SELECTOR, 'button[aria-label="apply value"]'))
+
+    def panel_reason(self, path: str) -> str:
+        """Why the constant cannot be changed now (`data-reason` of the row), or "" when it can."""
+        from selenium.webdriver.common.by import By
+        spans = self._panel_row(path).find_elements(By.CSS_SELECTOR, "[data-reason]")
+        return spans[0].get_attribute("data-reason") or "" if spans else ""
+
+    def panel_set(self, path: str, value, timeout: float = DEFAULT_TIMEOUT_S) -> None:
+        """Types a value in the row of a constant and applies it; returns when the page answered (accepted or refused)."""
+        row = f'section[aria-label="constants panel"] li[data-path="{path}"]'
+        self._when_present(f'{row} button[aria-label="apply value"]', timeout, f"the apply button of {path}")
+        pre = self._snap()
+        self._act(f'{row} input[aria-label="constant value"]', f'{row} button[aria-label="apply value"]', str(value))
+        self._edit_answered(pre, timeout, f"the edit of {path} from the panel to be answered")
+        # the panel reads the value again once the page has the answer: wait for the row to show the value or the refusal
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            if self.panel_value(path) == str(value) or self.error_shown():
+                return
+            time.sleep(POLL_S)
+
+    def panel_wait_offers_edit(self, path: str, timeout: float = DEFAULT_TIMEOUT_S) -> None:
+        """Waits until the row of a constant offers its edit (the panel reads the constants again after a pause)."""
+        end = time.monotonic() + timeout
+        while True:
+            if self.panel_offers_edit(path) and self.panel_editable(path):
+                return
+            if time.monotonic() >= end:
+                row = self._driver().execute_script(
+                    "const r = document.querySelector(arguments[0]); return r ? Object.fromEntries("
+                    "Array.from(r.attributes).map((a) => [a.name, a.value])) : null;",
+                    f'section[aria-label="constants panel"] li[data-path="{path}"]')
+                state = self._snap()["state"]
+                raise TimeoutError(f"the panel does not offer an edit of {path} within {timeout} s; "
+                                   f"page state {state!r}, row {row}")
+            time.sleep(POLL_S)
+
+    def _act(self, control: str, button: str, value: str) -> None:
+        """Sets a value in a control and clicks a button, in one script (the page may render again in between)."""
+        self._driver().execute_script(
+            "const c = document.querySelector(arguments[0]); c.scrollIntoView({block: 'center'});"
+            "c.value = arguments[2]; c.dispatchEvent(new Event('input', {bubbles: true}));"
+            "document.querySelector(arguments[1]).click();", control, button, value)
+
+    def _set_and_change(self, control: str, value: str) -> None:
+        self._driver().execute_script(
+            "const c = document.querySelector(arguments[0]); c.scrollIntoView({block: 'center'});"
+            "c.value = arguments[1]; c.dispatchEvent(new Event('change', {bubbles: true}));", control, value)
+
+    def panel_filter(self, text: str) -> None:
+        field = self._by_label("filter constants")
+        field.clear()
+        if text:
+            field.send_keys(text)
+
+    def panel_shown(self) -> list:
+        """The paths of the constants the panel shows (not hidden by the filter)."""
+        return self._driver().execute_script(
+            "return Array.from(document.querySelectorAll('section[aria-label=\"constants panel\"] li[data-path]'))"
+            ".filter((li) => !li.hidden).map((li) => li.getAttribute('data-path'));")
+
+    def panel_groups(self) -> list:
+        """The names of the groups (sections of the configuration) the panel shows, in order."""
+        return self._driver().execute_script(
+            "return Array.from(document.querySelectorAll('section[aria-label=\"constants panel\"] section[data-group]'))"
+            ".filter((g) => !g.hidden).map((g) => g.getAttribute('data-group'));")
+
+    def panel_group_count(self) -> int:
+        """How many constants the panel lists in all (hidden or not)."""
+        return int(self._driver().execute_script(
+            "return document.querySelectorAll('section[aria-label=\"constants panel\"] li[data-path]').length;"))
+
+    def _individual_box(self, label: str, kind: str, id: int):
+        from selenium.common.exceptions import NoSuchElementException
+        from selenium.webdriver.common.by import By
+        try:
+            return self._driver().find_element(
+                By.CSS_SELECTOR, f'div[aria-label="{label}"][data-kind="{kind}"][data-id="{id}"]')
+        except NoSuchElementException:
+            raise LookupError(f"no {kind} {id} has its edit controls on the page") from None
+
+    def _set_control(self, control, value) -> None:
+        self._driver().execute_script(
+            "arguments[0].scrollIntoView({block: 'center'}); arguments[0].value = arguments[1];"
+            "arguments[0].dispatchEvent(new Event('change', {bubbles: true}));", control, str(value))
+
+    def edit_mosquito_state(self, id: int, field: str, value: str, timeout: float = DEFAULT_TIMEOUT_S) -> None:
+        """A mosquito's gonotrophic state (`field` = gonotrophic_state) through the controls of its detail (L52)."""
+        from selenium.webdriver.common.by import By
+        if field != "gonotrophic_state":
+            raise ValueError(f"only the gonotrophic state is edited here, not {field!r}")
+        self.open_individual("mosquito", id)
+        box = f'div[aria-label="edit mosquito"][data-kind="mosquito"][data-id="{id}"]'
+        self._when_present(f'{box} select[aria-label="gonotrophic state"]', timeout, f"the edit controls of mosquito {id}")
+        pre = self._snap()
+        self._set_and_change(f'{box} select[aria-label="gonotrophic state"]', value)
+        self._edit_answered(pre, timeout, f"the gonotrophic state of mosquito {id} to be answered")
+
+    def edit_pool_area(self, id: int, area: float, timeout: float = DEFAULT_TIMEOUT_S) -> None:
+        """A breeding pool's area through its controls in the listing of its cell (L53)."""
+        box = f'div[aria-label="edit pool"][data-kind="pool"][data-id="{id}"]'
+        self._when_present(f'{box} button[aria-label="apply area"]', timeout, f"the edit controls of pool {id}")
+        pre = self._snap()
+        self._act(f'{box} input[aria-label="area m2"]', f'{box} button[aria-label="apply area"]', str(area))
+        self._edit_answered(pre, timeout, f"the area of pool {id} to be answered")
+
+    def move_person(self, id: int, cell, timeout: float = DEFAULT_TIMEOUT_S) -> None:
+        """Moves a person to another cell through her or his move controls (L54)."""
+        box = f'div[aria-label="edit person"][data-kind="person"][data-id="{id}"]'
+        self._when_present(f'{box} button[aria-label="apply move"]', timeout, f"the move controls of person {id}")
+        pre = self._snap()
+        self._set_and_change(f'{box} input[aria-label="move to row"]', str(cell[0]))
+        self._set_and_change(f'{box} input[aria-label="move to column"]', str(cell[1]))
+        self._driver().execute_script("document.querySelector(arguments[0]).click();", f'{box} button[aria-label="apply move"]')
+        self._edit_answered(pre, timeout, f"the move of person {id} to be answered")
+
+    def _find_cell_listing(self, kind: str, limit: int = 60) -> tuple:
+        """A cell that lists at least one entry of `kind` when zoomed on it (the most populated first)."""
+        self.zoom_out()
+        grid = self._grid(cells=True)
+        cands = sorted(((int(r), int(c), int(a)) for r, c, a in grid["cells"]), key=lambda t: (-t[2], t[0], t[1]))
+        for r, c, _ in cands[:limit]:
+            self.zoom_on((r, r), (c, c))
+            if self.listed(kind):
+                return (r, c)
+        raise AssertionError(f"no cell among {min(len(cands), limit)} candidates lists a {kind}")
+
+    def find_cell_with_pool(self) -> tuple:
+        return self._find_cell_listing("pool")
+
+    def change_entries(self, kind: str) -> list:
+        """The changes of the list of one kind (`kind`), in order."""
+        return [c for c in self.changes() if c["kind"] == kind]

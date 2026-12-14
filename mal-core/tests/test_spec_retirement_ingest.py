@@ -54,7 +54,9 @@ def _inputs(tmp_path, write_manifest, *, times, jrc=None):
     })
 
 
-def test_env_nc_is_cf18_with_the_pinned_contract_and_generator(tmp_path, write_manifest):
+def test_env_nc_follows_the_pinned_contract_variables_and_encoding(tmp_path, write_manifest):
+    """One build checks: CF-1.8 and the pinned contract/generator attributes, the pinned variable set,
+    2-D float32 statics never broadcast over time, float32 forcings, zlib level 4 on rainfall."""
     times = np.arange(np.datetime64("2024-06-01"), np.datetime64("2024-06-04"))
     _inputs(tmp_path, write_manifest, times=times)
     result = build_daily_env_nc("ghana", tmp_path)
@@ -62,61 +64,28 @@ def test_env_nc_is_cf18_with_the_pinned_contract_and_generator(tmp_path, write_m
         assert ds.attrs.get("Conventions") == "CF-1.8"
         assert ds.attrs.get("contract_version") == "3.0"
         assert ds.attrs.get("generator_version") == "proxy-habitat-v1-0.1.0"
-
-
-def test_env_nc_carries_the_pinned_variable_set(tmp_path, write_manifest):
-    times = np.arange(np.datetime64("2024-06-01"), np.datetime64("2024-06-04"))
-    _inputs(tmp_path, write_manifest, times=times)
-    result = build_daily_env_nc("ghana", tmp_path)
-    with xr.open_dataset(result["env_path"]) as ds:
         assert set(ds.data_vars) == {
             "rainfall", "air_temp_c", "jrc_persistent",
             "lc_built", "lc_wetland", "lc_open_plus_water", "lc_crop",
         }
-
-
-def test_env_nc_statics_are_2d_float32_and_never_broadcast(tmp_path, write_manifest):
-    times = np.arange(np.datetime64("2024-06-01"), np.datetime64("2024-06-04"))
-    _inputs(tmp_path, write_manifest, times=times)
-    result = build_daily_env_nc("ghana", tmp_path)
-    with xr.open_dataset(result["env_path"]) as ds:
-        for var in ("jrc_persistent", "lc_built", "lc_wetland",
-                    "lc_open_plus_water", "lc_crop"):
+        for var in ("jrc_persistent", "lc_built", "lc_wetland", "lc_open_plus_water", "lc_crop"):
             assert ds[var].dims == ("y", "x"), f"{var} was broadcast over time"
             assert ds[var].dtype == np.float32
-        assert ds["rainfall"].dtype == np.float32
-        assert ds["air_temp_c"].dtype == np.float32
+        assert ds["rainfall"].dtype == np.float32 and ds["air_temp_c"].dtype == np.float32
+        assert ds["rainfall"].encoding.get("zlib") is True
+        assert ds["rainfall"].encoding.get("complevel") == 4
 
 
-def test_env_nc_uses_zlib_compression_level_four(tmp_path, write_manifest):
-    times = np.arange(np.datetime64("2024-06-01"), np.datetime64("2024-06-04"))
-    _inputs(tmp_path, write_manifest, times=times)
-    result = build_daily_env_nc("ghana", tmp_path)
-    with xr.open_dataset(result["env_path"]) as ds:
-        enc = ds["rainfall"].encoding
-        assert enc.get("zlib") is True
-        assert enc.get("complevel") == 4
-
-
-def test_env_nc_time_axis_covers_every_rainfall_day(tmp_path, write_manifest):
+def test_env_nc_spans_every_rainfall_day_and_takes_the_regional_name(tmp_path, write_manifest):
+    """400 daily steps from 2024-01-01: the time axis covers every day; the name is <aoi>_regional_<y0>_<y1>_env.nc."""
     times = np.arange(np.datetime64("2024-01-01"), np.datetime64("2024-01-01")
                       + np.timedelta64(400, "D"))
     _inputs(tmp_path, write_manifest, times=times)
     result = build_daily_env_nc("ghana", tmp_path)
     with xr.open_dataset(result["env_path"]) as ds:
-        assert ds.sizes["time"] == len(times)
-        assert ds.sizes["time"] >= 365
-
-
-def test_env_nc_filename_follows_the_regional_multi_year_convention(tmp_path, write_manifest):
-    times = np.arange(np.datetime64("2024-01-01"), np.datetime64("2024-01-01")
-                      + np.timedelta64(400, "D"))
-    _inputs(tmp_path, write_manifest, times=times)
-    result = build_daily_env_nc("ghana", tmp_path)
-    # The start/end years are inferred from the CHIRPS daily input file.
+        assert ds.sizes["time"] == len(times) >= 365
     assert Path(result["env_path"]).name == "ghana_regional_2024_2025_env.nc"
-    assert re.fullmatch(r"[a-z0-9-]+_regional_\d{4}_\d{4}_env\.nc",
-                        Path(result["env_path"]).name)
+    assert re.fullmatch(r"[a-z0-9-]+_regional_\d{4}_\d{4}_env\.nc", Path(result["env_path"]).name)
 
 
 def test_env_nc_requires_air_temperature_for_every_rainfall_day(tmp_path, write_manifest):
@@ -141,11 +110,13 @@ def test_env_nc_requires_air_temperature_for_every_rainfall_day(tmp_path, write_
 
 
 # ---------------------------------------------------------------------------
-# INV-13 / INV-14: the GHSL SMOD reclassification and the fallbacks
+# INV-13, INV-14, INV-17: the host builder's constants and the ingest source contract
 # ---------------------------------------------------------------------------
 
-def test_ghsl_reclassification_and_fallback_constants_are_pinned():
-    """The reclassification and the fallback constants live in hosts.py."""
+def test_host_builder_pins_its_reclassification_fallbacks_and_variables_and_never_calls_the_runner():
+    """Source contract of hosts.py: GHSL reclassification, fallback constants, the nine host variables,
+    and no call to the download runner from the ingest package. (The behavioural no-network property is
+    the offline guard of the acceptance suite; this is the cheap static check of the same rule.)"""
     source = (INGEST_SRC / "hosts.py").read_text(encoding="utf-8")
     assert "urban_class == 30" in source          # 30 -> 30 (urban)
     assert "(urban_class >= 20) & (urban_class < 30)" in source  # 20-29 -> 50
@@ -153,21 +124,8 @@ def test_ghsl_reclassification_and_fallback_constants_are_pinned():
     assert "np.full((h, w), 50, dtype=np.int32)" in source       # fallback: rural
     assert "np.where(urban_class == 30, 0.6, 0.1)" in source      # building fraction
     assert "np.full((h, w), 0.3, dtype=np.float32)" in source    # wildlife proxy
-
-
-def test_host_manifest_declares_the_nine_host_variables():
-    source = (INGEST_SRC / "hosts.py").read_text(encoding="utf-8")
     for var in ("human", "cattle", "goats", "sheep", "pigs", "chickens",
                 "urban_class", "building_fraction", "wildlife_host_proxy"):
         assert f'"{var}"' in source, f"{var} is not declared by the host builder"
-
-
-# ---------------------------------------------------------------------------
-# INV-17: ingest never downloads
-# ---------------------------------------------------------------------------
-
-def test_the_ingest_package_never_calls_the_download_runner():
     for path in INGEST_SRC.glob("*.py"):
-        source = path.read_text(encoding="utf-8")
-        assert "run_download" not in source, (
-            f"{path.name} must not download: ingest only consumes files")
+        assert "run_download" not in path.read_text(encoding="utf-8"), f"{path.name} must not download"
