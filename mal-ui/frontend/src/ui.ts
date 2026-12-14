@@ -242,7 +242,9 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const zoomButton = el(doc, "button", { type: "button", "aria-label": "zoom" }, "Zoom");
   const zoomOutButton = el(doc, "button", { type: "button", "aria-label": "zoom out" }, "Zoom out");
   // the numeric zoom stays in the page for keyboards and the scenarios (visually hidden: drag on the map zooms)
-  const zoomBox = el(doc, "div", { "aria-label": "zoom controls", class: "sr-only" });
+  const zoomBox = el(doc, "div", { "aria-label": "zoom controls" });
+  const preciseZoom = el(doc, "details", { class: "precise-zoom", open: true });
+  preciseZoom.append(el(doc, "summary", {}, "Precise zoom"), zoomBox);
   const wholeMapBtn = el(doc, "button", { type: "button", "aria-label": "show whole map", class: "whole-map" }, "Show whole map");
   const dragHint = el(doc, "p", { class: "drag-hint" },
     "Drag over the map to zoom to those cells. Double-click or Escape shows the whole map. Shift+Enter on two cells zooms to the range between them.");
@@ -317,7 +319,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   zoomPanel.append(layerGroup, zoomLegend, zoomSample, zoomHint);
   // the tooltip of the individual under the pointer (aria-hidden: the same facts are in the lists below)
   const zoomTip = el(doc, "div", { class: "zoom-tip", "aria-hidden": "true", hidden: true });
-  mapPanel.append(el(doc, "h3", {}, "Map"), viewToggle, wholeMapBtn, zoomBox, zoomSlot, mapEmpty, mapsRow, dragHint, panelsBox, legendRow,
+  mapPanel.append(el(doc, "h3", {}, "Map"), viewToggle, wholeMapBtn, preciseZoom, zoomSlot, mapEmpty, mapsRow, dragHint, panelsBox, legendRow,
     zoomPanel, placement, pendingList, individualsSlot);
   centre.append(bar, constantForm, addForm, mapPanel);
   const right = el(doc, "section", { class: "panel side-panel" });
@@ -330,28 +332,12 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const layout = el(doc, "div", { class: "layout" });
   layout.append(left, centre, right);
   root.replaceChildren(header, layout);
-  // the folds: the launch panel is open before a launch and folded after it, unless the user chose otherwise; the
-  // choice is kept in localStorage when the browser allows it (a private window keeps it for the page only)
-  const PANELS_KEY = "mal-ui.panels";
-  const panelPrefs = (): { left?: boolean; right?: boolean } => {
-    try {
-      const v = JSON.parse(localStorage.getItem(PANELS_KEY) ?? "{}");
-      return typeof v === "object" && v !== null ? v : {};
-    } catch {
-      return {};
-    }
-  };
-  const savePanelPrefs = (prefs: { left?: boolean; right?: boolean }): void => {
-    try {
-      localStorage.setItem(PANELS_KEY, JSON.stringify(prefs));
-    } catch {
-      // no storage: the fold lasts until the page is reloaded
-    }
-  };
+  // the folds: open by default, and folded only by the user, for this page only (no storage). The launch form is never
+  // folded by the page itself: a launch needs its fields.
+  const panelPref: { left?: boolean; right?: boolean } = {};
   function renderPanels(): void {
-    const prefs = panelPrefs();
-    const leftCollapsed = prefs.left ?? current.state !== "none";
-    const rightCollapsed = prefs.right ?? false;
+    const leftCollapsed = panelPref.left ?? false;
+    const rightCollapsed = panelPref.right ?? false;
     for (const [sec, btn, collapsed, open, shut] of [
       [left, leftToggle, leftCollapsed, "‹", "›"], [right, rightToggle, rightCollapsed, "›", "‹"],
     ] as const) {
@@ -364,9 +350,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   }
   const toggleSide = (side: "left" | "right"): void => {
     const sec = side === "left" ? left : right;
-    const prefs = panelPrefs();
-    prefs[side] = !sec.classList.contains("collapsed") ? true : false;
-    savePanelPrefs(prefs);
+    panelPref[side] = !sec.classList.contains("collapsed");
     renderPanels();
   };
   leftToggle.addEventListener("click", () => toggleSide("left"));

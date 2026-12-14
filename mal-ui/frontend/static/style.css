@@ -415,11 +415,9 @@ ul[aria-label="mosquitoes"] > li > div, ul[aria-label="people"] > li > div, ul[a
 ul[aria-label="mosquitoes"] input, ul[aria-label="people"] input, ul[aria-label="pools"] input { width: 8.5rem; font-size: 0.8rem; padding: 0.2rem 0.4rem; }
 
 /* --- the fourth round: drag to zoom, the focused map, the chart tooltip, the folding side panels --------------- */
-/* the numeric zoom stays in the page (keyboards, the scenarios), visually hidden */
-[aria-label="zoom controls"].sr-only {
-  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0);
-  clip-path: inset(50%); white-space: nowrap; border: 0;
-}
+/* the numeric zoom: a discreet block of its own, always visible and usable (keyboards, the scenarios) */
+.precise-zoom { margin: 0.2rem 0 0.4rem; font-size: 0.82rem; color: var(--muted); }
+.precise-zoom > summary { cursor: pointer; margin-bottom: 0.3rem; }
 .whole-map { margin: 0.2rem 0 0.5rem; font-size: 0.84rem; }
 .drag-hint { margin: 0.4rem 0 0; font-size: 0.76rem; color: var(--muted); }
 .maps-row[data-focus] > .map-stage { flex: 1 1 100%; max-width: none; }
