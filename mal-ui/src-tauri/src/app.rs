@@ -57,6 +57,21 @@ fn add_mosquitoes(
     state.add_mosquitoes(cell, &positions, &sex)
 }
 
+#[tauri::command(async)]
+fn add_pools(state: tauri::State<'_, Arc<Backend>>, cell: (i64, i64), positions: Vec<(f64, f64)>) -> Value {
+    state.add_pools(cell, &positions)
+}
+
+#[tauri::command(async)]
+fn remove_individual(state: tauri::State<'_, Arc<Backend>>, kind: String, id: i64) -> Value {
+    state.remove_individual(&kind, id)
+}
+
+#[tauri::command(async)]
+fn edit_individual(state: tauri::State<'_, Arc<Backend>>, kind: String, id: i64, changes: Value) -> Value {
+    state.edit_individual(&kind, id, &changes)
+}
+
 pub fn run(context: tauri::Context<tauri::Wry>) {
     let app = tauri::Builder::default()
         .setup(|app| {
@@ -77,7 +92,8 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            launch, continue_run, pause, set_view, get_state, close, set_constant, add_mosquitoes
+            launch, continue_run, pause, set_view, get_state, close, set_constant, add_mosquitoes, add_pools,
+            remove_individual, edit_individual
         ])
         .build(context)
         .expect("error while building the tauri application");

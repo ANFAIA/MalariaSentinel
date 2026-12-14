@@ -160,3 +160,22 @@ parametrised). Frontend `npm test`: 42 pass. `cargo test` in `mal-ui/src-tauri`:
 - `[vista]` L19-L21 and L27: `npm test` in `mal-ui/frontend` (40 tests).
 - Not done: moving the view (`move_view`) at UI level (no [UI] scenario uses it; L19 is [vista]).
 
+## F5b edits (2026-12-14): L38, L39, L40, L41 green, level [UI]
+
+- Backend: `remove_individual` (mosquito, person, pool; one change `target: remove`), `edit_individual` (a person's state,
+  translated to the engine's Spanish words; one change `target: state=<estado>`), `add_pools` (one pool per position,
+  area 25 m2 fixed in the backend). Commands registered in `app.rs`. The engine ABI is unchanged (`remove_entity`,
+  `edit_entity`, `add_entity` already exist). L40's refusal comes from the engine (`REMOVE_NOT_SUPPORTED`).
+- Frontend: remove button per listed individual and a state select per person, in idle and paused; the add form offers
+  `pool` (no sex field). Mock backend extended. Contract sections 3 and 4 updated.
+- Driver `real_ui.py`: `remove`, `edit`, `add` of pools; `listed` reads only the individuals section (the changes list
+  also has `li[data-kind]`, which broke L38, L39 and L41 on the first run).
+- Container: L38, L39, L40, L41 pass (4 passed, 322.9 s). Frontend `npm test`: 42 pass.
+
+### Blocked: change control
+
+- L43: the Given (live simulation at day 0, default options) has the transmission model off. The initial infectious
+  fraction of the mosquitoes (`transmission.initial_vector_infected_frac`) is refused with "the transmission model is
+  off" (`state_constants.cpp`), so the final acceptance cannot happen. The rejected removal of a person does work.
+  Needs the Given to enable transmission (layer 1/2 change, author's decision).
+

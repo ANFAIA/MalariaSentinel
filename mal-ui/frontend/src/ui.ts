@@ -2,7 +2,7 @@
 // No framework: `mount` builds the page once and updates it from the backend replies and `sim-update` events.
 
 import type {
-  Backend, Change, Individuals, MapData, MosquitoEntry, SimState, SimUpdate, StateReply, Summary,
+  Backend, Change, Individuals, MapData, MosquitoEntry, PersonEntry, SimState, SimUpdate, StateReply, Summary,
 } from "./backend.ts";
 import { FIELDS, optionLabel, parseForm, type Field, type LaunchOptions } from "./options.ts";
 import { View } from "./view.ts";
@@ -35,6 +35,9 @@ const CONSTANT_CHOICES = ["species.active.male_daily_survival", "transmission.in
 
 /** The outside-the-cell reason: the UI refuses a click outside the cell before anything reaches the backend. */
 const R_OUTSIDE = "position outside the cell";
+
+/** The states a person can be edited to (contract section 3 and 4). */
+const PERSON_STATES = ["susceptible", "exposed", "infectious", "recovered"] as const;
 
 /** Editing is possible in idle and paused only (A4). */
 const isEditable = (state: SimState): boolean => state === "idle" || state === "paused";
@@ -117,7 +120,8 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const controls = el(doc, "div", { class: "controls", "aria-label": "controls" });
   controls.append(continueBtn, pauseBtn, untilInput, untilBtn);
   const editTools = el(doc, "div", { "aria-label": "edit tools" });
-  // F5: "set constant" and "add" open their forms; "edit" and "remove" are offered but do nothing yet (L38-L40, L43).
+  // F5: "set constant" and "add" open their forms. "edit" and "remove" are offered; the edits of an individual are on
+  // each listed individual (its `remove` button, a person's `state` select), see `renderIndividuals`.
   const editButtons = EDIT_TOOLS.map((t) => el(doc, "button", { type: "button", "aria-label": t, class: "edit-tool" }, t));
   editTools.append(...editButtons);
   const constantForm = el(doc, "form", { "aria-label": "constant form", hidden: true });
@@ -132,7 +136,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   );
   const addForm = el(doc, "form", { "aria-label": "add form", hidden: true });
   const kindSelect = el(doc, "select", { "aria-label": "kind" }, undefined);
-  kindSelect.append(el(doc, "option", { value: "mosquito" }, "mosquito"));
+  kindSelect.append(el(doc, "option", { value: "mosquito" }, "mosquito"), el(doc, "option", { value: "pool" }, "pool"));
   const sexSelect = el(doc, "select", { "aria-label": "sex" });
   sexSelect.append(el(doc, "option", { value: "female" }, "female"), el(doc, "option", { value: "male" }, "male"));
   const addHint = el(doc, "p", { class: "help" }, "Click a cell of the map, then click each position inside it.");
@@ -257,7 +261,10 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
 
   function renderChanges(): void {
     const items = (current.changes ?? []).map((c: Change) => {
-      const what = c.kind === "constant" ? `${c.target ?? ""} = ${c.value}` : `${c.value} ${c.kind} added`;
+      const what = c.kind === "constant" ? `${c.target ?? ""} = ${c.value}`
+        : c.target === "remove" ? `${c.kind} ${c.value} removed`
+        : c.target?.startsWith("state=") ? `${c.kind} ${c.value} set to ${c.target.slice("state=".length)}`
+        : `${c.value} ${c.kind} added`;
       return el(doc, "li", { "data-day": c.day, "data-kind": c.kind, "data-target": c.target, "data-value": c.value },
         `day ${c.day}: ${what}`);
     });
@@ -395,15 +402,15 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     const mosquitoList = el(doc, "ul", { "aria-label": "mosquitoes" });
     for (const m of data.mosquitoes) mosquitoList.append(mosquitoItem(m));
     const personList = el(doc, "ul", { "aria-label": "people" });
-    for (const p of data.people) {
-      personList.append(el(doc, "li", { "data-kind": "person", "data-id": p.id }, `person ${p.id}`));
-    }
+    for (const p of data.people) personList.append(personItem(p));
     const poolList = el(doc, "ul", { "aria-label": "pools" });
     for (const p of data.pools) {
-      poolList.append(el(doc, "li", {
+      const item = el(doc, "li", {
         "data-kind": "pool", "data-id": p.id, "data-habitat": p.habitat, "data-wet": String(p.wet), "data-eggs": p.eggs,
         "data-larvae": p.larvae, "data-pupae": p.pupae,
-      }, `pool ${p.id}: ${p.habitat}`));
+      }, `pool ${p.id}: ${p.habitat}`);
+      appendRemove(item, "pool", p.id);
+      poolList.append(item);
     }
     section.append(el(doc, "h4", {}, "Mosquitoes"), mosquitoList, el(doc, "h4", {}, "People"), personList,
       el(doc, "h4", {}, "Pools"), poolList);
@@ -424,7 +431,32 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       renderIndividuals();
     });
     item.append(open);
+    appendRemove(item, "mosquito", m.id);
     return item;
+  }
+
+  /** A person: `state` select (changing it edits the person) and the remove button (refused: L40). */
+  function personItem(p: PersonEntry): HTMLElement {
+    const item = el(doc, "li", { "data-kind": "person", "data-id": p.id, "data-state": p.state }, `person ${p.id}: ${p.state}`);
+    if (isEditable(current.state)) {
+      const select = el(doc, "select", { "aria-label": "state", "data-kind": "person", "data-id": p.id });
+      select.append(...PERSON_STATES.map((s) => el(doc, "option", { value: s }, s)));
+      select.value = p.state;
+      select.addEventListener("change", () => {
+        track(individualCommand(() => backend.editIndividual("person", p.id, { state: select.value })));
+      });
+      item.append(select);
+    }
+    appendRemove(item, "person", p.id);
+    return item;
+  }
+
+  /** The remove button of a listed individual, in idle and paused only (the edit tools' state, A4). */
+  function appendRemove(item: HTMLElement, kind: string, id: number): void {
+    if (!isEditable(current.state)) return;
+    const button = el(doc, "button", { type: "button", "aria-label": "remove", "data-kind": kind, "data-id": id }, `remove ${kind} ${id}`);
+    button.addEventListener("click", () => track(individualCommand(() => backend.removeIndividual(kind, id))));
+    item.append(button);
   }
 
   function mosquitoDetail(m: MosquitoEntry): HTMLElement {
@@ -565,10 +597,21 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     await refresh();
   }
 
-  async function addCommand(cell: [number, number], positions: [number, number][]): Promise<void> {
+  /** One edit of an individual (remove, state): a refusal is shown, and the attempt is answered either way. */
+  async function individualCommand(run: () => Promise<{ ok: boolean; reason?: string; option?: string }>): Promise<void> {
+    clearError();
+    const reply = await run();
+    if (!reply.ok) showError(reply.reason ?? "the engine refused the change", reply.option);
+    answered();
+    await refresh();
+  }
+
+  async function addCommand(kind: string, cell: [number, number], positions: [number, number][]): Promise<void> {
     clearError();
     const sex = sexSelect.value === "male" ? "male" : "female";
-    const reply = await backend.addMosquitoes(cell, positions, sex);
+    const reply = kind === "pool"
+      ? await backend.addPools(cell, positions)
+      : await backend.addMosquitoes(cell, positions, sex);
     // the attempt is used up either way: a refused one leaves the cell chosen, with its positions cleared
     addPositions = [];
     if (reply.ok) {
@@ -637,7 +680,11 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       showError("a position is required");
       return;
     }
-    track(addCommand(addCell, [...addPositions]));
+    track(addCommand(kindSelect.value, addCell, [...addPositions]));
+  });
+  // a pool has no sex: the sex field is for the mosquitoes only
+  kindSelect.addEventListener("change", () => {
+    sexSelect.hidden = kindSelect.value === "pool";
   });
 
   form.addEventListener("submit", (ev) => {

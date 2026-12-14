@@ -36,6 +36,8 @@ CONSTANT_PATH = {"male_daily_survival": "species.active.male_daily_survival",
                  "initial_vector_infected_frac": "transmission.initial_vector_infected_frac"}
 
 # option keys of the plan/contract (section 5) -> aria-label of the form field (section 4)
+ADD_KINDS = {"mosquito", "pool"}   # the kinds the add form offers (contract section 4)
+
 FIELD_LABEL = {
     "region": "region", "year": "year", "month": "month", "seed": "seed", "days": "days", "threads": "threads",
     "seeding_mode": "seeding mode", "enable_transmission": "transmission", "population_limit": "population limit",
@@ -503,8 +505,8 @@ class UiDriver:
 
     def begin_add(self, kind: str, cell, timeout: float = DEFAULT_TIMEOUT_S) -> None:
         """"add", then the cell: the view holds only that cell and the placement frame is shown (A6)."""
-        if kind != "mosquito":
-            raise NotImplementedError(f"empty SUT: ui.begin_add({kind!r}) (the add form offers mosquitoes)")
+        if kind not in ADD_KINDS:
+            raise ValueError(f"the add form offers {sorted(ADD_KINDS)}, not {kind!r}")
         if not self._offered("add"):
             raise RuntimeError(f"'add' is not offered in state {self.state()!r}")
         self._click(self._by_label("add"))
@@ -534,14 +536,45 @@ class UiDriver:
         positions = [position] if isinstance(position, tuple) else list(position)
         for fx, fy in positions:
             self._click_in_placement(fx, fy)
-        sex = (spec or {}).get("sex", "female")
         form = self._by_label("add form")
-        Select(self._by_label("sex", form)).select_by_value(sex)
+        Select(self._by_label("kind", form)).select_by_value(kind)
+        if kind == "mosquito":                       # a pool has no sex
+            Select(self._by_label("sex", form)).select_by_value((spec or {}).get("sex", "female"))
         if self._snap()["alert"] is not None:
             return
         pre = self._snap()
         self._click(self._by_label("confirm add", form))
         self._edit_answered(pre, timeout, "the addition to be answered")
+
+    def remove(self, kind: str, id: int, timeout: float = DEFAULT_TIMEOUT_S) -> None:
+        """The remove button of one listed individual; returns when the page answered, accepted or refused (L38, L40)."""
+        from selenium.common.exceptions import NoSuchElementException
+        from selenium.webdriver.common.by import By
+        try:
+            button = self._driver().find_element(
+                By.CSS_SELECTOR, f'button[aria-label="remove"][data-kind="{kind}"][data-id="{id}"]')
+        except NoSuchElementException:
+            raise LookupError(f"no {kind} {id} is listed with a remove button") from None
+        pre = self._snap()
+        self._click(button)
+        self._edit_answered(pre, timeout, f"the removal of {kind} {id} to be answered")
+
+    def edit(self, kind: str, id: int, changes: dict, timeout: float = DEFAULT_TIMEOUT_S) -> None:
+        """Edits one listed individual through its own control: a person's state (the `state` select of the person)."""
+        from selenium.common.exceptions import NoSuchElementException
+        from selenium.webdriver.common.by import By
+        if kind != "person" or set(changes) != {"state"}:
+            raise ValueError(f"the page edits a person's state only, not {kind!r} {sorted(changes)}")
+        try:
+            select = self._driver().find_element(
+                By.CSS_SELECTOR, f'select[aria-label="state"][data-kind="person"][data-id="{id}"]')
+        except NoSuchElementException:
+            raise LookupError(f"no person {id} is listed with a state") from None
+        pre = self._snap()
+        self._driver().execute_script(
+            "arguments[0].scrollIntoView({block: 'center'}); arguments[0].value = arguments[1];"
+            "arguments[0].dispatchEvent(new Event('change', {bubbles: true}));", select, changes["state"])
+        self._edit_answered(pre, timeout, f"the edit of person {id} to be answered")
 
     def changes(self) -> list:
         """The accepted changes of the simulation, in order: {day, kind, target, value} (the list of the page)."""
@@ -609,9 +642,11 @@ class UiDriver:
 
     # ------------------------------------------------------------------ individuals (contract section 4) ---
     def listed(self, kind: str) -> list:
-        """The entries of one kind listed in the cell in view (`li[data-kind]`), with their data attributes as keys."""
+        """The entries of one kind listed in the cell in view (`li[data-kind]` inside the individuals section; the
+        changes list has `li[data-kind]` too, and it is not a listing of individuals), with their data attributes as keys."""
         raw = self._driver().execute_script(
-            "return Array.from(document.querySelectorAll('li[data-kind]')).filter((li) => li.dataset.kind === arguments[0])"
+            "return Array.from(document.querySelectorAll('section[aria-label=\"individuals\"] li[data-kind]'))"
+            ".filter((li) => li.dataset.kind === arguments[0])"
             ".map((li) => Object.fromEntries(Array.from(li.attributes).filter((a) => a.name.startsWith('data-'))"
             ".map((a) => [a.name.slice(5), a.value])));", kind)
         return [_entry(e) for e in raw]

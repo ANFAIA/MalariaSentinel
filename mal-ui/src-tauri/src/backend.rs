@@ -262,7 +262,10 @@ fn read_individuals(engine: &Engine, cell: (i64, i64)) -> Result<Value, AbiError
         Ok(found.as_array().cloned().unwrap_or_default())
     };
     let mosquitoes: Vec<Value> = read("mosquito")?.iter().map(mosquito_entry).collect();
-    let people: Vec<Value> = read("persona")?.iter().map(|p| json!({"id": p["id"], "cell": p["cell"]})).collect();
+    let people: Vec<Value> = read("persona")?
+        .iter()
+        .map(|p| json!({"id": p["id"], "cell": p["cell"], "state": contract_state(p["state"].as_str().unwrap_or(""))}))
+        .collect();
     let pools: Vec<Value> = read("charca")?
         .iter()
         .map(|p| json!({"id": p["id"], "cell": p["cell"], "habitat": p["habitat"], "wet": p["wet"],
@@ -270,6 +273,40 @@ fn read_individuals(engine: &Engine, cell: (i64, i64)) -> Result<Value, AbiError
         .collect();
     Ok(json!({"cell": [cell.0, cell.1], "mosquitoes": mosquitoes, "people": people, "pools": pools}))
 }
+
+/// The engine's name of a kind the page lists (contract section 4): the engine calls a person `persona`, a pool `charca`.
+fn engine_kind(kind: &str) -> Option<&'static str> {
+    match kind {
+        "mosquito" => Some("mosquito"),
+        "person" => Some("persona"),
+        "pool" => Some("charca"),
+        _ => None,
+    }
+}
+
+/// The engine's name of a person state (the engine speaks Spanish; the contract speaks English).
+fn engine_state(state: &str) -> Option<&'static str> {
+    match state {
+        "susceptible" => Some("susceptible"),
+        "exposed" => Some("expuesto"),
+        "infectious" => Some("infeccioso"),
+        "recovered" => Some("recuperado"),
+        _ => None,
+    }
+}
+
+/// The contract's name of an engine person state (the inverse of `engine_state`).
+fn contract_state(state: &str) -> &'static str {
+    match state {
+        "expuesto" => "exposed",
+        "infeccioso" => "infectious",
+        "recuperado" => "recovered",
+        _ => "susceptible",
+    }
+}
+
+/// Area of a breeding pool added from the page, in m2 (a small open pool; the page has no field for it yet).
+const POOL_AREA_M2: f64 = 25.0;
 
 fn reason_of(e: &AbiError) -> String {
     match e.token.as_str() {
@@ -532,26 +569,12 @@ impl Backend {
         if sex != "female" && sex != "male" {
             return err_json("the sex is not valid", Some("sex"));
         }
-        if positions.iter().any(|&(fx, fy)| !(0.0..1.0).contains(&fx) || !(0.0..1.0).contains(&fy)) {
-            return err_json(R_OUTSIDE, None);
-        }
-        let shape = match engine.call("grid_shape", &json!({})) {
-            Ok(v) => v,
-            Err(e) => return err_json(&edit_reason(&e), None),
+        let metres = match self.metres_in_cell(&engine, cell, positions) {
+            Ok(m) => m,
+            Err(e) => return e,
         };
-        let (rows, cols) = (shape[0].as_i64().unwrap_or(0), shape[1].as_i64().unwrap_or(0));
-        let (row, col) = cell;
-        if row < 0 || col < 0 || row >= rows || col >= cols {
-            return err_json("the cell is outside the map", None);
-        }
-        let res = self.shared.lock().cell_size_m;
-        if res <= 0.0 {
-            return err_json("the cell size of the simulation is unknown", None);
-        }
         let mut added = 0i64;
-        for &(fx, fy) in positions {
-            let x = (col as f64 + fx) * res;
-            let y = (rows as f64 - row as f64 - fy) * res;
+        for (x, y) in metres {
             let data = json!({"sex": sex, "pos_x_m": x, "pos_y_m": y});
             if let Err(e) = engine.call("add_entity", &json!({"kind": "mosquito", "data": data})) {
                 if added > 0 {
@@ -562,6 +585,90 @@ impl Backend {
             added += 1;
         }
         self.publish_after_edit(&engine, json!({"day": day, "kind": "mosquito", "value": added}))
+    }
+
+    /// The metric positions (x, y) of fractions of a cell, checked before anything is added: each fraction in [0, 1),
+    /// the cell on the map, the cell size known. Position (col + fx, row + fy) in cells, fy from the north border.
+    fn metres_in_cell(&self, engine: &Engine, cell: (i64, i64), positions: &[(f64, f64)]) -> Result<Vec<(f64, f64)>, Value> {
+        if positions.iter().any(|&(fx, fy)| !(0.0..1.0).contains(&fx) || !(0.0..1.0).contains(&fy)) {
+            return Err(err_json(R_OUTSIDE, None));
+        }
+        let shape = engine.call("grid_shape", &json!({})).map_err(|e| err_json(&edit_reason(&e), None))?;
+        let (rows, cols) = (shape[0].as_i64().unwrap_or(0), shape[1].as_i64().unwrap_or(0));
+        let (row, col) = cell;
+        if row < 0 || col < 0 || row >= rows || col >= cols {
+            return Err(err_json("the cell is outside the map", None));
+        }
+        let res = self.shared.lock().cell_size_m;
+        if res <= 0.0 {
+            return Err(err_json("the cell size of the simulation is unknown", None));
+        }
+        Ok(positions
+            .iter()
+            .map(|&(fx, fy)| ((col as f64 + fx) * res, (rows as f64 - row as f64 - fy) * res))
+            .collect())
+    }
+
+    /// `add_pools {cell, positions}`: one breeding pool per position, as `add_mosquitoes` places them (L41).
+    /// One action is one entry of the changes (kind `pool`, value = the number added).
+    pub fn add_pools(&self, cell: (i64, i64), positions: &[(f64, f64)]) -> Value {
+        let (engine, day) = match self.editable() {
+            Ok(v) => v,
+            Err(e) => return e,
+        };
+        let metres = match self.metres_in_cell(&engine, cell, positions) {
+            Ok(m) => m,
+            Err(e) => return e,
+        };
+        let mut added = 0i64;
+        for (x, y) in metres {
+            let data = json!({"pos_x_m": x, "pos_y_m": y, "area_m2": POOL_AREA_M2});
+            if let Err(e) = engine.call("add_entity", &json!({"kind": "charca", "data": data})) {
+                if added > 0 {
+                    let _ = self.publish_after_edit(&engine, json!({"day": day, "kind": "pool", "value": added}));
+                }
+                return err_json(&edit_reason(&e), None);
+            }
+            added += 1;
+        }
+        self.publish_after_edit(&engine, json!({"day": day, "kind": "pool", "value": added}))
+    }
+
+    /// `remove_individual {kind, id}`: one accepted removal is one entry of the changes (target `remove`, value = id).
+    /// A person cannot be removed: the engine refuses it and the page says so (L40).
+    pub fn remove_individual(&self, kind: &str, id: i64) -> Value {
+        let (engine, day) = match self.editable() {
+            Ok(v) => v,
+            Err(e) => return e,
+        };
+        let Some(ekind) = engine_kind(kind) else {
+            return err_json("the kind is not valid", Some("kind"));
+        };
+        match engine.call("remove_entity", &json!({"kind": ekind, "id": id})) {
+            Err(e) => err_json(&edit_reason(&e), None),
+            Ok(_) => self.publish_after_edit(&engine, json!({"day": day, "kind": kind, "target": "remove", "value": id})),
+        }
+    }
+
+    /// `edit_individual {kind, id, changes}`: a person's state, the one edit of an individual so far (L39). Accepted:
+    /// one entry of the changes (kind `person`, target `state=<state>`, value = id).
+    pub fn edit_individual(&self, kind: &str, id: i64, changes: &Value) -> Value {
+        let (engine, day) = match self.editable() {
+            Ok(v) => v,
+            Err(e) => return e,
+        };
+        if kind != "person" {
+            return err_json("this kind of individual cannot be edited", Some("kind"));
+        }
+        let state = changes.get("state").and_then(Value::as_str).unwrap_or("");
+        let Some(estate) = engine_state(state) else {
+            return err_json("the state is not valid", Some("state"));
+        };
+        let edit = json!({"kind": "persona", "ident": id, "changes": {"state": estate}});
+        match engine.call("edit_entity", &edit) {
+            Err(e) => err_json(&edit_reason(&e), None),
+            Ok(_) => self.publish_after_edit(&engine, json!({"day": day, "kind": "person", "target": format!("state={state}"), "value": id})),
+        }
     }
 
     /// `close {}`: ends the advance (at the day boundary in progress) and releases the engine.

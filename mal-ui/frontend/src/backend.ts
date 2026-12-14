@@ -25,7 +25,8 @@ export interface MosquitoEntry {
   id: number; sex: string; age: number; gonotrophic_state: string; infection_state: string;
   position: [number, number]; cell: [number, number];
 }
-export interface PersonEntry { id: number; cell: [number, number] }
+/** A person of the cell; `state` is the contract's name (susceptible | exposed | infectious | recovered). */
+export interface PersonEntry { id: number; cell: [number, number]; state: string }
 export interface PoolEntry {
   id: number; cell: [number, number]; habitat: string; wet: boolean; eggs: number; larvae: number; pupae: number;
 }
@@ -52,6 +53,7 @@ export const REASONS = {
   dayPassed: "the day has passed",
   populationLimit: "population limit exceeded",
   outside: "position outside the cell",
+  people: "people cannot be removed",
 } as const;
 
 export interface Backend {
@@ -66,6 +68,12 @@ export interface Backend {
   setConstant(path: string, value: number): Promise<Reply>;
   /** One action: one mosquito per position, each a fraction [fx, fy) of `cell` ([row, col]), fy from the north. */
   addMosquitoes(cell: [number, number], positions: [number, number][], sex: "female" | "male"): Promise<Reply>;
+  /** One action: one breeding pool per position, placed as `addMosquitoes` places them (L41). */
+  addPools(cell: [number, number], positions: [number, number][]): Promise<Reply>;
+  /** Removes one individual of the cell in view by its kind (mosquito | person | pool) and id (L38, L40). */
+  removeIndividual(kind: string, id: number): Promise<Reply>;
+  /** Edits one individual: a person's state (L39). */
+  editIndividual(kind: string, id: number, changes: { state?: string }): Promise<Reply>;
   /** Subscribe to `sim-update`; returns the unsubscribe function. */
   onUpdate(listener: (update: SimUpdate) => void): () => void;
 }
@@ -133,6 +141,15 @@ export class TauriBackend implements Backend {
   }
   addMosquitoes(cell: [number, number], positions: [number, number][], sex: "female" | "male"): Promise<Reply> {
     return this.#call("add_mosquitoes", { cell, positions, sex });
+  }
+  addPools(cell: [number, number], positions: [number, number][]): Promise<Reply> {
+    return this.#call("add_pools", { cell, positions });
+  }
+  removeIndividual(kind: string, id: number): Promise<Reply> {
+    return this.#call("remove_individual", { kind, id });
+  }
+  editIndividual(kind: string, id: number, changes: { state?: string }): Promise<Reply> {
+    return this.#call("edit_individual", { kind, id, changes });
   }
   onUpdate(listener: (update: SimUpdate) => void): () => void {
     let off: (() => void) | null = null;
@@ -286,6 +303,28 @@ export class MockBackend implements Backend {
     return { ok: true };
   }
 
+  async addPools(cell: [number, number], positions: [number, number][]): Promise<Reply> {
+    if (!this.#isEditable()) return fail("the simulation is running");
+    if (positions.some(([fx, fy]) => !(fx >= 0 && fx < 1 && fy >= 0 && fy < 1))) return fail(REASONS.outside);
+    void cell;
+    this.#changes.push({ day: this.#day, kind: "pool", value: positions.length });
+    return { ok: true };
+  }
+
+  async removeIndividual(kind: string, id: number): Promise<Reply> {
+    if (!this.#isEditable()) return fail("the simulation is running");
+    if (kind === "person") return fail(REASONS.people);
+    this.#changes.push({ day: this.#day, kind, target: "remove", value: id });
+    return { ok: true };
+  }
+
+  async editIndividual(kind: string, id: number, changes: { state?: string }): Promise<Reply> {
+    if (!this.#isEditable()) return fail("the simulation is running");
+    if (kind !== "person" || changes.state === undefined) return fail("this kind of individual cannot be edited");
+    this.#changes.push({ day: this.#day, kind: "person", target: `state=${changes.state}`, value: id });
+    return { ok: true };
+  }
+
   #isEditable(): boolean {
     return this.#state === "idle" || this.#state === "paused";
   }
@@ -372,7 +411,7 @@ export class MockBackend implements Backend {
       id: (r0 * 100 + c0) * 100 + i, sex: i % 2 === 0 ? "female" : "male", age: this.#day,
       gonotrophic_state: "host_seeking", infection_state: "susceptible", position: [c0 * 100 + i, r0 * 100], cell: at,
     }));
-    const people: PersonEntry[] = [{ id: r0 * 100 + c0, cell: at }];
+    const people: PersonEntry[] = [{ id: r0 * 100 + c0, cell: at, state: "susceptible" }];
     return { cell: at, mosquitoes, people, pools: [] };
   }
 
