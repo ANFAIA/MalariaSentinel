@@ -32,7 +32,8 @@ imprime en stdout el JSON de configuración que `malariasim abm` entregaría al 
 construye justo antes de `run_in_process`) y sale con código 0 sin ejecutar nada; los errores de opciones salen con código
 distinto de 0 y un JSON `{"error":{"option":"<nombre>","message":"..."}}` en stdout. El formulario traduce las opciones a
 los mismos flags: solo las opciones vivas de la tabla de §5 (`LIVE_FLAGS` de `config.rs`); las que no son vivas se rechazan
-antes, en `launch`. Opción avanzada añadida: `population_limit` (clave `max_population` del motor). Rutas de datos:
+antes, en `launch`. `threads` y `population_limit` (clave `max_population` del motor) son flags de `malariasim abm`
+(`--threads`, `--population-limit`), para que su validación viva en el comando como las demás. Rutas de datos:
 `--data-root` (la opción del formulario; si está vacía, la del entorno `MAL_UI_DATA_ROOT`), por defecto
 `~/.cache/malariasentinel/data`.
 
@@ -118,17 +119,24 @@ Elementos añadidos después del contrato (solo añaden; ninguno cambia un atrib
 ## 5. Opciones de lanzamiento (forma)
 
 `options` es un diccionario con las claves de la tabla. El formulario ofrece **todos los flags de `malariasim abm`** (la
-columna "flag") más las dos claves del motor (`threads`, `population_limit`). Los campos básicos son `region`, `year`,
+columna "flag") (`threads` y `population_limit` incluidos, §2). Los campos básicos son `region`, `year`,
 `month`, `seed`, `days`, `threads`, `seeding mode`, `transmission`, `population limit`, `rollouts` y `gif`; el resto va en
 "Advanced options" (`<details class="advanced">`). Cada campo tiene como `aria-label` su etiqueta (columna "etiqueta").
 Opciones por defecto del formulario = las de `malariasim abm` (`vacío` = no dada: vale el valor por defecto del motor,
 p. ej. `model_constants.yaml`; no se envía). `options_shown` devuelve el mismo diccionario con los valores efectivos.
 
-Validación en el formulario, la misma que la del comando: enteros donde el flag es entero, `days` de 1 a 731 (el motor
-no admite más), `month` de 1 a 12, `year` de 1900 a 2100, y los mínimos que ya tenía el formulario. Los modos de siembra
-son sugerencias (`datalist`): un `seeding mode` desconocido lo rechaza el comando nombrando la opción; `human seeding mode`
-no lo valida el comando al generar la configuración (queda para el motor, sin nombre de opción). El comando no valida rangos
-de probabilidades ni valores negativos (los acepta al generar la configuración), así que el formulario tampoco los valida.
+Validación: **una sola en el comando** (`mal-core/src/mal_core/abm/option_rules.py`). Cada valor de cada opción se comprueba
+en `build_engine_flags`, antes de leer ningún fichero: el lote (`malariasim abm`), `--print-engine-config` y por tanto la
+app en vivo rechazan lo mismo, con el mismo `{"error":{"option","message"}}` (o el mismo `Error:` en el lote), nombrando la
+opción con su etiqueta del formulario. El formulario refleja esas reglas (`options.ts`, `valueFault`) para avisar antes de
+lanzar: el aviso va en `role="alert"` (con `data-option` y `data-reason`) y, junto al campo, en `span.field-error`
+(`data-option`, texto = el motivo, `hidden` si no hay error) con `aria-invalid="true"` en el campo; un solo `role=alert`.
+Las reglas son las que imprime `malariasim abm --print-option-rules`; `mal-ui/frontend/src/option-rules.json` es esa salida,
+y dos pruebas (mal-core y frontend) impiden que el formulario y el comando divergan. Rangos: los del motor, y los del
+formulario donde el formulario era más estricto (`year` de 1900 a 2100). Probabilidades (`beta hv`, `beta vh`, `initial
+human prevalence`, `initial vector infected frac`) de 0 a 1; `seeding mode` y `human seeding mode` enumeraciones; `bbox`,
+`detection points` y `human foci coords` con su gramática; el modo `explicit` exige sus puntos o sus focos. Un valor vacío
+es "no dado" (vale el valor por defecto del motor). Qué cambia para el lote, en `mal-core/src/mal_core/abm/README.md`.
 
 Opciones de arranque (`--options`, §3): son las mismas claves de esta tabla, en un objeto JSON. Las que no figuren en la
 tabla se rechazan, nombrándolas; las que figuren rellenan su campo (un `null` deja el valor por defecto). El formulario no
@@ -146,10 +154,10 @@ es el por defecto (§3, `launch`). Son `rollouts` (más de 1), `gif` (y las de s
 | `month` | month | `--month` | `1` | sí |
 | `seed` | seed | `--seed` | `1` | sí |
 | `days` | days | `--days` | `30` | sí |
-| `threads` | threads | (clave del motor) | `1` | clave del motor |
+| `threads` | threads | `--threads` | `1` (el comando: automático, `0`) | sí |
 | `seeding_mode` | seeding mode | `--seeding-mode` | `random-viable` | sí |
 | `enable_transmission` | transmission | `--enable-transmission` | no | sí |
-| `population_limit` | population limit | (clave del motor) | `0` | clave del motor |
+| `population_limit` | population limit | `--population-limit` | `0` | sí |
 | `n_rollouts` | rollouts | `--n-rollouts` | `1` | no en directo: rechazada salvo por defecto |
 | `gif` | gif | `--gif` | no | no en directo: rechazada salvo por defecto |
 | `bbox` | bbox | `--bbox` | vacío | sí |
