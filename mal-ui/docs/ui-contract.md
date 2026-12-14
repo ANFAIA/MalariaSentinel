@@ -76,6 +76,19 @@ charcas son las de la celda (`read_in_cells`); solo mosquitos adultos. `history`
 el día 1 (vacío en el día 0); lo guarda el backend y lo devuelve también `get_state`, así una recarga de la página
 recupera las series.
 
+Campos añadidos a `sim-update` (solo añaden; `individuals` y sus reglas no cambian):
+
+* `map.cell_m`: lado de una celda en metros (la densidad del mapa es por km²).
+* `detail` (vista de la GIF con individuos): `null`, salvo con una vista de **1 a 36 celdas**; entonces
+  `{rows, cols, mosquitoes:[{id, sex, cell, frac, age_days, gonotrophic_state, infection_state, destination_pool,
+  swarm_site_id, inseminated}], mosquitoes_total, people:[{id, cell, frac, state}], people_total, pools:[{id, cell, frac,
+  area_m2, habitat, wet, eggs, larvae, pupae}], pools_total, swarms:[{id, cell, frac, capacity, occupancy}],
+  bites:[{mosquito, person (id o "animal"), cell, frac, exposed}], bites_total, *_stride?}`. `frac` = `[fx, fy]` dentro de la
+  celda (fx desde el borde oeste, fy desde el norte). Con más de 3000 elementos de un tipo se envía una muestra a paso
+  fijo (`*_stride` > 1); `*_total` cuenta todos. Las personas solo importan en la vista de transmisión.
+* `layers` (todo el mapa, no depende de la vista): `{pools: [[row, col, charcas, húmedas, con inmaduros]],
+  humans: [[row, col, S, E, I, R]] | null}`.
+
 `read_summary` (F3, ABI `mal_abm_state` v1, campos añadidos): `rain_mm` y `temperature_c` = medias sobre las celdas
 de tierra del día (la regla de la franja de clima del GIF; `null` si la malla no las trae), `moisture_z` = media de la
 humedad pluvial `z` sobre las celdas pluviales (`null` si no hay ninguna), `transmission` = `null` sin modelo de
@@ -138,6 +151,10 @@ Elementos añadidos después del contrato (solo añaden; ninguno cambia un atrib
 | `div[aria-label="edit pool"][data-kind="pool"][data-id]` (en la lista de charcas de la celda) | `input[aria-label="area m2"]` + `button[aria-label="apply area"]`; posición como el mosquito (`apply position`). Solo en idle o paused |
 | `div[aria-label="edit person"][data-kind="person"][data-id]` (en la lista de personas) | `input[aria-label="move to row"]`, `input[aria-label="move to column"]` + `button[aria-label="apply move"]` (mover a otra celda: el motor le da un id nuevo). Solo en idle o paused |
 | `div.add-alert-slot` dentro de `form[aria-label="add form"]` (P3) | lugar del aviso de la adición: al confirmar sin celda, `div[role="alert"][data-reason="choose a cell first"][data-option="cell"]` (el único `role="alert"` de la página en ese momento) y el foco va a la celda en tabulación de la rejilla. Lo quita la siguiente acción |
+| `div[role="group"][aria-label="map view"]` (vista de la GIF) | dos botones: `button[aria-label="base view"]` (siempre ofrecido con mapa) y `button[aria-label="transmission view"]`, que lleva `disabled` y no `data-offered` salvo con transmisión activa. `aria-pressed` indica la vista. Sin transmisión, la vista de transmisión no se ofrece |
+| `canvas.gif-canvas[aria-hidden]` dentro de `div.map-stage` y `div.map-stage.water-stage` | dibujo de la GIF (densidad en escala log fija, mapa de agua o de humanos, individuos de 1 a 36 celdas, leyenda en el propio lienzo). Sin atributos semánticos: el `role=grid` encima es la capa accesible |
+| `[role="grid"]` fuera de `add` | caja transparente sobre el lienzo (`style` con `left/top/width/height` en px, la celda cuadrada del mapa ajustada por letterbox). Cada `[role=gridcell]` lleva `style` con `left/top/width/height` en % y no tiene fondo: `aria-label`, `data-*` y `title` no cambian. En modo añadir (`data-zoomed`) la rejilla sigue en el flujo, con la celda coloreada (como antes) |
+| `div.maps-row`, `div.gif-panels-box` | maquetación de los mapas (lado a lado) y de la franja de paneles (población y clima, o SEIR, picaduras e infecciosas en la vista de transmisión) |
 | `[role=gridcell]` `title` (P4) | el valor de la celda al pasar el ratón: "row 3, column 4: 686 adults" (texto no contractual, solo tooltip). El `aria-label` y los `data-*` no cambian |
 | `form[aria-label="constant form"]` con `novalidate` (P5) | el navegador no valida el formulario (no sale su aviso en español); el valor vacío lo rechaza la interfaz con `a number is required`. El `aria-label` no cambia |
 

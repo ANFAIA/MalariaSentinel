@@ -118,6 +118,29 @@ launch, by name, as in the form.
 
 Only one simulation runs at a time.
 
+## The live view: the GIF on a canvas
+
+The maps and the panels are drawn the way `malariasim abm --gif` draws them (`frontend/src/gif.ts`, on a `<canvas>`, no
+library, no CDN):
+
+- **Base view**: adults per km² on a fixed log scale (1 to 1 000 000 per km², viridis) beside the share of wet pools per
+  cell (a dot where the cell holds immatures); under them the population curves and the weather of the last 90 days.
+- **Transmission view** (only with `--enable-transmission`): the human infection per cell (red infectious, yellow
+  exposed) beside the density; under them the human SEIR, the bites of the day and the infectious females.
+- **Zoom with individuals**: the view of one to 36 cells draws the individuals at their positions: pools (wet or dry,
+  with immatures), swarm sites, females by gonotrophic state (host seeking, blood-fed, gravid, with a ring while they
+  oviposit), males, infectious females (red ring), the flights of the mosquitoes to their destination pool or swarm,
+  and, in the transmission view, the people by SEIR state and the bites of the day. A view of one cell is drawn in
+  full; a view of 2 to 36 cells shows the individuals of all its cells (sampled when there are more than 3000 of one
+  kind). A larger view draws only the aggregates.
+- The grid of cells stays in the page as a transparent layer: keyboard, ARIA names and the `data-*` attributes are the
+  contract (`docs/ui-contract.md`, section 4).
+
+The engine supplies these data through two readings added to the C ABI (`mal_abm_state.h`, version 1, additive):
+`read_view` (the individuals of a rectangular view, with the position of each inside its cell) and `read_cell_layers`
+(the pools and the people of each cell). The backend sends them with each update as `detail` and `layers`
+(`docs/ui-contract.md`, section 3). Per day, the cost is one pass over the adults, the pools and the people.
+
 ## Scenarios (automated checks)
 
 The scenario suite is in `tests/live/` and follows `docs/ui-contract.md`. The layers are: `[host]` tests the engine
