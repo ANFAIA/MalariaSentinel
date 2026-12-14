@@ -141,6 +141,30 @@ export function notLiveFault(o: LaunchOptions): FormError | null {
   return null;
 }
 
+/**
+ * The launch options given to the app at start (`--options`, contract section 3), as the form's raw values: a text or
+ * number option becomes its text, a switch its boolean. A key that is not a form field, or a value of the wrong kind,
+ * is the fault (named by its option). `null` and `undefined` mean "not given": the form keeps its default.
+ */
+export function formValuesFor(given: Readonly<Record<string, unknown>>): { values: Record<string, string | boolean> } | { error: FormError } {
+  const values: Record<string, string | boolean> = {};
+  for (const [key, v] of Object.entries(given)) {
+    const fld = FIELDS.find((x) => x.key === key);
+    if (fld === undefined) return { error: { reason: "is not a launch option", option: key } };
+    if (v === null || v === undefined) continue;
+    if (fld.kind === "bool") {
+      if (typeof v !== "boolean") return { error: { reason: `${fld.label} must be true or false`, option: fld.label } };
+      values[key] = v;
+      continue;
+    }
+    if (typeof v !== "string" && typeof v !== "number") {
+      return { error: { reason: `${fld.label} must be a value, not ${Array.isArray(v) ? "a list" : typeof v}`, option: fld.label } };
+    }
+    values[key] = String(v);
+  }
+  return { values };
+}
+
 /** Parse the raw text/checked values of the form into options; the first fault is returned. */
 export function parseForm(raw: Readonly<Record<string, string | boolean>>): { options: LaunchOptions } | { error: FormError } {
   const options: LaunchOptions = {};

@@ -74,6 +74,8 @@ export interface Backend {
   removeIndividual(kind: string, id: number): Promise<Reply>;
   /** Edits one individual: a person's state (L39). */
   editIndividual(kind: string, id: number, changes: { state?: string }): Promise<Reply>;
+  /** The launch options given to the app at start (`--options`, contract section 3); `options` null when none. */
+  initialOptions(): Promise<Reply<{ options: Record<string, unknown> | null }>>;
   /** Subscribe to `sim-update`; returns the unsubscribe function. */
   onUpdate(listener: (update: SimUpdate) => void): () => void;
 }
@@ -136,6 +138,9 @@ export class TauriBackend implements Backend {
   async close(): Promise<void> {
     await this.#invoke("close", {});
   }
+  initialOptions(): Promise<Reply<{ options: Record<string, unknown> | null }>> {
+    return this.#call("initial_options");
+  }
   setConstant(path: string, value: number): Promise<Reply> {
     return this.#call("set_constant", { path, value });
   }
@@ -172,6 +177,8 @@ export interface MockConfig {
   tickMs?: number;
   rows?: number;
   cols?: number;
+  /** The launch options the mock starts with, as if the app had been given `--options` (default: none). */
+  initialOptions?: Record<string, unknown>;
 }
 
 const KNOWN_REGIONS = ["ghana", "accra-coastal-test", "synth-10x10"];
@@ -228,11 +235,17 @@ export class MockBackend implements Backend {
   #timer: ReturnType<typeof setTimeout> | null = null;
   /** Inclusive view ranges as set by `setView`; null = the whole territory. */
   #view: [number, number, number, number] | null = null;
+  readonly #initial: Record<string, unknown> | null;
 
   constructor(config: MockConfig = {}) {
     this.#tickMs = config.tickMs ?? 200;
     this.#rows = config.rows ?? 8;
     this.#cols = config.cols ?? 10;
+    this.#initial = config.initialOptions ?? null;
+  }
+
+  async initialOptions(): Promise<Reply<{ options: Record<string, unknown> | null }>> {
+    return { ok: true, options: this.#initial };
   }
 
   async launch(options: LaunchOptions): Promise<Reply<{ state: "idle" }>> {
