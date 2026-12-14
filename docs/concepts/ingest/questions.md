@@ -62,42 +62,50 @@ expose?**
 
 - Citation: `mal-core/src/mal_core/cli.py:196-239` (the `ingest`
   subcommand), `mal-core/src/mal_core/ingest/__init__.py`,
-  `mal-core/src/mal_core/ingest/env.py:112-118` (`build_env_tensor`),
-  `mal-core/src/mal_core/ingest/hosts.py:36-48` (`build_host_dataset`),
-  `mal-core/src/mal_core/ingest/daily_nc.py:150-158` (`build_daily_env_nc`).
+  `mal-core/src/mal_core/ingest/env.py:38-45` (`build_env_tensor`),
+  `mal-core/src/mal_core/ingest/hosts.py:68-80` (`build_host_dataset`),
+  `mal-core/src/mal_core/ingest/daily_nc.py:143` (`build_daily_env_nc`).
 - Answer: the CLI `malariasim ingest --aoi … [--year …] [--month …]
-  [--output-dir …] [--data-dir …] [--what env|hosts|all]`, plus
-  two Python builders. `--what` selects which of the two builders runs;
-  `all` is the default. The two builders are independent of each other.
+  [--data-root …] [--data-dir …] [--what env|hosts|all]`, plus
+  two Python builders. `--data-root` (default `data`) locates
+  `<data-root>/<aoi>/manifest.json`; `--year` restricts the build to one
+  downloaded year (default: every year downloaded); `--month` is ignored, because
+  the time window is the period that `download` wrote. `--what` selects which of
+  the two builders runs; `all` is the default. The two builders are independent
+  of each other.
 
 **3. Which artefacts does the stage produce, under which names, and which
 manifest keys does it claim for them?**
 
 - Citation: `mal-core/src/mal_core/download/catalog.py:55-92`
-  (`INGEST_ARTIFACTS`: `env`, `habitat`, `host_static`, `host_manifest`),
-  `mal-core/src/mal_core/ingest/daily_nc.py:466` (env NC name),
-  `mal-core/src/mal_core/ingest/env.py` (gpkg name),
-  `mal-core/src/mal_core/ingest/hosts.py:186` (host NC name),
+  (`INGEST_ARTIFACTS`: `env`, `lc_class_fractions_100m`, `host_static`, `host_manifest`),
+  `mal-core/src/mal_core/ingest/daily_nc.py:455` (env NC name),
+  `mal-core/src/mal_core/ingest/daily_nc.py:596-597` (`lc_class_fractions_100m` NC name),
+  `mal-core/src/mal_core/ingest/hosts.py:186` (host NC name).
 - Answer: four artefact keys, of which three are marked
-  `required_for_abm=True` (`env`, `habitat`, `host_static`). On-disk names:
-  `<aoi>_regional_<y0>_<y1>_env.nc`, `<aoi>_habitat_patches.gpkg`,
-  `<aoi>_host_static.nc`, `host_manifest.json`.
+  `required_for_abm=True` (`env`, `lc_class_fractions_100m`, `host_static`). On-disk names:
+  `<aoi>_regional_<y0>_<y1>_env.nc`, `<aoi>_lc_class_fractions_100m.nc`,
+  `<aoi>_host_static.nc`, `host_manifest.json`. The `env` key is registered once
+  per downloaded year, each year pointing at the same NetCDF.
 
 **4. Does ingest ever download anything?**
 
 - Citation: `mal-core/src/mal_core/ingest/daily_nc.py:87-98` and
   `:186-190` (env inputs resolved from the manifest via
-  `catalog.resolve_inputs`), versus
-  `mal-core/src/mal_core/ingest/hosts.py:74` (`load_worldpop_population`),
-  `:92` (`load_glw_livestock`), `:111` (`load_ghsl_urban_class`),
-  `:146` (`load_buildings_fraction`), `:169` (`load_wildlife_host_proxy`).
-- Answer: **the env/habitat path never downloads** — it resolves four
-  required manifest keys and raises when one is absent. **The host path does download**: `build_host_dataset` calls the loader
-  functions directly, and those loaders fetch from their providers
-  (WorldPop, GLW4, GHSL, Overture, and the derived wildlife proxy). The
-  retired spec's claim that "ingest never downloads"
-  (`mal-core/src/mal_core/ingest/daily_nc.py`, INV-17) holds only for the env path.
-  → part (c).
+  `catalog.resolve_inputs`), `mal-core/src/mal_core/ingest/hosts.py:14-66`
+  (`HOST_INPUT_KEYS`, `_downloaded_raster`: the host inputs are read from the
+  rasters that `download` registered, with no provider call), versus
+  `mal-core/src/mal_core/ingest/env.py:110-118` and
+  `mal-core/src/mal_core/ingest/daily_nc.py:744-760` (`build_lc_class_fractions_100m`,
+  which calls the Dynamic World loader on Earth Engine).
+- Answer: the **host path never downloads**: it resolves each host input in the
+  manifest and raises, naming `malariasim download`, when one is missing. The
+  **env path resolves its inputs from the manifest, but the `lc_class_fractions_100m`
+  artefact fetches from Earth Engine** (Dynamic World) and reads the GSHHG coast
+  archive; it is skipped with a warning when Earth Engine is unavailable. So the
+  stage does download, through that one artefact. The retired spec's claim that
+  "ingest never downloads" (`mal-core/src/mal_core/ingest/daily_nc.py`, INV-17) no
+  longer holds. → part (c).
 
 ### The spatial frame
 
