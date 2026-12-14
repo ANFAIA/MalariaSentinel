@@ -68,8 +68,8 @@ export function mosquitoEditors(doc: Document, m: MosquitoEntry, hooks: EntityHo
     }
     send({ age_days: Number(age.value) });
   }));
-  const x = number(doc, "position x in cell", { min: 0, max: 0.999, step: "any", placeholder: "0 to 1" });
-  const y = number(doc, "position y in cell", { min: 0, max: 0.999, step: "any", placeholder: "0 to 1" });
+  const x = number(doc, "position x in cell", { min: 0, max: 0.999, step: "any", placeholder: "x (0–1)" });
+  const y = number(doc, "position y in cell", { min: 0, max: 0.999, step: "any", placeholder: "y (0–1)" });
   box.append(x, y, button(doc, "apply position", "apply position", () => {
     const at = fractions(x, y);
     if (at === null) {
@@ -85,12 +85,12 @@ export function mosquitoEditors(doc: Document, m: MosquitoEntry, hooks: EntityHo
 export function poolEditors(doc: Document, p: PoolEntry, hooks: EntityHooks): HTMLElement {
   const { edit } = hooks;
   const box = make(doc, "div", { "aria-label": "edit pool", "data-kind": "pool", "data-id": p.id });
-  const area = number(doc, "area m2", { min: 0, step: "any", placeholder: "square metres" });
+  const area = number(doc, "area m2", { min: 0, step: "any", placeholder: "area m²" });
   box.append(area, button(doc, "apply area", "apply area", () => {
     void edit("pool", p.id, { area_m2: Number(area.value) });
   }));
-  const x = number(doc, "position x in cell", { min: 0, max: 0.999, step: "any", placeholder: "0 to 1" });
-  const y = number(doc, "position y in cell", { min: 0, max: 0.999, step: "any", placeholder: "0 to 1" });
+  const x = number(doc, "position x in cell", { min: 0, max: 0.999, step: "any", placeholder: "x (0–1)" });
+  const y = number(doc, "position y in cell", { min: 0, max: 0.999, step: "any", placeholder: "y (0–1)" });
   box.append(x, y, button(doc, "apply pool position", "apply position", () => {
     const at = fractions(x, y);
     if (at === null) {

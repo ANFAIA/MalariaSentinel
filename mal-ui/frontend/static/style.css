@@ -366,3 +366,49 @@ section[aria-label="constants panel"] li, section[aria-label="constants panel"] 
 }
 .zoom-tip[hidden] { display: none; }
 .zoom-hint { margin: 0.4rem 0 0; font-size: 0.74rem; color: var(--muted); }
+
+/* --- panels, second pass (author's review): one compact row of run controls, then the tools; constants as rows;
+   the individuals as small table-like rows. The DOM and its aria-labels are unchanged (contract section 4). */
+.toolbar > .alert-slot { order: 10; flex-basis: 100%; height: 2.1rem; }
+[aria-label="edit tools"] { padding-left: 0; border-left: 0; }
+.toolbar > .controls { padding-right: 0.8rem; }
+.toolbar > [role="status"] { margin-right: 0; }
+form[aria-label="constant form"] input[aria-label="constant"] { flex: 1 1 12rem; min-width: 0; }
+form[aria-label="constant form"] input[aria-label="value"] { flex: 0 1 8rem; min-width: 0; }
+section[aria-label="constants panel"] ul { list-style: none; margin: 0; padding: 0; }
+section[aria-label="constants panel"] h4 {
+  font-size: 0.9rem; font-weight: 700; margin: 1.1rem 0 0.2rem; padding-bottom: 0.3rem; border-bottom: 2px solid var(--line-strong);
+}
+section[aria-label="constants panel"] li[data-path] {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.5rem; padding: 0.55rem 0.2rem; border-bottom: 1px solid var(--line);
+}
+section[aria-label="constants panel"] li[data-path] .name {
+  flex: 1 1 100%; font: 600 0.84rem ui-monospace, "SF Mono", Menlo, monospace; color: var(--ink);
+}
+section[aria-label="constants panel"] li[data-path] .description { flex: 1 1 100%; font-size: 0.84rem; color: var(--muted); }
+section[aria-label="constants panel"] li[data-path] > span[data-value],
+section[aria-label="constants panel"] li[data-path] > span[data-unit],
+section[aria-label="constants panel"] li[data-path] > span[data-kind],
+section[aria-label="constants panel"] li[data-path] > span[data-range] {
+  display: inline-block; padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line);
+  font-size: 0.74rem; color: var(--muted);
+}
+section[aria-label="constants panel"] li[data-path] > span[data-reason] {
+  flex: 1 1 100%; font-size: 0.82rem; color: var(--warn); background: var(--warn-bg); border-radius: 6px; padding: 0.3rem 0.5rem;
+}
+section[aria-label="constants panel"] li[data-path] input[aria-label="constant value"] { flex: 0 1 9rem; min-width: 0; }
+section[aria-label="constants panel"] li[data-path] button[aria-label="apply value"] { flex: 0 0 auto; }
+ul[aria-label="mosquitoes"], ul[aria-label="people"], ul[aria-label="pools"] {
+  list-style: none; margin: 0.3rem 0 0; padding: 0; display: grid; gap: 0.35rem;
+}
+ul[aria-label="mosquitoes"] > li, ul[aria-label="people"] > li, ul[aria-label="pools"] > li {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.5rem; padding: 0.4rem 0.55rem;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2);
+}
+ul[aria-label="mosquitoes"] > li button, ul[aria-label="people"] > li button, ul[aria-label="pools"] > li button {
+  font-size: 0.8rem; padding: 0.2rem 0.55rem;
+}
+ul[aria-label="mosquitoes"] > li > div, ul[aria-label="people"] > li > div, ul[aria-label="pools"] > li > div {
+  flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; padding-top: 0.25rem; border-top: 1px dashed var(--line);
+}
+ul[aria-label="mosquitoes"] input, ul[aria-label="people"] input, ul[aria-label="pools"] input { width: 8.5rem; font-size: 0.8rem; padding: 0.2rem 0.4rem; }
