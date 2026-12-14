@@ -33,3 +33,12 @@ Bloqueos abiertos:
 - Huecos: entrada sin versión en ingest, ABM con versión 4.0, entrada sin fichero, S8 con otro año.
 - Aplicado: solo la corrección de S4 (sin proveedor, resumen, código 0). El resto de correcciones NO está aplicado.
 Decisiones que necesita el autor antes de congelar: esquema de informe por artefacto; nombre de la clave de máscara; texto exacto de la razón; qué componente emite cada error; confirmar que ingest deja de llamar a EE.
+
+## Estado final (ejecución autónoma, coordinador)
+- Capa 1: congelada con la etiqueta `atdd-layer1-frozen-lc-class-fractions` (commit `ea459f5`). Revisada por Goldfish: 4 revisores + 2 revisores del diff + 1 revisión estructural; sus correcciones están aplicadas (glosario, S2/S3 como Outline, S5-S7 coherentes, S12/S13 para ingest y ABM, S17-S18 nuevos).
+- Decisiones P1-P7 del coordinador: documentadas en plan sección 8 (provisionales).
+- Capas 2-3: `mal-core/tests/acceptance/` (drivers, DSL, 24 casos que cubren S1-S18), `mal-core/tests/_network_guard.py` (guardia de red, marcador `offline` aplicado a los tests que ejecutan ingest o download), `mal-core/tests/frozen_guard/` (sha256 de la capa 1-3, con test de la propia guardia de red).
+- Capa 4: `mal-core/src/mal_core/download/lc_class_100m.py` (máscara `coastline_mask`, artefacto, rama `up to date` y re-registro, informe por artefacto); `runner.py` integra el paso; `ingest/env.py` y `cli.py` ya no construyen el artefacto ni llaman a Earth Engine/GSHHG; `require_lc_artefact` valida entrada, versión y fichero; `abm/wrapper.py` usa la misma comprobación; `daily_nc.py` pierde `build_lc_class_fractions_100m`; catálogo y `contracts.yaml` apuntan al productor de descarga.
+- Pruebas: selección del autor 181 pasan (línea base 155 + 26 nuevas). Fallos previos sin cambios: 3 fallos y 2 errores (ver línea base).
+- Ingesta real: sobre una copia en el scratchpad, `malariasim ingest` sin red: el artefacto de los datos reales no tiene versión de contrato, así que la ingesta se detiene con el mensaje de re-registro (D3). Tras la descarga (rama S15 sobre la copia: validó, sin proveedor) la ingesta termina con código 0 y 0 intentos de red. Los datos del usuario no se modificaron.
+- Pendiente: documentos narrativos `download.tex` (tabla de salidas) y calibración `mobility_2d/README.md` aún mencionan el constructor antiguo; revisión del autor de P1-P7; consolidación de tests de ingesta (no se fusionó ninguno).

@@ -7,14 +7,14 @@ Plan `individualization-paso-2d.md`, section 7.4. Results in `results/`.
 `data/accra-coastal-test/manifest.json` cannot be run today: it requires the retired
 mobility CSR artefacts (`mobility_day`, `mobility_night`, `livestock_mobility`) that
 nothing reads any more, and it has no `lc_class_fractions_100m` (the 100 m Dynamic World
-class counts that the pool route of the engine needs; built with Earth Engine by
-`mal_core.ingest.daily_nc.build_lc_class_fractions_100m`).
+class counts that the pool route of the engine needs; produced by the download stage with Earth
+Engine, `mal_core.download.lc_class_100m.run_lc_class_100m`).
 
 `make_accra_root.py` builds, outside `data/`, a data root with links to the existing env, host and
 wind files and an `lc_class_fractions_100m` DERIVED from the 1 km habitat statics of the env file with
 the rule of `mal-execution/scripts/make_synthetic_aoi.py`. It is not Dynamic World at 100 m (the pools
-follow the 1 km composition of the cell). To use the real artefact, an Earth Engine run of
-`build_lc_class_fractions_100m("accra-coastal-test", ...)` is needed.
+follow the 1 km composition of the cell). To use the real artefact, a download run with Earth Engine credentials is needed
+(`malariasim download --aoi accra-coastal-test`, which registers it with contract 5.0).
 
 ## Reproduce
 

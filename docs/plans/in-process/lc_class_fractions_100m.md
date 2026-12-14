@@ -1,6 +1,6 @@
 # Plan: mover `lc_class_fractions_100m` de la etapa `ingest` a la etapa `download`
 
-**Estado:** BORRADOR para revisión del autor. La capa 1 (escenarios) no está aprobada, por tanto no está congelada.
+**Estado:** EN EJECUCIÓN. Capa 1 congelada (`atdd-layer1-frozen-lc-class-fractions`). Capas 2-4 implementadas; decisiones P1-P7 provisionales (sección 8) pendientes de revisión del autor. No está en `completed/`.
 **Fecha:** 2026-12-14.
 **Método:** EGM + ATDD (overlay `egm-atdd`): escenarios de aceptación en Gherkin (capa 1), vocabulario DSL (capa 2), drivers y simulaciones (capa 3), esqueleto andante y fases.
 **Código de referencia:** worktree `MalariaSentinel-api`, rama `sim/abm-state-api`, commit `d31d590`. Solo lectura. No se ha modificado nada en el repositorio ni en sus worktrees.
@@ -247,6 +247,22 @@ Tomadas de forma autónoma por instrucción del coordinador, con el plan aprobad
 - P7 (año registrado, D5): el atributo de año del fichero es el último año pedido; un artefacto de un año anterior no está al día para un año posterior (S18).
 - Escenarios no observables reescritos: S3 (antes "no falla"), S9 (conteos entre años en lugar de promedio exacto), S14 (sin escenario declarado).
 
+### Procedimiento de enmienda (capas 1-3 congeladas y tests de ingesta consolidados)
+
+Los ficheros congelados están listados en `mal-core/tests/frozen_guard/manifest.json` (9 ficheros: el `.feature`,
+los drivers, la DSL, el conftest de aceptación, los escenarios, la guardia de red, el conftest compartido y los dos
+ficheros de tests de ingesta). El test `frozen_guard` falla si cambia cualquiera.
+
+Una enmienda legítima sigue estos pasos, en este orden:
+1. Describe el cambio y el motivo en esta sección 8 (o en una nota de la sección 9 si es una corrección menor).
+2. Obtén la aprobación del autor (o, en ejecución autónoma, la del coordinador, que el autor revisará al final).
+3. Cambia el fichero congelado y ejecuta la suite de aceptación y `frozen_guard`.
+4. Regenera el manifiesto con el mismo recorrido de la lista de ficheros (sha256 de cada uno) y comprueba que
+   `pytest tests/frozen_guard` pasa.
+5. Registra la enmienda en la sección 9: fecha, fichero y escenario, antes, después, motivo, aprobador.
+6. Pasa Goldfish solo sobre el diff de la enmienda.
+Nunca cambies el manifiesto sin cambiar el fichero, ni al revés: el hash y el fichero deben cambiar juntos y quedar registrados.
+
 ## 9. Registro de cambios de la especificación
 
 Vacío al inicio. Cada cambio de un escenario congelado se registra aquí (fecha, ID del escenario, antes, después, motivo), según el control de cambios del overlay `egm-atdd`.
@@ -254,6 +270,10 @@ Vacío al inicio. Cada cambio de un escenario congelado se registra aquí (fecha
 | Fecha | ID del escenario | Antes | Después | Motivo | Aprobado por |
 |---|---|---|---|---|---|
 | 2026-12-14 | (todos) | Gherkin del plan (S1-S14) | Fichero `.feature` como fuente única, S1-S18 con glosario | Revisión Goldfish de capa 1 (4 revisores) | Pendiente: revisión del autor de P1-P7 |
+| 2026-12-14 | S4, S9, S1, S2, S17 (sin cambio de escenario) | Drivers: S4 usa la DSL con `all_datasets`; S9 comprueba el promedio exacto del fixture (50/50); S1 comprueba el tipo antes de convertirlo; S2 comprueba los ficheros de cada orden; S17 nombra el fichero | Aserciones vacuas o débiles (revisión Goldfish de aserciones) | Coordinador (provisional) |
+| 2026-12-14 | (DSL) | `when_abm_prepares` → `when_abm_is_requested`; docstrings sin detalles técnicos; `given_only_coastline_downloader` | Fugas técnicas hacia arriba (revisión Goldfish de DSL) | Coordinador (provisional) |
+| 2026-12-14 | (guardia de red) | Parche de `rasterio.open` para rutas remotas y variables GDAL (`ALLOWED_EXTENSIONS=""`, proxy cerrado); límites documentados | Guardia GDAL más estricta pedida por el coordinador; verificada con lectura remota real | Coordinador (provisional) |
+| 2026-12-14 | (tests de ingesta) | `test_spec_retirement_ingest.py`: 11 → 5 tests (fusión de los de NetCDF de entorno y de fuentes de hosts) | Consolidación pedida por el autor; cobertura conservada en las mismas aserciones | Coordinador (provisional) |
 
 ---
 

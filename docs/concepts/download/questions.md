@@ -595,11 +595,13 @@ rest of the pipeline?**
   "download → ingest → abm → score → train → predict"),
   `mal-core/src/mal_core/cli.py:665-693` (the automatic download+ingest step
   in the `abm` command), `mal-core/src/mal_core/abm/wrapper.py:116-121`.
-- Answer: the env tensor and the 100 m class-count artefact
-  (`lc_class_fractions_100m`) must exist before the ABM can start; they are
-  *ingest* products registered in the same manifest under the keys `env` and
-  `lc_class_fractions_100m`. The habitat GeoPackage is no longer produced. The download stage therefore produces
-  raw layers, and the same manifest later carries the derived artefacts.
+- Answer: the env tensor is an ingest product. The 100 m class-count artefact
+  (`lc_class_fractions_100m`) is a **download** product since the move planned in
+  `docs/plans/in-process/lc_class_fractions_100m.md`: the download stage builds it
+  after the coastline mask (`coastline_mask`), registers it with contract `habitat`
+  5.0, and reports its status (`downloaded`, `up to date`, `skipped` with a reason,
+  `error` with a reason). Ingest and the ABM only resolve it. The habitat GeoPackage
+  is no longer produced.
 
 ### Numbers and constants
 
