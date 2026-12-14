@@ -382,6 +382,42 @@ The app receives the options as `--options '<json>'`. The code is `mal_core/abm/
 the options, the search for the app) and the flags are in `mal_core/cli.py` (`abm`). Tests:
 `mal-core/tests/test_cli_abm_live.py`.
 
+## Option values: one place (`option_rules.py`)
+
+Every value of every option of `malariasim abm` is checked by `check_option_values` (`mal_core/abm/option_rules.py`)
+before any file is read. The batch run, `--print-engine-config` and therefore the live app refuse the same value with the
+same message, naming the option with its form label (`{"error":{"option","message"}}` on stdout with `--print-engine-config`;
+`Error: <message>` with exit 1 in the batch). `malariasim abm --print-option-rules` prints the rules as JSON;
+`mal-ui/frontend/src/option-rules.json` is that output, and the tests of the command and of the form compare it with what
+they declare. After changing a rule, regenerate it: `malariasim abm --print-option-rules > mal-ui/frontend/src/option-rules.json`.
+
+The engine (`run_config.cpp`) keeps its own table and still refuses what the rules do not repeat; the rules are the
+engine's ranges, except `year` (1900 to 2100, the form's). Tests: `mal-core/tests/test_abm_option_rules.py`.
+
+### What changes for the batch run
+
+Values the batch run used to accept, or to refuse only inside the engine with no option named, are now refused before
+the run, by name:
+
+| Option | Before (batch) | Now |
+|---|---|---|
+| `beta_hv`, `beta_vh`, `initial_human_prevalence`, `initial_vector_infected_frac` | Accepted outside [0, 1], NaN and inf. A bite test with a probability above 1 always succeeds; NaN makes it never succeed, silently. | Refused unless a number from 0 to 1. |
+| `human_outbreak_cases` < 0 | Accepted; the outbreak seeds no case and the run goes on with no infection. | Refused (at least 0). |
+| `human_outbreak_day`, `human_outbreak_foci`, `human_min_cell_pop`, `human_outbreak_min_density`, `human_cluster_radius_km`, `human_cluster_max_core_pop`, `transmission_snapshot_every` < 0 | Accepted. | Refused. |
+| `human_seeding_mode explicit` without `human_foci_coords` | The run completes with no infected human. | Refused: "human foci coords must have at least one focus ...". |
+| `human_foci_coords` malformed (`xx`) | The engine drops the malformed foci without a word. | Refused, with the grammar `row,col[:cases];...`. A cell outside the grid is still dropped by the engine (the grid is known only with the data). |
+| `seeding_mode explicit` with `--detection-points` | Failed in the engine: the text is not the list of pairs the engine takes. | The text is read as `lat,lon;lat,lon` and reaches the engine as pairs; a malformed text is refused by name. |
+| `--n-rollouts 0` | Ran as one rollout. | Refused (at least 1). |
+| `--seed` out of 0 to 2147483647, `--month` out of 1 to 12 | Refused by the engine only, at run time (`--print-engine-config` accepted them). | Refused before, by name. |
+| `--year` with no data for the year | Named `data root`. | Named `year`. |
+| `--scenario` not declared | Named `data root`. | Named `scenario`. |
+| `--bbox` malformed (`1,2,3`) | Refused by the engine, `bbox` named in its message. | Refused before, with the grammar. |
+| `--output-dir` that cannot be created (a file in its place) | A Python traceback (`NotADirectoryError`). | Named `output dir`. |
+
+New flags, with no change of the default: `--threads` (OpenMP threads, `0` = automatic; not given = the engine's default)
+and `--population-limit` (the engine's `max_population`, `0` = no limit; not given = no limit). The live app always sends
+its form's values (`threads` 1 by default, as before).
+
 ## Tests
 
 ```bash
