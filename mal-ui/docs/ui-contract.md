@@ -110,6 +110,7 @@ Elementos añadidos después del contrato (solo añaden; ninguno cambia un atrib
 |---|---|
 | `details.basic` (abierto) dentro del formulario | envuelve los campos básicos, con `summary` "Basic options"; los campos siguen siendo `form[aria-label="launch form"] [aria-label=…]` |
 | `span.default` en cada campo | el valor por defecto, en texto ("default: 30"; "not given" si está vacío) |
+| `span.field-error[data-option]` en cada campo | el motivo con que el comando (o el formulario) rechaza el valor de ese campo al lanzar, junto al campo; `hidden` si no hay error. El campo lleva además `aria-invalid="true"` y su `aria-describedby` incluye este span. No tiene `role` (el aviso `role="alert"` sigue siendo uno solo, arriba) |
 | `div.ramp[aria-hidden]` junto a la leyenda | la escala de colores (`linear-gradient`) con marcas en potencias de diez y el máximo. La leyenda `div[aria-label="map scale"]` conserva su texto "adults per cell" |
 | `header.app-header`, `section.panel`, `div.toolbar`, `div.legend-row`, `div.layout` | maquetación (rejilla de tres columnas: formulario, mapa y controles, métricas y series). Solo clases, ningún `aria-label` nuevo |
 | `figure.chart-figure` con `svg.chart[aria-hidden]` dentro de cada bloque de series | gráfico de líneas SVG de la serie; sus valores están en la lista de cada bloque, plegada en `details.series-data` ("Daily values"). Los `li[data-day]` y `p[data-no-days]` no cambian |
