@@ -61,3 +61,36 @@ test("U5: each position is listed in words by its third of the cell, and the hin
   assert.deepEqual(items, ["position 1, center", "position 2, northwest"]);
   assert.equal(hint(p), "Cell row 0, column 3. 2 positions placed. Click inside the cell to add another.");
 });
+
+// P3: confirming an addition with no cell chosen says so beside the form, and the focus goes to the map.
+
+test("P3: confirming an addition with no cell chosen shows an alert in the add form and moves the focus to the map", async () => {
+  const p = page();
+  p.q(label("launch form")).dispatchEvent(new (p.doc.defaultView as unknown as typeof globalThis).Event("submit", { cancelable: true }));
+  await p.app.settled();
+  p.q('[aria-label="edit tools"] [aria-label="add"]').click();
+  await p.app.settled();
+  const stop = p.q('[role="gridcell"][tabindex="0"]');
+  let focused = false;
+  (stop as unknown as { focus: () => void }).focus = () => { focused = true; };
+  p.q(label("confirm add")).click();
+  await p.app.settled();
+  const alert = p.q('form[aria-label="add form"] [role="alert"]');
+  assert.equal(alert.getAttribute("data-reason"), "choose a cell first");
+  assert.equal(alert.getAttribute("data-option"), "cell");
+  assert.equal(p.all('[role="alert"]').length, 1, "the only alert of the page");
+  assert.equal(focused, true, "the focus goes to the map");
+});
+
+test("P3: the alert of the addition goes at the next action", async () => {
+  const p = page();
+  p.q(label("launch form")).dispatchEvent(new (p.doc.defaultView as unknown as typeof globalThis).Event("submit", { cancelable: true }));
+  await p.app.settled();
+  p.q('[aria-label="edit tools"] [aria-label="add"]').click();
+  p.q(label("confirm add")).click();
+  await p.app.settled();
+  assert.equal(p.all('[role="alert"]').length, 1);
+  p.q('[role="gridcell"][data-row="0"][data-col="3"]').click();
+  await p.app.settled();
+  assert.equal(p.all('[role="alert"]').length, 0);
+});

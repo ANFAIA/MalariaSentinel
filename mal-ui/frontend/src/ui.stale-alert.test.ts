@@ -96,7 +96,9 @@ test("M1: confirming an addition without a cell takes the alert away", async () 
   await staleAgain(p);
   p.q(label("confirm add")).click();
   await p.app.settled();
-  assert.equal(alertOf(p), null);
+  // P3: the stale alert is gone, and the addition's own alert ("choose a cell first") is the only one
+  assert.equal(alertOf(p)?.getAttribute("data-reason"), "choose a cell first");
+  assert.equal(p.doc.querySelectorAll('[role="alert"]').length, 1, "only one alert");
 });
 
 test("M1: choosing a cell takes the alert away, and so does opening the set constant form", async () => {

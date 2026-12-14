@@ -137,6 +137,7 @@ Elementos añadidos después del contrato (solo añaden; ninguno cambia un atrib
 | `div[aria-label="edit mosquito"][data-kind="mosquito"][data-id]` (en el detalle del mosquito) | `select[aria-label="gonotrophic state"]` (once estados), `select[aria-label="infection state"]` (`susceptible`, `expuesto`, `infeccioso`), `input[aria-label="age in days"]` + `button[aria-label="apply age"]`, `input[aria-label="position x in cell"]` y `input[aria-label="position y in cell"]` (fracciones [0, 1)) + `button[aria-label="apply position"]`. Solo en idle o paused |
 | `div[aria-label="edit pool"][data-kind="pool"][data-id]` (en la lista de charcas de la celda) | `input[aria-label="area m2"]` + `button[aria-label="apply area"]`; posición como el mosquito (`apply position`). Solo en idle o paused |
 | `div[aria-label="edit person"][data-kind="person"][data-id]` (en la lista de personas) | `input[aria-label="move to row"]`, `input[aria-label="move to column"]` + `button[aria-label="apply move"]` (mover a otra celda: el motor le da un id nuevo). Solo en idle o paused |
+| `div.add-alert-slot` dentro de `form[aria-label="add form"]` (P3) | lugar del aviso de la adición: al confirmar sin celda, `div[role="alert"][data-reason="choose a cell first"][data-option="cell"]` (el único `role="alert"` de la página en ese momento) y el foco va a la celda en tabulación de la rejilla. Lo quita la siguiente acción |
 
 ## 5. Opciones de lanzamiento (forma)
 

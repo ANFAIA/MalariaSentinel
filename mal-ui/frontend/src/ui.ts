@@ -175,7 +175,9 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const addHint = el(doc, "p", { class: "help" }, "Choose a cell on the map: click it.");
   const cancelAdd = el(doc, "button", { type: "button", "aria-label": "cancel add" }, "Cancel");
   const confirmAdd = el(doc, "button", { type: "button", "aria-label": "confirm add" }, "Add");
-  addForm.append(el(doc, "label", {}, "Kind "), kindSelect, el(doc, "label", {}, " Sex "), sexSelect, addHint,
+  // the alert of the addition sits in the form itself (P3): "choose a cell first" is shown beside the controls
+  const addAlertSlot = el(doc, "div", { class: "add-alert-slot" });
+  addForm.append(addAlertSlot, el(doc, "label", {}, "Kind "), kindSelect, el(doc, "label", {}, " Sex "), sexSelect, addHint,
     cancelAdd, confirmAdd);
   // the refusals of the edit forms beside the control that causes them (U4): the constant, the kind or sex, the positions
   const constantHint = el(doc, "span", { class: "field-error", "data-option": "constant", hidden: true });
@@ -829,6 +831,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     const text = label === undefined || reason.startsWith(`${label} `) ? reason : `${label}: ${reason}`;
     const a = el(doc, "div", { role: "alert", "data-reason": reason, "data-option": label }, text);
     alertSlot.replaceChildren(a);
+    addAlertSlot.replaceChildren(); // one alert at a time
     markFields(new Map<string, string>(label === undefined ? [] : [[label, reason]]));
     for (const group of sideErrors) {
       const matched = besideLabel !== undefined && group.labels.includes(besideLabel);
@@ -879,6 +882,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   function clearError(): void {
     if (zoomSlot.querySelector('[role="alert"]') !== null) zoomMessage(null);
     alertSlot.replaceChildren();
+    addAlertSlot.replaceChildren();
     for (const group of sideErrors) {
       group.hint.textContent = "";
       setHidden(group.hint, true);
@@ -1181,7 +1185,13 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   });
   confirmAdd.addEventListener("click", () => {
     clearError();
-    if (addCell === null) return;
+    if (addCell === null) {
+      // P3: no cell yet; say so beside the form and send the focus to the map, where the cell is chosen
+      addAlertSlot.replaceChildren(el(doc, "div", { role: "alert", "data-reason": "choose a cell first", "data-option": "cell" },
+        "cell: choose a cell first"));
+      gridCells().find((c) => c.getAttribute("tabindex") === "0")?.focus();
+      return;
+    }
     if (addPositions.length === 0) {
       showError("a position is required", undefined, "positions");
       return;
