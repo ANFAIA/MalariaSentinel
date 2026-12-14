@@ -208,3 +208,52 @@ test("U9: the list of the cell narrows by kind and by the words typed; every ent
   // idle: each entry keeps its remove button, hidden with it
   assert.equal(p.all('section[aria-label="individuals"] button[aria-label="remove"]').length, total);
 });
+
+test("U10: a click on an individual drawn in the zoom chooses it: its list entry is marked and its controls are there", async () => {
+  const p = page();
+  await launch(p);
+  await p.backend.continueRun(2);
+  for (let i = 0; i < 400 && p.q('[role="status"]').getAttribute("data-state") !== "paused"; i++) {
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  await p.app.settled();
+  const busy = p.all('[role="gridcell"]').find((c) => Number(c.getAttribute("data-adults")) > 0);
+  assert.ok(busy, "the mock has a cell with adults");
+  const r = busy.getAttribute("data-row") ?? "0";
+  const c = busy.getAttribute("data-col") ?? "0";
+  // no layout in the tests: the stage is a 400 px square, so the pixels of the click are known
+  const stage = p.q(".map-stage") as unknown as { getBoundingClientRect: () => object };
+  stage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 400, right: 400, bottom: 400 });
+  Object.defineProperty(stage, "clientWidth", { value: 400 });
+  Object.defineProperty(stage, "clientHeight", { value: 400 });
+  // a 2D context that draws nothing (linkedom has none): the zoom is drawn, so its individuals can be hit
+  const target: Record<PropertyKey, unknown> = {};
+  const ctx = new Proxy(target, { get: (t, k) => (k === "measureText" ? () => ({ width: 10 }) : k in t ? t[k] : () => undefined) });
+  for (const canvas of p.all("canvas")) (canvas as unknown as { getContext: () => unknown }).getContext = () => ctx;
+  zoom(p, [r, r], [c, c]);
+  await p.app.settled();
+  const Ev = (p.doc.defaultView as unknown as typeof globalThis).Event;
+  const clickAt = (x: number, y: number): void => {
+    const ev = new Ev("click", { bubbles: true, cancelable: true });
+    Object.defineProperty(ev, "clientX", { value: x });
+    Object.defineProperty(ev, "clientY", { value: y });
+    p.q(".map-stage").dispatchEvent(ev);
+  };
+  // sweep the stage until a click lands on an individual
+  let found = false;
+  for (let y = 0; y < 400 && !found; y += 4) {
+    for (let x = 0; x < 400 && !found; x += 4) {
+      clickAt(x, y);
+      found = p.doc.querySelector('section[aria-label="individuals"] li[data-selected="true"]') !== null;
+    }
+  }
+  assert.ok(found, "a click on an individual chooses it");
+  const chosen = p.q('section[aria-label="individuals"] li[data-selected="true"]');
+  // that click is the individual's, not the cell's: no cell menu
+  assert.equal(p.doc.querySelector('[role="dialog"][aria-label="cell menu"]'), null);
+  if (chosen.getAttribute("data-kind") === "mosquito") {
+    assert.ok(p.doc.querySelector('section[aria-label="individual detail"][data-kind="mosquito"]'), "its detail opens");
+  } else {
+    assert.ok(chosen.querySelector("select, button, input"), "its controls are on its entry");
+  }
+});

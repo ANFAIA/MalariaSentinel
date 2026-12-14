@@ -320,7 +320,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const zoomSample = el(doc, "p", { class: "zoom-sample", hidden: true });
   const zoomHint = el(doc, "p", { class: "zoom-hint" },
     "Pool size = its area: the smallest shown is 1 m², the largest 100 m² or more. Square = urban (closed) container. " +
-    "Hover an individual for its data; shift+click keeps it highlighted (Esc clears).");
+    "Hover an individual for its data; click one to choose it in the list below (its controls are there, in idle or paused); shift+click keeps it highlighted (Esc clears).");
   zoomPanel.append(layerGroup, zoomLegend, zoomSample, zoomHint);
   // the tooltip of the individual under the pointer (aria-hidden: the same facts are in the lists below)
   const zoomTip = el(doc, "div", { class: "zoom-tip", "aria-hidden": "true", hidden: true });
@@ -401,7 +401,8 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   let focusKey: [number, number] | null = null; // the cell of the tab order (U2), kept over the map's updates
   let lastState: SimState = "none";         // the state the page last showed (the form folds when it leaves "none")
   let pendingZoom: [[number, number], [number, number]] | null = null; // a zoom asked before any map existed
-  let selected: { kind: "mosquito"; id: number } | null = null;        // the individual whose detail is open
+  // the individual chosen (U10: a click on it in the zoom, or its open button): its detail, its list entry highlighted
+  let selected: { kind: "mosquito" | "person" | "pool"; id: number } | null = null;
   let viewSyncAfterLaunch = false;        // the launch sent the view again: the backend computes the individuals
   // edit mode (F5): which tool is open; in add mode the chosen cell and the positions clicked inside it
   let constantOpen = false;
@@ -943,8 +944,15 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       listGroup("Pools", "pool", poolList, data.pools.length),
     );
     if (data.pools.length === 0) section.append(el(doc, "p", { class: "empty" }, "No pools in this cell"));
-    const picked = selected === null ? undefined : data.mosquitoes.find((m) => m.id === selected?.id);
+    const picked = selected?.kind !== "mosquito" ? undefined : data.mosquitoes.find((m) => m.id === selected?.id);
     if (picked !== undefined) section.append(mosquitoDetail(picked));
+    if (selected !== null) {
+      for (const li of section.querySelectorAll<HTMLElement>("li[data-kind]")) {
+        if (li.getAttribute("data-kind") === selected.kind && li.getAttribute("data-id") === String(selected.id)) {
+          li.setAttribute("data-selected", "true");
+        }
+      }
+    }
     individualsSlot.replaceChildren(section);
     applyIndividualFilter(section);
     focused?.focus();
@@ -1195,6 +1203,32 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     zoomSelected = hit.key === zoomSelected ? null : hit.key;
     paintMaps();
   }, { capture: true });
+  // U10: a plain click on an individual drawn in the zoom chooses it (its detail, its list entry, its edit controls); a
+  // click on an empty spot is still the cell's (U1), and so is any click in add mode (the cell is chosen there)
+  stage.addEventListener("click", (ev) => {
+    if (ev.shiftKey || ev.defaultPrevented || addOpen) return;
+    const hit = hitAt(ev as PointerEvent);
+    if (hit === null || hit.key === null) return;
+    const [tag, rawId] = hit.key.split(":");
+    const kind = tag === "m" ? "mosquito" : tag === "h" ? "person" : tag === "p" ? "pool" : null;
+    if (kind === null) return;
+    ev.stopPropagation();
+    ev.preventDefault();
+    closeMenu(false);
+    selectIndividual(kind, Number(rawId));
+  }, { capture: true });
+  /** Chooses one individual of the cell in view (U10): the list shows it (the filter is cleared so it is listed), a
+   * mosquito's detail opens, and the zoom draws it strong. The same choice is the open button's, by its own list. */
+  function selectIndividual(kind: "mosquito" | "person" | "pool", id: number): void {
+    clearError();
+    indivSearch.value = "";
+    for (const o of indivKind.querySelectorAll<HTMLOptionElement>("option")) o.selected = o.getAttribute("value") === "all";
+    selected = { kind, id };
+    zoomSelected = `${kind === "mosquito" ? "m" : kind === "person" ? "h" : "p"}:${id}`;
+    renderIndividuals();
+    paintMaps();
+    individualsSlot.querySelector<HTMLElement>(`li[data-kind="${kind}"][data-id="${id}"]`)?.scrollIntoView?.({ block: "nearest" });
+  }
   root.addEventListener("keydown", (ev) => {
     const target = ev.target as HTMLElement | null;
     // Shift+Enter on two cells: the range between them is the new view (the cells keep their menu on a plain Enter)
@@ -1217,7 +1251,12 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     }
     if (ev.key !== "Escape") return;
     if (keyAnchor !== null) { keyAnchor = null; zoomMessage(null); return; }
-    if (zoomSelected !== null) { zoomSelected = null; paintMaps(); return; }
+    if (zoomSelected !== null) {
+      zoomSelected = null;
+      if (selected !== null) { selected = null; renderIndividuals(); }
+      paintMaps();
+      return;
+    }
     if (menu === null) zoomOutButton.click();
   }, { capture: true });
 
