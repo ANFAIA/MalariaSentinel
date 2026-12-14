@@ -276,6 +276,8 @@ p.empty { color: var(--muted); font-size: 0.86rem; margin: 0.4rem 0; overflow-wr
 .chart .axis { stroke: var(--line-strong); stroke-width: 1; }
 .chart .line { fill: none; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
 .chart circle { stroke: none; }
+.chart .axis-mark { font-size: 18px; fill: var(--muted); stroke: var(--panel-2); stroke-width: 4px; paint-order: stroke; }
+.chart-pair { display: grid; gap: 0.3rem; }
 .chart-key { list-style: none; display: flex; flex-wrap: wrap; gap: 0.2rem 0.8rem; margin: 0.35rem 0 0; padding: 0; font-size: 0.76rem; color: var(--muted); }
 .chart-key li { white-space: nowrap; }
 .swatch { display: inline-block; width: 0.66rem; height: 0.66rem; border-radius: 2px; margin-right: 0.3rem; vertical-align: -1px; }

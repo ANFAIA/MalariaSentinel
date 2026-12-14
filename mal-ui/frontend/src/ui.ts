@@ -490,9 +490,9 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
    * A simple SVG line chart (aria-hidden: the daily values are in the list next to it). Each line has its colour
    * (--s1..--s4 of the stylesheet) and a legend entry with its largest value; `caption` says the axis.
    */
-  function lineChart(lines: ChartLine[], caption: string): HTMLElement {
+  function lineChart(lines: ChartLine[], caption: string, axisMax?: number): HTMLElement {
     const W = 640;
-    const H = 170;
+    const H = 220;
     const svg = doc.createElementNS(SVG_NS, "svg") as unknown as SVGSVGElement;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     svg.setAttribute("aria-hidden", "true");
@@ -519,6 +519,19 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
         svg.append(poly);
       }
     });
+    // the axis marks of a shared axis (N4): zero at the foot, the largest value at the top of the scale
+    if (axisMax !== undefined) {
+      const mark = (text: string, y: number): void => {
+        const t = doc.createElementNS(SVG_NS, "text");
+        t.setAttribute("x", "6");
+        t.setAttribute("y", String(y));
+        t.setAttribute("class", "axis-mark");
+        t.textContent = text;
+        svg.append(t);
+      };
+      mark(`max ${round1(axisMax)}`, 20);
+      mark("0", H - 6);
+    }
     const key = el(doc, "ul", { class: "chart-key" });
     key.append(...lines.map((line, i) => keyItem(line, i)));
     const figure = el(doc, "figure", { class: "chart-figure" });
@@ -539,6 +552,20 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       max: l.values.reduce<number>((m, v) => (v === null ? m : Math.max(m, v)), 0),
     })), caption);
 
+  /**
+   * Lines on one shared log axis, from 0 to the largest value of all of them (N4): the marks show that axis. Each
+   * line's own largest value is still in its key.
+   */
+  const sharedLogChart = (lines: { name: string; values: (number | null)[] }[], caption: string): HTMLElement => {
+    const all = lines.flatMap((l) => l.values);
+    const toUnit = axisOf(all, "log");
+    const max = all.reduce<number>((m, v) => (v === null ? m : Math.max(m, v)), 0);
+    return lineChart(lines.map((l) => ({
+      name: l.name, values: l.values, toUnit,
+      max: l.values.reduce<number>((m, v) => (v === null ? m : Math.max(m, v)), 0),
+    })), caption, max);
+  };
+
   /** The population, weather and (with transmission) SEIR, bites and infectious-vector series, one point per day. */
   function renderSeries(history: Summary[], now: Summary | undefined): void {
     const population = history.map((h) => ({
@@ -547,12 +574,20 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       text: `day ${h.day}: adults ${h.females + h.males}, eggs ${h.eggs}, larvae ${h.larvae}, pupae ${h.pupae}`,
       bar: h.females + h.males,
     }));
-    const popChart = population.length === 0 ? null : chartOf([
-      { name: "adults", values: history.map((h) => h.females + h.males), kind: "log" },
-      { name: "eggs", values: history.map((h) => h.eggs), kind: "log" },
-      { name: "larvae", values: history.map((h) => h.larvae), kind: "log" },
-      { name: "pupae", values: history.map((h) => h.pupae), kind: "log" },
-    ], "Adults and immatures per day, log scale (each line from 0 to its own largest value).");
+    // adults and immatures in two charts (N4): their counts differ by orders of magnitude, so they do not share a band
+    let popChart: HTMLElement | null = null;
+    if (population.length > 0) {
+      popChart = el(doc, "div", { class: "chart-pair" });
+      popChart.append(
+        sharedLogChart([{ name: "adults", values: history.map((h) => h.females + h.males) }],
+          "Adults per day, log scale, from 0 to the largest day."),
+        sharedLogChart([
+          { name: "eggs", values: history.map((h) => h.eggs) },
+          { name: "larvae", values: history.map((h) => h.larvae) },
+          { name: "pupae", values: history.map((h) => h.pupae) },
+        ], "Immatures per day (eggs, larvae, pupae), log scale on one axis from 0 to the largest count."),
+      );
+    }
     const scale = el(doc, "div", { "aria-label": "population scale", "data-log": "true", class: "scale-note" },
       "adults per day, bars on a log scale");
     const blocks: HTMLElement[] = [seriesBlock("population", "Population", population, popChart, [scale])];
