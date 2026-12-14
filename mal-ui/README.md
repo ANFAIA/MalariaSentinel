@@ -127,10 +127,114 @@ printf '%s\n' \
 
 The last state event reports `"state":"finished"` at day 5.
 
-## Limitations
+## Release
 
-- The window is a native macOS app run from the build directory. It is not packaged as a `.app` bundle
-  (`bundle.active` is false in `tauri.conf.json`), so there is no Dock icon of its own and no installer.
+The release is built by `.github/workflows/mal-ui-release.yml`. The checked-in configuration keeps `bundle.active`
+false (so `run-app.sh` and `cargo build` stay as they are); the workflow merges `tauri.release.conf.json` over it, which
+turns the bundling on and packs the engine into the app.
+
+### How to publish
+
+1. Push a tag `mal-ui-v<version>` (for example `mal-ui-v0.1.0`), or start the workflow by hand (Actions, *mal-ui-release*,
+   *Run workflow*, optional `version`; empty means the version of `src-tauri/tauri.conf.json`).
+2. The workflow builds every platform in parallel and creates a **draft** release `mal-ui-v<version>` with the bundles
+   and `SHA256SUMS.txt`. Review it and publish it by hand. A re-run uploads into the same draft; a published release
+   is never overwritten.
+
+Nothing in the workflow publishes, signs or pushes: it needs only `contents: write` in the release job.
+
+### What is generated
+
+| Platform | Runner | Bundles | Status |
+|---|---|---|---|
+| macOS arm64 | `macos-15` | `.dmg`, `.app.tar.gz` | mandatory |
+| macOS x64 | `macos-15-intel` | `.dmg`, `.app.tar.gz` | best effort |
+| Linux x86_64 | `ubuntu-24.04` | `.deb`, `.AppImage` | mandatory |
+| Linux arm64 | `ubuntu-24.04-arm` | `.deb`, `.AppImage` | best effort |
+| Windows x64 | `windows-2022` | `.msi`, `-setup.exe` | best effort (not verified; see Limitations) |
+
+A failed best-effort job does not stop the release: the draft holds the bundles that were built. A failed mandatory job
+leaves the draft without its platform (no file for it in the draft): check the run before publishing.
+
+### What the bundle contains
+
+- The app (`mal-ui`) with the frontend embedded.
+- `engine/` in the resources (on macOS `Contents/Resources/engine/`): the C ABI library `libmal_abm_state_capi`
+  (`.dylib`, `.so` or `mal_abm_state_capi.dll`) with the shared libraries it needs that are not part of the system
+  (GDAL and its dependencies, netCDF, Arrow and Parquet, OpenMP on macOS and Linux), `model_constants.yaml`, the lists
+  of constants the engine reads at run time (`constants/`), and the GDAL and PROJ data folders. `mal-ui/release/stage-engine.sh`
+  builds that folder; `src/app.rs` finds it through the resource directory and sets `MAL_MODEL_CONSTANTS`,
+  `MAL_ABM_CONSTANTS_DIR`, `GDAL_DATA` and `PROJ_DATA` for the engine, unless the user set them.
+
+The bundle does **not** contain:
+
+- the Python workspace (`mal-core`, `malariasim`), which the configuration bridge needs (see below);
+- any dataset (`data/`, `~/.cache/malariasentinel/data`), nor the repository, the papers or the runs;
+- the pybind11 module of the engine (not built for the app).
+
+### What the user needs besides the app
+
+The app asks the Python workspace for the engine configuration once per launch (`malariasim abm --print-engine-config`),
+and reads the data of the area of interest from a data root.
+
+1. Install the workspace from a checkout of the same commit as the release (the engine constants and the Python
+   configuration must come from the same version):
+   `uv sync --python 3.12 --package mal-core --group abm`.
+2. Point the app at it: `MAL_UI_MALARIASIM=<checkout>/.venv/bin/malariasim` (or put `malariasim` on the `PATH`).
+   Without either, the app runs `malariasim` from the `PATH`.
+3. Point it at the data: `MAL_UI_DATA_ROOT=<dir>` (default `~/.cache/malariasentinel/data`). Download the `accra-coastal-test`
+   AOI there with `malariasim download` as described in the Data section above.
+
+Environment overrides, all optional: `MAL_ABM_CAPI_LIB` (another build of the engine library; it wins over the bundled one),
+`MAL_MODEL_CONSTANTS`, `MAL_ABM_CONSTANTS_DIR`, `GDAL_DATA`, `PROJ_DATA`.
+
+### Dependencies of the engine when building the release
+
+The workflow installs them on every runner; the same list applies to a local build of the library.
+
+- macOS (Homebrew): `cmake ninja gdal netcdf apache-arrow eigen nlohmann-json cli11 libomp googletest hdf5 proj dylibbundler`.
+  The libraries are relocated with `dylibbundler` and signed (ad hoc without a signing identity).
+- Linux (apt): `libgdal-dev libnetcdf-dev libeigen3-dev nlohmann-json3-dev libgtest-dev patchelf`, Tauri's
+  `libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev`, and
+  Arrow and Parquet (`libarrow-dev libparquet-dev`) from the Apache APT repository, since Ubuntu does not package them.
+  The libraries are relocated with `patchelf` (`$ORIGIN`).
+- Windows (vcpkg, best effort): `gdal netcdf-c arrow[parquet] eigen3 nlohmann-json gtest`, triplet `x64-windows-release`;
+  the DLLs of that triplet are copied next to the engine library.
+
+The Rust toolchain is pinned to 1.92.0 (as in `docker/Dockerfile`), Node to 24 (the frontend build runs `.ts` files),
+and the Tauri CLI to 2.13.1 (the version of the `tauri` crate in `Cargo.lock`).
+
+### Signing and notarization (not configured)
+
+No secret exists yet, so the bundles are unsigned: Gatekeeper and SmartScreen warn on the first launch. The build job
+has the Apple variables commented out, with the secrets they need (`APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`,
+`APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`). The Windows signing command has no slot yet.
+The workflow never uses a token beyond the release job's `contents: write`.
+
+### Testing the Linux job locally
+
+The Linux job runs in a container with `act` (`brew install act`), on the `catthehacker/ubuntu:act-24.04` image (the
+runner's Ubuntu release, linux/arm64 on Apple Silicon). Because `act` mounts the local tree, run a copy of the workflow
+without its checkout step, for example:
+
+```bash
+act workflow_dispatch -W <copy-of-the-workflow.yml> -j build --matrix name:linux-x64 --input version=0.0.2 \
+  -P ubuntu-24.04=catthehacker/ubuntu:act-24.04 --container-architecture linux/arm64
+```
+
+### Limitations
+
+- The macOS and Linux bundles are unsigned, and the release is a draft that a person publishes.
+- The Windows job and the best-effort platforms (macOS x64, Linux arm64) have not run in CI yet: their steps are written
+  and linted, but not executed. The Windows build depends on vcpkg building Arrow and GDAL from source.
+- The Homebrew and apt packages are not pinned: the engine is built against whatever version the runner provides that day.
+- The macOS bundle is about 1 GB before compression: Homebrew's GDAL pulls in a large dependency tree (SFCGAL, poppler,
+  x265, ...), and the bundle carries all of it. Trimming it needs a GDAL build with fewer drivers.
+- The Rust tests (`src-tauri/tests`) are not run by the release workflow; the frontend tests are.
+- The window is a native app: the `[UI]` scenarios run only in the Linux container (see above).
+- `macos-15-intel` and `ubuntu-24.04-arm` are GitHub-hosted runner labels that depend on the account's plan and
+  availability; a missing runner makes its job fail, which the best-effort status tolerates.
+- The app has no auto-update.
 - Build outputs are not tied to the source files. Every run of the script rebuilds incrementally, so changes are picked
   up, but a clean machine needs the first full build (several minutes: the C++ engine and the Rust dependencies dominate).
 - `[UI]` scenarios cannot run on macOS (see above).
