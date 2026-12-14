@@ -445,7 +445,7 @@ And the rejected change is not in it
 
 **L43: un rechazo no impide ediciones válidas posteriores del estado inicial**
 ```gherkin
-Given a live simulation at day 0
+Given a live simulation at day 0 with transmission enabled
 When I try to remove a person, which is rejected
 And I then set the initial infectious fraction of the mosquitoes to 0.05
 Then that change is accepted
@@ -614,3 +614,4 @@ Avance de un día; velocidad de reproducción; AOI grande (rendimiento del zoom)
 | 2026-12-13 | L1 | `Given a 10x10 synthetic region, seed 20261117, 30 days, 1 thread` | `Given the region accra-coastal-test, seed 20261117, 30 days, 1 thread` | Resto de la sustitución de región de la v3; detectado por la segunda revisión Goldfish. Aprobado por el autor |
 | 2026-12-13 | L42 | "I add 5 mosquitoes" con 2 entradas esperadas, ambiguo frente a L37 | "I add 5 mosquitoes in one action"; la adición de los 5 es **una** entrada de la lista | L37 coloca cada mosquito con el ratón; una acción con 5 posiciones es un cambio. Aprobado por el autor |
 | 2026-12-13 | L37 | "I add 5 female mosquitoes ... choosing for each a position" (sin definir si es una o cinco acciones) | "... in one action ..."; añadir mosquitos es una acción con una o varias posiciones y genera una entrada en la lista de cambios | Deja L37 coherente con L42; señalado por la revisión Goldfish del diff de las enmiendas. Aprobado por el autor |
+| 2026-12-14 | L43 | `Given a live simulation at day 0` (opciones por defecto, sin transmisión) | `Given a live simulation at day 0 with transmission enabled` | Con el modelo de transmisión apagado el motor rechaza editar la fracción infecciosa inicial (`the transmission model is off`), así que el Then no podía cumplirse. Aprobado por el autor |

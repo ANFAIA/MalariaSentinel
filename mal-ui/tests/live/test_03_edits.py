@@ -188,12 +188,12 @@ def test_L42_the_change_list_has_the_accepted_ones_in_order(w):
 @pytest.mark.ui
 def test_L43_a_rejection_does_not_block_later_valid_initial_edits(w):
     """L43: a rejection does not stop later valid edits of the initial state
-    Given a live simulation at day 0
+    Given a live simulation at day 0 with transmission enabled
     When I try to remove a person, which is rejected
     And I then set the initial infectious fraction of the mosquitoes to 0.05
     Then that change is accepted
     """
-    given_live_simulation(w, state="idle")
+    given_live_simulation(w, given_options(w, enable_transmission=True), state="idle")
     cell = given_cell_with_person(w)
     when_zoom_on(w, (cell[0], cell[0]), (cell[1], cell[1]))
     when_remove(w, "person", read_listed(w, "person")[0]["id"])
