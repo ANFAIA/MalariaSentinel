@@ -166,13 +166,17 @@ function basemap(ctx: Ctx, rect: Rect, s: number, b: ViewBounds): void {
   ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
   ctx.strokeStyle = PAL.cellLine;
   ctx.lineWidth = 1;
+  basemapLines(ctx, rect, s, b);
+}
+
+/** The thin lines between the cells of the view. */
+function basemapLines(ctx: Ctx, rect: Rect, s: number, b: ViewBounds): void {
   const nc = b.c1 - b.c0 + 1, nr = b.r1 - b.r0 + 1;
-  if (s >= 4) {
-    ctx.beginPath();
-    for (let i = 0; i <= nc; i++) { const x = Math.round(rect.x + i * s) + 0.5; ctx.moveTo(x, rect.y); ctx.lineTo(x, rect.y + rect.h); }
-    for (let j = 0; j <= nr; j++) { const y = Math.round(rect.y + j * s) + 0.5; ctx.moveTo(rect.x, y); ctx.lineTo(rect.x + rect.w, y); }
-    ctx.stroke();
-  }
+  if (s < 4) return;
+  ctx.beginPath();
+  for (let i = 0; i <= nc; i++) { const x = Math.round(rect.x + i * s) + 0.5; ctx.moveTo(x, rect.y); ctx.lineTo(x, rect.y + rect.h); }
+  for (let j = 0; j <= nr; j++) { const y = Math.round(rect.y + j * s) + 0.5; ctx.moveTo(rect.x, y); ctx.lineTo(rect.x + rect.w, y); }
+  ctx.stroke();
 }
 
 /** The density map: adults per km2 on the fixed log scale, every cell of the view (the basemap where there are none). */
@@ -189,24 +193,31 @@ export function drawDensity(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, cell
 }
 
 /** The breeding-water map of the base view: share of wet pools per cell; a dot where the cell holds immatures. */
+/** The wet share of a cell as a colour of one blue ramp: 0 = pale, 1 = intense. */
+export function waterColor(share: number): string {
+  return mix([219, 233, 247], [8, 48, 107], Math.min(1, Math.max(0, share)));
+}
+
+/** The breeding-water map of the base view: the blue of each cell is its share of wet pools; no pools = dark grey. */
 export function drawWater(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, layers: Layers | null, w: number, h: number): void {
   clear(ctx, w, h);
-  basemap(ctx, rect, s, b);
+  ctx.fillStyle = "#262a31";
+  ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
   for (const [row, col, pools, wet, imm] of layers?.pools ?? []) {
     if (row < b.r0 || row > b.r1 || col < b.c0 || col > b.c1 || pools <= 0) continue;
     const x = rect.x + (col - b.c0) * s, y = rect.y + (row - b.r0) * s;
-    // a stacked bar: sand for the dry share, blue for the wet share (the bar's length is the share, not a grey blend)
-    ctx.fillStyle = PAL.sandDry;
+    ctx.fillStyle = waterColor(wet / pools);
     ctx.fillRect(x, y, s, s);
-    ctx.fillStyle = PAL.wet;
-    ctx.fillRect(x, y, s * (wet / pools), s);
-    if (imm > 0 && s >= 5) {
+    if (imm > 0 && s >= 8) {   // immatures: a small, quiet orange dot
       ctx.fillStyle = PAL.imm;
       ctx.beginPath();
-      ctx.arc(x + s / 2, y + s / 2, Math.max(1.5, Math.min(s / 5, 4)), 0, Math.PI * 2);
+      ctx.arc(x + s - 4, y + 4, Math.max(1.2, Math.min(s / 12, 2.5)), 0, Math.PI * 2);
       ctx.fill();
     }
   }
+  ctx.strokeStyle = PAL.cellLine;
+  ctx.lineWidth = 1;
+  basemapLines(ctx, rect, s, b);
 }
 
 /** The human layer of the transmission view: red for the infectious share of the people of a cell, yellow for exposed. */
@@ -252,7 +263,7 @@ function sizes(level: Level, s: number) {
 /** The radius of a pool in px, by its area: 1 m2 is the minimum that shows, 100 m2 and more the largest. */
 export function poolRadius(areaM2: number, level: Level): number {
   const a = Math.sqrt(Math.max(areaM2, 0));
-  return level === "cell" ? Math.min(10, Math.max(4, 0.9 * a + 2.5)) : Math.min(5, Math.max(2.5, 0.5 * a + 1.8));
+  return level === "cell" ? Math.min(8, Math.max(3, 0.6 * a + 2)) : Math.min(4, Math.max(2, 0.35 * a + 1.5));
 }
 
 /** The bin (px) inside which individuals are grouped: a seventh of a cell in one cell, a third of it in several. */
@@ -342,7 +353,7 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
   // 2. context: the breeding water (wet = filled blue, dry = hollow sand dashed) and the swarm sites (diamonds).
   // Crowded pools are a cluster, coloured by the share of wet ones.
   if (view.layers.has("pools")) {
-    const { singles, clusters } = groupPoints(P.pools, Math.max(binOf(level, s), 2 * sz.pool + 2));
+    const { singles, clusters } = groupPoints(P.pools, Math.max(binOf(level, s), 2 * sz.pool + 2), Infinity);
     const poolByKey = new Map(d.pools.map((p) => [`p:${p.id}`, p]));
     for (const c of clusters) {
       const wet = c.items.filter((q) => poolByKey.get(q.key)?.wet === true).length;
@@ -451,8 +462,8 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
   // 4. people: a square with its SEIR letter (without transmission they are all S). Clusters count them.
   if (view.layers.has("people")) {
     const people = P.people.map((p, i) => ({ ...p, state: d.people[i]!.state }));
-    const { singles, clusters } = groupPoints(people, binOf(level, s));
-    const half = level === "cell" ? 5.5 : 3.2;
+    const { singles, clusters } = groupPoints(people, binOf(level, s), Infinity);
+    const half = level === "cell" ? 5.5 : 2.2;   // smaller than the mosquitoes when several cells show: they are the subject
     for (const p of singles) {
       const state = (p as { state: string }).state;
       ctx.fillStyle = STATE_COLOUR[state] ?? PAL.seirS;
@@ -478,7 +489,7 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
   if (view.layers.has("mosquitoes")) {
     // the focused mosquito is never in a cluster: it is drawn alone, with its halo
     const focusPt = P.mos.find((p) => p.key === focusKey);
-    const { singles, clusters } = groupPoints(P.mos.filter((p) => p !== focusPt), binOf(level, s));
+    const { singles, clusters } = groupPoints(P.mos.filter((p) => p !== focusPt), binOf(level, s), Infinity);
     if (focusPt !== undefined) singles.push(focusPt);
     for (const p of singles) drawMosquito(ctx, p.x, p.y, p.m!, sz.mos, focusKey === p.key || focusMos.has(p.m!.id));
     for (const c of clusters) drawCluster(ctx, c.x, c.y, c.items.length, "#c9d1dd", "disc", level);
@@ -491,7 +502,7 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
       return hit === undefined ? null : { x: hit.x, y: hit.y, r };
     };
     const halo = pick(P.mos, sz.mos + 3)
-      ?? pick(P.people, (level === "cell" ? 5.5 : 3.2) + 3)
+      ?? pick(P.people, (level === "cell" ? 5.5 : 2.2) + 3)
       ?? pick(P.swarms, Math.max(4, sz.mos * 1.6) + 4)
       ?? (() => {
         const pool = d.pools.find((p) => `p:${p.id}` === focusKey);
@@ -650,182 +661,228 @@ export function hitDetail(rect: Rect, s: number, b: ViewBounds, d: Detail, level
 }
 
 // ---------------------------------------------------------------------------------------------
-// Panels: the series of the GIF, on a canvas strip under the maps
+// Panels: the series of the GIF, on a canvas strip under the maps. Every line ends with its current value; a pointer
+// over a panel draws a guide at its day and a tooltip with the exact value of each series that day (panelTip).
 
-interface Series { name: string; color: string; values: (number | null)[] }
+type Kind = "line" | "bar";
+interface Ser {
+  name: string; color: string; kind: Kind; values: (number | null)[];
+  fmt: (v: number) => string; unit: (v: number) => number;     // unit: value in [0, 1] on the panel's axis
+}
+interface PanelBox { title: string; r: Rect; start: number; n: number; series: Ser[] }
 
-/** A line on a log10 axis from 1 to the largest value of the series (the GIF's population curves). */
-function logAxis(values: readonly (number | null)[]): { top: number } {
-  const max = values.reduce<number>((m, v) => (v !== null && v > 0 ? Math.max(m, v) : m), 1);
-  return { top: Math.max(1, Math.ceil(Math.log10(max))) };
+let laidOut: { panels: PanelBox[]; plots: Rect[]; history: readonly Summary[] } | null = null;
+
+const fmtInt = (v: number): string => Math.round(v).toLocaleString("en-US");
+const fmt1 = (v: number): string => v.toFixed(1);
+const logUnit = (top: number) => (v: number): number => Math.min(1, Math.log10(Math.max(v, 1)) / top);
+
+/** The x of day index `i` on a panel's plot (the plot has the panel's own days from `start`). */
+function xOf(p: PanelBox, plot: Rect, i: number): number {
+  const k = i - p.start;
+  return p.n <= 1 ? plot.x + plot.w / 2 : plot.x + 6 + (k / (p.n - 1)) * (plot.w - 12);
 }
 
-function key(ctx: Ctx, x: number, y: number, series: readonly Series[]): void {
-  ctx.font = "12px system-ui, sans-serif";
-  let cx = x;
-  for (const sr of series) {
-    ctx.fillStyle = sr.color;
-    ctx.fillRect(cx, y - 8, 10, 10);
-    ctx.fillStyle = PAL.dim;
-    ctx.fillText(sr.name, cx + 14, y);
-    cx += 14 + ctx.measureText(sr.name).width + 14;
-  }
-}
-
-function panelFrame(ctx: Ctx, r: Rect, title: string): void {
+function drawPanel(ctx: Ctx, p: PanelBox, plot: Rect, hover: number | null): void {
   ctx.fillStyle = PAL.panel;
-  ctx.fillRect(r.x, r.y, r.w, r.h);
+  ctx.fillRect(p.r.x, p.r.y, p.r.w, p.r.h);
   ctx.strokeStyle = PAL.panelBorder;
   ctx.lineWidth = 1;
-  ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+  ctx.strokeRect(p.r.x + 0.5, p.r.y + 0.5, p.r.w - 1, p.r.h - 1);
   ctx.fillStyle = PAL.text;
   ctx.font = "600 13px system-ui, sans-serif";
-  ctx.fillText(title, r.x + 10, r.y + 18);
-}
-
-function lineOn(ctx: Ctx, r: Rect, values: readonly (number | null)[], toUnit: (v: number) => number, color: string): void {
-  const n = values.length;
-  if (n === 0) return;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
-  ctx.lineJoin = "round";
-  ctx.beginPath();
-  let open = false;
-  values.forEach((v, i) => {
-    if (v === null || !Number.isFinite(v)) { open = false; return; }
-    const x = n <= 1 ? r.x + r.w / 2 : r.x + 8 + (i / (n - 1)) * (r.w - 16);
-    const y = r.y + r.h - 6 - toUnit(v) * (r.h - 40);
-    if (open) ctx.lineTo(x, y); else ctx.moveTo(x, y);
-    open = true;
-  });
-  ctx.stroke();
-}
-
-/** The population panel: adults, eggs, larvae and pupae on one log axis from 1 (the GIF's curves). */
-function populationPanel(ctx: Ctx, r: Rect, history: readonly Summary[]): void {
-  panelFrame(ctx, r, "Population");
-  const adults = history.map((h) => h.females + h.males);
-  const series: Series[] = [
-    { name: "adults", color: PAL.adult, values: adults },
-    { name: "eggs", color: PAL.egg, values: history.map((h) => h.eggs) },
-    { name: "larvae", color: PAL.larva, values: history.map((h) => h.larvae) },
-    { name: "pupae", color: PAL.pupa, values: history.map((h) => h.pupae) },
-  ];
-  key(ctx, r.x + 10, r.y + 36, series);
-  if (history.length === 0) {
+  ctx.fillText(p.title, p.r.x + 10, p.r.y + 18);
+  // the key: each series by its colour and name
+  let kx = p.r.x + 10;
+  ctx.font = "12px system-ui, sans-serif";
+  for (const sr of p.series) {
+    ctx.fillStyle = sr.color;
+    ctx.fillRect(kx, p.r.y + 28, 10, 10);
+    ctx.fillStyle = PAL.dim;
+    ctx.fillText(sr.name, kx + 14, p.r.y + 37);
+    kx += 14 + ctx.measureText(sr.name).width + 14;
+  }
+  if (p.n === 0 || p.series.every((s) => s.values.every((v) => v === null))) {
     ctx.fillStyle = PAL.dim;
     ctx.font = "12px system-ui, sans-serif";
-    ctx.fillText("no completed day yet", r.x + 10, r.y + r.h / 2);
+    ctx.fillText("no completed day yet", p.r.x + 10, p.r.y + p.r.h / 2 + 10);
     return;
   }
-  const all = series.flatMap((sr) => sr.values);
-  const top = logAxis(all).top;
-  const toUnit = (v: number): number => Math.min(1, Math.log10(Math.max(v, 1)) / top);
-  const plot: Rect = { x: r.x, y: r.y + 46, w: r.w, h: r.h - 46 };
-  ctx.fillStyle = PAL.dim;
-  ctx.font = "11px system-ui, sans-serif";
-  ctx.fillText(`max ${shortCount(10 ** top)}`, r.x + r.w - 80, r.y + 36);
-  for (const sr of series) lineOn(ctx, plot, sr.values, toUnit, sr.color);
-}
-
-/** The weather panel: rain bars (mm) and the temperature line (C) over the last 90 days (the GIF's strip). */
-function weatherPanel(ctx: Ctx, r: Rect, history: readonly Summary[]): void {
-  panelFrame(ctx, r, "Weather, last 90 days");
-  const days = history.slice(-90);
-  const rain = days.map((h) => h.rain_mm);
-  const temp = days.map((h) => h.temperature_c);
-  const series: Series[] = [
-    { name: "rain mm", color: PAL.rain, values: rain },
-    { name: "temperature C", color: PAL.temp, values: temp },
-  ];
-  key(ctx, r.x + 10, r.y + 36, series);
-  if (days.length === 0) {
-    ctx.fillStyle = PAL.dim;
-    ctx.font = "12px system-ui, sans-serif";
-    ctx.fillText("no completed day yet", r.x + 10, r.y + r.h / 2);
-    return;
+  // bars first, then the lines, then the end values and the guide of the hovered day
+  for (const sr of p.series.filter((s) => s.kind === "bar")) {
+    const bw = Math.max(1, (plot.w - 12) / Math.max(p.n, 1) - 1);
+    ctx.fillStyle = sr.color;
+    sr.values.forEach((v, k) => {
+      if (v === null) return;
+      const x = xOf(p, plot, p.start + k) - bw / 2;
+      const bh = Math.max(0, sr.unit(v)) * (plot.h - 8);
+      ctx.fillRect(x, plot.y + plot.h - 4 - bh, bw, bh);
+    });
   }
-  const plot: Rect = { x: r.x, y: r.y + 46, w: r.w, h: r.h - 46 };
-  const rainMax = Math.max(1, ...rain.map((v) => v ?? 0));
-  const barW = Math.max(1, (plot.w - 16) / Math.max(days.length, 1) - 1);
-  ctx.fillStyle = PAL.rain;
-  days.forEach((h, i) => {
-    if (h.rain_mm === null) return;
-    const x = plot.x + 8 + (i / Math.max(days.length - 1, 1)) * (plot.w - 16 - barW);
-    const bh = (h.rain_mm / rainMax) * (plot.h - 10) * 0.6;
-    ctx.fillRect(x, plot.y + plot.h - 6 - bh, barW, bh);
-  });
-  const tv = temp.filter((v): v is number => v !== null);
-  if (tv.length > 0) {
-    const lo = Math.min(...tv), hi = Math.max(...tv);
-    const span = Math.max(hi - lo, 1);
-    lineOn(ctx, plot, temp, (v) => (v - lo) / span, PAL.temp);
-  }
-}
-
-/** The transmission panels: human SEIR on a log axis, bites per day, infectious females (viz_tx.cpp). */
-function transmissionPanels(ctx: Ctx, rs: [Rect, Rect, Rect], history: readonly Summary[]): void {
-  const tx = history.map((h) => h.transmission);
-  const [seirR, bitesR, vecR] = rs;
-  panelFrame(ctx, seirR, "Human SEIR");
-  panelFrame(ctx, bitesR, "Bites per day");
-  panelFrame(ctx, vecR, "Infectious females");
-  if (history.length === 0 || tx.every((t) => t === null)) {
-    for (const r of rs) {
-      ctx.fillStyle = PAL.dim;
-      ctx.font = "12px system-ui, sans-serif";
-      ctx.fillText("no completed day yet", r.x + 10, r.y + r.h / 2);
+  const pointAt = (sr: Ser, k: number): [number, number] | null => {
+    const v = sr.values[k];
+    if (v === null || v === undefined) return null;
+    return [xOf(p, plot, p.start + k), plot.y + plot.h - 4 - sr.unit(v) * (plot.h - 8)];
+  };
+  const ends: { text: string; color: string; x: number; y: number }[] = [];
+  for (const sr of p.series.filter((s) => s.kind === "line")) {
+    ctx.strokeStyle = sr.color;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    let open = false;
+    sr.values.forEach((_, k) => {
+      const pt = pointAt(sr, k);
+      if (pt === null) { open = false; return; }
+      if (open) ctx.lineTo(pt[0], pt[1]); else ctx.moveTo(pt[0], pt[1]);
+      open = true;
+    });
+    ctx.stroke();
+    // the current value, at the end of the line, in its colour
+    const last = sr.values.map((v, k) => (v === null ? -1 : k)).filter((k) => k >= 0).pop();
+    if (last !== undefined) {
+      const pt = pointAt(sr, last)!;
+      ends.push({ text: sr.fmt(sr.values[last]!), color: sr.color, x: pt[0], y: pt[1] });
     }
-    return;
   }
-  const seir: Series[] = [
-    { name: "S", color: PAL.seirS, values: tx.map((t) => t?.human_s ?? null) },
-    { name: "E", color: PAL.seirE, values: tx.map((t) => t?.human_e ?? null) },
-    { name: "I", color: PAL.seirI, values: tx.map((t) => t?.human_i ?? null) },
-    { name: "R", color: PAL.seirR, values: tx.map((t) => t?.human_r ?? null) },
-  ];
-  key(ctx, seirR.x + 10, seirR.y + 36, seir);
-  const seirTop = logAxis(seir.flatMap((sr) => sr.values)).top;
-  const seirPlot: Rect = { x: seirR.x, y: seirR.y + 46, w: seirR.w, h: seirR.h - 46 };
-  for (const sr of seir) lineOn(ctx, seirPlot, sr.values, (v) => Math.min(1, Math.log10(Math.max(v, 1)) / seirTop), sr.color);
-
-  key(ctx, bitesR.x + 10, bitesR.y + 36, [{ name: "bites", color: PAL.biteHuman, values: [] }]);
-  const bites = tx.map((t) => t?.bites ?? 0);
-  const bMax = Math.max(1, ...bites);
-  const bPlot: Rect = { x: bitesR.x, y: bitesR.y + 46, w: bitesR.w, h: bitesR.h - 46 };
-  ctx.fillStyle = PAL.biteHuman;
-  const bw = Math.max(1, (bPlot.w - 16) / Math.max(bites.length, 1) - 1);
-  bites.forEach((v, i) => {
-    const x = bPlot.x + 8 + (i / Math.max(bites.length - 1, 1)) * (bPlot.w - 16 - bw);
-    const bh = (v / bMax) * (bPlot.h - 10);
-    ctx.fillRect(x, bPlot.y + bPlot.h - 6 - bh, bw, bh);
-  });
-
-  key(ctx, vecR.x + 10, vecR.y + 36, [{ name: "infectious females", color: PAL.infectious, values: [] }]);
-  const vi = tx.map((t) => t?.vector_i ?? null);
-  const vMax = Math.max(1, ...vi.map((v) => v ?? 0));
-  lineOn(ctx, { x: vecR.x, y: vecR.y + 46, w: vecR.w, h: vecR.h - 46 }, vi, (v) => v / vMax, PAL.infectious);
+  // the end values, pushed apart so that two close lines keep both numbers readable
+  ends.sort((a, b) => a.y - b.y);
+  for (let k = 1; k < ends.length; k++) ends[k]!.y = Math.max(ends[k]!.y, ends[k - 1]!.y + 12);
+  ctx.font = "bold 11px system-ui, sans-serif";
+  for (const e of ends) {
+    const tw = ctx.measureText(e.text).width;
+    ctx.fillStyle = e.color;
+    ctx.fillText(e.text, Math.min(e.x + 5, p.r.x + p.r.w - tw - 6), Math.min(e.y, plot.y + plot.h) + (e.y > plot.y + 10 ? 4 : 12));
+  }
+  for (const sr of p.series.filter((s) => s.kind === "bar")) {
+    const last = sr.values.map((v, k) => (v === null ? -1 : k)).filter((k) => k >= 0).pop();
+    if (last === undefined) continue;
+    const v = sr.values[last]!;
+    ctx.font = "bold 11px system-ui, sans-serif";
+    ctx.fillStyle = sr.color;
+    const tw = ctx.measureText(sr.fmt(v)).width;
+    ctx.fillText(sr.fmt(v), Math.min(xOf(p, plot, p.start + last) + 4, p.r.x + p.r.w - tw - 6), plot.y + 10);
+  }
+  if (hover !== null && hover >= p.start && hover < p.start + p.n) {
+    const gx = xOf(p, plot, hover);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(gx + 0.5, plot.y);
+    ctx.lineTo(gx + 0.5, plot.y + plot.h);
+    ctx.stroke();
+    for (const sr of p.series.filter((s) => s.kind === "line")) {
+      const pt = pointAt(sr, hover - p.start);
+      if (pt === null) continue;
+      ctx.beginPath();
+      ctx.arc(pt[0], pt[1], 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = sr.color;
+      ctx.fill();
+      ctx.strokeStyle = PAL.outline;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
 }
 
-/**
- * The strip of panels under the maps. Base view: population and weather side by side. Transmission view: the three
- * transmission panels. The same frame on every redraw; nothing is kept between frames.
- */
-export function drawPanels(ctx: Ctx, w: number, h: number, history: readonly Summary[], modality: Modality): void {
-  clear(ctx, w, h);
+/** The panels for a history: base (population, weather) or transmission (SEIR, bites, infectious females). */
+function buildPanels(history: readonly Summary[], modality: Modality, w: number, h: number): PanelBox[] {
+  const n = history.length;
   const gap = 8;
   if (modality === "transmission") {
     const pw = (w - 2 * gap) / 3;
-    const rs: [Rect, Rect, Rect] = [0, 1, 2].map((i) => ({ x: i * (pw + gap), y: 0, w: pw, h })) as [Rect, Rect, Rect];
-    transmissionPanels(ctx, rs, history);
-    return;
+    const tx = history.map((t) => t.transmission);
+    const top = Math.max(1, Math.ceil(Math.log10(Math.max(1, ...tx.flatMap((t) => (t ? [t.human_s, t.human_e, t.human_i, t.human_r] : [])), 1))));
+    return [
+      { title: "Human SEIR", r: { x: 0, y: 0, w: pw, h }, start: 0, n, series: [
+        { name: "S", color: PAL.seirS, kind: "line", values: tx.map((t) => t?.human_s ?? null), fmt: fmtInt, unit: logUnit(top) },
+        { name: "E", color: PAL.seirE, kind: "line", values: tx.map((t) => t?.human_e ?? null), fmt: fmtInt, unit: logUnit(top) },
+        { name: "I", color: PAL.seirI, kind: "line", values: tx.map((t) => t?.human_i ?? null), fmt: fmtInt, unit: logUnit(top) },
+        { name: "R", color: PAL.seirR, kind: "line", values: tx.map((t) => t?.human_r ?? null), fmt: fmtInt, unit: logUnit(top) },
+      ] },
+      { title: "Bites per day", r: { x: pw + gap, y: 0, w: pw, h }, start: 0, n, series: [
+        { name: "bites", color: PAL.biteHuman, kind: "bar", values: tx.map((t) => t?.bites ?? null), fmt: fmtInt,
+          unit: (v) => v / Math.max(1, ...tx.map((t) => t?.bites ?? 0)) },
+      ] },
+      { title: "Infectious females", r: { x: 2 * (pw + gap), y: 0, w: pw, h }, start: 0, n, series: [
+        { name: "infectious females", color: PAL.infectious, kind: "line", values: tx.map((t) => t?.vector_i ?? null), fmt: fmtInt,
+          unit: (v) => v / Math.max(1, ...tx.map((t) => t?.vector_i ?? 0)) },
+      ] },
+    ];
   }
   const pw = (w - gap) * 0.6;
-  populationPanel(ctx, { x: 0, y: 0, w: pw, h }, history);
-  weatherPanel(ctx, { x: pw + gap, y: 0, w: w - pw - gap, h }, history);
+  const adults = history.map((h2) => h2.females + h2.males);
+  const top = Math.max(1, Math.ceil(Math.log10(Math.max(1, ...adults, ...history.flatMap((h2) => [h2.eggs, h2.larvae, h2.pupae])))));
+  const days = history.slice(-90);
+  const start = n - days.length;
+  const rainMax = Math.max(1, ...days.map((h2) => h2.rain_mm ?? 0));
+  const tv = days.map((h2) => h2.temperature_c).filter((v): v is number => v !== null);
+  const lo = tv.length ? Math.min(...tv) : 0, hi = tv.length ? Math.max(...tv) : 1, span = Math.max(hi - lo, 1);
+  return [
+    { title: "Population", r: { x: 0, y: 0, w: pw, h }, start: 0, n, series: [
+      { name: "adults", color: PAL.adult, kind: "line", values: adults, fmt: fmtInt, unit: logUnit(top) },
+      { name: "eggs", color: PAL.egg, kind: "line", values: history.map((h2) => h2.eggs), fmt: fmtInt, unit: logUnit(top) },
+      { name: "larvae", color: PAL.larva, kind: "line", values: history.map((h2) => h2.larvae), fmt: fmtInt, unit: logUnit(top) },
+      { name: "pupae", color: PAL.pupa, kind: "line", values: history.map((h2) => h2.pupae), fmt: fmtInt, unit: logUnit(top) },
+    ] },
+    { title: "Weather, last 90 days", r: { x: pw + gap, y: 0, w: w - pw - gap, h }, start, n: days.length, series: [
+      { name: "rain", color: PAL.rain, kind: "bar", values: days.map((h2) => h2.rain_mm), fmt: (v) => `${fmt1(v)} mm`, unit: (v) => v / rainMax },
+      { name: "temperature", color: PAL.temp, kind: "line", values: days.map((h2) => h2.temperature_c),
+        fmt: (v) => `${fmt1(v)} °C`, unit: (v) => (v - lo) / span },
+    ] },
+  ];
+}
+
+/** The plot area of a panel (below its title and key). */
+const plotOf = (p: PanelBox): Rect => ({ x: p.r.x, y: p.r.y + 46, w: p.r.w, h: p.r.h - 46 });
+
+/**
+ * The strip of panels under the maps. `hover` is the day index of the pointer (history index), or null. The layout is
+ * kept for panelTip.
+ */
+export function drawPanels(ctx: Ctx, w: number, h: number, history: readonly Summary[], modality: Modality,
+  hover: number | null = null): void {
+  clear(ctx, w, h);
+  const panels = buildPanels(history, modality, w, h);
+  laidOut = { panels, plots: panels.map(plotOf), history };
+  panels.forEach((p, k) => drawPanel(ctx, p, laidOut!.plots[k]!, hover));
+}
+
+/** The day under a pointer x (canvas px) and the exact values of that day, or null when no day is there. */
+export function panelTip(px: number): { index: number; lines: string[] } | null {
+  if (laidOut === null || laidOut.history.length === 0) return null;
+  const k = laidOut.plots.findIndex((pl) => px >= pl.x && px <= pl.x + pl.w);
+  if (k < 0) return null;
+  const p = laidOut.panels[k]!;
+  if (p.n === 0) return null;
+  const plot = laidOut.plots[k]!;
+  const f = p.n <= 1 ? 0 : Math.round(((px - plot.x - 6) / (plot.w - 12)) * (p.n - 1));
+  const index = p.start + Math.min(p.n - 1, Math.max(0, f));
+  const lines = [`day ${laidOut.history[index]?.day ?? index + 1}`];
+  for (const pan of laidOut.panels) {
+    for (const sr of pan.series) {
+      const v = sr.values[index - pan.start];
+      if (v === null || v === undefined) continue;
+      lines.push(`${sr.name}: ${sr.fmt(v)}`);
+    }
+  }
+  return { index, lines };
 }
 
 /** The colour ramp of the density legend (CSS gradient stops) and its decade ticks. */
 export function densityRamp(steps = 7): string[] {
   return Array.from({ length: steps }, (_, i) => viridis(i / (steps - 1)));
+}
+
+/** The note of a sampled view: how many of each kind are drawn (the engine lists at most the limit of each kind). */
+export function sampleNote(d: Detail): string | null {
+  const parts: string[] = [];
+  const kinds: [string, number, number][] = [
+    ["mosquitoes", d.mosquitoes.length, d.mosquitoes_total], ["people", d.people.length, d.people_total],
+    ["pools", d.pools.length, d.pools_total], ["bites", d.bites.length, d.bites_total],
+  ];
+  for (const [name, shown, total] of kinds) {
+    if (total > shown) parts.push(`${name} ${shown.toLocaleString("en-US")} of ${total.toLocaleString("en-US")}`);
+  }
+  return parts.length === 0 ? null : `Showing ${parts.join(", ")}.`;
 }
