@@ -215,12 +215,19 @@ The workflow never uses a token beyond the release job's `contents: write`.
 
 The Linux job runs in a container with `act` (`brew install act`), on the `catthehacker/ubuntu:act-24.04` image (the
 runner's Ubuntu release, linux/arm64 on Apple Silicon). Because `act` mounts the local tree, run a copy of the workflow
-without its checkout step, for example:
+without its checkout step, and with `--bind` so the container sees the repository at its host path (without it the
+build step cannot find `mal-core`). The upload step is skipped in that copy only (`if: ${{ !env.ACT }}`): act's local
+artifact service times out on upload. The bundles then stay in `mal-ui/` outputs (`dist/`, gitignored locally by
+removing it after the run). For example:
 
 ```bash
-act workflow_dispatch -W <copy-of-the-workflow.yml> -j build --matrix name:linux-x64 --input version=0.0.2 \
+act workflow_dispatch --bind -W <copy-of-the-workflow.yml> -j build --matrix name:linux-x64 --input version=0.0.2 \
   -P ubuntu-24.04=catthehacker/ubuntu:act-24.04 --container-architecture linux/arm64
 ```
+
+The linux-arm64 entry runs the same way with `--matrix name:linux-arm64 -P ubuntu-24.04-arm=catthehacker/ubuntu:act-24.04`.
+Both passed (exit 0) with a deb and an AppImage produced. Both ran in arm64 containers, so the linux-x64 entry validates
+its steps but produces an aarch64 bundle; an x86_64 bundle needs an x86_64 runner (ubuntu-24.04).
 
 ### Limitations
 
