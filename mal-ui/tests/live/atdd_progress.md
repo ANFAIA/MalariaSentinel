@@ -222,3 +222,21 @@ parametrised). Frontend `npm test`: 42 pass. `cargo test` in `mal-ui/src-tauri`:
 - Container results: `run-scenarios.sh -s -k "L2_"` 3 passed (the log shows the close path per case, e.g.
   `processes ended in 2.08 s; still alive: none` for running); `-k "L3_ or L7_"` 2 passed; `cargo test --test backend close_is`
   1 passed. Limitation: the headless fallback path was not run in the container (DISPLAY is always set there).
+
+## L45 and L46 amendment (2026-12-14): green, level [UI]
+
+- Amendment approved by the author (plan section 8, rows L45 and L46, 2026-12-14). Gherkin of both changed; the
+  Given of L45 now uses uniform seeding and the largest population of days 1-3 as limit; L46 pauses at day 4.
+- Layer 3: `real_host.limit_that_breaks_on_day` returns `max(adults[:day-1])` and checks that day N exceeds it.
+- Layer 2: `dsl.then_daily_series_equal_reference(w, days)` compares the page's population series with the embedded
+  reference run (the last Then of L45 now reads the series, not the summary or the aborted day).
+- Container: `run-scenarios.sh -k "L45_ or L46_"`: 2 passed (270 s). The python step of `build-app.sh` had to be
+  re-run after a disk-full failure left `typer` truncated (`uv sync --all-packages --reinstall-package typer`).
+- Goldfish review of the amendment (egm-comprehension, diff of the amendment only): verdict "corregir". Not applied:
+  it touches the approved Gherkin, which needs the author's decision. Proposal for the author:
+  (a) L45 and L46 state seed 20261117, region accra-coastal-test and adult mosquitoes; "uniform seeding" and
+  "population limit" defined in section 1 or in the scenario's note;
+  (b) "more mosquitoes after day 4" says more than what (than the day-3 maximum), made explicit in the Given;
+  (c) "daily series" defined as the population series of the page (one point per completed day);
+  (d) "cell (4, 6)" with coordinates (row, column, base 0, section 3 of the plan).
+  Also: the status line cites L43 as amended on 2026-12-14; its §8 row was already there before this amendment.
