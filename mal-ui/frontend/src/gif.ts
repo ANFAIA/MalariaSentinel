@@ -195,8 +195,11 @@ export function drawWater(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, layers
   for (const [row, col, pools, wet, imm] of layers?.pools ?? []) {
     if (row < b.r0 || row > b.r1 || col < b.c0 || col > b.c1 || pools <= 0) continue;
     const x = rect.x + (col - b.c0) * s, y = rect.y + (row - b.r0) * s;
-    ctx.fillStyle = wetColor(wet / pools);
+    // a stacked bar: sand for the dry share, blue for the wet share (the bar's length is the share, not a grey blend)
+    ctx.fillStyle = PAL.sandDry;
     ctx.fillRect(x, y, s, s);
+    ctx.fillStyle = PAL.wet;
+    ctx.fillRect(x, y, s * (wet / pools), s);
     if (imm > 0 && s >= 5) {
       ctx.fillStyle = PAL.imm;
       ctx.beginPath();
@@ -244,6 +247,12 @@ function sizes(level: Level, s: number) {
   const base = level === "cell" ? SHAPE_R.cell : SHAPE_R.cells;
   const k = level === "cell" ? Math.min(1.3, Math.max(0.8, s / 170)) : 1;
   return { pool: base.pool * k, mos: base.mos * k, person: base.person * k };
+}
+
+/** The radius of a pool in px, by its area: 1 m2 is the minimum that shows, 100 m2 and more the largest. */
+export function poolRadius(areaM2: number, level: Level): number {
+  const a = Math.sqrt(Math.max(areaM2, 0));
+  return level === "cell" ? Math.min(10, Math.max(4, 0.9 * a + 2.5)) : Math.min(5, Math.max(2.5, 0.5 * a + 1.8));
 }
 
 /** The bin (px) inside which individuals are grouped: a seventh of a cell in one cell, a third of it in several. */
@@ -340,18 +349,17 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
       const r = Math.min(14, 4 + 2 * Math.log10(c.items.length + 1));
       ctx.beginPath();
       ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
-      ctx.globalAlpha = 0.45;
-      ctx.fillStyle = wet / c.items.length >= 0.5 ? PAL.wet : PAL.sandDry;
+      const wetCluster = wet / c.items.length >= 0.5;
+      ctx.fillStyle = wetCluster ? PAL.wet : PAL.sandDry;   // solid: a pool cluster is never see-through
       ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = "rgba(0, 0, 0, 0.5)";
-      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = wetCluster ? "#0a1a2e" : "#5b4a2a";
+      ctx.lineWidth = 1;
       ctx.stroke();
       if (r >= 8) {
         ctx.font = "bold 9px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillStyle = "#ffffff";
+        ctx.fillStyle = wetCluster ? "#ffffff" : "#1b1408";
         ctx.fillText(`x${c.items.length}`, c.x, c.y + 0.5);
         ctx.textAlign = "start";
         ctx.textBaseline = "alphabetic";
@@ -361,27 +369,20 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
       const p = poolByKey.get(q.key);
       if (p === undefined) continue;
       const [x, y] = pointIn(rect, s, b, p.cell, p.frac);
-      ctx.beginPath();
-      ctx.arc(x, y, sz.pool, 0, Math.PI * 2);
-      if (p.wet) {
-        ctx.globalAlpha = 0.5;
-        ctx.fillStyle = PAL.wet;
-        ctx.fill();
-        ctx.globalAlpha = 1;
-        ctx.strokeStyle = "rgba(120, 180, 240, 0.8)";
-      } else {
-        ctx.setLineDash([2, 2]);
-        ctx.strokeStyle = "rgba(222, 196, 140, 0.8)";
-      }
+      const r = poolRadius(p.area_m2, level);
+      ctx.fillStyle = p.wet ? PAL.wet : PAL.sandDry;
+      ctx.strokeStyle = p.wet ? "#0a1a2e" : "#5b4a2a";
       ctx.lineWidth = 1;
+      ctx.beginPath();
+      if (p.habitat === "urban") ctx.rect(x - r, y - r, 2 * r, 2 * r);   // urban containers: a square, the open ones a disc
+      else ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
-      ctx.setLineDash([]);
       if (p.eggs + p.larvae + p.pupae > 0) {
         ctx.beginPath();
-        ctx.arc(x, y, sz.pool + 2.5, 0, Math.PI * 2);
-        ctx.strokeStyle = PAL.imm;
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
+        ctx.arc(x, y, Math.max(1.6, r * 0.28), 0, Math.PI * 2);
+        ctx.fillStyle = PAL.imm;
+        ctx.fill();
       }
     }
   }
@@ -401,7 +402,10 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
       if (level === "cell") {
         ctx.font = "11px system-ui, sans-serif";
         ctx.fillStyle = PAL.male;
-        ctx.fillText(`swarm ${w.occupancy} males`, x + r + 3, y + 4);
+        const label = `swarm ${w.occupancy} males`;
+        const tw = ctx.measureText(label).width;
+        const lx = x + r + 3 + tw > rect.x + rect.w ? x - r - 3 - tw : x + r + 3;   // never past the map's edge
+        ctx.fillText(label, lx, y + 4);
       }
     }
   }
@@ -444,22 +448,24 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
     }
   }
 
-  // 4. people (transmission): squares by SEIR state, grouped when crowded
-  if (view.layers.has("people") && modality === "transmission") {
+  // 4. people: a square with its SEIR letter (without transmission they are all S). Clusters count them.
+  if (view.layers.has("people")) {
     const people = P.people.map((p, i) => ({ ...p, state: d.people[i]!.state }));
     const { singles, clusters } = groupPoints(people, binOf(level, s));
+    const half = level === "cell" ? 5.5 : 3.2;
     for (const p of singles) {
-      const r = sz.person;
-      ctx.fillStyle = STATE_COLOUR[(p as { state: string }).state] ?? PAL.seirS;
-      ctx.globalAlpha = 0.85;
-      ctx.fillRect(p.x - r, p.y - r, 2 * r, 2 * r);
-      ctx.globalAlpha = 1;
-      if (level === "cell" && r >= 4) {
-        ctx.font = `bold ${Math.round(r * 1.6)}px system-ui, sans-serif`;
-        ctx.fillStyle = "#0d0f13";
+      const state = (p as { state: string }).state;
+      ctx.fillStyle = STATE_COLOUR[state] ?? PAL.seirS;
+      ctx.fillRect(p.x - half, p.y - half, 2 * half, 2 * half);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = PAL.outline;
+      ctx.strokeRect(p.x - half, p.y - half, 2 * half, 2 * half);
+      if (level === "cell") {
+        ctx.font = "bold 8px system-ui, sans-serif";
+        ctx.fillStyle = "#0a0a0c";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(STATE_LETTER[(p as { state: string }).state] ?? "S", p.x, p.y + 0.5);
+        ctx.fillText(STATE_LETTER[state] ?? "S", p.x, p.y + 0.5);
         ctx.textAlign = "start";
         ctx.textBaseline = "alphabetic";
       }
@@ -478,13 +484,24 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
     for (const c of clusters) drawCluster(ctx, c.x, c.y, c.items.length, "#c9d1dd", "disc", level);
   }
 
-  // 6. the focused individual: a halo, so the eye finds it
+  // 6. the focused individual: a white ring just outside its own symbol (its size is not changed)
   if (focusKey !== null) {
-    const hit = P.mos.find((p) => p.key === focusKey) ?? P.pools.find((p) => p.key === focusKey)
-      ?? P.swarms.find((p) => p.key === focusKey) ?? P.people.find((p) => p.key === focusKey);
-    if (hit !== undefined) {
+    const pick = (pts: Point[], r: number) => {
+      const hit = pts.find((p) => p.key === focusKey);
+      return hit === undefined ? null : { x: hit.x, y: hit.y, r };
+    };
+    const halo = pick(P.mos, sz.mos + 3)
+      ?? pick(P.people, (level === "cell" ? 5.5 : 3.2) + 3)
+      ?? pick(P.swarms, Math.max(4, sz.mos * 1.6) + 4)
+      ?? (() => {
+        const pool = d.pools.find((p) => `p:${p.id}` === focusKey);
+        if (pool === undefined) return null;
+        const [x, y] = pointIn(rect, s, b, pool.cell, pool.frac);
+        return { x, y, r: poolRadius(pool.area_m2, level) + 3 };
+      })();
+    if (halo !== null) {
       ctx.beginPath();
-      ctx.arc(hit.x, hit.y, sz.mos * 2.2 + 3, 0, Math.PI * 2);
+      ctx.arc(halo.x, halo.y, halo.r, 0, Math.PI * 2);
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 1.5;
       ctx.stroke();

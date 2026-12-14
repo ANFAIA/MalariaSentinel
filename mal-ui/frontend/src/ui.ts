@@ -295,7 +295,9 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     return item;
   };
   zoomLegend.append(legendItem("female", "female (colour = state)"), legendItem("male", "male"), legendItem("infected", "infectious"), legendItem("wet", "wet pool"), legendItem("dry", "dry pool"), legendItem("swarm", "swarm site"), legendItem("cluster", "several here (xN)"), legendItem("person", "person: S E I R"), legendItem("flight", "flight / bite"));
-  const zoomHint = el(doc, "p", { class: "zoom-hint" }, "Hover an individual for its data; shift+click keeps it highlighted (Esc clears).");
+  const zoomHint = el(doc, "p", { class: "zoom-hint" },
+    "Pool size = its area: the smallest shown is 1 m², the largest 100 m² or more. Square = urban (closed) container. " +
+    "Hover an individual for its data; shift+click keeps it highlighted (Esc clears).");
   zoomPanel.append(layerGroup, zoomLegend, zoomHint);
   // the tooltip of the individual under the pointer (aria-hidden: the same facts are in the lists below)
   const zoomTip = el(doc, "div", { class: "zoom-tip", "aria-hidden": "true", hidden: true });
