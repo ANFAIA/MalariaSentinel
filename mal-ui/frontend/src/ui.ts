@@ -193,6 +193,10 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   placement.append(placementCell);
   const pendingList = el(doc, "ol", { "aria-label": "pending positions" });
   const changesList = el(doc, "ol", { "aria-label": "changes" });
+  // the empty states (N3): text shown where there is nothing yet; each is hidden when its content is there
+  const changesEmpty = el(doc, "p", { class: "empty" }, "No changes yet");
+  const mapEmpty = el(doc, "p", { class: "empty" }, "Launch a simulation to see the map");
+  const controlsHint = el(doc, "p", { class: "empty" }, "Launch a simulation to use Continue, Pause and the edit tools.");
   const alertSlot = el(doc, "div", { class: "alert-slot" });
   const summary = el(doc, "dl", { "aria-label": "now summary" });
   const grid = el(doc, "div", { role: "grid", "aria-label": "map" });
@@ -237,13 +241,13 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   left.append(el(doc, "h2", {}, "Launch"), notice, launchFold);
   const centre = el(doc, "section", { class: "centre" });
   const bar = el(doc, "div", { class: "toolbar" });
-  bar.append(status, alertSlot, controls, editTools);
+  bar.append(status, alertSlot, controls, controlsHint, editTools);
   const mapPanel = el(doc, "div", { class: "panel map-panel" });
-  mapPanel.append(el(doc, "h3", {}, "Map"), zoomBox, zoomSlot, stage, legendRow, placement, pendingList, individualsSlot);
+  mapPanel.append(el(doc, "h3", {}, "Map"), zoomBox, zoomSlot, mapEmpty, stage, legendRow, placement, pendingList, individualsSlot);
   centre.append(bar, constantForm, addForm, mapPanel);
   const right = el(doc, "section", { class: "panel side-panel" });
   right.append(el(doc, "h2", {}, "Now"), summary, el(doc, "h2", {}, "Series"), seriesBox,
-    el(doc, "h3", {}, "Changes"), changesList, el(doc, "h3", {}, "Options shown"), optionsShown);
+    el(doc, "h3", {}, "Changes"), changesList, changesEmpty, el(doc, "h3", {}, "Options shown"), optionsShown);
   const layout = el(doc, "div", { class: "layout" });
   layout.append(left, centre, right);
   root.replaceChildren(header, layout);
@@ -302,6 +306,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     status.setAttribute("data-days-total", String(current.days_total));
     status.textContent = current.state === "none" ? "No simulation" : `${current.state}: day ${current.day} of ${current.days_total}`;
     const o = offeredIn(current.state);
+    setHidden(controlsHint, current.state !== "none");
     if (!isEditable(current.state)) closeEditing();
     setOffered(continueBtn, o.continue);
     setOffered(pauseBtn, o.pause);
@@ -366,6 +371,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
         `day ${c.day}: ${what}`);
     });
     changesList.replaceChildren(...items);
+    setHidden(changesEmpty, items.length > 0);
   }
 
   function renderOptions(): void {
@@ -400,6 +406,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   /** The map as the backend sent it: only the cells in view (section 3 of the contract), in row order. */
   function renderMap(map: MapData | null, day: number): void {
     grid.setAttribute("data-day", String(day));
+    setHidden(mapEmpty, map !== null);
     if (map === null) {
       grid.removeAttribute("data-rows");
       grid.removeAttribute("data-cols");
@@ -626,6 +633,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     }
     section.append(el(doc, "h4", {}, "Mosquitoes"), mosquitoList, el(doc, "h4", {}, "People"), personList,
       el(doc, "h4", {}, "Pools"), poolList);
+    if (data.pools.length === 0) section.append(el(doc, "p", { class: "empty" }, "No pools in this cell"));
     const picked = selected === null ? undefined : data.mosquitoes.find((m) => m.id === selected?.id);
     if (picked !== undefined) section.append(mosquitoDetail(picked));
     individualsSlot.replaceChildren(section);

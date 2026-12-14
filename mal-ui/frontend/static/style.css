@@ -255,6 +255,8 @@ dl[aria-label="options shown"] > dd {
   font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.78rem; color: var(--muted);
   overflow-wrap: anywhere;
 }
+/* the empty states (N3): a line of text where a list or a map has nothing yet */
+p.empty { color: var(--muted); font-size: 0.86rem; margin: 0.4rem 0; overflow-wrap: anywhere; }
 [aria-label="changes"] { margin: 0; padding-left: 1.3rem; font-size: 0.86rem; max-height: 12rem; overflow-y: auto; }
 [aria-label="changes"] li { margin-bottom: 0.2rem; }
 [aria-label="individuals"] ul { padding-left: 1.1rem; font-size: 0.85rem; }
