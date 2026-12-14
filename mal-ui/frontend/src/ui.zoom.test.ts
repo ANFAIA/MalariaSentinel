@@ -49,7 +49,7 @@ test("U3: rows read backwards are refused with a message, the fields marked, and
   const alert = alertOf(p);
   assert.ok(alert, "an alert");
   assert.equal(alert.getAttribute("role"), "alert");
-  assert.equal(alert.textContent, "filas: el primer número debe ser menor o igual que el segundo");
+  assert.equal(alert.textContent, "rows: the first number must be less than or equal to the second");
   assert.equal(p.q(label("zoom rows from")).getAttribute("aria-invalid"), "true");
   assert.equal(p.q(label("zoom rows to")).getAttribute("aria-invalid"), "true");
   assert.equal(p.q(label("zoom columns from")).hasAttribute("aria-invalid"), false);
@@ -61,7 +61,7 @@ test("U3: columns read backwards get their own message", async () => {
   await launch(p);
   zoom(p, ["0", "1"], ["4", "2"]);
   await p.app.settled();
-  assert.equal(alertOf(p)?.textContent, "columnas: el primer número debe ser menor o igual que el segundo");
+  assert.equal(alertOf(p)?.textContent, "columns: the first number must be less than or equal to the second");
 });
 
 test("U3: a range that ends past the map is clipped to it, and the note says so", async () => {
@@ -71,7 +71,7 @@ test("U3: a range that ends past the map is clipped to it, and the note says so"
   await p.app.settled();
   assert.equal(alertOf(p), null, "not an error");
   assert.equal(p.all('[role="gridcell"]').length, 4, "rows 2 and 3, columns 0 and 1");
-  assert.equal(p.q(".zoom-note").textContent, "el rango se recorta al tamaño del territorio: filas 2 a 3");
+  assert.equal(p.q(".zoom-note").textContent, "the range is clipped to the size of the territory: rows 2 to 3");
 });
 
 test("U3: a range that starts past the map holds no cell, and the view says it is empty", async () => {
@@ -80,7 +80,7 @@ test("U3: a range that starts past the map holds no cell, and the view says it i
   zoom(p, ["6", "7"], ["0", "1"]);
   await p.app.settled();
   assert.equal(p.all('[role="gridcell"]').length, 0);
-  assert.match(p.q(".zoom-note").textContent ?? "", /^vista vacía: filas 6 a 7 fuera del territorio/);
+  assert.match(p.q(".zoom-note").textContent ?? "", /^empty view: rows 6 to 7 outside the territory/);
 });
 
 test("U3: a zoom that shows as asked has no message, and zooming out clears the note", async () => {

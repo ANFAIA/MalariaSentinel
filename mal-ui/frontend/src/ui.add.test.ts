@@ -29,10 +29,10 @@ test("U5: the hint asks for a cell, then names the row and column chosen", async
   await p.app.settled();
   p.q('[aria-label="edit tools"] [aria-label="add"]').click();
   await p.app.settled();
-  assert.equal(hint(p), "Elige una celda del mapa: haz clic en ella.");
+  assert.equal(hint(p), "Choose a cell on the map: click it.");
   (p.q('[role="gridcell"][data-row="0"][data-col="3"]')).click();
   await p.app.settled();
-  assert.equal(hint(p), "Celda fila 0, columna 3. Haz clic dentro de la celda para colocar cada posición.");
+  assert.equal(hint(p), "Cell row 0, column 3. Click inside the cell to place each position.");
 });
 
 test("U5: each position is listed in words by its third of the cell, and the hint counts them", async () => {
@@ -53,11 +53,11 @@ test("U5: each position is listed in words by its third of the cell, and the hin
     p.q('[aria-label="placement"]').dispatchEvent(ev);
   };
   click(50, 50);
-  assert.equal(p.all('[aria-label="pending positions"] li')[0]?.textContent, "posición 1, centro");
+  assert.equal(p.all('[aria-label="pending positions"] li')[0]?.textContent, "position 1, center");
   assert.equal(p.all('[aria-label="pending positions"] li')[0]?.getAttribute("data-fx"), "0.5000");
-  assert.equal(hint(p), "Celda fila 0, columna 3. 1 posición colocada. Haz clic dentro de la celda para añadir otra.");
+  assert.equal(hint(p), "Cell row 0, column 3. 1 position placed. Click inside the cell to add another.");
   click(5, 5);
   const items = p.all('[aria-label="pending positions"] li').map((li) => li.textContent);
-  assert.deepEqual(items, ["posición 1, centro", "posición 2, noroeste"]);
-  assert.equal(hint(p), "Celda fila 0, columna 3. 2 posiciones colocadas. Haz clic dentro de la celda para añadir otra.");
+  assert.deepEqual(items, ["position 1, center", "position 2, northwest"]);
+  assert.equal(hint(p), "Cell row 0, column 3. 2 positions placed. Click inside the cell to add another.");
 });

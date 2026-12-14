@@ -31,26 +31,34 @@ export function placeBubble(cell: Box, stage: Size, size: Size, gap = 10): Place
 }
 
 const POSITION_NAMES = [
-  ["noroeste", "norte", "noreste"],
-  ["oeste", "centro", "este"],
-  ["suroeste", "sur", "sureste"],
+  ["northwest", "north", "northeast"],
+  ["west", "center", "east"],
+  ["southwest", "south", "southeast"],
 ] as const;
 
 /** A position inside a cell (fractions from its north-west corner, `fy` from the north border) in words: its third. */
 export function describePosition(fx: number, fy: number): string {
   const col = clamp(Math.floor(fx * 3), 0, 2);
   const row = clamp(Math.floor(fy * 3), 0, 2);
-  return POSITION_NAMES[row]?.[col] ?? "centro";
+  return POSITION_NAMES[row]?.[col] ?? "center";
 }
 
-/** The accessible name of a grid cell: its row and column (the numbers of the zoom fields) and its adults. */
+/**
+ * The accessible name of a grid cell: its row and column (the numbers of the zoom fields) and its adults. The contract
+ * fixes this name (ui-contract.md section 4, the gridcell `aria-label`), so its words stay as they are.
+ */
 export function cellLabel(row: number, col: number, adults: number): string {
   return `fila ${row}, columna ${col}, ${adultsText(adults)}`;
 }
 
-/** `1 adulto`, `686 adultos`. */
+/** `1 adulto`, `686 adultos` (the accessible name of a cell, see `cellLabel`). */
 export function adultsText(adults: number): string {
   return `${adults} ${adults === 1 ? "adulto" : "adultos"}`;
+}
+
+/** The count of adults as the page shows it to the reader: `1 adult`, `686 adults`. */
+export function adultsWord(adults: number): string {
+  return `${adults} ${adults === 1 ? "adult" : "adults"}`;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cellLabel, describePosition, moveCell, placeBubble } from "./map-cells.ts";
+import { adultsWord, cellLabel, describePosition, moveCell, placeBubble } from "./map-cells.ts";
 
 const stage = { width: 400, height: 300 };
 const size = { width: 160, height: 120 };
@@ -42,11 +42,17 @@ test("U1: the tail is kept off the corners", () => {
 });
 
 test("U5/U1: a position is named by its third of the cell, in words", () => {
-  assert.equal(describePosition(0.49, 0.5), "centro");
-  assert.equal(describePosition(0.05, 0.05), "noroeste");
-  assert.equal(describePosition(0.95, 0.95), "sureste");
-  assert.equal(describePosition(0.95, 0.05), "noreste");
-  assert.equal(describePosition(0.5, 0.95), "sur");
+  assert.equal(describePosition(0.49, 0.5), "center");
+  assert.equal(describePosition(0.05, 0.05), "northwest");
+  assert.equal(describePosition(0.95, 0.95), "southeast");
+  assert.equal(describePosition(0.95, 0.05), "northeast");
+  assert.equal(describePosition(0.5, 0.95), "south");
+});
+
+test("U1: the page reads the adults of a cell in English, singular for one", () => {
+  assert.equal(adultsWord(686), "686 adults");
+  assert.equal(adultsWord(1), "1 adult");
+  assert.equal(adultsWord(0), "0 adults");
 });
 
 test("U2: a cell is named by its row, its column and its adults, singular for one", () => {

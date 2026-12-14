@@ -13,6 +13,6 @@ test("U6: the day field of 'continue until' has its visible words, and keeps its
   assert.equal(input.getAttribute("type"), "number");
   const label = input.closest("label");
   assert.ok(label, "inside a label");
-  assert.equal(label.textContent?.trim(), "hasta el día");
+  assert.equal(label.textContent?.trim(), "until day");
   assert.equal(label.closest('[aria-label="controls"]') !== null, true);
 });

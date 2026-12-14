@@ -51,9 +51,10 @@ test("U1: a click on a cell in view mode opens a menu with four actions, beside 
     [...box.querySelectorAll("button")].map((b) => b.getAttribute("data-action")),
     ["zoom", "individuals", "add", "close"],
   );
-  assert.equal(box.querySelector("button[data-action=zoom]")?.textContent, "Zoom a esta celda");
-  assert.equal(box.querySelector("button[data-action=add]")?.textContent, "Añadir aquí");
-  assert.equal(box.querySelector("button[data-action=close]")?.textContent, "Cerrar");
+  assert.equal(box.querySelector("button[data-action=zoom]")?.textContent, "Zoom to this cell");
+  assert.equal(box.querySelector("button[data-action=add]")?.textContent, "Add here");
+  assert.equal(box.querySelector("button[data-action=close]")?.textContent, "Close");
+  assert.equal(box.querySelector(".cell-menu-title")?.textContent, "row 1, column 2: 0 adults");
   assert.match(box.getAttribute("style") ?? "", /left:/);
   assert.ok(box.hasAttribute("data-side"));
 });
@@ -86,7 +87,7 @@ test("U1: Escape closes the menu and gives the focus back to its cell", async ()
   assert.equal(focusedCell, "2,3");
 });
 
-test("U1: Cerrar closes the menu and gives the focus back to its cell", async () => {
+test("U1: Close closes the menu and gives the focus back to its cell", async () => {
   const p = page();
   await launch(p);
   const c = cell(p, 0, 0);
@@ -98,7 +99,7 @@ test("U1: Cerrar closes the menu and gives the focus back to its cell", async ()
   assert.equal(focused, true);
 });
 
-test("U1: Añadir aquí opens the add mode with that cell chosen", async () => {
+test("U1: Add here opens the add mode with that cell chosen", async () => {
   const p = page();
   await launch(p);
   cell(p, 0, 3).click();
@@ -113,7 +114,7 @@ test("U1: Añadir aquí opens the add mode with that cell chosen", async () => {
   assert.equal(p.q('[role="grid"]').hasAttribute("data-zoomed"), true);
 });
 
-test("U1: Añadir aquí is not offered while the simulation runs (it is an edit)", async () => {
+test("U1: Add here is not offered while the simulation runs (it is an edit)", async () => {
   const p = page(200);
   await launch(p);
   cell(p, 1, 1).click();

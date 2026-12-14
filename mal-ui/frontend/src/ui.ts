@@ -7,7 +7,7 @@ import type {
 import { checkForm, FIELDS, formValuesFor, optionLabel, type Field, type FormError, type LaunchOptions } from "./options.ts";
 import { axisOf, cellColor, legendTicks, lineRuns, rampColors, type AxisKind } from "./chart.ts";
 import { View } from "./view.ts";
-import { adultsText, cellLabel, describePosition, moveCell, placeBubble } from "./map-cells.ts";
+import { adultsWord, cellLabel, describePosition, moveCell, placeBubble } from "./map-cells.ts";
 
 export { cellColor };
 
@@ -140,8 +140,8 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const untilInput = el(doc, "input", { type: "number", "aria-label": "continue until day", min: 1, step: 1 });
   const untilBtn = el(doc, "button", { type: "button", "aria-label": "continue until" }, "Continue until");
   const controls = el(doc, "div", { class: "controls", "aria-label": "controls" });
-  // the day field has its words (U6): "hasta el día"; its aria-label is the contract's, unchanged
-  const untilLabel = el(doc, "label", { class: "until" }, "hasta el día ");
+  // the day field has its words (U6): "until day"; its aria-label is the contract's, unchanged
+  const untilLabel = el(doc, "label", { class: "until" }, "until day ");
   untilLabel.append(untilInput);
   controls.append(continueBtn, pauseBtn, untilLabel, untilBtn);
   const editTools = el(doc, "div", { "aria-label": "edit tools" });
@@ -164,7 +164,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   kindSelect.append(el(doc, "option", { value: "mosquito" }, "mosquito"), el(doc, "option", { value: "pool" }, "pool"));
   const sexSelect = el(doc, "select", { "aria-label": "sex" });
   sexSelect.append(el(doc, "option", { value: "female" }, "female"), el(doc, "option", { value: "male" }, "male"));
-  const addHint = el(doc, "p", { class: "help" }, "Elige una celda del mapa: haz clic en ella.");
+  const addHint = el(doc, "p", { class: "help" }, "Choose a cell on the map: click it.");
   const cancelAdd = el(doc, "button", { type: "button", "aria-label": "cancel add" }, "Cancel");
   const confirmAdd = el(doc, "button", { type: "button", "aria-label": "confirm add" }, "Add");
   addForm.append(el(doc, "label", {}, "Kind "), kindSelect, el(doc, "label", {}, " Sex "), sexSelect, addHint,
@@ -322,11 +322,11 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
 
   /** The hint of the addition, by its state (U5): the cell to choose, then the positions to click inside it. */
   function addHintText(): string {
-    if (addCell === null) return "Elige una celda del mapa: haz clic en ella.";
-    const where = `Celda fila ${addCell[0]}, columna ${addCell[1]}.`;
+    if (addCell === null) return "Choose a cell on the map: click it.";
+    const where = `Cell row ${addCell[0]}, column ${addCell[1]}.`;
     const n = addPositions.length;
-    if (n === 0) return `${where} Haz clic dentro de la celda para colocar cada posición.`;
-    return `${where} ${n} ${n === 1 ? "posición colocada" : "posiciones colocadas"}. Haz clic dentro de la celda para añadir otra.`;
+    if (n === 0) return `${where} Click inside the cell to place each position.`;
+    return `${where} ${n} ${n === 1 ? "position placed" : "positions placed"}. Click inside the cell to add another.`;
   }
 
   /** The forms and the placement frame follow the edit state (they are hidden outside idle and paused). */
@@ -344,7 +344,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     }
     addHint.textContent = addHintText();
     pendingList.replaceChildren(...addPositions.map(([fx, fy], i) =>
-      el(doc, "li", { "data-fx": fx.toFixed(4), "data-fy": fy.toFixed(4) }, `posición ${i + 1}, ${describePosition(fx, fy)}`)));
+      el(doc, "li", { "data-fx": fx.toFixed(4), "data-fy": fy.toFixed(4) }, `position ${i + 1}, ${describePosition(fx, fy)}`)));
     pendingList.hidden = !(editing && addOpen && addCell !== null);
     // "add here" (U1) is offered while the state can be edited, as the edit tools are
     if (menu !== null) setHidden(menu.box.querySelector('[data-action="add"]'), !editing);
@@ -789,16 +789,16 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     const outCols = cols[0] > view.cols - 1;
     if (outRows || outCols) {
       const parts = [
-        ...(outRows ? [`filas ${rows[0]} a ${rows[1]}`] : []),
-        ...(outCols ? [`columnas ${cols[0]} a ${cols[1]}`] : []),
+        ...(outRows ? [`rows ${rows[0]} to ${rows[1]}`] : []),
+        ...(outCols ? [`columns ${cols[0]} to ${cols[1]}`] : []),
       ];
-      return `vista vacía: ${parts.join(" y ")} fuera del territorio (${view.rows} filas, ${view.cols} columnas)`;
+      return `empty view: ${parts.join(" and ")} outside the territory (${view.rows} rows, ${view.cols} columns)`;
     }
     const clipped = [
-      ...(rows[1] > view.rows - 1 ? [`filas ${rows[0]} a ${view.rows - 1}`] : []),
-      ...(cols[1] > view.cols - 1 ? [`columnas ${cols[0]} a ${view.cols - 1}`] : []),
+      ...(rows[1] > view.rows - 1 ? [`rows ${rows[0]} to ${view.rows - 1}`] : []),
+      ...(cols[1] > view.cols - 1 ? [`columns ${cols[0]} to ${view.cols - 1}`] : []),
     ];
-    return clipped.length === 0 ? null : `el rango se recorta al tamaño del territorio: ${clipped.join(" y ")}`;
+    return clipped.length === 0 ? null : `the range is clipped to the size of the territory: ${clipped.join(" and ")}`;
   }
 
   function clearError(): void {
@@ -1019,9 +1019,9 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     const adults = Number(cell.getAttribute("data-adults"));
     closeMenu(false);
     const box = el(doc, "div", { role: "dialog", "aria-label": "cell menu", class: "cell-menu", "data-row": row, "data-col": col });
-    box.append(el(doc, "p", { class: "cell-menu-title" }, `fila ${row}, columna ${col}: ${adultsText(adults)}`));
+    box.append(el(doc, "p", { class: "cell-menu-title" }, `row ${row}, column ${col}: ${adultsWord(adults)}`));
     for (const [action, text] of [
-      ["zoom", "Zoom a esta celda"], ["individuals", "Ver individuos"], ["add", "Añadir aquí"], ["close", "Cerrar"],
+      ["zoom", "Zoom to this cell"], ["individuals", "Show individuals"], ["add", "Add here"], ["close", "Close"],
     ] as const) {
       const button = el(doc, "button", { type: "button", "data-action": action }, text);
       button.addEventListener("click", () => menuAction(action));
@@ -1130,11 +1130,11 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     const faults: string[] = [];
     const marked: HTMLInputElement[] = [];
     if (r0 > r1) {
-      faults.push("filas: el primer número debe ser menor o igual que el segundo");
+      faults.push("rows: the first number must be less than or equal to the second");
       marked.push(zoomRowFrom, zoomRowTo);
     }
     if (c0 > c1) {
-      faults.push("columnas: el primer número debe ser menor o igual que el segundo");
+      faults.push("columns: the first number must be less than or equal to the second");
       marked.push(zoomColFrom, zoomColTo);
     }
     if (faults.length > 0) {
