@@ -7,7 +7,7 @@ import type {
 import { FIELDS, formValuesFor, optionLabel, parseForm, type Field, type LaunchOptions } from "./options.ts";
 import { axisOf, cellColor, legendTicks, lineRuns, rampColors, type AxisKind } from "./chart.ts";
 import { View } from "./view.ts";
-import { adultsText, placeBubble } from "./map-cells.ts";
+import { adultsText, cellLabel, moveCell, placeBubble } from "./map-cells.ts";
 
 export { cellColor };
 
@@ -214,6 +214,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   let lastMap: MapData | null = null;
   let lastIndividuals: Individuals | null = null;
   let view: View | null = null;            // the view of the grid of the simulation (created with its first map)
+  let focusKey: [number, number] | null = null; // the cell of the tab order (U2), kept over the map's updates
   let pendingZoom: [[number, number], [number, number]] | null = null; // a zoom asked before any map existed
   let selected: { kind: "mosquito"; id: number } | null = null;        // the individual whose detail is open
   let viewSyncAfterLaunch = false;        // the launch sent the view again: the backend computes the individuals
@@ -355,11 +356,23 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     grid.setAttribute("style", `--cols:${columnsInView}`);
     const max = inView.reduce((m, c) => Math.max(m, c.adults), 0);
     renderRamp(max);
-    grid.replaceChildren(...cells.map(({ row, col, adults }) => {
-      const cell = el(doc, "div", { role: "gridcell", "data-row": row, "data-col": col, "data-adults": adults });
+    // one row per row of cells (role=row); the cells are reachable with the keyboard (roving tabindex, U2)
+    const byRow = new Map<number, HTMLElement[]>();
+    for (const { row, col, adults } of cells) {
+      const cell = el(doc, "div", {
+        role: "gridcell", "aria-label": cellLabel(row, col, adults), "data-row": row, "data-col": col, "data-adults": adults,
+      });
       cell.setAttribute("style", `background:${cellColor(adults, max)}`);
-      return cell;
+      byRow.set(row, [...(byRow.get(row) ?? []), cell]);
+    }
+    grid.replaceChildren(...[...byRow.values()].map((rowCells) => {
+      const rowEl = el(doc, "div", { role: "row" });
+      rowEl.append(...rowCells);
+      return rowEl;
     }));
+    const all = gridCells();
+    const kept = all.find((c) => focusKey !== null && isCell(c, focusKey[0], focusKey[1])) ?? all[0];
+    if (kept !== undefined) markRoving(Number(kept.getAttribute("data-row")), Number(kept.getAttribute("data-col")));
     // the cell of an open menu may have left the view: the menu goes with it
     if (menu !== null && cellAt(menu.row, menu.col) === null) closeMenu(false);
   }
@@ -802,19 +815,60 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     clearError();
     renderAll();
   });
-  // a click on a cell: in add mode it chooses the cell (the view then holds only that cell); in view mode it opens
-  // the cell menu (U1)
-  grid.addEventListener("click", (ev) => {
+  // --- cells: keyboard and focus (U2). One cell is in the tab order (roving tabindex); the arrows move between cells.
+  const gridCells = (): HTMLElement[] => [...grid.querySelectorAll('[role="gridcell"]')] as HTMLElement[];
+  const isCell = (c: Element, row: number, col: number): boolean =>
+    Number(c.getAttribute("data-row")) === row && Number(c.getAttribute("data-col")) === col;
+  /** The cell at (row, col) is the one in the tab order: its tabindex is 0, the others' -1. */
+  function markRoving(row: number, col: number): void {
+    focusKey = [row, col];
+    for (const c of gridCells()) c.setAttribute("tabindex", isCell(c, row, col) ? "0" : "-1");
+  }
+  grid.addEventListener("focusin", (ev) => {
     const target = (ev.target as Element | null)?.closest('[role="gridcell"]');
-    if (!target) return;
+    if (target) markRoving(Number(target.getAttribute("data-row")), Number(target.getAttribute("data-col")));
+  });
+  /** A cell is chosen (click, Enter or Space): in add mode it is the cell of the addition; in view mode its menu opens. */
+  function activateCell(target: HTMLElement): void {
     if (!addOpen) {
-      openMenu(target as HTMLElement);
+      openMenu(target);
       return;
     }
     if (addCell !== null) return;
     addCell = [Number(target.getAttribute("data-row")), Number(target.getAttribute("data-col"))];
     addPositions = [];
     renderAll();
+    cellAt(addCell[0], addCell[1])?.focus();
+  }
+  grid.addEventListener("click", (ev) => {
+    const target = (ev.target as Element | null)?.closest('[role="gridcell"]') as HTMLElement | null | undefined;
+    if (!target) return;
+    markRoving(Number(target.getAttribute("data-row")), Number(target.getAttribute("data-col")));
+    activateCell(target);
+  });
+  const NAV_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"];
+  grid.addEventListener("keydown", (ev) => {
+    const target = (ev.target as Element | null)?.closest('[role="gridcell"]') as HTMLElement | null | undefined;
+    if (!target) return;
+    if (ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      activateCell(target);
+      return;
+    }
+    if (!NAV_KEYS.includes(ev.key)) return;
+    ev.preventDefault();
+    const rows = [...grid.querySelectorAll('[role="row"]')] as HTMLElement[];
+    const cellsOf = rows.map((r) => [...r.querySelectorAll('[role="gridcell"]')] as HTMLElement[]);
+    const row = Number(target.getAttribute("data-row"));
+    const col = Number(target.getAttribute("data-col"));
+    const ri = cellsOf.findIndex((cs) => cs.some((c) => isCell(c, row, col)));
+    const ci = (cellsOf[ri] ?? []).findIndex((c) => isCell(c, row, col));
+    if (ri < 0 || ci < 0) return;
+    const next = moveCell(cellsOf.map((cs) => cs.length), [ri, ci], ev.key);
+    const to = next === null ? undefined : cellsOf[next[0]]?.[next[1]];
+    if (to === undefined) return;
+    markRoving(Number(to.getAttribute("data-row")), Number(to.getAttribute("data-col")));
+    to.focus();
   });
 
   // --- the cell menu (U1): a comic bubble beside a cell, in view mode; a bottom sheet on a narrow screen ---------

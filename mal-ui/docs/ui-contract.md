@@ -118,6 +118,8 @@ Elementos añadidos después del contrato (solo añaden; ninguno cambia un atrib
 | `dl[aria-label="now summary"] > dd::before` | la etiqueta de cada métrica (`content: attr(data-metric)`), solo CSS |
 | `div.map-stage` | envuelve `role="grid"` y es la caja de referencia del menú de celda (posicionamiento, sin atributos nuevos) |
 | `div[role="dialog"][aria-label="cell menu"][data-row][data-col][data-side]` | menú de una celda (U1): un clic en una celda en vista lo abre junto a ella (`data-side` = `right` o `left`, según quepa). Contiene `p.cell-menu-title` y `button[data-action]` con `zoom` ("Zoom a esta celda": la vista es esa celda, como el zoom numérico, que se actualiza), `individuals` ("Ver individuos": lo mismo), `add` ("Añadir aquí": modo añadir con esa celda; oculto con `hidden` salvo en `idle` y `paused`) y `close` ("Cerrar"). Escape y `close` lo quitan y devuelven el foco a la celda. En pantallas de 720 px o menos es una hoja inferior (solo CSS) |
+| `div[role="row"]` dentro de `role="grid"` | agrupa las celdas de una fila del mapa (U2); las celdas siguen siendo `[role="gridcell"]` con sus `data-*` |
+| `[role="gridcell"]` `aria-label` y `tabindex` | nombre "fila R, columna C, N adultos" (R y C son los `data-row`/`data-col`, base 0, como el zoom). Una sola celda tiene `tabindex="0"` (la que tiene el foco o, al empezar, la primera); las demás `-1`. Flechas, Inicio y Fin mueven el foco y esa celda; Intro o Espacio abren el menú de la celda (en modo añadir, eligen la celda) |
 
 ## 5. Opciones de lanzamiento (forma)
 
