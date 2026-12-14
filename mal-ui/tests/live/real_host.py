@@ -24,6 +24,7 @@ import time
 from pathlib import Path
 
 from drivers import HOST_OPS, EmptyDriver
+from timing import timed, traced
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
@@ -173,6 +174,7 @@ class _SimHost:
             elif msg.get("event") == "sim-update":
                 self.events.append(msg["payload"])
 
+    @traced("host.sim_send")
     def send(self, cmd: str, timeout: float = 600, **args) -> dict:
         self.proc.stdin.write(json.dumps({"cmd": cmd, **args}) + "\n")
         self.proc.stdin.flush()
@@ -198,8 +200,9 @@ class RealHost:
         return getattr(self._missing, op)
 
     def _run(self, route: str, options: dict) -> list:
-        done = subprocess.run([engine_python(), "-I", str(HERE / "engine_worker.py"), route],
-                              input=json.dumps(options), capture_output=True, text=True, timeout=TIMEOUT_S)
+        with timed(f"host.engine_worker.{route}"):
+            done = subprocess.run([engine_python(), "-I", str(HERE / "engine_worker.py"), route],
+                                  input=json.dumps(options), capture_output=True, text=True, timeout=TIMEOUT_S)
         lines = [ln for ln in done.stdout.splitlines() if ln.startswith("SERIES ")]
         if done.returncode != 0 or not lines:
             raise RuntimeError(f"engine worker '{route}' failed ({done.returncode}):\n{done.stderr[-2000:]}")
@@ -208,6 +211,7 @@ class RealHost:
     # ---- the application as a process (level [host], scenario L2) ----
     _sims: list = []
 
+    @traced("host.config_fixture")
     def _config_fixture(self, workdir: Path, days: int) -> Path:
         """The engine configuration `malariasim abm` would hand over for the region (written once per simulation)."""
         options = {"region": REGION, "year": 2024, "month": 1, "seed": 20261117, "days": days, "threads": 1,
@@ -225,6 +229,7 @@ class RealHost:
 
     _window_pids: set = set()   # processes of the windows closed here (checked again by application_processes_alive)
 
+    @traced("host.start_simulation")
     def start_simulation(self, situation: str, day: int):
         """Starts the application and brings its simulation to `situation`: running between day 3 and 4 | idle at day 0 |
         paused at day 10. Region accra-coastal-test, 30 days. With a display: the application as its window, driven
@@ -233,6 +238,7 @@ class RealHost:
             return self._start_window(situation, day)
         return self._start_headless(situation, day)
 
+    @traced("host.start_window")
     def _start_window(self, situation: str, day: int) -> _AppWindow:
         import real_ui
         ui = real_ui.UiDriver()
@@ -257,6 +263,7 @@ class RealHost:
             raise
         return _AppWindow(ui, pids.pop())
 
+    @traced("host.start_headless")
     def _start_headless(self, situation: str, day: int):
         """The headless backend (`sim_host`), the same situations as `_start_window`."""
         days = 30
@@ -280,6 +287,7 @@ class RealHost:
             assert sim.send("get_state")["state"] == "idle"
         return sim
 
+    @traced("host.close_application")
     def close_application(self, handle) -> float:
         """Closes the application; returns the seconds until its processes have ended. A window is closed as a user
         closes it (`WM_DELETE_WINDOW`); a headless backend is asked with the `close` command."""
@@ -292,6 +300,7 @@ class RealHost:
         shutil.rmtree(handle.workdir, ignore_errors=True)
         return seconds
 
+    @traced("host.close_window")
     def _close_window(self, handle: _AppWindow) -> float:
         tree = _tree(handle.pid)   # before the close: the application and the processes it started
         windows = _visible_windows(handle.pid)
@@ -331,6 +340,7 @@ class RealHost:
         """The same engine through the plain C ABI, loaded with ctypes."""
         return self._run("embedded", options)
 
+    @traced("host.run_batch")
     def run_batch(self, options: dict) -> list:
         """`malariasim abm` with the options (the command line of the batch run), daily adults from its cohort log.
         The command line has no `--threads`: one thread is asked with `OMP_NUM_THREADS=1` (the engine's `threads` = 0
@@ -344,7 +354,7 @@ class RealHost:
         with tempfile.TemporaryDirectory(prefix="mal_ui_batch_") as out_dir:
             cohort = Path(out_dir) / "cohort.json"
             done = subprocess.run([*malariasim_command(), *cli, "--output-dir", out_dir, "--cohort-log", str(cohort)],
-                                  capture_output=True, text=True, timeout=TIMEOUT_S, cwd=REPO,
+                                  capture_output=True, text=True, timeout=TIMEOUT_S, cwd=Path.cwd(),   # the engine writes runs/ here: per worker
                                   env={**os.environ, "OMP_NUM_THREADS": str(options.get("threads", 1))})
             if done.returncode != 0 or not cohort.exists():
                 raise RuntimeError(f"malariasim abm failed ({done.returncode}):\n{(done.stdout + done.stderr)[-2000:]}")
@@ -353,15 +363,18 @@ class RealHost:
         return [{"day": d["day"] + 1, "adults": d["n_adults"], "eggs": d["n_eggs"], "larvae": d["n_larvae"],
                  "pupae": d["n_pupae"]} for d in daily]
 
+    @traced("host.adults_by_cell_at")
     def adults_by_cell_at(self, options: dict, day: int) -> dict:
         """Adults per cell after `day` of a reference run with the options (the engine's density grid, C ABI)."""
         grid = self._run("cells", {**options, "days": day})
         return {(int(r), int(c)): int(n) for r, c, n in grid}
 
+    @traced("host.population_at")
     def population_at(self, options: dict, day: int) -> int:
         """Mosquitoes (adult agents, what the engine's population limit counts) after `day`, in a reference run."""
         return self._reference_adults({**options, "days": day})[day - 1]
 
+    @traced("host.limit_that_breaks_on_day")
     def limit_that_breaks_on_day(self, options: dict, day: int) -> int:
         """The population limit that makes the engine fail during `day`: the largest population of days 1 to day-1 in
         a reference run with the same seed (the engine fails on the first day whose population exceeds the limit, so
@@ -373,6 +386,7 @@ class RealHost:
                                  f"days 1 to {day - 1} ({limit}): {adults}")
         return limit
 
+    @traced("host.reference_adults")
     def _reference_adults(self, options: dict) -> list:
         """Adults per day of a run to the end, with the options (embedded route, the engine of the application)."""
         return [p["adults"] for p in self._run("embedded", {**options, "population_limit": 0})]

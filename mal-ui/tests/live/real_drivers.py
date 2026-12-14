@@ -18,6 +18,7 @@ import subprocess
 from pathlib import Path
 
 from drivers import HOST_OPS, UI_OPS, VIEW_OPS, EmptyDriver, Sut
+from timing import traced
 
 REPO = Path(__file__).resolve().parents[3]
 FRONTEND = REPO / "mal-ui" / "frontend"
@@ -26,6 +27,7 @@ FRONTEND = REPO / "mal-ui" / "frontend"
 class PartialHostDriver:
     """Real host operations that exist without an engine; the rest is the empty SUT."""
 
+    @traced("host.region_size(uv run)")
     def region_size(self, region: str) -> tuple[int, int]:
         code = ("from mal_commonlib.aoi import AOI; import json; "
                 f"print(json.dumps(AOI.from_slug({region!r}).cells_per_side()))")
