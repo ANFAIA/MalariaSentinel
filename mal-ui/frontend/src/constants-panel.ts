@@ -92,6 +92,8 @@ export interface PanelHooks {
   onError(reason: string, option?: string): void;
   /** The engine's answer to an edit, accepted or refused: the page shows a refusal, then refreshes (the attempt is answered). */
   onAnswered(reply: { ok: true } | { ok: false; reason: string; option?: string }): void;
+  /** The constants the engine reports, by path (the listed ones): the page offers them in its own constant form. */
+  onConstants?(paths: readonly string[]): void;
 }
 
 const GROUP_NOTE = "Each group is a section of model_constants.yaml. Values are read when the simulation stops; an accepted edit applies from the next day, some only before day 0.";
@@ -192,7 +194,10 @@ export function mountConstantsPanel(doc: Document, backend: Backend, hooks: Pane
     }
     const reply = await backend.readConstants();
     if (destroyed) return;
-    if (reply.ok) all = reply.constants;
+    if (reply.ok) {
+      all = reply.constants;
+      hooks.onConstants?.(listed(all).map((c) => c.path));
+    }
     render();
   }
 

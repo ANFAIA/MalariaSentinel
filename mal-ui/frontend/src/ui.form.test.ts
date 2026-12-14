@@ -157,3 +157,13 @@ test("P5: the constant form has no native validation (noValidate), so an empty v
   await p.app.settled();
   assert.equal(p.q('[role="alert"]').getAttribute("data-reason"), "a number is required");
 });
+
+test("set constant (U9): the constant form offers every constant the engine reports, as the panel below the map lists them", async () => {
+  const p = page();
+  await submit(p);
+  await p.app.settled();
+  const offered = p.all("datalist#constant-choices option").map((o) => o.getAttribute("value"));
+  const panel = p.all('section[aria-label="constants panel"] li[data-path]').map((li) => li.getAttribute("data-path"));
+  assert.ok(offered.length > 2, "more than the two constants the form offered before");
+  assert.deepEqual(offered, panel);
+});

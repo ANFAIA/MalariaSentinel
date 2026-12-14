@@ -50,9 +50,6 @@ const METRIC_LABELS: Readonly<Record<(typeof METRICS)[number], string>> = {
   wet_pools: "Wet pools", pools: "Pools", pools_with_immatures: "Pools with immatures", people: "People",
 };
 
-/** Engine paths of the constants the form offers (the alias `species.active.` is the active species). */
-const CONSTANT_CHOICES = ["species.active.male_daily_survival", "transmission.initial_vector_infected_frac"];
-
 /** The outside-the-cell reason: the UI refuses a click outside the cell before anything reaches the backend. */
 const R_OUTSIDE = "position outside the cell";
 
@@ -168,8 +165,8 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   // P5: no native check (its Spanish bubble); the interface's messages are the ones shown ("a number is required")
   const constantForm = el(doc, "form", { "aria-label": "constant form", hidden: true, novalidate: true });
   const constantName = el(doc, "input", { type: "text", "aria-label": "constant", list: "constant-choices", required: true });
+  // the choices are every constant the engine reports (read_constants, the same list as the panel below the map)
   const constantChoices = el(doc, "datalist", { id: "constant-choices" });
-  constantChoices.append(...CONSTANT_CHOICES.map((c) => el(doc, "option", { value: c })));
   const constantValue = el(doc, "input", { type: "number", "aria-label": "value", step: "any" });
   constantForm.append(
     el(doc, "label", {}, "Constant "), constantName, constantChoices,
@@ -359,6 +356,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   // completeness (L47-L51): every constant of the engine, in its own panel below the map
   const constants = mountConstantsPanel(doc, backend, {
     onError: (reason, option) => showError(reason, option),
+    onConstants: (paths) => constantChoices.replaceChildren(...paths.map((c) => el(doc, "option", { value: c }))),
     onAnswered: (reply) => {
       clearError();
       if (!reply.ok) showError(reply.reason, reply.option);
