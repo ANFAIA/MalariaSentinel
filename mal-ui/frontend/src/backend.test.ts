@@ -41,6 +41,25 @@ test("mock: rollouts > 1 and gif are rejected naming the option and create nothi
   assert.equal((await b.getState()).state, "none");
 });
 
+test("mock: the other options not available live are refused naming the option; their defaults launch (L5)", async () => {
+  const b = new MockBackend({ tickMs: 0 });
+  assert.deepEqual(await b.launch(opts()), { ok: true, state: "idle" }); // every default of the form, output dir included
+  await b.close();
+  for (const [extra, option] of [[{ compile: true }, "compile"], [{ output_dir: "x" }, "output dir"], [{ gif_fps: 2 }, "gif fps"],
+    [{ timeout: 30 }, "timeout"]] as const) {
+    const r = await b.launch(opts(extra));
+    assert.equal(r.ok === false && r.option, option, JSON.stringify(extra));
+  }
+  assert.equal((await b.getState()).state, "none");
+});
+
+test("mock: days above the engine's 731 are refused naming the option", async () => {
+  const b = new MockBackend({ tickMs: 0 });
+  const r = await b.launch(opts({ days: 732 }));
+  assert.equal(r.ok === false && r.option, "days");
+  assert.equal((await b.getState()).state, "none");
+});
+
 test("mock: pause takes effect at a day boundary; the day then stays", async () => {
   const b = new MockBackend({ tickMs: 3 });
   await b.launch(opts({ days: 100 }));

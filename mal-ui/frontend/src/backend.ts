@@ -1,7 +1,7 @@
 // Communication layer: the Backend interface, the Tauri implementation and an in-memory simulated one.
 // Contract: mal-ui/docs/ui-contract.md sections 1, 3 and 5.
 
-import type { LaunchOptions } from "./options.ts";
+import { DAYS_RANGE, notLiveFault, type LaunchOptions } from "./options.ts";
 
 export type SimState = "none" | "idle" | "running" | "pausing" | "paused" | "finished" | "failed";
 
@@ -192,7 +192,8 @@ export function checkOptions(o: LaunchOptions): Failure | null {
   if (!Number.isInteger(num("year"))) return fail("year must be a whole number", "year");
   if (!(num("month") >= 1 && num("month") <= 12)) return fail("month must be between 1 and 12", "month");
   if (!Number.isInteger(num("seed"))) return fail("seed must be a whole number", "seed");
-  if (!(Number.isInteger(num("days")) && num("days") >= 1)) return fail("days must be at least 1", "days");
+  if (!(Number.isInteger(num("days")) && num("days") >= DAYS_RANGE.min)) return fail("days must be at least 1", "days");
+  if (num("days") > DAYS_RANGE.max) return fail(`days must be at most ${DAYS_RANGE.max}`, "days");
   if (!(Number.isInteger(num("threads")) && num("threads") >= 1)) return fail("threads must be at least 1", "threads");
   if (!SEEDING.includes(String(o["seeding_mode"]))) {
     return fail(`seeding mode "${String(o["seeding_mode"])}" is not one of ${SEEDING.join(", ")}`, "seeding_mode");
@@ -202,7 +203,9 @@ export function checkOptions(o: LaunchOptions): Failure | null {
   if (o["gif"] === true || (typeof o["gif"] === "string" && o["gif"] !== "")) {
     return fail("a GIF output is not available live", "gif");
   }
-  return null;
+  // the other options a live run cannot take (`notLive` in options.ts): refused unless left at their default
+  const off = notLiveFault(o);
+  return off === null ? null : fail(off.reason, off.option);
 }
 
 export class MockBackend implements Backend {
