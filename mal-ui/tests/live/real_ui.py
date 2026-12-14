@@ -21,9 +21,12 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 import subprocess
 import time
 from urllib.request import urlopen
+
+from timing import traced
 
 POLL_S = 0.05
 PAGE_READY_S = 15
@@ -203,6 +206,7 @@ class UiDriver:
         self._d = None
 
     # ------------------------------------------------------------------ session ---
+    @traced("ui.session_start")
     def _driver(self):
         if self._d is not None:
             return self._d
@@ -230,8 +234,12 @@ class UiDriver:
             finally:
                 self._d = None
 
+    @traced("ui.close")
     def close(self) -> None:
-        self._quit_session()
+        try:
+            self._quit_session()
+        except Exception:  # a session that cannot quit is already gone: the driver and the application end below
+            self._d = None
         if self._proc is not None:
             self._proc.terminate()
             try:
@@ -239,13 +247,18 @@ class UiDriver:
             except subprocess.TimeoutExpired:
                 self._proc.kill()
             self._proc = None
+        # an application left running by a session that ended first would be counted by the next launch
+        # (`_application_pids`); this container runs its scenarios one after another, so none of them is still needed
+        subprocess.run(["pkill", "-x", "mal-ui"], check=False, capture_output=True)
 
+    @traced("ui.restart_application")
     def restart_application(self) -> None:
         """Closes the application and starts a new one (a new WebDriver session)."""
         self._quit_session()
         self._driver()
 
     # ------------------------------------------------------------------ reading ---
+    @traced("ui.snap")
     def _snap(self, cells: bool = False) -> dict:
         script = _SNAP_CELLS if cells else _SNAP
         s = self._driver().execute_script(script)
@@ -268,6 +281,7 @@ class UiDriver:
         self._driver().execute_script("arguments[0].scrollIntoView({block: 'center'});", el)
         el.click()
 
+    @traced("ui.wait")
     def _wait(self, predicate, timeout: float, what: str):
         end = time.monotonic() + timeout
         while True:
@@ -280,6 +294,7 @@ class UiDriver:
             time.sleep(POLL_S)
 
     # ------------------------------------------------------------------ launch ---
+    @traced("ui.launch")
     def launch(self, options: dict, timeout: float = DEFAULT_TIMEOUT_S) -> None:
         """Fills the launch form by aria-label and presses launch; returns when the page answered
         (an error alert appeared or the simulation state changed)."""
@@ -305,7 +320,10 @@ class UiDriver:
                 if text:
                     el.send_keys(text)
         self._click(self._by_label("launch"))
-        self._wait(lambda s: self._answered(pre, s), timeout, "the launch to be answered")
+        answered = self._wait(lambda s: self._answered(pre, s), timeout, "the launch to be answered")
+        if os.environ.get("MAL_UI_TIMING") == "1":
+            print(f"[timing] launch answered: state={answered['state']} alert={answered['alert']} pre_state={pre['state']}",
+                  file=sys.__stderr__)
 
     @staticmethod
     def _answered(pre: dict, now: dict) -> bool:
@@ -349,6 +367,7 @@ class UiDriver:
             out["infectious_adults"] = out["infectious"]
         return out
 
+    @traced("ui.series")
     def series(self, kind: str) -> list:
         """The points of a series of the page, one per completed day, in day order. `population` gives adults,
         eggs, larvae and pupae; `weather` gives rain, temperature and moisture (the last 90 days). The transmission
@@ -391,6 +410,7 @@ class UiDriver:
     def _offered(self, label: str) -> bool:
         return label in self._snap()["offered"]
 
+    @traced("ui.continue")
     def continue_(self, until: int | None = None, timeout: float = DEFAULT_TIMEOUT_S) -> None:
         """Presses "continue", or types the day in "continue until day" and presses "continue until".
         Returns when the page answered (alert, or a change of state or day)."""
@@ -411,9 +431,11 @@ class UiDriver:
         if self._offered("pause"):
             self._click(self._by_label("pause"))
 
+    @traced("ui.wait_until_day_beyond")
     def wait_until_day_beyond(self, n: int, timeout: float = DEFAULT_TIMEOUT_S) -> None:
         self._wait(lambda s: s["day"] is not None and s["day"] > n, timeout, f"the day to go beyond {n}")
 
+    @traced("ui.wait_until_state")
     def wait_until_state(self, state: str, timeout: float = DEFAULT_TIMEOUT_S) -> None:
         def reached(s):
             if s["state"] == state:
@@ -423,6 +445,7 @@ class UiDriver:
             return False
         self._wait(reached, timeout, f"state {state!r}")
 
+    @traced("ui.hold_for")
     def hold_for(self, seconds: float) -> None:
         time.sleep(seconds)
 
@@ -617,6 +640,7 @@ class UiDriver:
         self._click(self._by_label("zoom"))
         self._await_view(rows, cols, timeout)
 
+    @traced("ui.await_view")
     def _await_view(self, rows, cols, timeout: float) -> None:
         g = self._snap(cells=True)["grid"]
         if g is None:
@@ -625,15 +649,22 @@ class UiDriver:
         expected = self._expected_view(rows, cols, region)
         one_cell = len(expected) == 1
         end = time.monotonic() + timeout
+        t0, polls = time.monotonic(), 0
         while not self._settled(expected, one_cell):
+            polls += 1
             if time.monotonic() >= end:
                 raise TimeoutError(f"timed out after {timeout} s waiting for the view {rows} x {cols}")
             time.sleep(POLL_S)
+        if os.environ.get("MAL_UI_TIMING") == "1":
+            print(f"[timing] await_view rows={rows} cols={cols} cells={len(expected)} polls={polls} "
+                  f"secs={time.monotonic() - t0:.2f}", file=sys.__stderr__)
 
+    @traced("ui.zoom_on")
     def zoom_on(self, rows, cols, timeout: float = DEFAULT_TIMEOUT_S) -> None:
         """Zooms on the inclusive cell ranges (rows, cols), 0-based; returns when the page shows exactly those cells."""
         self._zoom_to(rows, cols, timeout)
 
+    @traced("ui.zoom_out")
     def zoom_out(self, timeout: float = DEFAULT_TIMEOUT_S) -> None:
         """Back to the whole territory."""
         self._click(self._by_label("zoom out"))
@@ -641,6 +672,7 @@ class UiDriver:
         self._await_view((0, int(g["rows"]) - 1), (0, int(g["cols"]) - 1), timeout)
 
     # ------------------------------------------------------------------ individuals (contract section 4) ---
+    @traced("ui.listed")
     def listed(self, kind: str) -> list:
         """The entries of one kind listed in the cell in view (`li[data-kind]` inside the individuals section; the
         changes list has `li[data-kind]` too, and it is not a listing of individuals), with their data attributes as keys."""
@@ -655,13 +687,23 @@ class UiDriver:
         from selenium.webdriver.common.by import By
         return bool(self._driver().find_elements(By.CSS_SELECTOR, "[data-no-mosquitoes]"))
 
+    @traced("ui.open_individual")
     def open_individual(self, kind: str, id: int, timeout: float = DEFAULT_TIMEOUT_S) -> dict:
         """Opens the detail of one listed individual and returns its fields (`dd[data-field]`)."""
+        from selenium.common.exceptions import StaleElementReferenceException
         from selenium.webdriver.common.by import By
-        self._click(self._driver().find_element(
-            By.CSS_SELECTOR, f'button[aria-label="open"][data-kind="{kind}"][data-id="{id}"]'))
         sel = f'section[aria-label="individual detail"][data-kind="{kind}"][data-id="{id}"] dd[data-field]'
         end = time.monotonic() + timeout
+        # the page re-renders on each update: a button found just before can be replaced before the click
+        while True:
+            try:
+                self._click(self._driver().find_element(
+                    By.CSS_SELECTOR, f'button[aria-label="open"][data-kind="{kind}"][data-id="{id}"]'))
+                break
+            except StaleElementReferenceException:
+                if time.monotonic() >= end:
+                    raise
+                time.sleep(POLL_S)
         while True:
             found = self._driver().find_elements(By.CSS_SELECTOR, sel)
             if found:
@@ -671,6 +713,7 @@ class UiDriver:
                 raise TimeoutError(f"timed out after {timeout} s waiting for the detail of {kind} {id}")
             time.sleep(POLL_S)
 
+    @traced("ui.find_cell")
     def _find_cell(self, want, most_first: bool, limit: int = 25) -> tuple:
         """A cell whose adults satisfy `want`, and which lists at least one person when zoomed on it. The view is
         taken whole first; each candidate is zoomed on (the scenario zooms on the cell it is given anyway)."""
@@ -729,6 +772,7 @@ class UiDriver:
         return int(s["day"]) + 1
 
     # ------------------------------------------------------------------ updates ---
+    @traced("ui.observe_updates")
     def observe_updates(self, n: int, timeout: float = DEFAULT_TIMEOUT_S) -> list:
         """The next `n` published day-boundary updates (one per distinct day), sampled by the page's own DOM
         mutations (never by a timer). Each is {state, day, days_total, <summary metrics>, map_sum, map_label_day,
