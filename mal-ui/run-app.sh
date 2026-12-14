@@ -102,8 +102,8 @@ app_env() {
 open_with_options() {
   # The window with its launch form filled in from the JSON object (contract section 3, initial_options). Foreground:
   # the script returns when the window is closed, so `malariasim abm --live` can wait for it.
+  # No stop_app here: a window opened from the command line is not the background instance of --check or launch.
   app_env
-  stop_app
   cd "$ROOT"
   say "opening the window with the launch form filled in (it returns when the window is closed)"
   "$APP_BIN" --options "$1"
