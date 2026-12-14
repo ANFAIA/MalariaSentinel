@@ -18,9 +18,11 @@
 # Sync the workspace
 uv sync --all-packages
 
+# Build the ABM inputs for accra-coastal-test (data plan: docs/plans/in-process/datos-download-ingest.md)
+malariasim download --aoi accra-coastal-test --years 2024 --months 1,2,3
+malariasim ingest --aoi accra-coastal-test
+
 # Run the Ghana simulation (via mal-core CLI)
-malariasim download --aoi ghana --datasets era5 --outputs wind_6hourly --years 2024,2025
-malariasim ingest --aoi ghana --year 2024 --month 6
 malariasim abm --aoi ghana --days 30
 malariasim score --run-dir runs/abm --tier fast
 malariasim train --run-dir runs/abm --epochs 50
@@ -49,6 +51,7 @@ cd mal-core && uv run pytest tests -k scoring -v
 | `mal-core/` | The pipeline: download, ingest, ABM, scoring, training, prediction. | commonlib |
 | `mal-execution/` | CLI entrypoints, batch jobs. | core + commonlib |
 | `mal-data-explorer/` | Dataset visualisation, mapping, bias analysis. | — |
+| `mal-ui/` | Live interface: Tauri app and TypeScript frontend over the ABM engine's C ABI (not a uv member). | — |
 | `social-networks/` | Experiment: a social-network agent, outside the pipeline. | — |
 | `data/`, `papers/`, `terrain/`, `runs/` | Datasets, papers, DEM tiles, experiment outputs (mostly gitignored). | — |
 
