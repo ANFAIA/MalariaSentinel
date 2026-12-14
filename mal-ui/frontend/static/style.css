@@ -296,6 +296,13 @@ details.launch-fold[open] > summary { color: var(--ink); font-size: 0.875rem; pa
 }
 [aria-label="pending positions"] { font-size: 0.8125rem; color: var(--ink-2); }
 
+/* the individuals of a cell: the kind and the search narrow the groups; each group folds (U9) */
+.indiv-tools { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 4px 0 8px; font-size: 0.8125rem; }
+.indiv-tools input[type="search"] { min-width: 0; flex: 1 1 10rem; }
+section[aria-label="individuals"] details[data-group] { margin: 4px 0; }
+section[aria-label="individuals"] details[data-group] > summary { font-size: 0.875rem; font-weight: 650; padding: 4px 0; }
+section[aria-label="individuals"] details[data-group] > summary .count { color: var(--muted); font-weight: 500; }
+
 /* --- metrics, options and changes ----------------------------------------------------------------- */
 
 dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.6rem, 1fr)); gap: 8px; margin: 0; }

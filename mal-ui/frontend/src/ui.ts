@@ -258,6 +258,14 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const zoomSlot = el(doc, "div", { class: "zoom-slot" });
   // Individuals of the one cell in view (replaced by each update; empty when the view holds more than one cell).
   const individualsSlot = el(doc, "div", { class: "individuals-slot" });
+  // U9: a long cell is searched and narrowed here, not scrolled: the kind of individual shown, and a text that every
+  // word of it must match (the id, sex, state...). The controls are kept across the updates: the page moves them along.
+  const indivKind = el(doc, "select", { "aria-label": "individual kind" });
+  indivKind.append(el(doc, "option", { value: "all", selected: true }, "all individuals"), el(doc, "option", { value: "mosquito" }, "mosquitoes"),
+    el(doc, "option", { value: "person" }, "people"), el(doc, "option", { value: "pool" }, "pools"));
+  const indivSearch = el(doc, "input", { type: "search", "aria-label": "find individual", placeholder: "id, sex, state…" });
+  const indivTools = el(doc, "div", { class: "indiv-tools" });
+  indivTools.append(el(doc, "label", {}, "Show "), indivKind, el(doc, "label", {}, " Find "), indivSearch);
 
   // the legend's ramp: a sibling of the scale (its text stays "adults per cell"), with the values on it
   const ramp = el(doc, "div", { class: "ramp", "aria-hidden": "true" });
@@ -907,8 +915,10 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       return;
     }
     const [row, col] = held;
+    // the controls of the filter keep the focus across the update (the page rebuilds the list on each update)
+    const focused = doc.activeElement === indivSearch ? indivSearch : doc.activeElement === indivKind ? indivKind : null;
     const section = el(doc, "section", { "aria-label": "individuals", "data-row": row, "data-col": col });
-    section.append(el(doc, "h3", {}, `Individuals in cell (${row}, ${col})`));
+    section.append(el(doc, "h3", {}, `Individuals in cell (${row}, ${col})`), indivTools);
     if (data.mosquitoes.length === 0) {
       section.append(el(doc, "p", { "data-no-mosquitoes": true }, "There are no mosquitoes in this cell."));
     }
@@ -920,24 +930,64 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     for (const p of data.pools) {
       const item = el(doc, "li", {
         "data-kind": "pool", "data-id": p.id, "data-habitat": p.habitat, "data-wet": String(p.wet), "data-eggs": p.eggs,
-        "data-larvae": p.larvae, "data-pupae": p.pupae,
+        "data-larvae": p.larvae, "data-pupae": p.pupae, "data-search": `pool ${p.id} ${p.habitat} ${p.wet ? "wet" : "dry"}`,
       }, `pool ${p.id}: ${p.habitat}`);
       appendRemove(item, "pool", p.id);
       if (isEditable(current.state)) item.append(poolEditors(doc, p, entityHooks));
       poolList.append(item);
     }
-    section.append(el(doc, "h4", {}, "Mosquitoes"), mosquitoList, el(doc, "h4", {}, "People"), personList,
-      el(doc, "h4", {}, "Pools"), poolList);
+    // U9: one collapsible group per kind, open at first: the lists are the same, the groups only fold and filter
+    section.append(
+      listGroup("Mosquitoes", "mosquito", mosquitoList, data.mosquitoes.length),
+      listGroup("People", "person", personList, data.people.length),
+      listGroup("Pools", "pool", poolList, data.pools.length),
+    );
     if (data.pools.length === 0) section.append(el(doc, "p", { class: "empty" }, "No pools in this cell"));
     const picked = selected === null ? undefined : data.mosquitoes.find((m) => m.id === selected?.id);
     if (picked !== undefined) section.append(mosquitoDetail(picked));
     individualsSlot.replaceChildren(section);
+    applyIndividualFilter(section);
+    focused?.focus();
   }
+
+  /** A kind of individual in the cell: a collapsible group (open at first) with its count, as the filter narrows it. */
+  function listGroup(title: string, kind: string, list: HTMLElement, total: number): HTMLElement {
+    const count = el(doc, "span", { class: "count" }, String(total));
+    const summary = el(doc, "summary", {}, `${title} `);
+    summary.append(count);
+    const group = el(doc, "details", { "data-group": kind, open: true });
+    group.append(summary, list);
+    return group;
+  }
+
+  /** Narrows the lists in `root` to the kind chosen and to the words typed: every word must be in the entry (its
+   * `data-search`). The counts of the groups say how many are shown of how many. */
+  function applyIndividualFilter(root: ParentNode): void {
+    const words = indivSearch.value.trim().toLowerCase().split(/\s+/).filter((w) => w !== "");
+    const kindChoice = indivKind.value || "all";
+    for (const group of root.querySelectorAll<HTMLElement>("details[data-group]")) {
+      const kind = group.getAttribute("data-group") ?? "";
+      const items = [...group.querySelectorAll<HTMLElement>("li[data-kind]")];
+      let shown = 0;
+      for (const li of items) {
+        const text = (li.getAttribute("data-search") ?? "").toLowerCase();
+        const match = words.every((w) => text.includes(w));
+        setHidden(li, !match);
+        if (match) shown += 1;
+      }
+      setHidden(group, kindChoice !== "all" && kindChoice !== kind);
+      const count = group.querySelector("span.count");
+      if (count !== null) count.textContent = words.length === 0 ? String(items.length) : `${shown} of ${items.length}`;
+    }
+  }
+  indivKind.addEventListener("change", () => applyIndividualFilter(individualsSlot));
+  indivSearch.addEventListener("input", () => applyIndividualFilter(individualsSlot));
 
   function mosquitoItem(m: MosquitoEntry): HTMLElement {
     const item = el(doc, "li", {
       "data-kind": "mosquito", "data-id": m.id, "data-sex": m.sex, "data-age": m.age,
       "data-gonotrophic-state": m.gonotrophic_state, "data-infection-state": m.infection_state,
+      "data-search": `mosquito ${m.id} ${m.sex} ${m.age} days ${m.gonotrophic_state.replace(/_/g, " ")} ${m.infection_state}`,
     });
     const open = el(doc, "button", { type: "button", "aria-label": "open", "data-kind": "mosquito", "data-id": m.id },
       `mosquito ${m.id}: ${m.sex}, ${m.age} days`);
@@ -954,7 +1004,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   /** A person: `state` select (changing it edits the person) and the remove button (refused: L40). */
   function personItem(p: PersonEntry): HTMLElement {
     // with the state select beside it the state is shown once, by the select (N7); without it, the text gives the state
-    const item = el(doc, "li", { "data-kind": "person", "data-id": p.id, "data-state": p.state },
+    const item = el(doc, "li", { "data-kind": "person", "data-id": p.id, "data-state": p.state, "data-search": `person ${p.id} ${p.state}` },
       isEditable(current.state) ? `person ${p.id}` : `person ${p.id}: ${p.state}`);
     if (isEditable(current.state)) {
       const select = el(doc, "select", { "aria-label": "state", "data-kind": "person", "data-id": p.id });

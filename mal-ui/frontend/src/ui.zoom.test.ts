@@ -7,7 +7,7 @@ import { mount, type App } from "./ui.ts";
 // The zoom fields (U3): a range read backwards is refused with a message; a range past the map is clipped, or says
 // that the view is empty. The fields and their labels are the contract's (section 4).
 
-interface Page { doc: Document; app: App; q: (sel: string) => HTMLElement; all: (sel: string) => HTMLElement[] }
+interface Page { doc: Document; app: App; backend: MockBackend; q: (sel: string) => HTMLElement; all: (sel: string) => HTMLElement[] }
 
 function page(): Page {
   const { document } = parseHTML('<!doctype html><html><body><main id="app"></main></body></html>');
@@ -19,7 +19,7 @@ function page(): Page {
     assert.ok(e, `missing ${sel}`);
     return e as HTMLElement;
   };
-  return { doc, app, q, all: (sel) => [...doc.querySelectorAll(sel)] as HTMLElement[] };
+  return { doc, app, backend, q, all: (sel) => [...doc.querySelectorAll(sel)] as HTMLElement[] };
 }
 
 const label = (name: string): string => `[aria-label="${name}"]`;
@@ -159,4 +159,52 @@ test("zoomed on individuals, the cells carry no title: the individual's tooltip 
   assert.ok(cells.every((c) => !c.hasAttribute("title")), "no title on the cells of the individuals view");
   // the contract's attributes stay
   for (const c of cells) assert.ok(c.getAttribute("aria-label") && c.hasAttribute("data-row") && c.hasAttribute("data-adults"));
+});
+
+test("U9: the list of the cell narrows by kind and by the words typed; every entry stays in the page (its controls too)", async () => {
+  const p = page();
+  await launch(p);
+  // two days, then paused: the mock's cells hold adults (none on day 0), editable in paused
+  await p.backend.continueRun(2);
+  for (let i = 0; i < 400 && p.q('[role="status"]').getAttribute("data-state") !== "paused"; i++) {
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  await p.app.settled();
+  // a cell with adults: its mosquitoes are listed with the person of the cell
+  const busy = p.all('[role="gridcell"]').find((c) => Number(c.getAttribute("data-adults")) > 0);
+  assert.ok(busy, "the mock has a cell with adults");
+  const r = busy.getAttribute("data-row"), c = busy.getAttribute("data-col");
+  zoom(p, [r ?? "0", r ?? "0"], [c ?? "0", c ?? "0"]);
+  await p.app.settled();
+  const Ev = (p.doc.defaultView as unknown as typeof globalThis).Event;
+  const entries = (): HTMLElement[] => p.all('section[aria-label="individuals"] li[data-kind]');
+  // an entry is shown when neither it nor its group is hidden
+  const shown = (): string[] => entries()
+    .filter((li) => !li.hasAttribute("hidden") && !li.closest("details")?.hasAttribute("hidden"))
+    .map((li) => li.getAttribute("data-kind") ?? "");
+  const total = entries().length;
+  assert.ok(total >= 2, "the cell lists mosquitoes and a person");
+  assert.equal(shown().length, total, "nothing is narrowed at first");
+  const kind = p.q('[aria-label="individual kind"]') as HTMLSelectElement;
+  const choose = (s: HTMLSelectElement, v: string): void => {
+    for (const o of s.querySelectorAll("option")) {
+      if (o.getAttribute("value") === v) o.setAttribute("selected", ""); else o.removeAttribute("selected");
+    }
+    s.dispatchEvent(new Ev("change"));
+  };
+  choose(kind, "person");
+  assert.ok(shown().every((k) => k === "person") && shown().length > 0, "only the people, with the kind chosen");
+  assert.equal(p.q('details[data-group="mosquito"]').hasAttribute("hidden"), true);
+  choose(kind, "all");
+  const find = p.q('[aria-label="find individual"]') as HTMLInputElement;
+  find.value = "female";
+  find.dispatchEvent(new Ev("input"));
+  assert.ok(shown().length > 0 && shown().every((k) => k === "mosquito"), "the females are mosquitoes");
+  assert.equal(p.q('details[data-group="mosquito"] span.count').textContent?.includes(" of "), true);
+  find.value = "zzz-no-entry";
+  find.dispatchEvent(new Ev("input"));
+  assert.equal(shown().length, 0);
+  assert.equal(entries().length, total, "the entries are narrowed, not removed");
+  // idle: each entry keeps its remove button, hidden with it
+  assert.equal(p.all('section[aria-label="individuals"] button[aria-label="remove"]').length, total);
 });
