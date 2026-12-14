@@ -6,7 +6,7 @@ import type {
 } from "./backend.ts";
 import {
   boundsOf, countOf, decadeLabel, densityColor, densityRamp, densityT, drawDensity, drawDetail, drawHumans, drawPanels,
-  drawWater, fitRect, type Modality, type ViewBounds, zoomLevel,
+  drawWater, fitRect, type Modality, shortCount, type ViewBounds, zoomLevel,
 } from "./gif.ts";
 import { checkForm, FIELDS, formValuesFor, optionLabel, type Field, type FormError, type LaunchOptions } from "./options.ts";
 import { axisOf, cellColor, lineRuns, type AxisKind } from "./chart.ts";
@@ -447,12 +447,13 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const viewMode = (): "individuals" | "aggregates" => view?.mode() ?? "aggregates";
 
   /** The legend ramp: the colours of the log scale from 0 to `max`, with a tick at each power of ten up to it. */
-  /** The legend ramp: the density colours on the fixed log scale, a tick per decade of adults per km2. */
-  function renderRamp(): void {
+  /** The legend ramp: the density colours on the fixed log scale, a tick per decade of adults per km2, and the
+   * largest density in view (`max`, the same unit as the ticks). */
+  function renderRamp(maxPerKm2: number): void {
     ramp.setAttribute("style", `background: linear-gradient(to right, ${densityRamp().join(", ")})`);
     const ticks = Array.from({ length: 7 }, (_, d) =>
       el(doc, "span", { class: "tick", style: `left:${(100 * densityT(10 ** d)).toFixed(2)}%` }, decadeLabel(d)));
-    ramp.replaceChildren(...ticks);
+    ramp.replaceChildren(...ticks, el(doc, "span", { class: "ramp-max" }, `max ${shortCount(maxPerKm2)}`));
   }
 
   /** The map as the backend sent it: the cells of the view (section 3 of the contract), in row order. A cell is a
@@ -472,12 +473,12 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     grid.setAttribute("data-cols", String(map.cols));
     grid.setAttribute("data-mode", viewMode());
     const inView = [...map.cells].sort((a, b) => a.row - b.row || a.col - b.col);
+    renderRamp(cellKm2(map) > 0 ? Math.max(0, ...inView.map((c) => c.adults)) / cellKm2(map) : 0);
     // Add mode (F5, A6): only the one cell chosen for the addition.
     const cells = addCell !== null ? inView.filter((c) => c.row === addCell?.[0] && c.col === addCell?.[1]) : inView;
     const zoomed = addCell !== null;
     grid.toggleAttribute("data-zoomed", zoomed);
     if (zoomed) grid.removeAttribute("style"); // the grid is in the flow in add mode, a box over the canvas otherwise
-    renderRamp();
     const b = boundsOf(cells);
     const nc = b === null ? 1 : b.c1 - b.c0 + 1;
     const nr = b === null ? 1 : b.r1 - b.r0 + 1;
