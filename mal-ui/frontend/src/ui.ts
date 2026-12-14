@@ -4,8 +4,11 @@
 import type {
   Backend, Change, Individuals, MapData, MosquitoEntry, PersonEntry, SimState, SimUpdate, StateReply, Summary,
 } from "./backend.ts";
-import { FIELDS, optionLabel, parseForm, type Field, type LaunchOptions } from "./options.ts";
+import { FIELDS, formValuesFor, optionLabel, parseForm, type Field, type LaunchOptions } from "./options.ts";
+import { axisOf, cellColor, legendTicks, lineRuns, rampColors, type AxisKind } from "./chart.ts";
 import { View } from "./view.ts";
+
+export { cellColor };
 
 export interface Offered { readonly continue: boolean; readonly pause: boolean; readonly until: boolean; readonly edit: boolean }
 
@@ -44,6 +47,10 @@ const isEditable = (state: SimState): boolean => state === "idle" || state === "
 
 type Attrs = Record<string, string | number | boolean | undefined>;
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+/** A value for the page's text: one decimal, whole numbers without it. */
+const round1 = (x: number): string => String(Math.round(x * 10) / 10);
+
 function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, attrs: Attrs = {}, text?: string): HTMLElementTagNameMap[K] {
   const e = doc.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -52,13 +59,6 @@ function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, attrs:
   }
   if (text !== undefined) e.textContent = text;
   return e;
-}
-
-/** Log-scale colour of a cell: 0 adults = very light, the busiest cell = dark red. */
-export function cellColor(adults: number, max: number): string {
-  const t = max <= 0 || adults <= 0 ? 0 : Math.log1p(adults) / Math.log1p(max);
-  const light = Math.round(95 - 60 * t);
-  return `hsl(${Math.round(50 - 50 * t)}, 85%, ${light}%)`;
 }
 
 export interface App {
@@ -77,7 +77,9 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   // --- launch form -------------------------------------------------------------------------
   const form = el(doc, "form", { "aria-label": "launch form", novalidate: true });
   const inputs = new Map<string, HTMLInputElement>();
-  const basic = el(doc, "div", { class: "fields" });
+  const basicFields = el(doc, "div", { class: "fields" });
+  const basic = el(doc, "details", { class: "basic", open: true });
+  basic.append(el(doc, "summary", {}, "Basic options"), basicFields);
   const advancedBox = el(doc, "details", { class: "advanced" });
   advancedBox.append(el(doc, "summary", {}, "Advanced options"));
   const advancedFields = el(doc, "div", { class: "fields" });
@@ -104,11 +106,15 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       wrap.append(dl);
     }
     wrap.append(el(doc, "small", { id: `${id}-help`, class: "help" }, fld.help));
+    wrap.append(el(doc, "span", { class: "default" }, `default: ${fld.def === "" ? "not given" : String(fld.def)}`));
     parent.append(wrap);
   };
-  for (const fld of FIELDS) addField(fld.advanced ? advancedFields : basic, fld);
-  const launchButton = el(doc, "button", { type: "submit", "aria-label": "launch" }, "Launch");
+  for (const fld of FIELDS) addField(fld.advanced ? advancedFields : basicFields, fld);
+  const launchButton = el(doc, "button", { type: "submit", "aria-label": "launch", class: "primary" }, "Launch");
   form.append(basic, advancedBox, launchButton);
+  // shown when the window was started with options (`--options`): the form is filled, nothing is launched
+  const notice = el(doc, "p", { class: "notice", hidden: true, "data-source": "command line" },
+    "The options given on the command line are filled in. Check them, then press launch.");
 
   // --- status, controls, summary, map -------------------------------------------------------
   const status = el(doc, "div", { role: "status", "aria-live": "polite", "data-edits": 0 });
@@ -173,14 +179,27 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   // Individuals of the one cell in view (replaced by each update; empty when the view holds more than one cell).
   const individualsSlot = el(doc, "div", { class: "individuals-slot" });
 
-  const left = el(doc, "section", { class: "left" });
-  left.append(el(doc, "h2", {}, "Launch"), form);
-  const right = el(doc, "section", { class: "right" });
-  right.append(status, alertSlot, controls, editTools, constantForm, addForm, el(doc, "h3", {}, "Changes"), changesList,
-    el(doc, "h3", {}, "Options shown"), optionsShown,
-    el(doc, "h3", {}, "Now"), summary, el(doc, "h3", {}, "Map"), zoomBox, grid, placement, pendingList, legend,
-    individualsSlot, seriesBox);
-  root.replaceChildren(left, right);
+  // the legend's ramp: a sibling of the scale (its text stays "adults per cell"), with the values on it
+  const ramp = el(doc, "div", { class: "ramp", "aria-hidden": "true" });
+  const legendRow = el(doc, "div", { class: "legend-row" });
+  legendRow.append(legend, ramp);
+
+  const header = el(doc, "header", { class: "app-header" });
+  header.append(el(doc, "h1", {}, "MalariaSentinel"), el(doc, "p", { class: "subtitle" }, "Live malaria simulation"));
+  const left = el(doc, "section", { class: "panel control-panel" });
+  left.append(el(doc, "h2", {}, "Launch"), notice, form);
+  const centre = el(doc, "section", { class: "centre" });
+  const bar = el(doc, "div", { class: "toolbar" });
+  bar.append(status, alertSlot, controls, editTools);
+  const mapPanel = el(doc, "div", { class: "panel map-panel" });
+  mapPanel.append(el(doc, "h3", {}, "Map"), zoomBox, grid, legendRow, placement, pendingList, individualsSlot);
+  centre.append(bar, constantForm, addForm, mapPanel);
+  const right = el(doc, "section", { class: "panel side-panel" });
+  right.append(el(doc, "h2", {}, "Now"), summary, el(doc, "h2", {}, "Series"), seriesBox,
+    el(doc, "h3", {}, "Changes"), changesList, el(doc, "h3", {}, "Options shown"), optionsShown);
+  const layout = el(doc, "div", { class: "layout" });
+  layout.append(left, centre, right);
+  root.replaceChildren(header, layout);
 
   // --- rendering ----------------------------------------------------------------------------
   let lastMap: MapData | null = null;
@@ -289,6 +308,15 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
 
   const viewMode = (): "individuals" | "aggregates" => view?.mode() ?? "aggregates";
 
+  /** The legend ramp: the colours of the log scale from 0 to `max`, with a tick at each power of ten up to it. */
+  function renderRamp(max: number): void {
+    const colors = rampColors(max);
+    ramp.setAttribute("style", `background: linear-gradient(to right, ${colors.join(", ")})`);
+    const ticks = legendTicks(max).map(({ value, pos }) =>
+      el(doc, "span", { class: "tick", style: `left:${(100 * pos).toFixed(2)}%` }, String(value)));
+    ramp.replaceChildren(...ticks, el(doc, "span", { class: "ramp-max" }, `${max} max`));
+  }
+
   /** The map as the backend sent it: only the cells in view (section 3 of the contract), in row order. */
   function renderMap(map: MapData | null, day: number): void {
     grid.setAttribute("data-day", String(day));
@@ -309,6 +337,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     const columnsInView = Math.max(1, new Set(cells.map((c) => c.col)).size);
     grid.setAttribute("style", `--cols:${columnsInView}`);
     const max = inView.reduce((m, c) => Math.max(m, c.adults), 0);
+    renderRamp(max);
     grid.replaceChildren(...cells.map(({ row, col, adults }) => {
       const cell = el(doc, "div", { role: "gridcell", "data-row": row, "data-col": col, "data-adults": adults });
       cell.setAttribute("style", `background:${cellColor(adults, max)}`);
@@ -322,14 +351,20 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     return `${Math.round(100 * t)}%`;
   };
 
-  /** A series block: a heading, the notice "no days yet" when there is no completed day, or one item per day. */
-  function seriesBlock(name: string, title: string, items: { day: number; attrs: Record<string, number>; text: string; bar?: number }[], extra: HTMLElement[] = []): HTMLElement {
-    const block = el(doc, "div", { "aria-label": `${name} series` });
-    block.append(el(doc, "h4", {}, title), ...extra);
+  /**
+   * A series block: a heading, the notice "no days yet" when there is no completed day, or the chart and, folded
+   * under "Daily values", one item per day (the list the scenarios read; its bars are on a log scale).
+   */
+  function seriesBlock(name: string, title: string, items: { day: number; attrs: Record<string, number>; text: string; bar?: number }[],
+    chart: HTMLElement | null = null, extra: HTMLElement[] = []): HTMLElement {
+    const block = el(doc, "div", { "aria-label": `${name} series`, class: "series-block" });
+    block.append(el(doc, "h4", {}, title));
     if (items.length === 0) {
-      block.append(el(doc, "p", { "data-no-days": "true" }, "no days yet"));
+      block.append(el(doc, "p", { "data-no-days": "true" }, "no days yet"), ...extra);
       return block;
     }
+    if (chart !== null) block.append(chart);
+    block.append(...extra);
     const max = items.reduce((m, i) => Math.max(m, i.bar ?? 0), 0);
     const list = el(doc, "ol", { class: "series-days" });
     list.append(...items.map((i) => {
@@ -341,9 +376,67 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       }
       return li;
     }));
-    block.append(list);
+    const folded = el(doc, "details", { class: "series-data" });
+    folded.append(el(doc, "summary", {}, "Daily values"), list);
+    block.append(folded);
     return block;
   }
+
+  /** One line of a chart: its name, its values (one per day, null = no value) and the mapping of the values to [0, 1]. */
+  interface ChartLine { name: string; values: (number | null)[]; toUnit: (v: number) => number; max: number }
+
+  /**
+   * A simple SVG line chart (aria-hidden: the daily values are in the list next to it). Each line has its colour
+   * (--s1..--s4 of the stylesheet) and a legend entry with its largest value; `caption` says the axis.
+   */
+  function lineChart(lines: ChartLine[], caption: string): HTMLElement {
+    const W = 640;
+    const H = 170;
+    const svg = doc.createElementNS(SVG_NS, "svg") as unknown as SVGSVGElement;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("class", "chart");
+    svg.setAttribute("focusable", "false");
+    const base = doc.createElementNS(SVG_NS, "line");
+    for (const [k, v] of Object.entries({ x1: 0, y1: H - 1, x2: W, y2: H - 1, class: "axis" })) base.setAttribute(k, String(v));
+    svg.append(base);
+    lines.forEach((line, i) => {
+      for (const run of lineRuns(line.values, line.toUnit, W, H)) {
+        if (run.length === 1) {
+          const dot = doc.createElementNS(SVG_NS, "circle");
+          dot.setAttribute("cx", String(run[0]?.x ?? 0));
+          dot.setAttribute("cy", String(run[0]?.y ?? 0));
+          dot.setAttribute("r", "3");
+          dot.setAttribute("style", `fill:var(--s${i + 1})`);
+          svg.append(dot);
+          continue;
+        }
+        const poly = doc.createElementNS(SVG_NS, "polyline");
+        poly.setAttribute("points", run.map((p) => `${p.x},${p.y}`).join(" "));
+        poly.setAttribute("class", "line");
+        poly.setAttribute("style", `stroke:var(--s${i + 1})`);
+        svg.append(poly);
+      }
+    });
+    const key = el(doc, "ul", { class: "chart-key" });
+    key.append(...lines.map((line, i) => keyItem(line, i)));
+    const figure = el(doc, "figure", { class: "chart-figure" });
+    figure.append(svg, key, el(doc, "figcaption", { class: "chart-caption" }, caption));
+    return figure;
+  }
+
+  function keyItem(line: ChartLine, i: number): HTMLElement {
+    const item = el(doc, "li", {});
+    item.append(el(doc, "span", { class: "swatch", style: `background:var(--s${i + 1})` }), ` ${line.name}: max ${round1(line.max)}`);
+    return item;
+  }
+
+  /** Per-line chart: each line on its own axis of the given kind. */
+  const chartOf = (lines: { name: string; values: (number | null)[]; kind: AxisKind }[], caption: string): HTMLElement =>
+    lineChart(lines.map((l) => ({
+      name: l.name, values: l.values, toUnit: axisOf(l.values, l.kind),
+      max: l.values.reduce<number>((m, v) => (v === null ? m : Math.max(m, v)), 0),
+    })), caption);
 
   /** The population, weather and (with transmission) SEIR, bites and infectious-vector series, one point per day. */
   function renderSeries(history: Summary[], now: Summary | undefined): void {
@@ -353,10 +446,18 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       text: `day ${h.day}: adults ${h.females + h.males}, eggs ${h.eggs}, larvae ${h.larvae}, pupae ${h.pupae}`,
       bar: h.females + h.males,
     }));
-    const scale = el(doc, "div", { "aria-label": "population scale", "data-log": "true" }, "adults per day, bars on a log scale");
-    const blocks: HTMLElement[] = [seriesBlock("population", "Population", population, [scale])];
+    const popChart = population.length === 0 ? null : chartOf([
+      { name: "adults", values: history.map((h) => h.females + h.males), kind: "log" },
+      { name: "eggs", values: history.map((h) => h.eggs), kind: "log" },
+      { name: "larvae", values: history.map((h) => h.larvae), kind: "log" },
+      { name: "pupae", values: history.map((h) => h.pupae), kind: "log" },
+    ], "Adults and immatures per day, log scale (each line from 0 to its own largest value).");
+    const scale = el(doc, "div", { "aria-label": "population scale", "data-log": "true", class: "scale-note" },
+      "adults per day, bars on a log scale");
+    const blocks: HTMLElement[] = [seriesBlock("population", "Population", population, popChart, [scale])];
 
-    const weather = history.slice(-90).map((h) => {
+    const weatherDays = history.slice(-90);
+    const weather = weatherDays.map((h) => {
       const attrs: Record<string, number> = {};
       if (h.rain_mm !== null) attrs["data-rain"] = h.rain_mm;
       if (h.temperature_c !== null) attrs["data-temperature"] = h.temperature_c;
@@ -366,21 +467,38 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       const moist = h.moisture_z === null ? "n/a" : String(h.moisture_z);
       return { day: h.day, attrs, text: `day ${h.day}: rain ${rain}, temperature ${temp}, moisture z ${moist}` };
     });
-    blocks.push(seriesBlock("weather", "Weather, last 90 days", weather));
+    const weatherChart = weatherDays.length === 0 ? null : chartOf([
+      { name: "rain mm", values: weatherDays.map((h) => h.rain_mm), kind: "zero" },
+      { name: "temperature C", values: weatherDays.map((h) => h.temperature_c), kind: "range" },
+      { name: "moisture z", values: weatherDays.map((h) => h.moisture_z), kind: "zero" },
+    ], "Last 90 days. Rain and moisture from zero; temperature over its own range.");
+    blocks.push(seriesBlock("weather", "Weather, last 90 days", weather, weatherChart));
 
     if (now !== undefined && now.transmission !== null) {
       // only the days that carry transmission (the run was launched with it)
       const days = history.flatMap((h) => (h.transmission === null ? [] : [{ h, t: h.transmission }]));
+      const seirChart = days.length === 0 ? null : chartOf([
+        { name: "S", values: days.map(({ t }) => t.human_s), kind: "zero" },
+        { name: "E", values: days.map(({ t }) => t.human_e), kind: "zero" },
+        { name: "I", values: days.map(({ t }) => t.human_i), kind: "zero" },
+        { name: "R", values: days.map(({ t }) => t.human_r), kind: "zero" },
+      ], "Humans by state; each line from zero to its own largest count.");
       blocks.push(seriesBlock("SEIR", "SEIR (humans)", days.map(({ h, t }) => ({
         day: h.day, attrs: { "data-s": t.human_s, "data-e": t.human_e, "data-i": t.human_i, "data-r": t.human_r },
         text: `day ${h.day}: S ${t.human_s}, E ${t.human_e}, I ${t.human_i}, R ${t.human_r}`,
-      }))));
+      })), seirChart));
+      const biteChart = days.length === 0 ? null : chartOf([
+        { name: "bites", values: days.map(({ t }) => t.bites), kind: "zero" },
+      ], "Bites per day, from zero to the largest day.");
       blocks.push(seriesBlock("bites per day", "Bites per day", days.map(({ h, t }) => ({
         day: h.day, attrs: { "data-bites": t.bites }, text: `day ${h.day}: bites ${t.bites}`, bar: t.bites,
-      }))));
+      })), biteChart));
+      const vecChart = days.length === 0 ? null : chartOf([
+        { name: "infectious vectors", values: days.map(({ t }) => t.vector_i), kind: "zero" },
+      ], "Infectious female mosquitoes, from zero to the largest day.");
       blocks.push(seriesBlock("infectious vectors", "Infectious vectors (total)", days.map(({ h, t }) => ({
         day: h.day, attrs: { "data-infectious-vectors": t.vector_i }, text: `day ${h.day}: infectious vectors ${t.vector_i}`,
-      }))));
+      })), vecChart));
     }
     seriesBox.replaceChildren(...blocks);
   }
@@ -721,8 +839,34 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     track(command(() => backend.continueRun(n)));
   });
 
+  // the launch options given to the app (`--options`): the form takes them; nothing is launched
+  async function loadInitialOptions(): Promise<void> {
+    const reply = await backend.initialOptions();
+    if (!reply.ok) {
+      showError(reply.reason);
+      return;
+    }
+    if (reply.options === null) return;
+    const parsed = formValuesFor(reply.options);
+    if ("error" in parsed) {
+      showError(parsed.error.reason, parsed.error.option);
+      return;
+    }
+    let count = 0;
+    for (const [key, value] of Object.entries(parsed.values)) {
+      const input = inputs.get(key);
+      if (input === undefined) continue;
+      if (input.type === "checkbox") input.checked = value === true;
+      else input.value = String(value);
+      count += 1;
+    }
+    notice.hidden = false;
+    notice.setAttribute("data-count", String(count));
+  }
+
   renderAll();
   track(refresh());
+  track(loadInitialOptions());
 
   return {
     settled: async () => {
