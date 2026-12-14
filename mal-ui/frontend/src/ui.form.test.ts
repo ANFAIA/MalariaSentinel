@@ -90,20 +90,58 @@ test("U8: a correction clears the marks at the next launch", async () => {
   assert.equal(p.q('[role="status"]').getAttribute("data-state"), "idle");
 });
 
-test("U7: the launch form is open before the launch and folds at it; its fields stay in the page with their labels", async () => {
-  const p = page();
-  const fold = p.q("details.launch-fold");
-  assert.equal(fold.hasAttribute("open"), true);
-  assert.equal(p.q("details.launch-fold > summary").textContent, "Launch options");
-  setField(p, "region", "accra-coastal-test");
-  setField(p, "seed", "7");
-  await submit(p);
-  assert.equal(p.q('[role="status"]').getAttribute("data-state"), "idle");
-  assert.equal(fold.hasAttribute("open"), false, "folded");
-  assert.equal(p.q("details.launch-fold > summary").textContent, "Launch options: accra-coastal-test, 2024-1, 30 days");
-  assert.equal((p.q(label("seed")) as HTMLInputElement).value, "7", "the fields keep their values");
-  assert.ok(p.q(`form[aria-label="launch form"] ${label("region")}`));
-  assert.ok(p.q(`form[aria-label="launch form"] button${label("launch")}`));
+/** Runs `body` with a window that is narrow (the 720 px query matches) or wide (it does not); restores matchMedia after. */
+async function withNarrow(narrow: boolean, body: () => Promise<void>): Promise<void> {
+  const g = globalThis as unknown as { matchMedia?: unknown };
+  const saved = g.matchMedia;
+  g.matchMedia = (query: string) => ({ matches: narrow && query === "(max-width: 720px)" });
+  try {
+    await body();
+  } finally {
+    if (saved === undefined) delete g.matchMedia;
+    else g.matchMedia = saved;
+  }
+}
+
+test("U7: the launch form is open before the launch and folds at it on a narrow window; its fields stay in the page with their labels", async () => {
+  await withNarrow(true, async () => {
+    const p = page();
+    const fold = p.q("details.launch-fold");
+    assert.equal(fold.hasAttribute("open"), true);
+    assert.equal(p.q("details.launch-fold > summary").textContent, "Launch options");
+    setField(p, "region", "accra-coastal-test");
+    setField(p, "seed", "7");
+    await submit(p);
+    assert.equal(p.q('[role="status"]').getAttribute("data-state"), "idle");
+    assert.equal(fold.hasAttribute("open"), false, "folded");
+    assert.equal(p.q("details.launch-fold > summary").textContent, "Launch options: accra-coastal-test, 2024-1, 30 days");
+    assert.equal((p.q(label("seed")) as HTMLInputElement).value, "7", "the fields keep their values");
+    assert.ok(p.q(`form[aria-label="launch form"] ${label("region")}`));
+    assert.ok(p.q(`form[aria-label="launch form"] button${label("launch")}`));
+  });
+});
+
+test("U7: on a desktop window (the 720 px query does not match, or matchMedia is absent) the launch form stays open after the launch", async () => {
+  for (const narrow of [false, null] as const) {
+    const run = async (): Promise<void> => {
+      const p = page();
+      const fold = p.q("details.launch-fold");
+      setField(p, "region", "accra-coastal-test");
+      await submit(p);
+      assert.equal(p.q('[role="status"]').getAttribute("data-state"), "idle");
+      assert.equal(fold.hasAttribute("open"), true, "still open on a desktop window");
+      assert.equal(p.q("details.launch-fold > summary").textContent, "Launch options: accra-coastal-test, 2024-1, 30 days");
+      assert.equal((p.q(label("region")) as HTMLInputElement).value, "accra-coastal-test");
+    };
+    if (narrow === null) {
+      const g = globalThis as unknown as { matchMedia?: unknown };
+      const saved = g.matchMedia;
+      delete g.matchMedia;
+      try { await run(); } finally { if (saved !== undefined) g.matchMedia = saved; }
+    } else {
+      await withNarrow(narrow, run);
+    }
+  }
 });
 
 test("P5: the constant form has no native validation (noValidate), so an empty value gets the interface's own message", async () => {

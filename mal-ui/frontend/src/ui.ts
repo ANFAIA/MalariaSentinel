@@ -317,9 +317,14 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     return `Launch options: ${String(o["region"] ?? "")}, ${String(o["year"] ?? "")}-${String(o["month"] ?? "")}, ${String(o["days"] ?? "")} days`;
   }
 
+  /** A window 720 px wide or narrower (no matchMedia, as in the tests: not narrow). */
+  function narrowWindow(): boolean {
+    return globalThis.matchMedia?.("(max-width: 720px)").matches === true;
+  }
+
   function renderStatus(): void {
-    // the form folds at the launch (U7); the user opens it again to launch another run
-    if (lastState === "none" && current.state !== "none") launchFold.removeAttribute("open");
+    // on a narrow window the form folds at the launch (U7); the user opens it again to launch another run
+    if (lastState === "none" && current.state !== "none" && narrowWindow()) launchFold.removeAttribute("open");
     lastState = current.state;
     foldSummary.textContent = launchSummary();
     status.setAttribute("data-state", current.state);
