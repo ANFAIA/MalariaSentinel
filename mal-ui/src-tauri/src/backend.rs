@@ -66,6 +66,11 @@ struct Core {
     view: Option<[i64; 4]>,
     /// The individuals of the one cell in view, read at the last day boundary (or by `set_view`); None otherwise.
     individuals: Option<Value>,
+    /// The individuals of a small view (2 to `DETAIL_MAX_CELLS` cells, and the one cell too), with their fractions
+    /// inside their cells (`read_view`, contract section 3, `detail`); None otherwise.
+    detail: Option<Value>,
+    /// The per-cell layers of the whole map (`read_cell_layers`, contract section 3, `layers`).
+    layers: Option<Value>,
     failed_day: Option<i64>,
     reason: Option<String>,
     /// Metres of a cell (the engine configuration's `resolution_m`): a position is cell fraction * this.
@@ -91,6 +96,8 @@ impl Core {
             map: None,
             view: None,
             individuals: None,
+            detail: None,
+            layers: None,
             failed_day: None,
             reason: None,
             cell_size_m: 0.0,
@@ -158,7 +165,7 @@ impl Core {
                 cells.push(json!({"row": row, "col": col, "adults": adults}));
             }
         }
-        json!({"rows": map["rows"], "cols": map["cols"], "cells": cells})
+        json!({"rows": map["rows"], "cols": map["cols"], "cells": cells, "cell_m": self.cell_size_m})
     }
 
     /// The `sim-update` event: state, day, days_total, summary, map (+ failed_day / reason when failed).
@@ -167,7 +174,9 @@ impl Core {
                            "summary": self.summary.clone().unwrap_or(Value::Null),
                            "history": self.history,
                            "map": self.visible_map(),
-                           "individuals": self.individuals.clone().unwrap_or(Value::Null)});
+                           "individuals": self.individuals.clone().unwrap_or(Value::Null),
+                           "detail": self.detail.clone().unwrap_or(Value::Null),
+                           "layers": self.layers.clone().unwrap_or(Value::Null)});
         if let Some(d) = self.failed_day {
             v["failed_day"] = json!(d);
         }
@@ -257,6 +266,27 @@ fn edit_reason(e: &AbiError) -> String {
         _ if !e.message.is_empty() => e.message.clone(),
         _ => "the engine refused the change".to_string(),
     }
+}
+
+/// Most cells in view for which the individuals of the view are read (contract section 3, `detail`).
+pub const DETAIL_MAX_CELLS: i64 = 36;
+/// Items per kind in `detail`: a view with more is sampled at a fixed stride (`*_total` counts all of them).
+pub const DETAIL_LIMIT: i64 = 3000;
+
+/// The individuals of the view with their fractions inside their cells, when the view holds 1 to `DETAIL_MAX_CELLS`
+/// cells (`read_view`); None otherwise, so that a large view costs nothing.
+fn read_detail(engine: &Engine, bounds: Option<[i64; 4]>) -> Result<Option<Value>, AbiError> {
+    let Some([r0, r1, c0, c1]) = bounds else { return Ok(None) };
+    let cells = (r1 - r0 + 1).max(0) * (c1 - c0 + 1).max(0);
+    if cells < 1 || cells > DETAIL_MAX_CELLS {
+        return Ok(None);
+    }
+    engine.call("read_view", &json!({"rows": [r0, r1], "cols": [c0, c1], "limit": DETAIL_LIMIT})).map(Some)
+}
+
+/// The per-cell layers of the whole map: pools (wet, with immatures) and people (SEIR) per cell (`read_cell_layers`).
+fn read_layers(engine: &Engine) -> Result<Value, AbiError> {
+    engine.call("read_cell_layers", &json!({}))
 }
 
 /// One mosquito as the contract lists it (`age` is the age in days; `position` is [x, y] in metres).
@@ -544,36 +574,50 @@ impl Backend {
     }
 
     /// `set_view {rows, cols}`: the view as inclusive ranges (clipped to the grid). Every update then carries only the
-    /// cells in view; with exactly one cell in view it carries that cell's individuals, read now when the engine is
+    /// cells in view. With exactly one cell in view it carries that cell's individuals (`individuals`), and with a
+    /// small view its individuals with their positions in the cells (`detail`). Both are read now when the engine is
     /// not advancing (while it advances, the next day boundary carries them).
     pub fn set_view(&self, rows: [i64; 2], cols: [i64; 2]) -> Value {
         let s = &self.shared;
-        let (engine, cell, advancing) = {
+        let (engine, cell, bounds) = {
             let mut c = s.lock();
             c.view = Some([rows[0], rows[1], cols[0], cols[1]]);
             let Some(engine) = c.engine.clone() else { return json!({"ok": true}) };
-            let cell = c.single_cell();
             let advancing = matches!(c.state, State::Running | State::Pausing);
-            match cell {
-                // one cell, not advancing: read first, so that a single update carries the map and the individuals
-                Some(cell) if !advancing => (engine, cell, advancing),
-                _ => {
-                    c.individuals = None;
-                    s.publish(&c);
-                    return json!({"ok": true});
-                }
+            if advancing {
+                c.individuals = None;
+                c.detail = None;
+                s.publish(&c);
+                return json!({"ok": true});
             }
+            (engine, c.single_cell(), c.bounds())
         };
-        let read = read_individuals(&engine, cell);
+        // not advancing: read first, so that a single update carries the map and the individuals
+        let read = (|| -> Result<(Option<Value>, Option<Value>, Value), AbiError> {
+            let individuals = match cell {
+                Some(cell) => Some(read_individuals(&engine, cell)?),
+                None => None,
+            };
+            Ok((individuals, read_detail(&engine, bounds)?, read_layers(&engine)?))
+        })();
         let mut c = s.lock();
-        if c.single_cell() != Some(cell) || matches!(c.state, State::Running | State::Pausing) || advancing {
+        if c.bounds() != bounds || matches!(c.state, State::Running | State::Pausing) {
             return json!({"ok": true}); // the view or the engine moved on: the newer call or the next day publishes
         }
-        c.individuals = read.as_ref().ok().cloned();
-        s.publish(&c);
         match read {
-            Ok(_) => json!({"ok": true}),
-            Err(_) => err_json("the individuals of the cell could not be read", None),
+            Ok((individuals, detail, layers)) => {
+                c.individuals = individuals;
+                c.detail = detail;
+                c.layers = Some(layers);
+                s.publish(&c);
+                json!({"ok": true})
+            }
+            Err(_) => {
+                c.individuals = None;
+                c.detail = None;
+                s.publish(&c);
+                err_json("the individuals of the cell could not be read", None)
+            }
         }
     }
 
@@ -630,20 +674,25 @@ impl Backend {
     /// them (`sim-update`).
     fn publish_after_edit(&self, engine: &Engine, change: Value) -> Value {
         let s = &self.shared;
-        let cell = s.lock().single_cell();
+        let (cell, bounds) = {
+            let c = s.lock();
+            (c.single_cell(), c.bounds())
+        };
         let read = engine.call("read_summary", &json!({})).and_then(|sum| {
             let map = read_map(engine)?;
             let individuals = match cell {
                 Some(cell) => Some(read_individuals(engine, cell)?),
                 None => None,
             };
-            Ok((sum, map, individuals))
+            Ok(Reads { summary: sum, map, individuals, detail: read_detail(engine, bounds)?, layers: read_layers(engine)? })
         });
         let mut c = s.lock();
-        if let Ok((sum, map, individuals)) = read {
-            c.summary = Some(sum);
-            c.map = Some(map);
-            c.individuals = individuals;
+        if let Ok(reads) = read {
+            c.summary = Some(reads.summary);
+            c.map = Some(reads.map);
+            c.individuals = reads.individuals;
+            c.detail = reads.detail;
+            c.layers = Some(reads.layers);
         }
         c.changes.push(change);
         s.publish(&c);
@@ -869,6 +918,15 @@ impl Drop for Backend {
 }
 
 /// The advance: one day per iteration, a reading and an update at each boundary.
+/// What a day boundary (or an edit) reads of the engine for the page (the `sim-update` fields of contract section 3).
+struct Reads {
+    summary: Value,
+    map: Value,
+    individuals: Option<Value>,
+    detail: Option<Value>,
+    layers: Value,
+}
+
 fn run_loop(shared: Arc<Shared>, engine: Arc<Engine>, until: Option<i64>) {
     loop {
         let target = {
@@ -885,12 +943,21 @@ fn run_loop(shared: Arc<Shared>, engine: Arc<Engine>, until: Option<i64>) {
             c.day + 1
         };
         let outcome = engine.call("run_until", &json!({"day": target})).and_then(|_| {
-            let cell = shared.lock().single_cell();
+            let (cell, bounds) = {
+                let c = shared.lock();
+                (c.single_cell(), c.bounds())
+            };
             let individuals = match cell {
                 Some(cell) => Some(read_individuals(&engine, cell)?),
                 None => None,
             };
-            Ok((engine.call("read_summary", &json!({}))?, read_map(&engine)?, individuals))
+            Ok(Reads {
+                summary: engine.call("read_summary", &json!({}))?,
+                map: read_map(&engine)?,
+                individuals,
+                detail: read_detail(&engine, bounds)?,
+                layers: read_layers(&engine)?,
+            })
         });
         let mut c = shared.lock();
         if c.closing {
@@ -905,14 +972,17 @@ fn run_loop(shared: Arc<Shared>, engine: Arc<Engine>, until: Option<i64>) {
                 shared.publish(&c);
                 return;
             }
-            Ok((summary, map, individuals)) => {
+            Ok(reads) => {
+                let summary = reads.summary;
                 c.day = summary.get("day").and_then(Value::as_i64).unwrap_or(target);
                 if c.day >= 1 {
                     c.history.push(summary.clone());
                 }
                 c.summary = Some(summary);
-                c.map = Some(map);
-                c.individuals = individuals;
+                c.map = Some(reads.map);
+                c.individuals = reads.individuals;
+                c.detail = reads.detail;
+                c.layers = Some(reads.layers);
                 let paused = c.pause_requested;
                 if c.day >= c.days_total {
                     c.state = State::Finished;
