@@ -11,6 +11,7 @@
 use crate::abi::{AbiError, Api, Engine};
 use crate::config::{ConfigProvider, LaunchError};
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -58,6 +59,10 @@ struct Core {
     /// transmission series of the page (contract section 3, `history`). Cleared by a new launch.
     history: Vec<Value>,
     map: Option<Value>,
+    /// The view (inclusive ranges `[r0, r1, c0, c1]`, clipped to the grid when read); None = the whole territory.
+    view: Option<[i64; 4]>,
+    /// The individuals of the one cell in view, read at the last day boundary (or by `set_view`); None otherwise.
+    individuals: Option<Value>,
     failed_day: Option<i64>,
     reason: Option<String>,
     /// Metres of a cell (the engine configuration's `resolution_m`): a position is cell fraction * this.
@@ -81,6 +86,8 @@ impl Core {
             summary: None,
             history: Vec::new(),
             map: None,
+            view: None,
+            individuals: None,
             failed_day: None,
             reason: None,
             cell_size_m: 0.0,
@@ -111,12 +118,53 @@ impl Core {
         v
     }
 
+    /// The inclusive bounds of the view, clipped to the grid (`lo > hi` when the view holds no cell).
+    fn bounds(&self) -> Option<[i64; 4]> {
+        let map = self.map.as_ref()?;
+        let rows = map.get("rows")?.as_i64()?;
+        let cols = map.get("cols")?.as_i64()?;
+        let [r0, r1, c0, c1] = self.view.unwrap_or([0, rows - 1, 0, cols - 1]);
+        Some([r0.max(0), r1.min(rows - 1), c0.max(0), c1.min(cols - 1)])
+    }
+
+    /// The cell in view when the view holds exactly one cell (then individuals are read, not aggregates).
+    fn single_cell(&self) -> Option<(i64, i64)> {
+        let [r0, r1, c0, c1] = self.bounds()?;
+        (r0 == r1 && c0 == c1).then_some((r0, c0))
+    }
+
+    /// The map of the view: every cell of the bounds, with its adults (0 when the engine lists none for it: the density
+    /// grid lists only the cells with adults). Contract section 3, `map`.
+    fn visible_map(&self) -> Value {
+        let (Some(map), Some([r0, r1, c0, c1])) = (&self.map, self.bounds()) else {
+            return self.map.clone().unwrap_or(Value::Null);
+        };
+        let listed: HashMap<(i64, i64), Value> = map
+            .get("cells")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|c| Some(((c["row"].as_i64()?, c["col"].as_i64()?), c["adults"].clone())))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let mut cells = Vec::new();
+        for row in r0..=r1 {
+            for col in c0..=c1 {
+                let adults = listed.get(&(row, col)).cloned().unwrap_or(json!(0));
+                cells.push(json!({"row": row, "col": col, "adults": adults}));
+            }
+        }
+        json!({"rows": map["rows"], "cols": map["cols"], "cells": cells})
+    }
+
     /// The `sim-update` event: state, day, days_total, summary, map (+ failed_day / reason when failed).
     fn update_json(&self) -> Value {
         let mut v = json!({"state": self.state.as_str(), "day": self.day, "days_total": self.days_total,
                            "summary": self.summary.clone().unwrap_or(Value::Null),
                            "history": self.history,
-                           "map": self.map.clone().unwrap_or(Value::Null)});
+                           "map": self.visible_map(),
+                           "individuals": self.individuals.clone().unwrap_or(Value::Null)});
         if let Some(d) = self.failed_day {
             v["failed_day"] = json!(d);
         }
@@ -198,6 +246,29 @@ fn edit_reason(e: &AbiError) -> String {
         _ if !e.message.is_empty() => e.message.clone(),
         _ => "the engine refused the change".to_string(),
     }
+}
+
+/// One mosquito as the contract lists it (`age` is the age in days; `position` is [x, y] in metres).
+fn mosquito_entry(m: &Value) -> Value {
+    json!({"id": m["id"], "sex": m["sex"], "age": m["age_days"], "gonotrophic_state": m["gonotrophic_state"],
+           "infection_state": m["infection_state"], "position": [m["pos_x_m"], m["pos_y_m"]], "cell": m["cell"]})
+}
+
+/// The individuals of one cell: its adult mosquitoes, its people and its breeding pools (`read_in_cells`).
+fn read_individuals(engine: &Engine, cell: (i64, i64)) -> Result<Value, AbiError> {
+    let cells = json!([[cell.0, cell.1]]);
+    let read = |kind: &str| -> Result<Vec<Value>, AbiError> {
+        let found = engine.call("read_in_cells", &json!({"kind": kind, "cells": cells}))?;
+        Ok(found.as_array().cloned().unwrap_or_default())
+    };
+    let mosquitoes: Vec<Value> = read("mosquito")?.iter().map(mosquito_entry).collect();
+    let people: Vec<Value> = read("persona")?.iter().map(|p| json!({"id": p["id"], "cell": p["cell"]})).collect();
+    let pools: Vec<Value> = read("charca")?
+        .iter()
+        .map(|p| json!({"id": p["id"], "cell": p["cell"], "habitat": p["habitat"], "wet": p["wet"],
+                        "eggs": p["eggs"], "larvae": p["larvae"], "pupae": p["pupae"]}))
+        .collect();
+    Ok(json!({"cell": [cell.0, cell.1], "mosquitoes": mosquitoes, "people": people, "pools": pools}))
 }
 
 fn reason_of(e: &AbiError) -> String {
@@ -330,6 +401,40 @@ impl Backend {
         json!({"ok": true})
     }
 
+    /// `set_view {rows, cols}`: the view as inclusive ranges (clipped to the grid). Every update then carries only the
+    /// cells in view; with exactly one cell in view it carries that cell's individuals, read now when the engine is
+    /// not advancing (while it advances, the next day boundary carries them).
+    pub fn set_view(&self, rows: [i64; 2], cols: [i64; 2]) -> Value {
+        let s = &self.shared;
+        let (engine, cell, advancing) = {
+            let mut c = s.lock();
+            c.view = Some([rows[0], rows[1], cols[0], cols[1]]);
+            let Some(engine) = c.engine.clone() else { return json!({"ok": true}) };
+            let cell = c.single_cell();
+            let advancing = matches!(c.state, State::Running | State::Pausing);
+            match cell {
+                // one cell, not advancing: read first, so that a single update carries the map and the individuals
+                Some(cell) if !advancing => (engine, cell, advancing),
+                _ => {
+                    c.individuals = None;
+                    s.publish(&c);
+                    return json!({"ok": true});
+                }
+            }
+        };
+        let read = read_individuals(&engine, cell);
+        let mut c = s.lock();
+        if c.single_cell() != Some(cell) || matches!(c.state, State::Running | State::Pausing) || advancing {
+            return json!({"ok": true}); // the view or the engine moved on: the newer call or the next day publishes
+        }
+        c.individuals = read.as_ref().ok().cloned();
+        s.publish(&c);
+        match read {
+            Ok(_) => json!({"ok": true}),
+            Err(_) => err_json("the individuals of the cell could not be read", None),
+        }
+    }
+
     /// `pause {}`: takes effect at the next day boundary; harmless when not running.
     pub fn pause(&self) -> Value {
         let s = &self.shared;
@@ -379,14 +484,24 @@ impl Backend {
         }
     }
 
-    /// Re-reads the summary and the map after an accepted edit and publishes them (`sim-update`).
+    /// Re-reads the summary, the map and (with one cell in view) the individuals after an accepted edit, then publishes
+    /// them (`sim-update`).
     fn publish_after_edit(&self, engine: &Engine, change: Value) -> Value {
         let s = &self.shared;
-        let read = engine.call("read_summary", &json!({})).and_then(|sum| Ok((sum, read_map(engine)?)));
+        let cell = s.lock().single_cell();
+        let read = engine.call("read_summary", &json!({})).and_then(|sum| {
+            let map = read_map(engine)?;
+            let individuals = match cell {
+                Some(cell) => Some(read_individuals(engine, cell)?),
+                None => None,
+            };
+            Ok((sum, map, individuals))
+        });
         let mut c = s.lock();
-        if let Ok((sum, map)) = read {
+        if let Ok((sum, map, individuals)) = read {
             c.summary = Some(sum);
             c.map = Some(map);
+            c.individuals = individuals;
         }
         c.changes.push(change);
         s.publish(&c);
@@ -497,9 +612,14 @@ fn run_loop(shared: Arc<Shared>, engine: Arc<Engine>, until: Option<i64>) {
             }
             c.day + 1
         };
-        let outcome = engine
-            .call("run_until", &json!({"day": target}))
-            .and_then(|_| Ok((engine.call("read_summary", &json!({}))?, read_map(&engine)?)));
+        let outcome = engine.call("run_until", &json!({"day": target})).and_then(|_| {
+            let cell = shared.lock().single_cell();
+            let individuals = match cell {
+                Some(cell) => Some(read_individuals(&engine, cell)?),
+                None => None,
+            };
+            Ok((engine.call("read_summary", &json!({}))?, read_map(&engine)?, individuals))
+        });
         let mut c = shared.lock();
         if c.closing {
             return;
@@ -513,13 +633,14 @@ fn run_loop(shared: Arc<Shared>, engine: Arc<Engine>, until: Option<i64>) {
                 shared.publish(&c);
                 return;
             }
-            Ok((summary, map)) => {
+            Ok((summary, map, individuals)) => {
                 c.day = summary.get("day").and_then(Value::as_i64).unwrap_or(target);
                 if c.day >= 1 {
                     c.history.push(summary.clone());
                 }
                 c.summary = Some(summary);
                 c.map = Some(map);
+                c.individuals = individuals;
                 let paused = c.pause_requested;
                 if c.day >= c.days_total {
                     c.state = State::Finished;

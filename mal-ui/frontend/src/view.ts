@@ -39,6 +39,11 @@ export class View {
     this.#colRange = [0, this.cols - 1];
   }
 
+  /** The bounds of the view: inclusive ranges, clipped to the grid (lo > hi when the view holds no cell). */
+  bounds(): { rows: Range; cols: Range } {
+    return { rows: this.#rowRange, cols: this.#colRange };
+  }
+
   /** Assumption A7: individuals when the view holds exactly one cell, aggregates otherwise. */
   mode(): Mode {
     return this.cellsHeld().length === 1 ? "individuals" : "aggregates";

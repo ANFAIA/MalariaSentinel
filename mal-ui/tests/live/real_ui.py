@@ -91,6 +91,7 @@ function snap(withCells) {
   const pl = document.querySelector('[aria-label="placement"]');
   out.placement = pl && !pl.hidden && pl.hasAttribute("data-row") ?
     [num(pl.getAttribute("data-row")), num(pl.getAttribute("data-col"))] : null;
+  out.individuals = !!document.querySelector('section[aria-label="individuals"]');
   return out;
 }
 function install() {
@@ -148,6 +149,31 @@ def available() -> bool:
     except ImportError:
         return False
     return True
+
+
+_INT_KEYS = {"id", "age", "eggs", "larvae", "pupae"}
+
+
+def _snake(key: str) -> str:
+    return key.replace("-", "_")
+
+
+def _entry(raw: dict) -> dict:
+    """A listed entry: keys in snake case, numbers as numbers, `wet` as a boolean."""
+    out = {}
+    for k, v in raw.items():
+        key = _snake(k)
+        if key in _INT_KEYS:
+            out[key] = int(float(v))
+        elif key == "wet":
+            out[key] = v == "true"
+        else:
+            out[key] = v
+    return out
+
+
+def _typed_field(field: str, raw):
+    return int(float(raw)) if field in _INT_KEYS else raw
 
 
 def _typed(name: str, raw):
@@ -428,6 +454,16 @@ class UiDriver:
             raise RuntimeError(f'the page has no [aria-label="{SCALE_NAME[kind]}"]')
         return s
 
+    def view_mode(self) -> str:
+        """`individuals` when the view holds one cell, `aggregates` otherwise (the grid's data-mode)."""
+        from selenium.webdriver.common.by import By
+        grid = self._driver().find_element(By.CSS_SELECTOR, '[role="grid"][aria-label="map"]')
+        return grid.get_attribute("data-mode")
+
+    def view_cells(self) -> list:
+        """The cells the map holds now (what the backend sent for the view)."""
+        return [(int(r), int(c)) for r, c, _ in self._grid(cells=True)["cells"]]
+
     def _grid(self, cells: bool = False) -> dict:
         g = self._snap(cells)["grid"]
         if g is None:
@@ -521,16 +557,107 @@ class UiDriver:
         return self._snap()["placement"] == [cell[0], cell[1]] and \
             [(int(r), int(c)) for r, c, _ in self._grid(cells=True)["cells"]] == [(cell[0], cell[1])]
 
-    def view_cells(self) -> list:
-        return [(int(r), int(c)) for r, c, _ in self._grid(cells=True)["cells"]]
+    # ------------------------------------------------------------------ zoom (contract section 4) ---
+    def _expected_view(self, rows, cols, region: tuple) -> set:
+        """The cells an inclusive view holds, clipped to the grid (empty when it holds none)."""
+        R, C = region
+        r0, r1 = max(rows[0], 0), min(rows[1], R - 1)
+        c0, c1 = max(cols[0], 0), min(cols[1], C - 1)
+        return {(r, c) for r in range(r0, r1 + 1) for c in range(c0, c1 + 1)}
 
-    def find_cell_with_mosquitoes(self, minimum: int = 1):
-        """The cell with the most adults (the first in reading order on a tie), if it holds at least `minimum`."""
-        cells = self.adults_by_cell()
-        best = max(sorted(cells), key=lambda c: cells[c], default=None)
-        if best is None or cells[best] < minimum:
-            raise LookupError(f"no cell holds {minimum} adult mosquito(es)")
-        return best
+    def _settled(self, expected: set, one_cell: bool) -> bool:
+        """The map shows exactly the expected cells and the individuals are there (one cell) or absent."""
+        s = self._snap(cells=True)
+        g = s["grid"]
+        if g is None:
+            return False
+        held = {(int(r), int(c)) for r, c, _ in g["cells"]}
+        return held == expected and bool(s["individuals"]) == one_cell
+
+    def _zoom_to(self, rows, cols, timeout: float) -> None:
+        """Types the inclusive bounds in the zoom fields, presses zoom and waits until the page shows the view."""
+        for label, value in (("zoom rows from", rows[0]), ("zoom rows to", rows[1]),
+                             ("zoom columns from", cols[0]), ("zoom columns to", cols[1])):
+            box = self._by_label(label)
+            box.clear()
+            box.send_keys(str(value))
+        self._click(self._by_label("zoom"))
+        self._await_view(rows, cols, timeout)
+
+    def _await_view(self, rows, cols, timeout: float) -> None:
+        g = self._snap(cells=True)["grid"]
+        if g is None:
+            raise RuntimeError('the page has no <div role="grid" aria-label="map">: no view to zoom on')
+        region = (int(g["rows"]), int(g["cols"]))
+        expected = self._expected_view(rows, cols, region)
+        one_cell = len(expected) == 1
+        end = time.monotonic() + timeout
+        while not self._settled(expected, one_cell):
+            if time.monotonic() >= end:
+                raise TimeoutError(f"timed out after {timeout} s waiting for the view {rows} x {cols}")
+            time.sleep(POLL_S)
+
+    def zoom_on(self, rows, cols, timeout: float = DEFAULT_TIMEOUT_S) -> None:
+        """Zooms on the inclusive cell ranges (rows, cols), 0-based; returns when the page shows exactly those cells."""
+        self._zoom_to(rows, cols, timeout)
+
+    def zoom_out(self, timeout: float = DEFAULT_TIMEOUT_S) -> None:
+        """Back to the whole territory."""
+        self._click(self._by_label("zoom out"))
+        g = self._snap(cells=True)["grid"]
+        self._await_view((0, int(g["rows"]) - 1), (0, int(g["cols"]) - 1), timeout)
+
+    # ------------------------------------------------------------------ individuals (contract section 4) ---
+    def listed(self, kind: str) -> list:
+        """The entries of one kind listed in the cell in view (`li[data-kind]`), with their data attributes as keys."""
+        raw = self._driver().execute_script(
+            "return Array.from(document.querySelectorAll('li[data-kind]')).filter((li) => li.dataset.kind === arguments[0])"
+            ".map((li) => Object.fromEntries(Array.from(li.attributes).filter((a) => a.name.startsWith('data-'))"
+            ".map((a) => [a.name.slice(5), a.value])));", kind)
+        return [_entry(e) for e in raw]
+
+    def no_mosquitoes_notice(self) -> bool:
+        from selenium.webdriver.common.by import By
+        return bool(self._driver().find_elements(By.CSS_SELECTOR, "[data-no-mosquitoes]"))
+
+    def open_individual(self, kind: str, id: int, timeout: float = DEFAULT_TIMEOUT_S) -> dict:
+        """Opens the detail of one listed individual and returns its fields (`dd[data-field]`)."""
+        from selenium.webdriver.common.by import By
+        self._click(self._driver().find_element(
+            By.CSS_SELECTOR, f'button[aria-label="open"][data-kind="{kind}"][data-id="{id}"]'))
+        sel = f'section[aria-label="individual detail"][data-kind="{kind}"][data-id="{id}"] dd[data-field]'
+        end = time.monotonic() + timeout
+        while True:
+            found = self._driver().find_elements(By.CSS_SELECTOR, sel)
+            if found:
+                return {e.get_attribute("data-field"): _typed_field(e.get_attribute("data-field"), e.get_attribute("data-value"))
+                        for e in found}
+            if time.monotonic() >= end:
+                raise TimeoutError(f"timed out after {timeout} s waiting for the detail of {kind} {id}")
+            time.sleep(POLL_S)
+
+    def _find_cell(self, want, most_first: bool, limit: int = 25) -> tuple:
+        """A cell whose adults satisfy `want`, and which lists at least one person when zoomed on it. The view is
+        taken whole first; each candidate is zoomed on (the scenario zooms on the cell it is given anyway)."""
+        self.zoom_out()
+        grid = self._grid(cells=True)
+        cands = [(int(r), int(c), int(a)) for r, c, a in grid["cells"] if want(int(a))]
+        cands.sort(key=lambda t: ((-t[2]) if most_first else 0, t[0], t[1]))
+        for r, c, _ in cands[:limit]:
+            self.zoom_on((r, r), (c, c))
+            if self.listed("person"):
+                return (r, c)
+        raise AssertionError(f"no cell among {min(len(cands), limit)} candidates lists a person with the wanted adults")
+
+    def find_cell_with_mosquitoes(self, minimum: int = 1) -> tuple:
+        return self._find_cell(lambda a: a >= minimum, most_first=True)
+
+    def find_cell_without_mosquitoes(self) -> tuple:
+        return self._find_cell(lambda a: a == 0, most_first=False)
+
+    def find_cell_with_person(self) -> tuple:
+        """A cell that lists at least one person (the most populated first)."""
+        return self._find_cell(lambda a: True, most_first=True)
 
     # ------------------------------------------------------------------ errors ---
     def error_shown(self) -> bool:

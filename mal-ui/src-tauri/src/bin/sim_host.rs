@@ -2,7 +2,7 @@
 //! `sim_host`: the same backend as the window, without a window, driven by JSON lines on stdin/stdout.
 //!
 //! stdin, one JSON object per line: `{"cmd":"launch","options":{..}}`, `{"cmd":"continue_run","until":N}`,
-//! `{"cmd":"pause"}`, `{"cmd":"get_state"}`, `{"cmd":"wait","state":"paused","min_day":10,"timeout_s":600}`,
+//! `{"cmd":"pause"}`, `{"cmd":"set_view","rows":[a,b],"cols":[c,d]}`, `{"cmd":"get_state"}`, `{"cmd":"wait","state":"paused","min_day":10,"timeout_s":600}`,
 //! `{"cmd":"close"}` (the process then exits). End of input also closes.
 //! stdout, one JSON object per line: `{"reply":{..}}` for each command, `{"event":"sim-update","payload":{..}}`.
 //!
@@ -21,6 +21,13 @@ fn print_line(v: &Value) {
     let mut out = stdout.lock();
     let _ = writeln!(out, "{v}");
     let _ = out.flush();
+}
+
+/// `[a, b]` of a command's field (inclusive range); missing values make an empty range.
+fn pair(cmd: &Value, key: &str) -> [i64; 2] {
+    let a = cmd.get(key).and_then(Value::as_array);
+    let at = |i: usize| a.and_then(|v| v.get(i)).and_then(Value::as_i64).unwrap_or(1);
+    [at(0), at(1)]
 }
 
 fn main() {
@@ -49,6 +56,7 @@ fn main() {
             "launch" => backend.launch(cmd.get("options").cloned().unwrap_or(json!({}))),
             "continue_run" => backend.continue_run(cmd.get("until").and_then(Value::as_i64)),
             "pause" => backend.pause(),
+            "set_view" => backend.set_view(pair(&cmd, "rows"), pair(&cmd, "cols")),
             "get_state" => backend.get_state(),
             "wait" => backend.wait_for(
                 cmd.get("state").and_then(Value::as_str),
