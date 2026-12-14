@@ -269,3 +269,28 @@ details.series-data > summary { font-size: 0.78rem; font-weight: 600; color: var
 .series-days { list-style: none; padding: 0; margin: 0.35rem 0 0; font-size: 0.78rem; max-height: 14em; overflow-y: auto; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
 .series-days li { margin: 0 0 4px; }
 .series-days .bar { display: block; height: 5px; background: var(--bar); border-radius: 2px; margin-top: 2px; }
+
+/* the cell menu (U1): a comic bubble beside its cell, its tail on the cell; on a narrow screen a sheet at the bottom */
+.map-stage { position: relative; min-width: 0; }
+.cell-menu {
+  position: absolute; z-index: 2; box-sizing: border-box; width: max-content; max-width: 16rem;
+  display: flex; flex-direction: column; align-items: stretch; gap: 0.3rem; padding: 0.55rem 0.6rem;
+  background: var(--panel); color: var(--ink); border: 1.5px solid var(--line-strong); border-radius: 12px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+.cell-menu-title { margin: 0 0 0.15rem; font-size: 0.8rem; font-weight: 650; color: var(--muted); }
+.cell-menu button { text-align: left; }
+.cell-menu::before, .cell-menu::after {
+  content: ""; position: absolute; top: var(--tail, 50%); width: 0; height: 0; transform: translateY(-50%);
+}
+.cell-menu[data-side="right"]::before { left: -19px; border-style: solid; border-width: 9px 10px 9px 0; border-color: transparent var(--line-strong) transparent transparent; }
+.cell-menu[data-side="right"]::after { left: -16px; border-style: solid; border-width: 8px 8px 8px 0; border-color: transparent var(--panel) transparent transparent; }
+.cell-menu[data-side="left"]::before { right: -19px; border-style: solid; border-width: 9px 0 9px 10px; border-color: transparent transparent transparent var(--line-strong); }
+.cell-menu[data-side="left"]::after { right: -16px; border-style: solid; border-width: 8px 0 8px 8px; border-color: transparent transparent transparent var(--panel); }
+@media (max-width: 720px) {
+  .cell-menu {
+    position: fixed !important; left: 0 !important; top: auto !important; right: 0; bottom: 0; width: auto; max-width: none;
+    border-radius: 14px 14px 0 0; padding: 0.8rem 1rem 1.1rem; box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.2);
+  }
+  .cell-menu::before, .cell-menu::after { display: none; }
+}

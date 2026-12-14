@@ -7,6 +7,7 @@ import type {
 import { FIELDS, formValuesFor, optionLabel, parseForm, type Field, type LaunchOptions } from "./options.ts";
 import { axisOf, cellColor, legendTicks, lineRuns, rampColors, type AxisKind } from "./chart.ts";
 import { View } from "./view.ts";
+import { adultsText, placeBubble } from "./map-cells.ts";
 
 export { cellColor };
 
@@ -164,6 +165,9 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const alertSlot = el(doc, "div", { class: "alert-slot" });
   const summary = el(doc, "dl", { "aria-label": "now summary" });
   const grid = el(doc, "div", { role: "grid", "aria-label": "map" });
+  // the map and the cell menu (U1) share a box: the menu is placed inside it, beside its cell
+  const stage = el(doc, "div", { class: "map-stage" });
+  stage.append(grid);
   const legend = el(doc, "div", { "aria-label": "map scale", "data-log": "true" }, "adults per cell");
   const seriesBox = el(doc, "div", { class: "series" });
   // Zoom: the cells of the view, inclusive and 0-based. The view is pure logic (view.ts); the backend gets its bounds.
@@ -197,7 +201,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const bar = el(doc, "div", { class: "toolbar" });
   bar.append(status, alertSlot, controls, editTools);
   const mapPanel = el(doc, "div", { class: "panel map-panel" });
-  mapPanel.append(el(doc, "h3", {}, "Map"), zoomBox, grid, legendRow, placement, pendingList, individualsSlot);
+  mapPanel.append(el(doc, "h3", {}, "Map"), zoomBox, stage, legendRow, placement, pendingList, individualsSlot);
   centre.append(bar, constantForm, addForm, mapPanel);
   const right = el(doc, "section", { class: "panel side-panel" });
   right.append(el(doc, "h2", {}, "Now"), summary, el(doc, "h2", {}, "Series"), seriesBox,
@@ -223,6 +227,12 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const answered = (): void => {
     editCount += 1;
     status.setAttribute("data-edits", String(editCount));
+  };
+
+  const setHidden = (e: Element | null, hidden: boolean): void => {
+    if (e === null) return;
+    if (hidden) e.setAttribute("hidden", "");
+    else e.removeAttribute("hidden");
   };
 
   const setOffered = (e: HTMLElement, offered: boolean): void => {
@@ -281,6 +291,8 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     pendingList.replaceChildren(...addPositions.map(([fx, fy]) =>
       el(doc, "li", { "data-fx": fx.toFixed(4), "data-fy": fy.toFixed(4) }, `(${fx.toFixed(2)}, ${fy.toFixed(2)})`)));
     pendingList.hidden = !(editing && addOpen && addCell !== null);
+    // "add here" (U1) is offered while the state can be edited, as the edit tools are
+    if (menu !== null) setHidden(menu.box.querySelector('[data-action="add"]'), !editing);
   }
 
   function renderChanges(): void {
@@ -348,6 +360,8 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       cell.setAttribute("style", `background:${cellColor(adults, max)}`);
       return cell;
     }));
+    // the cell of an open menu may have left the view: the menu goes with it
+    if (menu !== null && cellAt(menu.row, menu.col) === null) closeMenu(false);
   }
 
   /** Bar length on a log scale: 0 = empty bar, the largest value = full bar (the page's "data-log" encoding). */
@@ -563,8 +577,8 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     const item = el(doc, "li", { "data-kind": "person", "data-id": p.id, "data-state": p.state }, `person ${p.id}: ${p.state}`);
     if (isEditable(current.state)) {
       const select = el(doc, "select", { "aria-label": "state", "data-kind": "person", "data-id": p.id });
-      select.append(...PERSON_STATES.map((s) => el(doc, "option", { value: s }, s)));
-      select.value = p.state;
+      // the listed state is the selected option (an attribute: the page and the DOM tests agree on it)
+      select.append(...PERSON_STATES.map((s) => el(doc, "option", { value: s, selected: s === p.state }, s)));
       select.addEventListener("change", () => {
         track(individualCommand(() => backend.editIndividual("person", p.id, { state: select.value })));
       });
@@ -620,6 +634,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       pendingZoom = [rows, cols];
       return;
     }
+    closeMenu(false);
     clearError();
     view.zoomOn(rows, cols);
     renderView();
@@ -787,14 +802,102 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     clearError();
     renderAll();
   });
-  // add mode: a click on a cell of the whole map chooses the cell; the view then holds only that cell
+  // a click on a cell: in add mode it chooses the cell (the view then holds only that cell); in view mode it opens
+  // the cell menu (U1)
   grid.addEventListener("click", (ev) => {
-    if (!addOpen || addCell !== null) return;
     const target = (ev.target as Element | null)?.closest('[role="gridcell"]');
     if (!target) return;
+    if (!addOpen) {
+      openMenu(target as HTMLElement);
+      return;
+    }
+    if (addCell !== null) return;
     addCell = [Number(target.getAttribute("data-row")), Number(target.getAttribute("data-col"))];
     addPositions = [];
     renderAll();
+  });
+
+  // --- the cell menu (U1): a comic bubble beside a cell, in view mode; a bottom sheet on a narrow screen ---------
+  let menu: { row: number; col: number; box: HTMLElement } | null = null;
+  const cellAt = (row: number, col: number): HTMLElement | null =>
+    grid.querySelector(`[role="gridcell"][data-row="${row}"][data-col="${col}"]`) as HTMLElement | null;
+  /** An element's box in page pixels; zeros where the page does not lay out (no DOM geometry in the tests). */
+  const boxOf = (e: Element): { left: number; top: number; width: number; height: number } => {
+    const r = typeof e.getBoundingClientRect === "function" ? e.getBoundingClientRect() : undefined;
+    return { left: r?.left ?? 0, top: r?.top ?? 0, width: r?.width ?? 0, height: r?.height ?? 0 };
+  };
+
+  function openMenu(cell: HTMLElement): void {
+    const row = Number(cell.getAttribute("data-row"));
+    const col = Number(cell.getAttribute("data-col"));
+    const adults = Number(cell.getAttribute("data-adults"));
+    closeMenu(false);
+    const box = el(doc, "div", { role: "dialog", "aria-label": "cell menu", class: "cell-menu", "data-row": row, "data-col": col });
+    box.append(el(doc, "p", { class: "cell-menu-title" }, `fila ${row}, columna ${col}: ${adultsText(adults)}`));
+    for (const [action, text] of [
+      ["zoom", "Zoom a esta celda"], ["individuals", "Ver individuos"], ["add", "Añadir aquí"], ["close", "Cerrar"],
+    ] as const) {
+      const button = el(doc, "button", { type: "button", "data-action": action }, text);
+      button.addEventListener("click", () => menuAction(action));
+      box.append(button);
+    }
+    stage.append(box);
+    menu = { row, col, box };
+    setHidden(box.querySelector('[data-action="add"]'), !isEditable(current.state));
+    // beside the cell, inside the map: the stage's and the cell's boxes in the same coordinates
+    const stageBox = boxOf(stage);
+    const cellBox = boxOf(cell);
+    const p = placeBubble(
+      { left: cellBox.left - stageBox.left, top: cellBox.top - stageBox.top, width: cellBox.width, height: cellBox.height },
+      { width: stageBox.width, height: stageBox.height },
+      { width: box.offsetWidth || 200, height: box.offsetHeight || 170 },
+    );
+    box.setAttribute("data-side", p.side);
+    box.setAttribute("style", `left:${p.left}px;top:${p.top}px;--tail:${p.tail}px`);
+    (box.querySelector('[data-action="zoom"]') as HTMLElement | null)?.focus();
+  }
+
+  function closeMenu(returnFocus: boolean): void {
+    if (menu === null) return;
+    const { row, col, box } = menu;
+    menu = null;
+    box.remove();
+    if (returnFocus) cellAt(row, col)?.focus();
+  }
+
+  function menuAction(action: string): void {
+    if (menu === null) return;
+    const { row, col } = menu;
+    if (action === "close") {
+      closeMenu(true);
+      return;
+    }
+    closeMenu(false);
+    if (action === "add") {
+      if (!isEditable(current.state)) return;
+      closeEditing();
+      addOpen = true;
+      addCell = [row, col];
+      addPositions = [];
+      renderAll();
+      kindSelect.focus();
+      return;
+    }
+    // "zoom" and "individuals" are the same shortcut to the zoom of one cell: it sets the zoom fields as well
+    zoomRowFrom.value = String(row);
+    zoomRowTo.value = String(row);
+    zoomColFrom.value = String(col);
+    zoomColTo.value = String(col);
+    zoomTo([row, row], [col, col]);
+    zoomOutButton.focus();
+  }
+
+  // Escape closes the menu and gives the focus back to its cell
+  stage.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && menu !== null) {
+      ev.preventDefault();
+      closeMenu(true);
+    }
   });
   // a click inside the cell adds a position (fractions of the cell, fy from its north border); outside it is refused
   placement.addEventListener("click", (ev) => {
@@ -841,6 +944,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   });
   zoomOutButton.addEventListener("click", () => {
     if (view === null) return;
+    closeMenu(false);
     view.zoomOut();
     renderView();
     track(applyView());

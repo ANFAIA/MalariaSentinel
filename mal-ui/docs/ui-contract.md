@@ -116,6 +116,8 @@ Elementos añadidos después del contrato (solo añaden; ninguno cambia un atrib
 | `figure.chart-figure` con `svg.chart[aria-hidden]` dentro de cada bloque de series | gráfico de líneas SVG de la serie; sus valores están en la lista de cada bloque, plegada en `details.series-data` ("Daily values"). Los `li[data-day]` y `p[data-no-days]` no cambian |
 | `[role=status][data-state]` | el estado se pinta con color y un punto (`::before`), solo CSS |
 | `dl[aria-label="now summary"] > dd::before` | la etiqueta de cada métrica (`content: attr(data-metric)`), solo CSS |
+| `div.map-stage` | envuelve `role="grid"` y es la caja de referencia del menú de celda (posicionamiento, sin atributos nuevos) |
+| `div[role="dialog"][aria-label="cell menu"][data-row][data-col][data-side]` | menú de una celda (U1): un clic en una celda en vista lo abre junto a ella (`data-side` = `right` o `left`, según quepa). Contiene `p.cell-menu-title` y `button[data-action]` con `zoom` ("Zoom a esta celda": la vista es esa celda, como el zoom numérico, que se actualiza), `individuals` ("Ver individuos": lo mismo), `add` ("Añadir aquí": modo añadir con esa celda; oculto con `hidden` salvo en `idle` y `paused`) y `close` ("Cerrar"). Escape y `close` lo quitan y devuelven el foco a la celda. En pantallas de 720 px o menos es una hoja inferior (solo CSS) |
 
 ## 5. Opciones de lanzamiento (forma)
 
