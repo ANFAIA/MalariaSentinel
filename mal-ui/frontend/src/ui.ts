@@ -183,8 +183,14 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const confirmAdd = el(doc, "button", { type: "button", "aria-label": "confirm add" }, "Add");
   // the alert of the addition sits in the form itself (P3): "choose a cell first" is shown beside the controls
   const addAlertSlot = el(doc, "div", { class: "add-alert-slot" });
+  // U11: the position can also be typed (fractions of the cell, as the editors of a listed individual take them)
+  const addX = el(doc, "input", { type: "number", "aria-label": "add x in cell", min: 0, max: 0.999, step: "any", placeholder: "x (0–1)" });
+  const addY = el(doc, "input", { type: "number", "aria-label": "add y in cell", min: 0, max: 0.999, step: "any", placeholder: "y (0–1)" });
+  const addPosition = el(doc, "button", { type: "button", "aria-label": "add position" }, "Add position");
+  const addPosRow = el(doc, "div", { class: "add-pos-row", hidden: true });
+  addPosRow.append(el(doc, "label", {}, "Position x "), addX, el(doc, "label", {}, " y "), addY, addPosition);
   addForm.append(addAlertSlot, el(doc, "label", {}, "Kind "), kindSelect, el(doc, "label", {}, " Sex "), sexSelect, addHint,
-    cancelAdd, confirmAdd);
+    addPosRow, cancelAdd, confirmAdd);
   // the refusals of the edit forms beside the control that causes them (U4): the constant, the kind or sex, the positions
   const constantHint = el(doc, "span", { class: "field-error", "data-option": "constant", hidden: true });
   const kindHint = el(doc, "span", { class: "field-error", "data-option": "kind", hidden: true });
@@ -200,6 +206,9 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   // the placement frame is three cells wide and high; the cell itself is its centre (a click outside it is refused)
   const placement = el(doc, "div", { "aria-label": "placement", class: "placement", hidden: true });
   const placementCell = el(doc, "div", { "aria-label": "placement cell", class: "placement-cell" });
+  // U11: with the view on that one cell, the placement cell is drawn as the zoom draws it (paintPlacement)
+  const placementCanvas = el(doc, "canvas", { class: "gif-canvas", "aria-hidden": "true" });
+  placementCell.append(placementCanvas);
   placement.append(placementCell);
   const pendingList = el(doc, "ol", { "aria-label": "pending positions" });
   const changesList = el(doc, "ol", { "aria-label": "changes" });
@@ -505,8 +514,41 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     pendingList.replaceChildren(...addPositions.map(([fx, fy], i) =>
       el(doc, "li", { "data-fx": fx.toFixed(4), "data-fy": fy.toFixed(4) }, `position ${i + 1}, ${describePosition(fx, fy)}`)));
     pendingList.hidden = !(editing && addOpen && addCell !== null);
+    setHidden(addPosRow, !(editing && addOpen && addCell !== null));
     // "add here" (U1) is offered while the state can be edited, as the edit tools are
     if (menu !== null) setHidden(menu.box.querySelector('[data-action="add"]'), !editing);
+    paintPlacement();
+  }
+
+  /**
+   * U11: the cell of an addition, drawn as the zoom draws it when the view is that one cell (its density, its
+   * individuals) with the positions clicked so far. Then the placement frame is that cell (`data-drawn`), and a click
+   * places in the cell as it looks; otherwise the frame keeps its plain coloured cell.
+   */
+  function paintPlacement(): void {
+    const cell = addCell;
+    const d = lastDetail;
+    const map = lastMap;
+    const held = view?.mode() === "individuals" ? view.cellsHeld()[0] : undefined;
+    const drawn = addOpen && cell !== null && d !== null && map !== null && held !== undefined
+      && held[0] === cell[0] && held[1] === cell[1]
+      && d.rows[0] === cell[0] && d.rows[1] === cell[0] && d.cols[0] === cell[1] && d.cols[1] === cell[1];
+    placement.toggleAttribute("data-drawn", drawn);
+    if (!drawn || cell === null || d === null || map === null) return;
+    const w = placementCell.clientWidth, h = placementCell.clientHeight;
+    if (w <= 0 || h <= 0) return;
+    const dpr = doc.defaultView?.devicePixelRatio || 1;
+    placementCanvas.width = Math.max(1, Math.round(w * dpr));
+    placementCanvas.height = Math.max(1, Math.round(h * dpr));
+    const ctx = placementCanvas.getContext?.("2d") ?? null;
+    if (ctx === null) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const b: ViewBounds = { r0: cell[0], r1: cell[0], c0: cell[1], c1: cell[1] };
+    const rect = { x: 0, y: 0, w, h, s: Math.min(w, h) };
+    drawDensity(ctx, rect, rect.s, b, map.cells, cellKm2(map), w, h);
+    drawDetail(ctx, rect, rect.s, b, d, modality, zoomLevel(countOf(b)), { layers: zoomLayers, focus: zoomSelected ?? zoomHover });
+    ctx.fillStyle = "#ffffff";
+    for (const [fx, fy] of addPositions) ctx.fillRect(fx * w - 3, fy * h - 3, 6, 6);
   }
 
   function renderChanges(): void {
@@ -637,6 +679,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     waterStage.style.aspectRatio = shape;
     setHidden(waterStage, focused);
     mapsRow.toggleAttribute("data-focus", focused);
+    paintPlacement();
     if (map === null || b === null || addMode) return;
     const sW = stage.clientWidth, sH = stage.clientHeight;
     const nc = b.c1 - b.c0 + 1, nr = b.r1 - b.r0 + 1;
@@ -1675,6 +1718,20 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       return;
     }
     addPositions.push([fx, fy]);
+    renderEditing();
+  });
+  // U11: a typed position, the same as a click inside the cell (a fraction in [0, 1) each, y from the north border)
+  addPosition.addEventListener("click", () => {
+    clearError();
+    if (addCell === null) return;
+    const fx = Number(addX.value), fy = Number(addY.value);
+    if (addX.value.trim() === "" || addY.value.trim() === "" || !(fx >= 0 && fx < 1 && fy >= 0 && fy < 1)) {
+      showError(R_OUTSIDE, undefined, "positions");
+      return;
+    }
+    addPositions.push([fx, fy]);
+    addX.value = "";
+    addY.value = "";
     renderEditing();
   });
   confirmAdd.addEventListener("click", () => {

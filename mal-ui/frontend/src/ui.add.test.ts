@@ -94,3 +94,47 @@ test("P3: the alert of the addition goes at the next action", async () => {
   await p.app.settled();
   assert.equal(p.all('[role="alert"]').length, 0);
 });
+
+test("U11: a typed position is listed like a click inside the cell; a position outside it is refused", async () => {
+  const p = page();
+  p.q(label("launch form")).dispatchEvent(new (p.doc.defaultView as unknown as typeof globalThis).Event("submit", { cancelable: true }));
+  await p.app.settled();
+  p.q('[aria-label="edit tools"] [aria-label="add"]').click();
+  p.q('[role="gridcell"][data-row="0"][data-col="3"]').click();
+  await p.app.settled();
+  const set = (name: string, v: string): void => {
+    (p.q(label(name)) as HTMLInputElement).value = v;
+  };
+  set("add x in cell", "0.25");
+  set("add y in cell", "0.75");
+  p.q(label("add position")).click();
+  await p.app.settled();
+  const item = p.q('[aria-label="pending positions"] li');
+  assert.equal(item.getAttribute("data-fx"), "0.2500");
+  assert.equal(item.getAttribute("data-fy"), "0.7500");
+  set("add x in cell", "1.5");
+  set("add y in cell", "0.2");
+  p.q(label("add position")).click();
+  await p.app.settled();
+  assert.equal(p.all('[aria-label="pending positions"] li').length, 1, "the refused position is not placed");
+  assert.equal(p.q('[role="alert"]').getAttribute("data-reason"), "position outside the cell");
+});
+
+test("U11: with the view on the cell being added to, the placement frame is that cell, drawn (data-drawn)", async () => {
+  const p = page();
+  p.q(label("launch form")).dispatchEvent(new (p.doc.defaultView as unknown as typeof globalThis).Event("submit", { cancelable: true }));
+  await p.app.settled();
+  // the view on one cell (the zoom fields), then the addition of that cell
+  (p.q(label("zoom rows from")) as HTMLInputElement).value = "0";
+  (p.q(label("zoom rows to")) as HTMLInputElement).value = "0";
+  (p.q(label("zoom columns from")) as HTMLInputElement).value = "3";
+  (p.q(label("zoom columns to")) as HTMLInputElement).value = "3";
+  p.q(label("zoom")).click();
+  await p.app.settled();
+  assert.equal(p.q('[aria-label="placement"]').hasAttribute("data-drawn"), false, "no addition yet");
+  p.q('[aria-label="edit tools"] [aria-label="add"]').click();
+  p.q('[role="gridcell"][data-row="0"][data-col="3"]').click();
+  await p.app.settled();
+  assert.equal(p.q('[aria-label="placement"]').hasAttribute("data-drawn"), true);
+  assert.equal(p.q('[aria-label="placement"]').getAttribute("data-row"), "0");
+});
