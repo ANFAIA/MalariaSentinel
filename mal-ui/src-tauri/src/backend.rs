@@ -298,19 +298,45 @@ fn mosquito_entry(m: &Value) -> Value {
            "infection_state": m["infection_state"], "position": [m["pos_x_m"], m["pos_y_m"]], "cell": m["cell"]})
 }
 
-/// The individuals of one cell: its adult mosquitoes, its people and its breeding pools (`read_in_cells`).
+/// Items per kind that a one-cell read asks `read_view` for: above any count of a cell, so nothing is sampled.
+const ONE_CELL_LIMIT: i64 = 100_000_000;
+
+/// The individuals of one cell: its adult mosquitoes, its people and its breeding pools.
+///
+/// The people and the pools come from `read_view` (the one-cell view), which lists them in the same order and with the
+/// same fields as `read_in_cells`, but in milliseconds: `read_in_cells` scans every person of the population (about 9 s
+/// per cell on accra-coastal-test). When `read_view` samples a list (a stride above 1), `read_in_cells` answers instead.
 fn read_individuals(engine: &Engine, cell: (i64, i64)) -> Result<Value, AbiError> {
     let cells = json!([[cell.0, cell.1]]);
     let read = |kind: &str| -> Result<Vec<Value>, AbiError> {
         let found = engine.call("read_in_cells", &json!({"kind": kind, "cells": cells}))?;
         Ok(found.as_array().cloned().unwrap_or_default())
     };
+    let view = engine.call(
+        "read_view",
+        &json!({"rows": [cell.0, cell.0], "cols": [cell.1, cell.1], "limit": ONE_CELL_LIMIT, "people": true}),
+    )?;
+    // a list of the view is complete when it is not sampled: its stride is 1 and it holds every item it counts
+    let complete = |key: &str| -> Option<Vec<Value>> {
+        let items = view.get(key)?.as_array()?;
+        let whole = view.get(format!("{key}_stride"))?.as_i64()? == 1
+            && view.get(format!("{key}_total"))?.as_u64()? == items.len() as u64;
+        whole.then(|| items.clone())
+    };
     let mosquitoes: Vec<Value> = read("mosquito")?.iter().map(mosquito_entry).collect();
-    let people: Vec<Value> = read("persona")?
+    let people_src = match complete("people") {
+        Some(p) => p,
+        None => read("persona")?,
+    };
+    let people: Vec<Value> = people_src
         .iter()
-        .map(|p| json!({"id": p["id"], "cell": p["cell"], "state": contract_state(p["state"].as_str().unwrap_or(""))}))
+        .map(|p| json!({"id": p["id"], "cell": p["cell"], "state": person_state(p["state"].as_str().unwrap_or(""))}))
         .collect();
-    let pools: Vec<Value> = read("charca")?
+    let pools_src = match complete("pools") {
+        Some(p) => p,
+        None => read("charca")?,
+    };
+    let pools: Vec<Value> = pools_src
         .iter()
         .map(|p| json!({"id": p["id"], "cell": p["cell"], "habitat": p["habitat"], "wet": p["wet"],
                         "eggs": p["eggs"], "larvae": p["larvae"], "pupae": p["pupae"]}))
@@ -433,6 +459,18 @@ fn engine_state(state: &str) -> Option<&'static str> {
         "infectious" => Some("infeccioso"),
         "recovered" => Some("recuperado"),
         _ => None,
+    }
+}
+
+/// The contract's name of a person state as `read_view` or `read_in_cells` gives it: `read_view` already speaks the
+/// contract's words (`infectious`), `read_in_cells` the engine's (`infeccioso`).
+fn person_state(state: &str) -> &'static str {
+    match state {
+        "exposed" => "exposed",
+        "infectious" => "infectious",
+        "recovered" => "recovered",
+        "susceptible" => "susceptible",
+        other => contract_state(other),
     }
 }
 
