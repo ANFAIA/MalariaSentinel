@@ -140,7 +140,10 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const untilInput = el(doc, "input", { type: "number", "aria-label": "continue until day", min: 1, step: 1 });
   const untilBtn = el(doc, "button", { type: "button", "aria-label": "continue until" }, "Continue until");
   const controls = el(doc, "div", { class: "controls", "aria-label": "controls" });
-  controls.append(continueBtn, pauseBtn, untilInput, untilBtn);
+  // the day field has its words (U6): "hasta el día"; its aria-label is the contract's, unchanged
+  const untilLabel = el(doc, "label", { class: "until" }, "hasta el día ");
+  untilLabel.append(untilInput);
+  controls.append(continueBtn, pauseBtn, untilLabel, untilBtn);
   const editTools = el(doc, "div", { "aria-label": "edit tools" });
   // F5: "set constant" and "add" open their forms. "edit" and "remove" are offered; the edits of an individual are on
   // each listed individual (its `remove` button, a person's `state` select), see `renderIndividuals`.
