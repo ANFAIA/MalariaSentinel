@@ -478,4 +478,267 @@ Json legacy_consumers(Handle& h) {
     return out;
 }
 
+// ---- the view and the cell layers (mal-ui: the zoom with individuals, the side map) ---------------------------
+namespace {
+
+// The cell of a point and its fraction inside the cell: fx from the west border, fy from the north border, both in
+// [0, 1). The same convention as xy_to_cell (north and west borders belong to the cell).
+struct CellFrac { int32_t row, col; double fx, fy; };
+CellFrac cell_frac(const AOI& aoi, double x, double y) {
+    CellFrac f{};
+    xy_to_cell(aoi, x, y, f.row, f.col);
+    const double res = static_cast<double>(aoi.resolution_m);
+    const double H = static_cast<double>(cells_per_side_h(aoi));
+    const double fx = (x - static_cast<double>(f.col) * res) / res;
+    const double fy = ((H - static_cast<double>(f.row)) * res - y) / res;
+    f.fx = std::clamp(fx, 0.0, 0.999999);
+    f.fy = std::clamp(fy, 0.0, 0.999999);
+    return f;
+}
+
+struct ViewBox { int32_t r0, r1, c0, c1; bool holds(int32_t r, int32_t c) const { return r >= r0 && r <= r1 && c >= c0 && c <= c1; } };
+
+// Eggs, larvae and pupae of every pool, in one pass over the cohorts (count_by_stage is one pass per call, too slow
+// for every pool of a view): [pool] -> {eggs, larvae, pupae}.
+std::vector<std::array<int64_t, 3>> immatures_by_pool(const PoolRuntime& pr, size_t n_pools) {
+    std::vector<std::array<int64_t, 3>> out(n_pools, std::array<int64_t, 3>{0, 0, 0});
+    for (const auto& c : pr.bank().subcohorts()) {
+        if (c.count <= 0 || c.pool_id >= n_pools) continue;
+        if (c.stage == AquaticStage::EGG) out[c.pool_id][0] += c.count;
+        else if (c.stage == AquaticStage::LARVA) out[c.pool_id][1] += c.count;
+        else if (c.stage == AquaticStage::PUPA) out[c.pool_id][2] += c.count;
+    }
+    return out;
+}
+
+// Keeps every `stride`-th item of a kind: the sample of a view with more items than `limit`.
+int64_t stride_for(int64_t total, int limit) {
+    if (limit <= 0 || total <= limit) return 1;
+    return (total + limit - 1) / limit;
+}
+
+}  // namespace
+
+Json read_view(Handle& h, const std::array<int, 2>& rows, const std::array<int, 2>& cols, int limit) {
+    h.guard_readable();
+    const AOI& aoi = h.engine->aoi();
+    const int32_t H = cells_per_side_h(aoi), W = aoi.cells_per_side();
+    const ViewBox box{std::max(rows[0], 0), std::min(rows[1], H - 1), std::max(cols[0], 0), std::min(cols[1], W - 1)};
+    Json out = Json::object();
+    out["rows"] = Json::array({box.r0, box.r1});
+    out["cols"] = Json::array({box.c0, box.c1});
+
+    // mosquitoes: one pass to count, one to emit the sample
+    const MosquitoSoA& s = h.engine->submodel().soa();
+    auto mosq_in = [&](int64_t i) {
+        const CellFrac f = cell_frac(aoi, s.pos_x[i], s.pos_y[i]);
+        return std::pair<bool, CellFrac>(box.holds(f.row, f.col), f);
+    };
+    int64_t n_mosq = 0;
+    for (int64_t i = 0; i < s.n_alive; ++i)
+        if (s.stage[i] == 1 && mosq_in(i).first) ++n_mosq;
+    const int64_t k_mosq = stride_for(n_mosq, limit);
+    Json mosq = Json::array();
+    int64_t seen = 0;
+    for (int64_t i = 0; i < s.n_alive; ++i) {
+        if (s.stage[i] != 1) continue;
+        const auto [in, f] = mosq_in(i);
+        if (!in) continue;
+        if (seen++ % k_mosq != 0) continue;
+        Json m = Json::object();
+        m["id"] = s.uid[i];
+        m["sex"] = s.sex[i] == 1 ? "female" : "male";
+        m["cell"] = Json::array({f.row, f.col});
+        m["frac"] = Json::array({std::round(f.fx * 1e6) / 1e6, std::round(f.fy * 1e6) / 1e6});
+        m["age_days"] = h.completed() - static_cast<int>(s.born_day[i]);
+        m["gonotrophic_state"] = public_state(s.gonotrophic_state[i]);
+        m["infection_state"] = s.vector_state[i] == 2 ? "infeccioso" : (s.vector_state[i] == 1 ? "expuesto" : "susceptible");
+        m["destination_pool"] = s.target_pool_id[i] == kNoPool ? Json(nullptr) : Json(static_cast<int64_t>(s.target_pool_id[i]));
+        if (s.sex[i] == 1) {
+            m["swarm_site_id"] = nullptr;
+            m["inseminated"] = s.inseminated[i] != 0;
+        } else {
+            const int32_t site = s.swarm_site_id[i];
+            m["swarm_site_id"] = site >= 0 ? Json(site) : Json(nullptr);
+            m["inseminated"] = nullptr;
+        }
+        mosq.push_back(std::move(m));
+    }
+    out["mosquitoes"] = std::move(mosq);
+    out["mosquitoes_total"] = n_mosq;
+    out["mosquitoes_stride"] = k_mosq;
+
+    // people (the human compartments of the view)
+    Json people = Json::array();
+    int64_t n_people = 0;
+    if (const HumanCompartmentGrid* g = h.engine->human_population()) {
+        const HumanSoA& p = g->people();
+        auto person_cell = [&](size_t i) { return cell_frac(aoi, p.cur_x[i], p.cur_y[i]); };
+        for (size_t i = 0; i < p.size(); ++i)
+            if (box.holds(person_cell(i).row, person_cell(i).col)) ++n_people;
+        const int64_t k_people = stride_for(n_people, limit);
+        static const char* pn[] = {"susceptible", "exposed", "infectious", "recovered"};
+        int64_t seen_p = 0;
+        for (size_t i = 0; i < p.size(); ++i) {
+            const CellFrac f = person_cell(i);
+            if (!box.holds(f.row, f.col)) continue;
+            if (seen_p++ % k_people != 0) continue;
+            Json d = Json::object();
+            d["id"] = p.human_id[i];
+            d["cell"] = Json::array({f.row, f.col});
+            d["frac"] = Json::array({std::round(f.fx * 1e6) / 1e6, std::round(f.fy * 1e6) / 1e6});
+            const uint8_t st = p.state[i];
+            d["state"] = pn[st < 4 ? st : 0];
+            people.push_back(std::move(d));
+        }
+        out["people_stride"] = k_people;
+    }
+    out["people"] = std::move(people);
+    out["people_total"] = n_people;
+
+    // breeding pools: a pool is read where its position is (the same cell as the map)
+    Json pools = Json::array();
+    int64_t n_pools = 0;
+    if (const PoolRuntime* pr = h.engine->pools()) {
+        const IPoolWorld& w = pr->world();
+        const PoolWorld& pw = static_cast<const PoolWorld&>(w);
+        auto pool_in = [&](const Pool& pl) {
+            const CellFrac f = cell_frac(aoi, pl.x, pl.y);
+            return std::pair<bool, CellFrac>(box.holds(f.row, f.col), f);
+        };
+        for (size_t i = 0; i < w.size(); ++i) {
+            const Pool& pl = w.pool(static_cast<uint32_t>(i));
+            if (pw.removed(pl.id)) continue;
+            if (pool_in(pl).first) ++n_pools;
+        }
+        const int64_t k_pools = stride_for(n_pools, limit);
+        const auto imm = immatures_by_pool(*pr, w.size());
+        static const char* tn[] = {"open", "crop", "urban", "surface", "wetland"};
+        int64_t seen_pl = 0;
+        for (size_t i = 0; i < w.size(); ++i) {
+            const Pool& pl = w.pool(static_cast<uint32_t>(i));
+            if (pw.removed(pl.id)) continue;
+            const auto [in, f] = pool_in(pl);
+            if (!in) continue;
+            if (seen_pl++ % k_pools != 0) continue;
+            Json d = Json::object();
+            d["id"] = static_cast<int64_t>(pl.id);
+            d["cell"] = Json::array({f.row, f.col});
+            d["frac"] = Json::array({std::round(f.fx * 1e6) / 1e6, std::round(f.fy * 1e6) / 1e6});
+            d["area_m2"] = static_cast<double>(pl.area_m2);
+            d["habitat"] = tn[static_cast<int>(pl.type)];
+            d["wet"] = w.is_wet(pl.id);
+            d["eggs"] = imm[pl.id][0];
+            d["larvae"] = imm[pl.id][1];
+            d["pupae"] = imm[pl.id][2];
+            pools.push_back(std::move(d));
+        }
+        out["pools_stride"] = k_pools;
+    }
+    out["pools"] = std::move(pools);
+    out["pools_total"] = n_pools;
+
+    // swarm sites in view, with the males in them (one pass over the adults)
+    Json swarms = Json::array();
+    if (const SwarmSiteField* f = h.engine->submodel().swarm_field()) {
+        const auto& caps = h.engine->submodel().swarm_capacities();
+        const auto& sites = f->sites();
+        std::map<int32_t, int64_t> occ;
+        for (int64_t i = 0; i < s.n_alive; ++i)
+            if (s.stage[i] == 1 && s.sex[i] == 0 && s.swarm_site_id[i] >= 0) ++occ[s.swarm_site_id[i]];
+        for (size_t k = 0; k < sites.size(); ++k) {
+            const CellFrac cf = cell_frac(aoi, sites[k].x_m, sites[k].y_m);
+            if (!box.holds(cf.row, cf.col)) continue;
+            Json d = Json::object();
+            d["id"] = sites[k].id;
+            d["cell"] = Json::array({cf.row, cf.col});
+            d["frac"] = Json::array({std::round(cf.fx * 1e6) / 1e6, std::round(cf.fy * 1e6) / 1e6});
+            d["capacity"] = k < caps.size() ? caps[k] : static_cast<int64_t>(0);
+            d["occupancy"] = occ.count(sites[k].id) ? occ[sites[k].id] : int64_t{0};
+            swarms.push_back(std::move(d));
+        }
+    }
+    out["swarms"] = std::move(swarms);
+
+    // bites of the last completed day, in view
+    Json bites = Json::array();
+    int64_t n_bites = 0;
+    const auto& events = h.engine->submodel().bite_ledger().events_today();
+    for (const auto& e : events) {
+        const CellFrac f = cell_frac(aoi, e.x, e.y);
+        if (box.holds(f.row, f.col)) ++n_bites;
+    }
+    const int64_t k_bites = stride_for(n_bites, limit);
+    int64_t seen_b = 0;
+    for (const auto& e : events) {
+        const CellFrac f = cell_frac(aoi, e.x, e.y);
+        if (!box.holds(f.row, f.col)) continue;
+        if (seen_b++ % k_bites != 0) continue;
+        Json b = Json::object();
+        b["mosquito"] = e.mosquito_uid;
+        b["person"] = e.human_id >= 0 ? Json(e.human_id) : Json("animal");
+        b["cell"] = Json::array({f.row, f.col});
+        b["frac"] = Json::array({std::round(f.fx * 1e6) / 1e6, std::round(f.fy * 1e6) / 1e6});
+        b["exposed"] = e.new_infection;
+        bites.push_back(std::move(b));
+    }
+    out["bites"] = std::move(bites);
+    out["bites_total"] = n_bites;
+    return out;
+}
+
+Json read_cell_layers(Handle& h) {
+    h.guard_readable();
+    const AOI& aoi = h.engine->aoi();
+    const int32_t W = aoi.cells_per_side();
+    Json out = Json::object();
+    // pools per cell: [row, col, pools, wet, with immatures]
+    struct PoolCount { int64_t pools = 0, wet = 0, imm = 0; };
+    const size_t cells = static_cast<size_t>(cells_per_side_h(aoi)) * static_cast<size_t>(aoi.cells_per_side());
+    std::vector<PoolCount> pc(cells);
+    if (const PoolRuntime* pr = h.engine->pools()) {
+        const IPoolWorld& w = pr->world();
+        const PoolWorld& pw = static_cast<const PoolWorld&>(w);
+        std::vector<uint8_t> imm(w.size(), 0);
+        for (const auto& sc : pr->bank().subcohorts())
+            if (sc.count > 0 && sc.pool_id < imm.size()) imm[sc.pool_id] = 1;
+        for (size_t i = 0; i < w.size(); ++i) {
+            const uint32_t id = static_cast<uint32_t>(i);
+            if (pw.removed(id)) continue;
+            const Pool& pl = w.pool(id);
+            const CellFrac f = cell_frac(aoi, pl.x, pl.y);
+            PoolCount& c = pc[static_cast<size_t>(f.row) * static_cast<size_t>(W) + static_cast<size_t>(f.col)];
+            ++c.pools;
+            if (w.is_wet(id)) ++c.wet;
+            if (imm[i]) ++c.imm;
+        }
+    }
+    Json pools = Json::array();
+    for (size_t k = 0; k < cells; ++k) {
+        const PoolCount& c = pc[k];
+        if (c.pools == 0) continue;
+        pools.push_back(Json::array({static_cast<int64_t>(k) / W, static_cast<int64_t>(k) % W, c.pools, c.wet, c.imm}));
+    }
+    out["pools"] = std::move(pools);
+    // people per cell of their position: [row, col, S, E, I, R]
+    if (const HumanCompartmentGrid* g = h.engine->human_population()) {
+        std::vector<std::array<int64_t, 4>> hc(cells, std::array<int64_t, 4>{0, 0, 0, 0});
+        const HumanSoA& p = g->people();
+        for (size_t i = 0; i < p.size(); ++i) {
+            const CellFrac f = cell_frac(aoi, p.cur_x[i], p.cur_y[i]);
+            ++hc[static_cast<size_t>(f.row) * static_cast<size_t>(W) + static_cast<size_t>(f.col)][p.state[i] < 4 ? p.state[i] : 0];
+        }
+        Json humans = Json::array();
+        for (size_t k = 0; k < cells; ++k) {
+            const auto& c = hc[k];
+            if (c[0] + c[1] + c[2] + c[3] == 0) continue;
+            humans.push_back(Json::array({static_cast<int64_t>(k) / W, static_cast<int64_t>(k) % W, c[0], c[1], c[2], c[3]}));
+        }
+        out["humans"] = std::move(humans);
+    } else {
+        out["humans"] = nullptr;
+    }
+    return out;
+}
+
 }  // namespace mal_abm_fast::state

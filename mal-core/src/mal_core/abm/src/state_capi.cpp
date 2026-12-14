@@ -138,6 +138,16 @@ const std::map<std::string, Op>& operations() {
         {"read_stats", reader(st::read_stats)},
         {"read_summary", reader(st::read_summary)},
         {"read_density_grid", reader(st::read_density_grid)},
+        {"read_view", [](Handle& h, const Json& a) {
+             auto pair_of = [](const Json& v, const char* key) {
+                 if (!v.is_array() || v.size() != 2 || !v[0].is_number_integer() || !v[1].is_number_integer())
+                     refuse("WRONG_TYPE", std::string("argument '") + key + "' is a pair of integers");
+                 return std::array<int, 2>{v[0].get<int>(), v[1].get<int>()};
+             };
+             return st::read_view(h, pair_of(field(a, "rows"), "rows"), pair_of(field(a, "cols"), "cols"),
+                                  int_arg_or(a, "limit", 2000));
+         }},
+        {"read_cell_layers", reader(st::read_cell_layers)},
         {"grid_shape", reader(st::grid_shape)},
         {"read_constants", reader(st::read_constants)},
         {"read_edit_log", [](Handle& h, const Json&) { return h.log; }},

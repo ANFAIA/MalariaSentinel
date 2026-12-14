@@ -16,6 +16,7 @@
 // `is_running`, `completed` and `release_hold` may be called at any time.
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -136,6 +137,13 @@ Json read_in_cells(Handle& h, const std::string& kind, const Json& cells);
 Json read_mark(Handle& h, const std::string& kind);
 /// The engine's per-cell adult counts: a list of [row, col, n].
 Json read_density_grid(Handle& h);
+/// The individuals of a rectangular view (inclusive ranges rows [r0,r1], cols [c0,c1]), one pass per kind. Each item
+/// carries its cell and its fraction inside the cell ("frac": [fx, fy], fy from the north). A kind with more than
+/// `limit` items in view is sampled at a fixed stride (deterministic); the `_total` fields count all of them.
+Json read_view(Handle& h, const std::array<int, 2>& rows, const std::array<int, 2>& cols, int limit);
+/// Per-cell layers of the whole map: "pools" [[row, col, pools, wet, with_immatures]] and "humans"
+/// [[row, col, S, E, I, R]] (null without a human population). The GIF's side map and the human layer.
+Json read_cell_layers(Handle& h);
 /// [rows, columns] of the AOI grid.
 Json grid_shape(Handle& h);
 /// {"paths": [...]}: the --debug Parquet view of the current state.
