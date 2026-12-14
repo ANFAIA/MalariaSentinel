@@ -2,16 +2,23 @@
 // No framework: `mount` builds the page once and updates it from the backend replies and `sim-update` events.
 
 import type {
-  Backend, Change, Individuals, MapData, MosquitoEntry, PersonEntry, SimState, SimUpdate, StateReply, Summary,
+  Backend, Change, Detail, Individuals, Layers, MapData, MosquitoEntry, PersonEntry, SimState, SimUpdate, StateReply, Summary,
 } from "./backend.ts";
+import {
+  boundsOf, countOf, decadeLabel, densityColor, densityRamp, densityT, drawDensity, drawDetail, drawHumans, drawPanels,
+  drawWater, fitRect, type Modality, type ViewBounds, zoomLevel,
+} from "./gif.ts";
 import { checkForm, FIELDS, formValuesFor, optionLabel, type Field, type FormError, type LaunchOptions } from "./options.ts";
-import { axisOf, cellColor, legendTicks, lineRuns, rampColors, type AxisKind } from "./chart.ts";
+import { axisOf, cellColor, lineRuns, type AxisKind } from "./chart.ts";
 import { View } from "./view.ts";
 import { adultsWord, cellLabel, describePosition, moveCell, placeBubble } from "./map-cells.ts";
 import { mountConstantsPanel } from "./constants-panel.ts";
 import { mosquitoEditors, personMoveEditor, poolEditors, type EntityHooks } from "./entity-editor.ts";
 
 export { cellColor };
+
+/** The height of the panels strip under the maps, in CSS px. */
+const PANELS_HEIGHT = 210;
 
 export interface Offered { readonly continue: boolean; readonly pause: boolean; readonly until: boolean; readonly edit: boolean }
 
@@ -206,8 +213,23 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const summary = el(doc, "dl", { "aria-label": "now summary" });
   const grid = el(doc, "div", { role: "grid", "aria-label": "map" });
   // the map and the cell menu (U1) share a box: the menu is placed inside it, beside its cell
+  // the GIF's maps (gif.ts): a canvas under the grid (the grid keeps the cells' ARIA and data-* and is transparent),
+  // and the breeding-water (or human) map of the same extent beside it
+  const mapCanvas = el(doc, "canvas", { class: "gif-canvas", "aria-hidden": "true" });
   const stage = el(doc, "div", { class: "map-stage" });
-  stage.append(grid);
+  stage.append(mapCanvas, grid);
+  const waterCanvas = el(doc, "canvas", { class: "gif-canvas", "aria-hidden": "true" });
+  const waterStage = el(doc, "div", { class: "map-stage water-stage" });
+  waterStage.append(waterCanvas);
+  const mapsRow = el(doc, "div", { class: "maps-row" });
+  mapsRow.append(stage, waterStage);
+  const baseViewBtn = el(doc, "button", { type: "button", "aria-label": "base view", "aria-pressed": "true" }, "Base view");
+  const transViewBtn = el(doc, "button", { type: "button", "aria-label": "transmission view", "aria-pressed": "false" }, "Transmission view");
+  const viewToggle = el(doc, "div", { role: "group", "aria-label": "map view", class: "view-toggle" });
+  viewToggle.append(baseViewBtn, transViewBtn);
+  const panelsCanvas = el(doc, "canvas", { class: "gif-canvas gif-panels", "aria-hidden": "true" });
+  const panelsBox = el(doc, "div", { class: "gif-panels-box" });
+  panelsBox.append(panelsCanvas);
   const legend = el(doc, "div", { "aria-label": "map scale", "data-log": "true" }, "adults per cell");
   const seriesBox = el(doc, "div", { class: "series" });
   // Zoom: the cells of the view, inclusive and 0-based. The view is pure logic (view.ts); the backend gets its bounds.
@@ -248,7 +270,8 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const bar = el(doc, "div", { class: "toolbar" });
   bar.append(status, alertSlot, controls, controlsHint, editTools);
   const mapPanel = el(doc, "div", { class: "panel map-panel" });
-  mapPanel.append(el(doc, "h3", {}, "Map"), zoomBox, zoomSlot, mapEmpty, stage, legendRow, placement, pendingList, individualsSlot);
+  mapPanel.append(el(doc, "h3", {}, "Map"), viewToggle, zoomBox, zoomSlot, mapEmpty, mapsRow, panelsBox, legendRow,
+    placement, pendingList, individualsSlot);
   centre.append(bar, constantForm, addForm, mapPanel);
   const right = el(doc, "section", { class: "panel side-panel" });
   right.append(el(doc, "h2", {}, "Now"), summary, el(doc, "h2", {}, "Series"), seriesBox,
@@ -276,6 +299,9 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   // --- rendering ----------------------------------------------------------------------------
   let lastMap: MapData | null = null;
   let lastIndividuals: Individuals | null = null;
+  let lastDetail: Detail | null = null;
+  let lastLayers: Layers | null = null;
+  let modality: Modality = "base";   // the GIF's two views; the transmission one only with transmission enabled
   let view: View | null = null;            // the view of the grid of the simulation (created with its first map)
   let focusKey: [number, number] | null = null; // the cell of the tab order (U2), kept over the map's updates
   let lastState: SimState = "none";         // the state the page last showed (the form folds when it leaves "none")
@@ -421,15 +447,17 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const viewMode = (): "individuals" | "aggregates" => view?.mode() ?? "aggregates";
 
   /** The legend ramp: the colours of the log scale from 0 to `max`, with a tick at each power of ten up to it. */
-  function renderRamp(max: number): void {
-    const colors = rampColors(max);
-    ramp.setAttribute("style", `background: linear-gradient(to right, ${colors.join(", ")})`);
-    const ticks = legendTicks(max).map(({ value, pos }) =>
-      el(doc, "span", { class: "tick", style: `left:${(100 * pos).toFixed(2)}%` }, String(value)));
-    ramp.replaceChildren(...ticks, el(doc, "span", { class: "ramp-max" }, `${max} max`));
+  /** The legend ramp: the density colours on the fixed log scale, a tick per decade of adults per km2. */
+  function renderRamp(): void {
+    ramp.setAttribute("style", `background: linear-gradient(to right, ${densityRamp().join(", ")})`);
+    const ticks = Array.from({ length: 7 }, (_, d) =>
+      el(doc, "span", { class: "tick", style: `left:${(100 * densityT(10 ** d)).toFixed(2)}%` }, decadeLabel(d)));
+    ramp.replaceChildren(...ticks);
   }
 
-  /** The map as the backend sent it: only the cells in view (section 3 of the contract), in row order. */
+  /** The map as the backend sent it: the cells of the view (section 3 of the contract), in row order. A cell is a
+   * transparent, focusable box over the canvas (positioned by paintMaps); while a cell is chosen to add to, the
+   * grid shows that cell alone, coloured, in the flow of the page (the add form, F5). */
   function renderMap(map: MapData | null, day: number): void {
     grid.setAttribute("data-day", String(day));
     setHidden(mapEmpty, map !== null);
@@ -443,14 +471,16 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     grid.setAttribute("data-rows", String(map.rows));
     grid.setAttribute("data-cols", String(map.cols));
     grid.setAttribute("data-mode", viewMode());
-    // The cells the backend sent (the view, in row order). Add mode (F5, A6): only the one cell chosen for the addition.
     const inView = [...map.cells].sort((a, b) => a.row - b.row || a.col - b.col);
+    // Add mode (F5, A6): only the one cell chosen for the addition.
     const cells = addCell !== null ? inView.filter((c) => c.row === addCell?.[0] && c.col === addCell?.[1]) : inView;
-    grid.toggleAttribute("data-zoomed", addCell !== null);
-    const columnsInView = Math.max(1, new Set(cells.map((c) => c.col)).size);
-    grid.setAttribute("style", `--cols:${columnsInView}`);
-    const max = inView.reduce((m, c) => Math.max(m, c.adults), 0);
-    renderRamp(max);
+    const zoomed = addCell !== null;
+    grid.toggleAttribute("data-zoomed", zoomed);
+    if (zoomed) grid.removeAttribute("style"); // the grid is in the flow in add mode, a box over the canvas otherwise
+    renderRamp();
+    const b = boundsOf(cells);
+    const nc = b === null ? 1 : b.c1 - b.c0 + 1;
+    const nr = b === null ? 1 : b.r1 - b.r0 + 1;
     // one row per row of cells (role=row); the cells are reachable with the keyboard (roving tabindex, U2)
     const byRow = new Map<number, HTMLElement[]>();
     for (const { row, col, adults } of cells) {
@@ -459,7 +489,15 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
         // P4: the value of the cell on hover, without a click (the colours are the author's and do not change)
         title: `row ${row}, column ${col}: ${adultsWord(adults)}`,
       });
-      cell.setAttribute("style", `background:${cellColor(adults, max)}`);
+      if (zoomed) {
+        // the cell alone, in the flow: its colour is the density colour (the canvas is not drawn in this mode)
+        const colour = densityColor(adults, cellKm2(map));
+        cell.setAttribute("style", colour === null ? "" : `background:${colour}`);
+      } else if (b !== null) {
+        // the grid is a box over the canvas: the cell sits at its place of the view, in percent of the grid
+        cell.setAttribute("style", `left:${(100 * (col - b.c0)) / nc}%;top:${(100 * (row - b.r0)) / nr}%;` +
+          `width:${100 / nc}%;height:${100 / nr}%`);
+      }
       byRow.set(row, [...(byRow.get(row) ?? []), cell]);
     }
     grid.replaceChildren(...[...byRow.values()].map((rowCells) => {
@@ -472,6 +510,83 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     if (kept !== undefined) markRoving(Number(kept.getAttribute("data-row")), Number(kept.getAttribute("data-col")));
     // the cell of an open menu may have left the view: the menu goes with it
     if (menu !== null && cellAt(menu.row, menu.col) === null) closeMenu(false);
+  }
+
+  /** The area of one cell in km2 (the density of the GIF is per km2; the page gives the cell's side in metres). */
+  function cellKm2(map: MapData): number {
+    const m = map.cell_m ?? 1000;
+    return (m / 1000) * (m / 1000);
+  }
+
+  /** Draws the maps, the individuals of a small view and the panels on their canvases (gif.ts). Called after every
+   * change of the page that the maps depend on: an update, a view change, the view toggle, a resize. */
+  function paintMaps(): void {
+    const addMode = addCell !== null;
+    const map = lastMap;
+    const b: ViewBounds | null = map === null ? null : boundsOf(map.cells);
+    setHidden(mapCanvas, addMode || map === null);
+    setHidden(waterCanvas, addMode || map === null);
+    setHidden(panelsBox, map === null);
+    // the stage has the shape of the whole territory: a zoomed view is then letterboxed in it, not stretched
+    const shape = map === null || addMode ? "" : `${map.cols} / ${map.rows}`;
+    stage.style.aspectRatio = shape;
+    waterStage.style.aspectRatio = shape;
+    if (map === null || b === null || addMode) return;
+    const sW = stage.clientWidth, sH = stage.clientHeight;
+    const nc = b.c1 - b.c0 + 1, nr = b.r1 - b.r0 + 1;
+    const rect = fitRect(sW, sH, nc, nr);
+    grid.setAttribute("style", `left:${rect.x}px;top:${rect.y}px;width:${rect.w}px;height:${rect.h}px`);
+    const level = zoomLevel(countOf(b));
+    const dpr = doc.defaultView?.devicePixelRatio || 1;
+    const sizeCanvas = (c: HTMLCanvasElement, w: number, h: number): CanvasRenderingContext2D | null => {
+      c.width = Math.max(1, Math.round(w * dpr));
+      c.height = Math.max(1, Math.round(h * dpr));
+      const ctx = c.getContext?.("2d") ?? null;
+      ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return ctx;
+    };
+    const ctx = sizeCanvas(mapCanvas, sW, sH);
+    if (ctx !== null) {
+      drawDensity(ctx, rect, rect.s, b, map.cells, cellKm2(map), sW, sH);
+      const d = lastDetail;
+      const same = d !== null && d.rows[0] === b.r0 && d.rows[1] === b.r1 && d.cols[0] === b.c0 && d.cols[1] === b.c1;
+      if (same && level !== "map") drawDetail(ctx, rect, rect.s, b, d, modality, level);
+      drawCaption(ctx, "adults per km²", sW);
+    }
+    const wctx = sizeCanvas(waterCanvas, sW, sH);
+    if (wctx !== null) {
+      if (modality === "transmission") drawHumans(wctx, rect, rect.s, b, lastLayers, sW, sH);
+      else drawWater(wctx, rect, rect.s, b, lastLayers, sW, sH);
+      drawCaption(wctx, modality === "transmission" ? "human infection (red), exposed (yellow)" : "share of wet pools", sW);
+    }
+    const pw = panelsBox.clientWidth || sW;
+    const pctx = sizeCanvas(panelsCanvas, pw, PANELS_HEIGHT);
+    if (pctx !== null) drawPanels(pctx, pw, PANELS_HEIGHT, current.history, modality);
+  }
+
+  /** A caption in the top-left corner of a map: what its colours are. */
+  function drawCaption(ctx: CanvasRenderingContext2D, text: string, w: number): void {
+    ctx.save();
+    ctx.font = "12px system-ui, sans-serif";
+    const tw = ctx.measureText(text).width;
+    ctx.fillStyle = "rgba(13, 15, 19, 0.72)";
+    ctx.fillRect(6, 6, Math.min(w - 12, tw + 12), 20);
+    ctx.fillStyle = "#e4e7ee";
+    ctx.fillText(text, 12, 20);
+    ctx.restore();
+  }
+
+  /** The view buttons: the transmission view only when the run has transmission (contract section 4: not offered =
+   * disabled and no data-offered). */
+  function renderModality(): void {
+    const offered = current.options["enable_transmission"] === true || current.summary?.transmission != null;
+    if (!offered && modality === "transmission") modality = "base";
+    const shown = lastMap !== null;
+    for (const [btn, mode, isOffered] of [[baseViewBtn, "base", shown], [transViewBtn, "transmission", shown && offered]] as const) {
+      btn.disabled = !isOffered;
+      btn.toggleAttribute("data-offered", isOffered);
+      btn.setAttribute("aria-pressed", String(modality === mode));
+    }
   }
 
   /** Bar length on a log scale: 0 = empty bar, the largest value = full bar (the page's "data-log" encoding). */
@@ -779,7 +894,21 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   function renderView(): void {
     grid.setAttribute("data-mode", viewMode());
     renderIndividuals();
+    paintMaps();
   }
+
+  // the view of the maps: the two buttons of the view toggle, and a repaint when the stage changes its size
+  baseViewBtn.addEventListener("click", () => {
+    modality = "base";
+    renderModality();
+    paintMaps();
+  });
+  transViewBtn.addEventListener("click", () => {
+    modality = "transmission";
+    renderModality();
+    paintMaps();
+  });
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => paintMaps()).observe(stage);
 
   function zoomTo(rows: [number, number], cols: [number, number]): void {
     if (view === null) {
@@ -912,12 +1041,16 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     renderChanges();
     renderEditing();
     renderIndividuals();
+    renderModality();
+    paintMaps();
   }
 
   const offUpdate = backend.onUpdate((u) => {
     current = { ...current, state: u.state, day: u.day, days_total: u.days_total, summary: u.summary, history: u.history };
     lastMap = u.map;
     lastIndividuals = u.individuals;
+    lastDetail = u.detail ?? null;
+    lastLayers = u.layers ?? null;
     if (u.map !== null) {
       ensureView(u.map);
       if (pendingZoom !== null) {
@@ -931,6 +1064,8 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     renderSeries(u.history, u.summary);
     renderEditing();
     renderIndividuals();
+    renderModality();
+    paintMaps();
     if (viewSyncAfterLaunch && u.state === "idle") {
       viewSyncAfterLaunch = false;
       track(applyView()); // a new simulation starts with the whole territory on the backend: send the view again

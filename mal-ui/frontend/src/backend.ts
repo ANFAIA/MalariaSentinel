@@ -28,7 +28,41 @@ export interface ConstantEntry {
   edit_refusal: string | null;
 }
 export interface MapCell { row: number; col: number; adults: number }
-export interface MapData { rows: number; cols: number; cells: MapCell[] }
+/** The map of the view. `cell_m` is the side of a cell in metres (added after the contract: the density is per km2). */
+export interface MapData { rows: number; cols: number; cells: MapCell[]; cell_m?: number }
+
+/** One item of the individuals of a view (`read_view`, contract section 3): its cell and its fraction inside the
+ * cell, `frac` = [fx, fy] with fx from the west border and fy from the north border, both in [0, 1). */
+export interface DetailMosquito {
+  id: number; sex: "female" | "male"; cell: [number, number]; frac: [number, number]; age_days: number;
+  gonotrophic_state: string; infection_state: string; destination_pool: number | null; swarm_site_id: number | null;
+  inseminated: boolean | null;
+}
+export interface DetailPerson { id: number; cell: [number, number]; frac: [number, number]; state: string }
+export interface DetailPool {
+  id: number; cell: [number, number]; frac: [number, number]; area_m2: number; habitat: string; wet: boolean;
+  eggs: number; larvae: number; pupae: number;
+}
+export interface DetailSwarm { id: number; cell: [number, number]; frac: [number, number]; capacity: number; occupancy: number }
+export interface DetailBite {
+  mosquito: number; person: number | "animal"; cell: [number, number]; frac: [number, number]; exposed: boolean;
+}
+/** The individuals of a small view (2 to 36 cells, or one cell): a sample of each kind when there are more than the
+ * engine's limit (`*_stride` > 1); the `*_total` fields count every item in view. */
+export interface Detail {
+  rows: [number, number]; cols: [number, number];
+  mosquitoes: DetailMosquito[]; mosquitoes_total: number; mosquitoes_stride?: number;
+  people: DetailPerson[]; people_total: number; people_stride?: number;
+  pools: DetailPool[]; pools_total: number; pools_stride?: number;
+  swarms: DetailSwarm[];
+  bites: DetailBite[]; bites_total: number;
+}
+/** Per-cell layers of the whole map (`read_cell_layers`): [row, col, pools, wet, with immatures] and, with a human
+ * population, [row, col, S, E, I, R]. */
+export interface Layers {
+  pools: [number, number, number, number, number][];
+  humans: [number, number, number, number, number, number][] | null;
+}
 
 export interface MosquitoEntry {
   id: number; sex: string; age: number; gonotrophic_state: string; infection_state: string;
@@ -47,6 +81,10 @@ export interface Individuals { cell: [number, number]; mosquitoes: MosquitoEntry
 export interface SimUpdate {
   state: SimState; day: number; days_total: number; summary: Summary; history: Summary[]; map: MapData;
   individuals: Individuals | null;
+  /** The individuals of a view of 1 to 36 cells, with positions (null otherwise). Added after the contract. */
+  detail?: Detail | null;
+  /** The per-cell layers of the whole map (added after the contract). */
+  layers?: Layers | null;
 }
 
 export interface StateReply {
@@ -506,13 +544,94 @@ export class MockBackend implements Backend {
     };
   }
 
+  /** A deterministic number in [0, 1) for the mock's individuals (no RNG state). */
+  #rand(...keys: number[]): number {
+    let h = 2166136261 + this.#seed;
+    for (const k of keys) h = Math.imul(h ^ (k + 0x9e3779b9), 16777619);
+    return ((h >>> 0) % 10000) / 10000;
+  }
+
+  /** The mock's individuals of a view of at most 36 cells (contract-shaped `detail`, positions in cells). */
+  #detail(cells: MapCell[]): Detail | null {
+    const [r0, r1, c0, c1] = this.#bounds();
+    const n = (r1 - r0 + 1) * (c1 - c0 + 1);
+    if (n < 1 || n > 36) return null;
+    const mosquitoes: DetailMosquito[] = [];
+    const people: DetailPerson[] = [];
+    const pools: DetailPool[] = [];
+    const swarms: DetailSwarm[] = [];
+    const bites: DetailBite[] = [];
+    const states = ["teneral", "host_seeking", "fed", "gravid", "ovipositing", "host_approach"];
+    const pstates = ["susceptible", "susceptible", "susceptible", "exposed", "infectious", "recovered"];
+    for (const cell of cells) {
+      const at: [number, number] = [cell.row, cell.col];
+      const k = Math.min(40, Math.floor(cell.adults / 40) + 4);
+      for (let i = 0; i < k; i++) {
+        const id = (cell.row * 100 + cell.col) * 1000 + i;
+        const female = this.#rand(id, 1) < 0.6;
+        mosquitoes.push({
+          id, sex: female ? "female" : "male", cell: at, frac: [this.#rand(id, 2), this.#rand(id, 3)],
+          age_days: 3 + (i % 9), gonotrophic_state: female ? states[Math.floor(this.#rand(id, 4) * states.length)]! : "host_seeking",
+          infection_state: this.#rand(id, 5) < 0.12 ? "infeccioso" : "susceptible",
+          destination_pool: female && this.#rand(id, 6) < 0.3 ? id + 1 : null,
+          swarm_site_id: !female && this.#rand(id, 7) < 0.5 ? cell.row * 10 + cell.col : null,
+          inseminated: female ? this.#rand(id, 8) < 0.5 : null,
+        });
+      }
+      for (let j = 0; j < 3; j++) {
+        const id = (cell.row * 100 + cell.col) * 10 + j + 1;
+        pools.push({
+          id, cell: at, frac: [0.15 + 0.3 * j, 0.2 + 0.25 * j], area_m2: 25, habitat: "open", wet: this.#rand(id, 9) < 0.6,
+          eggs: j * 4, larvae: j * 3, pupae: 0,
+        });
+      }
+      if (this.#rand(cell.row, cell.col, 10) < 0.4) {
+        swarms.push({ id: cell.row * 10 + cell.col, cell: at, frac: [0.5, 0.5], capacity: 40, occupancy: 6 });
+      }
+      if (this.#options["enable_transmission"] === true) {
+        for (let p = 0; p < 6; p++) {
+          const id = (cell.row * 100 + cell.col) * 100 + p;
+          people.push({ id, cell: at, frac: [this.#rand(id, 11), this.#rand(id, 12)], state: pstates[p]! });
+          if (p < 2) {
+            bites.push({ mosquito: (cell.row * 100 + cell.col) * 1000 + p, person: id, cell: at,
+              frac: [this.#rand(id, 13), this.#rand(id, 14)], exposed: p === 0 && this.#day > 2 });
+          }
+        }
+      }
+    }
+    return {
+      rows: [r0, r1], cols: [c0, c1], mosquitoes, mosquitoes_total: mosquitoes.length, people, people_total: people.length,
+      pools, pools_total: pools.length, swarms, bites, bites_total: bites.length,
+    };
+  }
+
+  /** The mock's per-cell layers of the whole map. */
+  #layers(all: MapCell[]): Layers {
+    const pools: [number, number, number, number, number][] = [];
+    const humans: [number, number, number, number, number, number][] = [];
+    for (const c of all) {
+      const n = 3;
+      const wet = Math.min(n, Math.floor(this.#rand(c.row, c.col, 20) * (n + 1)));
+      pools.push([c.row, c.col, n, wet, this.#day > 3 ? (c.row + c.col) % 3 : 0]);
+      if (this.#options["enable_transmission"] === true) {
+        const e = this.#day > 2 ? Math.floor(this.#rand(c.row, c.col, 21) * 4) : 0;
+        humans.push([c.row, c.col, 40 - e, e, this.#day > 5 ? e % 2 : 0, 0]);
+      }
+    }
+    return { pools, humans: this.#options["enable_transmission"] === true ? humans : null };
+  }
+
   #emit(): void {
     const [r0, r1, c0, c1] = this.#bounds();
     const all = this.#cells();
     const cells = all.filter((c) => c.row >= r0 && c.row <= r1 && c.col >= c0 && c.col <= c1);
     const update: SimUpdate = {
       state: this.#state, day: this.#day, days_total: this.#daysTotal, summary: this.#summary(),
-      history: [...this.#history], map: { rows: this.#rows, cols: this.#cols, cells }, individuals: this.#individuals(all),
+      history: [...this.#history],
+      map: { rows: this.#rows, cols: this.#cols, cells, cell_m: 1000 },
+      individuals: this.#individuals(all),
+      detail: this.#detail(cells),
+      layers: this.#layers(all),
     };
     for (const l of [...this.#listeners]) l(update);
   }
