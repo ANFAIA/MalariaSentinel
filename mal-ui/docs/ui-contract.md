@@ -138,6 +138,7 @@ Elementos añadidos después del contrato (solo añaden; ninguno cambia un atrib
 | `div[aria-label="edit pool"][data-kind="pool"][data-id]` (en la lista de charcas de la celda) | `input[aria-label="area m2"]` + `button[aria-label="apply area"]`; posición como el mosquito (`apply position`). Solo en idle o paused |
 | `div[aria-label="edit person"][data-kind="person"][data-id]` (en la lista de personas) | `input[aria-label="move to row"]`, `input[aria-label="move to column"]` + `button[aria-label="apply move"]` (mover a otra celda: el motor le da un id nuevo). Solo en idle o paused |
 | `div.add-alert-slot` dentro de `form[aria-label="add form"]` (P3) | lugar del aviso de la adición: al confirmar sin celda, `div[role="alert"][data-reason="choose a cell first"][data-option="cell"]` (el único `role="alert"` de la página en ese momento) y el foco va a la celda en tabulación de la rejilla. Lo quita la siguiente acción |
+| `[role=gridcell]` `title` (P4) | el valor de la celda al pasar el ratón: "row 3, column 4: 686 adults" (texto no contractual, solo tooltip). El `aria-label` y los `data-*` no cambian |
 
 ## 5. Opciones de lanzamiento (forma)
 

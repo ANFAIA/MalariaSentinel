@@ -450,6 +450,8 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     for (const { row, col, adults } of cells) {
       const cell = el(doc, "div", {
         role: "gridcell", "aria-label": cellLabel(row, col, adults), "data-row": row, "data-col": col, "data-adults": adults,
+        // P4: the value of the cell on hover, without a click (the colours are the author's and do not change)
+        title: `row ${row}, column ${col}: ${adultsWord(adults)}`,
       });
       cell.setAttribute("style", `background:${cellColor(adults, max)}`);
       byRow.set(row, [...(byRow.get(row) ?? []), cell]);

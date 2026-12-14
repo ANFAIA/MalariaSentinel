@@ -104,3 +104,15 @@ test("U2: the tab stop stays on its cell while the map is updated", async () => 
   assert.ok(Number(p.q('[role="status"]').getAttribute("data-day")) >= 2, "the map was updated");
   assert.deepEqual(stops(p), ["2,2"]);
 });
+
+test("P4: each cell has a title with its row, column and adults, so the value shows on hover", async () => {
+  const p = page();
+  await launch(p);
+  for (const c of p.all('[role="gridcell"]')) {
+    const row = c.getAttribute("data-row");
+    const col = c.getAttribute("data-col");
+    const adults = c.getAttribute("data-adults");
+    assert.equal(c.getAttribute("title"), `row ${row}, column ${col}: ${adults} ${adults === "1" ? "adult" : "adults"}`);
+  }
+  assert.equal(p.all('[role="gridcell"][title]').length, p.all('[role="gridcell"]').length);
+});
