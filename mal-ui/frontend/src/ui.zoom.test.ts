@@ -1,0 +1,108 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { parseHTML } from "linkedom";
+import { MockBackend } from "./backend.ts";
+import { mount, type App } from "./ui.ts";
+
+// The zoom fields (U3): a range read backwards is refused with a message; a range past the map is clipped, or says
+// that the view is empty. The fields and their labels are the contract's (section 4).
+
+interface Page { doc: Document; app: App; q: (sel: string) => HTMLElement; all: (sel: string) => HTMLElement[] }
+
+function page(): Page {
+  const { document } = parseHTML('<!doctype html><html><body><main id="app"></main></body></html>');
+  const doc = document as unknown as Document;
+  const backend = new MockBackend({ tickMs: 0, rows: 4, cols: 5 });
+  const app = mount(doc, doc.getElementById("app") as HTMLElement, backend);
+  const q = (sel: string): HTMLElement => {
+    const e = doc.querySelector(sel);
+    assert.ok(e, `missing ${sel}`);
+    return e as HTMLElement;
+  };
+  return { doc, app, q, all: (sel) => [...doc.querySelectorAll(sel)] as HTMLElement[] };
+}
+
+const label = (name: string): string => `[aria-label="${name}"]`;
+
+async function launch(p: Page): Promise<void> {
+  p.q(label("launch form")).dispatchEvent(new (p.doc.defaultView as unknown as typeof globalThis).Event("submit", { cancelable: true }));
+  await p.app.settled();
+}
+
+function zoom(p: Page, rows: [string, string], cols: [string, string]): void {
+  (p.q(label("zoom rows from")) as HTMLInputElement).value = rows[0];
+  (p.q(label("zoom rows to")) as HTMLInputElement).value = rows[1];
+  (p.q(label("zoom columns from")) as HTMLInputElement).value = cols[0];
+  (p.q(label("zoom columns to")) as HTMLInputElement).value = cols[1];
+  p.q(label("zoom")).click();
+}
+
+const alertOf = (p: Page): HTMLElement | null => p.doc.querySelector('[role="alert"]') as HTMLElement | null;
+
+test("U3: rows read backwards are refused with a message, the fields marked, and the map keeps its view", async () => {
+  const p = page();
+  await launch(p);
+  await p.app.settled();
+  assert.equal(p.all('[role="gridcell"]').length, 20);
+  zoom(p, ["3", "1"], ["0", "4"]);
+  await p.app.settled();
+  const alert = alertOf(p);
+  assert.ok(alert, "an alert");
+  assert.equal(alert.getAttribute("role"), "alert");
+  assert.equal(alert.textContent, "filas: el primer número debe ser menor o igual que el segundo");
+  assert.equal(p.q(label("zoom rows from")).getAttribute("aria-invalid"), "true");
+  assert.equal(p.q(label("zoom rows to")).getAttribute("aria-invalid"), "true");
+  assert.equal(p.q(label("zoom columns from")).hasAttribute("aria-invalid"), false);
+  assert.equal(p.all('[role="gridcell"]').length, 20, "the view is unchanged");
+});
+
+test("U3: columns read backwards get their own message", async () => {
+  const p = page();
+  await launch(p);
+  zoom(p, ["0", "1"], ["4", "2"]);
+  await p.app.settled();
+  assert.equal(alertOf(p)?.textContent, "columnas: el primer número debe ser menor o igual que el segundo");
+});
+
+test("U3: a range that ends past the map is clipped to it, and the note says so", async () => {
+  const p = page();
+  await launch(p);
+  zoom(p, ["2", "9"], ["0", "1"]);
+  await p.app.settled();
+  assert.equal(alertOf(p), null, "not an error");
+  assert.equal(p.all('[role="gridcell"]').length, 4, "rows 2 and 3, columns 0 and 1");
+  assert.equal(p.q(".zoom-note").textContent, "el rango se recorta al tamaño del territorio: filas 2 a 3");
+});
+
+test("U3: a range that starts past the map holds no cell, and the view says it is empty", async () => {
+  const p = page();
+  await launch(p);
+  zoom(p, ["6", "7"], ["0", "1"]);
+  await p.app.settled();
+  assert.equal(p.all('[role="gridcell"]').length, 0);
+  assert.match(p.q(".zoom-note").textContent ?? "", /^vista vacía: filas 6 a 7 fuera del territorio/);
+});
+
+test("U3: a zoom that shows as asked has no message, and zooming out clears the note", async () => {
+  const p = page();
+  await launch(p);
+  zoom(p, ["2", "9"], ["0", "1"]);
+  await p.app.settled();
+  assert.ok(p.doc.querySelector(".zoom-note"));
+  zoom(p, ["0", "1"], ["0", "1"]);
+  await p.app.settled();
+  assert.equal(p.doc.querySelector(".zoom-note"), null);
+  assert.equal(alertOf(p), null);
+  p.q(label("zoom out")).click();
+  await p.app.settled();
+  assert.equal(p.all('[role="gridcell"]').length, 20);
+});
+
+test("U3: a value that is not a whole number from 0 is still refused with its alert", async () => {
+  const p = page();
+  await launch(p);
+  zoom(p, ["-1", "2"], ["0", "1"]);
+  await p.app.settled();
+  assert.equal(alertOf(p)?.textContent, "zoom needs whole cell numbers from 0");
+  assert.equal(p.q(label("zoom rows from")).getAttribute("aria-invalid"), "true");
+});

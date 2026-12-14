@@ -185,6 +185,9 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   };
   zoomBox.append(labelled("rows from", zoomRowFrom), labelled("rows to", zoomRowTo),
     labelled("columns from", zoomColFrom), labelled("columns to", zoomColTo), zoomButton, zoomOutButton);
+  const zoomFields = [zoomRowFrom, zoomRowTo, zoomColFrom, zoomColTo];
+  // under the zoom fields: the message of the last zoom (a note on the view, or an alert: a range that cannot be shown)
+  const zoomSlot = el(doc, "div", { class: "zoom-slot" });
   // Individuals of the one cell in view (replaced by each update; empty when the view holds more than one cell).
   const individualsSlot = el(doc, "div", { class: "individuals-slot" });
 
@@ -201,7 +204,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const bar = el(doc, "div", { class: "toolbar" });
   bar.append(status, alertSlot, controls, editTools);
   const mapPanel = el(doc, "div", { class: "panel map-panel" });
-  mapPanel.append(el(doc, "h3", {}, "Map"), zoomBox, stage, legendRow, placement, pendingList, individualsSlot);
+  mapPanel.append(el(doc, "h3", {}, "Map"), zoomBox, zoomSlot, stage, legendRow, placement, pendingList, individualsSlot);
   centre.append(bar, constantForm, addForm, mapPanel);
   const right = el(doc, "section", { class: "panel side-panel" });
   right.append(el(doc, "h2", {}, "Now"), summary, el(doc, "h2", {}, "Series"), seriesBox,
@@ -675,7 +678,43 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     }
   }
 
+  /** The message under the zoom fields: an alert (the fields it is about are marked) or a note; null clears it. */
+  function zoomMessage(text: string | null, error = false, marked: HTMLInputElement[] = []): void {
+    zoomSlot.replaceChildren();
+    for (const input of zoomFields) {
+      if (marked.includes(input)) input.setAttribute("aria-invalid", "true");
+      else input.removeAttribute("aria-invalid");
+    }
+    if (text === null) return;
+    zoomSlot.append(error
+      ? el(doc, "div", { role: "alert", "data-reason": text, "data-option": "zoom" }, text)
+      : el(doc, "p", { class: "zoom-note" }, text));
+  }
+
+  /**
+   * What a zoom does to the territory, in words, or null when it shows as asked. A range that starts beyond the map
+   * holds no cell ("vista vacía"); one that ends beyond it is clipped to the map.
+   */
+  function zoomNote(rows: [number, number], cols: [number, number]): string | null {
+    if (view === null) return null;
+    const outRows = rows[0] > view.rows - 1;
+    const outCols = cols[0] > view.cols - 1;
+    if (outRows || outCols) {
+      const parts = [
+        ...(outRows ? [`filas ${rows[0]} a ${rows[1]}`] : []),
+        ...(outCols ? [`columnas ${cols[0]} a ${cols[1]}`] : []),
+      ];
+      return `vista vacía: ${parts.join(" y ")} fuera del territorio (${view.rows} filas, ${view.cols} columnas)`;
+    }
+    const clipped = [
+      ...(rows[1] > view.rows - 1 ? [`filas ${rows[0]} a ${view.rows - 1}`] : []),
+      ...(cols[1] > view.cols - 1 ? [`columnas ${cols[0]} a ${view.cols - 1}`] : []),
+    ];
+    return clipped.length === 0 ? null : `el rango se recorta al tamaño del territorio: ${clipped.join(" y ")}`;
+  }
+
   function clearError(): void {
+    if (zoomSlot.querySelector('[role="alert"]') !== null) zoomMessage(null);
     alertSlot.replaceChildren();
     for (const input of inputs.values()) input.removeAttribute("aria-invalid");
     for (const inline of fieldErrors.values()) {
@@ -985,19 +1024,37 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     track(onLaunch());
   });
   zoomButton.addEventListener("click", () => {
-    const values = [zoomRowFrom, zoomRowTo, zoomColFrom, zoomColTo].map((input) => {
+    const values = zoomFields.map((input) => {
       const text = input.value.trim();
       return text !== "" && Number.isInteger(Number(text)) && Number(text) >= 0 ? Number(text) : null;
     });
     if (values.includes(null)) {
-      showError("zoom needs whole cell numbers from 0");
+      zoomMessage("zoom needs whole cell numbers from 0", true, zoomFields.filter((_, i) => values[i] === null));
       return;
     }
     const [r0, r1, c0, c1] = values as [number, number, number, number];
+    // a range read backwards is refused, and the view stays as it was (U3)
+    const faults: string[] = [];
+    const marked: HTMLInputElement[] = [];
+    if (r0 > r1) {
+      faults.push("filas: el primer número debe ser menor o igual que el segundo");
+      marked.push(zoomRowFrom, zoomRowTo);
+    }
+    if (c0 > c1) {
+      faults.push("columnas: el primer número debe ser menor o igual que el segundo");
+      marked.push(zoomColFrom, zoomColTo);
+    }
+    if (faults.length > 0) {
+      zoomMessage(faults.join(". "), true, marked);
+      return;
+    }
+    const note = zoomNote([r0, r1], [c0, c1]);
     zoomTo([r0, r1], [c0, c1]);
+    zoomMessage(note);
   });
   zoomOutButton.addEventListener("click", () => {
     if (view === null) return;
+    zoomMessage(null);
     closeMenu(false);
     view.zoomOut();
     renderView();

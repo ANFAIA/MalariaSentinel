@@ -187,6 +187,10 @@ details.advanced { background: var(--panel-2); }
 [aria-label="zoom controls"] { margin-bottom: 0.7rem; font-size: 0.85rem; align-items: flex-end; }
 [aria-label="zoom controls"] label { display: flex; flex-direction: column; gap: 0.15rem; color: var(--muted); }
 [aria-label="zoom controls"] input[type="number"] { width: 4.8rem; }
+/* the message of the zoom (U3): space kept under the fields, so the map does not move when a note comes */
+.zoom-slot { min-height: 1.7rem; margin: 0 0 0.5rem; }
+.zoom-slot [role="alert"] { margin: 0; padding: 0.3rem 0.6rem; font-size: 0.84rem; }
+.zoom-note { margin: 0; font-size: 0.82rem; color: var(--muted); }
 
 [role="grid"] {
   display: flex; flex-direction: column; box-sizing: border-box; gap: 2px; padding: 2px; border-radius: 7px; background: var(--line);
