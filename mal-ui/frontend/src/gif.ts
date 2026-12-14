@@ -745,14 +745,26 @@ function drawPanel(ctx: Ctx, p: PanelBox, plot: Rect, hover: number | null): voi
       ends.push({ text: sr.fmt(sr.values[last]!), color: sr.color, x: pt[0], y: pt[1] });
     }
   }
-  // the end values, pushed apart so that two close lines keep both numbers readable
+  // the end values, pushed apart so that two close lines keep both numbers readable: a 13 px step, kept inside the plot
+  // (pushed down first, then up from the bottom when the stack reaches the foot)
+  const STEP = 13;
   ends.sort((a, b) => a.y - b.y);
-  for (let k = 1; k < ends.length; k++) ends[k]!.y = Math.max(ends[k]!.y, ends[k - 1]!.y + 12);
+  for (let k = 1; k < ends.length; k++) ends[k]!.y = Math.max(ends[k]!.y, ends[k - 1]!.y + STEP);
+  const foot = plot.y + plot.h;
+  if (ends.length > 0 && ends[ends.length - 1]!.y > foot) ends[ends.length - 1]!.y = foot;
+  for (let k = ends.length - 2; k >= 0; k--) ends[k]!.y = Math.min(ends[k]!.y, ends[k + 1]!.y - STEP);
   ctx.font = "bold 11px system-ui, sans-serif";
+  ctx.lineJoin = "round";
   for (const e of ends) {
     const tw = ctx.measureText(e.text).width;
+    const tx = Math.min(e.x + 5, p.r.x + p.r.w - tw - 6);
+    const ty = e.y + 4;
+    // a halo in the panel colour: the figure stays readable where a line crosses it
+    ctx.strokeStyle = PAL.panel;
+    ctx.lineWidth = 3;
+    ctx.strokeText(e.text, tx, ty);
     ctx.fillStyle = e.color;
-    ctx.fillText(e.text, Math.min(e.x + 5, p.r.x + p.r.w - tw - 6), Math.min(e.y, plot.y + plot.h) + (e.y > plot.y + 10 ? 4 : 12));
+    ctx.fillText(e.text, tx, ty);
   }
   for (const sr of p.series.filter((s) => s.kind === "bar")) {
     const last = sr.values.map((v, k) => (v === null ? -1 : k)).filter((k) => k >= 0).pop();
