@@ -307,6 +307,22 @@ for (const [name, field, value, option] of faults) {
   });
 }
 
+test("form: a value the command refuses is marked on its field too (aria-invalid and the text beside it), once", async () => {
+  const p = page();
+  setField(p, "beta hv", "1.5");
+  await launch(p);
+  assert.equal(p.q('[aria-label="beta hv"]').getAttribute("aria-invalid"), "true");
+  const inline = p.q('.field-error[data-option="beta hv"]');
+  assert.equal(inline.textContent, "beta hv must be a number from 0 to 1");
+  assert.equal(inline.hasAttribute("hidden"), false);
+  assert.equal(p.doc.querySelectorAll('[role="alert"]').length, 1, "one alert, not one per place");
+  // the next attempt clears the marks
+  setField(p, "beta hv", "0.5");
+  await launch(p);
+  assert.equal(p.q('[aria-label="beta hv"]').hasAttribute("aria-invalid"), false);
+  assert.equal(p.q('.field-error[data-option="beta hv"]').hasAttribute("hidden"), true);
+});
+
 test("form: a non-numeric or out-of-range value is rejected in the form itself, naming the field", async () => {
   const p = page();
   setField(p, "month", "13");

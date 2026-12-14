@@ -250,6 +250,9 @@ def _print_engine_config(run_kwargs: dict) -> None:
     except OptionError as exc:
         typer.echo(json.dumps({"error": {"option": exc.option, "message": str(exc)}}))
         raise typer.Exit(code=1) from None
+    except (ValueError, FileNotFoundError) as exc:  # an error no option owns: the bridge shows the message
+        typer.echo(json.dumps({"error": {"option": None, "message": str(exc)}}))
+        raise typer.Exit(code=1) from None
     typer.echo(json.dumps(config, sort_keys=True, default=str))
 
 
@@ -314,6 +317,9 @@ def abm(
     print_engine_config: bool = typer.Option(False, "--print-engine-config", help="Print to stdout the JSON config the engine would receive and exit 0, without running or writing anything. An invalid option prints {\"error\":{\"option\",\"message\"}} and exits 1. --n-rollouts > 1 and --gif are refused."),
     live: bool = typer.Option(False, "--live", help="Open the live app (mal-ui) with its launch form pre-filled with the flags given here, instead of running the batch simulation. Nothing runs until you press launch in the app. The call returns when the app's window is closed."),
     live_app: Path | None = typer.Option(None, "--live-app", help="With --live: the mal-ui binary (or mal-ui/run-app.sh) to open. Default: the MAL_UI_APP_BIN variable, then mal-ui/run-app.sh of this repository."),
+    threads: int | None = typer.Option(None, "--threads", help="Engine threads (OpenMP): 0 = automatic. Not given: the engine's default (automatic). The live app always sends its form's value."),
+    population_limit: int | None = typer.Option(None, "--population-limit", help="Operational population limit of the engine (max_population): the run breaks above it. 0 = no limit. Not given: no limit."),
+    print_option_rules: bool = typer.Option(False, "--print-option-rules", help="Print to stdout the value rules of the options (JSON, keyed by option) and exit 0. The launch form of the live app mirrors these rules."),
 ) -> None:
     """Run the agent-based malaria simulation or compile the C++ engine.
 
@@ -342,6 +348,13 @@ def abm(
     Use one invocation for multi-year runs. Splitting by month loses
     population, aquatic cohort, and engine state.
     """
+    if print_option_rules:
+        import json
+
+        from .abm.option_rules import option_rules
+
+        typer.echo(json.dumps(option_rules(), sort_keys=True))
+        return
     if live:
         # the live app takes the flags the user typed as its launch options; the batch and the compile do not run here
         import os
@@ -440,6 +453,8 @@ def abm(
             immunity_duration_days=immunity_duration_days,
             enable_immunity=enable_immunity,
             transmission_snapshot_every=transmission_snapshot_every,
+            threads=threads,
+            population_limit=population_limit,
             gif=("" if gif == _GIF_DEFAULT_SENTINEL else gif),
             gif_every=gif_every,
             gif_fps=gif_fps,

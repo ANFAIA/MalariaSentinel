@@ -35,7 +35,7 @@ test("mock: domain reasons are exact", async () => {
 test("mock: rollouts > 1 and gif are rejected naming the option and create nothing", async () => {
   const b = new MockBackend({ tickMs: 0 });
   const r1 = await b.launch(opts({ n_rollouts: 3 }));
-  assert.equal(r1.ok === false && r1.option, "n_rollouts");
+  assert.equal(r1.ok === false && r1.option, "rollouts");
   const r2 = await b.launch(opts({ gif: true }));
   assert.equal(r2.ok === false && r2.option, "gif");
   assert.equal((await b.getState()).state, "none");

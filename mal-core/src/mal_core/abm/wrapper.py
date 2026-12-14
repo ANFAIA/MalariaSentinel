@@ -13,6 +13,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable
 
+from .option_rules import (  # noqa: F401  (re-exported: the value rules live in option_rules, one place)
+    DAYS_RANGE, HUMAN_SEEDING_MODES, SEEDING_MODES, OptionError, check_option_values, parse_detection_points,
+)
 from .rollout_worker import launch as _launch_process
 from .state_module import create_engine_cli_with_cause
 
@@ -226,27 +229,13 @@ def validate_request(aoi: str, data_root: Path | None) -> None:
                 f"'datasets.{key}'{flag}")
 
 
-class OptionError(ValueError):
-    """An invalid or unavailable option of the run; ``option`` is its human name (``days``, ``region``, ...)."""
-
-    def __init__(self, option: str, message: str) -> None:
-        super().__init__(message)
-        self.option = option
-
-
-# The values the engine accepts for the options that ``engine_config_from_manifest`` checks before any engine
-# exists (the table of the engine is ``run_config.cpp``: ``days`` 1..731, ``seeding_mode`` enum).
-SEEDING_MODES = ("random-viable", "uniform", "explicit", "host-weighted")
-DAYS_RANGE = (1, 731)
-
-
 def check_live_options(days: Any, seeding_mode: str | None, n_rollouts: Any, gif: Any) -> None:
-    """Refuse the options a live run cannot take, each one naming its option (``OptionError``)."""
-    if seeding_mode is not None and seeding_mode not in SEEDING_MODES:
-        raise OptionError("seeding mode", f"unknown seeding mode '{seeding_mode}' (expected one of {', '.join(SEEDING_MODES)})")
-    lo, hi = DAYS_RANGE
-    if isinstance(days, bool) or not isinstance(days, int) or not lo <= days <= hi:
-        raise OptionError("days", f"days must be an integer between {lo} and {hi}, got {days!r}")
+    """Refuse the options a live run cannot take, each one naming its option (``OptionError``).
+
+    Only the two options that the live app alone refuses: more than one rollout and a GIF. The value rules of every
+    option (days, seeding mode, ...) are checked by ``build_engine_flags``, with the whole request, for the batch run
+    and the live app alike (``option_rules.check_option_values``).
+    """
     if int(n_rollouts or 1) > 1:
         raise OptionError("rollouts", "a live simulation runs a single rollout; n-rollouts greater than 1 is not available")
     if gif is not None and gif is not False:
@@ -351,6 +340,9 @@ def build_engine_flags(
     )
     from mal_core.download.manifest import validate_completeness
 
+    # the value rules of every option, before any file is read: the batch run, --print-engine-config and the live app
+    # refuse the same values with the same message (option_rules.py)
+    check_option_values({"year": year, "month": month, "days": days, "seed": seed, "n_rollouts": n_rollouts, **kwargs})
     data_root = Path(data_root) if data_root else None
     try:
         validate_request(aoi, data_root)
@@ -379,17 +371,20 @@ def build_engine_flags(
             "un AOI fuera del catálogo necesita su bbox (y resolution_m y scale)"
         )
 
-    env_path = resolve(
-        aoi, INGEST_ARTIFACTS["env"].key, year=year,
-        data_dir=data_dir, data_root=data_root,
-    )
+    try:
+        env_path = resolve(
+            aoi, INGEST_ARTIFACTS["env"].key, year=year,
+            data_dir=data_dir, data_root=data_root,
+        )
+        wind_path = resolve(
+            aoi, "wind", year=year, data_dir=data_dir, data_root=data_root
+        )  # era5 manifest key ("wind" = wind_6hourly output)
+    except FileNotFoundError as exc:  # the manifest declares no file for this year: the option is the year
+        raise OptionError("year", str(exc)) from exc
     hosts_path = resolve(
         aoi, INGEST_ARTIFACTS["host_static"].key, data_dir=data_dir,
         data_root=data_root,
     )
-    wind_path = resolve(
-        aoi, "wind", year=year, data_dir=data_dir, data_root=data_root
-    )  # era5 manifest key ("wind" = wind_6hourly output)
 
     if not env_path:
         raise FileNotFoundError(
@@ -397,16 +392,22 @@ def build_engine_flags(
             f"(manifest key '{INGEST_ARTIFACTS['env'].key}')"
         )
     # Scenario: exactly the declared scenario:<id> key; no fallback to another.
-    scenario_path = (
-        resolve_scenario(aoi, scenario, data_dir=data_dir, data_root=data_root)
-        if scenario is not None else None
-    )
+    try:
+        scenario_path = (
+            resolve_scenario(aoi, scenario, data_dir=data_dir, data_root=data_root)
+            if scenario is not None else None
+        )
+    except (ValueError, FileNotFoundError) as exc:
+        raise OptionError("scenario", str(exc)) from exc
 
     if output_dir is None:
         output_dir = Path("runs") / aoi
     output_dir = Path(output_dir)
     if create_output_dir:
-        output_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            output_dir.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:  # a path that is not a folder (or not writable): the option is the output dir
+            raise OptionError("output dir", f"output dir cannot be created: {exc}") from exc
     output_path = output_dir / f"{aoi}_abm_seed{seed:04d}.tif"
 
     flags: dict[str, Any] = {
@@ -500,5 +501,16 @@ def build_engine_flags(
             and "round_model_dir" not in kwargs and DEFAULT_ROUND_MODEL_DIR.is_dir()):
         flags["round_model_dir"] = str(DEFAULT_ROUND_MODEL_DIR)
 
+    # the launch form's engine keys that are flags of abm: population_limit is the engine's max_population
+    if "population_limit" in kwargs:
+        limit = kwargs.pop("population_limit")
+        if limit is not None:
+            flags["max_population"] = limit
+    # the explicit detection points reach the engine as a list of [lat, lon] (the command line gives the text)
+    points = kwargs.pop("detection_points", None)
+    if isinstance(points, str) and points.strip():
+        flags["detection_points"] = parse_detection_points(points)
+    elif points not in (None, ""):
+        flags["detection_points"] = points
     flags.update(kwargs)
     return flags, output_path
