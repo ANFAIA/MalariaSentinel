@@ -38,6 +38,12 @@ def given_other_inputs_present(area: Area) -> None:
     area.seed_other_inputs()
 
 
+def given_declaration(area: Area, declaration: str) -> None:
+    """Either no ABM declaration, or the named scenario declared for the area."""
+    if declaration.startswith("a scenario"):
+        area.declare_scenario("baseline")
+
+
 def given_artefact_file_missing(area: Area) -> None:
     area.artefact.unlink(missing_ok=True)
 
@@ -69,11 +75,11 @@ def when_ingest(area: Area, order: str = "all"):
                                     "--what", order])
 
 
-def when_abm_is_requested(area: Area):
-    """The ABM is requested for the area: returns its result or raises."""
+def when_abm_is_requested(area: Area, scenario: str | None = None):
+    """The ABM is requested for the area (for the scenario, when one is named): returns its result or raises."""
     from mal_core.abm.wrapper import build_engine_flags
 
-    return build_engine_flags(AOI, data_root=area.root, create_output_dir=False)
+    return build_engine_flags(AOI, data_root=area.root, scenario=scenario, create_output_dir=False)
 
 
 # -- Then -------------------------------------------------------------------

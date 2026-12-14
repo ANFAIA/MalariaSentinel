@@ -185,6 +185,15 @@ class Area:
                              "files": {key: fname}}
         self.write_datasets(datasets)
 
+    def declare_scenario(self, scenario_id: str) -> None:
+        """An ABM scenario declared for the area (its definition file is a placeholder: the refusal comes first)."""
+        (self.dir / "scenarios").mkdir(exist_ok=True)
+        (self.dir / "scenarios" / f"{scenario_id}.json").write_text("{}")
+        datasets = self.datasets()
+        datasets[f"scenario:{scenario_id}"] = {"type": "static", "format": "json", "required_for_abm": False,
+                                               "files": {scenario_id: f"scenarios/{scenario_id}.json"}}
+        self.write_datasets(datasets)
+
     def recorded_year(self) -> int | None:
         from mal_core.download.lc_class_100m import _recorded_year
         return _recorded_year(self.artefact) if self.artefact.exists() else None

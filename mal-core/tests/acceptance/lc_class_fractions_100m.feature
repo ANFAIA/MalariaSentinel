@@ -196,13 +196,18 @@ Feature: The 100 m habitat artefact is produced by the download stage
       | ingest stage |
       | ABM          |
 
-  Scenario: S14 the ABM names the download stage when the artefact was never downloaded
+  Scenario Outline: S14 the ABM names the download stage when the artefact was never downloaded
     Given the inventory of "accra-coastal-test" has no entry for "lc_class_fractions_100m"
-    And no ABM declaration exists for "accra-coastal-test"
+    And <declaration>
     When the ABM is requested for "accra-coastal-test"
     Then the ABM stops with an error
     And the error names "lc_class_fractions_100m"
     And the error says that the download stage produces it
+
+    Examples:
+      | declaration                                    |
+      | no ABM declaration exists for the area         |
+      | a scenario "baseline" is declared for the area |
 
   Scenario: S15 download re-registers a valid artefact that has no contract version
     Given the inventory entry for "lc_class_fractions_100m" has no contract version

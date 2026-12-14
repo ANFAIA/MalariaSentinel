@@ -196,12 +196,16 @@ def test_S13_an_entry_without_contract_version_is_refused(area, offline_guard, s
     assert area.provider.calls == [] and offline_guard.attempts == []
 
 
-def test_S14_the_abm_names_the_download_stage_when_the_artefact_was_never_downloaded(area):
-    """S14: no entry and no ABM declaration: the ABM stops with an error that names the artefact and says the download stage produces it."""
+@pytest.mark.parametrize("declaration", ["no ABM declaration exists for the area",
+                                         'a scenario "baseline" is declared for the area'])
+def test_S14_the_abm_names_the_download_stage_when_the_artefact_was_never_downloaded(area, declaration):
+    """S14: no entry, and the declaration of the parameter (no ABM declaration, or a scenario declared): the ABM stops with an error that names the artefact and says the download stage produces it."""
     dsl.given_other_inputs_present(area)
+    dsl.given_declaration(area, declaration)
     with pytest.raises(Exception) as info:
-        dsl.when_abm_is_requested(area)
-    assert "lc_class_fractions_100m" in str(info.value) and "download" in str(info.value)
+        dsl.when_abm_is_requested(area, scenario="baseline" if declaration.startswith("a scenario") else None)
+    assert "'lc_class_fractions_100m' is not in the inventory" in str(info.value)
+    assert "download stage" in str(info.value).lower()
 
 
 def test_S15_download_reregisters_a_valid_artefact_without_contract_version(area):

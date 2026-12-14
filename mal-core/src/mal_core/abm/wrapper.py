@@ -187,8 +187,7 @@ def validate_request(aoi: str, data_root: Path | None) -> None:
     Checks that the AOI exists (catalog slug or a manifest under the data root), and that its manifest
     has the fields the ABM reads (``aoi``, ``datasets``) and declares every dataset the ABM requires: the
     ``INGEST_ARTIFACTS`` with ``required_for_abm=True`` of the download catalog (``env``, ``host_static``).
-    The land-cover artefact is not checked here: a scenario run may go without it, and
-    ``run_abm_from_manifest`` resolves it where it is used. The value ranges and the types of the run
+    The land-cover artefact is not checked here; ``build_engine_flags`` requires it (see there). The value ranges and the types of the run
     (days, month, ...) are checked by the engine, not here.
     """
     from mal_commonlib.aoi import AOI
@@ -295,8 +294,8 @@ def run_abm_from_manifest(
     ``use_lc_artifact`` forwards the 100 m land-cover class-count artefact
     (manifest key ``lc_class_fractions_100m``, contract ``habitat`` 5.0) as
     ``lc_class_fractions``; the engine checks the file and its contract. The default (None) passes the
-    artefact, except for a scenario run on an AOI without one (a pool scenario declares its pools
-    explicitly; the engine fails if it does not). True forces it, False never passes it.
+    artefact and refuses the run when it is missing, with or without a declared scenario (plan
+    lc_class_fractions_100m, S14). False never passes it.
 
     When ``enable_transmission`` is true, the binary also writes a versioned
     per-run JSONL debug artifact beside its automatic transmission GIF:
@@ -439,18 +438,12 @@ def build_engine_flags(
 
     pass_artifact = True if use_lc_artifact is None else use_lc_artifact
     if pass_artifact:
-        lc_entry = resolve(
-            aoi, INGEST_ARTIFACTS["lc_class_fractions_100m"].key,
-            data_dir=data_dir, data_root=data_root,
-        )
-        if lc_entry is None and use_lc_artifact is None and scenario is not None:
-            pass_artifact = False
-        else:
-            # Refuses a missing entry, an entry without contract version or with
-            # another version; the message tells the user to run the download stage.
-            from ..download.lc_class_100m import require_lc_artefact
+        # Refuses a missing entry, an entry without contract version or with another version,
+        # with the same message whether or not a scenario is declared; the message tells the
+        # user to run the download stage. Only use_lc_artifact=False skips the artefact.
+        from ..download.lc_class_100m import require_lc_artefact
 
-            flags["lc_class_fractions"] = str(require_lc_artefact(aoi, data_dir))
+        flags["lc_class_fractions"] = str(require_lc_artefact(aoi, data_dir))
 
     if hosts_path:
         flags["hosts"] = hosts_path
