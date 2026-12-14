@@ -2,7 +2,7 @@
 
 * **Author:** david-fm
 * **Date:** 2026-12-13
-* **Status:** **Capa 1 CONGELADA el 2026-12-13** (enmendada en L1, L37 y L42 el mismo día, §8) (etiqueta `atdd-layer1-frozen-abm-en-directo`). Cambios solo por el control de cambios (§8). D1–D5 decididas; supuestos A1–A7 aceptados.
+* **Status:** **Capa 1 CONGELADA el 2026-12-13** (enmendada en L1, L37 y L42 el 2026-12-13, y en L43, L45 y L46 el 2026-12-14, §8) (etiqueta `atdd-layer1-frozen-abm-en-directo`). Cambios solo por el control de cambios (§8). D1–D5 decididas; supuestos A1–A7 aceptados.
 * **Método:** EGM + ATDD. Los escenarios (§2) son la especificación; los ficheros se derivan de los tests que fallan.
 * **Rama de trabajo:** `sim/abm-state-api` (continúa el plan completado `docs/plans/completed/abm-state-api/`).
 * **IDs:** los escenarios de este plan se llaman `L1`…`L46` (de *live*) para no chocar con los `S*` de `abm_state_api`.
@@ -466,17 +466,17 @@ El motor tiene un límite operativo de población (opción `max_population`; 0 =
 
 **L45: si el motor falla por el límite de población, la interfaz lo dice y conserva lo ya simulado**
 ```gherkin
-Given options whose population limit equals the mosquito population after day 3 in a reference run with the same seed, and that run has more mosquitoes after day 4
+Given options with uniform seeding whose population limit equals the largest mosquito population of days 1 to 3 in a reference run with the same seed, and that run has more mosquitoes after day 4
 When I launch the live simulation and continue it until day 10
 Then it shows it failed during day 4, with the reason "population limit exceeded"
 And 3 days are shown as completed
 And continuing is not offered, and launching a new simulation is
-And the state of day 3 can still be read
+And the daily series of days 1 to 3 can still be read, equal to the reference run
 ```
 
 **L46: añadir por encima del límite se rechaza**
 ```gherkin
-Given a live simulation paused at day 3 with a population limit equal to the current mosquito population
+Given a live simulation with uniform seeding paused at day 4 with a population limit equal to the current mosquito population
 When I add 1 female mosquito in the cell (4, 6)
 Then the change is rejected with the reason "population limit exceeded"
 And the mosquito population is equal to what it was
@@ -615,3 +615,5 @@ Avance de un día; velocidad de reproducción; AOI grande (rendimiento del zoom)
 | 2026-12-13 | L42 | "I add 5 mosquitoes" con 2 entradas esperadas, ambiguo frente a L37 | "I add 5 mosquitoes in one action"; la adición de los 5 es **una** entrada de la lista | L37 coloca cada mosquito con el ratón; una acción con 5 posiciones es un cambio. Aprobado por el autor |
 | 2026-12-13 | L37 | "I add 5 female mosquitoes ... choosing for each a position" (sin definir si es una o cinco acciones) | "... in one action ..."; añadir mosquitos es una acción con una o varias posiciones y genera una entrada en la lista de cambios | Deja L37 coherente con L42; señalado por la revisión Goldfish del diff de las enmiendas. Aprobado por el autor |
 | 2026-12-14 | L43 | `Given a live simulation at day 0` (opciones por defecto, sin transmisión) | `Given a live simulation at day 0 with transmission enabled` | Con el modelo de transmisión apagado el motor rechaza editar la fracción infecciosa inicial (`the transmission model is off`), así que el Then no podía cumplirse. Aprobado por el autor |
+| 2026-12-14 | L45 | `Given options whose population limit equals the mosquito population after day 3 in a reference run with the same seed, and that run has more mosquitoes after day 4`; `And the state of day 3 can still be read` | `Given options with uniform seeding whose population limit equals the largest mosquito population of days 1 to 3 in a reference run with the same seed, and that run has more mosquitoes after day 4`; `And the daily series of days 1 to 3 can still be read, equal to the reference run` | Con las opciones por defecto la población de adultos baja desde el día 1 (125, 103, 79...), así que el Given original era insatisfacible (ningún límite hace fallar el día 4). Con `seeding_mode=uniform` (`accra-coastal-test`, 1 hilo, semilla 20261117, enero 2024) los adultos por día son 97252, 78946, 64289, 121209 (día 4 > día 1), determinista y estable en 3 semillas. Con límite 97252 el motor falla el día 4 (`population 121209 exceeds --max-population 97252`) con 3 días completados. El Then del estado de día 3 se sustituye por la lectura de la serie diaria (la que la interfaz ya muestra, un punto por día completado), que se compara con la ejecución de referencia; el resumen y los mosquitos del día abortado no se leen. Aprobado por el autor |
+| 2026-12-14 | L46 | `Given a live simulation paused at day 3 with a population limit equal to the current mosquito population` | `Given a live simulation with uniform seeding paused at day 4 with a population limit equal to the current mosquito population` | Con las opciones por defecto la población baja desde el día 1: el límite del día 3 (79 adultos) está por debajo de la población del día 1 (125), el motor falla el día 1 y la simulación nunca llega al día 3. Con siembra uniforme el límite de la población del día 4 (121209) se fija y la adición de 1 hembra en la celda (4, 6) se rechaza (`POPULATION_MAX`) dejando el resumen igual; con límite 200000 se acepta. Aprobado por el autor |
