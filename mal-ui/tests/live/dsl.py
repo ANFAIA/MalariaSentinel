@@ -444,3 +444,119 @@ def then_view_logic_has_no_cell_of_column(w, col):
 
 def then_view_logic_mode(w, mode):
     assert w.view.mode() == mode
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Plan abm-en-directo, Grupo I (extension approved 2026-12-14: completeness of the editing, L47-L55). Appended; the
+# vocabulary above is unchanged. Panel rows are read by path (the engine's path of the constant).
+# ---------------------------------------------------------------------------------------------------------------------
+PANEL_CONSTANT = "species.coluzzii.male_daily_survival"   # the male daily survival of the active species (L49, L50)
+
+
+def when_read_every_constant(w, options):
+    return w.host.constants_check(options)
+
+
+# the values of the configuration that do not reach the engine: the Python pipeline reads them (validation, the wildlife
+# map) and the engine's configuration has no entry for them. The habitat types reach the engine as habitat_types.types.<i>.
+NOT_IN_THE_ENGINE = ("habitat_types.types", "wildlife.class_suitability.", "wildlife.weights.")
+
+
+def then_every_configured_constant_is_listed(w, report):
+    """Each value is listed as itself or as the table it belongs to (the weights and preferences of a species)."""
+    listed = {c["path"] for c in report["checks"]}
+    missing = []
+    for path in report["configured"]:
+        if path.startswith(NOT_IN_THE_ENGINE) or path.startswith("species.active."):
+            continue
+        parts = path.split(".")
+        if not any(".".join(parts[:n]) in listed for n in range(len(parts), 0, -1)):
+            missing.append(path)
+    assert not missing, f"not listed by the engine: {missing[:10]}"
+
+
+def then_refusals_are_the_engines_refusals(w, report):
+    """Each constant with a reason is refused with that reason; each one without is accepted (own value)."""
+    wrong = [c for c in report["checks"] if c["refusal"] is None and c["accepted"] is not True
+             or c["refusal"] is not None and (c["accepted"] is not False or c["reason"] != c["refusal"])]
+    assert not wrong, f"read_constants and change_constant disagree: {wrong[:5]}"
+
+
+def when_panel_set(w, path, value):
+    return w.ui.panel_set(path, value)
+
+
+def when_panel_filter(w, text):
+    return w.ui.panel_filter(text)
+
+
+def then_panel_shows(w, path, value):
+    assert w.ui.panel_value(path) == value, f"{path} shows {w.ui.panel_value(path)!r}, not {value!r}"
+
+
+def then_panel_has_no_edit(w, path):
+    assert not w.ui.panel_offers_edit(path), f"{path} offers an edit"
+    assert not w.ui.panel_editable(path)
+
+
+def then_panel_reason_is(w, path, reason):
+    got = w.ui.panel_reason(path)
+    assert reason in got, f"{path} says {got!r}, not {reason!r}"
+
+
+def then_panel_offers_edit(w, path):
+    w.ui.panel_wait_offers_edit(path)
+
+
+def then_alert_says(w, phrase):
+    reason = w.ui.reason() or ""
+    assert phrase in reason, f"the alert says {reason!r}, not {phrase!r}"
+
+
+def then_change_entry(w, kind, target, value, day=None):
+    entries = [c for c in w.ui.change_entries(kind) if c["target"] == target and c["value"] == value]
+    assert entries, f"no {kind} change {target!r} with value {value!r} in {w.ui.changes()}"
+    if day is not None:
+        assert entries[-1]["day"] == day, f"the change is at day {entries[-1]['day']}, not {day}"
+
+
+def then_no_change_entry_for(w, kind, target):
+    assert not [c for c in w.ui.change_entries(kind) if c["target"] == target], f"a change of {target} is listed"
+
+
+def when_edit_mosquito_state(w, id, state):
+    return w.ui.edit_mosquito_state(id, "gonotrophic_state", state)
+
+
+def then_listed_with_state(w, kind, id, state):
+    entries = [e for e in w.ui.listed(kind) if int(e["id"]) == id]
+    assert entries and entries[0].get("gonotrophic_state") == state, f"{kind} {id} is not listed as {state}: {entries}"
+
+
+def when_set_pool_area(w, id, area):
+    return w.ui.edit_pool_area(id, area)
+
+
+def when_move_person(w, id, cell):
+    return w.ui.move_person(id, cell)
+
+
+def then_not_listed_by_id(w, kind, id):
+    assert not [e for e in w.ui.listed(kind) if int(e["id"]) == id], f"{kind} {id} is still listed"
+
+
+def then_listed_count(w, kind, n):
+    got = len(w.ui.listed(kind))
+    assert got == n, f"{got} {kind} listed, not {n}"
+
+
+def read_listed_count(w, kind): return len(w.ui.listed(kind))
+
+
+def then_panel_lists_every_group(w, report):
+    groups = {p.split(".")[0] if not p.startswith("species.") else ".".join(p.split(".")[:2]) for p in report["configured"]}
+    shown = set(w.ui.panel_groups())
+    assert groups <= shown, f"groups not shown: {sorted(groups - shown)}"
+
+
+def read_panel_shown(w): return w.ui.panel_shown()

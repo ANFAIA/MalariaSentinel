@@ -179,6 +179,16 @@ class _SimHost:
         return self.replies.get(timeout=timeout)
 
 
+def _configured_paths() -> list:
+    """The paths of every value of model_constants.yaml (the configuration the engine reads): the generator of the
+    constants metadata reads the same file (mal-ui/tools/gen_constants_meta.py, standard library only)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("gen_constants_meta", REPO / "mal-ui" / "tools" / "gen_constants_meta.py")
+    gen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gen)
+    return sorted(gen.build())
+
+
 class RealHost:
     def __init__(self, fallback=None) -> None:
         # what is not implemented here is answered by `fallback` (another partial driver) or, last, the empty SUT
@@ -366,6 +376,13 @@ class RealHost:
     def _reference_adults(self, options: dict) -> list:
         """Adults per day of a run to the end, with the options (embedded route, the engine of the application)."""
         return [p["adults"] for p in self._run("embedded", {**options, "population_limit": 0})]
+
+
+    def constants_check(self, options: dict) -> dict:
+        """Plan Grupo I (L47): the constants the engine lists and, for each, whether its own value is accepted or refused
+        with the reason `read_constants` gave. `configured` = every value of model_constants.yaml (its paths)."""
+        report = self._run("constants", options)
+        return {"configured": _configured_paths(), "checks": report["checks"]}
 
 
 def wire_real_host(sut):
