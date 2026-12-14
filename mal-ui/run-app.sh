@@ -55,6 +55,10 @@ build_python() {
 build_abi() {
   # C ABI shared library of the engine, loaded by the app with libloading.
   say "Engine C ABI (libmal_abm_state_capi.dylib)"
+  # A cache configured from another checkout (for example a deleted worktree) points at a source dir that is gone
+  if [ -f "$CMAKE_BUILD/CMakeCache.txt" ] && ! grep -qx "CMAKE_HOME_DIRECTORY:INTERNAL=$ABM_SRC" "$CMAKE_BUILD/CMakeCache.txt"; then
+    rm -rf "$CMAKE_BUILD"
+  fi
   if [ ! -f "$CMAKE_BUILD/CMakeCache.txt" ]; then
     cmake -S "$ABM_SRC" -B "$CMAKE_BUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$BREW_PREFIXES"
   fi
