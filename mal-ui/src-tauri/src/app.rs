@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
-//! The Tauri layer (contract section 3): commands `launch`, `continue_run`, `pause`, `get_state`, `close`, and the
-//! `sim-update` event. All the logic is in `backend`.
+//! The Tauri layer (contract section 3): commands `launch`, `continue_run`, `pause`, `get_state`, `close`,
+//! `initial_options`, and the `sim-update` event. All the logic is in `backend`.
 
 use crate::abi::default_library_path;
 use crate::backend::Backend;
 use crate::config::PythonBridge;
-use serde_json::Value;
+use crate::launch_args::{self, OPTIONS_ENV};
+use serde_json::{json, Value};
 use std::sync::Arc;
 use tauri::{Emitter, Manager, RunEvent, WindowEvent};
 
@@ -72,6 +73,18 @@ fn edit_individual(state: tauri::State<'_, Arc<Backend>>, kind: String, id: i64,
     state.edit_individual(&kind, id, &changes)
 }
 
+/// `initial_options`: the launch options given to the app at start, `{ok, options}` with `options` null when none
+/// (contract section 3). The window fills its form with them; it does not launch.
+#[tauri::command]
+fn initial_options() -> Value {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let env = std::env::var(OPTIONS_ENV).ok();
+    match launch_args::initial_options(&args, env.as_deref()) {
+        Ok(options) => json!({ "ok": true, "options": options }),
+        Err(reason) => json!({ "ok": false, "reason": reason }),
+    }
+}
+
 pub fn run(context: tauri::Context<tauri::Wry>) {
     let app = tauri::Builder::default()
         .setup(|app| {
@@ -97,7 +110,7 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
         })
         .invoke_handler(tauri::generate_handler![
             launch, continue_run, pause, set_view, get_state, close, set_constant, add_mosquitoes, add_pools,
-            remove_individual, edit_individual
+            remove_individual, edit_individual, initial_options
         ])
         .build(context)
         .expect("error while building the tauri application");

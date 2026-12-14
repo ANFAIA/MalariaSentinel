@@ -46,6 +46,7 @@ Comandos (`invoke`):
 
 | Comando | Argumentos | Respuesta |
 |---|---|---|
+| `initial_options` | `{}` | `{ok:true, options}` con `options` = el objeto JSON de las opciones de arranque, o `null` si no hay ninguna; `{ok:false, reason}` si el texto no es un objeto JSON. Las opciones llegan por la línea de órdenes, `mal-ui --options '<json>'` (o `--options=<json>`), o, sin ella, por la variable `MAL_UI_INITIAL_OPTIONS`; gana la línea de órdenes. La interfaz **rellena el formulario** con ellas y no lanza nada. Lo añadido: un aviso `p.notice[data-source="command line"]` con `data-count` (nº de opciones aplicadas). Una clave que no es opción de lanzamiento se rechaza: `{role=alert, data-reason="is not a launch option", data-option="<clave>"}`; un valor del tipo equivocado, igual (`data-option` = la etiqueta) |
 | `launch` | `{options}` (ver §5) | `{ok, state:"idle"}` o error con `option` (L5). Se rechaza, nombrando la opción: más de un rollout (`rollouts`), un GIF (`gif`), y cualquier opción marcada "no en directo" en §5 que no esté en su valor por defecto (p. ej. `output dir`, `compile`, `gif every`; motivo `<opción> is not available in the live simulation`) |
 | `continue_run` | `{until?: int}` | `{ok}`; sin `until` corre hasta pausa o fin; con `until` termina `paused` en ese día; `until <= día actual` → `the day has passed` (L12) |
 | `pause` | `{}` | `{ok}`; ya pausada/terminada: `{ok}` sin cambios y sin error (L13) |
@@ -102,6 +103,18 @@ El driver lee **solo** esto; ningún selector por clase CSS o texto.
 | Reglas de actualización | Cada acción (lanzar, continuar, pausar) quita el `alert` anterior antes de empezar; `status`, `summary` y `map` se actualizan en la misma tarea de DOM al llegar un `sim-update` |
 | Cierre | la ventana se cierra por el evento de cierre de Tauri (no solo al terminar la sesión WebDriver) |
 
+Elementos añadidos después del contrato (solo añaden; ninguno cambia un atributo de la tabla de arriba):
+
+| Elemento | Qué es |
+|---|---|
+| `details.basic` (abierto) dentro del formulario | envuelve los campos básicos, con `summary` "Basic options"; los campos siguen siendo `form[aria-label="launch form"] [aria-label=…]` |
+| `span.default` en cada campo | el valor por defecto, en texto ("default: 30"; "not given" si está vacío) |
+| `div.ramp[aria-hidden]` junto a la leyenda | la escala de colores (`linear-gradient`) con marcas en potencias de diez y el máximo. La leyenda `div[aria-label="map scale"]` conserva su texto "adults per cell" |
+| `header.app-header`, `section.panel`, `div.toolbar`, `div.legend-row`, `div.layout` | maquetación (rejilla de tres columnas: formulario, mapa y controles, métricas y series). Solo clases, ningún `aria-label` nuevo |
+| `figure.chart-figure` con `svg.chart[aria-hidden]` dentro de cada bloque de series | gráfico de líneas SVG de la serie; sus valores están en la lista de cada bloque, plegada en `details.series-data` ("Daily values"). Los `li[data-day]` y `p[data-no-days]` no cambian |
+| `[role=status][data-state]` | el estado se pinta con color y un punto (`::before`), solo CSS |
+| `dl[aria-label="now summary"] > dd::before` | la etiqueta de cada métrica (`content: attr(data-metric)`), solo CSS |
+
 ## 5. Opciones de lanzamiento (forma)
 
 `options` es un diccionario con las claves de la tabla. El formulario ofrece **todos los flags de `malariasim abm`** (la
@@ -116,6 +129,11 @@ no admite más), `month` de 1 a 12, `year` de 1900 a 2100, y los mínimos que ya
 son sugerencias (`datalist`): un `seeding mode` desconocido lo rechaza el comando nombrando la opción; `human seeding mode`
 no lo valida el comando al generar la configuración (queda para el motor, sin nombre de opción). El comando no valida rangos
 de probabilidades ni valores negativos (los acepta al generar la configuración), así que el formulario tampoco los valida.
+
+Opciones de arranque (`--options`, §3): son las mismas claves de esta tabla, en un objeto JSON. Las que no figuren en la
+tabla se rechazan, nombrándolas; las que figuren rellenan su campo (un `null` deja el valor por defecto). El formulario no
+lanza solo: quien lanza es el usuario. `malariasim abm --live` construye ese objeto con los flags que se hayan escrito
+(`--aoi` es `region`; `--gif` con o sin ruta es `gif: true`, que el motor rechaza en directo, como en el formulario).
 
 "No en directo" (plan §7): el formulario las ofrece, y al lanzar se rechazan con `{ok:false, reason, option}` si su valor no
 es el por defecto (§3, `launch`). Son `rollouts` (más de 1), `gif` (y las de su familia), `compile`, `clean`, `worktree`,

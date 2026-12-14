@@ -6,6 +6,9 @@
 #   mal-ui/run-app.sh --build-only    build everything and do not launch
 #   mal-ui/run-app.sh --check         launch, wait, confirm the process is alive, save a screenshot, and stop it
 #   mal-ui/run-app.sh --stop          stop a running instance
+#   mal-ui/run-app.sh --options '<json>'  build what is missing, then open the window with the launch form filled in
+#                                     (the options of a JSON object, as `malariasim abm --live` sends them). It runs in
+#                                     the foreground and returns when the window is closed; nothing is launched.
 #
 # Environment overrides (all optional):
 #   MAL_UI_DATA_ROOT     directory with the AOI data (default: ~/.cache/malariasentinel/data)
@@ -88,12 +91,26 @@ stop_app() {
   rm -f "$PID_FILE"
 }
 
-launch_app() {
+app_env() {
   # The app reads these variables: the library path, the model constants, the Python bridge and the data root.
   export MAL_ABM_CAPI_LIB="$CMAKE_BUILD/src/libmal_abm_state_capi.dylib"
   export MAL_MODEL_CONSTANTS="$ROOT/mal-core/config/model_constants.yaml"
   export MAL_UI_MALARIASIM="$VENV/bin/malariasim"
   export MAL_UI_DATA_ROOT="$DATA_ROOT"
+}
+
+open_with_options() {
+  # The window with its launch form filled in from the JSON object (contract section 3, initial_options). Foreground:
+  # the script returns when the window is closed, so `malariasim abm --live` can wait for it.
+  # No stop_app here: a window opened from the command line is not the background instance of --check or launch.
+  app_env
+  cd "$ROOT"
+  say "opening the window with the launch form filled in (it returns when the window is closed)"
+  "$APP_BIN" --options "$1"
+}
+
+launch_app() {
+  app_env
   stop_app
   # Start from the repository root so the relative output paths of the engine (runs/...) land in the worktree.
   cd "$ROOT"
@@ -105,6 +122,10 @@ launch_app() {
 main() {
   local mode="${1:-launch}"
   if [ "$mode" = "--stop" ]; then stop_app; exit 0; fi
+  if [ "$mode" = "--options" ]; then
+    [ $# -eq 2 ] || die "--options takes one JSON object, e.g. --options '{\"region\":\"accra-coastal-test\"}'"
+    options_json="$2"
+  fi
   check_tools
   build_python
   build_abi
@@ -112,6 +133,7 @@ main() {
   build_app
   say "build complete: $APP_BIN"
   if [ "$mode" = "--build-only" ]; then exit 0; fi
+  if [ "$mode" = "--options" ]; then open_with_options "$options_json"; exit $?; fi
 
   launch_app
   if [ "$mode" = "--check" ]; then

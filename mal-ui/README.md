@@ -27,6 +27,12 @@ runs only rebuild what changed and open the window. Stop the app with:
 mal-ui/run-app.sh --stop
 ```
 
+From the command line, with the launch form filled in (`malariasim abm --live`, see below):
+
+```bash
+malariasim abm --live --aoi accra-coastal-test --days 30 --seed 7 --enable-transmission
+```
+
 Other modes:
 
 | Command | What it does |
@@ -34,6 +40,7 @@ Other modes:
 | `mal-ui/run-app.sh --build-only` | Build everything, do not launch. |
 | `mal-ui/run-app.sh --check` | Launch, wait 8 s, confirm the process is alive, save a screenshot to `~/.cache/malariasentinel-ui/mac/last-launch.png`, stop. |
 | `mal-ui/run-app.sh --stop` | Stop the running instance (pid in `~/.cache/malariasentinel-ui/mac/app.pid`). |
+| `mal-ui/run-app.sh --options '<json>'` | Build what is missing, then open the window with the launch form filled in from the JSON object (nothing is launched). It runs in the foreground and returns when the window is closed. |
 
 Logs go to `~/.cache/malariasentinel-ui/mac/app.log`.
 
@@ -83,6 +90,23 @@ MAL_UI_DATA_ROOT=/path/to/data mal-ui/run-app.sh
 
 In the launch form, pick the region `accra-coastal-test` (the default is `ghana`).
 
+## Open the app with options from the command line
+
+The launch form can be filled in from the command line, so that the flags of the batch command become the options of
+the window:
+
+```bash
+malariasim abm --live --aoi accra-coastal-test --year 2024 --month 1 --days 30 --seed 7
+```
+
+The app receives the options as one JSON object, `mal-ui --options '<json>'` (or the variable
+`MAL_UI_INITIAL_OPTIONS`). It fills the form and launches nothing: press **launch** to run. Only the flags that were
+typed are sent; the others keep the form's defaults. The app is found in this order: `malariasim abm --live-app <path>`,
+the variable `MAL_UI_APP_BIN` (the `mal-ui` binary), then `mal-ui/run-app.sh` of the repository, which builds what is
+missing and opens the window in the foreground. `--live` returns when the window is closed, with the app's exit code.
+Options that the live simulation does not take (for example `--gif` or `--n-rollouts 2`) are refused in the window at
+launch, by name, as in the form.
+
 ## Run a simulation
 
 1. In the launch form, set `region` to `accra-coastal-test`, `year` 2024, `month` 1, `days` 30, then press **launch**.
@@ -101,7 +125,7 @@ through the Python bridge, `[vista]` tests the frontend logic with Node, `[UI]` 
 
 | Layer | Where it runs | How |
 |---|---|---|
-| Frontend unit tests (`[vista]`) | macOS or container | `cd mal-ui/frontend && npm test` (42 tests) |
+| Frontend unit tests (`[vista]`, and the page) | macOS or container | `cd mal-ui/frontend && npm test` (72 tests) |
 | Headless backend | macOS | `sim_host`, see below |
 | `[UI]` scenarios through the real window | Linux container only | `mal-ui/docker/run.sh /work/mal-ui/docker/run-scenarios.sh` |
 

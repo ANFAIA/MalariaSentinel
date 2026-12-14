@@ -94,3 +94,31 @@ test("option names: the form's label for a key, the key with spaces otherwise", 
   assert.equal(optionLabel("gif_max_width"), "gif max width");
   assert.equal(optionLabel(undefined), undefined);
 });
+
+// --- the launch options given to the app at start (`--options`) -------------------------------------------
+
+import { formValuesFor } from "./options.ts";
+
+test("given options become the form's raw values: text and numbers as text, switches as booleans", () => {
+  const got = formValuesFor({ region: "accra-coastal-test", days: 12, seed: 7.0, enable_transmission: true, bbox: "" });
+  assert.deepEqual("values" in got ? got.values : null, {
+    region: "accra-coastal-test", days: "12", seed: "7", enable_transmission: true, bbox: "",
+  });
+});
+
+test("a null is not given: the form keeps its default", () => {
+  const got = formValuesFor({ days: null, region: "ghana" });
+  assert.deepEqual("values" in got ? got.values : null, { region: "ghana" });
+});
+
+test("a key that is not a launch option is refused, naming it", () => {
+  assert.deepEqual(formValuesFor({ daysz: 3 }), { error: { reason: "is not a launch option", option: "daysz" } });
+});
+
+test("a value of the wrong kind is refused, naming its option", () => {
+  assert.deepEqual(formValuesFor({ enable_transmission: "yes" }), {
+    error: { reason: "transmission must be true or false", option: "transmission" },
+  });
+  const list = formValuesFor({ days: [1, 2] });
+  assert.ok("error" in list && list.error.option === "days" && list.error.reason.includes("a list"));
+});

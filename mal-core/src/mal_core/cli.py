@@ -256,6 +256,7 @@ def _print_engine_config(run_kwargs: dict) -> None:
 @app.command(cls=_GifAwareCommand)
 @_requires_model_constants
 def abm(
+    ctx: typer.Context,
     aoi: str | None = typer.Option(None, "--aoi", help="AOI slug (e.g. ghana). Required for simulation."),
     year: int = typer.Option(2024, "--year", help="Simulation start year."),
     month: int = typer.Option(1, "--month", help="Simulation start month."),
@@ -311,6 +312,8 @@ def abm(
     immunity_duration_days: int | None = typer.Option(None, "--immunity-duration-days", help="Duration of temporary human immunity in days. Default: model_constants.yaml transmission.human_immunity_days."),
     enable_immunity: bool = typer.Option(False, "--enable-immunity", help="Enable temporary human immunity waning."),
     print_engine_config: bool = typer.Option(False, "--print-engine-config", help="Print to stdout the JSON config the engine would receive and exit 0, without running or writing anything. An invalid option prints {\"error\":{\"option\",\"message\"}} and exits 1. --n-rollouts > 1 and --gif are refused."),
+    live: bool = typer.Option(False, "--live", help="Open the live app (mal-ui) with its launch form pre-filled with the flags given here, instead of running the batch simulation. Nothing runs until you press launch in the app. The call returns when the app's window is closed."),
+    live_app: Path | None = typer.Option(None, "--live-app", help="With --live: the mal-ui binary (or mal-ui/run-app.sh) to open. Default: the MAL_UI_APP_BIN variable, then mal-ui/run-app.sh of this repository."),
 ) -> None:
     """Run the agent-based malaria simulation or compile the C++ engine.
 
@@ -339,6 +342,29 @@ def abm(
     Use one invocation for multi-year runs. Splitting by month loses
     population, aquatic cohort, and engine state.
     """
+    if live:
+        # the live app takes the flags the user typed as its launch options; the batch and the compile do not run here
+        import os
+
+        from .abm.live_app import LiveAppNotFound, live_options, open_live_app, resolve_live_app
+
+        # typer ships its own click: compare the source by name, not against click's enum
+        typed = {
+            name: value for name, value in ctx.params.items()
+            if getattr(ctx.get_parameter_source(name), "name", None) == "COMMANDLINE"
+        }
+        options = live_options(typed)
+        try:
+            command = resolve_live_app(live_app, os.environ)
+        except LiveAppNotFound as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=1) from None
+        typer.echo(
+            f"Opening the live app with {len(options)} option(s) pre-filled; nothing runs until you press launch.",
+            err=True,
+        )
+        raise typer.Exit(code=open_live_app(command, options))
+
     if compile:
         from .abm import compile_abm
 
