@@ -374,30 +374,31 @@ impl Backend {
     /// not advancing (while it advances, the next day boundary carries them).
     pub fn set_view(&self, rows: [i64; 2], cols: [i64; 2]) -> Value {
         let s = &self.shared;
-        let (engine, cell) = {
+        let (engine, cell, advancing) = {
             let mut c = s.lock();
             c.view = Some([rows[0], rows[1], cols[0], cols[1]]);
             let Some(engine) = c.engine.clone() else { return json!({"ok": true}) };
             let cell = c.single_cell();
             let advancing = matches!(c.state, State::Running | State::Pausing);
-            c.individuals = None;
-            s.publish(&c); // the new map at once; the individuals follow below (or at the next day boundary)
             match cell {
-                Some(cell) if !advancing => (engine, cell),
-                _ => return json!({"ok": true}),
+                // one cell, not advancing: read first, so that a single update carries the map and the individuals
+                Some(cell) if !advancing => (engine, cell, advancing),
+                _ => {
+                    c.individuals = None;
+                    s.publish(&c);
+                    return json!({"ok": true});
+                }
             }
         };
         let read = read_individuals(&engine, cell);
         let mut c = s.lock();
-        if c.single_cell() != Some(cell) || matches!(c.state, State::Running | State::Pausing) {
+        if c.single_cell() != Some(cell) || matches!(c.state, State::Running | State::Pausing) || advancing {
             return json!({"ok": true}); // the view or the engine moved on: the newer call or the next day publishes
         }
+        c.individuals = read.as_ref().ok().cloned();
+        s.publish(&c);
         match read {
-            Ok(individuals) => {
-                c.individuals = Some(individuals);
-                s.publish(&c);
-                json!({"ok": true})
-            }
+            Ok(_) => json!({"ok": true}),
             Err(_) => err_json("the individuals of the cell could not be read", None),
         }
     }

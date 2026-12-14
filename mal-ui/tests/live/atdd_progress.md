@@ -100,3 +100,18 @@ L3, L4, L5 (x5), L6, L7, L8, L9, L10, L12 (x2), L13 (x2). Together with L1, L2, 
   the adults are 125, 103, 79, 59, 47, 43, 37, 29, 29, 27, 24, 19 for days 1-12: they never grow on day 4, so no limit makes the
   engine fail during day 4 (a limit below 125 fails on day 1). The scenario needs other options (seed, region or transmission)
   in layer 1/2, or a different definition of the failing day.
+
+## F4 zoom and individuals (2026-12-14): L18, L22-L26 green, level [UI]
+
+- Backend (`mal-ui/src-tauri`): `set_view {rows, cols}` keeps the view; each `sim-update` carries only its cells (every cell
+  of the view, zeros included: the density grid lists only cells with adults); with one cell in view it carries the
+  individuals of that cell (`read_in_cells`: mosquitoes, people, pools), read at each day boundary or when the view is set.
+  The view is published once per single-cell change so the driver never reads a list that is about to be re-rendered.
+- Frontend: zoom controls, the map of the view, the individuals list, the mosquito detail (contract sections 3 and 4).
+- Layer 3: `real_ui.py` zoom, listing, opening an individual, finding cells; `real_host.py` `adults_by_cell_at` (C ABI
+  through the `cells` route of `engine_worker.py`, the reference of L18).
+- Full list, container, after the last change: 31 passed (`L1 ... L27` with L18, L22-L26), 15m53s. L1 and L4 need the
+  pybind module `mal_abm_state`: `malariasim abm --compile` in the container (the cache of a new worktree lacks it).
+- `[vista]` L19-L21 and L27: `npm test` in `mal-ui/frontend` (40 tests).
+- Not done: moving the view (`move_view`) at UI level (no [UI] scenario uses it; L19 is [vista]).
+
