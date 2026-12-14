@@ -6,8 +6,8 @@ import type {
 } from "./backend.ts";
 import {
   ALL_LAYERS, boundsOf, countOf, decadeLabel, densityColor, densityRamp, densityT, drawDensity, drawDetail, drawHumans,
-  drawPanels, drawWater, fitRect, hitDetail, type Layer, type Level, type Modality, shortCount, STATE_LETTER, type ViewBounds,
-  zoomLevel, type Hit,
+  drawPanels, drawWater, fitRect, hitDetail, panelTip, sampleNote, type Layer, type Level, type Modality, shortCount, STATE_LETTER,
+  type ViewBounds, zoomLevel, type Hit,
 } from "./gif.ts";
 import { checkForm, FIELDS, formValuesFor, optionLabel, type Field, type FormError, type LaunchOptions } from "./options.ts";
 import { axisOf, cellColor, lineRuns, type AxisKind } from "./chart.ts";
@@ -230,7 +230,8 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   viewToggle.append(baseViewBtn, transViewBtn);
   const panelsCanvas = el(doc, "canvas", { class: "gif-canvas gif-panels", "aria-hidden": "true" });
   const panelsBox = el(doc, "div", { class: "gif-panels-box" });
-  panelsBox.append(panelsCanvas);
+  const panelTipEl = el(doc, "div", { class: "panel-tip", "aria-hidden": "true", hidden: true });
+  panelsBox.append(panelsCanvas, panelTipEl);
   const legend = el(doc, "div", { "aria-label": "map scale", "data-log": "true" }, "adults per cell");
   const seriesBox = el(doc, "div", { class: "series" });
   // Zoom: the cells of the view, inclusive and 0-based. The view is pure logic (view.ts); the backend gets its bounds.
@@ -240,7 +241,12 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const zoomColTo = el(doc, "input", { type: "number", "aria-label": "zoom columns to", min: 0, step: 1 });
   const zoomButton = el(doc, "button", { type: "button", "aria-label": "zoom" }, "Zoom");
   const zoomOutButton = el(doc, "button", { type: "button", "aria-label": "zoom out" }, "Zoom out");
-  const zoomBox = el(doc, "div", { "aria-label": "zoom controls" });
+  // the numeric zoom stays in the page for keyboards and the scenarios (visually hidden: drag on the map zooms)
+  const zoomBox = el(doc, "div", { "aria-label": "zoom controls", class: "sr-only" });
+  const wholeMapBtn = el(doc, "button", { type: "button", "aria-label": "show whole map", class: "whole-map" }, "Show whole map");
+  const dragHint = el(doc, "p", { class: "drag-hint" },
+    "Drag over the map to zoom to those cells. Double-click or Escape shows the whole map. Shift+Enter on two cells zooms to the range between them.");
+  const dragBox = el(doc, "div", { class: "drag-box", "aria-hidden": "true", hidden: true });
   const labelled = (text: string, input: HTMLElement): HTMLElement => {
     const label = el(doc, "label", {}, `${text} `);
     label.append(input);
@@ -257,7 +263,11 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   // the legend's ramp: a sibling of the scale (its text stays "adults per cell"), with the values on it
   const ramp = el(doc, "div", { class: "ramp", "aria-hidden": "true" });
   const legendRow = el(doc, "div", { class: "legend-row" });
-  legendRow.append(legend, ramp);
+  // the key of the wet-share map: its blue ramp from 0 % to 100 % wet, and the grey of a cell without pools
+  const waterKey = el(doc, "div", { class: "water-key", "aria-hidden": "true" });
+  waterKey.append(el(doc, "span", {}, "wet pools"), el(doc, "span", { class: "grad" }), el(doc, "span", {}, "0 → 100 %"),
+    el(doc, "span", { class: "no-pools" }), el(doc, "span", {}, "no pools"));
+  legendRow.append(legend, ramp, waterKey);
 
   const header = el(doc, "header", { class: "app-header" });
   header.append(el(doc, "h1", {}, "MalariaSentinel"), el(doc, "p", { class: "subtitle" }, "Live malaria simulation"));
@@ -266,7 +276,12 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const foldSummary = el(doc, "summary", {}, "Launch options");
   const launchFold = el(doc, "details", { class: "launch-fold", open: true });
   launchFold.append(foldSummary, form);
-  left.append(el(doc, "h2", {}, "Launch"), notice, launchFold);
+  // the side panels fold: the toggle stays at the edge, the body slides away (its fields stay in the page)
+  const leftToggle = el(doc, "button", { type: "button", "aria-label": "toggle launch panel", "aria-controls": "launch-body",
+    "aria-expanded": "true", class: "panel-toggle" }, "‹");
+  const leftBody = el(doc, "div", { id: "launch-body", class: "panel-body" });
+  leftBody.append(el(doc, "h2", {}, "Launch"), notice, launchFold);
+  left.append(leftToggle, leftBody);
   const centre = el(doc, "section", { class: "centre" });
   const bar = el(doc, "div", { class: "toolbar" });
   bar.append(status, alertSlot, controls, controlsHint, editTools);
@@ -294,22 +309,69 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     item.append(el(doc, "span", { class: `sw sw-${swatch}`, "aria-hidden": "true" }), el(doc, "span", {}, text));
     return item;
   };
-  zoomLegend.append(legendItem("female", "female (colour = state)"), legendItem("male", "male"), legendItem("infected", "infectious"), legendItem("wet", "wet pool"), legendItem("dry", "dry pool"), legendItem("swarm", "swarm site"), legendItem("cluster", "several here (xN)"), legendItem("person", "person: S E I R"), legendItem("flight", "flight / bite"));
+  zoomLegend.append(legendItem("female", "female (colour = state)"), legendItem("male", "male"), legendItem("infected", "infectious"), legendItem("wet", "wet pool"), legendItem("dry", "dry pool"), legendItem("urban", "urban pool (square)"), legendItem("swarm", "swarm site"), legendItem("person", "person: S E I R"), legendItem("flight", "flight / bite"));
+  const zoomSample = el(doc, "p", { class: "zoom-sample", hidden: true });
   const zoomHint = el(doc, "p", { class: "zoom-hint" },
     "Pool size = its area: the smallest shown is 1 m², the largest 100 m² or more. Square = urban (closed) container. " +
     "Hover an individual for its data; shift+click keeps it highlighted (Esc clears).");
-  zoomPanel.append(layerGroup, zoomLegend, zoomHint);
+  zoomPanel.append(layerGroup, zoomLegend, zoomSample, zoomHint);
   // the tooltip of the individual under the pointer (aria-hidden: the same facts are in the lists below)
   const zoomTip = el(doc, "div", { class: "zoom-tip", "aria-hidden": "true", hidden: true });
-  mapPanel.append(el(doc, "h3", {}, "Map"), viewToggle, zoomBox, zoomSlot, mapEmpty, mapsRow, panelsBox, legendRow,
+  mapPanel.append(el(doc, "h3", {}, "Map"), viewToggle, wholeMapBtn, zoomBox, zoomSlot, mapEmpty, mapsRow, dragHint, panelsBox, legendRow,
     zoomPanel, placement, pendingList, individualsSlot);
   centre.append(bar, constantForm, addForm, mapPanel);
   const right = el(doc, "section", { class: "panel side-panel" });
-  right.append(el(doc, "h2", {}, "Now"), summary, el(doc, "h2", {}, "Series"), seriesBox,
+  const rightToggle = el(doc, "button", { type: "button", "aria-label": "toggle side panel", "aria-controls": "side-body",
+    "aria-expanded": "true", class: "panel-toggle" }, "›");
+  const rightBody = el(doc, "div", { id: "side-body", class: "panel-body" });
+  rightBody.append(el(doc, "h2", {}, "Now"), summary, el(doc, "h2", {}, "Series"), seriesBox,
     el(doc, "h3", {}, "Changes"), changesList, changesEmpty, el(doc, "h3", {}, "Options shown"), optionsShown);
+  right.append(rightToggle, rightBody);
   const layout = el(doc, "div", { class: "layout" });
   layout.append(left, centre, right);
   root.replaceChildren(header, layout);
+  // the folds: the launch panel is open before a launch and folded after it, unless the user chose otherwise; the
+  // choice is kept in localStorage when the browser allows it (a private window keeps it for the page only)
+  const PANELS_KEY = "mal-ui.panels";
+  const panelPrefs = (): { left?: boolean; right?: boolean } => {
+    try {
+      const v = JSON.parse(localStorage.getItem(PANELS_KEY) ?? "{}");
+      return typeof v === "object" && v !== null ? v : {};
+    } catch {
+      return {};
+    }
+  };
+  const savePanelPrefs = (prefs: { left?: boolean; right?: boolean }): void => {
+    try {
+      localStorage.setItem(PANELS_KEY, JSON.stringify(prefs));
+    } catch {
+      // no storage: the fold lasts until the page is reloaded
+    }
+  };
+  function renderPanels(): void {
+    const prefs = panelPrefs();
+    const leftCollapsed = prefs.left ?? current.state !== "none";
+    const rightCollapsed = prefs.right ?? false;
+    for (const [sec, btn, collapsed, open, shut] of [
+      [left, leftToggle, leftCollapsed, "‹", "›"], [right, rightToggle, rightCollapsed, "›", "‹"],
+    ] as const) {
+      sec.classList.toggle("collapsed", collapsed);
+      btn.setAttribute("aria-expanded", String(!collapsed));
+      btn.textContent = collapsed ? shut : open;
+    }
+    layout.classList.toggle("left-collapsed", leftCollapsed);
+    layout.classList.toggle("right-collapsed", rightCollapsed);
+  }
+  const toggleSide = (side: "left" | "right"): void => {
+    const sec = side === "left" ? left : right;
+    const prefs = panelPrefs();
+    prefs[side] = !sec.classList.contains("collapsed") ? true : false;
+    savePanelPrefs(prefs);
+    renderPanels();
+  };
+  leftToggle.addEventListener("click", () => toggleSide("left"));
+  rightToggle.addEventListener("click", () => toggleSide("right"));
+  renderPanels();
   // completeness (L47-L51): every constant of the engine, in its own panel below the map
   const constants = mountConstantsPanel(doc, backend, {
     onError: (reason, option) => showError(reason, option),
@@ -338,6 +400,12 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   let zoomSelected: string | null = null;
   let zoomGeom: { rect: { x: number; y: number; w: number; h: number; s: number }; b: ViewBounds; level: Level;
     d: Detail } | null = null;
+  // the density map's geometry (for the drag selection), the day under the pointer on the panels, and a drag in progress
+  let densityGeom: { rect: { x: number; y: number; w: number; h: number; s: number }; b: ViewBounds } | null = null;
+  let panelHover: number | null = null;
+  let drag: { start: [number, number]; end: [number, number]; moved: boolean; x0: number; y0: number } | null = null;
+  let suppressClick = false;
+  let keyAnchor: [number, number] | null = null;
   let modality: Modality = "base";   // the GIF's two views; the transmission one only with transmission enabled
   let view: View | null = null;            // the view of the grid of the simulation (created with its first map)
   let focusKey: [number, number] | null = null; // the cell of the tab order (U2), kept over the map's updates
@@ -490,7 +558,8 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     ramp.setAttribute("style", `background: linear-gradient(to right, ${densityRamp().join(", ")})`);
     const ticks = Array.from({ length: 7 }, (_, d) =>
       el(doc, "span", { class: "tick", style: `left:${(100 * densityT(10 ** d)).toFixed(2)}%` }, decadeLabel(d)));
-    ramp.replaceChildren(...ticks, el(doc, "span", { class: "ramp-max" }, `max ${shortCount(maxPerKm2)}`));
+    const top = maxPerKm2 > 0 ? `max ${shortCount(maxPerKm2)}` : "no adults yet";
+    ramp.replaceChildren(...ticks, el(doc, "span", { class: "ramp-max" }, top));
   }
 
   /** The map as the backend sent it: the cells of the view (section 3 of the contract), in row order. A cell is a
@@ -567,12 +636,17 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     setHidden(panelsBox, map === null);
     // the stage has the shape of the whole territory: a zoomed view is then letterboxed in it, not stretched
     const shape = map === null || addMode ? "" : `${map.cols} / ${map.rows}`;
-    stage.style.aspectRatio = shape;
+    // zoomed (one to 36 cells): the individuals take the whole width of the block and the second map goes
+    const focused = b !== null && !addMode && zoomLevel(countOf(b)) !== "map";
+    stage.style.aspectRatio = focused ? "16 / 11" : shape;
     waterStage.style.aspectRatio = shape;
+    setHidden(waterStage, focused);
+    mapsRow.toggleAttribute("data-focus", focused);
     if (map === null || b === null || addMode) return;
     const sW = stage.clientWidth, sH = stage.clientHeight;
     const nc = b.c1 - b.c0 + 1, nr = b.r1 - b.r0 + 1;
     const rect = fitRect(sW, sH, nc, nr);
+    densityGeom = { rect, b };
     grid.setAttribute("style", `left:${rect.x}px;top:${rect.y}px;width:${rect.w}px;height:${rect.h}px`);
     const level = zoomLevel(countOf(b));
     const dpr = doc.defaultView?.devicePixelRatio || 1;
@@ -589,6 +663,9 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       const d = lastDetail;
       const same = d !== null && d.rows[0] === b.r0 && d.rows[1] === b.r1 && d.cols[0] === b.c0 && d.cols[1] === b.c1;
       zoomGeom = same && d !== null && level !== "map" ? { rect, b, level, d } : null;
+      const note = zoomGeom === null ? null : sampleNote(zoomGeom.d);
+      zoomSample.textContent = note ?? "";
+      zoomSample.hidden = note === null;
       if (zoomGeom !== null && d !== null) {
         drawDetail(ctx, rect, rect.s, b, d, modality, level, { layers: zoomLayers, focus: zoomSelected ?? zoomHover });
       }
@@ -602,9 +679,19 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     }
     setHidden(zoomPanel, zoomGeom === null);
     if (zoomGeom === null) zoomTip.hidden = true;
-    const pw = panelsBox.clientWidth || sW;
-    const pctx = sizeCanvas(panelsCanvas, pw, PANELS_HEIGHT);
-    if (pctx !== null) drawPanels(pctx, pw, PANELS_HEIGHT, current.history, modality);
+    paintPanels();
+  }
+
+  /** The panels strip (the series of the run, and the day under the pointer). */
+  function paintPanels(): void {
+    const pw = panelsBox.clientWidth || stage.clientWidth;
+    const pctx = panelsCanvas.getContext?.("2d") ?? null;
+    if (pctx === null) return;
+    const dpr = doc.defaultView?.devicePixelRatio || 1;
+    panelsCanvas.width = Math.max(1, Math.round(pw * dpr));
+    panelsCanvas.height = Math.max(1, Math.round(PANELS_HEIGHT * dpr));
+    pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawPanels(pctx, pw, PANELS_HEIGHT, current.history, modality, panelHover);
   }
 
   /** A caption in the bottom-left corner of a map (the top-left corner is the first cell's coordinates): what its colours are. */
@@ -952,7 +1039,91 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     paintMaps();
   });
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => paintMaps()).observe(stage);
-  stage.append(zoomTip);
+  // the day under the pointer on the panels: a guide and the exact values of that day
+  panelsCanvas.addEventListener("pointermove", (ev) => {
+    const box = panelsBox.getBoundingClientRect();
+    const tip = panelTip(ev.clientX - box.left);
+    if (tip === null) { panelHover = null; panelTipEl.hidden = true; paintPanels(); return; }
+    panelHover = tip.index;
+    paintPanels();
+    panelTipEl.replaceChildren(...tip.lines.map((l) => el(doc, "div", {}, l)));
+    panelTipEl.hidden = false;
+    panelTipEl.style.left = `${Math.min(ev.clientX - box.left + 12, box.width - 170)}px`;
+    panelTipEl.style.top = "6px";
+  });
+  panelsCanvas.addEventListener("pointerleave", () => {
+    panelHover = null;
+    panelTipEl.hidden = true;
+    paintPanels();
+  });
+  stage.append(zoomTip, dragBox);
+  wholeMapBtn.addEventListener("click", () => zoomOutButton.click());
+  // --- drag to zoom: press on a cell and move; the rectangle of cells is the new view on release. A plain click is still
+  // the cell's (U1): nothing is drawn below the threshold.
+  const cellAtPoint = (px: number, py: number): [number, number] | null => {
+    const g = densityGeom;
+    if (g === null) return null;
+    const c = g.b.c0 + Math.floor((px - g.rect.x) / g.rect.s);
+    const r = g.b.r0 + Math.floor((py - g.rect.y) / g.rect.s);
+    return [Math.min(g.b.r1, Math.max(g.b.r0, r)), Math.min(g.b.c1, Math.max(g.b.c0, c))];
+  };
+  const stagePoint = (ev: PointerEvent): [number, number] => {
+    const box = stage.getBoundingClientRect();
+    return [ev.clientX - box.left, ev.clientY - box.top];
+  };
+  const showDragBox = (): void => {
+    const g = densityGeom;
+    if (drag === null || g === null) return;
+    const r0 = Math.min(drag.start[0], drag.end[0]), r1 = Math.max(drag.start[0], drag.end[0]);
+    const c0 = Math.min(drag.start[1], drag.end[1]), c1 = Math.max(drag.start[1], drag.end[1]);
+    const nr = r1 - r0 + 1, nc = c1 - c0 + 1;
+    dragBox.style.left = `${g.rect.x + (c0 - g.b.c0) * g.rect.s}px`;
+    dragBox.style.top = `${g.rect.y + (r0 - g.b.r0) * g.rect.s}px`;
+    dragBox.style.width = `${nc * g.rect.s}px`;
+    dragBox.style.height = `${nr * g.rect.s}px`;
+    dragBox.textContent = `${nr}×${nc} cells`;
+    dragBox.hidden = false;
+  };
+  stage.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0 || ev.shiftKey || addCell !== null) return;
+    const [px, py] = stagePoint(ev);
+    const cell = cellAtPoint(px, py);
+    if (cell === null) return;
+    drag = { start: cell, end: cell, moved: false, x0: px, y0: py };
+  });
+  stage.addEventListener("pointermove", (ev) => {
+    if (drag === null) return;
+    const [px, py] = stagePoint(ev);
+    if (!drag.moved && Math.hypot(px - drag.x0, py - drag.y0) < 6) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      stage.setPointerCapture?.(ev.pointerId);
+      zoomTip.hidden = true;
+    }
+    drag.end = cellAtPoint(px, py) ?? drag.end;
+    showDragBox();
+  });
+  const endDrag = (): void => {
+    if (drag === null) return;
+    const d = drag;
+    drag = null;
+    dragBox.hidden = true;
+    if (!d.moved) return;
+    suppressClick = true;   // the click that ends a drag is not a cell's click
+    const r0 = Math.min(d.start[0], d.end[0]), r1 = Math.max(d.start[0], d.end[0]);
+    const c0 = Math.min(d.start[1], d.end[1]), c1 = Math.max(d.start[1], d.end[1]);
+    zoomTo([r0, r1], [c0, c1]);
+    zoomMessage(zoomNote([r0, r1], [c0, c1]));
+  };
+  stage.addEventListener("pointerup", endDrag);
+  stage.addEventListener("pointercancel", () => { drag = null; dragBox.hidden = true; });
+  stage.addEventListener("click", (ev) => {
+    if (!suppressClick) return;
+    suppressClick = false;
+    ev.stopPropagation();
+    ev.preventDefault();
+  }, { capture: true });
+  stage.addEventListener("dblclick", () => zoomOutButton.click());
   // the individual under the pointer: a tooltip, and a click selects it (its interactions are then drawn strong)
   const hitAt = (ev: PointerEvent): Hit | null => {
     const g = zoomGeom;
@@ -989,8 +1160,30 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     paintMaps();
   }, { capture: true });
   root.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape" && zoomSelected !== null) { zoomSelected = null; paintMaps(); }
-  });
+    const target = ev.target as HTMLElement | null;
+    // Shift+Enter on two cells: the range between them is the new view (the cells keep their menu on a plain Enter)
+    if (ev.key === "Enter" && ev.shiftKey && target?.getAttribute("role") === "gridcell") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const cell: [number, number] = [Number(target.getAttribute("data-row")), Number(target.getAttribute("data-col"))];
+      if (keyAnchor === null) {
+        keyAnchor = cell;
+        zoomMessage(`range starts at row ${cell[0]}, column ${cell[1]}: Shift+Enter on the other corner`);
+      } else {
+        const a = keyAnchor;
+        keyAnchor = null;
+        const [r0, r1] = [Math.min(a[0], cell[0]), Math.max(a[0], cell[0])];
+        const [c0, c1] = [Math.min(a[1], cell[1]), Math.max(a[1], cell[1])];
+        zoomTo([r0, r1], [c0, c1]);
+        zoomMessage(zoomNote([r0, r1], [c0, c1]));
+      }
+      return;
+    }
+    if (ev.key !== "Escape") return;
+    if (keyAnchor !== null) { keyAnchor = null; zoomMessage(null); return; }
+    if (zoomSelected !== null) { zoomSelected = null; paintMaps(); return; }
+    if (menu === null) zoomOutButton.click();
+  }, { capture: true });
 
   function zoomTo(rows: [number, number], cols: [number, number]): void {
     if (view === null) {
@@ -1125,6 +1318,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     renderIndividuals();
     renderModality();
     paintMaps();
+    renderPanels();
   }
 
   const offUpdate = backend.onUpdate((u) => {
