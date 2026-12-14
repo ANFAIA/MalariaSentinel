@@ -413,6 +413,8 @@ test("DOM: population and weather have one point per day, weather the last 90, n
   await until(p, () => state(p) === "paused");
   assert.equal(p.all('[aria-label="population series"] li[data-day]').length, 10, "L29: one point per day");
   assert.ok(p.q('[aria-label="population scale"]').getAttribute("data-log") === "true", "L29: log scale");
+  // M4: the words match the chart, which is a line chart on a log axis (not bars)
+  assert.equal(p.q('[aria-label="population scale"]').textContent, "adults per day, log scale");
   for (const f of ["data-adults", "data-eggs", "data-larvae", "data-pupae"]) {
     assert.ok(p.q('[aria-label="population series"] li[data-day]').hasAttribute(f), `L29: ${f}`);
   }

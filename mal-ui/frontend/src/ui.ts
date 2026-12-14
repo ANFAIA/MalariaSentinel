@@ -589,7 +589,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       );
     }
     const scale = el(doc, "div", { "aria-label": "population scale", "data-log": "true", class: "scale-note" },
-      "adults per day, bars on a log scale");
+      "adults per day, log scale");
     const blocks: HTMLElement[] = [seriesBlock("population", "Population", population, popChart, [scale])];
 
     const weatherDays = history.slice(-90);
