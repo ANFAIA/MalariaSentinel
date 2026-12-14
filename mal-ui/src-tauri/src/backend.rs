@@ -270,23 +270,25 @@ fn edit_reason(e: &AbiError) -> String {
 
 /// Most cells in view for which the individuals of the view are read (contract section 3, `detail`).
 pub const DETAIL_MAX_CELLS: i64 = 36;
-/// Items per kind in `detail`: a view with more is sampled at a fixed stride (`*_total` counts all of them).
-pub const DETAIL_LIMIT: i64 = 3000;
+/// Items per kind in `detail`: a view with more is sampled at a fixed stride (`*_total` counts all of them). The
+/// limit keeps a 3x3 view near 300 KB of JSON per update (measured on accra-coastal-test).
+pub const DETAIL_LIMIT: i64 = 1000;
 
 /// The individuals of the view with their fractions inside their cells, when the view holds 1 to `DETAIL_MAX_CELLS`
 /// cells (`read_view`); None otherwise, so that a large view costs nothing.
-fn read_detail(engine: &Engine, bounds: Option<[i64; 4]>) -> Result<Option<Value>, AbiError> {
+fn read_detail(engine: &Engine, bounds: Option<[i64; 4]>, people: bool) -> Result<Option<Value>, AbiError> {
     let Some([r0, r1, c0, c1]) = bounds else { return Ok(None) };
     let cells = (r1 - r0 + 1).max(0) * (c1 - c0 + 1).max(0);
     if cells < 1 || cells > DETAIL_MAX_CELLS {
         return Ok(None);
     }
-    engine.call("read_view", &json!({"rows": [r0, r1], "cols": [c0, c1], "limit": DETAIL_LIMIT})).map(Some)
+    engine.call("read_view", &json!({"rows": [r0, r1], "cols": [c0, c1], "limit": DETAIL_LIMIT, "people": people}))
+        .map(Some)
 }
 
 /// The per-cell layers of the whole map: pools (wet, with immatures) and people (SEIR) per cell (`read_cell_layers`).
-fn read_layers(engine: &Engine) -> Result<Value, AbiError> {
-    engine.call("read_cell_layers", &json!({}))
+fn read_layers(engine: &Engine, humans: bool) -> Result<Value, AbiError> {
+    engine.call("read_cell_layers", &json!({"humans": humans}))
 }
 
 /// One mosquito as the contract lists it (`age` is the age in days; `position` is [x, y] in metres).
@@ -579,7 +581,7 @@ impl Backend {
     /// not advancing (while it advances, the next day boundary carries them).
     pub fn set_view(&self, rows: [i64; 2], cols: [i64; 2]) -> Value {
         let s = &self.shared;
-        let (engine, cell, bounds) = {
+        let (engine, cell, bounds, transmission) = {
             let mut c = s.lock();
             c.view = Some([rows[0], rows[1], cols[0], cols[1]]);
             let Some(engine) = c.engine.clone() else { return json!({"ok": true}) };
@@ -590,7 +592,7 @@ impl Backend {
                 s.publish(&c);
                 return json!({"ok": true});
             }
-            (engine, c.single_cell(), c.bounds())
+            (engine, c.single_cell(), c.bounds(), transmission_on(&c))
         };
         // not advancing: read first, so that a single update carries the map and the individuals
         let read = (|| -> Result<(Option<Value>, Option<Value>, Value), AbiError> {
@@ -598,7 +600,7 @@ impl Backend {
                 Some(cell) => Some(read_individuals(&engine, cell)?),
                 None => None,
             };
-            Ok((individuals, read_detail(&engine, bounds)?, read_layers(&engine)?))
+            Ok((individuals, read_detail(&engine, bounds, transmission)?, read_layers(&engine, transmission)?))
         })();
         let mut c = s.lock();
         if c.bounds() != bounds || matches!(c.state, State::Running | State::Pausing) {
@@ -674,9 +676,9 @@ impl Backend {
     /// them (`sim-update`).
     fn publish_after_edit(&self, engine: &Engine, change: Value) -> Value {
         let s = &self.shared;
-        let (cell, bounds) = {
+        let (cell, bounds, transmission) = {
             let c = s.lock();
-            (c.single_cell(), c.bounds())
+            (c.single_cell(), c.bounds(), transmission_on(&c))
         };
         let read = engine.call("read_summary", &json!({})).and_then(|sum| {
             let map = read_map(engine)?;
@@ -684,7 +686,8 @@ impl Backend {
                 Some(cell) => Some(read_individuals(engine, cell)?),
                 None => None,
             };
-            Ok(Reads { summary: sum, map, individuals, detail: read_detail(engine, bounds)?, layers: read_layers(engine)? })
+            Ok(Reads { summary: sum, map, individuals, detail: read_detail(engine, bounds, transmission)?,
+                layers: read_layers(engine, transmission)? })
         });
         let mut c = s.lock();
         if let Ok(reads) = read {
@@ -918,6 +921,11 @@ impl Drop for Backend {
 }
 
 /// The advance: one day per iteration, a reading and an update at each boundary.
+/// Whether the run has the transmission model: then the people and the human layer are read (`read_view`, `read_cell_layers`).
+fn transmission_on(c: &Core) -> bool {
+    c.options.get("enable_transmission").and_then(Value::as_bool).unwrap_or(false)
+}
+
 /// What a day boundary (or an edit) reads of the engine for the page (the `sim-update` fields of contract section 3).
 struct Reads {
     summary: Value,
@@ -943,9 +951,9 @@ fn run_loop(shared: Arc<Shared>, engine: Arc<Engine>, until: Option<i64>) {
             c.day + 1
         };
         let outcome = engine.call("run_until", &json!({"day": target})).and_then(|_| {
-            let (cell, bounds) = {
+            let (cell, bounds, transmission) = {
                 let c = shared.lock();
-                (c.single_cell(), c.bounds())
+                (c.single_cell(), c.bounds(), transmission_on(&c))
             };
             let individuals = match cell {
                 Some(cell) => Some(read_individuals(&engine, cell)?),
@@ -955,8 +963,8 @@ fn run_loop(shared: Arc<Shared>, engine: Arc<Engine>, until: Option<i64>) {
                 summary: engine.call("read_summary", &json!({}))?,
                 map: read_map(&engine)?,
                 individuals,
-                detail: read_detail(&engine, bounds)?,
-                layers: read_layers(&engine)?,
+                detail: read_detail(&engine, bounds, transmission)?,
+                layers: read_layers(&engine, transmission)?,
             })
         });
         let mut c = shared.lock();
