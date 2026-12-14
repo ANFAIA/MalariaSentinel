@@ -9,7 +9,7 @@
 //! a pause or a close is honoured at the next day boundary (one day at most).
 
 use crate::abi::{AbiError, Api, Engine};
-use crate::config::{ConfigProvider, LaunchError};
+use crate::config::{refused_live, ConfigProvider, LaunchError};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -342,12 +342,8 @@ impl Backend {
             if c.launching || matches!(c.state, State::Idle | State::Running | State::Pausing | State::Paused) {
                 return err_json(R_ACTIVE, None);
             }
-            if options.get("n_rollouts").and_then(Value::as_i64).unwrap_or(1) > 1 {
-                return err_json("several rollouts are not available in the live simulation", Some("rollouts"));
-            }
-            let gif = options.get("gif");
-            if matches!(gif, Some(Value::Bool(true))) || matches!(gif, Some(Value::String(t)) if !t.is_empty()) {
-                return err_json("the gif is not available in the live simulation", Some("gif"));
+            if let Some(refused) = refused_live(&options) {
+                return launch_err(refused);
             }
             c.launching = true;
         }
