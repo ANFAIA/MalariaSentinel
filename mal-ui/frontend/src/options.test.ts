@@ -1,6 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DAYS_RANGE, FIELDS, defaults, notLiveFault, optionLabel, parseForm, type LaunchOptions } from "./options.ts";
+import { readFileSync } from "node:fs";
+import {
+  DAYS_RANGE, FIELDS, defaults, notLiveFault, optionLabel, parseBbox, parseDetectionPoints, parseForm, phraseOf,
+  validFoci, valueFault, type Field, type LaunchOptions,
+} from "./options.ts";
 
 // The flags of `malariasim abm` (mal-core/src/mal_core/cli.py, `abm`) with their defaults, as the command line has them:
 // None becomes "" (the form's "not given"). `--print-engine-config` is the bridge's own mode, not a launch option.
@@ -62,16 +66,52 @@ test("validation: whole numbers, ranges and the days of the engine", () => {
     assert.ok("error" in r, JSON.stringify(over));
     return r.error;
   };
-  assert.deepEqual(fault({ days: "0" }), { reason: "days must be at least 1", option: "days" });
-  assert.deepEqual(fault({ days: "732" }), { reason: "days must be at most 731", option: "days" });
+  // the words of the command's rules (option-rules.json, the same message as `malariasim abm`)
+  assert.deepEqual(fault({ days: "0" }), { reason: "days must be a whole number from 1 to 731", option: "days" });
+  assert.deepEqual(fault({ days: "732" }), { reason: "days must be a whole number from 1 to 731", option: "days" });
   assert.equal(fault({ days: "2.5" }).option, "days");
   assert.equal(fault({ human_incubation_days: "1.5" }).option, "human incubation days");
   assert.equal(fault({ region: "" }).option, "region");
-  // as the command line: no range is invented for the options it does not check (the engine decides)
-  const ok = parseForm({ ...base, days: String(DAYS_RANGE.max), initial_human_prevalence: "0.25", beta_hv: "1.5" });
+  // the command refuses these too (a probability above 1, a negative count): the form shows the same refusal
+  assert.deepEqual(fault({ beta_hv: "1.5" }), { reason: "beta hv must be a number from 0 to 1", option: "beta hv" });
+  assert.deepEqual(fault({ human_outbreak_cases: "-4" }),
+    { reason: "human outbreak cases must be a number at least 0", option: "human outbreak cases" });
+  const ok = parseForm({ ...base, days: String(DAYS_RANGE.max), initial_human_prevalence: "0.25", beta_hv: "0.5" });
   assert.ok("options" in ok);
   assert.equal(ok.options["initial_human_prevalence"], 0.25);
-  assert.equal(ok.options["beta_hv"], 1.5);
+  assert.equal(ok.options["beta_hv"], 0.5);
+});
+
+test("the explicit seeding modes need their points, the bounding box and the points are read as the command reads them", () => {
+  const base = raw(defaults());
+  const fault = (over: Record<string, string | boolean>) => {
+    const r = parseForm({ ...base, ...over });
+    assert.ok("error" in r, JSON.stringify(over));
+    return r.error;
+  };
+  assert.deepEqual(fault({ seeding_mode: "explicit" }),
+    { reason: "detection points must have at least one point for the explicit seeding mode", option: "detection points" });
+  assert.deepEqual(fault({ human_seeding_mode: "explicit" }),
+    { reason: "human foci coords must have at least one focus for the explicit human seeding mode", option: "human foci coords" });
+  assert.equal(fault({ detection_points: "banana" }).option, "detection points");
+  assert.equal(fault({ bbox: "1,2,3" }).option, "bbox");
+  assert.equal(fault({ human_foci_coords: "xx" }).option, "human foci coords");
+  assert.equal(fault({ seeding_mode: "banana" }).reason, "seeding mode must be one of random-viable, uniform, explicit, host-weighted");
+  assert.equal("options" in parseForm({ ...base, seeding_mode: "explicit", detection_points: "5.6,-0.2;5.7,-0.1" }), true);
+});
+
+test("the text grammars: a bounding box, the detection points and the foci as the command reads them", () => {
+  assert.deepEqual(parseBbox("-0.45,5.5,0.1,6.0"), [-0.45, 5.5, 0.1, 6.0]);
+  assert.equal(parseBbox("0,0,0,1"), null);
+  assert.equal(parseBbox("1,2,3"), null);
+  assert.equal(parseBbox("x,0,1,1"), null);
+  assert.equal(parseBbox("1,,3,4"), null);
+  assert.deepEqual(parseDetectionPoints("5.6,-0.2;5.7,-0.1"), [[5.6, -0.2], [5.7, -0.1]]);
+  for (const bad of ["banana", "5.6", "5.6,-0.2;", "91,0", "0,181", "nan,0", "1,2,3", "inf,0"]) {
+    assert.equal(parseDetectionPoints(bad), null, bad);
+  }
+  for (const ok of ["10,12:50;20,30", "3,4", "0,0:0.5"]) assert.equal(validFoci(ok), true, ok);
+  for (const bad of ["xx", "-1,2", "1,2;", "1,2:x"]) assert.equal(validFoci(bad), false, bad);
 });
 
 test("an option not available live is refused unless it is at its default", () => {
@@ -121,4 +161,60 @@ test("a value of the wrong kind is refused, naming its option", () => {
   });
   const list = formValuesFor({ days: [1, 2] });
   assert.ok("error" in list && list.error.option === "days" && list.error.reason.includes("a list"));
+});
+
+// --- the value rules: the form mirrors the command (`malariasim abm --print-option-rules`) ---------------------
+
+interface Rule { option: string; kind: string; min: number | null; max: number | null; choices: string[] | null; text: string }
+// option-rules.json is the output of `malariasim abm --print-option-rules` (mal-core tests keep it equal to the command)
+const RULES = JSON.parse(readFileSync(new URL("./option-rules.json", import.meta.url), "utf8")) as Record<string, Rule>;
+const RULED = FIELDS.filter((x) => x.min !== undefined || x.max !== undefined || x.choices !== undefined
+  || ["bbox", "detection_points", "human_foci_coords"].includes(x.key));
+
+test("every rule of the command is a field of the form, and every bounded field has its rule", () => {
+  const fieldKeys = new Set(FIELDS.map((x) => x.key));
+  for (const key of Object.keys(RULES)) assert.ok(fieldKeys.has(key), `${key} has no field`);
+  assert.deepEqual(RULED.map((x) => x.key).sort(), Object.keys(RULES).sort());
+});
+
+test("the form's bounds, choices, labels and words are the command's", () => {
+  for (const fld of RULED) {
+    const rule = RULES[fld.key];
+    assert.ok(rule, fld.key);
+    assert.equal(fld.label, rule.option, fld.key);
+    assert.equal(fld.min ?? null, rule.min, `${fld.key} min`);
+    assert.equal(fld.max ?? null, rule.max, `${fld.key} max`);
+    assert.deepEqual(fld.choices ? [...fld.choices] : null, rule.choices, `${fld.key} choices`);
+    assert.equal(phraseOf(fld), rule.text, `${fld.key} words`);
+  }
+});
+
+/** A value the rule refuses, for a field: one below its minimum, one above its maximum, or a word that is not a choice. */
+function refusedValue(fld: Field): string | number {
+  if (fld.choices !== undefined) return "banana";
+  if (fld.key === "bbox") return "1,2,3";
+  if (fld.key === "detection_points") return "banana";
+  if (fld.key === "human_foci_coords") return "xx";
+  if (fld.min !== undefined) return fld.min - 1;
+  return (fld.max ?? 0) + 1;
+}
+
+test("each rule refuses its bad value with the command's message, naming the option", () => {
+  for (const fld of RULED) {
+    const bad = refusedValue(fld);
+    const fault = valueFault({ [fld.key]: bad });
+    assert.deepEqual(fault, { reason: `${fld.label} must be ${RULES[fld.key]?.text}`, option: fld.label }, fld.key);
+  }
+});
+
+test("a refusal of the options that need each other names the option that is missing", () => {
+  assert.equal(valueFault({ seeding_mode: "explicit", detection_points: "" })?.option, "detection points");
+  assert.equal(valueFault({ human_seeding_mode: "explicit" })?.option, "human foci coords");
+  assert.equal(valueFault({ seeding_mode: "uniform" }), null);
+});
+
+test("the seeding modes are the command's, in its order", () => {
+  const seeding = FIELDS.find((x) => x.key === "seeding_mode");
+  assert.deepEqual(seeding?.choices, RULES["seeding_mode"]?.choices);
+  assert.deepEqual(FIELDS.find((x) => x.key === "human_seeding_mode")?.choices, RULES["human_seeding_mode"]?.choices);
 });

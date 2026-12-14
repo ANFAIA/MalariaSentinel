@@ -14,7 +14,7 @@ from typing import Any
 
 APP_ENV_VAR = "MAL_UI_APP_BIN"
 # the parameters of `abm` that are not launch options (the live switches themselves)
-NOT_LAUNCH_OPTIONS = frozenset({"live", "live_app", "print_engine_config"})
+NOT_LAUNCH_OPTIONS = frozenset({"live", "live_app", "print_engine_config", "print_option_rules"})
 # the parameters whose launch option has another name (every other flag has the same name, in snake_case)
 LAUNCH_OPTION_OF = {"aoi": "region"}
 # the repository's runner of the app: mal-core/src/mal_core/abm/live_app.py -> repository root

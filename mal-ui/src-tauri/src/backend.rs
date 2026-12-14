@@ -219,6 +219,14 @@ fn launch_err(e: LaunchError) -> Value {
     err_json(&e.reason, e.option.as_deref())
 }
 
+/// The engine key a refusal of the engine names (`config: 'seed' = -1 is out of range ...`), or None. The key is an
+/// option of the form (`optionLabel` in the frontend turns it into its label), so the field of the refusal is marked.
+fn engine_option(message: &str) -> Option<&str> {
+    let rest = message.split("config: '").nth(1)?;
+    let key = rest.split('\'').next()?;
+    (!key.is_empty() && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).then_some(key)
+}
+
 /// The full map `{rows, cols, cells:[{row,col,adults}]}` from `grid_shape` and `read_density_grid`.
 fn read_map(engine: &Engine) -> Result<Value, AbiError> {
     let shape = engine.call("grid_shape", &json!({}))?;
@@ -385,7 +393,8 @@ impl Backend {
         let cell_size_m = config.get("resolution_m").and_then(Value::as_f64).unwrap_or(0.0);
         let api = s.api().map_err(|e| LaunchError::new(format!("the engine library is not available: {}", e.message), None))?;
         let (engine, made) = Engine::create(&api, &config).map_err(|e| {
-            LaunchError::new(format!("the engine could not be created: {}", e.message), None)
+            let option = engine_option(&e.message);
+            LaunchError::new(format!("the engine could not be created: {}", e.message), option)
         })?;
         let days_total = made
             .get("max_days")
@@ -779,5 +788,24 @@ fn run_loop(shared: Arc<Shared>, engine: Arc<Engine>, until: Option<i64>) {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod engine_option_tests {
+    use super::engine_option;
+
+    #[test]
+    fn the_key_an_engine_refusal_names_is_the_option() {
+        let m = "rollout 1: no arrancó el motor: ENGINE_FAILED: the run did not start (code 1) config: 'seed' = -1 is out of range [0, 2.14748e+09]";
+        assert_eq!(engine_option(m), Some("seed"));
+        assert_eq!(engine_option("config: 'human_seeding_mode' = 'banana' is not valid"), Some("human_seeding_mode"));
+    }
+
+    #[test]
+    fn a_message_without_a_key_names_no_option() {
+        assert_eq!(engine_option("the engine library is not available"), None);
+        assert_eq!(engine_option("config: '' = 1"), None);
+        assert_eq!(engine_option("config: 'a b' = 1"), None);
     }
 }
