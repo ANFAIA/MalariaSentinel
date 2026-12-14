@@ -280,6 +280,20 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
 
   drawPools(ctx, rect, s, b, d.pools, rPool);
 
+  // oviposition: a female that is ovipositing sets a pulse on her target pool (the eggs go into it that day). The
+  // engine keeps no per-pool count of the day's eggs, so the pulse marks the females, not the number of eggs.
+  for (const m of d.mosquitoes) {
+    if (m.sex !== "female" || m.gonotrophic_state !== "ovipositing" || m.destination_pool === null) continue;
+    const p = poolAt.get(m.destination_pool);
+    if (p === undefined) continue;
+    const [x, y] = pointIn(rect, s, b, p.cell, p.frac);
+    ctx.beginPath();
+    ctx.arc(x, y, rPool + 3, 0, Math.PI * 2);
+    ctx.strokeStyle = PAL.gravid;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+
   // flights: a dim line from a mosquito to its destination pool or swarm site
   ctx.lineWidth = 1;
   ctx.setLineDash([2, 3]);
@@ -370,6 +384,17 @@ function drawMosquito(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, m: DetailM
     ctx.strokeStyle = PAL.gravid;
     ctx.lineWidth = 0.8;
     ctx.stroke();
+  }
+  // mating: a female that has received sperm in a swarm carries a dashed white ring (the engine's `inseminated`)
+  if (m.sex === "female" && m.inseminated === true) {
+    ctx.save();
+    ctx.setLineDash([1.5, 1.5]);
+    ctx.beginPath();
+    ctx.arc(x, y, r + 6, 0, Math.PI * 2);
+    ctx.strokeStyle = PAL.male;
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+    ctx.restore();
   }
 }
 

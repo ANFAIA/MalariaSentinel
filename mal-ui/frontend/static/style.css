@@ -336,3 +336,9 @@ details.series-data > summary { font-size: 0.78rem; font-weight: 600; color: var
 .gif-canvas[hidden] { display: none; }
 .ramp .tick:first-of-type { transform: none; }
 .ramp .tick:first-of-type::before { left: 0; }
+/* the series of the right column are drawn once, in the GIF panels under the maps: their SVG charts and captions are
+   hidden (the data lists stay in "Daily values", and the contract's elements stay in the DOM). */
+.series .chart-figure, .series .chart-pair { display: none; }
+/* long constant names wrap instead of pushing the panel wider than a phone screen (checked at 420 px) */
+section[aria-label="constants panel"] { min-width: 0; }
+section[aria-label="constants panel"] li, section[aria-label="constants panel"] li span { overflow-wrap: anywhere; }
