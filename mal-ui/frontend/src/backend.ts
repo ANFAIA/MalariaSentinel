@@ -640,8 +640,55 @@ export class MockBackend implements Backend {
 // ---------------------------------------------------------------------------------------------
 
 /** Mock when `?mock=1` or when there is no Tauri; otherwise the Tauri backend. */
+/**
+ * Replay of a snapshot of the real engine (`?replay=<url>`, a JSON written by a script from the engine's readings):
+ * the page is shown as the run was at that day, and a view change emits the update of that view when the snapshot
+ * has it. A test harness for the page with real data; the app never uses it.
+ */
+export class ReplayBackend implements Backend {
+  readonly #snap: Record<string, any>;
+  readonly #listeners = new Set<(u: SimUpdate) => void>();
+  constructor(snap: Record<string, any>) { this.#snap = snap; }
+
+  #emit(key: string | null): void {
+    const v = key !== null ? this.#snap["views"]?.[key] : undefined;
+    const update: SimUpdate = {
+      state: this.#snap["state"], day: this.#snap["day"], days_total: this.#snap["days_total"],
+      summary: this.#snap["summary"], history: this.#snap["history"],
+      map: v?.map ?? this.#snap["map_full"], individuals: v?.individuals ?? null,
+      detail: v?.detail ?? null, layers: this.#snap["layers"],
+    };
+    for (const l of [...this.#listeners]) l(update);
+  }
+  async initialOptions(): Promise<Reply<{ options: Record<string, unknown> | null }>> { return { ok: true, options: null }; }
+  async launch(): Promise<Reply<{ state: "idle" }>> { this.#emit(null); return { ok: true, state: "idle" }; }
+  async continueRun(): Promise<Reply> { return { ok: true }; }
+  async pause(): Promise<Reply> { return { ok: true }; }
+  async setView(rows: readonly [number, number], cols: readonly [number, number]): Promise<Reply> {
+    this.#emit(`${rows[0]},${rows[1]},${cols[0]},${cols[1]}`);
+    return { ok: true };
+  }
+  async getState(): Promise<StateReply> {
+    return { state: this.#snap["state"], day: this.#snap["day"], days_total: this.#snap["days_total"],
+      options: this.#snap["options"], summary: this.#snap["summary"], history: this.#snap["history"], changes: [] };
+  }
+  async close(): Promise<void> { /* nothing to close */ }
+  async setConstant(): Promise<Reply> { return { ok: true }; }
+  async readConstants(): Promise<Reply<{ constants: ConstantEntry[] }>> { return { ok: true, constants: [] }; }
+  async addMosquitoes(): Promise<Reply> { return { ok: true }; }
+  async addPools(): Promise<Reply> { return { ok: true }; }
+  async removeIndividual(): Promise<Reply> { return { ok: true }; }
+  async editIndividual(): Promise<Reply> { return { ok: true }; }
+  onUpdate(listener: (update: SimUpdate) => void): () => void {
+    this.#listeners.add(listener);
+    return () => void this.#listeners.delete(listener);
+  }
+}
+
 export async function createBackend(search: string, hasTauri: boolean): Promise<Backend> {
   const params = new URLSearchParams(search);
+  const replay = params.get("replay");
+  if (replay !== null) return new ReplayBackend(await (await fetch(replay)).json());
   if (params.get("mock") === "1" || !hasTauri) {
     const tick = params.get("tick");
     return new MockBackend(tick === null ? {} : { tickMs: Number(tick) });
