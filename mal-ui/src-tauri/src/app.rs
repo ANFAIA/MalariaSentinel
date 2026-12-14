@@ -84,11 +84,15 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // The window closes only after the engine is released (at most one day of computation).
+            // The window closes only after the advance has stopped and the engine is released. `close` stops the advance
+            // (stop_now), waits for its thread at most CLOSE_WAIT, then releases the engine. The window is not kept open
+            // (no prevent_close): when its last window closes, Tauri exits and the process ends.
             if let WindowEvent::CloseRequested { .. } = event {
+                eprintln!("mal-ui: window close requested");
                 if let Some(b) = window.app_handle().try_state::<Arc<Backend>>() {
                     b.close();
                 }
+                eprintln!("mal-ui: advance stopped, engine released; the window closes");
             }
         })
         .invoke_handler(tauri::generate_handler![

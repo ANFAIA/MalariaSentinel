@@ -22,6 +22,9 @@ pub const R_POPULATION: &str = "population limit exceeded";
 pub const R_PEOPLE: &str = "people cannot be removed";
 pub const R_OUTSIDE: &str = "position outside the cell";
 
+/// The longest `close` waits for the advance to end after asking it to stop (a day of computation at most).
+pub const CLOSE_WAIT: Duration = Duration::from_secs(5);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum State {
     None,
@@ -667,7 +670,8 @@ impl Backend {
         }
     }
 
-    /// `close {}`: ends the advance (at the day boundary in progress) and releases the engine.
+    /// `close {}`: asks the advance to stop (`stop_now`), waits for its thread at most `CLOSE_WAIT`, then releases
+    /// the engine. Past the limit the thread is left behind: the caller is closing the process, which ends it.
     pub fn close(&self) -> Value {
         let s = &self.shared;
         let (worker, engine) = {
@@ -679,12 +683,30 @@ impl Backend {
         if let Some(e) = &engine {
             e.stop_now();
         }
+        let mut ended = true;
         if let Some(w) = worker {
-            let _ = w.join();
+            let deadline = Instant::now() + CLOSE_WAIT;
+            while !w.is_finished() {
+                if Instant::now() >= deadline {
+                    ended = false;
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            if ended {
+                let _ = w.join();
+            } else {
+                eprintln!("mal-ui: the advance did not stop within {CLOSE_WAIT:?}; leaving it behind");
+            }
         }
         drop(engine);
         let mut c = s.lock();
-        c.engine = None; // the last reference: `Engine::drop` destroys it
+        c.engine = None; // the last reference is the advance thread's when it is still running: it destroys the engine
+        if !ended {
+            // `closing` stays set: the advance returns at its next check without publishing
+            s.changed.notify_all();
+            return json!({"ok": true});
+        }
         let keep = c.launching;
         *c = Core::new();
         c.launching = keep;

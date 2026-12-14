@@ -202,6 +202,20 @@ fn close_releases_the_engine_within_a_day_even_while_running_and_a_new_launch_wo
 }
 
 #[test]
+fn close_is_harmless_without_a_simulation_and_when_repeated() {
+    // the window's close and the process exit both call `close`: the second call must find nothing to do
+    let r = rig();
+    assert_eq!(r.backend.close(), json!({"ok": true}));
+    assert_eq!(r.backend.close(), json!({"ok": true}));
+    r.backend.launch(options(30));
+    r.backend.continue_run(None);
+    r.backend.wait_for(Some("running"), Some(1), Duration::from_secs(300));
+    assert_eq!(r.backend.close(), json!({"ok": true}));
+    assert_eq!(r.backend.close(), json!({"ok": true}));
+    assert_eq!(r.backend.get_state()["state"], "none");
+}
+
+#[test]
 fn a_low_population_limit_fails_the_run_with_the_day_and_the_reason() {
     let r = rig();
     let mut o = options(30);
