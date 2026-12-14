@@ -261,6 +261,13 @@ def then_equal_series(w, a, b, fields=("adults",), days=None):
             assert pa[f] == pb[f], f"day {pa['day']}: {f} {pa[f]} != {pb[f]}"
 
 
+def then_daily_series_equal_reference(w, days, fields=("adults", "eggs", "larvae", "pupae")):
+    """The daily series the page shows (one point per completed day) equals the first `days` days of a reference run
+    with the live simulation's options and no population limit."""
+    reference = host_run_embedded(w, {**w.memo["options"], "population_limit": 0})
+    then_equal_series(w, read_series(w, "population"), reference[:days], fields, days=days)
+
+
 def then_map_has_all_region_cells(w):
     r, c = w.ui.region_size()
     assert w.ui.map_cells() == r * c

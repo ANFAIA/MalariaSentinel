@@ -353,14 +353,14 @@ class RealHost:
         return self._reference_adults({**options, "days": day})[day - 1]
 
     def limit_that_breaks_on_day(self, options: dict, day: int) -> int:
-        """The population limit that makes the engine fail during `day`: the population after day-1 in a reference run
-        with the same seed. Raises if the population never exceeds it on `day`, or was higher before."""
+        """The population limit that makes the engine fail during `day`: the largest population of days 1 to day-1 in
+        a reference run with the same seed (the engine fails on the first day whose population exceeds the limit, so
+        no earlier day may exceed it). Raises if the population on `day` does not exceed that limit."""
         adults = self._reference_adults({**options, "days": day})
-        limit = adults[day - 2]
+        limit = max(adults[:day - 1])
         if not adults[day - 1] > limit:
-            raise AssertionError(f"the population does not grow on day {day}: {adults[day - 2]} -> {adults[day - 1]}")
-        if any(a > limit for a in adults[:day - 2]):
-            raise AssertionError(f"the population after day {day - 1} ({limit}) is not its maximum so far: {adults}")
+            raise AssertionError(f"the population on day {day} ({adults[day - 1]}) does not exceed the largest of "
+                                 f"days 1 to {day - 1} ({limit}): {adults}")
         return limit
 
     def _reference_adults(self, options: dict) -> list:
