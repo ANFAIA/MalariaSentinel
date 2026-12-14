@@ -2,12 +2,31 @@
 //! The Tauri layer (contract section 3): commands `launch`, `continue_run`, `pause`, `get_state`, `close`, and the
 //! `sim-update` event. All the logic is in `backend`.
 
-use crate::abi::default_library_path;
+use crate::abi::{library_file_name, library_path};
 use crate::backend::Backend;
 use crate::config::PythonBridge;
 use serde_json::Value;
+use std::path::Path;
 use std::sync::Arc;
 use tauri::{Emitter, Manager, RunEvent, WindowEvent};
+
+/// Points the engine at the files packaged with the app (the `engine` folder of the resources), unless the user set
+/// the variable: the model constants, the lists of constants, and the GDAL and PROJ data.
+fn use_packaged_engine(dir: &Path) {
+    let files = [
+        ("MAL_MODEL_CONSTANTS", "model_constants.yaml"),
+        ("MAL_ABM_CONSTANTS_DIR", "constants"),
+        ("GDAL_DATA", "gdal-data"),
+        ("PROJ_DATA", "proj-data"),
+        ("PROJ_LIB", "proj-data"),
+    ];
+    for (var, name) in files {
+        let path = dir.join(name);
+        if std::env::var_os(var).is_none() && path.exists() {
+            std::env::set_var(var, path);
+        }
+    }
+}
 
 /// Commands run on Tauri's async pool, not on the main thread: `launch` blocks for the whole creation of the engine.
 #[tauri::command(async)]
@@ -79,7 +98,21 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
             let emit = Arc::new(move |payload: Value| {
                 let _ = handle.emit("sim-update", payload);
             });
-            let backend = Backend::new(Arc::new(PythonBridge::from_env()), default_library_path(), emit);
+            // A packaged app finds its engine in the resources; a checkout (`cargo run`, run-app.sh) has none there.
+            let packaged = app
+                .path()
+                .resource_dir()
+                .ok()
+                .map(|dir| dir.join("engine"))
+                .filter(|dir| dir.join(library_file_name()).exists());
+            if let Some(dir) = &packaged {
+                use_packaged_engine(dir);
+            }
+            let backend = Backend::new(
+                Arc::new(PythonBridge::from_env()),
+                library_path(packaged.as_deref()),
+                emit,
+            );
             app.manage(Arc::new(backend));
             Ok(())
         })

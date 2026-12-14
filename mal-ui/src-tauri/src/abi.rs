@@ -35,11 +35,33 @@ impl fmt::Display for AbiError {
 
 impl std::error::Error for AbiError {}
 
-/// Default location of the library: `<repo>/mal-core/src/mal_core/abm/build/src/libmal_abm_state_capi.{dylib,so}`;
-/// `MAL_ABM_CAPI_LIB` overrides it.
+/// File name of the engine's C ABI library on this platform (CMake builds `mal_abm_state_capi` as a SHARED target).
+pub fn library_file_name() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "libmal_abm_state_capi.dylib"
+    } else if cfg!(windows) {
+        "mal_abm_state_capi.dll"
+    } else {
+        "libmal_abm_state_capi.so"
+    }
+}
+
+/// Default location of the library in a checkout: `<repo>/mal-core/src/mal_core/abm/build/src/`.
 pub fn default_library_path() -> PathBuf {
+    library_path(None)
+}
+
+/// The engine library. `MAL_ABM_CAPI_LIB` wins; then the copy packaged with the app (`packaged_dir`, the `engine`
+/// folder of the app's resources, when it holds the library); then the build of the checkout.
+pub fn library_path(packaged_dir: Option<&Path>) -> PathBuf {
     if let Some(p) = std::env::var_os("MAL_ABM_CAPI_LIB") {
         return PathBuf::from(p);
+    }
+    if let Some(dir) = packaged_dir {
+        let p = dir.join(library_file_name());
+        if p.exists() {
+            return p;
+        }
     }
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
     let dir = repo.join("mal-core/src/mal_core/abm/build/src");
@@ -191,5 +213,24 @@ impl Engine {
 impl Drop for Engine {
     fn drop(&mut self) {
         unsafe { (self.api.destroy)(self.ptr) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn packaged_library_is_preferred_to_the_checkout() {
+        if std::env::var_os("MAL_ABM_CAPI_LIB").is_some() {
+            return; // the override wins by design; nothing to check
+        }
+        let dir = std::env::temp_dir().join(format!("mal-ui-abi-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let lib = dir.join(library_file_name());
+        std::fs::write(&lib, b"").unwrap();
+        assert_eq!(library_path(Some(&dir)), lib);
+        assert_eq!(library_path(Some(&dir.join("absent"))), default_library_path());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
