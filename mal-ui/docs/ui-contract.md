@@ -84,8 +84,9 @@ Campos añadidos a `sim-update` (solo añaden; `individuals` y sus reglas no cam
   swarm_site_id, inseminated}], mosquitoes_total, people:[{id, cell, frac, state}], people_total, pools:[{id, cell, frac,
   area_m2, habitat, wet, eggs, larvae, pupae}], pools_total, swarms:[{id, cell, frac, capacity, occupancy}],
   bites:[{mosquito, person (id o "animal"), cell, frac, exposed}], bites_total, *_stride?}`. `frac` = `[fx, fy]` dentro de la
-  celda (fx desde el borde oeste, fy desde el norte). Con más de 3000 elementos de un tipo se envía una muestra a paso
-  fijo (`*_stride` > 1); `*_total` cuenta todos. Las personas solo importan en la vista de transmisión.
+  celda (fx desde el borde oeste, fy desde el norte). Con más de 1000 elementos de un tipo se envía una muestra a paso
+  fijo (`*_stride` > 1); `*_total` cuenta todos. Las personas solo se leen con transmisión (se localizan por posición; `swarms` lista solo los
+  sitios con machos). `layers.humans` solo con transmisión, por celda de origen.
 * `layers` (todo el mapa, no depende de la vista): `{pools: [[row, col, charcas, húmedas, con inmaduros]],
   humans: [[row, col, S, E, I, R]] | null}`.
 

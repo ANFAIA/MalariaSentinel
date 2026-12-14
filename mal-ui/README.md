@@ -131,7 +131,7 @@ library, no CDN):
   with immatures), swarm sites, females by gonotrophic state (host seeking, blood-fed, gravid, with a ring while they
   oviposit), males, infectious females (red ring), the flights of the mosquitoes to their destination pool or swarm,
   and, in the transmission view, the people by SEIR state and the bites of the day. A view of one cell is drawn in
-  full; a view of 2 to 36 cells shows the individuals of all its cells (sampled when there are more than 3000 of one
+  full; a view of 2 to 36 cells shows the individuals of all its cells (sampled when there are more than 1000 of one
   kind). A larger view draws only the aggregates.
 - The grid of cells stays in the page as a transparent layer: keyboard, ARIA names and the `data-*` attributes are the
   contract (`docs/ui-contract.md`, section 4).
