@@ -187,3 +187,21 @@ parametrised). Frontend `npm test`: 42 pass. `cargo test` in `mal-ui/src-tauri`:
   rebuilt in the container).
 - Container: L36 and L42 pass (2 passed, 130 s).
 - Green list now: L1-L38-L42 except L43 (blocked, see the section above); L45 and L46 untouched (known blocked).
+
+## F6 launch form (2026-12-14): every option of `malariasim abm`, L5 and L6 [UI]
+
+- Frontend (`options.ts`): one field per flag of `malariasim abm` (48, `--aoi` as `region`) plus `threads` and `population_limit`, with the
+  command line's defaults; the advanced box holds the rest. `notLive` marks the options a live run cannot take (plan
+  section 7): offered, refused at launch when not at their default (`notLiveFault`, mirrored by the mock backend).
+  `days` is 1 to 731 as the command line checks it. No range is invented where the command line has none.
+- Backend (`config.rs`): `LIVE_FLAGS` passes every live flag to `--print-engine-config`; `refused_live` refuses
+  `rollouts`, `gif` and the `notLive` options not at their default, naming the option. `data_root` of the form wins over
+  `MAL_UI_DATA_ROOT`. The bridge passed no `--bbox`, `--enable-immunity` or `--scenario` before: they are passed now.
+- Contract: section 5 has the table of options (generated from `options.ts`); sections 2, 3 and 4 updated.
+- Tests: `options.test.ts` (flags against the command line's list and defaults, validation, refusal), one DOM case and two
+  mock cases, Rust unit tests of the bridge and of the refusal, `tests/bridge.rs` (the real command line takes every live
+  option and names an invalid one; skipped without `MAL_UI_MALARIASIM`).
+- Checked against the real command line: out-of-range probabilities and negative counts are accepted by
+  `--print-engine-config` (the form does not refuse them either); `--seeding-mode banana` is refused naming
+  `seeding mode`; `--days 732` names `days`.
+- Container: `npm test` 52 pass; `cargo test` 7 + 8 + 2 pass.
