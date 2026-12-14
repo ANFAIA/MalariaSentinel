@@ -98,6 +98,48 @@ test("U3: a zoom that shows as asked has no message, and zooming out clears the 
   assert.equal(p.all('[role="gridcell"]').length, 20);
 });
 
+test("M2: a missing number names its range, and only the empty field is marked", async () => {
+  const p = page();
+  await launch(p);
+  zoom(p, ["0", "1"], ["", "2"]);
+  await p.app.settled();
+  assert.equal(alertOf(p)?.textContent, "columns: enter a number");
+  assert.equal(alertOf(p)?.getAttribute("data-option"), "zoom");
+  assert.equal(p.q(label("zoom columns from")).getAttribute("aria-invalid"), "true");
+  assert.equal(p.q(label("zoom columns to")).hasAttribute("aria-invalid"), false);
+  assert.equal(p.q(label("zoom rows from")).hasAttribute("aria-invalid"), false);
+  assert.equal(p.all('[role="gridcell"]').length, 20, "the view is unchanged");
+});
+
+test("M2: a range read backwards with an empty range beside it shows both messages, and marks its fields", async () => {
+  const p = page();
+  await launch(p);
+  zoom(p, ["3", "1"], ["", ""]);
+  await p.app.settled();
+  assert.equal(
+    alertOf(p)?.textContent,
+    "rows: the first number must be less than or equal to the second. columns: enter a number",
+  );
+  assert.equal(p.q(label("zoom rows from")).getAttribute("aria-invalid"), "true");
+  assert.equal(p.q(label("zoom rows to")).getAttribute("aria-invalid"), "true");
+  assert.equal(p.q(label("zoom columns from")).getAttribute("aria-invalid"), "true");
+  assert.equal(p.q(label("zoom columns to")).getAttribute("aria-invalid"), "true");
+  assert.equal(p.all('[role="gridcell"]').length, 20, "the view is unchanged");
+});
+
+test("M2: a backwards range is reported even when the other range holds an invalid value", async () => {
+  const p = page();
+  await launch(p);
+  zoom(p, ["-1", "2"], ["4", "2"]);
+  await p.app.settled();
+  assert.equal(
+    alertOf(p)?.textContent,
+    "zoom needs whole cell numbers from 0. columns: the first number must be less than or equal to the second",
+  );
+  assert.equal(p.q(label("zoom rows from")).getAttribute("aria-invalid"), "true");
+  assert.equal(p.q(label("zoom columns from")).getAttribute("aria-invalid"), "true");
+});
+
 test("U3: a value that is not a whole number from 0 is still refused with its alert", async () => {
   const p = page();
   await launch(p);

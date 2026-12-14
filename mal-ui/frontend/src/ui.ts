@@ -1179,30 +1179,41 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   });
   zoomButton.addEventListener("click", () => {
     clearError();
-    const values = zoomFields.map((input) => {
-      const text = input.value.trim();
-      return text !== "" && Number.isInteger(Number(text)) && Number(text) >= 0 ? Number(text) : null;
-    });
-    if (values.includes(null)) {
-      zoomMessage("zoom needs whole cell numbers from 0", true, zoomFields.filter((_, i) => values[i] === null));
-      return;
-    }
-    const [r0, r1, c0, c1] = values as [number, number, number, number];
-    // a range read backwards is refused, and the view stays as it was (U3)
+    const texts = zoomFields.map((input) => input.value.trim());
+    const values = texts.map((text) => (text !== "" && Number.isInteger(Number(text)) && Number(text) >= 0 ? Number(text) : null));
+    // Every refusal of the range is named, in the order rows, columns (U3, M2): a range with an empty field says
+    // "<range>: enter a number" and its empty fields are marked; a value that is not a whole number from 0 gets the
+    // generic message once; a range whose two numbers are whole but read backwards gets the order message. The order
+    // is only compared when both numbers are there, so a range is never reported twice.
     const faults: string[] = [];
     const marked: HTMLInputElement[] = [];
-    if (r0 > r1) {
-      faults.push("rows: the first number must be less than or equal to the second");
-      marked.push(zoomRowFrom, zoomRowTo);
+    let invalidNamed = false;
+    for (const [name, at] of [["rows", 0], ["columns", 2]] as const) {
+      const pair = [zoomFields[at] as HTMLInputElement, zoomFields[at + 1] as HTMLInputElement];
+      const missing = pair.filter((_, i) => texts[at + i] === "");
+      const invalid = pair.filter((_, i) => texts[at + i] !== "" && values[at + i] === null);
+      if (missing.length > 0) {
+        faults.push(`${name}: enter a number`);
+        marked.push(...missing);
+      }
+      if (invalid.length > 0) {
+        if (!invalidNamed) faults.push("zoom needs whole cell numbers from 0");
+        invalidNamed = true;
+        marked.push(...invalid);
+      }
+      const from = values[at];
+      const to = values[at + 1];
+      if (typeof from === "number" && typeof to === "number" && from > to) {
+        faults.push(`${name}: the first number must be less than or equal to the second`);
+        marked.push(...pair);
+      }
     }
-    if (c0 > c1) {
-      faults.push("columns: the first number must be less than or equal to the second");
-      marked.push(zoomColFrom, zoomColTo);
-    }
+    // a range read backwards, or without its numbers, is refused, and the view stays as it was (U3)
     if (faults.length > 0) {
       zoomMessage(faults.join(". "), true, marked);
       return;
     }
+    const [r0, r1, c0, c1] = values as [number, number, number, number];
     const note = zoomNote([r0, r1], [c0, c1]);
     zoomTo([r0, r1], [c0, c1]);
     zoomMessage(note);
