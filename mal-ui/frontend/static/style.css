@@ -244,11 +244,11 @@ dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.6rem, 1fr)
 dd { margin: 0; }
 dl[aria-label="now summary"] > dd {
   background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem 0.6rem;
-  font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums;
+  font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere;
 }
 dl[aria-label="now summary"] > dd::before {
-  content: attr(data-metric); display: block; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.04em;
-  text-transform: uppercase; color: var(--muted); margin-bottom: 0.15rem;
+  content: attr(data-label); display: block; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--muted); margin-bottom: 0.15rem; overflow-wrap: anywhere;
 }
 dl[aria-label="options shown"] { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
 dl[aria-label="options shown"] > dd {

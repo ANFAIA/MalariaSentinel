@@ -34,6 +34,12 @@ export const EDIT_TOOLS = ["add", "edit", "remove", "set constant"] as const;
 
 const METRICS = ["females", "males", "infectious", "eggs", "larvae", "pupae", "wet_pools", "pools", "pools_with_immatures", "people"] as const;
 
+/** The words the reader sees for each metric (the technical name stays in `data-metric`, the contract's). */
+const METRIC_LABELS: Readonly<Record<(typeof METRICS)[number], string>> = {
+  females: "Females", males: "Males", infectious: "Infectious", eggs: "Eggs", larvae: "Larvae", pupae: "Pupae",
+  wet_pools: "Wet pools", pools: "Pools", pools_with_immatures: "Pools with immatures", people: "People",
+};
+
 /** Engine paths of the constants the form offers (the alias `species.active.` is the active species). */
 const CONSTANT_CHOICES = ["species.active.male_daily_survival", "transmission.initial_vector_infected_frac"];
 
@@ -365,7 +371,8 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   function renderOptions(): void {
     const rows: HTMLElement[] = [];
     for (const [k, v] of Object.entries(current.options)) {
-      rows.push(el(doc, "dd", { "data-option": k, "data-value": String(v) }, `${k}: ${String(v)}`));
+      // the reader sees the field's label (its words), the attributes keep the option's name and value
+      rows.push(el(doc, "dd", { "data-option": k, "data-value": String(v) }, `${optionLabel(k) ?? k}: ${String(v)}`));
     }
     optionsShown.replaceChildren(...rows);
   }
@@ -375,7 +382,8 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       summary.replaceChildren();
       return;
     }
-    summary.replaceChildren(...METRICS.map((m) => el(doc, "dd", { "data-metric": m, "data-value": s[m] }, String(s[m]))));
+    summary.replaceChildren(...METRICS.map((m) =>
+      el(doc, "dd", { "data-metric": m, "data-label": METRIC_LABELS[m], "data-value": s[m] }, String(s[m]))));
   }
 
   const viewMode = (): "individuals" | "aggregates" => view?.mode() ?? "aggregates";
