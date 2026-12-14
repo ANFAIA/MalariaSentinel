@@ -186,6 +186,19 @@ TEST(StateCapi, CreateReadRunReadDestroy) {
     mal_abm_state_destroy(e);
 }
 
+// L36, L42: a daily survival is a probability. A value outside [0, 1] is refused (WRONG_VALUE, code 9) and the
+// constants stay as they were; a value inside is accepted.
+TEST(StateCapi, ADailySurvivalOutsideZeroAndOneIsRefusedAndTheConstantsStay) {
+    mal_abm_state* e = make_engine(3);
+    ASSERT_NE(e, nullptr);
+    const json before = call(e, "read_constants").at("result");
+    EXPECT_EQ(error_code(call(e, "change_constant", R"({"path":"species.active.male_daily_survival","value":1.7})")), 9);
+    EXPECT_EQ(error_code(call(e, "change_constant", R"({"path":"species.active.male_daily_survival","value":-0.1})")), 9);
+    EXPECT_EQ(call(e, "read_constants").at("result"), before);
+    EXPECT_TRUE(call(e, "change_constant", R"({"path":"species.active.male_daily_survival","value":0.5})").value("ok", false));
+    mal_abm_state_destroy(e);
+}
+
 TEST(StateCapi, StopNowAndTheStatusReadsWorkFromAnotherThreadAndCallsAreSerialized) {
     mal_abm_state* e = make_engine(40);
     ASSERT_NE(e, nullptr);

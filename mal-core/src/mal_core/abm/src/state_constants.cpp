@@ -322,6 +322,11 @@ void change_constant(Handle& h, const std::string& raw_path, const Json& value) 
                     (want == "number" && (is_int || is_flt)) || (want == "list" && is_list && is_literal_list(value)) ||
                     (want == "string" && value.is_string());
     if (!ok) refuse("WRONG_TYPE", "");
+    // A daily survival is a probability: a value outside [0, 1] is refused now, the configuration unchanged (L36, L42).
+    // The engine accepts it otherwise and the survival would be a rate above one.
+    if (path.size() >= 14 && path.compare(path.size() - 14, 14, "daily_survival") == 0 &&
+        (as_double(value) < 0.0 || as_double(value) > 1.0))
+        refuse("WRONG_VALUE", path + ": a daily survival is a probability, between 0 and 1");
     // A list over a row of host preferences or over the neutral zone weights: the entries no reader takes are
     // refused, so that an accepted edit has an effect. Only pref.human is read once the engine runs (the swarm
     // roulette, mosquito_submodel.cpp); the other hosts are read by the host-weighted seeding, at construction.

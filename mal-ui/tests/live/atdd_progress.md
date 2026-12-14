@@ -179,3 +179,11 @@ parametrised). Frontend `npm test`: 42 pass. `cargo test` in `mal-ui/src-tauri`:
   off" (`state_constants.cpp`), so the final acceptance cannot happen. The rejected removal of a person does work.
   Needs the Given to enable transmission (layer 1/2 change, author's decision).
 
+## F5b rejections (2026-12-14): L36 and L42 green, level [UI]
+
+- Engine rule (`state_constants.cpp`, `change_constant`): a value outside [0, 1] for a `*daily_survival` constant is
+  refused with WRONG_VALUE and the configuration stays as it was. This is a rule of the state core, not a change of the
+  scenario. Prueba C++: `StateCapi.ADailySurvivalOutsideZeroAndOneIsRefusedAndTheConstantsStay` (passes; the ABI library
+  rebuilt in the container).
+- Container: L36 and L42 pass (2 passed, 130 s).
+- Green list now: L1-L38-L42 except L43 (blocked, see the section above); L45 and L46 untouched (known blocked).
