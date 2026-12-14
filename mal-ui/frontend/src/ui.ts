@@ -7,7 +7,7 @@ import type {
 import { FIELDS, formValuesFor, optionLabel, parseForm, type Field, type LaunchOptions } from "./options.ts";
 import { axisOf, cellColor, legendTicks, lineRuns, rampColors, type AxisKind } from "./chart.ts";
 import { View } from "./view.ts";
-import { adultsText, cellLabel, moveCell, placeBubble } from "./map-cells.ts";
+import { adultsText, cellLabel, describePosition, moveCell, placeBubble } from "./map-cells.ts";
 
 export { cellColor };
 
@@ -161,7 +161,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   kindSelect.append(el(doc, "option", { value: "mosquito" }, "mosquito"), el(doc, "option", { value: "pool" }, "pool"));
   const sexSelect = el(doc, "select", { "aria-label": "sex" });
   sexSelect.append(el(doc, "option", { value: "female" }, "female"), el(doc, "option", { value: "male" }, "male"));
-  const addHint = el(doc, "p", { class: "help" }, "Click a cell of the map, then click each position inside it.");
+  const addHint = el(doc, "p", { class: "help" }, "Elige una celda del mapa: haz clic en ella.");
   const cancelAdd = el(doc, "button", { type: "button", "aria-label": "cancel add" }, "Cancel");
   const confirmAdd = el(doc, "button", { type: "button", "aria-label": "confirm add" }, "Add");
   addForm.append(el(doc, "label", {}, "Kind "), kindSelect, el(doc, "label", {}, " Sex "), sexSelect, addHint,
@@ -301,6 +301,15 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     addPositions = [];
   }
 
+  /** The hint of the addition, by its state (U5): the cell to choose, then the positions to click inside it. */
+  function addHintText(): string {
+    if (addCell === null) return "Elige una celda del mapa: haz clic en ella.";
+    const where = `Celda fila ${addCell[0]}, columna ${addCell[1]}.`;
+    const n = addPositions.length;
+    if (n === 0) return `${where} Haz clic dentro de la celda para colocar cada posición.`;
+    return `${where} ${n} ${n === 1 ? "posición colocada" : "posiciones colocadas"}. Haz clic dentro de la celda para añadir otra.`;
+  }
+
   /** The forms and the placement frame follow the edit state (they are hidden outside idle and paused). */
   function renderEditing(): void {
     const editing = isEditable(current.state);
@@ -314,8 +323,9 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       placement.removeAttribute("data-row");
       placement.removeAttribute("data-col");
     }
-    pendingList.replaceChildren(...addPositions.map(([fx, fy]) =>
-      el(doc, "li", { "data-fx": fx.toFixed(4), "data-fy": fy.toFixed(4) }, `(${fx.toFixed(2)}, ${fy.toFixed(2)})`)));
+    addHint.textContent = addHintText();
+    pendingList.replaceChildren(...addPositions.map(([fx, fy], i) =>
+      el(doc, "li", { "data-fx": fx.toFixed(4), "data-fy": fy.toFixed(4) }, `posición ${i + 1}, ${describePosition(fx, fy)}`)));
     pendingList.hidden = !(editing && addOpen && addCell !== null);
     // "add here" (U1) is offered while the state can be edited, as the edit tools are
     if (menu !== null) setHidden(menu.box.querySelector('[data-action="add"]'), !editing);
