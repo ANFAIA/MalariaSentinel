@@ -4,7 +4,7 @@
 import type {
   Backend, Change, Individuals, MapData, MosquitoEntry, PersonEntry, SimState, SimUpdate, StateReply, Summary,
 } from "./backend.ts";
-import { FIELDS, formValuesFor, optionLabel, parseForm, type Field, type LaunchOptions } from "./options.ts";
+import { checkForm, FIELDS, formValuesFor, optionLabel, type Field, type FormError, type LaunchOptions } from "./options.ts";
 import { axisOf, cellColor, legendTicks, lineRuns, rampColors, type AxisKind } from "./chart.ts";
 import { View } from "./view.ts";
 import { adultsText, cellLabel, describePosition, moveCell, placeBubble } from "./map-cells.ts";
@@ -693,6 +693,41 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   }
 
   /**
+   * The launch fields that are refused, each with its message beside it (the inline text of its field, aria-invalid on
+   * it). `marks` maps a field's label to its message; a field not in it is unmarked.
+   */
+  function markFields(marks: ReadonlyMap<string, string>): void {
+    for (const [key, input] of inputs) {
+      const reason = marks.get(FIELDS.find((x) => x.key === key)?.label ?? "");
+      if (reason !== undefined) input.setAttribute("aria-invalid", "true");
+      else input.removeAttribute("aria-invalid");
+      const inline = fieldErrors.get(key);
+      if (inline !== undefined) {
+        inline.textContent = reason ?? "";
+        setHidden(inline, reason === undefined);
+      }
+    }
+  }
+
+  /**
+   * The refusals of the launch form (U8): one alert (the first, in the order of the fields), every refused field marked
+   * with its own message, and the focus on the first of them (its advanced group opened, so it can be reached).
+   */
+  function showFormErrors(errors: readonly FormError[]): void {
+    const position = (e: FormError): number => FIELDS.findIndex((f) => f.label === e.option);
+    const sorted = [...errors].sort((a, b) => position(a) - position(b));
+    const first = sorted[0];
+    if (first === undefined) return;
+    showError(first.reason, first.option);
+    const marks = new Map<string, string>();
+    for (const e of sorted) if (!marks.has(e.option)) marks.set(e.option, e.reason);
+    markFields(marks);
+    const field = FIELDS.find((f) => f.label === first.option);
+    if (field?.advanced === true) advancedBox.setAttribute("open", "");
+    if (field !== undefined) inputs.get(field.key)?.focus();
+  }
+
+  /**
    * Shows a refusal: the one alert (role=alert, with its reason and option), the field of the option marked and
    * the message beside it. `beside` names the control to mark when it is not the option's own (edit forms, U4).
    */
@@ -703,19 +738,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     const text = label === undefined || reason.startsWith(`${label} `) ? reason : `${label}: ${reason}`;
     const a = el(doc, "div", { role: "alert", "data-reason": reason, "data-option": label }, text);
     alertSlot.replaceChildren(a);
-    for (const [key, input] of inputs) {
-      const fieldLabel = FIELDS.find((x) => x.key === key)?.label;
-      const marked = label !== undefined && fieldLabel === label;
-      if (marked) input.setAttribute("aria-invalid", "true");
-      else input.removeAttribute("aria-invalid");
-      // the inline message of the field, next to it (aria-describedby): the same reason, not a second alert
-      const inline = fieldErrors.get(key);
-      if (inline !== undefined) {
-        inline.textContent = marked ? reason : "";
-        if (marked) inline.removeAttribute("hidden");
-        else inline.setAttribute("hidden", "");
-      }
-    }
+    markFields(new Map<string, string>(label === undefined ? [] : [[label, reason]]));
     for (const group of sideErrors) {
       const matched = besideLabel !== undefined && group.labels.includes(besideLabel);
       group.hint.textContent = matched ? reason : "";
@@ -823,13 +846,13 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     clearError();
     const raw: Record<string, string | boolean> = {};
     for (const [key, input] of inputs) raw[key] = input.type === "checkbox" ? input.checked : input.value;
-    const parsed = parseForm(raw);
-    if ("error" in parsed) {
-      showError(parsed.error.reason, parsed.error.option);
+    const checked = checkForm(raw);
+    if (checked.errors.length > 0) {
+      showFormErrors(checked.errors);
       return;
     }
     viewSyncAfterLaunch = true;
-    const reply = await backend.launch(parsed.options as LaunchOptions);
+    const reply = await backend.launch(checked.options as LaunchOptions);
     if (!reply.ok) {
       viewSyncAfterLaunch = false;
       showError(reply.reason, reply.option);

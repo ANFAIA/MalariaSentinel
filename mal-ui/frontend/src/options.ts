@@ -239,25 +239,31 @@ function breaks(fld: Field, v: OptionValue): boolean {
 }
 
 /**
- * The first value of the options that breaks a rule of the command, or null. The message is the command's: the form
- * shows it and the mock backend uses it too. A blank value is "not given" (the engine's default applies).
+ * Every value of the options that breaks a rule of the command, in the order of the fields. The messages are the
+ * command's: the form shows them and the mock backend uses them too. A blank value is "not given" (the engine's default).
  */
-export function valueFault(o: Readonly<Record<string, OptionValue | undefined>>): FormError | null {
+export function valueFaults(o: Readonly<Record<string, OptionValue | undefined>>): FormError[] {
+  const faults: FormError[] = [];
   for (const fld of FIELDS) {
     const v = o[fld.key];
     if (!isRuled(fld) || isBlank(v) || v === undefined) continue;
-    if (breaks(fld, v)) return { reason: `${fld.label} must be ${phraseOf(fld)}`, option: fld.label };
+    if (breaks(fld, v)) faults.push({ reason: `${fld.label} must be ${phraseOf(fld)}`, option: fld.label });
   }
   if (o["seeding_mode"] === "explicit" && isBlank(o["detection_points"])) {
-    return { reason: "detection points must have at least one point for the explicit seeding mode", option: "detection points" };
+    faults.push({ reason: "detection points must have at least one point for the explicit seeding mode", option: "detection points" });
   }
   if (o["human_seeding_mode"] === "explicit" && isBlank(o["human_foci_coords"])) {
-    return {
+    faults.push({
       reason: "human foci coords must have at least one focus for the explicit human seeding mode",
       option: "human foci coords",
-    };
+    });
   }
-  return null;
+  return faults;
+}
+
+/** The first value of the options that breaks a rule of the command, or null (`valueFaults`). */
+export function valueFault(o: Readonly<Record<string, OptionValue | undefined>>): FormError | null {
+  return valueFaults(o)[0] ?? null;
 }
 
 /**
@@ -299,11 +305,12 @@ export function formValuesFor(given: Readonly<Record<string, unknown>>): { value
 }
 
 /**
- * Parse the raw text/checked values of the form into options; the first fault is returned: a field that is not a
- * number, a blank required field, then the value rules of the command (`valueFault`).
+ * Every fault of the form at once (U8): the values the fields cannot take (a blank required field, a text that is not a
+ * number), then the value rules of the command. `options` holds the values that parsed; `errors` is in field order.
  */
-export function parseForm(raw: Readonly<Record<string, string | boolean>>): { options: LaunchOptions } | { error: FormError } {
+export function checkForm(raw: Readonly<Record<string, string | boolean>>): { options: LaunchOptions; errors: FormError[] } {
   const options: LaunchOptions = {};
+  const errors: FormError[] = [];
   for (const fld of FIELDS) {
     const v = raw[fld.key];
     if (fld.kind === "bool") {
@@ -312,9 +319,9 @@ export function parseForm(raw: Readonly<Record<string, string | boolean>>): { op
     }
     const text = String(v ?? "").trim();
     if (text === "") {
-      if (fld.required === true) return { error: { reason: `${fld.label} is required`, option: fld.label } };
-      if (fld.advanced) continue; // untouched advanced option: the engine default applies
-      return { error: { reason: `${fld.label} needs a value`, option: fld.label } };
+      if (fld.required === true) errors.push({ reason: `${fld.label} is required`, option: fld.label });
+      else if (!fld.advanced) errors.push({ reason: `${fld.label} needs a value`, option: fld.label });
+      continue; // an untouched advanced option: the engine default applies
     }
     if (fld.kind === "text") {
       options[fld.key] = text;
@@ -322,10 +329,20 @@ export function parseForm(raw: Readonly<Record<string, string | boolean>>): { op
     }
     const n = Number(text);
     if (!Number.isFinite(n) || (fld.kind === "int" && !Number.isInteger(n))) {
-      return { error: { reason: `${fld.label} must be ${phraseOf(fld)}`, option: fld.label } };
+      errors.push({ reason: `${fld.label} must be ${phraseOf(fld)}`, option: fld.label });
+      continue;
     }
     options[fld.key] = n;
   }
-  const fault = valueFault(options);
-  return fault === null ? { options } : { error: fault };
+  errors.push(...valueFaults(options));
+  return { options, errors };
+}
+
+/**
+ * Parse the raw text/checked values of the form into options; the first fault is returned (`checkForm` has them all).
+ */
+export function parseForm(raw: Readonly<Record<string, string | boolean>>): { options: LaunchOptions } | { error: FormError } {
+  const { options, errors } = checkForm(raw);
+  const first = errors[0];
+  return first === undefined ? { options } : { error: first };
 }

@@ -124,6 +124,7 @@ Elementos añadidos después del contrato (solo añaden; ninguno cambia un atrib
 | `div.alert-slot` en la barra de estado | lugar reservado (alto fijo) del `role="alert"`: el aviso aparece y desaparece sin mover los controles (U4). El alert sigue siendo el único `role="alert"` de la barra |
 | pista del formulario de añadir (`p.help`) | cambia con el estado (U5): pide una celda; con la celda elegida dice su fila y columna ("Celda fila 0, columna 3.") y cuántas posiciones van colocadas. Cada `li` de `pending positions` dice "posición N, <zona>" (zona = `noroeste`, `norte`, … `centro`, en tercios de la celda); `data-fx`/`data-fy` no cambian |
 | `label.until` en los controles | envuelve `input[aria-label="continue until day"]` con el texto visible "hasta el día" (U6); el `aria-label` del campo no cambia |
+| marcas del formulario al lanzar (U8) | al lanzar se validan **todos** los campos a la vez: cada campo rechazado lleva su `span.field-error` con su motivo y `aria-invalid`; el `role="alert"` (uno solo) muestra el primero en orden de campos, y el foco va a ese campo (abriendo `details.advanced` si hace falta) |
 | `span.field-error[data-option]` en el formulario de constantes y de añadir | el motivo junto al control que lo causa (U4): `constant` (el nombre y el valor de la constante), `kind` (tipo y sexo) y `positions` (las posiciones). `hidden` si no hay error; el control lleva `aria-invalid="true"` |
 
 ## 5. Opciones de lanzamiento (forma)
