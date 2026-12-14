@@ -42,15 +42,17 @@ pub enum Kind {
 }
 
 /// The options of the form that reach `malariasim abm --print-engine-config`: (option key, flag, kind). These are the
-/// flags of `malariasim abm` a live run can take (contract section 5). `threads` and `population_limit` are engine
-/// keys, applied by `apply_engine_overrides`; `n_rollouts`, `gif` and the options of `not_live` are refused by
-/// `refused_live` and never passed.
+/// flags of `malariasim abm` a live run can take (contract section 5), `threads` and `population_limit` included (they
+/// are flags of `abm` since the value rules live in the command: `option_rules.py`). `n_rollouts`, `gif` and the options
+/// of `not_live` are refused by `refused_live` and never passed.
 pub const LIVE_FLAGS: &[(&str, &str, Kind)] = &[
     ("region", "aoi", Kind::Value),
     ("year", "year", Kind::Value),
     ("month", "month", Kind::Value),
     ("seed", "seed", Kind::Value),
     ("days", "days", Kind::Value),
+    ("threads", "threads", Kind::Value),
+    ("population_limit", "population-limit", Kind::Value),
     ("snapshot_every", "snapshot-every", Kind::Value),
     ("bbox", "bbox", Kind::Value),
     ("scenario", "scenario", Kind::Value),
@@ -194,7 +196,6 @@ impl ConfigProvider for PythonBridge {
         let stdout = String::from_utf8_lossy(&out.stdout);
         if out.status.success() {
             return serde_json::from_str::<Value>(stdout.trim())
-                .map(|c| apply_engine_overrides(c, options))
                 .map_err(|e| LaunchError::new(format!("the configuration bridge printed no JSON: {e}"), None));
         }
         // exit code != 0: `{"error":{"option":..,"message":..}}` on stdout (contract section 2)
@@ -209,20 +210,6 @@ impl ConfigProvider for PythonBridge {
     }
 }
 
-/// The options that are engine configuration keys and not flags of `malariasim abm`: `threads` and
-/// `population_limit` (key `max_population`, 0 = no limit).
-pub fn apply_engine_overrides(mut config: Value, options: &Value) -> Value {
-    if let Some(t) = options.get("threads").and_then(Value::as_i64) {
-        config["threads"] = json!(t);
-    }
-    if let Some(limit) = options.get("population_limit").and_then(Value::as_i64) {
-        if limit > 0 {
-            config["max_population"] = json!(limit);
-        }
-    }
-    config
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -231,17 +218,18 @@ mod tests {
     fn bridge_flags_are_only_those_of_malariasim_abm() {
         let b = PythonBridge { command: vec!["malariasim".into()], data_root: None, workdir: None };
         let a = b.args(&json!({"region":"accra-coastal-test","seed":1,"days":30,"threads":1,"population_limit":50,"n_rollouts":1}));
-        assert!(!a.iter().any(|x| x == "--threads" || x == "--population-limit"), "{a:?}");
+        assert!(a.windows(2).any(|w| w[0] == "--threads" && w[1] == "1"), "{a:?}");
+        assert!(a.windows(2).any(|w| w[0] == "--population-limit" && w[1] == "50"), "{a:?}");
+        assert!(!a.iter().any(|x| x == "--n-rollouts"), "{a:?}");
         assert!(a.contains(&"--print-engine-config".to_string()) && a.contains(&"--aoi".to_string()));
     }
 
     #[test]
-    fn threads_and_population_limit_go_into_the_config() {
-        let c = apply_engine_overrides(json!({"days":30}), &json!({"threads":1,"population_limit":50}));
-        assert_eq!(c["threads"], 1);
-        assert_eq!(c["max_population"], 50);
-        let c = apply_engine_overrides(json!({"days":30}), &json!({"population_limit":0}));
-        assert!(c.get("max_population").is_none());
+    fn threads_and_population_limit_are_flags_of_abm_with_their_values() {
+        let a = PythonBridge { command: vec!["malariasim".into()], data_root: None, workdir: None }
+            .args(&json!({"region": "ghana", "threads": 4, "population_limit": 0}));
+        assert!(a.windows(2).any(|w| w[0] == "--threads" && w[1] == "4"), "{a:?}");
+        assert!(a.windows(2).any(|w| w[0] == "--population-limit" && w[1] == "0"), "{a:?}");
     }
 }
 
@@ -304,13 +292,13 @@ mod live_flags_tests {
     }
 
     #[test]
-    fn the_options_refused_live_and_the_engine_keys_are_never_passed() {
+    fn the_options_refused_live_are_never_passed() {
         let o = json!({"region": "ghana", "n_rollouts": 1, "gif": false, "gif_every": 1, "gif_fps": 6,
                        "gif_max_width": 1280, "compile": false, "clean": false, "worktree": "", "timeout": "",
-                       "cohort_log": "", "output_dir": "runs/abm", "debug": false, "threads": 2, "population_limit": 9});
+                       "cohort_log": "", "output_dir": "runs/abm", "debug": false});
         let a = bridge(None).args(&o);
         for flag in ["--n-rollouts", "--gif", "--gif-every", "--compile", "--clean", "--worktree", "--timeout",
-                     "--cohort-log", "--output-dir", "--debug", "--threads", "--population-limit"] {
+                     "--cohort-log", "--output-dir", "--debug"] {
             assert!(!a.iter().any(|x| x == flag), "{flag} in {a:?}");
         }
     }
@@ -378,6 +366,14 @@ impl ConfigProvider for FixtureConfig {
                 return Err(LaunchError::new(format!("unknown region '{asked}'"), Some("region")));
             }
         }
-        Ok(apply_engine_overrides(self.config.clone(), options))
+        // the two engine keys of the form, as the real command sets them (threads; population_limit 0 = no limit)
+        let mut config = self.config.clone();
+        if let Some(t) = options.get("threads").and_then(Value::as_i64) {
+            config["threads"] = json!(t);
+        }
+        if let Some(limit) = options.get("population_limit").and_then(Value::as_i64).filter(|l| *l > 0) {
+            config["max_population"] = json!(limit);
+        }
+        Ok(config)
     }
 }
