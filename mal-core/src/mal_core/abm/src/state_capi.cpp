@@ -144,10 +144,14 @@ const std::map<std::string, Op>& operations() {
                      refuse("WRONG_TYPE", std::string("argument '") + key + "' is a pair of integers");
                  return std::array<int, 2>{v[0].get<int>(), v[1].get<int>()};
              };
+             const bool people = a.contains("people") && a["people"].is_boolean() && a["people"].get<bool>();
              return st::read_view(h, pair_of(field(a, "rows"), "rows"), pair_of(field(a, "cols"), "cols"),
-                                  int_arg_or(a, "limit", 2000));
+                                  int_arg_or(a, "limit", 2000), people);
          }},
-        {"read_cell_layers", reader(st::read_cell_layers)},
+        {"read_cell_layers", [](Handle& h, const Json& a) {
+             const bool humans = !a.contains("humans") || (a["humans"].is_boolean() && a["humans"].get<bool>());
+             return st::read_cell_layers(h, humans);
+         }},
         {"grid_shape", reader(st::grid_shape)},
         {"read_constants", reader(st::read_constants)},
         {"read_edit_log", [](Handle& h, const Json&) { return h.log; }},

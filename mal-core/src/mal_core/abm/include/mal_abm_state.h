@@ -39,14 +39,16 @@
  *                read_density_grid, grid_shape, read_constants, read_edit_log  {}        -> list or object
  *                read_bites {day?}   read_kind {kind}   read_one {kind,id}   read_mark {kind}
  *                read_in_cells {kind,cells:[[r,c],...]}   read_forcing {day,cell:[r,c],var} -> number or null
- *                read_view {rows:[r0,r1], cols:[c0,c1], limit} -> {rows, cols, mosquitoes[], mosquitoes_total,
- *                  people[], people_total, pools[], pools_total, swarms[], bites[], bites_total, *_stride}: the
+ *                read_view {rows:[r0,r1], cols:[c0,c1], limit, people?:bool} -> {rows, cols, mosquitoes[], mosquitoes_total,
+ *                  people[], people_total, pools[], pools_total, swarms[], swarms_total, bites[], bites_total, *_stride}: the
  *                  individuals of an inclusive rectangular view, one pass per kind; each item has its "cell" and
  *                  "frac" = [fx, fy] inside the cell (fx from the west border, fy from the north border). A kind with
  *                  more than `limit` items is sampled at a fixed stride (`*_stride` > 1); `*_total` counts them all.
+ *                  `people` is read only when true (transmission); `swarms` lists only the sites with males (occupancy).
  *                  Added in version 1 (additive: no operation or field changed meaning).
- *                read_cell_layers {} -> {pools: [[row,col,pools,wet,with_immatures]], humans: [[row,col,S,E,I,R]]
- *                  or null without a human population}: the per-cell layers of the whole map. Additive, as above.
+ *                read_cell_layers {humans?:bool} -> {pools: [[row,col,pools,wet,with_immatures]], humans:
+ *                  [[row,col,S,E,I,R]] by home cell, or null (no human population, or humans:false)}: the per-cell
+ *                  layers of the whole map. Additive, as above.
  *  edits         change_constant {path,value}   override_forcing {day,cell:[r,c],var,value}
  *                add_entity {kind,data:{...}} -> {id}   remove_entity {kind,id}
  *                edit_entity {kind,ident,changes:{...}}   write_outputs {}
