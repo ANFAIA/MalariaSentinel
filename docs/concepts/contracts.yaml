@@ -52,7 +52,7 @@ artefacts:
       file rather than reinterpret the planes.
 
   - key: lc_class_fractions_100m
-    producer: mal_core.ingest.daily_nc.build_lc_class_fractions_100m
+    producer: mal_core.download.lc_class_100m.run_lc_class_100m
     consumers: [abm]
     version_from: contracts.habitat
     variables:
