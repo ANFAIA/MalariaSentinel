@@ -224,7 +224,11 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const header = el(doc, "header", { class: "app-header" });
   header.append(el(doc, "h1", {}, "MalariaSentinel"), el(doc, "p", { class: "subtitle" }, "Live malaria simulation"));
   const left = el(doc, "section", { class: "panel control-panel" });
-  left.append(el(doc, "h2", {}, "Launch"), notice, form);
+  // the form folds once a simulation is launched (U7): its fields stay in the page; the summary says what runs
+  const foldSummary = el(doc, "summary", {}, "Launch options");
+  const launchFold = el(doc, "details", { class: "launch-fold", open: true });
+  launchFold.append(foldSummary, form);
+  left.append(el(doc, "h2", {}, "Launch"), notice, launchFold);
   const centre = el(doc, "section", { class: "centre" });
   const bar = el(doc, "div", { class: "toolbar" });
   bar.append(status, alertSlot, controls, editTools);
@@ -243,6 +247,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   let lastIndividuals: Individuals | null = null;
   let view: View | null = null;            // the view of the grid of the simulation (created with its first map)
   let focusKey: [number, number] | null = null; // the cell of the tab order (U2), kept over the map's updates
+  let lastState: SimState = "none";         // the state the page last showed (the form folds when it leaves "none")
   let pendingZoom: [[number, number], [number, number]] | null = null; // a zoom asked before any map existed
   let selected: { kind: "mosquito"; id: number } | null = null;        // the individual whose detail is open
   let viewSyncAfterLaunch = false;        // the launch sent the view again: the backend computes the individuals
@@ -274,7 +279,18 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     }
   };
 
+  /** The launch form's summary line: the run's region, start and days once it is launched. */
+  function launchSummary(): string {
+    if (current.state === "none") return "Launch options";
+    const o = current.options;
+    return `Launch options: ${String(o["region"] ?? "")}, ${String(o["year"] ?? "")}-${String(o["month"] ?? "")}, ${String(o["days"] ?? "")} days`;
+  }
+
   function renderStatus(): void {
+    // the form folds at the launch (U7); the user opens it again to launch another run
+    if (lastState === "none" && current.state !== "none") launchFold.removeAttribute("open");
+    lastState = current.state;
+    foldSummary.textContent = launchSummary();
     status.setAttribute("data-state", current.state);
     status.setAttribute("data-day", String(current.day));
     status.setAttribute("data-days-total", String(current.days_total));

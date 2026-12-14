@@ -89,3 +89,19 @@ test("U8: a correction clears the marks at the next launch", async () => {
   assert.equal(p.q(label("month")).hasAttribute("aria-invalid"), false);
   assert.equal(p.q('[role="status"]').getAttribute("data-state"), "idle");
 });
+
+test("U7: the launch form is open before the launch and folds at it; its fields stay in the page with their labels", async () => {
+  const p = page();
+  const fold = p.q("details.launch-fold");
+  assert.equal(fold.hasAttribute("open"), true);
+  assert.equal(p.q("details.launch-fold > summary").textContent, "Launch options");
+  setField(p, "region", "accra-coastal-test");
+  setField(p, "seed", "7");
+  await submit(p);
+  assert.equal(p.q('[role="status"]').getAttribute("data-state"), "idle");
+  assert.equal(fold.hasAttribute("open"), false, "folded");
+  assert.equal(p.q("details.launch-fold > summary").textContent, "Launch options: accra-coastal-test, 2024-1, 30 days");
+  assert.equal((p.q(label("seed")) as HTMLInputElement).value, "7", "the fields keep their values");
+  assert.ok(p.q(`form[aria-label="launch form"] ${label("region")}`));
+  assert.ok(p.q(`form[aria-label="launch form"] button${label("launch")}`));
+});
