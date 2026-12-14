@@ -52,4 +52,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends xz-utils && rm 
     && ln -sf /opt/node-v${NODE_VERSION}-linux-arm64/bin/npm /usr/local/bin/npm \
     && ln -sf /opt/node-v${NODE_VERSION}-linux-arm64/bin/npx /usr/local/bin/npx
 
+# 7) Cierre real de la ventana (L2 [UI]/[host]): xdotool envia WM_DELETE_WINDOW a la ventana de la app. Xvfb no
+#    tiene gestor de ventanas, asi que wmctrl (_NET_CLOSE_WINDOW, atendido por el gestor) no sirve aqui.
+RUN apt-get update && apt-get install -y --no-install-recommends xdotool procps \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /work
