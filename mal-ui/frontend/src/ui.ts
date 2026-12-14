@@ -682,6 +682,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     const open = el(doc, "button", { type: "button", "aria-label": "open", "data-kind": "mosquito", "data-id": m.id },
       `mosquito ${m.id}: ${m.sex}, ${m.age} days`);
     open.addEventListener("click", () => {
+      clearError();
       selected = { kind: "mosquito", id: m.id };
       renderIndividuals();
     });
@@ -987,10 +988,12 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     track(setConstantCommand(path, Number(constantValue.value)));
   });
   editButtons.find((b) => b.getAttribute("aria-label") === "set constant")?.addEventListener("click", () => {
+    clearError();
     constantOpen = true;
     renderEditing();
   });
   editButtons.find((b) => b.getAttribute("aria-label") === "add")?.addEventListener("click", () => {
+    clearError();
     closeEditing();
     addOpen = true;
     renderEditing();
@@ -1015,6 +1018,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   });
   /** A cell is chosen (click, Enter or Space): in add mode it is the cell of the addition; in view mode its menu opens. */
   function activateCell(target: HTMLElement): void {
+    clearError();
     if (!addOpen) {
       openMenu(target);
       return;
@@ -1105,6 +1109,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   }
 
   function menuAction(action: string): void {
+    clearError();
     if (menu === null) return;
     const { row, col } = menu;
     if (action === "close") {
@@ -1135,11 +1140,13 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   stage.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape" && menu !== null) {
       ev.preventDefault();
+      clearError();
       closeMenu(true);
     }
   });
   // a click inside the cell adds a position (fractions of the cell, fy from its north border); outside it is refused
   placement.addEventListener("click", (ev) => {
+    clearError();
     const r = placementCell.getBoundingClientRect();
     const fx = (ev.clientX - r.left) / r.width;
     const fy = (ev.clientY - r.top) / r.height;
@@ -1148,11 +1155,11 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       renderEditing();
       return;
     }
-    clearError();
     addPositions.push([fx, fy]);
     renderEditing();
   });
   confirmAdd.addEventListener("click", () => {
+    clearError();
     if (addCell === null) return;
     if (addPositions.length === 0) {
       showError("a position is required", undefined, "positions");
@@ -1162,6 +1169,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   });
   // a pool has no sex: the sex field is for the mosquitoes only
   kindSelect.addEventListener("change", () => {
+    clearError();
     sexSelect.hidden = kindSelect.value === "pool";
   });
 
@@ -1170,6 +1178,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     track(onLaunch());
   });
   zoomButton.addEventListener("click", () => {
+    clearError();
     const values = zoomFields.map((input) => {
       const text = input.value.trim();
       return text !== "" && Number.isInteger(Number(text)) && Number(text) >= 0 ? Number(text) : null;
@@ -1199,6 +1208,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     zoomMessage(note);
   });
   zoomOutButton.addEventListener("click", () => {
+    clearError();
     if (view === null) return;
     zoomMessage(null);
     closeMenu(false);
@@ -1209,6 +1219,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   continueBtn.addEventListener("click", () => track(command(() => backend.continueRun())));
   pauseBtn.addEventListener("click", () => track(command(() => backend.pause())));
   untilBtn.addEventListener("click", () => {
+    clearError();
     const text = untilInput.value.trim();
     const n = Number(text);
     if (text === "" || !Number.isInteger(n)) {
