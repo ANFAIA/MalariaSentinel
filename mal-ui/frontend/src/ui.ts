@@ -40,6 +40,16 @@ const CONSTANT_CHOICES = ["species.active.male_daily_survival", "transmission.in
 /** The outside-the-cell reason: the UI refuses a click outside the cell before anything reaches the backend. */
 const R_OUTSIDE = "position outside the cell";
 
+/** The edit control a refusal of the engine is about (U4): the message is shown beside it. */
+function editOptionOf(reason: string): string | undefined {
+  if (reason.startsWith("the value is not valid") || reason === "a number is required") return "value";
+  if (reason.startsWith("the constant cannot be changed")) return "constant";
+  if (reason === "the kind is not valid") return "kind";
+  if (reason === "the sex is not valid") return "sex";
+  if (reason === "position outside the cell" || reason === "a position is required") return "positions";
+  return undefined;
+}
+
 /** The states a person can be edited to (contract section 3 and 4). */
 const PERSON_STATES = ["susceptible", "exposed", "infectious", "recovered"] as const;
 
@@ -156,6 +166,18 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const confirmAdd = el(doc, "button", { type: "button", "aria-label": "confirm add" }, "Add");
   addForm.append(el(doc, "label", {}, "Kind "), kindSelect, el(doc, "label", {}, " Sex "), sexSelect, addHint,
     cancelAdd, confirmAdd);
+  // the refusals of the edit forms beside the control that causes them (U4): the constant, the kind or sex, the positions
+  const constantHint = el(doc, "span", { class: "field-error", "data-option": "constant", hidden: true });
+  const kindHint = el(doc, "span", { class: "field-error", "data-option": "kind", hidden: true });
+  const positionHint = el(doc, "span", { class: "field-error", "data-option": "positions", hidden: true });
+  constantForm.append(constantHint);
+  addForm.append(kindHint, positionHint);
+  /** Which hint shows the refusal of which option (the labels it covers), and the controls it marks. */
+  const sideErrors: { labels: readonly string[]; controls: readonly HTMLElement[]; hint: HTMLElement }[] = [
+    { labels: ["constant", "value"], controls: [constantName, constantValue], hint: constantHint },
+    { labels: ["kind", "sex"], controls: [kindSelect, sexSelect], hint: kindHint },
+    { labels: ["positions"], controls: [], hint: positionHint },
+  ];
   // the placement frame is three cells wide and high; the cell itself is its centre (a click outside it is refused)
   const placement = el(doc, "div", { "aria-label": "placement", class: "placement", hidden: true });
   const placementCell = el(doc, "div", { "aria-label": "placement cell", class: "placement-cell" });
@@ -657,8 +679,13 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     track(applyView());
   }
 
-  function showError(reason: string, option?: string): void {
+  /**
+   * Shows a refusal: the one alert (role=alert, with its reason and option), the field of the option marked and
+   * the message beside it. `beside` names the control to mark when it is not the option's own (edit forms, U4).
+   */
+  function showError(reason: string, option?: string, beside: string | undefined = option): void {
     const label = optionLabel(option);
+    const besideLabel = optionLabel(beside);
     // a reason that names its option already ("days must be ...") is shown as it is
     const text = label === undefined || reason.startsWith(`${label} `) ? reason : `${label}: ${reason}`;
     const a = el(doc, "div", { role: "alert", "data-reason": reason, "data-option": label }, text);
@@ -674,6 +701,15 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
         inline.textContent = marked ? reason : "";
         if (marked) inline.removeAttribute("hidden");
         else inline.setAttribute("hidden", "");
+      }
+    }
+    for (const group of sideErrors) {
+      const matched = besideLabel !== undefined && group.labels.includes(besideLabel);
+      group.hint.textContent = matched ? reason : "";
+      setHidden(group.hint, !matched);
+      for (const c of group.controls) {
+        if (matched) c.setAttribute("aria-invalid", "true");
+        else c.removeAttribute("aria-invalid");
       }
     }
   }
@@ -716,6 +752,11 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   function clearError(): void {
     if (zoomSlot.querySelector('[role="alert"]') !== null) zoomMessage(null);
     alertSlot.replaceChildren();
+    for (const group of sideErrors) {
+      group.hint.textContent = "";
+      setHidden(group.hint, true);
+      for (const c of group.controls) c.removeAttribute("aria-invalid");
+    }
     for (const input of inputs.values()) input.removeAttribute("aria-invalid");
     for (const inline of fieldErrors.values()) {
       inline.textContent = "";
@@ -795,7 +836,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   async function setConstantCommand(path: string, value: number): Promise<void> {
     clearError();
     const reply = await backend.setConstant(path, value);
-    if (!reply.ok) showError(reply.reason, reply.option);
+    if (!reply.ok) showError(reply.reason, reply.option, reply.option ?? editOptionOf(reply.reason));
     answered();
     await refresh();
   }
@@ -820,7 +861,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     if (reply.ok) {
       closeEditing();
     } else {
-      showError(reply.reason, reply.option);
+      showError(reply.reason, reply.option, reply.option ?? editOptionOf(reply.reason));
     }
     answered();
     await refresh();
@@ -831,11 +872,11 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     clearError();
     const path = constantName.value.trim();
     if (path === "") {
-      showError("a constant name is required");
+      showError("a constant name is required", undefined, "constant");
       return;
     }
     if (constantValue.value.trim() === "" || !Number.isFinite(Number(constantValue.value))) {
-      showError("a number is required");
+      showError("a number is required", undefined, "value");
       return;
     }
     track(setConstantCommand(path, Number(constantValue.value)));
@@ -998,7 +1039,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     const fx = (ev.clientX - r.left) / r.width;
     const fy = (ev.clientY - r.top) / r.height;
     if (!(fx >= 0 && fx < 1 && fy >= 0 && fy < 1)) {
-      showError(R_OUTSIDE);
+      showError(R_OUTSIDE, undefined, "positions");
       renderEditing();
       return;
     }
@@ -1009,7 +1050,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   confirmAdd.addEventListener("click", () => {
     if (addCell === null) return;
     if (addPositions.length === 0) {
-      showError("a position is required");
+      showError("a position is required", undefined, "positions");
       return;
     }
     track(addCommand(kindSelect.value, addCell, [...addPositions]));

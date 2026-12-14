@@ -114,7 +114,9 @@ h4 { font-size: 0.9rem; margin: 0.6rem 0 0.3rem; }
   background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0.7rem 0.9rem;
 }
 .toolbar > [role="status"] { margin-right: auto; }
-.toolbar > [role="alert"] { flex-basis: 100%; margin: 0; }
+/* the alert has its own place, reserved: an error comes and goes without moving the controls (U4) */
+.toolbar > .alert-slot { flex: 0 0 100%; height: 2.75rem; overflow-y: auto; }
+.alert-slot > [role="alert"] { margin: 0; min-height: 100%; box-sizing: border-box; display: flex; align-items: center; }
 .controls, [aria-label="edit tools"], [aria-label="zoom controls"] { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
 [aria-label="edit tools"] { padding-left: 0.8rem; border-left: 1px solid var(--line); }
 [aria-label="controls"] input[type="number"] { width: 6.5rem; }
@@ -157,6 +159,9 @@ input[type="number"], input[type="text"], select {
   background: var(--info-bg); color: var(--ink); border-left: 4px solid var(--done);
   padding: 0.55rem 0.75rem; border-radius: 6px; font-size: 0.9rem; margin: 0 0 0.8rem;
 }
+
+/* the message beside a field that was refused (U4): in its place only while there is one */
+.field-error:not([hidden]) { display: block; flex-basis: 100%; font-size: 0.82rem; font-weight: 600; color: var(--bad-ink); }
 
 /* edit forms (set constant, add) */
 form[aria-label="constant form"], form[aria-label="add form"] {
