@@ -275,7 +275,8 @@ pub const DETAIL_MAX_CELLS: i64 = 36;
 pub const DETAIL_LIMIT: i64 = 1000;
 
 /// The individuals of the view with their fractions inside their cells, when the view holds 1 to `DETAIL_MAX_CELLS`
-/// cells (`read_view`); None otherwise, so that a large view costs nothing.
+/// cells (`read_view`); None otherwise, so that a large view costs nothing. The people are always listed (their
+/// SEIR state is drawn with or without the transmission model).
 fn read_detail(engine: &Engine, bounds: Option<[i64; 4]>, people: bool) -> Result<Option<Value>, AbiError> {
     let Some([r0, r1, c0, c1]) = bounds else { return Ok(None) };
     let cells = (r1 - r0 + 1).max(0) * (c1 - c0 + 1).max(0);
@@ -600,7 +601,7 @@ impl Backend {
                 Some(cell) => Some(read_individuals(&engine, cell)?),
                 None => None,
             };
-            Ok((individuals, read_detail(&engine, bounds, transmission)?, read_layers(&engine, transmission)?))
+            Ok((individuals, read_detail(&engine, bounds, true)?, read_layers(&engine, transmission)?))
         })();
         let mut c = s.lock();
         if c.bounds() != bounds || matches!(c.state, State::Running | State::Pausing) {
@@ -686,7 +687,7 @@ impl Backend {
                 Some(cell) => Some(read_individuals(engine, cell)?),
                 None => None,
             };
-            Ok(Reads { summary: sum, map, individuals, detail: read_detail(engine, bounds, transmission)?,
+            Ok(Reads { summary: sum, map, individuals, detail: read_detail(engine, bounds, true)?,
                 layers: read_layers(engine, transmission)? })
         });
         let mut c = s.lock();
@@ -963,7 +964,7 @@ fn run_loop(shared: Arc<Shared>, engine: Arc<Engine>, until: Option<i64>) {
                 summary: engine.call("read_summary", &json!({}))?,
                 map: read_map(&engine)?,
                 individuals,
-                detail: read_detail(&engine, bounds, transmission)?,
+                detail: read_detail(&engine, bounds, true)?,
                 layers: read_layers(&engine, transmission)?,
             })
         });
