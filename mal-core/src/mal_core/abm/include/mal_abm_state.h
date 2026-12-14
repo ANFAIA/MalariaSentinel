@@ -34,6 +34,8 @@
  *                day boundary; a failure of the engine is the error POPULATION_MAX or ENGINE_FAILED)
  *                max_days {} -> int   is_broken {} -> bool   broken_day {} -> int   last_warnings {} -> [str]
  *  readings      read_mosquitos, read_people, read_pools, read_cohorts, read_swarms, read_stats, read_summary,
+ *                read_constants (every entry of the constants also carries `edit_refusal`: the reason a change is refused
+ *                now whatever its value, null when the constant can be changed),
  *                read_density_grid, grid_shape, read_constants, read_edit_log  {}        -> list or object
  *                read_bites {day?}   read_kind {kind}   read_one {kind,id}   read_mark {kind}
  *                read_in_cells {kind,cells:[[r,c],...]}   read_forcing {day,cell:[r,c],var} -> number or null

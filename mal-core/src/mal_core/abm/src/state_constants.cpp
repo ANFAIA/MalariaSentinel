@@ -304,11 +304,10 @@ void check_swarm_regeneration(const Handle& h) {
 
 }  // namespace
 
-void change_constant(Handle& h, const std::string& raw_path, const Json& value) {
-    h.guard_idle();
-    const std::string path = resolve_alias(h, raw_path);
-    const auto j = config_to_json(h.cfg);
-    if (!j.contains(path)) refuse("NOT_FOUND", "");
+// The gates of an edit that do not look at its value, in the order change_constant applies them: the first one that
+// refuses throws (READ_ONLY). Shared by change_constant and by read_constants (`edit_refusal`), so the page can say
+// why a constant cannot be changed now without trying it.
+void check_editable(Handle& h, const std::string& path, const ::nlohmann::json& j) {
     // unused constants are read-only
     // the reason of the table comes first: a constant may have its own reason in the table and also be unused
     if (const std::string why = api_fixed_reason(h, path); !why.empty()) refuse("READ_ONLY", why);
@@ -317,6 +316,10 @@ void change_constant(Handle& h, const std::string& raw_path, const Json& value) 
     if (is_identity_constant(path)) refuse("READ_ONLY", "does not drive the dynamics: the speed gate is not implemented; it only enters the cascade parameter hash that validates the loaded round model");
     if (is_inactive_species_row(h, path)) refuse("READ_ONLY", "only the active species is read; this species is not active");
     if (is_construction_constant(path)) refuse("READ_ONLY", "the constant is read only while the engine is built");
+    // a table (the weights or the preferences of a species) is read and edited as a whole: one entry of it is not a
+    // constant of the state API; a list of names (habitat types) is not a list of numbers (plan abm-en-directo, Grupo I)
+    if (j[path].is_object()) refuse("READ_ONLY", "a table of values: the state API edits one number, boolean or list at a time, not a whole table");
+    if (j[path].is_array() && !is_literal_list(j[path])) refuse("READ_ONLY", "a list of names: the state API edits lists of numbers only");
     const std::string want = type_of_json(j[path]);
     // a string constant is chosen when the engine is built: the state API edits numbers, booleans and lists only
     if (want == "string") refuse("READ_ONLY", "a string constant: the state API edits numbers, booleans and lists only");
@@ -325,6 +328,15 @@ void change_constant(Handle& h, const std::string& raw_path, const Json& value) 
     if (path == "transmission.initial_human_prevalence" || path == "transmission.initial_vector_infected_frac")
         check_initial_seeding(h, path);
     if (path == "transmission.human_infectious_days") check_infectious_days(h);
+}
+
+void change_constant(Handle& h, const std::string& raw_path, const Json& value) {
+    h.guard_idle();
+    const std::string path = resolve_alias(h, raw_path);
+    const auto j = config_to_json(h.cfg);
+    if (!j.contains(path)) refuse("NOT_FOUND", "");
+    check_editable(h, path, j);
+    const std::string want = type_of_json(j[path]);
     const bool is_bool = value.is_boolean();
     const bool is_int = value.is_number_integer();
     const bool is_flt = value.is_number_float();
@@ -446,6 +458,11 @@ Json read_constants(Handle& h) {
         const bool landscape_sex = key == "mobility.male_fraction_default" && h.engine && h.engine->host_landscape();
         d["construction_only"] = is_construction_constant(key) || landscape_sex;
         d["identity_only"] = is_identity_constant(base);
+        std::string why;
+        if (type != "table") {
+            try { check_editable(h, base, j); } catch (const StateError& e) { why = e.message(); }
+        }
+        d["edit_refusal"] = why.empty() ? Json(nullptr) : Json(why);
         d["initial_condition"] = is_initial_constant(key);
         out.push_back(std::move(d));
         if (key.rfind("species.", 0) == 0) {
@@ -455,7 +472,7 @@ Json read_constants(Handle& h) {
                 if (!tables.count(t)) {
                     Json tb = Json::object();
                     tb["path"] = t; tb["type"] = "table"; tb["unused"] = false; tb["python_only"] = false;
-                    tb["construction_only"] = false; tb["identity_only"] = false; tb["initial_condition"] = false;
+                    tb["construction_only"] = false; tb["identity_only"] = false; tb["initial_condition"] = false; tb["edit_refusal"] = nullptr;
                     tb["value"] = Json::object();
                     tables[t] = std::move(tb);
                 }

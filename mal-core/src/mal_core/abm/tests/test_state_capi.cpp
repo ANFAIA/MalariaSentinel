@@ -186,6 +186,29 @@ TEST(StateCapi, CreateReadRunReadDestroy) {
     mal_abm_state_destroy(e);
 }
 
+// Plan abm-en-directo, completeness (L47): read_constants says for each constant why it cannot be changed now (the
+// same gates as change_constant), so the page does not have to try it. A constant that can be changed has null.
+TEST(StateCapi, ReadConstantsCarriesTheReasonAConstantCannotBeChangedNow) {
+    mal_abm_state* e = make_engine(3);
+    ASSERT_NE(e, nullptr);
+    const json list = call(e, "read_constants").at("result");
+    auto entry = [&](const std::string& path) -> json {
+        for (const json& c : list) if (c.at("path") == path) return c;
+        return json::object();
+    };
+    EXPECT_TRUE(entry("species.active.male_daily_survival").at("edit_refusal").is_null());
+    EXPECT_FALSE(entry("geodesy.metres_per_deg_lat").at("edit_refusal").is_null());          // not read by any reader
+    EXPECT_FALSE(entry("species.gambiae_ss.male_daily_survival").at("edit_refusal").is_null());  // not the active species
+    EXPECT_FALSE(entry("contracts.env_nc").at("edit_refusal").is_null());                    // a string constant
+    EXPECT_FALSE(entry("species.coluzzii.weights").at("edit_refusal").is_null());            // a table of values
+    // the refusal given by read_constants is the one change_constant gives
+    const std::string why = entry("geodesy.metres_per_deg_lat").at("edit_refusal").get<std::string>();
+    const json refused = call(e, "change_constant", R"({"path":"geodesy.metres_per_deg_lat","value":1.0})");
+    EXPECT_EQ(error_code(refused), 10);                                                       // READ_ONLY
+    EXPECT_EQ(refused.at("error").at("message"), why);
+    mal_abm_state_destroy(e);
+}
+
 // L36, L42: a daily survival is a probability. A value outside [0, 1] is refused (WRONG_VALUE, code 9) and the
 // constants stay as they were; a value inside is accepted.
 TEST(StateCapi, ADailySurvivalOutsideZeroAndOneIsRefusedAndTheConstantsStay) {
