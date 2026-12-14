@@ -100,3 +100,8 @@ mal-data-explorer/__marimo__/
 .playwright-mcp/
 .pytest_cache/
 .ruff_cache/
+
+# mal-ui generated artefacts: Tauri rewrites gen/schemas on every build; Cargo and Vite outputs
+mal-ui/**/gen/schemas/
+mal-ui/**/target/
+mal-ui/frontend/dist/
