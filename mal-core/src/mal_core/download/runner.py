@@ -279,6 +279,12 @@ def run_download(
             log.error("Download failed for %s: %s", name, e)
             results[name] = {"status": "error", "error": str(e)}
 
+    # The 100 m habitat artefact and its coastline mask (plan lc_class_fractions_100m).
+    if datasets is None or "lc_class_fractions_100m" in datasets:
+        from .lc_class_100m import run_lc_class_100m
+
+        results.update(run_lc_class_100m(aoi, out_dir=out_dir, years=years or [], cache_dir=cache))
+
     # One aggregated usage-limit warning per run (docs/licenses.md)
     try:
         from mal_commonlib.data.licenses import warn_manifest_limits

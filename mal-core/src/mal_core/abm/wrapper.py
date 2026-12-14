@@ -439,20 +439,18 @@ def build_engine_flags(
 
     pass_artifact = True if use_lc_artifact is None else use_lc_artifact
     if pass_artifact:
-        lc_path = resolve(
+        lc_entry = resolve(
             aoi, INGEST_ARTIFACTS["lc_class_fractions_100m"].key,
             data_dir=data_dir, data_root=data_root,
         )
-        if not lc_path and use_lc_artifact is None and scenario is not None:
+        if lc_entry is None and use_lc_artifact is None and scenario is not None:
             pass_artifact = False
-        elif not lc_path:
-            raise FileNotFoundError(
-                f"No 100 m land-cover artefact for AOI '{aoi}' (manifest key "
-                f"'{INGEST_ARTIFACTS['lc_class_fractions_100m'].key}'). Build it "
-                f"with mal_core.ingest.daily_nc.build_lc_class_fractions_100m."
-            )
-        if pass_artifact:
-            flags["lc_class_fractions"] = lc_path
+        else:
+            # Refuses a missing entry, an entry without contract version or with
+            # another version; the message tells the user to run the download stage.
+            from ..download.lc_class_100m import require_lc_artefact
+
+            flags["lc_class_fractions"] = str(require_lc_artefact(aoi, data_dir))
 
     if hosts_path:
         flags["hosts"] = hosts_path

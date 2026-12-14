@@ -119,9 +119,16 @@ def _run_with_artefact(tmp_path: Path, monkeypatch, artefact: Path | None, **kwa
     def fake_resolve(aoi, key, **_kw):
         return artefact if key == "lc_class_fractions_100m" else tmp_path / "x"
 
+    def fake_require(aoi, data_dir):
+        # The contract checks are covered by the acceptance suite (S12, S13); here only the path route.
+        if artefact is None:
+            raise FileNotFoundError("'lc_class_fractions_100m' is not in the inventory (fake)")
+        return artefact
+
     with (
         patch("mal_core.download.manifest.validate_completeness", return_value=[]),
         patch("mal_core.download.catalog.resolve", side_effect=fake_resolve),
+        patch("mal_core.download.lc_class_100m.require_lc_artefact", side_effect=fake_require),
     ):
         run_abm_from_manifest(
             aoi="accra-coastal-test", days=1, output_dir=tmp_path,
@@ -167,5 +174,5 @@ def test_artefact_key_opt_in_passes_the_path_unchecked_by_python(tmp_path, monke
 def test_artefact_key_requires_manifest_entry(tmp_path, monkeypatch):
     import pytest
 
-    with pytest.raises(FileNotFoundError, match="100 m land-cover artefact"):
+    with pytest.raises(FileNotFoundError, match="lc_class_fractions_100m"):
         _run_with_artefact(tmp_path, monkeypatch, None, use_lc_artifact=True)

@@ -227,6 +227,10 @@ def ingest(
     aoi_obj = _AOI.from_slug(aoi) if isinstance(aoi, str) else aoi
     aoi_dir = data_dir if data_dir else data_root / aoi
     root = aoi_dir.parent
+    # Every order needs the downloaded artefact (ingest only resolves it).
+    from .download.lc_class_100m import require_lc_artefact
+
+    require_lc_artefact(aoi, aoi_dir)
     if what in ("hosts", "all"):
         results["hosts"] = build_host_dataset(
             aoi=aoi_obj, output_dir=aoi_dir, data_root=root,
@@ -795,7 +799,6 @@ def _ensure_abm_inputs(aoi: str, data_dir: Path) -> None:
     from .download.catalog import INGEST_ARTIFACTS, resolve
     from .ingest import build_host_dataset
 
-    lc_key = INGEST_ARTIFACTS["lc_class_fractions_100m"].key
     env = resolve(aoi, INGEST_ARTIFACTS["env"].key, data_dir=data_dir)
     if env is None:
         from .ingest import build_env_tensor
@@ -808,20 +811,10 @@ def _ensure_abm_inputs(aoi: str, data_dir: Path) -> None:
             output_dir=data_dir,
             data_root=data_dir.parent,
         )
-    lc = resolve(aoi, lc_key, data_dir=data_dir)
-    if lc is None:
-        from .ingest.daily_nc import build_lc_class_fractions_100m
+    # The 100 m artefact is produced by the download stage; ingest only checks it.
+    from .download.lc_class_100m import require_lc_artefact
 
-        typer.echo("Building the 100 m land-cover artefact (Earth Engine)...")
-        build_lc_class_fractions_100m(
-            aoi, data_dir=data_dir, years=[2024], output_dir=data_dir,
-        )
-        lc = resolve(aoi, lc_key, data_dir=data_dir)
-        if lc is None:
-            raise FileNotFoundError(
-                "100 m land-cover artefact build failed "
-                f"(manifest key '{lc_key}')"
-            )
+    require_lc_artefact(aoi, data_dir)
 
     hosts = resolve(
         aoi, INGEST_ARTIFACTS["host_static"].key, data_dir=data_dir

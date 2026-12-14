@@ -22,19 +22,6 @@ _LOG = logging.getLogger(__name__)
 # -- public API -------------------------------------------------------------
 
 
-def _earth_engine_unavailable_reason() -> str | None:
-    """Return why Earth Engine cannot be used here, or None when it can."""
-    try:
-        from mal_commonlib.data.loaders import dynamic_world as _dw
-
-        _dw._ensure_ee()
-    except ImportError as exc:
-        return f"the earthengine-api package is not installed ({exc})"
-    except RuntimeError as exc:
-        return str(exc).splitlines()[0]
-    return None
-
-
 def build_env_tensor(
     aoi,
     year: int | None = None,
@@ -47,9 +34,9 @@ def build_env_tensor(
 
     The NC build is delegated to the canonical builder in daily_nc.py. The
     100 m artefact (``lc_class_fractions_100m``, required for ABM runs) is
-    built from Earth Engine (Dynamic World) with the GSHHG coast mask. When
-    Earth Engine is unavailable the artefact is skipped with a warning; the
-    ABM wrapper then refuses to run until it is built.
+    produced by the download stage (``mal_core.download.lc_class_100m``); this
+    function only checks it with ``require_lc_artefact`` and never contacts a
+    provider or the coastline source.
 
     Args:
         aoi: the AOI object or a string slug.
@@ -71,7 +58,7 @@ def build_env_tensor(
     if isinstance(aoi, str):
         aoi = AOI.from_slug(aoi)
 
-    from .daily_nc import build_daily_env_nc, build_lc_class_fractions_100m
+    from .daily_nc import build_daily_env_nc
     from ..download.catalog import INGEST_ARTIFACTS
     from ._shared import downloaded_years
 
@@ -109,24 +96,6 @@ def build_env_tensor(
                 "Sentinel data [Year])."
             ),
             data_root=data_root,
-        )
-
-    nc_result["lc_100m_path"] = None
-    reason = _earth_engine_unavailable_reason()
-    if reason is None:
-        lc_result = build_lc_class_fractions_100m(
-            aoi.slug,
-            data_dir=output_dir,
-            years=covered,
-            output_dir=output_dir,
-        )
-        nc_result["lc_100m_path"] = lc_result["lc_100m_path"]
-    else:
-        _LOG.warning(
-            "Skipping %s for AOI '%s': %s. Build it once Earth Engine works "
-            "(mal_core.ingest.daily_nc.build_lc_class_fractions_100m); "
-            "the ABM run needs it.",
-            INGEST_ARTIFACTS["lc_class_fractions_100m"].key, aoi.slug, reason,
         )
 
     try:
