@@ -572,13 +572,17 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     const b = boundsOf(cells);
     const nc = b === null ? 1 : b.c1 - b.c0 + 1;
     const nr = b === null ? 1 : b.r1 - b.r0 + 1;
+    // zoomed on individuals (a few cells, not in add mode): the cells carry no hover title, so the tooltip of the
+    // individual under the pointer is not covered by the native tooltip of its cell (aria-label and data-* stay)
+    const viewBounds = boundsOf(inView);
+    const individualsView = !zoomed && viewBounds !== null && zoomLevel(countOf(viewBounds)) !== "map";
     // one row per row of cells (role=row); the cells are reachable with the keyboard (roving tabindex, U2)
     const byRow = new Map<number, HTMLElement[]>();
     for (const { row, col, adults } of cells) {
       const cell = el(doc, "div", {
         role: "gridcell", "aria-label": cellLabel(row, col, adults), "data-row": row, "data-col": col, "data-adults": adults,
         // P4: the value of the cell on hover, without a click (the colours are the author's and do not change)
-        title: `row ${row}, column ${col}: ${adultsWord(adults)}`,
+        ...(individualsView ? {} : { title: `row ${row}, column ${col}: ${adultsWord(adults)}` }),
       });
       if (zoomed) {
         // the cell alone, in the flow: its colour is the density colour (the canvas is not drawn in this mode)

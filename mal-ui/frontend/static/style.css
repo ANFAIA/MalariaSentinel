@@ -324,6 +324,8 @@ details.series-data > summary { font-size: 0.78rem; font-weight: 600; color: var
 [role="grid"]:not([data-zoomed]) [role="row"] { display: contents; }
 [role="grid"]:not([data-zoomed]) [role="gridcell"] { position: absolute; aspect-ratio: auto; border-radius: 0; background: transparent; }
 [role="grid"]:not([data-zoomed]) [role="gridcell"]:hover { outline: 1.5px solid rgba(255, 255, 255, 0.85); outline-offset: -1.5px; }
+/* zoomed on individuals: no cell box under the pointer (the individual's tooltip is the hover); keyboard focus stays */
+.maps-row[data-focus] [role="grid"]:not([data-zoomed]) [role="gridcell"]:hover { outline: none; }
 [role="grid"]:not([data-zoomed]) [role="gridcell"]:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 [role="grid"]:not([data-zoomed]) [role="gridcell"]:focus-visible { z-index: 1; }
 .view-toggle { display: inline-flex; margin: 0.2rem 0 0.6rem; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; }

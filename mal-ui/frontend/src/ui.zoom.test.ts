@@ -148,3 +148,15 @@ test("U3: a value that is not a whole number from 0 is still refused with its al
   assert.equal(alertOf(p)?.textContent, "zoom needs whole cell numbers from 0");
   assert.equal(p.q(label("zoom rows from")).getAttribute("aria-invalid"), "true");
 });
+
+test("zoomed on individuals, the cells carry no title: the individual's tooltip is not covered by the cell's", async () => {
+  const p = page();
+  await launch(p);
+  zoom(p, ["0", "1"], ["0", "1"]);
+  await p.app.settled();
+  const cells = p.all('[role="gridcell"]');
+  assert.ok(cells.length > 0);
+  assert.ok(cells.every((c) => !c.hasAttribute("title")), "no title on the cells of the individuals view");
+  // the contract's attributes stay
+  for (const c of cells) assert.ok(c.getAttribute("aria-label") && c.hasAttribute("data-row") && c.hasAttribute("data-adults"));
+});

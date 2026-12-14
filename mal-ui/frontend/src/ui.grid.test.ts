@@ -8,10 +8,10 @@ import { mount, type App } from "./ui.ts";
 
 interface Page { doc: Document; app: App; backend: MockBackend; q: (sel: string) => HTMLElement; all: (sel: string) => HTMLElement[] }
 
-function page(tickMs = 0): Page {
+function page(tickMs = 0, size = { rows: 4, cols: 5 }): Page {
   const { document } = parseHTML('<!doctype html><html><body><main id="app"></main></body></html>');
   const doc = document as unknown as Document;
-  const backend = new MockBackend({ tickMs, rows: 4, cols: 5 });
+  const backend = new MockBackend({ tickMs, rows: size.rows, cols: size.cols });
   const app = mount(doc, doc.getElementById("app") as HTMLElement, backend);
   const q = (sel: string): HTMLElement => {
     const e = doc.querySelector(sel);
@@ -106,7 +106,8 @@ test("U2: the tab stop stays on its cell while the map is updated", async () => 
 });
 
 test("P4: each cell has a title with its row, column and adults, so the value shows on hover", async () => {
-  const p = page();
+  // an aggregate view: more than 36 cells (above that the view shows individuals, which have their own tooltip)
+  const p = page(0, { rows: 8, cols: 8 });
   await launch(p);
   for (const c of p.all('[role="gridcell"]')) {
     const row = c.getAttribute("data-row");
