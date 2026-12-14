@@ -367,6 +367,21 @@ For multi-year runs, pass all days in one invocation (`--year 2024 --month 1 --d
 | `*_transmission_daily.json` | Daily transmission log (needed by the D25 cases scorer) |
 | cohort log JSON | Daily aquatic/adult cohort statistics (`--emit-cohort-log`) |
 
+## Live mode (`malariasim abm --live`)
+
+`malariasim abm --live` does not run the batch. It opens the live app (`mal-ui`, `mal-ui/docs/ui-contract.md`) with its
+launch form filled in from the flags the user typed (`--aoi` becomes `region`; flags left out keep the form's
+defaults), and returns when the window is closed. Nothing runs until **launch** is pressed in the app.
+
+| Flag | Meaning |
+|---|---|
+| `--live` | Open the app instead of running the batch (`--compile` is not run either; the app refuses it live by name). |
+| `--live-app PATH` | The `mal-ui` binary, or `mal-ui/run-app.sh`. Without it: the variable `MAL_UI_APP_BIN`, then `mal-ui/run-app.sh` of this repository. |
+
+The app receives the options as `--options '<json>'`. The code is `mal_core/abm/live_app.py` (the mapping of the flags to
+the options, the search for the app) and the flags are in `mal_core/cli.py` (`abm`). Tests:
+`mal-core/tests/test_cli_abm_live.py`.
+
 ## Tests
 
 ```bash
