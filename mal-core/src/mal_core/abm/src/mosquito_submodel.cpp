@@ -1328,7 +1328,10 @@ void MosquitoSubmodel::cascade_feeding_pass(
             sb.back().i = k;
         }
         const int64_t n = static_cast<int64_t>(sb.size());
-#pragma omp parallel for schedule(dynamic, 64) num_threads(flight_threads_) if (flight_threads_ > 1)
+// MSVC rejects a member in a num_threads clause: the count is copied to a local first.
+        // MSVC rejects a member in a num_threads clause: the count is copied to a local first.
+        const int flight_omp_threads_1 = flight_threads_;
+#pragma omp parallel for schedule(dynamic, 64) num_threads(flight_omp_threads_1) if (flight_omp_threads_1 > 1)
         for (int64_t k = 0; k < n; ++k) {
             Flown& f = sb[static_cast<size_t>(k)];
             const size_t si = static_cast<size_t>(f.i);
@@ -1370,7 +1373,9 @@ void MosquitoSubmodel::cascade_feeding_pass(
         // The start of the day: the people are where phase DAY puts them; q is
         // read over that index, and who will fly is decided.
         mgrid->set_phase(0, day_idx, flight_threads_);
-#pragma omp parallel for schedule(dynamic, 64) num_threads(flight_threads_) if (flight_threads_ > 1)
+// MSVC rejects a member in a num_threads clause: the count is copied to a local first.
+        const int flight_omp_threads_2 = flight_threads_;
+#pragma omp parallel for schedule(dynamic, 64) num_threads(flight_omp_threads_2) if (flight_omp_threads_2 > 1)
         for (int64_t k = 0; k < n; ++k) {
             Flown& f = batch[static_cast<size_t>(k)];
             const size_t si = static_cast<size_t>(f.i);
@@ -1398,14 +1403,18 @@ void MosquitoSubmodel::cascade_feeding_pass(
         for (int p = 0; p < PHASE_WEIGHT_COUNT; ++p) {
             if (cascade_.phase_flight_seconds(p) <= 0.0) continue;
             mgrid->set_phase(p, day_idx, flight_threads_);   // the flights below only read
-#pragma omp parallel for schedule(dynamic, 64) num_threads(flight_threads_) if (flight_threads_ > 1)
+// MSVC rejects a member in a num_threads clause: the count is copied to a local first.
+        const int flight_omp_threads_3 = flight_threads_;
+#pragma omp parallel for schedule(dynamic, 64) num_threads(flight_omp_threads_3) if (flight_omp_threads_3 > 1)
             for (int64_t k = 0; k < n; ++k) {
                 Flown& f = batch[static_cast<size_t>(k)];
                 if (f.pre_flown && f.phase < 0) cascade_step(f, p);
             }
         }
         mgrid->set_phase(HumanCompartmentGrid::kPhaseHome, day_idx);
-#pragma omp parallel for schedule(dynamic, 64) num_threads(flight_threads_) if (flight_threads_ > 1)
+// MSVC rejects a member in a num_threads clause: the count is copied to a local first.
+        const int flight_omp_threads_4 = flight_threads_;
+#pragma omp parallel for schedule(dynamic, 64) num_threads(flight_omp_threads_4) if (flight_omp_threads_4 > 1)
         for (int64_t k = 0; k < n; ++k) fly(batch[static_cast<size_t>(k)]);
         // approx: the pre-pass flew exactly the females `fly` sends to a person (both take the
         // decision from round_draw / split_draw). A disagreement is a bug, never a result.
@@ -1434,7 +1443,9 @@ void MosquitoSubmodel::cascade_feeding_pass(
             batch.back().i = next;
         }
         const int64_t n = static_cast<int64_t>(batch.size());
-#pragma omp parallel for schedule(dynamic, 64) num_threads(flight_threads_) if (flight_threads_ > 1)
+// MSVC rejects a member in a num_threads clause: the count is copied to a local first.
+        const int flight_omp_threads_5 = flight_threads_;
+#pragma omp parallel for schedule(dynamic, 64) num_threads(flight_omp_threads_5) if (flight_omp_threads_5 > 1)
         for (int64_t k = 0; k < n; ++k) fly(batch[static_cast<size_t>(k)]);
         for (const Flown& f : batch) apply(f);
     }

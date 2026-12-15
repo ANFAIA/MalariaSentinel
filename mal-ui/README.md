@@ -195,48 +195,54 @@ The last state event reports `"state":"finished"` at day 5.
 
 ## Release
 
-The release is built by `.github/workflows/mal-ui-release.yml`. The checked-in configuration keeps `bundle.active`
-false (so `run-app.sh` and `cargo build` stay as they are); the workflow merges `tauri.release.conf.json` over it, which
-turns the bundling on and packs the engine into the app.
+The release is built by `.github/workflows/mal-ui-release.yml` (MalariaSentinel, the Tauri 2 app with its C++ engine).
+The checked-in configuration keeps `bundle.active` false (so `run-app.sh` and `cargo build` stay as they are); the
+workflow merges `tauri.release.conf.json` over it, which turns the bundling on and packs the engine into the app.
 
 ### How to publish
 
 1. Push a tag `mal-ui-v<version>` (for example `mal-ui-v0.1.0`), or start the workflow by hand (Actions, *mal-ui-release*,
-   *Run workflow*, optional `version`; empty means the version of `src-tauri/tauri.conf.json`).
+   *Run workflow*, optional `version`; empty means the version of `src-tauri/tauri.conf.json`). The version of a bundle
+   must be `X.Y.Z`, or `X.Y.Z-N` with a numeric N: the Windows installer (MSI) rejects any other pre-release.
 2. The workflow builds every platform in parallel and creates a **draft** release `mal-ui-v<version>` with the bundles
-   and `SHA256SUMS.txt`. Review it and publish it by hand. A re-run uploads into the same draft; a published release
-   is never overwritten.
-
-Nothing in the workflow publishes, signs or pushes: it needs only `contents: write` in the release job.
+   and `SHA256SUMS.txt`. Review it and publish it by hand. Nothing in the workflow publishes, signs or pushes.
 
 ### What is generated
 
-| Platform | Runner | Bundles | Status |
-|---|---|---|---|
-| macOS arm64 | `macos-15` | `.dmg`, `.app.tar.gz` | mandatory |
-| macOS x64 | `macos-15-intel` | `.dmg`, `.app.tar.gz` | best effort |
-| Linux x86_64 | `ubuntu-24.04` | `.deb`, `.AppImage` | mandatory |
-| Linux arm64 | `ubuntu-24.04-arm` | `.deb`, `.AppImage` | best effort |
-| Windows x64 | `windows-2022` | `.msi`, `-setup.exe` | best effort (not verified; see Limitations) |
+| Platform | Runner | Bundles (version 0.1.0-9, rc-9 run) | Size | Build time | Status |
+|---|---|---|---|---|---|
+| macOS arm64 | `macos-15` | `.dmg`, `.app.tar.gz` | 69 MB, 67 MB | ~7 min | verified (engine loads from the bundle) |
+| macOS x64 | `macos-15` (cross-built, x86_64) | `.dmg`, `.app.tar.gz` | 74 MB, 73 MB | ~9 min | verified (loads under Rosetta) |
+| Linux x86_64 | `ubuntu-24.04` | `.deb`, `.AppImage` | 84 MB, 133 MB | ~6 min | verified (engine loads from the package) |
+| Linux arm64 | `ubuntu-24.04-arm` | `.deb`, `.AppImage` | 80 MB, 127 MB | ~7 min | verified (engine loads from the package) |
+| Windows x64 | `windows-2022` | `.msi`, `-setup.exe` | not produced | hangs | **not produced**: see Limitations |
 
-A failed best-effort job does not stop the release: the draft holds the bundles that were built. A failed mandatory job
-leaves the draft without its platform (no file for it in the draft): check the run before publishing.
+"Verified" means `mal-ui/release/verify-bundles.sh` unpacked each installer without installing it, found the engine
+library and the app executable in it, loaded the library with the platform's Python (`ctypes`, which resolves every
+dependency from the unpacked bundle) and called `mal_abm_state_abi_version`. The macOS x64 bundle is verified under
+Rosetta (`arch -x86_64 /usr/bin/python3`).
+
+The release job runs whatever the builds produced; a platform that failed has no file in the draft, so check the run
+before publishing. The Windows job is best effort: a failure does not stop the release.
 
 ### What the bundle contains
 
-- The app (`mal-ui`) with the frontend embedded.
+- The app (`MalariaSentinel`, binary `mal-ui`) with the frontend embedded. The identifier is `org.anfaia.malui`.
 - `engine/` in the resources (on macOS `Contents/Resources/engine/`): the C ABI library `libmal_abm_state_capi`
-  (`.dylib`, `.so` or `mal_abm_state_capi.dll`) with the shared libraries it needs that are not part of the system
-  (GDAL and its dependencies, netCDF, Arrow and Parquet, OpenMP on macOS and Linux), `model_constants.yaml`, the lists
-  of constants the engine reads at run time (`constants/`), and the GDAL and PROJ data folders. `mal-ui/release/stage-engine.sh`
-  builds that folder; `src/app.rs` finds it through the resource directory and sets `MAL_MODEL_CONSTANTS`,
-  `MAL_ABM_CONSTANTS_DIR`, `GDAL_DATA` and `PROJ_DATA` for the engine, unless the user set them.
+  (`.dylib`, `.so`) with the shared libraries it needs that are not part of the system, `model_constants.yaml`, the
+  lists of constants the engine reads at run time (`constants/`), and the GDAL and PROJ data folders.
+  `mal-ui/release/stage-engine.sh` builds that folder; `src/app.rs` finds it through the resource directory and sets
+  `MAL_MODEL_CONSTANTS`, `MAL_ABM_CONSTANTS_DIR`, `GDAL_DATA` and `PROJ_DATA` for the engine, unless the user set them.
+- The icon is the site's (`docs/android-chrome-512x512.png`, the largest of the site's icons), in `src-tauri/icons/`
+  (`.icns`, `.ico` and the desktop PNGs).
+
+The engine's libraries come from conda-forge on every platform (macOS osx-arm64 and osx-64, Linux and Windows from
+their own packages): Homebrew's GDAL links nearly all of Homebrew, which makes a bundle of about 950 MB.
 
 The bundle does **not** contain:
 
 - the Python workspace (`mal-core`, `malariasim`), which the configuration bridge needs (see below);
-- any dataset (`data/`, `~/.cache/malariasentinel/data`), nor the repository, the papers or the runs;
-- the pybind11 module of the engine (not built for the app).
+- any dataset (`data/`, `~/.cache/malariasentinel/data`), nor the repository, the papers or the runs.
 
 ### What the user needs besides the app
 
@@ -258,61 +264,52 @@ Environment overrides, all optional: `MAL_ABM_CAPI_LIB` (another build of the en
 
 The workflow installs them on every runner; the same list applies to a local build of the library.
 
-- macOS (Homebrew): `cmake ninja gdal netcdf apache-arrow eigen nlohmann-json cli11 libomp googletest hdf5 proj dylibbundler`.
-  The libraries are relocated with `dylibbundler` and signed (ad hoc without a signing identity).
+- macOS: Homebrew gives `cmake ninja dylibbundler`; conda-forge gives `gdal libnetcdf libarrow libparquet eigen
+  nlohmann_json gtest llvm-openmp` for the architecture (`CONDA_SUBDIR=osx-arm64` or `osx-64`). The libraries are
+  relocated with `dylibbundler` (`@loader_path`) and signed ad hoc (or with `APPLE_SIGNING_IDENTITY`).
 - Linux (apt): `libgdal-dev libnetcdf-dev libeigen3-dev nlohmann-json3-dev libgtest-dev patchelf`, Tauri's
   `libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev`, and
-  Arrow and Parquet (`libarrow-dev libparquet-dev`) from the Apache APT repository, since Ubuntu does not package them.
-  The libraries are relocated with `patchelf` (`$ORIGIN`).
-- Windows (vcpkg, best effort): `gdal netcdf-c arrow[parquet] eigen3 nlohmann-json gtest`, triplet `x64-windows-release`;
-  the DLLs of that triplet are copied next to the engine library.
+  Arrow and Parquet (`libarrow-dev libparquet-dev`) from the Apache APT repository. The libraries are relocated with
+  `patchelf` (`$ORIGIN`).
+- Windows (conda-forge via micromamba): `gdal libnetcdf libarrow libparquet eigen nlohmann_json gtest`; the DLLs of
+  `Library/bin` are copied next to the engine library.
 
 The Rust toolchain is pinned to 1.92.0 (as in `docker/Dockerfile`), Node to 24 (the frontend build runs `.ts` files),
 and the Tauri CLI to 2.13.1 (the version of the `tauri` crate in `Cargo.lock`).
 
-### Signing and notarization (not configured)
+### Signing and notarization (ad hoc on macOS, not notarized)
 
-No secret exists yet, so the bundles are unsigned: Gatekeeper and SmartScreen warn on the first launch. The build job
-has the Apple variables commented out, with the secrets they need (`APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`,
-`APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`). The Windows signing command has no slot yet.
-The workflow never uses a token beyond the release job's `contents: write`.
+No Apple or Windows signing credential exists yet. The macOS `.app` is signed **ad hoc** for the whole bundle
+(`bundle.macOS.signingIdentity` set to `"-"` in `tauri.release.conf.json`: the resources and the `engine/` libraries are
+sealed, and `codesign --verify --deep --strict` runs on the unpacked bundle in the verification step). It is not
+notarized, so Gatekeeper refuses a plain double-click on first launch. Two ways to open it:
 
-### Testing the Linux job locally
+- right-click the app and choose **Open**, then confirm; or
+- remove the quarantine attribute once: `xattr -cr /Applications/MalariaSentinel.app`.
 
-The Linux job runs in a container with `act` (`brew install act`), on the `catthehacker/ubuntu:act-24.04` image (the
-runner's Ubuntu release, linux/arm64 on Apple Silicon). Because `act` mounts the local tree, run a copy of the workflow
-without its checkout step, and with `--bind` so the container sees the repository at its host path (without it the
-build step cannot find `mal-core`). The upload step is skipped in that copy only (`if: ${{ !env.ACT }}`): act's local
-artifact service times out on upload. The bundles then stay in `mal-ui/` outputs (`dist/`, gitignored locally by
-removing it after the run). For example:
-
-```bash
-act workflow_dispatch --bind -W <copy-of-the-workflow.yml> -j build --matrix name:linux-x64 --input version=0.0.2 \
-  -P ubuntu-24.04=catthehacker/ubuntu:act-24.04 --container-architecture linux/arm64
-```
-
-The linux-arm64 entry runs the same way with `--matrix name:linux-arm64 -P ubuntu-24.04-arm=catthehacker/ubuntu:act-24.04`.
-Both passed (exit 0) with a deb and an AppImage produced. Both ran in arm64 containers, so the linux-x64 entry validates
-its steps but produces an aarch64 bundle; an x86_64 bundle needs an x86_64 runner (ubuntu-24.04).
+Without the seal, macOS reports the download as damaged ("está dañado y no se puede abrir"). Windows: SmartScreen warns on
+the first launch (unsigned). The build job has the Apple variables commented out, with the secrets they need
+(`APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`,
+`APPLE_TEAM_ID`). The Windows signing command has no slot yet.
 
 ### Limitations
 
-- The macOS and Linux bundles are unsigned, and the release is a draft that a person publishes.
-- The Windows job and the best-effort platforms (macOS x64, Linux arm64) have not run in CI yet: their steps are written
-  and linted, but not executed. The Windows build depends on vcpkg building Arrow and GDAL from source.
-- The Homebrew and apt packages are not pinned: the engine is built against whatever version the runner provides that day.
-- The macOS bundle is about 1 GB before compression: Homebrew's GDAL pulls in a large dependency tree (SFCGAL, poppler,
-  x265, ...), and the bundle carries all of it. Trimming it needs a GDAL build with fewer drivers.
-- The Rust tests (`src-tauri/tests`) are not run by the release workflow; the frontend tests are.
-- The window is a native app: the `[UI]` scenarios run only in the Linux container (see above).
-- `macos-15-intel` and `ubuntu-24.04-arm` are GitHub-hosted runner labels that depend on the account's plan and
-  availability; a missing runner makes its job fail, which the best-effort status tolerates.
+- The bundles are unsigned, and the release is a draft that a person publishes.
+- **Windows: no installer in the draft.** The engine compiles and links on `windows-2022` (conda-forge libraries) and
+  the app compiles. In the last run (rc-9) Tauri built the MSI, and the job then hung in the verification step: the
+  administrative install `msiexec /a` never returned, until the 60-minute timeout cancelled the job (in rc-8, under the old
+  150-minute timeout, an `msiexec` process was still running when the job was cancelled). The fix is to unpack the MSI and the NSIS installer with `7z` in `verify-bundles.sh` (not done: the Windows
+  iteration was stopped there). The job is best effort, so the draft has the other platforms.
+- The Windows engine uses the OpenMP 2.0 runtime of MSVC: the nested-level setting of the flights
+  (`omp_set_max_active_levels`, OpenMP 3.0) is not applied there, so the flights run on one level of threads.
+- The Linux and macOS bundles are not tested on a real desktop session: the verification loads the engine, it does
+  not start the window.
+- The app icon is the 512 px icon of the site; the bundle icons are generated from it.
+- The conda-forge and apt packages are not pinned: the engine is built against whatever version the channel gives that day.
+- Homebrew has no Intel bottles any more (Tier 3): the macOS x64 engine is cross-built on the arm64 runner from the
+  osx-64 packages of conda-forge, and `macos-15-intel` is not used.
 - The app has no auto-update.
-- Build outputs are not tied to the source files. Every run of the script rebuilds incrementally, so changes are picked
-  up, but a clean machine needs the first full build (several minutes: the C++ engine and the Rust dependencies dominate).
-- `[UI]` scenarios cannot run on macOS (see above).
+- The Rust tests (`src-tauri/tests`) are not run by the release workflow; the frontend tests are.
 - The engine prints GDAL warnings (`ERROR 1: missing [`) on stderr for some datasets; they do not stop the run.
 - A relative engine output path (`runs/...`) is resolved from the working directory: the script starts the app from the
   repository root, so outputs land in the worktree's `runs/`. Starting the binary from elsewhere moves them.
-- `--check` takes a screenshot with `screencapture`, which needs Screen Recording permission for the terminal. Without
-  it the screenshot shows only the desktop, and the check still verifies that the process stays alive.

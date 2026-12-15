@@ -2,6 +2,11 @@ cmake_minimum_required(VERSION 3.20)
 
 project(mal_abm_fast VERSION 0.1.0 LANGUAGES CXX)
 
+# MSVC declares M_PI and the other math constants only with _USE_MATH_DEFINES (GCC and Clang declare them by default).
+if(MSVC)
+    add_compile_definitions(_USE_MATH_DEFINES)
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)

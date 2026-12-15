@@ -13,7 +13,7 @@
 # Environment (optional):
 #   GDAL_DATA_SRC   the GDAL data folder of the installation (gdal-data in the bundle)
 #   PROJ_DATA_SRC   the PROJ data folder of the installation (proj.db, proj-data in the bundle)
-#   VCPKG_BIN       Windows only: the bin folder of the vcpkg installation (its DLLs are copied)
+#   DEPS_BIN        Windows only: the bin folder of the engine's dependencies (its DLLs are copied)
 #   APPLE_SIGNING_IDENTITY  macOS only: signs the bundled dylibs with it; without it they get an ad-hoc signature
 set -euo pipefail
 
@@ -28,8 +28,9 @@ case "$(uname -s)" in
   MINGW* | MSYS* | CYGWIN*) LIB_NAME=mal_abm_state_capi.dll ;;
   *) echo "error: unsupported platform $(uname -s)" >&2; exit 1 ;;
 esac
-LIB="$BUILD/src/$LIB_NAME"
-[ -f "$LIB" ] || { echo "error: $LIB not found (build the mal_abm_state_capi_shared target)" >&2; exit 1; }
+# The Visual Studio generator puts the DLL in a configuration folder (src/Release/), the others in src/.
+LIB=$(find "$BUILD/src" -name "$LIB_NAME" -type f 2>/dev/null | head -n 1)
+[ -n "$LIB" ] || { echo "error: $LIB_NAME not found under $BUILD/src (build the mal_abm_state_capi_shared target)" >&2; exit 1; }
 
 rm -rf "$STAGE"
 mkdir -p "$STAGE/constants"
@@ -82,14 +83,20 @@ bundle_linux() {
 
 bundle_macos() {
   command -v dylibbundler >/dev/null || { echo "error: dylibbundler is needed (brew install dylibbundler)" >&2; exit 1; }
-  # Copies the Homebrew dylibs (recursively) next to the library and rewrites the install names to @loader_path.
-  dylibbundler -b -x "$STAGE/$LIB_NAME" -d "$STAGE" -p @loader_path/ -cd >/dev/null
+  # Copies the dylibs (recursively) next to the library and rewrites the install names to @loader_path. Homebrew's
+  # libraries carry absolute install names; the conda-forge ones (x64 cross build) are @rpath, found in DEPS_LIB.
+  local -a search=()
+  if [ -n "${DEPS_LIB:-}" ]; then search=(-s "$DEPS_LIB"); fi
+  dylibbundler -b -x "$STAGE/$LIB_NAME" -d "$STAGE" -p @loader_path/ -cd ${search[@]+"${search[@]}"} >/dev/null
+  # The install name of each bundled library is its own file name in the bundle (@loader_path), not the build path.
+  for f in "$STAGE"/*.dylib; do install_name_tool -id "@loader_path/$(basename "$f")" "$f"; done
   # Run-path entries: dyld refuses a library that lists the same one twice (Homebrew's libgdal lists @loader_path/
-  # and dylibbundler adds it again), and an entry under /opt or /usr/local points at the build machine.
+  # and dylibbundler adds it again), and an absolute entry points at the build machine (/opt, /usr/local, the
+  # dependency prefix). The bundled libraries need only @loader_path.
   for f in "$STAGE"/*.dylib; do
     local seen=" " p
     while read -r p; do
-      if [[ "$seen" == *" $p "* || "$p" == /opt/* || "$p" == /usr/local/* ]]; then
+      if [[ "$seen" == *" $p "* || "$p" == /* ]]; then
         install_name_tool -delete_rpath "$p" "$f" 2>/dev/null || true
       else
         seen+="$p "
@@ -106,19 +113,22 @@ bundle_macos() {
       exit 1
     fi
   done
-  # The check: no reference left to the build machine (Homebrew, /usr/local), only system libraries.
+  # The check: every install name is either a system library or a bundled one (@loader_path); nothing is left
+  # that points at the build machine or at a library that was not copied.
   for f in "$STAGE"/*.dylib; do
-    if otool -L "$f" | tail -n +2 | awk '{print $1}' | grep -E '^/(opt|usr/local)/' ; then
-      echo "error: $f still refers to a build-machine path" >&2
+    bad=$(otool -L "$f" | tail -n +2 | awk 'NF { print $1 }' | grep -vE '^(/usr/lib/|/System/|@loader_path/)' || true)
+    if [ -n "$bad" ]; then
+      echo "error: $f refers to a library outside the system and the bundle:" >&2
+      while IFS= read -r line; do echo "  $line" >&2; done <<<"$bad"
       exit 1
     fi
   done
 }
 
 bundle_windows() {
-  [ -n "${VCPKG_BIN:-}" ] && [ -d "$VCPKG_BIN" ] || { echo "error: VCPKG_BIN must name the vcpkg bin folder" >&2; exit 1; }
+  [ -n "${DEPS_BIN:-}" ] && [ -d "$DEPS_BIN" ] || { echo "error: DEPS_BIN must name the bin folder of the dependencies" >&2; exit 1; }
   # Windows searches a DLL's dependencies next to the executable and in PATH; the copies sit next to the library.
-  cp "$VCPKG_BIN"/*.dll "$STAGE/"
+  cp "$DEPS_BIN"/*.dll "$STAGE/"
 }
 
 case "$(uname -s)" in
