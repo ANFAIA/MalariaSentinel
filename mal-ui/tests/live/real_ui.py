@@ -430,6 +430,9 @@ class UiDriver:
         """Presses "pause". When it is not offered (already paused or finished) there is nothing to press (L13)."""
         if self._offered("pause"):
             self._click(self._by_label("pause"))
+            # the click is answered by the app a moment later: return once the page no longer says "running"
+            # (pausing, or already paused), so a check made right after sees the pause that was asked for
+            self._wait(lambda s: s["state"] != "running", 5.0, "the page to answer the pause")
 
     @traced("ui.wait_until_day_beyond")
     def wait_until_day_beyond(self, n: int, timeout: float = DEFAULT_TIMEOUT_S) -> None:
