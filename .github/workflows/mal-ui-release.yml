@@ -94,31 +94,24 @@ jobs:
 
       # --- Native dependencies of the engine (CMakeLists: GDAL, netCDF, Arrow/Parquet, Eigen, nlohmann-json, GTest,
       # OpenMP) and of Tauri (Linux: WebKitGTK and friends). Versions are the ones the runner's package manager gives.
-      - name: Dependencies (macOS arm64)
-        if: runner.os == 'macOS' && matrix.arch == 'arm64'
-        run: |
-          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
-          brew install cmake ninja gdal netcdf apache-arrow eigen nlohmann-json cli11 libomp googletest hdf5 proj dylibbundler
-          {
-            printf 'CMAKE_PREFIX_PATH=%s\n' "$(for p in gdal eigen nlohmann-json cli11 libomp apache-arrow netcdf googletest hdf5 proj; do printf '%s;' "$(brew --prefix "$p")"; done)"
-            printf 'GDAL_DATA_SRC=%s\n' "$(brew --prefix gdal)/share/gdal"
-            printf 'PROJ_DATA_SRC=%s\n' "$(brew --prefix proj)/share/proj"
-          } >> "$GITHUB_ENV"
-
-      - name: Micromamba (macOS x64)
-        if: runner.os == 'macOS' && matrix.arch == 'x64'
+      # macOS: the libraries are the conda-forge packages of the architecture (osx-arm64 or osx-64), not Homebrew's:
+      # Homebrew's GDAL links nearly all of Homebrew (about 350 dylibs, ~950 MB in the bundle); conda-forge's is small.
+      # Homebrew only gives the build tools. The x64 engine is linked for x86_64 on this arm64 runner.
+      - name: Micromamba (macOS)
+        if: runner.os == 'macOS'
         uses: mamba-org/setup-micromamba@add3a49764cedee8ee24e82dfde87f5bc2914462 # v2.0.7
         with:
           init-shell: bash
 
-      - name: Dependencies (macOS x64, cross-built)
-        if: runner.os == 'macOS' && matrix.arch == 'x64'
+      - name: Dependencies (macOS)
+        if: runner.os == 'macOS'
+        env:
+          CONDA_SUBDIR: ${{ matrix.arch == 'x64' && 'osx-64' || 'osx-arm64' }}
         run: |
           export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
-          # The build tools run natively; the libraries are x86_64 (CONDA_SUBDIR) and the engine is linked for x86_64.
           brew install cmake ninja dylibbundler
-          PREFIX=$RUNNER_TEMP/engine-deps-x64
-          CONDA_SUBDIR=osx-64 micromamba create --yes --override-channels --channel-priority strict -c conda-forge \
+          PREFIX=$RUNNER_TEMP/engine-deps
+          micromamba create --yes --override-channels --channel-priority strict -c conda-forge \
             --prefix "$PREFIX" gdal libnetcdf libarrow libparquet eigen nlohmann_json gtest llvm-openmp
           {
             printf 'CMAKE_PREFIX_PATH=%s\n' "$PREFIX"
@@ -241,8 +234,8 @@ jobs:
           find "$BUNDLE" -maxdepth 2 -type f \
             \( -name '*.dmg' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.msi' -o -name '*-setup.exe' \) \
             -exec cp {} dist/ \;
-          if [ -d "$BUNDLE/macos/mal-ui.app" ]; then
-            tar -C "$BUNDLE/macos" -czf "dist/mal-ui_${VERSION}_${{ matrix.name }}.app.tar.gz" mal-ui.app
+          if [ -d "$BUNDLE/macos/MalariaSentinel.app" ]; then
+            tar -C "$BUNDLE/macos" -czf "dist/MalariaSentinel_${VERSION}_${{ matrix.name }}.app.tar.gz" MalariaSentinel.app
           fi
           if [ -z "$(ls -A dist)" ]; then
             echo "::error::no bundle was produced in $BUNDLE"
