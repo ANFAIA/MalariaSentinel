@@ -12,7 +12,7 @@ Hoy cada consumidor lee por una vía distinta y el harness de escenarios lanza e
 
 Siglas: ABM modelo basado en agentes; API interfaz de programación; CLI interfaz de línea de comandos; COG GeoTIFF optimizado para la nube (estado en disco); EIP periodo de incubación extrínseco; EGM y ATDD, los métodos de diseño de este documento; ITN/IRS mosquiteros e insecticida residual (no existen en el modelo); DSL vocabulario de pruebas (§8). "Capa 1/2/3/4" son las capas de ATDD: escenarios, vocabulario, controladores y simuladores, y sistema real.
 
-Material de apoyo en esta carpeta: `p0-inventario-fuentes.md`; `catalogo/01…10` (catálogo del ABM por familia y efecto de editar cada campo; salida de agentes, verificada por muestreo donde se indica); `analisis-escenarios.md` e `informes-escenarios/` (revisión de los 32 escenarios actuales).
+Material de apoyo en esta carpeta: `p0-inventario-fuentes.md`; `catalogo/01…10` (catálogo del ABM por familia y efecto de editar cada campo; salida de agentes, verificada por muestreo donde se indica); `analisis-escenarios.md` (revisión de los 32 escenarios actuales; los informes por escenario, salida de agentes, se retiraron de la carpeta y quedan en el historial de git, commit `fe0e8ea`).
 
 ## 2. Glosario
 

@@ -7,7 +7,7 @@ Fecha: 2026-12-09 · Base analizada: rama `sim/integracion-individualizacion` (H
 - 32 escenarios: E00–E22, E24–E28, E-DF, E40–E42 (E23 no existe).
 - Para cada uno: qué debería medir según `catalog.yaml`, qué mide en la práctica (spec JSON, harness, tests) y qué se ve en el GIF.
 - Un subagente Haiku por escenario con el mismo prompt, en dos rondas. La primera ronda miró sobre todo el primer fotograma; la segunda pidió primer, medio y último fotograma y lectura de código.
-- Los informes completos están en `informes-escenarios/` (uno por escenario).
+- Los informes completos por escenario (uno por escenario, salida de agentes) se retiraron de la carpeta al cerrar el plan; quedan en el historial de git de la rama, en `docs/plans/completed/abm-state-api/informes-escenarios/` (último commit con ellos: `fe0e8ea`).
 - **Fiabilidad:** el contenido de los informes es salida de agentes y no está verificado, salvo lo que aquí se cita con fichero y línea (comprobado en el código).
 - GIF solo existe para E00–E19 (más variantes de E10 y E27). El resto se revisó por informes JSON y tests.
 
