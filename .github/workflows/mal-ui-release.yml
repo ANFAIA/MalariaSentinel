@@ -44,10 +44,15 @@ jobs:
         include:
           - name: macos-arm64
             os: macos-15
+            arch: arm64
             bundles: app,dmg
             best_effort: false
+          # Cross-built on the arm64 runner: Homebrew has no Intel bottles any more (Tier 3), so the libraries are the
+          # osx-64 packages of conda-forge and the app is built for x86_64-apple-darwin (see the steps marked x64).
           - name: macos-x64
-            os: macos-15-intel
+            os: macos-15
+            arch: x64
+            target: x86_64-apple-darwin
             bundles: app,dmg
             best_effort: true
           - name: linux-x64
@@ -68,9 +73,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        env:
+          # Windows (protectNTFS) refuses the tracked paths with a colon in their name (:memory:.ses, one file of
+          # papers/) even when a sparse checkout leaves them out. The build does not need them: papers/ and that file
+          # are excluded from the checkout on every runner, and with the check off git writes nothing for them.
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: core.protectNTFS
+          GIT_CONFIG_VALUE_0: "false"
         with:
-          # Windows cannot hold the tracked paths with a colon in their name (:memory:.ses, one file of papers/), and
-          # the build does not need them: papers/ and that file are left out of the checkout on every runner.
           sparse-checkout: |
             /*
             !/papers/
@@ -97,8 +107,8 @@ jobs:
 
       # --- Native dependencies of the engine (CMakeLists: GDAL, netCDF, Arrow/Parquet, Eigen, nlohmann-json, GTest,
       # OpenMP) and of Tauri (Linux: WebKitGTK and friends). Versions are the ones the runner's package manager gives.
-      - name: Dependencies (macOS)
-        if: runner.os == 'macOS'
+      - name: Dependencies (macOS arm64)
+        if: runner.os == 'macOS' && matrix.arch == 'arm64'
         run: |
           export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
           brew install cmake ninja gdal netcdf apache-arrow eigen nlohmann-json cli11 libomp googletest hdf5 proj dylibbundler
@@ -106,6 +116,28 @@ jobs:
             printf 'CMAKE_PREFIX_PATH=%s\n' "$(for p in gdal eigen nlohmann-json cli11 libomp apache-arrow netcdf googletest hdf5 proj; do printf '%s;' "$(brew --prefix "$p")"; done)"
             printf 'GDAL_DATA_SRC=%s\n' "$(brew --prefix gdal)/share/gdal"
             printf 'PROJ_DATA_SRC=%s\n' "$(brew --prefix proj)/share/proj"
+          } >> "$GITHUB_ENV"
+
+      - name: Micromamba (macOS x64)
+        if: runner.os == 'macOS' && matrix.arch == 'x64'
+        uses: mamba-org/setup-micromamba@add3a49764cedee8ee24e82dfde87f5bc2914462 # v2.0.7
+        with:
+          init-shell: bash
+
+      - name: Dependencies (macOS x64, cross-built)
+        if: runner.os == 'macOS' && matrix.arch == 'x64'
+        run: |
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          # The build tools run natively; the libraries are x86_64 (CONDA_SUBDIR) and the engine is linked for x86_64.
+          brew install cmake ninja dylibbundler
+          PREFIX=$RUNNER_TEMP/engine-deps-x64
+          CONDA_SUBDIR=osx-64 micromamba create --yes --override-channels --channel-priority strict -c conda-forge \
+            --prefix "$PREFIX" gdal libnetcdf libarrow libparquet eigen nlohmann_json gtest libomp
+          {
+            printf 'CMAKE_PREFIX_PATH=%s\n' "$PREFIX"
+            printf 'DEPS_LIB=%s\n' "$PREFIX/lib"
+            printf 'GDAL_DATA_SRC=%s\n' "$PREFIX/share/gdal"
+            printf 'PROJ_DATA_SRC=%s\n' "$PREFIX/share/proj"
           } >> "$GITHUB_ENV"
 
       - name: Dependencies (Linux)
@@ -156,9 +188,12 @@ jobs:
         uses: dtolnay/rust-toolchain@8cab4547655b62d0ed0d7dbbfdf65b310593c75c # 1.92.0
         with:
           toolchain: 1.92.0
+          targets: ${{ matrix.target }}
 
       # --- The engine: the shared library the app loads with libloading (mal_abm_state_capi).
       - name: Engine (C ABI library)
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
         run: |
           ABM=mal-core/src/mal_core/abm
           BUILD="$RUNNER_TEMP/engine-build"
@@ -168,6 +203,7 @@ jobs:
           else
             ARGS+=(-G Ninja)
           fi
+          if [ "$TARGET_ARCH" = x64 ]; then ARGS+=(-DCMAKE_OSX_ARCHITECTURES=x86_64); fi
           if [ -n "${CMAKE_PREFIX_PATH:-}" ]; then ARGS+=(-DCMAKE_PREFIX_PATH="$CMAKE_PREFIX_PATH"); fi
           cmake -S "$ABM" -B "$BUILD" "${ARGS[@]}"
           cmake --build "$BUILD" --config Release --target mal_abm_state_capi_shared --parallel
@@ -188,6 +224,7 @@ jobs:
         working-directory: mal-ui/src-tauri
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
+          RUST_TARGET: ${{ matrix.target }}
           # --- Signing and notarization, NOT configured (no secrets exist yet). When they do, uncomment and add
           # the secrets in the repository settings. Tauri signs and notarizes when these variables are set:
           #   APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}                   # base64 of the Developer ID .p12
@@ -201,14 +238,18 @@ jobs:
           # Windows: a `bundle.windows.signCommand` (Azure Trusted Signing or signtool with a certificate from
           # WINDOWS_CERTIFICATE / WINDOWS_CERTIFICATE_PASSWORD) would go in a release overlay file; not configured.
         run: |
-          npx --yes --package @tauri-apps/cli@2.13.1 tauri build \
+          TARGET_ARGS=()
+          if [ -n "$RUST_TARGET" ]; then TARGET_ARGS=(--target "$RUST_TARGET"); fi
+          npx --yes --package @tauri-apps/cli@2.13.1 tauri build "${TARGET_ARGS[@]}" \
             --bundles "${{ matrix.bundles }}" \
             --config tauri.release.conf.json \
             --config "{\"version\": \"$VERSION\"}"
 
       - name: Collect the bundles
+        env:
+          RUST_TARGET: ${{ matrix.target }}
         run: |
-          BUNDLE=mal-ui/src-tauri/target/release/bundle
+          BUNDLE=mal-ui/src-tauri/target/${RUST_TARGET:+$RUST_TARGET/}release/bundle
           mkdir -p dist
           find "$BUNDLE" -maxdepth 2 -type f \
             \( -name '*.dmg' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.msi' -o -name '*-setup.exe' \) \
@@ -225,7 +266,8 @@ jobs:
       # Unpacks each installer (no installation) and loads the engine library from it: see the script.
       - name: Verify the bundles
         env:
-          PYTHON: ${{ runner.os == 'Windows' && 'python' || 'python3' }}
+          # The x64 bundles are loaded by an x86_64 interpreter (Rosetta); the others by the runner's Python.
+          PYTHON: ${{ runner.os == 'Windows' && 'python' || (matrix.arch == 'x64' && 'arch -x86_64 /usr/bin/python3' || 'python3') }}
         run: mal-ui/release/verify-bundles.sh dist
 
       - name: Upload the bundles

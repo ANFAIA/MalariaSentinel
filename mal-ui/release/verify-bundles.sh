@@ -8,11 +8,12 @@
 #
 # Usage:   mal-ui/release/verify-bundles.sh <dist-dir>
 # Environment (optional):
-#   PYTHON  the Python interpreter that loads the library (default python3; `python` on Windows)
+#   PYTHON  the command that runs the Python which loads the library, may have words (default python3; `python` on
+#           Windows; `arch -x86_64 /usr/bin/python3` for the x64 bundles of macOS, loaded under Rosetta)
 set -euo pipefail
 
 DIST=${1:?usage: verify-bundles.sh <dist-dir>}
-PY=${PYTHON:-python3}
+read -r -a PYCMD <<<"${PYTHON:-python3}"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
@@ -57,7 +58,7 @@ check() { # <bundle name> <folder>: the engine loads from the unpacked bundle an
   if [ -z "$lib" ]; then echo "FAIL $name: no engine library inside"; return 1; fi
   app=$(find "$dir" -type f \( -name mal-ui -o -name mal-ui.exe \) | head -n 1)
   if [ -z "$app" ]; then echo "FAIL $name: no mal-ui executable inside"; return 1; fi
-  if ! abi=$("$PY" -I -c 'import ctypes, sys; print(ctypes.CDLL(sys.argv[1]).mal_abm_state_abi_version())' "$lib" 2>"$WORK/load.err"); then
+  if ! abi=$("${PYCMD[@]}" -I -c 'import ctypes, sys; print(ctypes.CDLL(sys.argv[1]).mal_abm_state_abi_version())' "$lib" 2>"$WORK/load.err"); then
     echo "FAIL $name: the engine library does not load (${lib#"$dir"/}):"
     cat "$WORK/load.err"
     return 1

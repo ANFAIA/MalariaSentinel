@@ -83,14 +83,18 @@ bundle_linux() {
 
 bundle_macos() {
   command -v dylibbundler >/dev/null || { echo "error: dylibbundler is needed (brew install dylibbundler)" >&2; exit 1; }
-  # Copies the Homebrew dylibs (recursively) next to the library and rewrites the install names to @loader_path.
-  dylibbundler -b -x "$STAGE/$LIB_NAME" -d "$STAGE" -p @loader_path/ -cd >/dev/null
+  # Copies the dylibs (recursively) next to the library and rewrites the install names to @loader_path. Homebrew's
+  # libraries carry absolute install names; the conda-forge ones (x64 cross build) are @rpath, found in DEPS_LIB.
+  local -a search=()
+  if [ -n "${DEPS_LIB:-}" ]; then search=(-s "$DEPS_LIB"); fi
+  dylibbundler -b -x "$STAGE/$LIB_NAME" -d "$STAGE" -p @loader_path/ -cd ${search[@]+"${search[@]}"} >/dev/null
   # Run-path entries: dyld refuses a library that lists the same one twice (Homebrew's libgdal lists @loader_path/
-  # and dylibbundler adds it again), and an entry under /opt or /usr/local points at the build machine.
+  # and dylibbundler adds it again), and an absolute entry points at the build machine (/opt, /usr/local, the
+  # dependency prefix). The bundled libraries need only @loader_path.
   for f in "$STAGE"/*.dylib; do
     local seen=" " p
     while read -r p; do
-      if [[ "$seen" == *" $p "* || "$p" == /opt/* || "$p" == /usr/local/* ]]; then
+      if [[ "$seen" == *" $p "* || "$p" == /* ]]; then
         install_name_tool -delete_rpath "$p" "$f" 2>/dev/null || true
       else
         seen+="$p "
@@ -107,10 +111,11 @@ bundle_macos() {
       exit 1
     fi
   done
-  # The check: no reference left to the build machine (Homebrew, /usr/local), only system libraries.
+  # The check: every install name is either a system library or a bundled one (@loader_path); nothing is left
+  # that points at the build machine or at a library that was not copied.
   for f in "$STAGE"/*.dylib; do
-    if otool -L "$f" | tail -n +2 | awk '{print $1}' | grep -E '^/(opt|usr/local)/' ; then
-      echo "error: $f still refers to a build-machine path" >&2
+    if otool -L "$f" | tail -n +2 | awk '{print $1}' | grep -vE '^(/usr/lib/|/System/|@loader_path/)' ; then
+      echo "error: $f refers to a library outside the system and the bundle (listed above)" >&2
       exit 1
     fi
   done
