@@ -19,7 +19,6 @@ use std::time::{Duration, Instant};
 pub const R_ACTIVE: &str = "a simulation is already active";
 pub const R_PASSED: &str = "the day has passed";
 pub const R_POPULATION: &str = "population limit exceeded";
-pub const R_PEOPLE: &str = "people cannot be removed";
 pub const R_OUTSIDE: &str = "position outside the cell";
 
 /// The longest `close` waits for the advance to end after asking it to stop (a day of computation at most).
@@ -259,7 +258,6 @@ fn read_map(engine: &Engine) -> Result<Value, AbiError> {
 fn edit_reason(e: &AbiError) -> String {
     match e.token.as_str() {
         "POPULATION_MAX" => R_POPULATION.to_string(),
-        "REMOVE_NOT_SUPPORTED" => R_PEOPLE.to_string(),
         "OUT_OF_MAP" => R_OUTSIDE.to_string(),
         "WRONG_VALUE" | "WRONG_TYPE" => format!("the value is not valid: {}", e.message),
         "READ_ONLY" => format!("the constant cannot be changed now: {}", e.message),
@@ -831,7 +829,7 @@ impl Backend {
     }
 
     /// `remove_individual {kind, id}`: one accepted removal is one entry of the changes (target `remove`, value = id).
-    /// A person cannot be removed: the engine refuses it and the page says so (L40).
+    /// A person is removed for good like the others: the others of its cell keep their ids (L40).
     pub fn remove_individual(&self, kind: &str, id: i64) -> Value {
         let (engine, day) = match self.editable() {
             Ok(v) => v,
@@ -1119,7 +1117,7 @@ mod plan_edit_tests {
     fn one_field_at_a_time_and_only_the_fields_the_engine_edits() {
         assert_eq!(plan_edit("person", &json!({"state": "exposed", "home_cell": [1, 1]})).unwrap_err(), err_json("one field is changed at a time", None));
         assert_eq!(plan_edit("person", &json!({})).unwrap_err(), err_json("one field is changed at a time", None));
-        // the sex and the id of a mosquito are fixed; a person cannot be removed (a different refusal, L40)
+        // the sex and the id of a mosquito are fixed
         assert_eq!(plan_edit("mosquito", &json!({"sex": "male"})).unwrap_err(), err_json("this field cannot be edited", Some("sex")));
         assert_eq!(plan_edit("pool", &json!({"gonotrophic_state": "fed"})).unwrap_err(), err_json("this field cannot be edited", Some("gonotrophic_state")));
         assert_eq!(plan_edit("cohorte", &json!({"n": 3})).unwrap_err(), err_json("this kind of individual cannot be edited", Some("kind")));

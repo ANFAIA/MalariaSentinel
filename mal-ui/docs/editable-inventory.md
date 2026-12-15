@@ -507,7 +507,7 @@ Lo que el motor admite (`mal-core/src/mal_core/abm/src/state_entities.cpp`: `add
 | persona | `state` | sí | sí (select) | sí | L39 |
 | persona | `home_cell` (mover; id nuevo, plan D15) | sí | no | sí (fila y columna) | L54 |
 | persona | `sex`, `home_x_m`, `home_y_m`, `cell` | no (ver §4: el motor ignora las claves que no reconoce) | no | no | — |
-| persona | quitar | no (`REMOVE_NOT_SUPPORTED`) | sí, se rechaza | sí, se rechaza | L40 |
+| persona | quitar | sí (desde 2026-12-15, enmienda de L40: sin renumerar a las demás) | sí, se rechaza | sí | L40 |
 | cohorte | `n` (número de individuos) | sí | no | no (pendiente) | — |
 | cohorte | quitar (pone `n` a 0) | sí | no | no (pendiente) | — |
 | enjambre | `capacity`, `pos_x_m`, `pos_y_m`, `assign` | sí | no | no (pendiente) | — |

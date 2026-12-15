@@ -384,7 +384,6 @@ class BindingStateApi(EmptyStateApi):
         "RUN_ENDED": "la simulación terminó", "NOT_FOUND": "no existe", "DAY_UNAVAILABLE": "ese día ya no está disponible", "OUT_OF_MAP": "fuera del mapa",
         "IMMUTABLE_FIELD": "campo no editable", "DERIVED_FIELD": "campo derivado", "WRONG_TYPE": "tipo equivocado",
         "CAPACITY_EXCEEDED": "capacidad superada", "READ_ONLY": "solo lectura",
-        "REMOVE_NOT_SUPPORTED": "no se permite quitar personas",
         "CONSTANT_NOT_DELETABLE": "las constantes no se borran",
     }
 

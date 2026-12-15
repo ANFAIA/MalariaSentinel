@@ -126,6 +126,7 @@ void HumanCompartmentGrid::init(
 
     soa_.clear();
     individuals_set_ = false;
+    next_slot_.assign(static_cast<size_t>(n_cells), 0u);
     soa_.reserve(static_cast<size_t>(total));
     for (int64_t c = 0; c < n_cells; ++c) {
         const int64_t n = count[static_cast<size_t>(c)];
@@ -136,6 +137,7 @@ void HumanCompartmentGrid::init(
         const double y0 = static_cast<double>(h_ - 1 - row) * cell_m_;
         const int64_t n_inf = static_cast<int64_t>(
             std::llround(static_cast<double>(n) * init_prev));
+        next_slot_[static_cast<size_t>(c)] = static_cast<uint32_t>(n);
         for (int64_t slot = 0; slot < n; ++slot) {
             const int64_t id = (c << 32) | slot;
             double u, v;
@@ -187,13 +189,21 @@ void HumanCompartmentGrid::reseed_uniform(double initial_prevalence, int32_t inf
 }
 
 void HumanCompartmentGrid::set_individuals(const std::vector<HumanSeed>& people) {
+    place_individuals_(people, false);
+}
+
+void HumanCompartmentGrid::replace_individuals(const std::vector<HumanSeed>& people) {
+    place_individuals_(people, true);
+}
+
+void HumanCompartmentGrid::place_individuals_(const std::vector<HumanSeed>& people, bool keep_slots) {
     if (h_ <= 0 || w_ <= 0) {
-        throw std::runtime_error("HumanCompartmentGrid::set_individuals: init() first");
+        throw std::runtime_error("HumanCompartmentGrid: the people are set after init()");
     }
     const double width_m  = static_cast<double>(w_) * cell_m_;
     const double height_m = static_cast<double>(h_) * cell_m_;
 
-    struct Placed { int64_t cell; size_t order; };
+    struct Placed { int64_t cell; int64_t id; size_t order; };
     std::vector<Placed> placed;
     placed.reserve(people.size());
     for (size_t k = 0; k < people.size(); ++k) {
@@ -206,23 +216,47 @@ void HumanCompartmentGrid::set_individuals(const std::vector<HumanSeed>& people)
         }
         const int32_t col = static_cast<int32_t>(p.x / cell_m_);
         const int32_t row = h_ - 1 - static_cast<int32_t>(p.y / cell_m_);
-        placed.push_back({static_cast<int64_t>(row) * w_ + col, k});
+        placed.push_back({static_cast<int64_t>(row) * w_ + col, p.id, k});
     }
-    // Cell-major, declaration order inside a cell.
-    std::stable_sort(placed.begin(), placed.end(),
-                     [](const Placed& a, const Placed& b) { return a.cell < b.cell; });
+
+    // The counters are worked on a copy: a refused list leaves the grid, its counters included, as it was.
+    std::vector<uint32_t> next = keep_slots ? next_slot_ : std::vector<uint32_t>(next_slot_.size(), 0u);
+    // First the ids that are kept, so that no new person takes the slot of one of them.
+    for (Placed& pl : placed) {
+        if (pl.id < 0) continue;
+        if ((pl.id >> 32) != pl.cell) {
+            throw std::runtime_error("HumanCompartmentGrid: the id " + std::to_string(pl.id) +
+                                     " is not the id of its cell");
+        }
+        const uint32_t slot = static_cast<uint32_t>(pl.id & 0xffffffffLL);
+        uint32_t& n = next[static_cast<size_t>(pl.cell)];
+        if (slot >= n) n = slot + 1u;
+    }
+    // Then the new people, in declaration order, each one the next slot of its cell.
+    for (Placed& pl : placed) {
+        if (pl.id >= 0) continue;
+        uint32_t& n = next[static_cast<size_t>(pl.cell)];
+        pl.id = (pl.cell << 32) | static_cast<int64_t>(n);
+        ++n;
+    }
+    // Cell-major, ids ascending inside a cell (the order of the slots).
+    std::stable_sort(placed.begin(), placed.end(), [](const Placed& a, const Placed& b) {
+        return a.cell != b.cell ? a.cell < b.cell : a.id < b.id;
+    });
+    for (size_t k = 1; k < placed.size(); ++k) {
+        if (placed[k].id == placed[k - 1].id) {
+            throw std::runtime_error("HumanCompartmentGrid: the id " + std::to_string(placed[k].id) + " is given twice");
+        }
+    }
+    next_slot_ = std::move(next);
 
     soa_.clear();
     soa_.reserve(people.size());
     male_declared_.assign(people.size(), 0);
     individuals_set_ = true;
-    int64_t prev_cell = -1;
-    int64_t slot = 0;
     for (const Placed& pl : placed) {
-        slot = (pl.cell == prev_cell) ? slot + 1 : 0;
-        prev_cell = pl.cell;
         const HumanSeed& p = people[pl.order];
-        soa_.human_id.push_back((pl.cell << 32) | slot);
+        soa_.human_id.push_back(pl.id);
         soa_.cell_id.push_back(static_cast<int32_t>(pl.cell));
         soa_.home_x.push_back(static_cast<float>(p.x));
         soa_.home_y.push_back(static_cast<float>(p.y));

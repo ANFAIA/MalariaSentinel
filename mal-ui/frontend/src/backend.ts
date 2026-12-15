@@ -100,7 +100,6 @@ export const REASONS = {
   dayPassed: "the day has passed",
   populationLimit: "population limit exceeded",
   outside: "position outside the cell",
-  people: "people cannot be removed",
 } as const;
 
 /** One field of an individual to change (`edit_individual`). Positions are `{cell, at}`: `at` = [fx, fy] fractions of the cell. */
@@ -418,7 +417,6 @@ export class MockBackend implements Backend {
 
   async removeIndividual(kind: string, id: number): Promise<Reply> {
     if (!this.#isEditable()) return fail("the simulation is running");
-    if (kind === "person") return fail(REASONS.people);
     this.#changes.push({ day: this.#day, kind, target: "remove", value: id });
     return { ok: true };
   }

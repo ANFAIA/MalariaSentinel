@@ -92,6 +92,14 @@ test("mock: continue until N ends paused on N; until <= day is rejected", async 
   assert.equal((await b.continueRun(2)).ok, false);
 });
 
+test("mock: removing a person is accepted and recorded as a change (L40)", async () => {
+  const b = new MockBackend({ tickMs: 0 });
+  await b.launch(opts());
+  assert.deepEqual(await b.removeIndividual("person", 7), { ok: true });
+  assert.deepEqual((await b.getState()).changes.at(-1), { day: 0, kind: "person", target: "remove", value: 7 });
+  await b.close();
+});
+
 test("mock: map totals equal the summary adults", async () => {
   const b = new MockBackend({ tickMs: 0 });
   let last: SimUpdate | null = null;

@@ -7,6 +7,7 @@
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <set>
 #include <vector>
 
@@ -134,6 +135,119 @@ TEST(HumanIndividuals, ScenarioPeopleReplaceThePopulationAtTheirPositions) {
 
     HumanSeed out; out.x = 20000; out.y = 0;
     EXPECT_THROW(grid.set_individuals({out}), std::runtime_error);
+}
+
+// -- stable ids (plan abm-en-directo L38-L40, L54) ---------------------------
+
+// The people of the grid as seeds, keeping their ids; `drop` (an id) is left out.
+std::vector<HumanSeed> seeds_of(const HumanCompartmentGrid& g, int64_t drop = -1) {
+    std::vector<HumanSeed> v;
+    const HumanSoA& s = g.people();
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (s.human_id[i] == drop) continue;
+        HumanSeed p;
+        p.id = s.human_id[i];
+        p.x = s.home_x[i]; p.y = s.home_y[i];
+        p.state = static_cast<HumanState>(s.state[i]);
+        p.timer_days = s.timer[i];
+        p.male = -1;                       // the pure function gives the sex again (same value as before)
+        v.push_back(p);
+    }
+    return v;
+}
+
+TEST(HumanIndividuals, ReplaceKeepsTheIdsOfTheOthersAndRemovedSlotsAreNotGivenAgain) {
+    HumanCompartmentGrid g;
+    g.init(1, 2, {4.0f, 3.0f}, 5, 5, 5, false, 0.0, 1000.0, 9);
+    const std::vector<int64_t> before(g.people().human_id.begin(), g.people().human_id.end());
+
+    const int64_t gone = (int64_t{0} << 32) | 1;          // slot 1 of cell 0
+    g.replace_individuals(seeds_of(g, gone));
+    EXPECT_EQ(g.n_people(), 6);
+    EXPECT_TRUE(g.validate_invariants());
+    std::set<int64_t> ids(g.people().human_id.begin(), g.people().human_id.end());
+    EXPECT_EQ(ids.count(gone), 0u);
+    for (int64_t id : before) if (id != gone) EXPECT_EQ(ids.count(id), 1u) << id;
+
+    // A new person in cell 0 takes slot 4 (the next one), never the slot of the removed person.
+    HumanSeed fresh; fresh.x = 500.0; fresh.y = 500.0;
+    auto seeds = seeds_of(g);
+    seeds.push_back(fresh);
+    g.replace_individuals(seeds);
+    EXPECT_TRUE(g.validate_invariants());
+    std::set<int64_t> after(g.people().human_id.begin(), g.people().human_id.end());
+    EXPECT_EQ(after.count((int64_t{0} << 32) | 4), 1u);
+    EXPECT_EQ(after.count(gone), 0u);
+}
+
+TEST(HumanIndividuals, MovedOrNewPersonTakesTheNextSlotOfItsCellAndNobodyIsRenumbered) {
+    HumanCompartmentGrid g;
+    g.init(1, 2, {3.0f, 2.0f}, 5, 5, 5, false, 0.0, 1000.0, 9);
+    // Person slot 0 of cell 0 moves to cell 1 (a new id there); the others of cell 0 keep theirs.
+    auto seeds = seeds_of(g, (int64_t{0} << 32) | 0);
+    HumanSeed moved; moved.x = 1500.0; moved.y = 500.0; moved.id = -1;
+    seeds.push_back(moved);
+    g.replace_individuals(seeds);
+    EXPECT_TRUE(g.validate_invariants());
+    std::set<int64_t> ids(g.people().human_id.begin(), g.people().human_id.end());
+    EXPECT_EQ(ids.count((int64_t{0} << 32) | 1), 1u);
+    EXPECT_EQ(ids.count((int64_t{0} << 32) | 2), 1u);
+    EXPECT_EQ(ids.count((int64_t{1} << 32) | 2), 1u);     // cell 1 had slots 0 and 1: the mover takes 2
+    EXPECT_EQ(ids.count((int64_t{0} << 32) | 0), 0u);     // the old id is not given again
+    EXPECT_EQ(g.pop_at(0, 0), 2.0);
+    EXPECT_EQ(g.pop_at(0, 1), 3.0);
+}
+
+TEST(HumanIndividuals, ReplaceRefusesADuplicateIdOrAnIdOfAnotherCell) {
+    HumanCompartmentGrid g;
+    g.init(1, 2, {2.0f, 2.0f}, 5, 5, 5, false, 0.0, 1000.0, 9);
+    HumanSeed a; a.x = 100.0; a.y = 100.0; a.id = (int64_t{0} << 32) | 0;
+    HumanSeed b = a; b.x = 200.0;
+    EXPECT_THROW(g.replace_individuals({a, b}), std::runtime_error);
+    HumanSeed wrong; wrong.x = 1500.0; wrong.y = 100.0; wrong.id = (int64_t{0} << 32) | 0;   // cell 1 with an id of cell 0
+    EXPECT_THROW(g.replace_individuals({wrong}), std::runtime_error);
+}
+
+TEST(HumanIndividuals, MobilityOfTheOthersDoesNotChangeWhenSomeoneIsRemoved) {
+    // The mobility reads (seed, human_id, sex): the people who stay must keep the same answers (plan L1/L4/L10).
+    MobilityConfig cfg;
+    cfg.out_radius_person_m = 300.0f;
+    cfg.male_fraction_default = 0.5f;
+    for (int ph = 0; ph < kMobilityPhases; ++ph) {
+        cfg.out_fraction[ph][0] = 0.4f;
+        cfg.out_fraction[ph][1] = 0.6f;
+        cfg.indoor_fraction[ph] = 0.5f;
+    }
+    HumanCompartmentGrid g;
+    g.init(2, 2, {20.0f, 20.0f, 20.0f, 20.0f}, 5, 5, 5, false, 0.0, 1000.0, 77);
+    g.set_mobility(cfg);
+
+    const int64_t gone = (int64_t{1} << 32) | 3;
+    struct Answer { int out[kMobilityPhases][3]; float x[kMobilityPhases][3]; float y[kMobilityPhases][3]; };
+    std::map<int64_t, Answer> before;
+    for (size_t i = 0; i < g.n_people(); ++i) {
+        Answer a{};
+        for (int ph = 0; ph < kMobilityPhases; ++ph) for (int d = 0; d < 3; ++d) {
+            a.out[ph][d] = g.is_out(i, ph, d) ? 1 : 0;
+            const auto xy = g.position(i, ph, d);
+            a.x[ph][d] = xy.first; a.y[ph][d] = xy.second;
+        }
+        before[g.people().human_id[i]] = a;
+    }
+
+    g.replace_individuals(seeds_of(g, gone));
+    g.set_mobility(cfg);
+    for (size_t i = 0; i < g.n_people(); ++i) {
+        const int64_t id = g.people().human_id[i];
+        ASSERT_EQ(before.count(id), 1u);
+        const Answer& a = before[id];
+        for (int ph = 0; ph < kMobilityPhases; ++ph) for (int d = 0; d < 3; ++d) {
+            EXPECT_EQ(g.is_out(i, ph, d) ? 1 : 0, a.out[ph][d]) << id;
+            const auto xy = g.position(i, ph, d);
+            EXPECT_FLOAT_EQ(xy.first, a.x[ph][d]) << id;
+            EXPECT_FLOAT_EQ(xy.second, a.y[ph][d]) << id;
+        }
+    }
 }
 
 // -- timers -------------------------------------------------------------------

@@ -2,7 +2,7 @@
 
 * **Author:** david-fm
 * **Date:** 2026-12-13
-* **Status:** **Capa 1 CONGELADA el 2026-12-13** (enmendada en L1, L37 y L42 el 2026-12-13, y en L43, L45 y L46 el 2026-12-14, §8) (etiqueta `atdd-layer1-frozen-abm-en-directo`). Cambios solo por el control de cambios (§8). D1–D5 decididas; supuestos A1–A7 aceptados.
+* **Status:** **Capa 1 CONGELADA el 2026-12-13** (enmendada en L1, L37 y L42 el 2026-12-13; en L45, L46 y L47–L55 el 2026-12-14; en L40, L54, §4 hecho 4 y §7 el 2026-12-15, §8; L43 y S46 de abm_state_api, propuestas pendientes de confirmación del autor, §8) (etiqueta `atdd-layer1-frozen-abm-en-directo`). Cambios solo por el control de cambios (§8). D1–D5 decididas; supuestos A1–A7 aceptados.
 * **Método:** EGM + ATDD. Los escenarios (§2) son la especificación; los ficheros se derivan de los tests que fallan.
 * **Rama de trabajo:** `sim/abm-state-api` (continúa el plan completado `docs/plans/completed/abm-state-api/`).
 * **IDs:** los escenarios de este plan se llaman `L1`…`L46` (de *live*) para no chocar con los `S*` de `abm_state_api`.
@@ -33,7 +33,7 @@ Este plan construye el **emulador en directo**: una aplicación de escritorio (T
 1. **Lecturas y ediciones se rechazan mientras el motor corre** (`RUN_IN_PROGRESS`). Solo `completed_days`, `is_running`, el registro de ediciones y las marcas se leen sin guarda.
 2. **La pausa se hace efectiva al terminar el día en curso**, nunca a mitad de un día.
 3. **Un motor creado y aún no ejecutado está en reposo en el día 0**: se puede leer y editar. (El modo `launch` con retención, en cambio, queda "corriendo" y rechaza lecturas; no se usa.)
-4. **Las personas no se pueden quitar** (`REMOVE_NOT_SUPPORTED`). Mosquitos, charcas, enjambres y cohortes sí.
+4. **Quitar personas** (hasta 2026-12-15 no se permitía: `REMOVE_NOT_SUPPORTED`). Desde la enmienda de 2026-12-15 (§8) se quitan como el resto de individuos, sin renumerar a las demás personas de su celda: cada persona conserva su id `(celda << 32) | ranura`, y las ranuras no se reutilizan en la sesión. Mosquitos, charcas, enjambres y cohortes ya se quitaban.
 5. **Una edición de constante** se aplica desde el día siguiente en la mayoría de los casos. Algunas (condición inicial, campo de enjambres) se aplican al instante o solo antes del día 0; el motor las rechaza fuera de su ventana.
 6. **Defecto conocido del motor:** `entities_edited` se marca *antes* de validar la edición; un rechazo posterior bloquea ediciones de condición inicial. L43 lo especifica como corrección.
 7. **Tres definiciones de celda** (individuos por posición, mapa por fila/columna recortada, charcas por la cuadrícula del entorno) que pueden diferir en una fila o columna. L23 exige que coincidan.
@@ -419,12 +419,13 @@ When I set P to infectious
 Then P is listed as infectious
 ```
 
-**L40: las personas no se pueden quitar**
+**L40: quitar una persona la quita para siempre**
 ```gherkin
-Given only the cell (4, 6) in view, listing a person P
-When I try to remove P
-Then it is rejected saying people cannot be removed
-And P is still listed
+Given only the cell (4, 6) in view at day 10, listing a person P
+When I remove P
+Then P is not listed
+And the other people of the cell are listed with the same identifiers as before
+And after continuing until day 12, P is not listed
 ```
 
 **L41: se puede añadir una charca**
@@ -445,8 +446,8 @@ And the rejected change is not in it
 
 **L43: un rechazo no impide ediciones válidas posteriores del estado inicial**
 ```gherkin
-Given a live simulation at day 0 with transmission enabled
-When I try to remove a person, which is rejected
+Given a live simulation at day 0 with transmission enabled and a population limit of 1
+When I try to add 1 female mosquito in the cell (4, 6), which is rejected for the population limit
 And I then set the initial infectious fraction of the mosquitoes to 0.05
 Then that change is accepted
 ```
@@ -553,7 +554,7 @@ And the list of changes has a pool entry with target area_m2=40 and value P
 Given only the cell (4, 6) in view at day 10, listing a person P
 When I move P to the cell (4, 7)
 Then no error is shown
-And the cell (4, 6) lists one person fewer
+And P is no longer listed in the cell (4, 6)
 And the list of changes has a person entry with target home_cell=4,7 and value P
 ```
 
@@ -676,7 +677,7 @@ Cruza: Gherkin → DSL → `tauri-driver` en Docker → aplicación Tauri → cr
 * Opciones de `malariasim abm` sin sentido en directo: `--gif*`, `--compile`, `--clean`, `--worktree`, `--timeout`, `--cohort-log`, `--output-dir`, `--debug`, `--n-rollouts` mayor que 1 (se rechazan, L5).
 * Guardar o cargar instantáneas; escribir las salidas del lote desde la interfaz.
 * Pruebas de interfaz en macOS o Windows nativos.
-* Quitar personas (el motor no lo permite, L40), editar o quitar enjambres o cohortes desde la interfaz.
+* Editar o quitar enjambres o cohortes desde la interfaz. (Quitar personas sí está dentro desde 2026-12-15, L40; §8.)
 * Varios usuarios, acceso remoto, servidor de red.
 * Puntuar, entrenar o predecir desde la interfaz.
 * Repetir las 102 escenas del motor: este plan prueba que la interfaz expone sus capacidades, no la semántica del motor.
@@ -702,3 +703,8 @@ Avance de un día; velocidad de reproducción; AOI grande (rendimiento del zoom)
 | 2026-12-14 | L47–L55 | (no existían) | Grupo I: completitud de edición (panel de constantes, edición de mosquitos, charcas y personas) | Extensión aprobada por el autor: completitud de edición. Ningún escenario anterior se modifica |
 | 2026-12-14 | L47 | `Then every value of model_constants.yaml is listed, except the aliases species.active.*` | `Then every value of model_constants.yaml is listed, as itself or as the table it belongs to (the weights and the preferences of a species), except the aliases species.active.* and the values that do not reach the engine (habitat_types.types, wildlife.class_suitability.*, wildlife.weights.*; read by the Python pipeline only)` | Medido en el motor: `read_constants` lista `species.<fila>.weights` y `.pref` como mapas enteros, y no recibe `wildlife.*` ni `habitat_types.types` (los lee solo el pipeline Python). Corrección propuesta por el agente antes del primer verde del Grupo I (dentro de la extensión aprobada); pendiente de confirmación del autor |
 | 2026-12-14 | L54 | `And P is no longer listed in the cell (4, 6)` | `And the cell (4, 6) lists one person fewer` | El id de una persona es posicional, `(celda << 32) | ranura` (human_state.cpp): al salir de su celda, otra persona de la misma celda puede tomar la ranura y, con ella, el id de P. Medido en la primera ejecución del Grupo I. Propuesta del agente, pendiente de confirmación del autor |
+| 2026-12-15 | L40 | Título "las personas no se pueden quitar"; `When I try to remove P`, `Then it is rejected saying people cannot be removed`, `And P is still listed` | Título "quitar una persona la quita para siempre"; `When I remove P`, `Then P is not listed`, `And the other people of the cell are listed with the same identifiers as before`, `And after continuing until day 12, P is not listed` | Objetivo del autor (2026-12-15, opción (d)): quitar personas conservando el id de las demás y sin renumerar. Cambian con él el hecho 4 de §4 y la no-meta de §7 (filas siguientes). Motor: `replace_individuals` conserva ids y `remove_entity(persona)` quita sin renumerar. Test: `test_03_edits.py::test_L40_removing_a_person_removes_it_for_good`. Aprobado por el autor (objetivo) |
+| 2026-12-15 | §4 hecho 4 y §7 (no-meta) | Hecho 4: "Las personas no se pueden quitar (`REMOVE_NOT_SUPPORTED`)"; no-meta: "Quitar personas (el motor no lo permite, L40)" | Hecho 4: quitar personas permitido, ids de las demás estables, ranuras no reutilizadas; no-meta: solo enjambres y cohortes | Consecuencia de L40: ambos citaban la prohibición. Aprobado por el autor (objetivo) |
+| 2026-12-15 | L54 | `And the cell (4, 6) lists one person fewer` (la fila de 2026-12-14 queda como historia) | `And P is no longer listed in the cell (4, 6)` | Restaurado: con ids estables, el id de P no lo tiene otra persona y no se reutiliza, así que "P no aparece" es comprobable. Identidad al mover (decisión de diseño): la persona toma una ranura nueva de la celda de destino (id nuevo, como dice D15 y el título de L54); su id anterior queda retirado; las demás personas de ambas celdas conservan su id. Test: `test_04_completeness.py::test_L54_…` (`then_not_listed_by_id`). Aprobado por el autor (objetivo) |
+| 2026-12-15 | L43 | `Given … with transmission enabled`; `When I try to remove a person, which is rejected` | `Given … with transmission enabled and a population limit of 1`; `When I try to add 1 female mosquito in the cell (4, 6), which is rejected for the population limit` | Quitar una persona deja de rechazarse (L40), y el rechazo que probaba L43 desaparece. Se sustituye por un alta rechazada por el límite de población, que la interfaz sí produce y que pasa por el mismo camino del motor (`entities_edited` solo se marca si la orden se acepta). **Propuesta del agente, pendiente de confirmación del autor** |
+| 2026-12-15 | S46 de abm_state_api (plan completado, otra capa 1) | "No se permite quitar personas (D15)": `remove_entity` se rechaza con `REMOVE_NOT_SUPPORTED` y X sigue leyéndose | Quitar X se acepta; X deja de leerse; el resto conserva su id; una persona nueva no recibe el id de X | Mismo cambio de producto que L40. Se registra aquí por trazabilidad. Test: `mal-core/tests/abm_state_api/test_06_rejections_limits.py::test_S46_quitar_una_persona_la_quita_y_las_demas_conservan_su_id`. **Pendiente de confirmación del autor** |
