@@ -560,9 +560,21 @@ class UiDriver:
         if self._snap()["placement"] != [cell[0], cell[1]]:
             self.begin_add(kind, cell, timeout)
         positions = [position] if isinstance(position, tuple) else list(position)
-        for fx, fy in positions:
-            self._click_in_placement(fx, fy)
         form = self._by_label("add form")
+        for fx, fy in positions:
+            if 0 <= fx < 1 and 0 <= fy < 1:
+                self._click_in_placement(fx, fy)
+            else:
+                # the zoomed cell fills the stage, so a point outside it cannot be clicked: the typed position
+                # (the page's alternative to the click) is where the page refuses it
+                for label, v in (("add x in cell", fx), ("add y in cell", fy)):
+                    box = self._by_label(label, form) if form.find_elements("css selector", f'[aria-label="{label}"]') \
+                        else self._by_label(label)
+                    self._click(box)
+                    box.clear()
+                    box.send_keys(str(v))
+                self._click(self._by_label("add position", form) if form.find_elements(
+                    "css selector", '[aria-label="add position"]') else self._by_label("add position"))
         Select(self._by_label("kind", form)).select_by_value(kind)
         if kind == "mosquito":                       # a pool has no sex
             Select(self._by_label("sex", form)).select_by_value((spec or {}).get("sex", "female"))
