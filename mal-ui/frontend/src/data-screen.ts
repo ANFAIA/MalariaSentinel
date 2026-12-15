@@ -64,6 +64,13 @@ function setDisabled(node: Element, disabled: boolean): void {
   else node.removeAttribute("disabled");
 }
 
+/** An alert carries role="alert" only while it is shown: a hidden alert must not be read as the page's alert. */
+function setAlertShown(node: Element, shown: boolean): void {
+  setHidden(node, !shown);
+  if (shown) node.setAttribute("role", "alert");
+  else node.removeAttribute("role");
+}
+
 /** Shows or hides an element with the `hidden` attribute (works on every DOM, the tests' included). */
 function setHidden(node: Element, hidden: boolean): void {
   if (hidden) node.setAttribute("hidden", "");
@@ -95,6 +102,7 @@ export function mountDataScreen(doc: Document, root: HTMLElement, backend: DataB
   const wsButton = el(doc, "button", { type: "button", "aria-label": "set workspace" }, "Use this folder");
   wsForm.append(wsInput, wsButton);
   const wsAlert = el(doc, "p", { role: "alert", "aria-label": "workspace alert", hidden: "" });
+  setAlertShown(wsAlert, false);
   wsSection.append(wsText, wsForm, wsAlert);
 
   // region and actions
@@ -137,7 +145,7 @@ export function mountDataScreen(doc: Document, root: HTMLElement, backend: DataB
   form.append(advanced);
 
   // alert, status and log
-  const alert = el(doc, "p", { role: "alert", "aria-label": "data alert", hidden: "" });
+  const alert = el(doc, "p", { "aria-label": "data alert", hidden: "" });
   const status = el(doc, "p", { role: "status", "aria-label": "data job", "data-state": "idle" }, "Idle");
   const log = el(doc, "ol", { "aria-label": "data log" });
 
@@ -149,14 +157,14 @@ export function mountDataScreen(doc: Document, root: HTMLElement, backend: DataB
   };
 
   const showAlert = (r: Extract<DataReply, { ok: false }>): void => {
-    setHidden(alert, false);
+    setAlertShown(alert, true);
     alert.setAttribute("data-reason", r.reason);
     if (r.option) alert.setAttribute("data-option", r.option);
     else alert.removeAttribute("data-option");
     alert.textContent = r.option ? `${r.option}: ${r.reason}` : r.reason;
   };
   const hideAlert = (): void => {
-    setHidden(alert, true);
+    setAlertShown(alert, false);
     alert.removeAttribute("data-reason");
     alert.removeAttribute("data-option");
     alert.textContent = "";
@@ -168,13 +176,13 @@ export function mountDataScreen(doc: Document, root: HTMLElement, backend: DataB
       wsText.textContent = `Workspace: ${info.workspace}`;
       wsText.setAttribute("data-state", "ok");
       setHidden(wsForm, true);
-      setHidden(wsAlert, true);
+      setAlertShown(wsAlert, false);
     } else {
       wsText.textContent = "A workspace is needed: the folder of the repository, with its .venv.";
       wsText.setAttribute("data-state", "missing");
       setHidden(wsForm, false);
       if (info.candidate && !wsInput.value) wsInput.value = info.candidate;
-      setHidden(wsAlert, !info.error);
+      setAlertShown(wsAlert, Boolean(info.error));
       wsAlert.textContent = info.error ?? "";
       if (info.error) wsAlert.setAttribute("data-reason", info.error);
     }
