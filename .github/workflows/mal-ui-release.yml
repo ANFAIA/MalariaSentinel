@@ -37,8 +37,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     # Best-effort platforms do not fail the workflow (the release job still runs with what was built).
     continue-on-error: ${{ matrix.best_effort }}
-    # The builds take 5 to 13 minutes; a job that hangs (the Windows MSI step did, in a test run) is cut here.
-    timeout-minutes: 60
+    # The builds take 5 to 13 minutes (Windows about 15); a job that hangs is cut here: 25 minutes for Windows.
+    timeout-minutes: ${{ matrix.name == 'windows-x64' && 25 || 60 }}
     strategy:
       fail-fast: false
       matrix:
@@ -66,7 +66,8 @@ jobs:
             best_effort: true
           - name: windows-x64
             os: windows-2022
-            bundles: msi,nsis
+            # NSIS only: the MSI step (WiX, ~8 minutes of light.exe) was not worth its time next to the other platforms.
+            bundles: nsis
             best_effort: true
     defaults:
       run:
