@@ -19,11 +19,15 @@ Operations the DOM of F1 does not carry are NOT defined here: ``real_drivers`` f
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import sys
 import subprocess
 import time
+import shlex
+import uuid
+from pathlib import Path
 from urllib.request import urlopen
 
 from timing import traced
@@ -193,6 +197,50 @@ def _typed(name: str, raw):
         except ValueError:
             return raw
     return raw
+
+
+# ---- data preparation (plan mal-ui-datos, section 4): the data screen, read through the contract (section 6) ----
+DATA_FIXTURE_ROOT = Path(os.environ.get("MAL_UI_FIXTURE_ROOT", "/tmp/mal-ui-da"))
+# one read of the data screen: the job, its alert, the workspace, the enabled actions and the log lines
+_DATA_JS = r"""
+const shown = (e) => !!e && !e.hasAttribute("hidden");
+const st = document.querySelector('[aria-label="data job"]');
+const al = document.querySelector('[aria-label="data alert"]');
+const ws = document.querySelector('[aria-label="workspace folder"]');
+const wf = document.querySelector('[aria-label="workspace form"]');
+const wa = document.querySelector('[aria-label="workspace alert"]');
+const enabled = {};
+for (const [k, label] of [["prepare", "prepare data"], ["download", "download data"], ["ingest", "ingest data"]]) {
+  const b = document.querySelector('[aria-label="' + label + '"]');
+  enabled[k] = !!b && !b.disabled;
+}
+const lines = [...document.querySelectorAll('[aria-label="data log"] > li')].map((li) => ({
+  text: li.textContent, step: li.getAttribute("data-step"), stream: li.getAttribute("data-stream"),
+  seen: li.getAttribute("data-seen") === null ? null : Number(li.getAttribute("data-seen"))}));
+return {
+  status: st ? {state: st.getAttribute("data-state"), step: st.getAttribute("data-step"),
+                failed: st.getAttribute("data-failed-step"), text: st.textContent.trim()} : null,
+  alert: shown(al) ? {reason: al.getAttribute("data-reason") || al.textContent.trim(), option: al.getAttribute("data-option")} : null,
+  workspace: ws ? {state: ws.getAttribute("data-state"), text: ws.textContent.trim()} : null,
+  asked: shown(wf), workspaceAlert: shown(wa) ? wa.textContent.trim() : null,
+  enabled: enabled, lines: lines};
+"""
+# stamps each log line with the time the page put it on the screen (the arrival of DA5), from the first call on
+_DATA_OBSERVE_JS = r"""
+const ol = document.querySelector('[aria-label="data log"]');
+if (ol && !ol.__stamped) {
+  ol.__stamped = true;
+  const stamp = (n) => { if (n.nodeType === 1 && n.tagName === "LI" && !n.hasAttribute("data-seen")) n.setAttribute("data-seen", String(Date.now() / 1000)); };
+  ol.querySelectorAll("li").forEach(stamp);
+  new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach(stamp))).observe(ol, {childList: true});
+}
+"""
+# the data options of the screen: key -> aria-label of its field (advanced options included)
+DATA_FIELD = {"region": "region", "datasets": "datasets", "outputs": "outputs", "years": "years", "months": "months",
+              "data_root": "data root", "ingest_year": "ingest year", "ingest_month": "ingest month",
+              "ingest_scope": "ingest scope", "data_dir": "data dir"}
+DATA_ACTION = {"prepare": "prepare data", "download": "download data", "ingest": "ingest data"}
+DATA_WAIT_S = 60
 
 
 class UiDriver:
@@ -985,3 +1033,199 @@ class UiDriver:
     def change_entries(self, kind: str) -> list:
         """The changes of the list of one kind (`kind`), in order."""
         return [c for c in self.changes() if c["kind"] == kind]
+
+
+    # -------------------------------------------------------------- data preparation (plan mal-ui-datos, section 4) ---
+    def _data_run_folder(self) -> Path:
+        """A folder for this driver's scenario: each scenario starts from a new one (one driver per scenario)."""
+        if getattr(self, "_run", None) is None:
+            self._run = uuid.uuid4().hex[:8]
+        return DATA_FIXTURE_ROOT / self._run
+
+    @traced("ui.data.scratch_folder")
+    def scratch_folder(self, name: str) -> str:
+        folder = self._data_run_folder() / name
+        folder.mkdir(parents=True, exist_ok=True)
+        return str(folder)
+
+    @traced("ui.data.workspace_fixture")
+    def workspace_fixture(self, mode: str = "ok", real: bool = False) -> str:
+        """The workspace of a scenario: the fake malariasim of `mode`, or the real checkout (`MAL_UI_REAL_WORKSPACE`)."""
+        if real:
+            ws = os.environ.get("MAL_UI_REAL_WORKSPACE")
+            if not ws:
+                raise RuntimeError("MAL_UI_REAL_WORKSPACE is not set: DA1 and DA12 need the real malariasim")
+            self._workspace = ws
+            return ws
+        import data_fixtures
+        ws = self._data_run_folder() / "ws"
+        data_fixtures.make_workspace(ws, mode)
+        self._workspace = str(ws)
+        return str(ws)
+
+    @traced("ui.data.set_job_mode")
+    def set_job_mode(self, kind: str) -> None:
+        import data_fixtures
+        data_fixtures.set_mode(Path(self._workspace), kind)
+
+    @traced("ui.data.forget_workspace")
+    def forget_workspace(self) -> None:
+        """Removes the saved workspace setting of the application (before the window opens)."""
+        self._quit_session()
+        setting = Path.home() / ".config" / "org.anfaia.malui" / "workspace.json"
+        setting.unlink(missing_ok=True)
+        self._driver()
+
+    def _data_snap(self) -> dict:
+        s = self._driver().execute_script(_DATA_JS)
+        return s
+
+    def _data_observe(self) -> None:
+        self._driver().execute_script(_DATA_OBSERVE_JS)
+
+    @traced("ui.data.open_data_screen")
+    def open_data_screen(self) -> None:
+        self._click(self._by_label("data screen"))
+        self._when_present('[aria-label="data options"]', DATA_WAIT_S, "the data screen")
+
+    @traced("ui.data.open_simulation_screen")
+    def open_simulation_screen(self) -> None:
+        self._click(self._by_label("simulation screen"))
+
+    @traced("ui.data.set_workspace")
+    def set_workspace(self, path: str) -> None:
+        """Gives the workspace through the screen: the folder is typed and accepted or refused (DA10, DA11)."""
+        self.open_data_screen()
+        field = self._by_label("workspace path")
+        field.clear()
+        field.send_keys(path)
+        self._click(self._by_label("set workspace"))
+        end = time.monotonic() + DATA_WAIT_S
+        while time.monotonic() < end:
+            s = self._data_snap()
+            if s["alert"] is not None or (s["workspace"] or {}).get("state") == "ok":
+                return
+            time.sleep(POLL_S)
+        raise TimeoutError("the workspace was neither accepted nor refused")
+
+    def workspace_state(self) -> str | None:
+        ws = self._data_snap()["workspace"]
+        return ws["state"] if ws else None
+
+    def workspace_path(self) -> str | None:
+        ws = self._data_snap()["workspace"]
+        if not ws or ws["state"] != "ok":
+            return None
+        return ws["text"].removeprefix("Workspace:").strip()
+
+    def workspace_asked(self) -> bool:
+        return bool(self._data_snap()["asked"])
+
+    def data_alert(self) -> dict | None:
+        """The visible alert of the data screen (`reason`, `option`); a failed job's reason when no alert is shown."""
+        s = self._data_snap()
+        if s["alert"] is not None:
+            return {"reason": s["alert"]["reason"], "option": s["alert"]["option"]}
+        if s["status"] and s["status"]["state"] == "failed":
+            return {"reason": s["status"]["text"], "option": None}
+        return None
+
+    def _fill_data(self, options: dict) -> None:
+        self._driver().execute_script('document.querySelector(\'[aria-label="advanced options"]\').open = true;')
+        for key, label in DATA_FIELD.items():
+            if key not in options:
+                continue
+            value = options[key]
+            el = self._by_label(label)
+            if key == "ingest_scope":
+                from selenium.webdriver.support.ui import Select
+                Select(el).select_by_value(str(value))
+            else:
+                el.clear()
+                el.send_keys(str(value))
+
+    def _start_data(self, action: str, options: dict) -> None:
+        self._data_observe()
+        before = len([line for line in self._data_snap()["lines"] if line["stream"] == "app"])
+        self._fill_data(options)
+        self._click(self._by_label(DATA_ACTION[action]))
+        end = time.monotonic() + DATA_WAIT_S
+        while time.monotonic() < end:
+            s = self._data_snap()
+            started = len([line for line in s["lines"] if line["stream"] == "app"]) > before
+            if s["alert"] is not None or started:
+                return
+            time.sleep(POLL_S)
+        raise TimeoutError(f"the {action} data job neither started nor was refused")
+
+    @traced("ui.data.prepare")
+    def prepare_data(self, options: dict) -> None:
+        self._start_data("prepare", options)
+
+    @traced("ui.data.download")
+    def download_data(self, options: dict) -> None:
+        self._start_data("download", options)
+
+    @traced("ui.data.ingest")
+    def ingest_data(self, options: dict) -> None:
+        self._start_data("ingest", options)
+
+    @traced("ui.data.stop")
+    def stop_data_job(self) -> None:
+        self._click(self._by_label("stop data job"))
+
+    def data_job_state(self) -> dict | None:
+        return self._data_snap()["status"]
+
+    @traced("ui.data.wait_state")
+    def wait_data_job_state(self, state: str, within: float = DATA_WAIT_S) -> None:
+        end = time.monotonic() + within
+        status = None
+        while time.monotonic() < end:
+            status = self.data_job_state()
+            if status and status["state"] == state:
+                return
+            time.sleep(POLL_S)
+        raise TimeoutError(f"the data job did not reach {state!r} within {within} s; last state {status}")
+
+    def failed_step(self) -> str | None:
+        status = self.data_job_state()
+        return status["failed"] if status else None
+
+    def commands_received(self) -> list:
+        """The argument lists of the steps the last job ran, read from the lines the screen shows (`$ <command>`)."""
+        out = []
+        for line in self._data_snap()["lines"]:
+            if line["stream"] == "app" and line["text"].startswith("$ "):
+                tokens = shlex.split(line["text"][2:])
+                idx = next((i for i, t in enumerate(tokens) if t in ("download", "ingest")), None)
+                if idx is not None:
+                    out.append(tokens[idx:])
+        return out
+
+    def log_lines_with_arrival(self, timeout: float = DATA_WAIT_S) -> list:
+        """(text, arrived) of the lines of the log, `arrived` = the time the page showed each line (epoch seconds)."""
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            s = self._data_snap()
+            if s["status"] and s["status"]["state"] != "running":
+                break
+            time.sleep(POLL_S)
+        return [(line["text"], line["seen"]) for line in self._data_snap()["lines"] if line["stream"] != "app"]
+
+    def job_processes_alive(self) -> int:
+        """How many of the processes of the last `hang` job are alive (the pids the fake wrote in the workspace)."""
+        import data_fixtures
+        return sum(1 for pid in data_fixtures.job_pids(Path(self._workspace)) if data_fixtures.alive(pid))
+
+    def downloaded_files_kept(self, region: str) -> bool:
+        import data_fixtures
+        return any(name.endswith("_population.tif") for name in data_fixtures.product_files(Path(self._workspace), region))
+
+    def actions_offered(self) -> list:
+        """The job actions the screen enables ('prepare', 'download', 'ingest')."""
+        return [k for k, on in self._data_snap()["enabled"].items() if on]
+
+    def simulation_text_mentions(self, word: str) -> bool:
+        text = self._driver().execute_script('const a = document.getElementById("app"); return a ? a.innerText : "";')
+        return word.lower() in text.lower()

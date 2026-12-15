@@ -35,7 +35,7 @@ los mismos flags: solo las opciones vivas de la tabla de §5 (`LIVE_FLAGS` de `c
 antes, en `launch`. `threads` y `population_limit` (clave `max_population` del motor) son flags de `malariasim abm`
 (`--threads`, `--population-limit`), para que su validación viva en el comando como las demás. Rutas de datos:
 `--data-root` (la opción del formulario; si está vacía, la del entorno `MAL_UI_DATA_ROOT`), por defecto
-`~/.cache/malariasentinel/data`.
+`~/.cache/malariasentinel/data`; con un workspace válido en la aplicación (`mal-ui-datos`, §6.1), por defecto `<workspace>/data`.
 
 ## 3. IPC Tauri (frontend ⇄ backend)
 
@@ -264,3 +264,61 @@ es el por defecto (§3, `launch`). Son `rollouts` (más de 1), `gif` (y las de s
 | `human_infectious_days` | human infectious days | `--human-infectious-days` | vacío | sí |
 | `enable_immunity` | immunity | `--enable-immunity` | no | sí |
 | `immunity_duration_days` | immunity duration days | `--immunity-duration-days` | vacío | sí |
+
+## 6. Pantalla de datos (plan `mal-ui-datos`)
+
+La pantalla «Data» prepara los datos de una región con el `malariasim` del espacio de trabajo (workspace). Es independiente
+de la simulación en directo: un trabajo de datos y una simulación pueden correr a la vez. Escenarios: `DA1`–`DA12` del plan
+`docs/plans/in-process/mal-ui-datos.md`.
+
+### 6.1 Comandos (`invoke`)
+
+Las respuestas siguen el formato de §3: `{ok:true, ...}` o `{ok:false, reason, option?}`. `option` es el nombre de la opción
+tal como aparece en el formulario (`years`, `region`, `ingest scope`, `workspace`).
+
+| Comando | Argumentos | Respuesta |
+|---|---|---|
+| `data_workspace` | `{}` | `{ok:true, workspace, source, candidate, error}`: la carpeta guardada (solo si es válida), de dónde sale `malariasim` (`environment`, `workspace` o `path`), un candidato sugerido y el motivo por el que la guardada no vale |
+| `data_set_workspace` | `{path}` | `{ok:true, workspace}`; si la carpeta no tiene `.venv/bin/malariasim`, `{ok:false, reason:"no malariasim in <carpeta>: expected …", option:"workspace"}` y no se guarda nada |
+| `data_prepare` | `{options}` | `{ok:true, status:"running", steps:["download","ingest"]}`, o rechazo con la opción |
+| `data_download` / `data_ingest` | `{options}` | igual, con un solo paso |
+| `data_stop` | `{}` | `{ok:true, status}`; detiene el trabajo y sus procesos (SIGTERM al grupo, SIGKILL a los 5 s). Sin trabajo, no es error |
+| `data_state` | `{}` | `{ok:true, status, steps, step, failed_step, reason, log}`; `status` ∈ `idle \| running \| finished \| failed \| stopped`; `log` = líneas `{step, stream, text}` (`stream` ∈ `app \| out \| err`) |
+
+Un trabajo de datos a la vez: con uno en curso, `data_prepare` (y los otros) responde `{ok:false, reason:"a data job is
+already active"}` sin tocar el trabajo en curso.
+
+Opciones (`options`, claves JSON; la cadena vacía es «no dada»): `region` (obligatoria; si el catálogo del workspace está, debe
+estar en él), `datasets`, `outputs` (listas de nombres), `years`, `months` (listas de enteros: años 1900–2100, meses 1–12),
+`data_root` (`--output-dir` de download y `--data-root` de ingest; por defecto `<workspace>/data`), `ingest_year`,
+`ingest_month`, `ingest_scope` (`env | hosts | all`), `data_dir`. Lo que no se da no va en la línea de órdenes, salvo
+`--aoi`, la carpeta de datos y, en ingest, `--what` cuando se da.
+
+Órdenes resultantes (la carpeta de ejecución es el workspace):
+`malariasim download --aoi <region> [--datasets …] [--outputs …] [--years …] [--months …] --output-dir <data_root>` y
+`malariasim ingest --aoi <region> [--year …] [--month …] --data-root <data_root> [--data-dir …] [--what …]`.
+
+### 6.2 Evento `data-update`
+
+`{kind:"state", status, steps, step, failed_step, reason}` al empezar y al terminar cada paso o el trabajo, y
+`{kind:"line", step, stream, text}` por cada línea que imprime el proceso (en vivo; `PYTHONUNBUFFERED=1`). `reason` de un
+fallo: `the <paso> step ended with code <n>: <última línea de error del paso>`.
+
+### 6.3 Pantalla (selectores)
+
+Sigue la regla de §4: ARIA y `data-*`; el texto visible está en inglés.
+
+| Elemento | Selector | Contenido |
+|---|---|---|
+| Barra de pantallas | `nav[aria-label="screens"]`, `button[aria-label="simulation screen"]`, `button[aria-label="data screen"]` (`aria-pressed`) | cambia entre la simulación y la pantalla de datos |
+| Contenedor de la pantalla de datos | `main#data-app` (oculto fuera de su pantalla) | |
+| Carpeta del workspace | `[aria-label="workspace folder"]` con `data-state="ok\|missing"`, `data-source` | el texto `Workspace: <carpeta>` cuando es válida |
+| Formulario del workspace | `form[aria-label="workspace form"]`, `input[aria-label="workspace path"]`, `button[aria-label="set workspace"]` | visible solo sin workspace válido |
+| Alerta del workspace | `[aria-label="workspace alert"]` | motivo del rechazo |
+| Formulario de opciones | `form[aria-label="data options"]` | |
+| Región | `input[aria-label="region"]` | por defecto `accra-coastal-test` |
+| Acciones | `[role="group"][aria-label="data actions"]`: `button[aria-label="prepare data"\|"download data"\|"ingest data"\|"stop data job"]` | tras un fallo en `ingest`, «prepare» y «download» quedan `disabled` |
+| Opciones avanzadas | `details[aria-label="advanced options"]` con `input`/`select` `aria-label` = `datasets`, `outputs`, `years`, `months`, `data root`, `ingest year`, `ingest month`, `ingest scope` (`select`), `data dir` | |
+| Alerta | `[role="alert"][aria-label="data alert"]` con `data-reason`, `data-option` | un rechazo; el motivo de un trabajo fallido se muestra en el estado |
+| Estado | `[role="status"][aria-label="data job"]` con `data-state`, `data-step`, `data-failed-step` | el texto: `Idle`, `Running download`, `Finished`, `Stopped`, `Failed in <paso>: <motivo>` |
+| Registro | `ol[aria-label="data log"]` > `li[data-step][data-stream]` | una línea por salida; `data-seen` (segundos epoch, lo fija la página al mostrarla) para medir la llegada (DA5) |

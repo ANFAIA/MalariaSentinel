@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: MIT
+"""Workspaces of the data scenarios (plan mal-ui-datos, section 4): a folder with `.venv/bin/malariasim`, which is the
+fake of `fake_malariasim.py`, and the catalogue of regions the application checks the region against.
+
+Used by the `[UI]` driver inside the container (the application reads the folders there) and by the host checks. Pure
+standard library: importing it never needs Selenium.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+FAKE = HERE / "fake_malariasim.py"
+MODES = ("ok", "lines", "hang", "credentials", "ingest-fails")
+
+# The regions the catalogue of the fixture knows (the application checks `region` against this list).
+CATALOGUE = (
+    "ghana:\n  name: Ghana NMCP AOI\n  bbox: [-3.5, 4.5, 1.5, 11.5]\n"
+    "accra-coastal-test:\n  name: Accra test AOI\n  bbox: [-0.3, 5.5, 0.0, 5.8]\n"
+)
+
+
+def make_workspace(root: Path, mode: str = "ok") -> Path:
+    """A fake workspace at `root`: the executable, the catalogue, the mode. The folder is replaced if it exists."""
+    if mode not in MODES:
+        raise ValueError(f"unknown fake mode {mode!r}")
+    if root.exists():
+        shutil.rmtree(root)
+    bin_dir = root / ".venv" / "bin"
+    bin_dir.mkdir(parents=True)
+    exe = bin_dir / "malariasim"
+    exe.write_text("#!/usr/bin/env python3\n" + FAKE.read_text())
+    exe.chmod(0o755)
+    catalogue = root / "mal-commonlib" / "src" / "mal_commonlib"
+    catalogue.mkdir(parents=True)
+    (catalogue / "aois.yaml").write_text(CATALOGUE)
+    set_mode(root, mode)
+    return root
+
+
+def set_mode(workspace: Path, mode: str) -> None:
+    if mode not in MODES:
+        raise ValueError(f"unknown fake mode {mode!r}")
+    (workspace / "fake.mode").write_text(mode + "\n")
+
+
+def calls(workspace: Path) -> list[list[str]]:
+    """Every argument list the fake received, in order."""
+    f = workspace / "calls.jsonl"
+    if not f.exists():
+        return []
+    return [json.loads(line) for line in f.read_text().splitlines() if line.strip()]
+
+
+def job_pids(workspace: Path) -> list[int]:
+    """The pids the `hang` mode wrote (the process and its child)."""
+    f = workspace / "job.pids"
+    return [int(p) for p in f.read_text().split()] if f.exists() else []
+
+
+def alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def product_files(workspace: Path, aoi: str) -> list[str]:
+    """The files of a region under the workspace data folder (what `download` wrote)."""
+    d = workspace / "data" / aoi
+    return sorted(p.name for p in d.iterdir()) if d.is_dir() else []
