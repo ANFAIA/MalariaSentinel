@@ -5,7 +5,7 @@ import type {
   Backend, Change, Detail, Individuals, Layers, MapData, MosquitoEntry, PersonEntry, SimState, SimUpdate, StateReply, Summary,
 } from "./backend.ts";
 import {
-  ALL_LAYERS, boundsOf, countOf, decadeLabel, densityColor, densityRamp, densityT, drawDensity, drawDetail, drawHumans,
+  ALL_LAYERS, boundsOf, countOf, decadeLabel, densityRamp, densityT, drawDensity, drawDetail, drawHumans,
   drawPanels, drawWater, fitRect, hitDetail, panelTip, sampleNote, type Layer, type Level, type Modality, shortCount, STATE_LETTER,
   type ViewBounds, zoomLevel, type Hit,
 } from "./gif.ts";
@@ -203,12 +203,10 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     { labels: ["kind", "sex"], controls: [kindSelect, sexSelect], hint: kindHint },
     { labels: ["positions"], controls: [], hint: positionHint },
   ];
-  // the placement frame is three cells wide and high; the cell itself is its centre (a click outside it is refused)
+  // the placement (U13): a transparent frame over the zoom stage; its cell is the cell of the addition, where the zoom
+  // draws it. A click inside that cell adds a position, a click outside it is refused. It lives in the stage (below).
   const placement = el(doc, "div", { "aria-label": "placement", class: "placement", hidden: true });
   const placementCell = el(doc, "div", { "aria-label": "placement cell", class: "placement-cell" });
-  // U11: with the view on that one cell, the placement cell is drawn as the zoom draws it (paintPlacement)
-  const placementCanvas = el(doc, "canvas", { class: "gif-canvas", "aria-hidden": "true" });
-  placementCell.append(placementCanvas);
   placement.append(placementCell);
   const pendingList = el(doc, "ol", { "aria-label": "pending positions" });
   const changesList = el(doc, "ol", { "aria-label": "changes" });
@@ -224,7 +222,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   // and the breeding-water (or human) map of the same extent beside it
   const mapCanvas = el(doc, "canvas", { class: "gif-canvas", "aria-hidden": "true" });
   const stage = el(doc, "div", { class: "map-stage" });
-  stage.append(mapCanvas, grid);
+  stage.append(mapCanvas, grid, placement);
   const waterCanvas = el(doc, "canvas", { class: "gif-canvas", "aria-hidden": "true" });
   const waterStage = el(doc, "div", { class: "map-stage water-stage" });
   waterStage.append(waterCanvas);
@@ -334,7 +332,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   // the tooltip of the individual under the pointer (aria-hidden: the same facts are in the lists below)
   const zoomTip = el(doc, "div", { class: "zoom-tip", "aria-hidden": "true", hidden: true });
   mapPanel.append(el(doc, "h3", {}, "Map"), viewToggle, wholeMapBtn, preciseZoom, zoomSlot, mapEmpty, mapsRow, dragHint, panelsBox, legendRow,
-    zoomPanel, placement, pendingList, individualsSlot);
+    zoomPanel, pendingList, individualsSlot);
   centre.append(bar, constantForm, addForm, mapPanel);
   const right = el(doc, "section", { class: "panel side-panel" });
   const rightToggle = el(doc, "button", { type: "button", "aria-label": "toggle side panel", "aria-controls": "side-body",
@@ -502,7 +500,6 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     const editing = isEditable(current.state);
     constantForm.hidden = !(editing && constantOpen);
     addForm.hidden = !(editing && addOpen);
-    placement.hidden = !(editing && addOpen && addCell !== null);
     if (addCell !== null) {
       placement.setAttribute("data-row", String(addCell[0]));
       placement.setAttribute("data-col", String(addCell[1]));
@@ -517,38 +514,20 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     setHidden(addPosRow, !(editing && addOpen && addCell !== null));
     // "add here" (U1) is offered while the state can be edited, as the edit tools are
     if (menu !== null) setHidden(menu.box.querySelector('[data-action="add"]'), !editing);
-    paintPlacement();
+    // the frame and its marks are on the zoom stage: the stage is repainted with the frame's state
+    paintMaps();
   }
 
-  /**
-   * U11: the cell of an addition, drawn as the zoom draws it when the view is that one cell (its density, its
-   * individuals) with the positions clicked so far. Then the placement frame is that cell (`data-drawn`), and a click
-   * places in the cell as it looks; otherwise the frame keeps its plain coloured cell.
-   */
-  function paintPlacement(): void {
-    const cell = addCell;
-    const d = lastDetail;
-    const map = lastMap;
-    const held = view?.mode() === "individuals" ? view.cellsHeld()[0] : undefined;
-    const drawn = addOpen && cell !== null && d !== null && map !== null && held !== undefined
-      && held[0] === cell[0] && held[1] === cell[1]
-      && d.rows[0] === cell[0] && d.rows[1] === cell[0] && d.cols[0] === cell[1] && d.cols[1] === cell[1];
-    placement.toggleAttribute("data-drawn", drawn);
-    if (!drawn || cell === null || d === null || map === null) return;
-    const w = placementCell.clientWidth, h = placementCell.clientHeight;
-    if (w <= 0 || h <= 0) return;
-    const dpr = doc.defaultView?.devicePixelRatio || 1;
-    placementCanvas.width = Math.max(1, Math.round(w * dpr));
-    placementCanvas.height = Math.max(1, Math.round(h * dpr));
-    const ctx = placementCanvas.getContext?.("2d") ?? null;
-    if (ctx === null) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const b: ViewBounds = { r0: cell[0], r1: cell[0], c0: cell[1], c1: cell[1] };
-    const rect = { x: 0, y: 0, w, h, s: Math.min(w, h) };
-    drawDensity(ctx, rect, rect.s, b, map.cells, cellKm2(map), w, h);
-    drawDetail(ctx, rect, rect.s, b, d, modality, zoomLevel(countOf(b)), { layers: zoomLayers, focus: zoomSelected ?? zoomHover });
-    ctx.fillStyle = "#ffffff";
-    for (const [fx, fy] of addPositions) ctx.fillRect(fx * w - 3, fy * h - 3, 6, 6);
+  /** U13: the addition's cell is the one the view holds (the zoom of it is what the frame and the clicks are on). */
+  function addHeld(): boolean {
+    const b = lastMap === null ? null : boundsOf(lastMap.cells);
+    return addCell !== null && b !== null && b.r0 === addCell[0] && b.r1 === addCell[0]
+      && b.c0 === addCell[1] && b.c1 === addCell[1];
+  }
+
+  /** U13: the frame of the addition is shown on the zoom while the state allows it, a cell is chosen and the view holds it. */
+  function addFrameShown(): boolean {
+    return isEditable(current.state) && addOpen && addCell !== null && addHeld();
   }
 
   function renderChanges(): void {
@@ -613,18 +592,16 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     grid.setAttribute("data-mode", viewMode());
     const inView = [...map.cells].sort((a, b) => a.row - b.row || a.col - b.col);
     renderRamp(cellKm2(map) > 0 ? Math.max(0, ...inView.map((c) => c.adults)) / cellKm2(map) : 0);
-    // Add mode (F5, A6): only the one cell chosen for the addition.
+    // Add mode (F5, A6): only the one cell chosen for the addition is in the grid (data-zoomed). The grid is the same
+    // transparent box over the canvas in both modes (U13): the cells sit at their place in the view, not in the flow.
     const cells = addCell !== null ? inView.filter((c) => c.row === addCell?.[0] && c.col === addCell?.[1]) : inView;
-    const zoomed = addCell !== null;
-    grid.toggleAttribute("data-zoomed", zoomed);
-    if (zoomed) grid.removeAttribute("style"); // the grid is in the flow in add mode, a box over the canvas otherwise
-    const b = boundsOf(cells);
+    grid.toggleAttribute("data-zoomed", addCell !== null);
+    const b = boundsOf(inView);
     const nc = b === null ? 1 : b.c1 - b.c0 + 1;
     const nr = b === null ? 1 : b.r1 - b.r0 + 1;
-    // zoomed on individuals (a few cells, not in add mode): the cells carry no hover title, so the tooltip of the
-    // individual under the pointer is not covered by the native tooltip of its cell (aria-label and data-* stay)
-    const viewBounds = boundsOf(inView);
-    const individualsView = !zoomed && viewBounds !== null && zoomLevel(countOf(viewBounds)) !== "map";
+    // zoomed on individuals: the cells carry no hover title, so the tooltip of the individual under the pointer is not
+    // covered by the native tooltip of its cell (aria-label and data-* stay)
+    const individualsView = b !== null && zoomLevel(countOf(b)) !== "map";
     // one row per row of cells (role=row); the cells are reachable with the keyboard (roving tabindex, U2)
     const byRow = new Map<number, HTMLElement[]>();
     for (const { row, col, adults } of cells) {
@@ -633,11 +610,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
         // P4: the value of the cell on hover, without a click (the colours are the author's and do not change)
         ...(individualsView ? {} : { title: `row ${row}, column ${col}: ${adultsWord(adults)}` }),
       });
-      if (zoomed) {
-        // the cell alone, in the flow: its colour is the density colour (the canvas is not drawn in this mode)
-        const colour = densityColor(adults, cellKm2(map));
-        cell.setAttribute("style", colour === null ? "" : `background:${colour}`);
-      } else if (b !== null) {
+      if (b !== null) {
         // the grid is a box over the canvas: the cell sits at its place of the view, in percent of the grid
         cell.setAttribute("style", `left:${(100 * (col - b.c0)) / nc}%;top:${(100 * (row - b.r0)) / nr}%;` +
           `width:${100 / nc}%;height:${100 / nr}%`);
@@ -665,27 +638,37 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   /** Draws the maps, the individuals of a small view and the panels on their canvases (gif.ts). Called after every
    * change of the page that the maps depend on: an update, a view change, the view toggle, a resize. */
   function paintMaps(): void {
-    const addMode = addCell !== null;
     const map = lastMap;
     const b: ViewBounds | null = map === null ? null : boundsOf(map.cells);
-    setHidden(mapCanvas, addMode || map === null);
-    setHidden(waterCanvas, addMode || map === null);
+    setHidden(mapCanvas, map === null);
+    setHidden(waterCanvas, map === null);
     setHidden(panelsBox, map === null);
     // the stage has the shape of the whole territory: a zoomed view is then letterboxed in it, not stretched
-    const shape = map === null || addMode ? "" : `${map.cols} / ${map.rows}`;
-    // zoomed (one to 36 cells): the individuals take the whole width of the block and the second map goes
-    const focused = b !== null && !addMode && zoomLevel(countOf(b)) !== "map";
+    const shape = map === null ? "" : `${map.cols} / ${map.rows}`;
+    // zoomed (one to 36 cells): the individuals take the whole width of the block and the second map goes. The
+    // addition (U13) keeps this same block: its cell is zoomed here, so the layout does not change with the mode.
+    const focused = b !== null && zoomLevel(countOf(b)) !== "map";
     stage.style.aspectRatio = focused ? "16 / 11" : shape;
     waterStage.style.aspectRatio = shape;
     setHidden(waterStage, focused);
     mapsRow.toggleAttribute("data-focus", focused);
-    paintPlacement();
-    if (map === null || b === null || addMode) return;
+    setHidden(placement, !addFrameShown());
+    if (map === null || b === null) {
+      placement.toggleAttribute("data-drawn", false);
+      return;
+    }
     const sW = stage.clientWidth, sH = stage.clientHeight;
     const nc = b.c1 - b.c0 + 1, nr = b.r1 - b.r0 + 1;
     const rect = fitRect(sW, sH, nc, nr);
     densityGeom = { rect, b };
     grid.setAttribute("style", `left:${rect.x}px;top:${rect.y}px;width:${rect.w}px;height:${rect.h}px`);
+    // the addition's cell (U13): the frame is that cell where the zoom draws it, and the positions clicked are marked on it
+    const framed = addFrameShown();
+    if (framed) {
+      placementCell.setAttribute("style", `left:${rect.x}px;top:${rect.y}px;width:${rect.w}px;height:${rect.h}px`);
+    } else {
+      placementCell.removeAttribute("style");
+    }
     const level = zoomLevel(countOf(b));
     const dpr = doc.defaultView?.devicePixelRatio || 1;
     const sizeCanvas = (c: HTMLCanvasElement, w: number, h: number): CanvasRenderingContext2D | null => {
@@ -707,8 +690,18 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       if (zoomGeom !== null && d !== null) {
         drawDetail(ctx, rect, rect.s, b, d, modality, level, { layers: zoomLayers, focus: zoomSelected ?? zoomHover });
       }
+      if (framed) {
+        // the positions clicked so far, as marks on the cell (a click inside the cell is the position of the mark)
+        ctx.fillStyle = "#ffffff";
+        for (const [fx, fy] of addPositions) ctx.fillRect(rect.x + fx * rect.w - 3, rect.y + fy * rect.h - 3, 6, 6);
+      }
       drawCaption(ctx, "adults per km²", sW, sH);
     }
+    // drawn: the zoom of that cell (its individuals are the page's detail of the view, not the canvas's)
+    const detail = lastDetail;
+    const drawn = detail !== null && detail.rows[0] === b.r0 && detail.rows[1] === b.r1
+      && detail.cols[0] === b.c0 && detail.cols[1] === b.c1;
+    placement.toggleAttribute("data-drawn", framed && drawn);
     const wctx = sizeCanvas(waterCanvas, sW, sH);
     if (wctx !== null) {
       if (modality === "transmission") drawHumans(wctx, rect, rect.s, b, lastLayers, sW, sH);
@@ -1585,11 +1578,20 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       openMenu(target);
       return;
     }
-    if (addCell !== null) return;
-    addCell = [Number(target.getAttribute("data-row")), Number(target.getAttribute("data-col"))];
-    addPositions = [];
+    const row = Number(target.getAttribute("data-row")), col = Number(target.getAttribute("data-col"));
+    if (addCell !== null && addCell[0] === row && addCell[1] === col) return;
+    chooseAddCell(row, col);
     renderAll();
-    cellAt(addCell[0], addCell[1])?.focus();
+    cellAt(row, col)?.focus();
+  }
+  /** U13: the cell of the addition is chosen and the view goes to it (unless it holds it already): the zoom of that cell,
+   * with its individuals, is the canvas the positions are placed on. The view is the map's zoom, as in "zoom to this cell". */
+  function chooseAddCell(row: number, col: number): void {
+    addCell = [row, col];
+    addPositions = [];
+    const only = view?.cellsHeld();
+    const held = only?.length === 1 ? only[0] : undefined;
+    if (held === undefined || held[0] !== row || held[1] !== col) zoomTo([row, row], [col, col]);
   }
   grid.addEventListener("click", (ev) => {
     const target = (ev.target as Element | null)?.closest('[role="gridcell"]') as HTMLElement | null | undefined;
@@ -1683,8 +1685,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       if (!isEditable(current.state)) return;
       closeEditing();
       addOpen = true;
-      addCell = [row, col];
-      addPositions = [];
+      chooseAddCell(row, col);
       renderAll();
       kindSelect.focus();
       return;

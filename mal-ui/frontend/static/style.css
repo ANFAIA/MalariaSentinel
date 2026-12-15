@@ -268,8 +268,6 @@ details.launch-fold[open] > summary { color: var(--ink); font-size: 0.875rem; pa
 [role="gridcell"] { aspect-ratio: 1 / 1; border-radius: 2px; cursor: pointer; min-width: 0; }
 [role="gridcell"]:hover { outline: 2px solid var(--ink); outline-offset: -2px; }
 [role="gridcell"]:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
-[role="grid"][data-zoomed] { width: 12rem; }
-[role="grid"][data-zoomed] [role="row"] { grid-template-columns: minmax(0, 1fr); }
 [role="grid"][data-mode="individuals"] [role="gridcell"] { cursor: default; }
 
 .legend-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin: 20px 0 4px; }
@@ -285,19 +283,14 @@ details.launch-fold[open] > summary { color: var(--ink); font-size: 0.875rem; pa
 .ramp .tick::before { content: ""; position: absolute; left: 50%; bottom: 100%; height: 4px; border-left: 1px solid var(--muted); }
 .ramp .ramp-max { position: absolute; right: 0; top: -20px; font: 0.72rem var(--mono); color: var(--ink-2); }
 
-/* the placement frame (edit mode, add): three cells square; the cell is its centre */
-.placement {
-  position: relative; width: min(100%, 30rem); aspect-ratio: 1 / 1; box-sizing: border-box;
-  border: 1px dashed var(--line-strong); border-radius: 12px; margin: 12px 0; background: var(--surface-2);
-}
+/* the placement of an addition (U13): a transparent frame over the zoom stage; its cell is the cell where the zoom draws
+   it (inline left/top/width/height), and the click inside it places a position. Same block and size as the zoom. */
+.placement { position: absolute; inset: 0; z-index: 3; box-sizing: border-box; cursor: crosshair; }
 .placement-cell {
-  position: absolute; left: 33.333%; top: 33.333%; width: 33.333%; height: 33.333%; box-sizing: border-box;
-  border: 2px solid var(--ink); background: var(--surface); cursor: crosshair;
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%; box-sizing: border-box;
+  outline: 1px solid rgba(255, 255, 255, 0.85); outline-offset: -1px;
 }
 [aria-label="pending positions"] { font-size: 0.8125rem; color: var(--ink-2); }
-/* the cell of an addition drawn as the zoom draws it (U11): the frame is that cell, larger, and the click places in it */
-.placement[data-drawn] { width: min(100%, 36rem); }
-.placement[data-drawn] .placement-cell { left: 0; top: 0; width: 100%; height: 100%; border-width: 1px; }
 .add-pos-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
 .add-pos-row input[type="number"] { width: 6rem; }
 
@@ -390,15 +383,16 @@ details.series-data > summary::before { width: 6px; height: 6px; }
 .maps-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
 .maps-row > .map-stage { flex: 1 1 15rem; max-width: 36rem; }
 .map-stage, .water-stage { aspect-ratio: 1 / 1; background: #0d0f13; border-radius: 12px; overflow: hidden; }
-.map-stage:has([role="grid"][data-zoomed]) { aspect-ratio: auto; background: transparent; overflow: visible; }
 .gif-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
-[role="grid"]:not([data-zoomed]) { position: absolute; display: block; padding: 0; gap: 0; width: auto; height: auto; background: transparent; border-radius: 0; }
-[role="grid"]:not([data-zoomed]) [role="row"] { display: contents; }
-[role="grid"]:not([data-zoomed]) [role="gridcell"] { position: absolute; aspect-ratio: auto; border-radius: 0; background: transparent; }
-[role="grid"]:not([data-zoomed]) [role="gridcell"]:hover { outline: 1.5px solid rgba(255, 255, 255, 0.85); outline-offset: -1.5px; }
-[role="grid"]:not([data-zoomed]) [role="gridcell"]:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; z-index: 1; }
+/* the grid is a transparent box over the canvas in every mode, the addition's included (U13: data-zoomed is the grid of
+   the chosen cell only, not a box in the flow) */
+[role="grid"] { position: absolute; display: block; padding: 0; gap: 0; width: auto; height: auto; background: transparent; border-radius: 0; }
+[role="grid"] [role="row"] { display: contents; }
+[role="grid"] [role="gridcell"] { position: absolute; aspect-ratio: auto; border-radius: 0; background: transparent; }
+[role="grid"] [role="gridcell"]:hover { outline: 1.5px solid rgba(255, 255, 255, 0.85); outline-offset: -1.5px; }
+[role="grid"] [role="gridcell"]:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; z-index: 1; }
 /* zoomed on individuals: no cell box under the pointer (the individual's tooltip is the hover); keyboard focus stays */
-.maps-row[data-focus] [role="grid"]:not([data-zoomed]) [role="gridcell"]:hover { outline: none; }
+.maps-row[data-focus] [role="grid"] [role="gridcell"]:hover { outline: none; }
 .view-toggle { display: inline-flex; margin: 4px 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; background: var(--surface); }
 .view-toggle button { border: 0; border-radius: 0; box-shadow: none; min-height: 32px; padding: 6px 12px; font-size: 0.8125rem; background: var(--surface); color: var(--ink); }
 .view-toggle button + button { border-left: 1px solid var(--line-strong); }
