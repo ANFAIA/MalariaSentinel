@@ -240,7 +240,9 @@ void HumanCompartmentGrid::place_individuals_(const std::vector<HumanSeed>& peop
         ++n;
     }
     // Cell-major, ids ascending inside a cell (the order of the slots).
-    std::stable_sort(placed.begin(), placed.end(), [](const Placed& a, const Placed& b) {
+    // std::sort, not stable_sort: the keys (cell, id) are unique once the duplicates are refused below, so the order is
+    // the same, and std::sort works in place (stable_sort allocates a buffer of N entries: the peak of an edit).
+    std::sort(placed.begin(), placed.end(), [](const Placed& a, const Placed& b) {
         return a.cell != b.cell ? a.cell < b.cell : a.id < b.id;
     });
     for (size_t k = 1; k < placed.size(); ++k) {

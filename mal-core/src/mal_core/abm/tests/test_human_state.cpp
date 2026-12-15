@@ -198,6 +198,26 @@ TEST(HumanIndividuals, MovedOrNewPersonTakesTheNextSlotOfItsCellAndNobodyIsRenum
     EXPECT_EQ(g.pop_at(0, 1), 3.0);
 }
 
+TEST(HumanIndividuals, ReplaceOrdersCellMajorWhateverTheInputOrder) {
+    // The rebuild sorts the people in place (std::sort): the result must not depend on the order of the input.
+    HumanCompartmentGrid a, b;
+    a.init(2, 2, {3.0f, 4.0f, 2.0f, 5.0f}, 5, 5, 5, false, 0.0, 1000.0, 9);
+    b.init(2, 2, {3.0f, 4.0f, 2.0f, 5.0f}, 5, 5, 5, false, 0.0, 1000.0, 9);
+    std::vector<HumanSeed> fwd = seeds_of(a, (int64_t{1} << 32) | 2);
+    HumanSeed extra; extra.x = 1500.0; extra.y = 1500.0;       // a new person in cell 1 (row 0, col 1)
+    fwd.push_back(extra);
+    std::vector<HumanSeed> rev(fwd.rbegin(), fwd.rend());
+    a.replace_individuals(fwd);
+    b.replace_individuals(rev);
+    ASSERT_EQ(a.n_people(), b.n_people());
+    for (size_t i = 0; i < a.n_people(); ++i) {
+        EXPECT_EQ(a.people().human_id[i], b.people().human_id[i]);
+        EXPECT_EQ(a.people().cell_id[i], b.people().cell_id[i]);
+        EXPECT_FLOAT_EQ(a.people().home_x[i], b.people().home_x[i]);
+    }
+    EXPECT_TRUE(std::is_sorted(a.people().human_id.begin(), a.people().human_id.end()));
+}
+
 TEST(HumanIndividuals, ReplaceRefusesADuplicateIdOrAnIdOfAnotherCell) {
     HumanCompartmentGrid g;
     g.init(1, 2, {2.0f, 2.0f}, 5, 5, 5, false, 0.0, 1000.0, 9);
