@@ -396,6 +396,7 @@ void remove_entity_impl(Handle& h, const std::string& kind, int64_t id) {
     if (kind == "persona") {
         // The others keep their ids; the id of the removed person is not given again (the slots only grow).
         HumanCompartmentGrid* g = h.engine->human_population_mutable();
+        if (!g) refuse("NOT_FOUND", "");
         const int64_t i = person_index(*g, id);
         if (i < 0) refuse("NOT_FOUND", "");
         auto seeds = people_seeds(*g);

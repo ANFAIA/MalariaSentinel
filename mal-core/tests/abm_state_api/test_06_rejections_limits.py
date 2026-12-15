@@ -360,7 +360,7 @@ def test_S46_quitar_una_persona_la_quita_y_las_demas_conservan_su_id(w):
     Cuando quito a X
     Entonces la orden se acepta
       Y X deja de leerse, y las demás personas de P siguen con su mismo identificador
-      Y un persona nueva no recibe el identificador de X
+      Y una persona nueva no recibe el identificador de X
     """
     given_reference_field(w, seed=7)
     before = when_read(w, "personas")["items"]

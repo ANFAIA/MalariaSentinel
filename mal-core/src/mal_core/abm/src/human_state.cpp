@@ -219,7 +219,8 @@ void HumanCompartmentGrid::place_individuals_(const std::vector<HumanSeed>& peop
         placed.push_back({static_cast<int64_t>(row) * w_ + col, p.id, k});
     }
 
-    if (!keep_slots) std::fill(next_slot_.begin(), next_slot_.end(), 0u);
+    // The counters are worked on a copy: a refused list leaves the grid, its counters included, as it was.
+    std::vector<uint32_t> next = keep_slots ? next_slot_ : std::vector<uint32_t>(next_slot_.size(), 0u);
     // First the ids that are kept, so that no new person takes the slot of one of them.
     for (Placed& pl : placed) {
         if (pl.id < 0) continue;
@@ -228,15 +229,15 @@ void HumanCompartmentGrid::place_individuals_(const std::vector<HumanSeed>& peop
                                      " is not the id of its cell");
         }
         const uint32_t slot = static_cast<uint32_t>(pl.id & 0xffffffffLL);
-        uint32_t& next = next_slot_[static_cast<size_t>(pl.cell)];
-        if (slot >= next) next = slot + 1u;
+        uint32_t& n = next[static_cast<size_t>(pl.cell)];
+        if (slot >= n) n = slot + 1u;
     }
     // Then the new people, in declaration order, each one the next slot of its cell.
     for (Placed& pl : placed) {
         if (pl.id >= 0) continue;
-        uint32_t& next = next_slot_[static_cast<size_t>(pl.cell)];
-        pl.id = (pl.cell << 32) | static_cast<int64_t>(next);
-        ++next;
+        uint32_t& n = next[static_cast<size_t>(pl.cell)];
+        pl.id = (pl.cell << 32) | static_cast<int64_t>(n);
+        ++n;
     }
     // Cell-major, ids ascending inside a cell (the order of the slots).
     std::stable_sort(placed.begin(), placed.end(), [](const Placed& a, const Placed& b) {
@@ -247,6 +248,7 @@ void HumanCompartmentGrid::place_individuals_(const std::vector<HumanSeed>& peop
             throw std::runtime_error("HumanCompartmentGrid: the id " + std::to_string(placed[k].id) + " is given twice");
         }
     }
+    next_slot_ = std::move(next);
 
     soa_.clear();
     soa_.reserve(people.size());

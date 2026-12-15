@@ -110,8 +110,9 @@ public:
               const std::vector<float>& male_fraction = {});
 
     /// Replace the whole population by the declared individuals (synthetic
-    /// scenarios): only these people exist, numbered from slot 0 in each cell
-    /// in declaration order. Requires a prior `init`. Throws
+    /// scenarios): only these people exist. A person without an id (`id == -1`)
+    /// is numbered from slot 0 in each cell in declaration order (the counters
+    /// restart); a declared id is kept. Requires a prior `init`. Throws
     /// std::runtime_error on a position outside the grid.
     void set_individuals(const std::vector<HumanSeed>& people);
 

@@ -29,7 +29,7 @@ enum class StateCode : int {
     ReadOnly = 10,              // READ_ONLY: a constant the engine cannot take an edit of
     ImmutableField = 11,        // IMMUTABLE_FIELD
     DerivedField = 12,          // DERIVED_FIELD
-    RemoveNotSupported = 13,    // REMOVE_NOT_SUPPORTED: people cannot be removed
+    RemoveNotSupported = 13,    // REMOVE_NOT_SUPPORTED: no emitter since L40 (2026-12-15); the number is kept, never reused
     ConstantNotDeletable = 14,  // CONSTANT_NOT_DELETABLE
     CapacityExceeded = 15,      // CAPACITY_EXCEEDED: a swarm capacity, or the engine's capacity
     PopulationMax = 16,         // POPULATION_MAX: the operational population limit

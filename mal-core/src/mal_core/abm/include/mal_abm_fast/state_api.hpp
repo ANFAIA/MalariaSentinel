@@ -168,7 +168,7 @@ Json read_forcing(Handle& h, int day, const Json& cell, const std::string& var);
 // ---- entities (state_entities.cpp): kinds "mosquito", "persona", "charca", "cohorte", "enjambre" ----
 /// Adds an entity; returns {"id": ...}. The order is logged only when it is accepted.
 Json add_entity(Handle& h, const std::string& kind, const Json& d);
-/// Removes an entity (REMOVE_NOT_SUPPORTED for a person).
+/// Removes an entity. A person is removed for good; the others keep their ids (plan abm-en-directo L40).
 void remove_entity(Handle& h, const std::string& kind, int64_t id);
 /// Edits an entity; returns the account of the edit ({} except for the assignment of males to a swarm).
 Json edit_entity(Handle& h, const std::string& kind, const Json& ident, const Json& changes);

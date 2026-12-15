@@ -2,7 +2,7 @@
 
 * **Author:** david-fm
 * **Date:** 2026-12-13
-* **Status:** **Capa 1 CONGELADA el 2026-12-13** (enmendada en L1, L37 y L42 el 2026-12-13; en L43, L45, L46 y L47–L55 el 2026-12-14; y en L40, L43, L54, §4 hecho 4 y §7 el 2026-12-15, §8) (etiqueta `atdd-layer1-frozen-abm-en-directo`). Cambios solo por el control de cambios (§8). D1–D5 decididas; supuestos A1–A7 aceptados.
+* **Status:** **Capa 1 CONGELADA el 2026-12-13** (enmendada en L1, L37 y L42 el 2026-12-13; en L45, L46 y L47–L55 el 2026-12-14; en L40, L54, §4 hecho 4 y §7 el 2026-12-15, §8; L43 y S46 de abm_state_api, propuestas pendientes de confirmación del autor, §8) (etiqueta `atdd-layer1-frozen-abm-en-directo`). Cambios solo por el control de cambios (§8). D1–D5 decididas; supuestos A1–A7 aceptados.
 * **Método:** EGM + ATDD. Los escenarios (§2) son la especificación; los ficheros se derivan de los tests que fallan.
 * **Rama de trabajo:** `sim/abm-state-api` (continúa el plan completado `docs/plans/completed/abm-state-api/`).
 * **IDs:** los escenarios de este plan se llaman `L1`…`L46` (de *live*) para no chocar con los `S*` de `abm_state_api`.

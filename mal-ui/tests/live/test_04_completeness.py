@@ -111,7 +111,7 @@ def test_L53_a_breeding_pool_changes_its_area_and_the_change_is_listed(w):
 
 @pytest.mark.ui
 def test_L54_a_person_moves_to_another_cell_and_is_no_longer_listed_there(w):
-    """L54: a person moves to another cell; the cell it leaves lists one person fewer
+    """L54: a person moves to another cell; the cell it leaves no longer lists it
     Given only the cell (4, 6) in view at day 10, listing a person P
     When I move P to the cell (4, 7)   # the cell next to the one in view (see the conventions of section 2)
     Then no error is shown
