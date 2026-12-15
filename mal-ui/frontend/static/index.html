@@ -7,7 +7,12 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <nav aria-label="screens" class="screens">
+    <button type="button" aria-label="simulation screen" aria-pressed="true" data-screen="simulation">Simulation</button>
+    <button type="button" aria-label="data screen" aria-pressed="false" data-screen="data">Data</button>
+  </nav>
   <main id="app"></main>
+  <main id="data-app" class="data-app" hidden></main>
   <script type="module" src="main.js"></script>
 </body>
 </html>

@@ -1,0 +1,231 @@
+// The data jobs' side of the IPC (plan mal-ui-datos, phase 2): the commands `data_*` and the event `data-update`.
+// The simulation's backend (backend.ts) is separate: a data job and a live simulation run at the same time.
+
+export type DataStatus = "idle" | "running" | "finished" | "failed" | "stopped";
+export type DataStepName = "download" | "ingest";
+
+export interface DataLine {
+  step: string;
+  stream: "app" | "out" | "err";
+  text: string;
+}
+
+export interface DataState {
+  status: DataStatus;
+  steps: string[];
+  step: string | null;
+  failed_step: string | null;
+  reason: string | null;
+  log: DataLine[];
+}
+
+/** `data_workspace`: the saved workspace (when valid), where `malariasim` comes from, a candidate, and why the saved one fails. */
+export interface WorkspaceInfo {
+  workspace: string | null;
+  source: string | null;
+  candidate: string | null;
+  error: string | null;
+}
+
+/** `{kind:"state"}` (a state without its log) and `{kind:"line"}` (one line of the output). */
+export type DataUpdate =
+  | ({ kind: "state" } & Omit<DataState, "log">)
+  | ({ kind: "line" } & DataLine);
+
+export type DataOptions = Record<string, string>;
+
+export type DataReply = ({ ok: true } & Record<string, unknown>) | { ok: false; reason: string; option?: string };
+
+export interface DataBackend {
+  workspace(): Promise<WorkspaceInfo>;
+  setWorkspace(path: string): Promise<DataReply>;
+  prepare(options: DataOptions): Promise<DataReply>;
+  download(options: DataOptions): Promise<DataReply>;
+  ingest(options: DataOptions): Promise<DataReply>;
+  stop(): Promise<DataReply>;
+  state(): Promise<DataState>;
+  onUpdate(cb: (u: DataUpdate) => void): Promise<() => void>;
+}
+
+type Invoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
+
+function asFailure(e: unknown): { ok: false; reason: string } {
+  return { ok: false, reason: e instanceof Error ? e.message : String(e) };
+}
+
+/** The window's backend: `invoke` and `listen` of Tauri, loaded lazily so the browser mock never imports them. */
+export class TauriDataBackend implements DataBackend {
+  readonly #invoke: Invoke;
+  readonly #listen: (cb: (u: DataUpdate) => void) => Promise<() => void>;
+
+  constructor(invoke: Invoke, listen: (cb: (u: DataUpdate) => void) => Promise<() => void>) {
+    this.#invoke = invoke;
+    this.#listen = listen;
+  }
+
+  static async create(): Promise<TauriDataBackend> {
+    const core = await import("@tauri-apps/api/core");
+    const event = await import("@tauri-apps/api/event");
+    return new TauriDataBackend(
+      (cmd, args) => core.invoke(cmd, args),
+      (cb) => event.listen<DataUpdate>("data-update", (e) => cb(e.payload)),
+    );
+  }
+
+  async #call(cmd: string, args: Record<string, unknown> = {}): Promise<unknown> {
+    try {
+      return await this.#invoke(cmd, args);
+    } catch (e) {
+      return asFailure(e);
+    }
+  }
+
+  workspace(): Promise<WorkspaceInfo> {
+    return this.#call("data_workspace") as Promise<WorkspaceInfo>;
+  }
+  setWorkspace(path: string): Promise<DataReply> {
+    return this.#call("data_set_workspace", { path }) as Promise<DataReply>;
+  }
+  prepare(options: DataOptions): Promise<DataReply> {
+    return this.#call("data_prepare", { options }) as Promise<DataReply>;
+  }
+  download(options: DataOptions): Promise<DataReply> {
+    return this.#call("data_download", { options }) as Promise<DataReply>;
+  }
+  ingest(options: DataOptions): Promise<DataReply> {
+    return this.#call("data_ingest", { options }) as Promise<DataReply>;
+  }
+  stop(): Promise<DataReply> {
+    return this.#call("data_stop") as Promise<DataReply>;
+  }
+  state(): Promise<DataState> {
+    return this.#call("data_state") as Promise<DataState>;
+  }
+  onUpdate(cb: (u: DataUpdate) => void): Promise<() => void> {
+    return this.#listen(cb);
+  }
+}
+
+export interface MockDataConfig {
+  /** The workspace the mock reports; null = none saved, with this error and candidate. */
+  workspace?: string | null;
+  candidate?: string | null;
+  /** Lines each step prints (the mock prints them with `tickMs` between them). */
+  lines?: string[];
+  tickMs?: number;
+}
+
+/** A scripted data backend: the browser mock and the unit tests of the screen. It checks only that a region is given. */
+export class MockDataBackend implements DataBackend {
+  #config: Required<MockDataConfig>;
+  #state: DataState = { status: "idle", steps: [], step: null, failed_step: null, reason: null, log: [] };
+  #listeners: Array<(u: DataUpdate) => void> = [];
+  #timers: ReturnType<typeof setTimeout>[] = [];
+  /** Every call, in order: `{op, options}` (the tests read it). */
+  readonly calls: Array<{ op: string; options?: DataOptions }> = [];
+
+  constructor(config: MockDataConfig = {}) {
+    this.#config = {
+      workspace: "workspace" in config ? (config.workspace ?? null) : "/mock/repo",
+      candidate: config.candidate ?? null,
+      lines: config.lines ?? ["mock: starting", "mock: done"],
+      tickMs: config.tickMs ?? 0,
+    };
+  }
+
+  async workspace(): Promise<WorkspaceInfo> {
+    this.calls.push({ op: "workspace" });
+    return {
+      workspace: this.#config.workspace,
+      source: this.#config.workspace ? "workspace" : null,
+      candidate: this.#config.candidate,
+      error: this.#config.workspace ? null : "a workspace is needed: choose the folder of the repository",
+    };
+  }
+
+  async setWorkspace(path: string): Promise<DataReply> {
+    this.calls.push({ op: "setWorkspace" });
+    if (!path.trim()) return { ok: false, reason: "no malariasim in the folder", option: "workspace" };
+    this.#config.workspace = path.trim();
+    return { ok: true, workspace: path.trim() };
+  }
+
+  prepare(options: DataOptions): Promise<DataReply> {
+    return this.#start("prepare", ["download", "ingest"], options);
+  }
+  download(options: DataOptions): Promise<DataReply> {
+    return this.#start("download", ["download"], options);
+  }
+  ingest(options: DataOptions): Promise<DataReply> {
+    return this.#start("ingest", ["ingest"], options);
+  }
+
+  #start(op: string, steps: string[], options: DataOptions): Promise<DataReply> {
+    this.calls.push({ op, options });
+    if (this.#state.status === "running") {
+      return Promise.resolve({ ok: false, reason: "a data job is already active" });
+    }
+    if (!options.region) {
+      return Promise.resolve({ ok: false, reason: "a region is needed", option: "region" });
+    }
+    this.#state = { status: "running", steps, step: null, failed_step: null, reason: null, log: [] };
+    this.#publishState();
+    let t = 0;
+    for (const step of steps) {
+      this.#later(() => this.#set({ step }), t);
+      for (const text of this.#config.lines) {
+        t += this.#config.tickMs;
+        this.#later(() => this.#line(step, text), t);
+      }
+    }
+    this.#later(() => this.#set({ status: "finished", step: null }), t);
+    return Promise.resolve({ ok: true, status: "running", steps });
+  }
+
+  stop(): Promise<DataReply> {
+    this.calls.push({ op: "stop" });
+    if (this.#state.status !== "running") return Promise.resolve({ ok: true, status: this.#state.status });
+    this.#timers.forEach(clearTimeout);
+    this.#timers = [];
+    this.#set({ status: "stopped", step: null, reason: "stopped by the user" });
+    return Promise.resolve({ ok: true, status: "stopped" });
+  }
+
+  async state(): Promise<DataState> {
+    return { ...this.#state, log: [...this.#state.log] };
+  }
+
+  async onUpdate(cb: (u: DataUpdate) => void): Promise<() => void> {
+    this.#listeners.push(cb);
+    return () => {
+      this.#listeners = this.#listeners.filter((l) => l !== cb);
+    };
+  }
+
+  #later(fn: () => void, ms: number): void {
+    this.#timers.push(setTimeout(fn, ms));
+  }
+
+  #set(patch: Partial<DataState>): void {
+    this.#state = { ...this.#state, ...patch };
+    this.#publishState();
+  }
+
+  #line(step: string, text: string): void {
+    if (this.#state.status !== "running") return;
+    const line = { step, stream: "out" as const, text };
+    this.#state = { ...this.#state, log: [...this.#state.log, line] };
+    for (const l of this.#listeners) l({ kind: "line", ...line });
+  }
+
+  #publishState(): void {
+    const { log: _log, ...rest } = this.#state;
+    for (const l of this.#listeners) l({ kind: "state", ...rest });
+  }
+}
+
+/** The backend of the page: the Tauri one inside the application, the scripted one in a browser. */
+export async function createDataBackend(hasTauri: boolean): Promise<DataBackend> {
+  if (!hasTauri) return new MockDataBackend();
+  return TauriDataBackend.create();
+}
