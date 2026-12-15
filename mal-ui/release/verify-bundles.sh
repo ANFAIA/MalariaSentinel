@@ -62,6 +62,19 @@ check() { # <bundle name> <folder>: the engine loads from the unpacked bundle an
     cat "$WORK/load.err"
     return 1
   fi
+  if [ "$(uname -s)" = Darwin ]; then
+    # The signature of the whole bundle (resources included) must hold: an unsealed .app is reported as damaged.
+    local macapp
+    macapp=$(find "$dir" -maxdepth 4 -type d -name '*.app' | head -n 1)
+    if [ -z "$macapp" ]; then echo "FAIL $name: no .app inside"; return 1; fi
+    if ! codesign --verify --deep --strict --verbose=2 "$macapp" >"$WORK/codesign.log" 2>&1; then
+      echo "FAIL $name: the signature of ${macapp#"$dir"/} does not verify:"
+      cat "$WORK/codesign.log"
+      return 1
+    fi
+    cat "$WORK/codesign.log"
+    echo "OK   $name: codesign --verify --deep --strict passes for ${macapp#"$dir"/}"
+  fi
   echo "OK   $name: engine loads from ${lib#"$dir"/} (ABI $abi); app ${app#"$dir"/}"
 }
 

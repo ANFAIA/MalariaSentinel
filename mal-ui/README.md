@@ -276,11 +276,20 @@ The workflow installs them on every runner; the same list applies to a local bui
 The Rust toolchain is pinned to 1.92.0 (as in `docker/Dockerfile`), Node to 24 (the frontend build runs `.ts` files),
 and the Tauri CLI to 2.13.1 (the version of the `tauri` crate in `Cargo.lock`).
 
-### Signing and notarization (not configured)
+### Signing and notarization (ad hoc on macOS, not notarized)
 
-No secret exists yet, so the bundles are unsigned: Gatekeeper and SmartScreen warn on the first launch. The build job
-has the Apple variables commented out, with the secrets they need (`APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`,
-`APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`). The Windows signing command has no slot yet.
+No Apple or Windows signing credential exists yet. The macOS `.app` is signed **ad hoc** for the whole bundle
+(`bundle.macOS.signingIdentity` set to `"-"` in `tauri.release.conf.json`: the resources and the `engine/` libraries are
+sealed, and `codesign --verify --deep --strict` runs on the unpacked bundle in the verification step). It is not
+notarized, so Gatekeeper refuses a plain double-click on first launch. Two ways to open it:
+
+- right-click the app and choose **Open**, then confirm; or
+- remove the quarantine attribute once: `xattr -cr /Applications/MalariaSentinel.app`.
+
+Without the seal, macOS reports the download as damaged ("está dañado y no se puede abrir"). Windows: SmartScreen warns on
+the first launch (unsigned). The build job has the Apple variables commented out, with the secrets they need
+(`APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`,
+`APPLE_TEAM_ID`). The Windows signing command has no slot yet.
 
 ### Limitations
 
