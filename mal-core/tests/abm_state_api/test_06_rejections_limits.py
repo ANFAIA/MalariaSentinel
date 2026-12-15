@@ -351,16 +351,24 @@ def test_S45b_continuar_tras_el_final(w):
     then_rejected(w, "RUN_ENDED", "la simulación terminó")
 
 
-def test_S46_no_se_permite_quitar_personas_d15(w):
-    """S46 — No se permite quitar personas (D15)
+def test_S46_quitar_una_persona_la_quita_y_las_demas_conservan_su_id(w):
+    """S46 — Quitar una persona la quita; las demás conservan su identificador
 
-    Dado el campo de referencia detenido con una persona X
-    Cuando intento quitar a X
-    Entonces se rechaza con el motivo "no se permite quitar personas"
-      Y X sigue leyéndose con el mismo identificador
+    Enmienda de abm-en-directo §8 (2026-12-15): antes "no se permite quitar personas" (D15, REMOVE_NOT_SUPPORTED).
+
+    Dado el campo de referencia detenido con las personas P
+    Cuando quito a X
+    Entonces la orden se acepta
+      Y X deja de leerse, y las demás personas de P siguen con su mismo identificador
+      Y un persona nueva no recibe el identificador de X
     """
     given_reference_field(w, seed=7)
-    x = when_read(w, "personas")["items"][0]
+    before = when_read(w, "personas")["items"]
+    x = before[0]
     when_remove(w, "persona", x["id"])
-    then_rejected(w, "REMOVE_NOT_SUPPORTED", "no se permite quitar personas")
-    assert when_read_one(w, "persona", x["id"])["id"] == x["id"]
+    then_accepted(w)
+    after = when_read(w, "personas")["items"]
+    assert {p["id"] for p in after} == {p["id"] for p in before} - {x["id"]}
+    new = when_add(w, "persona", {"home_cell": x["home_cell"], "sex": "female"})
+    then_accepted(w)
+    assert new["id"] != x["id"]

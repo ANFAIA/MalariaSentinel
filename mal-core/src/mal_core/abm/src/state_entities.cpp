@@ -97,11 +97,13 @@ void apply_mosquito_fields(Handle& h, int64_t i, const Json& c, bool adding) {
     if (adding && c.contains("inseminated") && s.sex[i] == 1) s.inseminated[i] = bool_of(c["inseminated"], "inseminated") ? 1 : 0;
 }
 
-// ---- people (rebuilt in place: the existing people keep their slot, hence their id) ----
+// ---- people (rebuilt in place: every person keeps its id; a new or a moved person takes the next slot of its cell,
+// and nobody is renumbered: plan abm-en-directo L40, L54) ----
 std::vector<HumanSeed> people_seeds(const HumanCompartmentGrid& g) {
     const HumanSoA& s = g.people();
     std::vector<HumanSeed> v(s.size());
     for (size_t i = 0; i < s.size(); ++i) {
+        v[i].id = s.human_id[i];
         v[i].x = s.home_x[i]; v[i].y = s.home_y[i];
         v[i].state = static_cast<HumanState>(s.state[i]);
         v[i].timer_days = s.timer[i];
@@ -112,7 +114,7 @@ std::vector<HumanSeed> people_seeds(const HumanCompartmentGrid& g) {
 
 void rebuild_people(Handle& h, const std::vector<HumanSeed>& v) {
     HumanCompartmentGrid* g = h.engine->human_population_mutable();
-    g->set_individuals(v);
+    g->replace_individuals(v);
     g->set_mobility(h.mobility);
     g->build_spatial_index(h.engine->submodel().cascade_params().co2_activation_radius_m / 4.0);
 }
@@ -391,7 +393,16 @@ void remove_entity_impl(Handle& h, const std::string& kind, int64_t id) {
         sub.api_remove_at(i);
         return;
     }
-    if (kind == "persona") refuse("REMOVE_NOT_SUPPORTED", "");
+    if (kind == "persona") {
+        // The others keep their ids; the id of the removed person is not given again (the slots only grow).
+        HumanCompartmentGrid* g = h.engine->human_population_mutable();
+        const int64_t i = person_index(*g, id);
+        if (i < 0) refuse("NOT_FOUND", "");
+        auto seeds = people_seeds(*g);
+        seeds.erase(seeds.begin() + i);
+        rebuild_people(h, seeds);
+        return;
+    }
     if (kind == "charca") { remove_pool(h, id); return; }
     if (kind == "enjambre") { remove_swarm(h, id); return; }
     if (kind == "cohorte") {
@@ -445,6 +456,7 @@ Json edit_entity_impl(Handle& h, const std::string& kind, const Json& ident, con
             const AOI& aoi = h.engine->aoi();
             const double res = aoi.resolution_m;
             HumanSeed moved = seeds[i];
+            moved.id = -1;                 // the new cell gives it its next slot: the old id is not used again (D15)
             moved.x = (c.second + 0.5) * res;
             moved.y = (cells_per_side_h(aoi) - 1 - c.first + 0.5) * res;
             seeds.erase(seeds.begin() + i);

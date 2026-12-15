@@ -71,6 +71,9 @@ struct HumanSeed {
     HumanState state = HumanState::SUSCEPTIBLE;
     double     timer_days = 0.0;
     int8_t     male = -1;     // 1 = male, 0 = female, -1 = assigned by the pure sex function
+    // The id the person keeps (replace_individuals), or -1 for a new person, who takes the next slot of its cell.
+    // Its cell bits must be those of its position.
+    int64_t    id = -1;
 };
 
 struct HumanCompartmentStats {
@@ -107,9 +110,16 @@ public:
               const std::vector<float>& male_fraction = {});
 
     /// Replace the whole population by the declared individuals (synthetic
-    /// scenarios): only these people exist. Requires a prior `init`. Throws
+    /// scenarios): only these people exist, numbered from slot 0 in each cell
+    /// in declaration order. Requires a prior `init`. Throws
     /// std::runtime_error on a position outside the grid.
     void set_individuals(const std::vector<HumanSeed>& people);
+
+    /// Replace the people by `people` (state API edits: add, remove, move, edit) without renumbering anybody.
+    /// A person with `id >= 0` keeps it; a person with `id == -1` takes the next slot of its cell. The slots are
+    /// never reused: the next slot of each cell only grows, so a removed id is not given again. Positions and
+    /// timers are as in set_individuals. Throws std::runtime_error on a duplicate id or an id of another cell.
+    void replace_individuals(const std::vector<HumanSeed>& people);
 
     /// Re-applies the uniform seeding of init() with `initial_prevalence` and the infectious period
     /// `infectious_days` (the uniform-legacy mode): in each cell the first round(n * p) people by slot are
@@ -326,6 +336,9 @@ private:
     // First `n` susceptible people of `cell` become INFECTIOUS (age zero).
     int64_t infect_first_susceptibles_(size_t cell, int64_t n);
 
+    // set_individuals / replace_individuals: `keep_slots` false restarts the slot counters of every cell at zero.
+    void place_individuals_(const std::vector<HumanSeed>& people, bool keep_slots);
+
     // Recompute `male` of the people whose sex was not declared.
     void refresh_sex_();
     // Resize male / indoor_mask to the population and fill them.
@@ -350,6 +363,9 @@ private:
 
     HumanSoA soa_;
     std::vector<int64_t> cell_begin_;   // size h*w + 1
+    // Per cell: the slot the next new person of the cell takes. It only grows (a removed slot is not reused), so an
+    // id of the cell is never given twice. init() sets it to the people it creates; set_individuals restarts it.
+    std::vector<uint32_t> next_slot_;   // size h*w
 
     // Spatial index (see build_spatial_index): bins sorted CSR-style.
     double bin_m_ = 0.0;
