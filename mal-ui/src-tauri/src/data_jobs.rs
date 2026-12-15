@@ -294,17 +294,22 @@ impl DataJobs {
     }
 
     fn publish_state(&self) {
-        let snap = {
-            let g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-            let mut s = snapshot(&g);
-            if let Some(obj) = s.as_object_mut() {
-                obj.remove("log");
-                obj.insert("kind".into(), json!("state"));
-            }
-            s
-        };
-        (self.emit)(snap);
+        publish(&self.inner, &self.emit);
     }
+}
+
+/// The state event: the status without the log (the lines come as their own events).
+fn publish(inner: &Arc<Mutex<Inner>>, emit: &Emit) {
+    let snap = {
+        let g = inner.lock().unwrap_or_else(|e| e.into_inner());
+        let mut s = snapshot(&g);
+        if let Some(obj) = s.as_object_mut() {
+            obj.remove("log");
+            obj.insert("kind".into(), json!("state"));
+        }
+        s
+    };
+    emit(snap);
 }
 
 fn refusal(r: Refusal) -> Value {
@@ -417,6 +422,7 @@ fn run_plan(
             let mut g = inner.lock().unwrap_or_else(|e| e.into_inner());
             g.step = Some(name);
         }
+        publish(&inner, &emit);
         let outcome = run_step(&inner, &emit, &command, &workspace, name, &args);
         let stopped = inner.lock().map(|g| g.stop_requested).unwrap_or(true);
         if stopped {
@@ -441,16 +447,7 @@ fn run_plan(
         g.step = None;
         g.pid = None;
     }
-    let snap = {
-        let g = inner.lock().unwrap_or_else(|e| e.into_inner());
-        let mut s = snapshot(&g);
-        if let Some(obj) = s.as_object_mut() {
-            obj.remove("log");
-            obj.insert("kind".into(), json!("state"));
-        }
-        s
-    };
-    emit(snap);
+    publish(&inner, &emit);
 }
 
 /// One step: spawns the process as a group leader, pumps its output, waits. `Err` carries the reason of a failure.
