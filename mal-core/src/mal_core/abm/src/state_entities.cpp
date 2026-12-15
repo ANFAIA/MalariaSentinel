@@ -7,7 +7,6 @@
 // order does not block the later edits of the initial condition (plan abm-en-directo, L43).
 #include <algorithm>
 #include <cmath>
-#include <set>
 
 #include "mal_abm_fast/mosquito_submodel.hpp"
 #include "mal_abm_fast/pool_oviposition.hpp"
@@ -99,9 +98,12 @@ void apply_mosquito_fields(Handle& h, int64_t i, const Json& c, bool adding) {
 
 // ---- people (rebuilt in place: every person keeps its id; a new or a moved person takes the next slot of its cell,
 // and nobody is renumbered: plan abm-en-directo L40, L54) ----
-std::vector<HumanSeed> people_seeds(const HumanCompartmentGrid& g) {
+// `extra`: room for the people the caller adds, so that the push_back does not reallocate (a second copy of N seeds).
+std::vector<HumanSeed> people_seeds(const HumanCompartmentGrid& g, size_t extra = 0) {
     const HumanSoA& s = g.people();
-    std::vector<HumanSeed> v(s.size());
+    std::vector<HumanSeed> v;
+    v.reserve(s.size() + extra);
+    v.resize(s.size());
     for (size_t i = 0; i < s.size(); ++i) {
         v[i].id = s.human_id[i];
         v[i].x = s.home_x[i]; v[i].y = s.home_y[i];
@@ -157,12 +159,15 @@ int64_t add_person(Handle& h, const Json& d) {
     }
     if (d.contains("sex")) p.male = string_of(d["sex"], "sex") == "male" ? 1 : 0;
     if (d.contains("state")) p.state = parse_person_state(string_of(d["state"], "state"));
-    std::set<int64_t> before;
-    for (int64_t id : g->people().human_id) before.insert(id);
-    auto seeds = people_seeds(*g);
+    // The ids before the rebuild, sorted (8 B a person; a std::set of them cost ~40 B a node). The new person is the
+    // only id of the rebuilt grid that is not among them.
+    std::vector<int64_t> before(g->people().human_id.begin(), g->people().human_id.end());
+    std::sort(before.begin(), before.end());
+    auto seeds = people_seeds(*g, 1);
     seeds.push_back(p);
     rebuild_people(h, seeds);
-    for (int64_t id : g->people().human_id) if (!before.count(id)) return id;
+    seeds = std::vector<HumanSeed>();   // the seeds go before the scan: their N entries are not needed any more
+    for (int64_t id : g->people().human_id) if (!std::binary_search(before.begin(), before.end(), id)) return id;
     refuse("ENGINE_FAILED", "the new person was not created");
 }
 
