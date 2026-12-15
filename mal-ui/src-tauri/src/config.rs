@@ -330,10 +330,16 @@ impl ConfigProvider for WorkspaceBridge {
             .workspace
             .resolve()
             .map_err(|reason| LaunchError::new(reason, None))?;
+        // The data the Data screen prepares live in `<workspace>/data`: that is where the simulation reads them, unless the
+        // environment says otherwise (DA12). The form's own data root, when given, still wins (`args`).
+        let workdir = self.workspace.workspace();
+        let data_root = std::env::var_os("MAL_UI_DATA_ROOT")
+            .map(PathBuf::from)
+            .or_else(|| workdir.as_ref().map(|ws| ws.join("data")));
         PythonBridge {
             command: resolved.command,
-            data_root: std::env::var_os("MAL_UI_DATA_ROOT").map(PathBuf::from),
-            workdir: self.workspace.workspace(),
+            data_root,
+            workdir,
         }
         .engine_config(options)
     }

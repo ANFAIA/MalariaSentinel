@@ -113,6 +113,8 @@ export interface MockDataConfig {
   /** Lines each step prints (the mock prints them with `tickMs` between them). */
   lines?: string[];
   tickMs?: number;
+  /** A step that fails at its end (the job then ends as failed in that step). */
+  failStep?: DataStepName | null;
 }
 
 /** A scripted data backend: the browser mock and the unit tests of the screen. It checks only that a region is given. */
@@ -130,6 +132,7 @@ export class MockDataBackend implements DataBackend {
       candidate: config.candidate ?? null,
       lines: config.lines ?? ["mock: starting", "mock: done"],
       tickMs: config.tickMs ?? 0,
+      failStep: config.failStep ?? null,
     };
   }
 
@@ -178,7 +181,15 @@ export class MockDataBackend implements DataBackend {
         this.#later(() => this.#line(step, text), t);
       }
     }
-    this.#later(() => this.#set({ status: "finished", step: null }), t);
+    const failStep = this.#config.failStep;
+    if (failStep !== null && steps.includes(failStep)) {
+      this.#later(
+        () => this.#set({ status: "failed", step: null, failed_step: failStep, reason: `the ${failStep} step ended with code 1` }),
+        t,
+      );
+    } else {
+      this.#later(() => this.#set({ status: "finished", step: null }), t);
+    }
     return Promise.resolve({ ok: true, status: "running", steps });
   }
 

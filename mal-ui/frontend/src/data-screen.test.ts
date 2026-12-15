@@ -127,3 +127,14 @@ test("a second job while one runs is refused, and the first keeps running", asyn
   const reply: DataReply = await backend.stop();
   assert.equal(reply.ok, true);
 });
+
+test("after a failed ingest only the ingest is offered: the download and the preparation are disabled", async () => {
+  const { click, q, screen } = page({ lines: ["one"], failStep: "ingest" });
+  await screen.ready;
+  await click("prepare data");
+  await settle(30);
+  assert.equal(q('[aria-label="data job"]').getAttribute("data-state"), "failed");
+  assert.equal(q('[aria-label="prepare data"]').hasAttribute("disabled"), true);
+  assert.equal(q('[aria-label="download data"]').hasAttribute("disabled"), true);
+  assert.equal(q('[aria-label="ingest data"]').hasAttribute("disabled"), false);
+});

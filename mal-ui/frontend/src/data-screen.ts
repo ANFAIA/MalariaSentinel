@@ -58,6 +58,12 @@ export function statusWords(s: Pick<DataState, "status" | "step" | "failed_step"
 
 type Attrs = Record<string, string>;
 
+/** Enables or disables a button. */
+function setDisabled(node: Element, disabled: boolean): void {
+  if (disabled) node.setAttribute("disabled", "");
+  else node.removeAttribute("disabled");
+}
+
 /** Shows or hides an element with the `hidden` attribute (works on every DOM, the tests' included). */
 function setHidden(node: Element, hidden: boolean): void {
   if (hidden) node.setAttribute("hidden", "");
@@ -179,6 +185,9 @@ export function mountDataScreen(doc: Document, root: HTMLElement, backend: DataB
     const words = statusWords(s);
     status.textContent = words;
     status.setAttribute("data-state", s.status);
+    // a failed ingest leaves the download in place: only running the ingest again is offered (DA9)
+    const onlyIngest = s.status === "failed" && s.failed_step === "ingest";
+    for (const button of [prepare, download]) setDisabled(button, onlyIngest);
     if (s.step) status.setAttribute("data-step", s.step);
     else status.removeAttribute("data-step");
     if (s.failed_step) status.setAttribute("data-failed-step", s.failed_step);

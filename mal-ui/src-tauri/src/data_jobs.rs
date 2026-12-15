@@ -186,6 +186,8 @@ struct Inner {
     step: Option<&'static str>,
     failed_step: Option<&'static str>,
     reason: Option<String>,
+    /// The last line the running step printed on its error stream: it goes into the reason of a failure.
+    last_err: Option<String>,
     log: VecDeque<Value>,
     pid: Option<u32>,
     stop_requested: bool,
@@ -351,6 +353,9 @@ fn push_line(inner: &Arc<Mutex<Inner>>, emit: &Emit, step: &'static str, stream:
     let entry = json!({ "step": step, "stream": stream, "text": text });
     {
         let mut g = inner.lock().unwrap_or_else(|e| e.into_inner());
+        if stream == "err" && !text.trim().is_empty() {
+            g.last_err = Some(text.trim().to_string());
+        }
         g.log.push_back(entry.clone());
         while g.log.len() > LOG_KEEP {
             g.log.pop_front();
@@ -457,6 +462,8 @@ fn run_step(
     name: &'static str,
     args: &[String],
 ) -> Result<(), String> {
+    // the error line of this step only (an earlier step's message is not this step's failure)
+    inner.lock().unwrap_or_else(|e| e.into_inner()).last_err = None;
     let mut cmd = Command::new(&command[0]);
     cmd.args(&command[1..])
         .args(args)
@@ -505,10 +512,16 @@ fn run_step(
     }
     let status = status?;
     if status.success() {
-        Ok(())
-    } else {
-        Err(format!("the {name} step ended with {}", describe_exit(&status)))
+        return Ok(());
     }
+    let last = {
+        let mut g = inner.lock().unwrap_or_else(|e| e.into_inner());
+        g.last_err.take()
+    };
+    Err(match last {
+        Some(line) => format!("the {name} step ended with {}: {line}", describe_exit(&status)),
+        None => format!("the {name} step ended with {}", describe_exit(&status)),
+    })
 }
 
 #[cfg(test)]

@@ -229,6 +229,8 @@ fn da9_a_failed_ingest_says_in_which_step_and_keeps_the_download() {
     assert_eq!(s["status"], "failed", "{s}");
     assert_eq!(s["failed_step"], "ingest", "{s}");
     assert!(s["reason"].as_str().unwrap().contains("ingest"), "{s}");
+    // the reason carries the last message of the step, so the screen can say what went wrong
+    assert!(s["reason"].as_str().unwrap().contains("environment file is missing"), "{s}");
     assert!(h.ws.join("data/accra-coastal-test_population.tif").exists(), "the download was removed");
     let stderr: Vec<String> = s["log"].as_array().unwrap().iter().filter(|l| l["stream"] == "err").map(|l| l["text"].as_str().unwrap().to_string()).collect();
     assert!(stderr.iter().any(|l| l.contains("environment file is missing")), "{stderr:?}");
