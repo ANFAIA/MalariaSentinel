@@ -88,6 +88,8 @@ bundle_macos() {
   local -a search=()
   if [ -n "${DEPS_LIB:-}" ]; then search=(-s "$DEPS_LIB"); fi
   dylibbundler -b -x "$STAGE/$LIB_NAME" -d "$STAGE" -p @loader_path/ -cd ${search[@]+"${search[@]}"} >/dev/null
+  # The install name of each bundled library is its own file name in the bundle (@loader_path), not the build path.
+  for f in "$STAGE"/*.dylib; do install_name_tool -id "@loader_path/$(basename "$f")" "$f"; done
   # Run-path entries: dyld refuses a library that lists the same one twice (Homebrew's libgdal lists @loader_path/
   # and dylibbundler adds it again), and an absolute entry points at the build machine (/opt, /usr/local, the
   # dependency prefix). The bundled libraries need only @loader_path.

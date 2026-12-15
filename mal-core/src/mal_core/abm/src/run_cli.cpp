@@ -632,7 +632,11 @@ static void build_config(const nlohmann::json& dict, int rollout_index, int ense
     }
     const int total_threads = omp_get_max_threads();
     flight_threads = std::max(1, total_threads / n_rollouts);
+    // MSVC ships the OpenMP 2.0 runtime, which has no nested-level control: there the default (one active level)
+    // stays, and the flights run on one level of threads.
+#if !defined(_MSC_VER)
     omp_set_max_active_levels(2);
+#endif
 }
 
 namespace mal_abm_fast {
