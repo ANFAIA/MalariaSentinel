@@ -40,11 +40,10 @@ unpack() { # <bundle> <folder>: unpacks the bundle without installing it
       hdiutil detach "$mnt" -force >/dev/null ;;
     *.app.tar.gz)
       tar -xzf "$f" -C "$out" ;;
-    *.msi)
-      # An administrative installation copies the files of the package into TARGETDIR, without installing them.
-      MSYS_NO_PATHCONV=1 msiexec.exe //a "$(to_native "$f")" //qn "TARGETDIR=$(to_native "$out")" ;;
-    *-setup.exe)
-      7z x -y -o"$out" "$f" >/dev/null ;;
+    *.msi | *-setup.exe)
+      # 7-Zip reads the MSI tables (file names included) and the NSIS payload, without running an installer: an
+      # administrative msiexec install hung on the runner (rc-9). Native paths, and a time limit on the call.
+      timeout 600 7z x -y -o"$(to_native "$out")" "$(to_native "$f")" >/dev/null ;;
     *)
       echo "no unpacker for $f" >&2
       return 1 ;;
