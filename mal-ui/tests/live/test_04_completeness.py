@@ -110,21 +110,20 @@ def test_L53_a_breeding_pool_changes_its_area_and_the_change_is_listed(w):
 
 
 @pytest.mark.ui
-def test_L54_a_person_moves_to_another_cell_and_the_cell_it_leaves_lists_one_fewer(w):
+def test_L54_a_person_moves_to_another_cell_and_is_no_longer_listed_there(w):
     """L54: a person moves to another cell; the cell it leaves lists one person fewer
     Given only the cell (4, 6) in view at day 10, listing a person P
     When I move P to the cell (4, 7)   # the cell next to the one in view (see the conventions of section 2)
     Then no error is shown
-    And the cell (4, 6) lists one person fewer
+    And P is no longer listed in the cell (4, 6)
     And the list of changes has a person entry with target home_cell=4,7 and value P
     """
     _paused_at_10(w)
     cell = w.ui.find_cell_with_person()        # a cell that lists people (the cell (4, 6) of the example)
     p = int(w.ui.listed("person")[0]["id"])
-    before = read_listed_count(w, "person")
     when_move_person(w, p, (cell[0], cell[1] + 1))
     then_no_error_shown(w)
-    then_listed_count(w, "person", before - 1)  # the cell it leaves lists one person fewer
+    then_not_listed_by_id(w, "person", p)      # its id is retired with the move (D15); no one else takes it
     then_change_entry(w, "person", f"home_cell={cell[0]},{cell[1] + 1}", p)
 
 

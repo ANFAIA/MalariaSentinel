@@ -129,20 +129,28 @@ def test_L39_editing_a_person_changes_the_state(w):
 
 
 @pytest.mark.ui
-def test_L40_people_cannot_be_removed(w):
-    """L40: people cannot be removed
-    Given only the cell (4, 6) in view, listing a person P
-    When I try to remove P
-    Then it is rejected saying people cannot be removed
-    And P is still listed
+def test_L40_removing_a_person_removes_it_for_good(w):
+    """L40: removing a person removes it for good
+    Given only the cell (4, 6) in view at day 10, listing a person P
+    When I remove P
+    Then P is not listed
+    And the other people of the cell are listed with the same identifiers as before
+    And after continuing until day 12, P is not listed
     """
     given_live_simulation(w, at_day=10, state="paused")
     cell = given_cell_with_person(w)
     when_zoom_on(w, (cell[0], cell[0]), (cell[1], cell[1]))
-    p = read_listed(w, "person")[0]["id"]
+    people = read_listed(w, "person")
+    assert len(people) >= 2
+    p = people[0]["id"]
+    others = {x["id"] for x in people[1:]}
     when_remove(w, "person", p)
-    then_rejected(w, "people cannot be removed")
-    then_listed(w, "person", id=p)
+    then_accepted(w)
+    then_not_listed(w, "person", p)
+    assert {x["id"] for x in read_listed(w, "person")} == others
+    when_continue(w, until=12)
+    when_wait_until_paused(w)
+    then_not_listed(w, "person", p)
 
 
 @pytest.mark.ui
@@ -188,16 +196,14 @@ def test_L42_the_change_list_has_the_accepted_ones_in_order(w):
 @pytest.mark.ui
 def test_L43_a_rejection_does_not_block_later_valid_initial_edits(w):
     """L43: a rejection does not stop later valid edits of the initial state
-    Given a live simulation at day 0 with transmission enabled
-    When I try to remove a person, which is rejected
+    Given a live simulation at day 0 with transmission enabled and a population limit of 1
+    When I try to add 1 female mosquito in the cell (4, 6), which is rejected for the population limit
     And I then set the initial infectious fraction of the mosquitoes to 0.05
     Then that change is accepted
     """
-    given_live_simulation(w, given_options(w, enable_transmission=True), state="idle")
-    cell = given_cell_with_person(w)
-    when_zoom_on(w, (cell[0], cell[0]), (cell[1], cell[1]))
-    when_remove(w, "person", read_listed(w, "person")[0]["id"])
-    then_rejected(w, "people cannot be removed")
+    given_live_simulation(w, given_options(w, enable_transmission=True, population_limit=1), state="idle")
+    when_add(w, "mosquito", (4, 6), position=(0.5, 0.5), spec={"sex": "female"})
+    then_rejected(w, "population limit exceeded")
     when_set_constant(w, "initial_vector_infected_frac", 0.05)
     then_accepted(w)
 
