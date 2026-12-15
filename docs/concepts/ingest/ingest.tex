@@ -13,13 +13,14 @@ read} \author{MalariaSentinel conceptual documentation} \date{}
 \begin{abstract} \noindent The \emph{ingest} stage is the transform layer of the MalariaSentinel
 pipeline. It takes raw, downloaded, provider-native layers --- rainfall, air temperature,
 permanent-surface water, land cover, a coastline, and a family of host-density layers --- and
-turns them into the three artefacts the C++ simulation engine consumes: a daily environment
-NetCDF, a static habitat-patch GeoPackage and a static host grid. It
+turns them into the artefacts the C++ simulation engine consumes: a daily environment
+NetCDF and a static host grid. The 100\,m class-count artefact that the engine also reads is a
+\emph{download} product, not built here. It
 does not fetch data on the environment path, it does not simulate, and it does not score. This
 document explains what the stage computes, in what order, on which grid, and what its numbers
-mean and do not mean. The move to individual breeding pools (a 100\,m class-count artefact, and
-later the retirement of the GeoPackage) is stated apart, built versus planned, in
-\S\ref{sec:pooldesign}. Every constant quoted here is generated from the shared constants file or
+mean and do not mean. The move to individual breeding pools (the 100\,m class-count artefact,
+produced by the download stage, and the retirement of the GeoPackage, which is done) is stated
+apart, built versus planned, in \S\ref{sec:pooldesign}. Every constant quoted here is generated from the shared constants file or
 from the generated tables; every behavioural claim carries a file-and-line citation.
 \end{abstract}
 
@@ -138,12 +139,12 @@ Item & Built today & Planned (at the cutover) \\
 Rainfall source & CHIRPS v3.0, the flavour that starts in 1981, by default; v2.0 is still
 selectable in the loader. Reprojection, donor fill and the NetCDF channel are unchanged, so the
 environment contract \mskey{contracts.env_nc} did not change. & No further change. \\
-100\,m class counts & A builder in the stage computes them from Dynamic World through Earth
-Engine, masks the sea with the coastline polygons, writes
-\code{<aoi>\_lc\_class\_fractions\_100m.nc} under the habitat contract
-\mskey{contracts.habitat} and registers it in the manifest as required for the ABM. The
-\code{ingest} command calls it; without Earth Engine credentials it is skipped with a warning,
-and the ABM refuses to run until it exists. & Required input of the
+100\,m class counts & Produced by the \textbf{download} stage
+(\code{run\_lc\_class\_100m}) from Dynamic World through Earth Engine, with the sea masked by the
+coastline polygons; written as \code{<aoi>\_lc\_class\_fractions\_100m.nc} under the habitat
+contract \mskey{contracts.habitat} and registered in the manifest as required for the ABM. The
+\code{ingest} command does not build it: it only resolves it from the manifest, and stops with a
+message that names the download command when it is missing. & Required input of the
 simulation; the engine generates the pools from it. \\
 The four 1\,km land-cover planes & Computed by the Dynamic World loader from the per-year modal
 label (\S\ref{sec:envinputs}). & Same names in the environment NetCDF, computed by aggregating
@@ -502,9 +503,8 @@ build_daily_env_nc(aoi, data_dir, output_dir):
   add CF latitude/longitude/crs variables if the axes are a degree grid
   write the NetCDF
 
-  (in build_env_tensor) re-read the static planes out of the NetCDF that was
-    just written, derive the habitat GeoPackage from them, register both
-    artefacts in the manifest
+  (in build_env_tensor) register the NetCDF just written in the manifest (the
+    habitat GeoPackage that used to be derived here is retired, \S\ref{sec:gpkg})
 \end{verbatim}
 
 \smallskip \noindent The dataset assembled by the last step is the one the NetCDF contract
@@ -718,9 +718,9 @@ regardless of its accuracy \src{mal-core/src/mal\_core/abm/src/coordinator.cpp:2
 
 \section{The habitat input and the pool model} \label{sec:habitat}
 
-The stage computes no habitat potential and no candidate census. Its only habitat
-output is the 100\,m class-count artefact (\code{lc\_class\_fractions\_100m},
-\S\ref{sec:pooldesign}), built from Dynamic World and the coastline mask. The engine
+The stage computes no habitat potential and no candidate census. The only habitat
+input the engine reads is the 100\,m class-count artefact (\code{lc\_class\_fractions\_100m},
+\S\ref{sec:pooldesign}), which the download stage builds from Dynamic World and the coastline mask. The engine
 turns that artefact into breeding pools (the registry, with one threshold $\xi$ per
 pool and an area drawn from the artefact's land-cover counts) and computes every
 pool's response to rainfall. Those steps are specified in the ABM document, not here.
@@ -972,11 +972,11 @@ names are not advertised (\S\ref{sec:open} question 5).
 
 Before running, the wrapper requires that every file declared in the manifest exists
 \src{mal-core/src/mal\_core/abm/wrapper.py:112--121}. It then resolves four paths: the
-environment NetCDF with a year, the habitat GeoPackage, the host grid and the wind field
+environment NetCDF with a year, the 100\,m class-count artefact, the host grid and the wind field
 \src{mal-core/src/mal\_core/abm/wrapper.py}. The wind field is
 \emph{not} produced by this stage --- it comes from the download stage directly
-\src{mal-core/src/mal\_core/abm/wrapper.py:149--152}. The environment NetCDF and the habitat
-GeoPackage are the only two hard requirements; the rest are passed to the engine as flags when
+\src{mal-core/src/mal\_core/abm/wrapper.py:149--152}. The environment NetCDF and the 100\,m class-count artefact are the two hard
+requirements (the GeoPackage is retired); the rest are passed to the engine as flags when
 they resolve \src{mal-core/src/mal\_core/abm/wrapper.py:166--178},
 \src{mal-core/src/mal\_core/abm/wrapper.py:210--222}.
 

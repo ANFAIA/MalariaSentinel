@@ -320,16 +320,16 @@ Section~8).
 \paragraph{Which files the ABM actually writes.}
 The per-day snapshot file name is the output stem plus \code{\_dayNNN},
 where \code{NNN} is zero-padded to three digits
-(\code{mal-core/src/mal\_core/abm/src/run_cli.cpp:174-186}), and the per-day
+(\code{mal-core/src/mal\_core/abm/src/run\_cli.cpp:174-186}), and the per-day
 transmission file follows the same pattern
-(\code{mal-core/src/mal\_core/abm/src/run_cli.cpp:219-231}). Crucially, per-day
+(\code{mal-core/src/mal\_core/abm/src/run\_cli.cpp:219-231}). Crucially, per-day
 state snapshots are written only when the interval option is positive, and
 that option's default is zero
-(\code{mal-core/src/mal\_core/abm/src/run_cli.cpp:1478-1492},
-\code{mal-core/src/mal\_core/abm/src/run_cli.cpp:749-752}), while the transmission
+(\code{mal-core/src/mal\_core/abm/src/run\_cli.cpp:1478-1492},
+\code{mal-core/src/mal\_core/abm/src/run\_cli.cpp:749-752}), while the transmission
 snapshot interval likewise defaults to zero, meaning the final transmission
 snapshot only
-(\code{mal-core/src/mal\_core/abm/src/run_cli.cpp:915-918}). With default flags
+(\code{mal-core/src/mal\_core/abm/src/run\_cli.cpp:915-918}). With default flags
 the ABM writes only the final state raster and the final transmission raster.
 The day-indexed files that the loader prefers are the exception, not the
 norm, and a reader must not assume a month can be selected at all in a
@@ -368,7 +368,7 @@ vector bands
 
 The third strategy is the one to be careful about. Because the default
 transmission snapshot interval is zero
-(\code{mal-core/src/mal\_core/abm/src/run_cli.cpp:915-918}), the only transmission
+(\code{mal-core/src/mal\_core/abm/src/run\_cli.cpp:915-918}), the only transmission
 raster in a default run is the \emph{final} one. The third strategy will
 happily pick it up and pair it with a vector snapshot that is the nearest day
 to the requested month --- two different points in time, concatenated without

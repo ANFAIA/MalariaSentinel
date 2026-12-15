@@ -997,13 +997,12 @@ or **planned**.
   (`INGEST_ARTIFACTS`), `mal-core/src/mal_core/prediction/aoi_resolver.py`
   (a consumer that globs for the GeoPackage),
   `docs/plans/completed/charcas-individuales.md` (DIP section 4, package B).
-- Answer: **planned, at the cutover:** the GeoPackage, the Python static
-  potential, the candidate census (`ingest.candidate_min_ingest`) and the
-  engine's patch set are retired; the manifest no longer requires the
-  GeoPackage; consumers stop depending on it. Sections of the document that
-  describe them (the habitat model, the GeoPackage field by field, the seam,
-  candidate floors) are current until then and are rewritten or retired in
-  the same change as the code.
+- Answer: **done** (the legacy habitat code was removed in commit `9453640`,
+  "W3 step 3"): the GeoPackage, the Python static potential and the candidate
+  census are no longer written or read; the manifest does not require the
+  GeoPackage, and `prediction/aoi_resolver.py` no longer globs for it. The
+  sections of this document that describe them are kept, marked **[retired]**,
+  as history of the removed route; they do not describe the code.
 
 **52. What is the failure mode when the new artefact is missing?**
 
