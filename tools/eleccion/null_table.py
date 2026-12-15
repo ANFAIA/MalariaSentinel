@@ -23,4 +23,4 @@ for seed in range(20261202, 20261207):
                      **{k: float(np.mean([a[k] for a in acc])) for k in ("disp_index", "gini_at_risk", "top5pct_at_risk", "top20pct_at_risk")}})
 d = pd.DataFrame(rows).groupby(["modelo", "media"]).mean(numeric_only=True).drop(columns="seed").round(3)
 print(d)
-d.to_csv(lib.REPO / "docs/plans/in-process/eleccion-persona/t11_nulos.csv")
+d.to_csv(lib.REPO / "docs/plans/completed/eleccion-persona/t11_nulos.csv")

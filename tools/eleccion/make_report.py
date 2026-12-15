@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lib  # noqa: E402
 
 RES = lib.SCRATCH / "res"
-OUT = lib.REPO / "docs" / "plans" / "in-process" / "eleccion-persona"
+OUT = lib.REPO / "docs" / "plans" / "completed" / "eleccion-persona"
 OUT.mkdir(parents=True, exist_ok=True)
 
 

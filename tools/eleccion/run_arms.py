@@ -2,7 +2,7 @@
 
 Uso: uv run python tools/eleccion/run_arms.py <suite> [--reps 20] [--workers 8]
 Los resultados van a ``runs/eleccion/res/<suite>.jsonl`` (no versionado) y el resumen agregado a
-``docs/plans/in-process/eleccion-persona/<suite>.csv``.
+``docs/plans/completed/eleccion-persona/<suite>.csv``.
 """
 from __future__ import annotations
 

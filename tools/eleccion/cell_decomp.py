@@ -43,4 +43,4 @@ if __name__ == "__main__":
     d = pd.DataFrame(rows)
     print(d.groupby("arm").mean(numeric_only=True).round(3).T)
     d.groupby("arm").mean(numeric_only=True).round(4).to_csv(
-        lib.REPO / "docs/plans/in-process/eleccion-persona/t8_celdas.csv")
+        lib.REPO / "docs/plans/completed/eleccion-persona/t8_celdas.csv")

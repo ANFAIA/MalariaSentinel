@@ -11,7 +11,7 @@ Solo corren en el contenedor Linux (tauri-driver + WebKitWebDriver + Xvfb).
 ## Ejecutar (desde la raíz del worktree)
 
 ```bash
-# 1. Imagen y motor: ver docs/plans/in-process/abm-en-directo-f-1-spike.md (la imagen malariasentinel-ui:spike debe existir)
+# 1. Imagen y motor: ver docs/plans/completed/abm-en-directo-f-1-spike.md (la imagen malariasentinel-ui:spike debe existir)
 # 2. Compila la app mínima (build fuera del árbol) y lanza las pruebas bajo Xvfb:
 mal-ui/docker/run.sh /work/mal-ui/tests/live/driver_checks/run-checks.sh
 ```

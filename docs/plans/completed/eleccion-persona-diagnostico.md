@@ -26,7 +26,7 @@ Leyenda de tiers: **[M]** medido en este repo (corridas de este informe); **[P]*
 
 **Réplicas:** 20 semillas comunes `20261202 … 20261221` en todos los brazos (diferencias pareadas por semilla; IC 95 % con la t de Student sobre las 20 diferencias). Una corrida de E27 tarda ≈ 1,3 s; una de la aldea (200 000 hembras, 15 días) ≈ 7–12 s. En total ≈ 2 200 corridas en un M1 Pro, 8 procesos.
 
-**Scripts** (`tools/eleccion/`): `lib.py` (corredor sobre el arnés), `suites.py` (los brazos), `run_arms.py` (corre y resume), `analysis.py` (métricas por corrida y diagnóstico por picadura), `geometry_null.py` y `null_table.py` (controles estadísticos), `cell_decomp.py`, `make_report.py` (tablas y figuras). Tablas CSV y figuras en `docs/plans/in-process/eleccion-persona/`.
+**Scripts** (`tools/eleccion/`): `lib.py` (corredor sobre el arnés), `suites.py` (los brazos), `run_arms.py` (corre y resume), `analysis.py` (métricas por corrida y diagnóstico por picadura), `geometry_null.py` y `null_table.py` (controles estadísticos), `cell_decomp.py`, `make_report.py` (tablas y figuras). Tablas CSV y figuras en `docs/plans/completed/eleccion-persona/`.
 
 **Reconstrucción de las personas.** `human_id = (cell_id << 32) | slot`, con `slot` el orden de la persona dentro de su celda en la lista de entrada; reproduce las posiciones de las picaduras con error < 3·10⁻⁴ m [M]. Eso permite, para cada picadura, calcular la posición de partida del día de la hembra (instantánea del día anterior, o el punto sembrado, o la charca natal si emergió) y el rango de la persona picada por distancia a ese punto.
 
