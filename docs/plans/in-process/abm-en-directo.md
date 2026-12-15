@@ -2,10 +2,10 @@
 
 * **Author:** david-fm
 * **Date:** 2026-12-13
-* **Status:** **Capa 1 CONGELADA el 2026-12-13** (enmendada en L1, L37 y L42 el 2026-12-13; en L45, L46 y L47–L55 el 2026-12-14; en L40, L54, §4 hecho 4 y §7 el 2026-12-15, §8; L43 y S46 de abm_state_api, aprobadas por el autor el 2026-12-15, §8) (etiqueta `atdd-layer1-frozen-abm-en-directo`). Cambios solo por el control de cambios (§8). D1–D5 decididas; supuestos A1–A7 aceptados.
+* **Status:** **Ejecución completa (2026-12-15)**: fases F-1, F0a, F0b, F1 a F6 hechas y las escenas L1–L55 en verde (`mal-ui/tests/live/green.txt`). Solo queda la **pasada final de escenarios**, que corre el autor o el coordinador; tras ella el plan pasa a `docs/plans/completed/`. Detalle en «Estado de las fases» (§6). Originalmente: **Capa 1 CONGELADA el 2026-12-13** (enmendada en L1, L37 y L42 el 2026-12-13; en L45, L46 y L47–L55 el 2026-12-14; en L40, L54, §4 hecho 4 y §7 el 2026-12-15, §8; L43 y S46 de abm_state_api, aprobadas por el autor el 2026-12-15, §8) (etiqueta `atdd-layer1-frozen-abm-en-directo`). Cambios solo por el control de cambios (§8). D1–D5 decididas; supuestos A1–A7 aceptados.
 * **Método:** EGM + ATDD. Los escenarios (§2) son la especificación; los ficheros se derivan de los tests que fallan.
 * **Rama de trabajo:** `sim/abm-state-api` (continúa el plan completado `docs/plans/completed/abm-state-api/`).
-* **IDs:** los escenarios de este plan se llaman `L1`…`L46` (de *live*) para no chocar con los `S*` de `abm_state_api`.
+* **IDs:** los escenarios de este plan se llaman `L1`…`L55` (de *live*) para no chocar con los `S*` de `abm_state_api`.
 
 ---
 
@@ -669,6 +669,15 @@ Cruza: Gherkin → DSL → `tauri-driver` en Docker → aplicación Tauri → cr
 | F4 | Zoom y celda con individuos | L18–L27 |
 | F5 | Modificar en directo (incluye corregir `entities_edited`) | L34–L44, L46 |
 | F6 | Formulario con todas las opciones de lanzamiento | L5, L6 |
+
+**Estado de las fases (2026-12-15).** Evidencia por fase, para que la pasada final sea la única pendiente:
+
+* **F-1: hecha.** Spike en el contenedor (`linux/arm64`, OrbStack). Informe: `docs/plans/completed/abm-en-directo-f-1-spike.md` (1 passed en 1,28 s).
+* **F0a: hecha.** `abm_state_api` en serie: `332 passed` dos veces seguidas, con el módulo recompilado. Informe: `docs/plans/completed/abm-en-directo-f0a-baseline.md`. Lógica del `Handle` en C++ puro (`mal_abm_state_core`; fusión `1209adc`).
+* **F0b: hecha.** Binding reducido a una capa fina (`deb01c3`), ABI C con JSON y tabla token → código en `mal-ui/src-tauri/src/abi.rs`.
+* **F1 a F6: hechas.** Crate Rust y formulario (`launch_args.rs`, `app.rs`), frontend (`mal-ui/frontend/src/`), y el conjunto `mal-ui/tests/live/green.txt` lista L1–L55 en verde. La última pasada completa con la app construida (`mal-ui/docs/ux-cycle-log.md`, ronda 5) dio 59 pasadas y 4 fallos, corregidos y relanzados; los escenarios añadidos después (L45–L55) se verificaron por separado.
+* **P0: hecho según `docs/plans/in-process/datos-download-ingest.md`** (cambios 1 a 4 aplicados en la rama). Ese plan no tiene estado propio y su cierre lo decide el autor.
+* **Pendiente, fuera de la ejecución:** la pasada final de escenarios (L1–L55, en contenedor) que corre el autor o el coordinador, y dos puntos de la revisión Goldfish de la enmienda de L45/L46 y de L47–L55 que el autor aún debe decidir (`mal-ui/docs/ux-cycle-log.md`, «Grupo I»). Tras la pasada, el plan se mueve a `docs/plans/completed/`.
 
 ---
 
