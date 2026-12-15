@@ -2,7 +2,7 @@
 
 Paso 8a plumbing: the key is declared in the catalog next to ``SCENARIO_ARTIFACT``,
 it is validated like any other dataset, optional (absence = the binary generates
-the field), and the declared file reaches the binary as ``--swarm-sites <path>``.
+the field), and the declared file reaches the engine config as the ``swarm_sites`` key (the Handle's config dict).
 The engine itself is never executed.
 """
 from __future__ import annotations
@@ -39,8 +39,8 @@ def test_the_artifact_is_declared_optional_with_the_plan_key():
 
 def test_undeclared_key_resolves_to_none_and_no_flag(root, monkeypatch):
     assert resolve_swarm_sites(AOI, data_root=root) is None
-    cmd = _run_from_manifest(root, monkeypatch, scenario=None)
-    assert "--swarm-sites" not in cmd
+    cfg = _run_from_manifest(root, monkeypatch, scenario=None)
+    assert "swarm_sites" not in cfg
 
 
 def test_register_declares_the_key_and_the_flag_reaches_the_binary(root, monkeypatch, tmp_path):
@@ -53,8 +53,8 @@ def test_register_declares_the_key_and_the_flag_reaches_the_binary(root, monkeyp
     assert validate_completeness(AOI, data_root=root) == []   # validated like any dataset
     rows = [r for r in catalog_status(AOI, data_root=root) if r["key"] == "swarm_sites"]
     assert len(rows) == 1 and rows[0]["in_manifest"] and rows[0]["on_disk"]
-    cmd = _run_from_manifest(root, monkeypatch, scenario=None)
-    assert cmd[cmd.index("--swarm-sites") + 1] == str(dest)
+    cfg = _run_from_manifest(root, monkeypatch, scenario=None)
+    assert cfg["swarm_sites"] == str(dest)
 
 
 def test_declared_but_missing_file_is_reported_as_incomplete(root, tmp_path):
