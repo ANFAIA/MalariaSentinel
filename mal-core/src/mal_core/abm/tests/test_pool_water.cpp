@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // test_pool_water.cpp — contract v3.0 habitat-availability regression.
 //
 // Covers:

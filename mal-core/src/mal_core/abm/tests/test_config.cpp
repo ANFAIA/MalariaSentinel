@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // Plan constants-yaml test 6: YAML-subset parser behaviour (GTest).
 #include <gtest/gtest.h>
 

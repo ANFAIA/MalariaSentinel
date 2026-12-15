@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // The command-line run (`run ...` arguments) as a session, so that the state API builds its engine with
 // EXACTLY the code of the command line and writes EXACTLY the same output files.
 #pragma once
