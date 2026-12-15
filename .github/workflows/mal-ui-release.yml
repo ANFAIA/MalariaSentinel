@@ -119,7 +119,7 @@ jobs:
           brew install cmake ninja dylibbundler
           PREFIX=$RUNNER_TEMP/engine-deps-x64
           CONDA_SUBDIR=osx-64 micromamba create --yes --override-channels --channel-priority strict -c conda-forge \
-            --prefix "$PREFIX" gdal libnetcdf libarrow libparquet eigen nlohmann_json gtest libomp
+            --prefix "$PREFIX" gdal libnetcdf libarrow libparquet eigen nlohmann_json gtest llvm-openmp
           {
             printf 'CMAKE_PREFIX_PATH=%s\n' "$PREFIX"
             printf 'DEPS_LIB=%s\n' "$PREFIX/lib"
