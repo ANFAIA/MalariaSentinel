@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "note": "sha256 of the frozen files of lc_class_fractions_100m: layer 1 (feature), layers 2-3 (DSL, drivers, acceptance wiring, network guard, shared conftest) and the consolidated ingest tests. Layer 4 must not change them. Legitimate amendment: see docs/plans/in-process/lc_class_fractions_100m.md section 8 (procedimiento de enmienda), then regenerate this file with the command written there and record it in section 9.",
+  "note": "sha256 of the frozen files of lc_class_fractions_100m: layer 1 (feature), layers 2-3 (DSL, drivers, acceptance wiring, network guard, shared conftest) and the consolidated ingest tests. Layer 4 must not change them. Legitimate amendment: see docs/plans/completed/lc_class_fractions_100m.md section 8 (procedimiento de enmienda), then regenerate this file with the command written there and record it in section 9.",
   "files": {
     "acceptance/lc_class_fractions_100m.feature": "1f56881733281a4da2093f472174ec5d2aa7c3562ee67d2084735679b83f0685",
     "acceptance/drivers.py": "1b701c1166b8dc57ce728bdf49e9a7b0f1dcb976bc1fc4a94cc334fdf459ea8c",
@@ -9,7 +9,7 @@
     "acceptance/test_lc_class_fractions_100m.py": "4e10ef4b206e082cc5ec7842591f5422a002fa79621bb38f767c16676893c5e6",
     "_network_guard.py": "91151fb821c2d270733de0dacf117185c1369885a75637261227dae0be63b00f",
     "conftest.py": "8bd03eb424c8c374ccb11fc6345b4f4b328025276b835747a2691121f602a5c2",
-    "test_ingest_downloaded.py": "ec5513cec6dad01a20ad236cf652bfeae697372a264090758d5cedeb7d1f56e4",
-    "test_spec_retirement_ingest.py": "78ebc7d7a37ed59d1930a6834033d8793e28b9deeb3b2455d0d4060dd07e112c"
+    "test_ingest_downloaded.py": "a5d02705d9650f66e251e2742d27f69054d8b828fdaf384730c079287cf801a6",
+    "test_spec_retirement_ingest.py": "513de3240559264ade17e8f6d7a8c8df10c4578c730a044f91709a7f4b5648d7"
   }
 }

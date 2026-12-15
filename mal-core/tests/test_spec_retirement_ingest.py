@@ -54,10 +54,12 @@ def _inputs(tmp_path, write_manifest, *, times, jrc=None):
     })
 
 
-def test_env_nc_follows_the_pinned_contract_variables_and_encoding(tmp_path, write_manifest):
-    """One build checks: CF-1.8 and the pinned contract/generator attributes, the pinned variable set,
-    2-D float32 statics never broadcast over time, float32 forcings, zlib level 4 on rainfall."""
-    times = np.arange(np.datetime64("2024-06-01"), np.datetime64("2024-06-04"))
+def test_env_nc_follows_the_pinned_contract_and_spans_every_rainfall_day(tmp_path, write_manifest):
+    """One 400-day build checks: CF-1.8 and the pinned contract/generator attributes, the pinned variable
+    set, 2-D float32 statics never broadcast over time, float32 forcings, zlib level 4 on rainfall, a time
+    axis that covers every day, and the regional file name <aoi>_regional_<y0>_<y1>_env.nc."""
+    times = np.arange(np.datetime64("2024-01-01"), np.datetime64("2024-01-01")
+                      + np.timedelta64(400, "D"))
     _inputs(tmp_path, write_manifest, times=times)
     result = build_daily_env_nc("ghana", tmp_path)
     with xr.open_dataset(result["env_path"]) as ds:
@@ -74,15 +76,6 @@ def test_env_nc_follows_the_pinned_contract_variables_and_encoding(tmp_path, wri
         assert ds["rainfall"].dtype == np.float32 and ds["air_temp_c"].dtype == np.float32
         assert ds["rainfall"].encoding.get("zlib") is True
         assert ds["rainfall"].encoding.get("complevel") == 4
-
-
-def test_env_nc_spans_every_rainfall_day_and_takes_the_regional_name(tmp_path, write_manifest):
-    """400 daily steps from 2024-01-01: the time axis covers every day; the name is <aoi>_regional_<y0>_<y1>_env.nc."""
-    times = np.arange(np.datetime64("2024-01-01"), np.datetime64("2024-01-01")
-                      + np.timedelta64(400, "D"))
-    _inputs(tmp_path, write_manifest, times=times)
-    result = build_daily_env_nc("ghana", tmp_path)
-    with xr.open_dataset(result["env_path"]) as ds:
         assert ds.sizes["time"] == len(times) >= 365
     assert Path(result["env_path"]).name == "ghana_regional_2024_2025_env.nc"
     assert re.fullmatch(r"[a-z0-9-]+_regional_\d{4}_\d{4}_env\.nc", Path(result["env_path"]).name)

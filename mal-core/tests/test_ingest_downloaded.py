@@ -18,16 +18,15 @@ def _manifest(tmp_path, datasets):
     (tmp_path / "manifest.json").write_text(json.dumps({"aoi": "t", "datasets": datasets}))
 
 
-def test_downloaded_years_follow_the_manifest_period(tmp_path):
+def test_downloaded_years_follow_the_manifest_period_and_need_a_download(tmp_path):
     _manifest(tmp_path, {"era5_air_temp_daily": {
         "files": {"era5_air_temp_daily": "x.nc"}, "period": {"start": "2024-11-01", "end": "2025-02-28"}}})
     assert downloaded_years("t", tmp_path) == [2024, 2025]
-
-
-def test_downloaded_years_without_a_download_is_an_error(tmp_path):
-    _manifest(tmp_path, {})
+    never = tmp_path / "never_downloaded"
+    never.mkdir()
+    _manifest(never, {})
     with pytest.raises(FileNotFoundError, match="malariasim download"):
-        downloaded_years("t", tmp_path)
+        downloaded_years("t", never)
 
 
 def test_host_raster_is_read_from_the_manifest_and_a_missing_key_is_an_error(tmp_path):
