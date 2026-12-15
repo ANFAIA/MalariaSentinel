@@ -49,7 +49,7 @@ pub fn detect(starts: &[PathBuf]) -> Option<PathBuf> {
     starts
         .iter()
         .flat_map(|s| s.ancestors())
-        .find(|dir| validate(dir).is_ok())
+        .find(|dir| validate(dir).is_ok() && malariasim_in(dir).with_file_name("python").exists())
         .map(Path::to_path_buf)
 }
 
@@ -247,6 +247,8 @@ mod tests {
         let bin = malariasim_in(&ws);
         fs::create_dir_all(bin.parent().unwrap()).unwrap();
         fs::write(&bin, "").unwrap();
+        // a candidate also needs the venv's python (detect): a venv copied from another machine does not qualify
+        fs::write(bin.with_file_name("python"), "").unwrap();
         ws
     }
 

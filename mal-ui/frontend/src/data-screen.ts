@@ -85,7 +85,7 @@ export interface DataScreen {
 /** Builds the screen inside `root` and keeps it up to date with the backend's updates. */
 export function mountDataScreen(doc: Document, root: HTMLElement, backend: DataBackend): DataScreen {
   const values: Record<string, string> = {};
-  const inputs = new Map<string, HTMLInputElement | HTMLSelectElement>();
+  const inputs = new Map<string, HTMLInputElement>();
 
   // workspace
   const wsSection = el(doc, "section", { "aria-label": "workspace" });
@@ -119,19 +119,19 @@ export function mountDataScreen(doc: Document, root: HTMLElement, backend: DataB
   for (const f of DATA_FIELDS.slice(1)) {
     const label = el(doc, "label");
     label.append(doc.createTextNode(`${f.label} `));
+    // a text field; the choices are suggestions only, so any value can be typed and the backend names what is wrong
+    const attrs: Attrs = { type: "text", "aria-label": f.label, placeholder: f.placeholder ?? "" };
+    if (f.choices) attrs.list = `${f.key}-choices`;
+    const input = el(doc, "input", attrs);
+    label.append(input);
     if (f.choices) {
-      const select = el(doc, "select", { "aria-label": f.label });
+      const list = el(doc, "datalist", { id: `${f.key}-choices` });
       for (const c of f.choices) {
-        const opt = el(doc, "option", { value: c }, c === "" ? "(default)" : c);
-        select.append(opt);
+        if (c !== "") list.append(el(doc, "option", { value: c }));
       }
-      label.append(select);
-      inputs.set(f.key, select);
-    } else {
-      const input = el(doc, "input", { type: "text", "aria-label": f.label, placeholder: f.placeholder ?? "" });
-      label.append(input);
-      inputs.set(f.key, input);
+      label.append(list);
     }
+    inputs.set(f.key, input);
     advanced.append(label);
   }
   form.append(advanced);

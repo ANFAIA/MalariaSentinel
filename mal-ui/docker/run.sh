@@ -18,7 +18,7 @@ exec docker run --rm --platform linux/arm64 \
   -v "$CACHE/venv":/cache/venv \
   -v "${MAL_UI_DATA_HOST:-$HOME/.cache/malariasentinel/data}":/data:ro \
   -e UV_CACHE_DIR=/cache/uv-cache -e UV_PYTHON_INSTALL_DIR=/cache/uv-python -e UV_PROJECT_ENVIRONMENT=/cache/venv \
-  -e MAL_UI_DATA_ROOT=/data -e MAL_UI_ENGINE_PYTHON=/cache/venv/bin/python -e MAL_UI_MALARIASIM=/cache/venv/bin/malariasim \
+  -e MAL_UI_ENGINE_PYTHON=/cache/venv/bin/python \
   -e CARGO_TARGET_DIR=/cache/cargo-target -e CMAKE_BUILD_DIR=/cache/cmake-build \
   -e CARGO_HOME=/opt/cargo -e MAL_MODEL_CONSTANTS=/work/mal-core/config/model_constants.yaml -e MAL_ABM_CAPI_LIB=/cache/cmake-build/src/libmal_abm_state_capi.so \
   malariasentinel-ui:f1 "$@"
