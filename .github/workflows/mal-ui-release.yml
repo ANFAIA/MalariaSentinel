@@ -73,19 +73,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        env:
-          # Windows (protectNTFS) refuses the tracked paths with a colon in their name (:memory:.ses, one file of
-          # papers/) even when a sparse checkout leaves them out. The build does not need them: papers/ and that file
-          # are excluded from the checkout on every runner, and with the check off git writes nothing for them.
-          GIT_CONFIG_COUNT: "1"
-          GIT_CONFIG_KEY_0: core.protectNTFS
-          GIT_CONFIG_VALUE_0: "false"
-        with:
-          sparse-checkout: |
-            /*
-            !/papers/
-            !/:memory:.ses
-          sparse-checkout-cone-mode: false
 
       - name: Version
         env:
