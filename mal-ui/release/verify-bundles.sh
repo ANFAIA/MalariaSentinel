@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Verifies the installers of a release folder (release workflow, job build, step "Verify the bundles").
+#
+# For each bundle: unpacks it into a scratch folder (nothing is installed), finds the engine library and the app
+# executable inside, loads the library with the Python of the runner and calls its ABI version. Loading resolves every
+# dependency of the library from the unpacked bundle, so a missing or unrelocated library fails here, not on the user's
+# machine. Bundles: .deb, .AppImage, .dmg, .app.tar.gz (macOS), .msi and -setup.exe (Windows).
+#
+# Usage:   mal-ui/release/verify-bundles.sh <dist-dir>
+# Environment (optional):
+#   PYTHON  the Python interpreter that loads the library (default python3; `python` on Windows)
+set -euo pipefail
+
+DIST=${1:?usage: verify-bundles.sh <dist-dir>}
+PY=${PYTHON:-python3}
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+
+# Windows tools need native paths (msiexec); elsewhere the path is already native.
+to_native() {
+  if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf '%s' "$1"; fi
+}
+
+unpack() { # <bundle> <folder>: unpacks the bundle without installing it
+  local f=$1 out=$2
+  mkdir -p "$out"
+  case "$f" in
+    *.deb)
+      dpkg-deb -x "$f" "$out" ;;
+    *.AppImage)
+      cp "$f" "$out/app.AppImage"
+      chmod +x "$out/app.AppImage"
+      (cd "$out" && ./app.AppImage --appimage-extract >/dev/null) ;;
+    *.dmg)
+      local mnt="$out/mnt"
+      mkdir -p "$mnt"
+      hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$mnt" "$f" >/dev/null
+      cp -R "$mnt"/*.app "$out/"
+      hdiutil detach "$mnt" -force >/dev/null ;;
+    *.app.tar.gz)
+      tar -xzf "$f" -C "$out" ;;
+    *.msi)
+      # An administrative installation copies the files of the package into TARGETDIR, without installing them.
+      MSYS_NO_PATHCONV=1 msiexec.exe //a "$(to_native "$f")" //qn "TARGETDIR=$(to_native "$out")" ;;
+    *-setup.exe)
+      7z x -y -o"$out" "$f" >/dev/null ;;
+    *)
+      echo "no unpacker for $f" >&2
+      return 1 ;;
+  esac
+}
+
+check() { # <bundle name> <folder>: the engine loads from the unpacked bundle and the app executable is there
+  local name=$1 dir=$2 lib app abi
+  lib=$(find "$dir" -type f \( -name libmal_abm_state_capi.dylib -o -name libmal_abm_state_capi.so \
+                              -o -name mal_abm_state_capi.dll \) | head -n 1)
+  if [ -z "$lib" ]; then echo "FAIL $name: no engine library inside"; return 1; fi
+  app=$(find "$dir" -type f \( -name mal-ui -o -name mal-ui.exe \) | head -n 1)
+  if [ -z "$app" ]; then echo "FAIL $name: no mal-ui executable inside"; return 1; fi
+  if ! abi=$("$PY" -I -c 'import ctypes, sys; print(ctypes.CDLL(sys.argv[1]).mal_abm_state_abi_version())' "$lib" 2>"$WORK/load.err"); then
+    echo "FAIL $name: the engine library does not load (${lib#"$dir"/}):"
+    cat "$WORK/load.err"
+    return 1
+  fi
+  echo "OK   $name: engine loads from ${lib#"$dir"/} (ABI $abi); app ${app#"$dir"/}"
+}
+
+status=0
+shopt -s nullglob
+for f in "$DIST"/*.deb "$DIST"/*.AppImage "$DIST"/*.dmg "$DIST"/*.app.tar.gz "$DIST"/*.msi "$DIST"/*-setup.exe; do
+  name=$(basename "$f")
+  out="$WORK/${name//[^A-Za-z0-9]/_}"
+  if ! unpack "$f" "$out" >"$WORK/unpack.log" 2>&1; then
+    echo "FAIL $name: could not unpack"
+    cat "$WORK/unpack.log"
+    status=1
+    continue
+  fi
+  check "$name" "$out" || status=1
+done
+[ -n "$(ls -A "$DIST" 2>/dev/null)" ] || { echo "FAIL no bundle in $DIST"; status=1; }
+exit $status

@@ -13,7 +13,7 @@
 # Environment (optional):
 #   GDAL_DATA_SRC   the GDAL data folder of the installation (gdal-data in the bundle)
 #   PROJ_DATA_SRC   the PROJ data folder of the installation (proj.db, proj-data in the bundle)
-#   VCPKG_BIN       Windows only: the bin folder of the vcpkg installation (its DLLs are copied)
+#   DEPS_BIN        Windows only: the bin folder of the engine's dependencies (its DLLs are copied)
 #   APPLE_SIGNING_IDENTITY  macOS only: signs the bundled dylibs with it; without it they get an ad-hoc signature
 set -euo pipefail
 
@@ -28,8 +28,9 @@ case "$(uname -s)" in
   MINGW* | MSYS* | CYGWIN*) LIB_NAME=mal_abm_state_capi.dll ;;
   *) echo "error: unsupported platform $(uname -s)" >&2; exit 1 ;;
 esac
-LIB="$BUILD/src/$LIB_NAME"
-[ -f "$LIB" ] || { echo "error: $LIB not found (build the mal_abm_state_capi_shared target)" >&2; exit 1; }
+# The Visual Studio generator puts the DLL in a configuration folder (src/Release/), the others in src/.
+LIB=$(find "$BUILD/src" -name "$LIB_NAME" -type f 2>/dev/null | head -n 1)
+[ -n "$LIB" ] || { echo "error: $LIB_NAME not found under $BUILD/src (build the mal_abm_state_capi_shared target)" >&2; exit 1; }
 
 rm -rf "$STAGE"
 mkdir -p "$STAGE/constants"
@@ -116,9 +117,9 @@ bundle_macos() {
 }
 
 bundle_windows() {
-  [ -n "${VCPKG_BIN:-}" ] && [ -d "$VCPKG_BIN" ] || { echo "error: VCPKG_BIN must name the vcpkg bin folder" >&2; exit 1; }
+  [ -n "${DEPS_BIN:-}" ] && [ -d "$DEPS_BIN" ] || { echo "error: DEPS_BIN must name the bin folder of the dependencies" >&2; exit 1; }
   # Windows searches a DLL's dependencies next to the executable and in PATH; the copies sit next to the library.
-  cp "$VCPKG_BIN"/*.dll "$STAGE/"
+  cp "$DEPS_BIN"/*.dll "$STAGE/"
 }
 
 case "$(uname -s)" in

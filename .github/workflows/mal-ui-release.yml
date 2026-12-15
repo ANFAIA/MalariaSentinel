@@ -119,17 +119,24 @@ jobs:
             echo "PROJ_DATA_SRC=/usr/share/proj"
           } >> "$GITHUB_ENV"
 
+      # Prebuilt packages from conda-forge (vcpkg would build Arrow and GDAL from source, hours per run).
+      - name: Micromamba (Windows)
+        if: runner.os == 'Windows'
+        uses: mamba-org/setup-micromamba@add3a49764cedee8ee24e82dfde87f5bc2914462 # v2.0.7
+        with:
+          init-shell: bash
+
       - name: Dependencies (Windows)
         if: runner.os == 'Windows'
         run: |
-          # Best effort: vcpkg builds Arrow and GDAL from source (a long job; the binary cache of vcpkg is not set up).
-          VCPKG_ROOT=$(cygpath -m "$VCPKG_INSTALLATION_ROOT")
-          "$VCPKG_ROOT/vcpkg.exe" install --triplet x64-windows-release gdal netcdf-c "arrow[parquet]" eigen3 nlohmann-json gtest
+          PREFIX=$(cygpath -m "$RUNNER_TEMP/engine-deps")
+          micromamba create --yes --override-channels --channel-priority strict -c conda-forge --prefix "$PREFIX" \
+            gdal libnetcdf libarrow libparquet eigen nlohmann_json gtest
           {
-            echo "CMAKE_TOOLCHAIN_FILE=$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
-            echo "VCPKG_BIN=$VCPKG_ROOT/installed/x64-windows-release/bin"
-            echo "GDAL_DATA_SRC=$VCPKG_ROOT/installed/x64-windows-release/share/gdal"
-            echo "PROJ_DATA_SRC=$VCPKG_ROOT/installed/x64-windows-release/share/proj"
+            echo "CMAKE_PREFIX_PATH=$PREFIX/Library"
+            echo "DEPS_BIN=$PREFIX/Library/bin"
+            echo "GDAL_DATA_SRC=$PREFIX/Library/share/gdal"
+            echo "PROJ_DATA_SRC=$PREFIX/Library/share/proj"
           } >> "$GITHUB_ENV"
 
       - name: Node
@@ -149,8 +156,7 @@ jobs:
           BUILD="$RUNNER_TEMP/engine-build"
           ARGS=(-DCMAKE_BUILD_TYPE=Release)
           if [ "$RUNNER_OS" = Windows ]; then
-            ARGS+=(-G "Visual Studio 17 2022" -A x64 -DCMAKE_TOOLCHAIN_FILE="$CMAKE_TOOLCHAIN_FILE"
-                   -DVCPKG_TARGET_TRIPLET=x64-windows-release -DVCPKG_MANIFEST_MODE=OFF)
+            ARGS+=(-G "Visual Studio 17 2022" -A x64)
           else
             ARGS+=(-G Ninja)
           fi
@@ -207,6 +213,12 @@ jobs:
             exit 1
           fi
           ls -la dist
+
+      # Unpacks each installer (no installation) and loads the engine library from it: see the script.
+      - name: Verify the bundles
+        env:
+          PYTHON: ${{ runner.os == 'Windows' && 'python' || 'python3' }}
+        run: mal-ui/release/verify-bundles.sh dist
 
       - name: Upload the bundles
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
