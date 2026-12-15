@@ -1329,6 +1329,7 @@ void MosquitoSubmodel::cascade_feeding_pass(
         }
         const int64_t n = static_cast<int64_t>(sb.size());
 // MSVC rejects a member in a num_threads clause: the count is copied to a local first.
+        // MSVC rejects a member in a num_threads clause: the count is copied to a local first.
         const int flight_omp_threads_1 = flight_threads_;
 #pragma omp parallel for schedule(dynamic, 64) num_threads(flight_omp_threads_1) if (flight_omp_threads_1 > 1)
         for (int64_t k = 0; k < n; ++k) {
