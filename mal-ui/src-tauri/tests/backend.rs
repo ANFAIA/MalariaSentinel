@@ -17,7 +17,9 @@ static ONE_AT_A_TIME: Mutex<()> = Mutex::new(()); // the engines of one process 
 static BASE: OnceLock<Value> = OnceLock::new();
 
 fn repo() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
 }
 
 fn base_config() -> Value {
@@ -57,7 +59,11 @@ impl ConfigProvider for Fixed {
         if let Some(d) = options.get("days").and_then(Value::as_i64) {
             c["days"] = json!(d);
         }
-        if let Some(l) = options.get("population_limit").and_then(Value::as_i64).filter(|l| *l > 0) {
+        if let Some(l) = options
+            .get("population_limit")
+            .and_then(Value::as_i64)
+            .filter(|l| *l > 0)
+        {
             c["max_population"] = json!(l);
         }
         Ok(c)
@@ -74,8 +80,16 @@ fn rig() -> Rig {
     let turn = ONE_AT_A_TIME.lock().unwrap_or_else(|p| p.into_inner());
     let events = Arc::new(Mutex::new(Vec::new()));
     let sink = Arc::clone(&events);
-    let backend = Backend::new(Arc::new(Fixed(base_config())), default_library_path(), Arc::new(move |v| sink.lock().unwrap().push(v)));
-    Rig { backend, events, _turn: turn }
+    let backend = Backend::new(
+        Arc::new(Fixed(base_config())),
+        default_library_path(),
+        Arc::new(move |v| sink.lock().unwrap().push(v)),
+    );
+    Rig {
+        backend,
+        events,
+        _turn: turn,
+    }
 }
 
 fn options(days: i64) -> Value {
@@ -92,9 +106,19 @@ fn wait(b: &Backend, state: &str) -> Value {
 #[test]
 fn launch_leaves_the_engine_idle_at_day_0() {
     let r = rig();
-    assert_eq!(r.backend.launch(options(30)), json!({"ok": true, "state": "idle"}));
+    assert_eq!(
+        r.backend.launch(options(30)),
+        json!({"ok": true, "state": "idle"})
+    );
     let s = r.backend.get_state();
-    assert_eq!((s["state"].as_str(), s["day"].as_i64(), s["days_total"].as_i64()), (Some("idle"), Some(0), Some(30)));
+    assert_eq!(
+        (
+            s["state"].as_str(),
+            s["day"].as_i64(),
+            s["days_total"].as_i64()
+        ),
+        (Some("idle"), Some(0), Some(30))
+    );
     assert_eq!(s["options"]["region"], "accra-coastal-test");
     let ev = r.events.lock().unwrap();
     assert_eq!(ev.len(), 1);
@@ -104,7 +128,10 @@ fn launch_leaves_the_engine_idle_at_day_0() {
     assert_eq!(ev[0]["summary"]["day"], 0);
     drop(ev);
     // a second launch is refused while this one is active
-    assert_eq!(r.backend.launch(options(30)), json!({"ok": false, "reason": "a simulation is already active"}));
+    assert_eq!(
+        r.backend.launch(options(30)),
+        json!({"ok": false, "reason": "a simulation is already active"})
+    );
 }
 
 #[test]
@@ -146,10 +173,16 @@ fn continue_until_pauses_exactly_there_and_a_passed_day_is_rejected() {
     assert_eq!(s["day"], 3);
     assert_eq!(s["summary"]["day"], 3);
     for n in [3, 2] {
-        assert_eq!(r.backend.continue_run(Some(n)), json!({"ok": false, "reason": "the day has passed"}));
+        assert_eq!(
+            r.backend.continue_run(Some(n)),
+            json!({"ok": false, "reason": "the day has passed"})
+        );
     }
     let s = r.backend.get_state();
-    assert_eq!((s["state"].as_str(), s["day"].as_i64()), (Some("paused"), Some(3)));
+    assert_eq!(
+        (s["state"].as_str(), s["day"].as_i64()),
+        (Some("paused"), Some(3))
+    );
 }
 
 #[test]
@@ -159,13 +192,36 @@ fn the_loop_publishes_one_event_per_day_and_finishes_at_the_last_day() {
     r.backend.continue_run(None);
     wait(&r.backend, "finished");
     let ev = r.events.lock().unwrap();
-    let days: Vec<(String, i64)> = ev.iter().map(|e| (e["state"].as_str().unwrap().to_string(), e["day"].as_i64().unwrap())).collect();
-    let expected: Vec<(String, i64)> = [("idle", 0), ("running", 0), ("running", 1), ("running", 2), ("running", 3), ("finished", 4)]
-        .iter().map(|(s, d)| (s.to_string(), *d)).collect();
+    let days: Vec<(String, i64)> = ev
+        .iter()
+        .map(|e| {
+            (
+                e["state"].as_str().unwrap().to_string(),
+                e["day"].as_i64().unwrap(),
+            )
+        })
+        .collect();
+    let expected: Vec<(String, i64)> = [
+        ("idle", 0),
+        ("running", 0),
+        ("running", 1),
+        ("running", 2),
+        ("running", 3),
+        ("finished", 4),
+    ]
+    .iter()
+    .map(|(s, d)| (s.to_string(), *d))
+    .collect();
     assert_eq!(days, expected);
-    assert!(ev.iter().skip(1).all(|e| e["map"]["cells"].is_array() && e["summary"]["females"].is_number()));
+    assert!(ev
+        .iter()
+        .skip(1)
+        .all(|e| e["map"]["cells"].is_array() && e["summary"]["females"].is_number()));
     drop(ev);
-    assert_eq!(r.backend.continue_run(Some(4)), json!({"ok": false, "reason": "the day has passed"}));
+    assert_eq!(
+        r.backend.continue_run(Some(4)),
+        json!({"ok": false, "reason": "the day has passed"})
+    );
     assert_eq!(r.backend.pause(), json!({"ok": true})); // finished: harmless
     assert_eq!(r.backend.get_state()["state"], "finished");
 }
@@ -175,16 +231,25 @@ fn pause_in_mid_run_stops_at_a_day_boundary_and_pausing_twice_is_harmless() {
     let r = rig();
     r.backend.launch(options(30));
     r.backend.continue_run(None);
-    r.backend.wait_for(Some("running"), Some(1), Duration::from_secs(300));
+    r.backend
+        .wait_for(Some("running"), Some(1), Duration::from_secs(300));
     assert_eq!(r.backend.pause(), json!({"ok": true}));
     let s = wait(&r.backend, "paused");
     let day = s["day"].as_i64().unwrap();
     assert!((1..30).contains(&day));
     assert_eq!(s["summary"]["day"], day);
-    assert!(r.events.lock().unwrap().iter().any(|e| e["state"] == "pausing"));
+    assert!(r
+        .events
+        .lock()
+        .unwrap()
+        .iter()
+        .any(|e| e["state"] == "pausing"));
     assert_eq!(r.backend.pause(), json!({"ok": true}));
     let again = r.backend.get_state();
-    assert_eq!((again["state"].as_str(), again["day"].as_i64()), (Some("paused"), Some(day)));
+    assert_eq!(
+        (again["state"].as_str(), again["day"].as_i64()),
+        (Some("paused"), Some(day))
+    );
 }
 
 #[test]
@@ -192,10 +257,15 @@ fn close_releases_the_engine_within_a_day_even_while_running_and_a_new_launch_wo
     let r = rig();
     r.backend.launch(options(30));
     r.backend.continue_run(None);
-    r.backend.wait_for(Some("running"), Some(2), Duration::from_secs(300));
+    r.backend
+        .wait_for(Some("running"), Some(2), Duration::from_secs(300));
     let t = Instant::now();
     assert_eq!(r.backend.close(), json!({"ok": true}));
-    assert!(t.elapsed() < Duration::from_secs(10), "close took {:?}", t.elapsed());
+    assert!(
+        t.elapsed() < Duration::from_secs(10),
+        "close took {:?}",
+        t.elapsed()
+    );
     assert_eq!(r.backend.get_state()["state"], "none");
     // the engine was destroyed: another one can be created in this process
     assert_eq!(r.backend.launch(options(30))["state"], "idle");
@@ -209,7 +279,8 @@ fn close_is_harmless_without_a_simulation_and_when_repeated() {
     assert_eq!(r.backend.close(), json!({"ok": true}));
     r.backend.launch(options(30));
     r.backend.continue_run(None);
-    r.backend.wait_for(Some("running"), Some(1), Duration::from_secs(300));
+    r.backend
+        .wait_for(Some("running"), Some(1), Duration::from_secs(300));
     assert_eq!(r.backend.close(), json!({"ok": true}));
     assert_eq!(r.backend.close(), json!({"ok": true}));
     assert_eq!(r.backend.get_state()["state"], "none");
@@ -225,8 +296,12 @@ fn a_low_population_limit_fails_the_run_with_the_day_and_the_reason() {
     let s = wait(&r.backend, "failed");
     assert_eq!(s["reason"], "population limit exceeded");
     let failed = s["failed_day"].as_i64().unwrap();
-    assert!(failed >= 1 && failed <= 30);
-    assert!(s["day"].as_i64().unwrap() < failed, "day {} failed_day {failed}", s["day"]);
+    assert!((1..=30).contains(&failed));
+    assert!(
+        s["day"].as_i64().unwrap() < failed,
+        "day {} failed_day {failed}",
+        s["day"]
+    );
     assert_eq!(r.events.lock().unwrap().last().unwrap()["state"], "failed");
     assert_eq!(r.backend.continue_run(None)["ok"], false);
 }

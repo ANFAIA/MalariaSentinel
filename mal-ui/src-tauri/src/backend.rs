@@ -153,7 +153,12 @@ impl Core {
             .and_then(Value::as_array)
             .map(|a| {
                 a.iter()
-                    .filter_map(|c| Some(((c["row"].as_i64()?, c["col"].as_i64()?), c["adults"].clone())))
+                    .filter_map(|c| {
+                        Some((
+                            (c["row"].as_i64()?, c["col"].as_i64()?),
+                            c["adults"].clone(),
+                        ))
+                    })
                     .collect()
             })
             .unwrap_or_default();
@@ -250,8 +255,10 @@ fn read_map(engine: &Engine) -> Result<Value, AbiError> {
                 .collect()
         })
         .unwrap_or_default();
-    Ok(json!({"rows": shape.get(0).cloned().unwrap_or(json!(0)), "cols": shape.get(1).cloned().unwrap_or(json!(0)),
-              "cells": cells}))
+    Ok(
+        json!({"rows": shape.get(0).cloned().unwrap_or(json!(0)), "cols": shape.get(1).cloned().unwrap_or(json!(0)),
+              "cells": cells}),
+    )
 }
 
 /// The domain phrase of a refused edit (contract section 3); the engine's own words only when no phrase fits.
@@ -275,13 +282,23 @@ pub const DETAIL_LIMIT: i64 = 1000;
 /// The individuals of the view with their fractions inside their cells, when the view holds 1 to `DETAIL_MAX_CELLS`
 /// cells (`read_view`); None otherwise, so that a large view costs nothing. The people are always listed (their
 /// SEIR state is drawn with or without the transmission model).
-fn read_detail(engine: &Engine, bounds: Option<[i64; 4]>, people: bool) -> Result<Option<Value>, AbiError> {
-    let Some([r0, r1, c0, c1]) = bounds else { return Ok(None) };
+fn read_detail(
+    engine: &Engine,
+    bounds: Option<[i64; 4]>,
+    people: bool,
+) -> Result<Option<Value>, AbiError> {
+    let Some([r0, r1, c0, c1]) = bounds else {
+        return Ok(None);
+    };
     let cells = (r1 - r0 + 1).max(0) * (c1 - c0 + 1).max(0);
-    if cells < 1 || cells > DETAIL_MAX_CELLS {
+    if !(1..=DETAIL_MAX_CELLS).contains(&cells) {
         return Ok(None);
     }
-    engine.call("read_view", &json!({"rows": [r0, r1], "cols": [c0, c1], "limit": DETAIL_LIMIT, "people": people}))
+    engine
+        .call(
+            "read_view",
+            &json!({"rows": [r0, r1], "cols": [c0, c1], "limit": DETAIL_LIMIT, "people": people}),
+        )
         .map(Some)
 }
 
@@ -336,10 +353,14 @@ fn read_individuals(engine: &Engine, cell: (i64, i64)) -> Result<Value, AbiError
     };
     let pools: Vec<Value> = pools_src
         .iter()
-        .map(|p| json!({"id": p["id"], "cell": p["cell"], "habitat": p["habitat"], "wet": p["wet"],
-                        "eggs": p["eggs"], "larvae": p["larvae"], "pupae": p["pupae"]}))
+        .map(|p| {
+            json!({"id": p["id"], "cell": p["cell"], "habitat": p["habitat"], "wet": p["wet"],
+                        "eggs": p["eggs"], "larvae": p["larvae"], "pupae": p["pupae"]})
+        })
         .collect();
-    Ok(json!({"cell": [cell.0, cell.1], "mosquitoes": mosquitoes, "people": people, "pools": pools}))
+    Ok(
+        json!({"cell": [cell.0, cell.1], "mosquitoes": mosquitoes, "people": people, "pools": pools}),
+    )
 }
 
 /// The engine's name of a kind the page lists (contract section 4): the engine calls a person `persona`, a pool `charca`.
@@ -355,8 +376,17 @@ fn engine_kind(kind: &str) -> Option<&'static str> {
 /// The engine's name of a person state (the engine speaks Spanish; the contract speaks English).
 /// The gonotrophic states of a mosquito, in the engine's words (`public_state`, state_read.cpp).
 const GONOTROPHIC_STATES: [&str; 11] = [
-    "teneral", "mate_seeking", "host_seeking", "host_approach", "probing", "fed", "resting", "egg_maturing", "gravid",
-    "oviposition_seeking", "ovipositing",
+    "teneral",
+    "mate_seeking",
+    "host_seeking",
+    "host_approach",
+    "probing",
+    "fed",
+    "resting",
+    "egg_maturing",
+    "gravid",
+    "oviposition_seeking",
+    "ovipositing",
 ];
 
 /// What one edit of an individual asks of the engine, checked before the engine is asked (`plan_edit`).
@@ -376,35 +406,61 @@ struct EditPlan {
 
 fn cell_value(v: &Value) -> Option<[i64; 2]> {
     let a = v.as_array()?;
-    (a.len() == 2).then(|| Some([a[0].as_i64()?, a[1].as_i64()?])).flatten()
+    (a.len() == 2)
+        .then(|| Some([a[0].as_i64()?, a[1].as_i64()?]))
+        .flatten()
 }
 
 /// A position `{cell: [row, col], at: [fx, fy]}`: fractions in [0, 1) of the cell (checked by the caller).
 fn position_value(v: &Value) -> Result<([i64; 2], (f64, f64)), Value> {
     let bad = || err_json("the position is not valid", Some("position"));
     let cell = cell_value(v.get("cell").ok_or_else(bad)?).ok_or_else(bad)?;
-    let at = v.get("at").and_then(Value::as_array).filter(|a| a.len() == 2).ok_or_else(bad)?;
-    let (fx, fy) = (at[0].as_f64().ok_or_else(bad)?, at[1].as_f64().ok_or_else(bad)?);
+    let at = v
+        .get("at")
+        .and_then(Value::as_array)
+        .filter(|a| a.len() == 2)
+        .ok_or_else(bad)?;
+    let (fx, fy) = (
+        at[0].as_f64().ok_or_else(bad)?,
+        at[1].as_f64().ok_or_else(bad)?,
+    );
     Ok((cell, (fx, fy)))
 }
 
 /// The order of one edit of an individual, or the refusal that the page shows. Only one field per edit (one change of the
 /// change list). The kinds and fields are the ones the engine's `edit_entity` takes (state_entities.cpp).
 fn plan_edit(kind: &str, changes: &Value) -> Result<EditPlan, Value> {
-    let fields = changes.as_object().filter(|o| o.len() == 1).ok_or_else(|| err_json("one field is changed at a time", None))?;
-    let (field, value) = fields.iter().next().ok_or_else(|| err_json("one field is changed at a time", None))?;
+    let fields = changes
+        .as_object()
+        .filter(|o| o.len() == 1)
+        .ok_or_else(|| err_json("one field is changed at a time", None))?;
+    let (field, value) = fields
+        .iter()
+        .next()
+        .ok_or_else(|| err_json("one field is changed at a time", None))?;
     let plain = |engine_kind: &'static str, changes: Value, target: String| EditPlan {
-        engine_kind, changes, check_cell: None, position: None, target,
+        engine_kind,
+        changes,
+        check_cell: None,
+        position: None,
+        target,
     };
-    let invalid = |reason: &str| err_json(&format!("the value is not valid: {reason}"), Some(field));
+    let invalid =
+        |reason: &str| err_json(&format!("the value is not valid: {reason}"), Some(field));
     match (kind, field.as_str()) {
         ("person", "state") => {
             let s = value.as_str().unwrap_or("");
-            let estate = engine_state(s).ok_or_else(|| err_json("the state is not valid", Some("state")))?;
-            Ok(plain("persona", json!({"state": estate}), format!("state={s}")))
+            let estate =
+                engine_state(s).ok_or_else(|| err_json("the state is not valid", Some("state")))?;
+            Ok(plain(
+                "persona",
+                json!({"state": estate}),
+                format!("state={s}"),
+            ))
         }
         ("person", "home_cell") => {
-            let cell = cell_value(value).ok_or_else(|| err_json("the cell is not valid", Some("home_cell")))?;
+            let cell = cell_value(value)
+                .ok_or_else(|| err_json("the cell is not valid", Some("home_cell")))?;
             Ok(EditPlan {
                 engine_kind: "persona",
                 changes: json!({"home_cell": cell}),
@@ -418,18 +474,33 @@ fn plan_edit(kind: &str, changes: &Value) -> Result<EditPlan, Value> {
             if !GONOTROPHIC_STATES.contains(&s) {
                 return Err(err_json("the state is not valid", Some(field)));
             }
-            Ok(plain("mosquito", json!({"gonotrophic_state": s}), format!("gonotrophic_state={s}")))
+            Ok(plain(
+                "mosquito",
+                json!({"gonotrophic_state": s}),
+                format!("gonotrophic_state={s}"),
+            ))
         }
         ("mosquito", "infection_state") => {
             let s = value.as_str().unwrap_or("");
             if !["susceptible", "expuesto", "infeccioso"].contains(&s) {
                 return Err(err_json("the state is not valid", Some(field)));
             }
-            Ok(plain("mosquito", json!({"infection_state": s}), format!("infection_state={s}")))
+            Ok(plain(
+                "mosquito",
+                json!({"infection_state": s}),
+                format!("infection_state={s}"),
+            ))
         }
         ("mosquito", "age_days") => {
-            let a = value.as_i64().filter(|a| *a >= 0).ok_or_else(|| invalid("the age is a whole number of days, 0 or more"))?;
-            Ok(plain("mosquito", json!({"age_days": a}), format!("age_days={a}")))
+            let a = value
+                .as_i64()
+                .filter(|a| *a >= 0)
+                .ok_or_else(|| invalid("the age is a whole number of days, 0 or more"))?;
+            Ok(plain(
+                "mosquito",
+                json!({"age_days": a}),
+                format!("age_days={a}"),
+            ))
         }
         ("mosquito" | "pool", "position") => {
             let (cell, at) = position_value(value)?;
@@ -442,11 +513,23 @@ fn plan_edit(kind: &str, changes: &Value) -> Result<EditPlan, Value> {
             })
         }
         ("pool", "area_m2") => {
-            let a = value.as_f64().filter(|a| a.is_finite() && *a > 0.0).ok_or_else(|| invalid("the area is a positive number of square metres"))?;
-            Ok(plain("charca", json!({"area_m2": a}), format!("area_m2={a}")))
+            let a = value
+                .as_f64()
+                .filter(|a| a.is_finite() && *a > 0.0)
+                .ok_or_else(|| invalid("the area is a positive number of square metres"))?;
+            Ok(plain(
+                "charca",
+                json!({"area_m2": a}),
+                format!("area_m2={a}"),
+            ))
         }
-        ("person" | "mosquito" | "pool", _) => Err(err_json("this field cannot be edited", Some(field))),
-        _ => Err(err_json("this kind of individual cannot be edited", Some("kind"))),
+        ("person" | "mosquito" | "pool", _) => {
+            Err(err_json("this field cannot be edited", Some(field)))
+        }
+        _ => Err(err_json(
+            "this kind of individual cannot be edited",
+            Some("kind"),
+        )),
     }
 }
 
@@ -516,7 +599,12 @@ impl Backend {
         let s = &self.shared;
         {
             let mut c = s.lock();
-            if c.launching || matches!(c.state, State::Idle | State::Running | State::Pausing | State::Paused) {
+            if c.launching
+                || matches!(
+                    c.state,
+                    State::Idle | State::Running | State::Pausing | State::Paused
+                )
+            {
                 return err_json(R_ACTIVE, None);
             }
             if let Some(refused) = refused_live(&options) {
@@ -553,21 +641,40 @@ impl Backend {
         }
     }
 
-    fn build_engine(&self, options: &Value) -> Result<(Engine, i64, Value, Value, f64), LaunchError> {
+    fn build_engine(
+        &self,
+        options: &Value,
+    ) -> Result<(Engine, i64, Value, Value, f64), LaunchError> {
         let s = &self.shared;
         let config = s.provider.engine_config(options)?;
-        let cell_size_m = config.get("resolution_m").and_then(Value::as_f64).unwrap_or(0.0);
-        let api = s.api().map_err(|e| LaunchError::new(format!("the engine library is not available: {}", e.message), None))?;
+        let cell_size_m = config
+            .get("resolution_m")
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0);
+        let api = s.api().map_err(|e| {
+            LaunchError::new(
+                format!("the engine library is not available: {}", e.message),
+                None,
+            )
+        })?;
         let (engine, made) = Engine::create(&api, &config).map_err(|e| {
             let option = engine_option(&e.message);
-            LaunchError::new(format!("the engine could not be created: {}", e.message), option)
+            LaunchError::new(
+                format!("the engine could not be created: {}", e.message),
+                option,
+            )
         })?;
         let days_total = made
             .get("max_days")
             .and_then(Value::as_i64)
             .or_else(|| options.get("days").and_then(Value::as_i64))
             .unwrap_or(0);
-        let read = |e: AbiError| LaunchError::new(format!("the initial state could not be read: {}", e.message), None);
+        let read = |e: AbiError| {
+            LaunchError::new(
+                format!("the initial state could not be read: {}", e.message),
+                None,
+            )
+        };
         let summary = engine.call("read_summary", &json!({})).map_err(read)?;
         let map = read_map(&engine).map_err(read)?;
         Ok((engine, days_total, summary, map, cell_size_m))
@@ -579,7 +686,9 @@ impl Backend {
         let mut c = s.lock();
         match c.state {
             State::Idle | State::Paused => {}
-            State::Running | State::Pausing => return err_json("the simulation is already running", None),
+            State::Running | State::Pausing => {
+                return err_json("the simulation is already running", None)
+            }
             State::Finished => {
                 return match until {
                     Some(_) => err_json(R_PASSED, None),
@@ -594,7 +703,11 @@ impl Backend {
                 return err_json(R_PASSED, None);
             }
         }
-        let engine = Arc::clone(c.engine.as_ref().expect("an idle or paused simulation has an engine"));
+        let engine = Arc::clone(
+            c.engine
+                .as_ref()
+                .expect("an idle or paused simulation has an engine"),
+        );
         if let Some(old) = c.worker.take() {
             // the previous worker has published its last state and is leaving: this wait is at most an instant
             drop(c);
@@ -621,7 +734,9 @@ impl Backend {
         let (engine, cell, bounds, transmission) = {
             let mut c = s.lock();
             c.view = Some([rows[0], rows[1], cols[0], cols[1]]);
-            let Some(engine) = c.engine.clone() else { return json!({"ok": true}) };
+            let Some(engine) = c.engine.clone() else {
+                return json!({"ok": true});
+            };
             let advancing = matches!(c.state, State::Running | State::Pausing);
             if advancing {
                 c.individuals = None;
@@ -637,7 +752,11 @@ impl Backend {
                 Some(cell) => Some(read_individuals(&engine, cell)?),
                 None => None,
             };
-            Ok((individuals, read_detail(&engine, bounds, true)?, read_layers(&engine, transmission)?))
+            Ok((
+                individuals,
+                read_detail(&engine, bounds, true)?,
+                read_layers(&engine, transmission)?,
+            ))
         })();
         let mut c = s.lock();
         if c.bounds() != bounds || matches!(c.state, State::Running | State::Pausing) {
@@ -682,15 +801,21 @@ impl Backend {
         let deadline = Instant::now() + timeout;
         let mut c = s.lock();
         loop {
-            let ok = state.map_or(true, |st| c.state.as_str() == st) && min_day.map_or(true, |d| c.day >= d);
-            let stuck = matches!(c.state, State::Finished | State::Failed | State::None) && state != Some(c.state.as_str());
+            let ok =
+                state.is_none_or(|st| c.state.as_str() == st) && min_day.is_none_or(|d| c.day >= d);
+            let stuck = matches!(c.state, State::Finished | State::Failed | State::None)
+                && state != Some(c.state.as_str());
             let now = Instant::now();
             if ok || stuck || now >= deadline {
                 let mut v = c.state_json();
                 v["reached"] = json!(ok);
                 return v;
             }
-            c = s.changed.wait_timeout(c, deadline - now).unwrap_or_else(|p| p.into_inner()).0;
+            c = s
+                .changed
+                .wait_timeout(c, deadline - now)
+                .unwrap_or_else(|p| p.into_inner())
+                .0;
         }
     }
 
@@ -699,7 +824,11 @@ impl Backend {
         let c = self.shared.lock();
         match c.state {
             State::Idle | State::Paused => {
-                let engine = Arc::clone(c.engine.as_ref().expect("an idle or paused simulation has an engine"));
+                let engine = Arc::clone(
+                    c.engine
+                        .as_ref()
+                        .expect("an idle or paused simulation has an engine"),
+                );
                 Ok((engine, c.day))
             }
             State::Running | State::Pausing => Err(err_json("the simulation is running", None)),
@@ -723,8 +852,13 @@ impl Backend {
                 Some(cell) => Some(read_individuals(engine, cell)?),
                 None => None,
             };
-            Ok(Reads { summary: sum, map, individuals, detail: read_detail(engine, bounds, true)?,
-                layers: read_layers(engine, transmission)? })
+            Ok(Reads {
+                summary: sum,
+                map,
+                individuals,
+                detail: read_detail(engine, bounds, true)?,
+                layers: read_layers(engine, transmission)?,
+            })
         });
         let mut c = s.lock();
         if let Ok(reads) = read {
@@ -747,7 +881,10 @@ impl Backend {
         };
         match engine.call("change_constant", &json!({"path": path, "value": value})) {
             Err(e) => err_json(&edit_reason(&e), None),
-            Ok(_) => self.publish_after_edit(&engine, json!({"day": day, "kind": "constant", "target": path, "value": value})),
+            Ok(_) => self.publish_after_edit(
+                &engine,
+                json!({"day": day, "kind": "constant", "target": path, "value": value}),
+            ),
         }
     }
 
@@ -772,23 +909,42 @@ impl Backend {
             let data = json!({"sex": sex, "pos_x_m": x, "pos_y_m": y});
             if let Err(e) = engine.call("add_entity", &json!({"kind": "mosquito", "data": data})) {
                 if added > 0 {
-                    let _ = self.publish_after_edit(&engine, json!({"day": day, "kind": "mosquito", "value": added}));
+                    let _ = self.publish_after_edit(
+                        &engine,
+                        json!({"day": day, "kind": "mosquito", "value": added}),
+                    );
                 }
                 return err_json(&edit_reason(&e), None);
             }
             added += 1;
         }
-        self.publish_after_edit(&engine, json!({"day": day, "kind": "mosquito", "value": added}))
+        self.publish_after_edit(
+            &engine,
+            json!({"day": day, "kind": "mosquito", "value": added}),
+        )
     }
 
     /// The metric positions (x, y) of fractions of a cell, checked before anything is added: each fraction in [0, 1),
     /// the cell on the map, the cell size known. Position (col + fx, row + fy) in cells, fy from the north border.
-    fn metres_in_cell(&self, engine: &Engine, cell: (i64, i64), positions: &[(f64, f64)]) -> Result<Vec<(f64, f64)>, Value> {
-        if positions.iter().any(|&(fx, fy)| !(0.0..1.0).contains(&fx) || !(0.0..1.0).contains(&fy)) {
+    fn metres_in_cell(
+        &self,
+        engine: &Engine,
+        cell: (i64, i64),
+        positions: &[(f64, f64)],
+    ) -> Result<Vec<(f64, f64)>, Value> {
+        if positions
+            .iter()
+            .any(|&(fx, fy)| !(0.0..1.0).contains(&fx) || !(0.0..1.0).contains(&fy))
+        {
             return Err(err_json(R_OUTSIDE, None));
         }
-        let shape = engine.call("grid_shape", &json!({})).map_err(|e| err_json(&edit_reason(&e), None))?;
-        let (rows, cols) = (shape[0].as_i64().unwrap_or(0), shape[1].as_i64().unwrap_or(0));
+        let shape = engine
+            .call("grid_shape", &json!({}))
+            .map_err(|e| err_json(&edit_reason(&e), None))?;
+        let (rows, cols) = (
+            shape[0].as_i64().unwrap_or(0),
+            shape[1].as_i64().unwrap_or(0),
+        );
         let (row, col) = cell;
         if row < 0 || col < 0 || row >= rows || col >= cols {
             return Err(err_json("the cell is outside the map", None));
@@ -799,7 +955,12 @@ impl Backend {
         }
         Ok(positions
             .iter()
-            .map(|&(fx, fy)| ((col as f64 + fx) * res, (rows as f64 - row as f64 - fy) * res))
+            .map(|&(fx, fy)| {
+                (
+                    (col as f64 + fx) * res,
+                    (rows as f64 - row as f64 - fy) * res,
+                )
+            })
             .collect())
     }
 
@@ -819,7 +980,10 @@ impl Backend {
             let data = json!({"pos_x_m": x, "pos_y_m": y, "area_m2": POOL_AREA_M2});
             if let Err(e) = engine.call("add_entity", &json!({"kind": "charca", "data": data})) {
                 if added > 0 {
-                    let _ = self.publish_after_edit(&engine, json!({"day": day, "kind": "pool", "value": added}));
+                    let _ = self.publish_after_edit(
+                        &engine,
+                        json!({"day": day, "kind": "pool", "value": added}),
+                    );
                 }
                 return err_json(&edit_reason(&e), None);
             }
@@ -840,7 +1004,10 @@ impl Backend {
         };
         match engine.call("remove_entity", &json!({"kind": ekind, "id": id})) {
             Err(e) => err_json(&edit_reason(&e), None),
-            Ok(_) => self.publish_after_edit(&engine, json!({"day": day, "kind": kind, "target": "remove", "value": id})),
+            Ok(_) => self.publish_after_edit(
+                &engine,
+                json!({"day": day, "kind": kind, "target": "remove", "value": id}),
+            ),
         }
     }
 
@@ -873,7 +1040,10 @@ impl Backend {
         let order = json!({"kind": plan.engine_kind, "ident": id, "changes": edit});
         match engine.call("edit_entity", &order) {
             Err(e) => err_json(&edit_reason(&e), None),
-            Ok(_) => self.publish_after_edit(&engine, json!({"day": day, "kind": kind, "target": plan.target, "value": id})),
+            Ok(_) => self.publish_after_edit(
+                &engine,
+                json!({"day": day, "kind": kind, "target": plan.target, "value": id}),
+            ),
         }
     }
 
@@ -883,8 +1053,14 @@ impl Backend {
         let engine = {
             let c = self.shared.lock();
             match c.state {
-                State::Idle | State::Paused | State::Finished => Arc::clone(c.engine.as_ref().expect("a stopped simulation has an engine")),
-                State::Running | State::Pausing => return err_json("the simulation is running", None),
+                State::Idle | State::Paused | State::Finished => Arc::clone(
+                    c.engine
+                        .as_ref()
+                        .expect("a stopped simulation has an engine"),
+                ),
+                State::Running | State::Pausing => {
+                    return err_json("the simulation is running", None)
+                }
                 State::Failed => return err_json("the simulation has failed", None),
                 State::None => return err_json("there is no simulation", None),
             }
@@ -898,8 +1074,13 @@ impl Backend {
     /// A cell given by the page, checked to be on the map. The engine's own check says "outside the cell", which is not
     /// what a move to another cell means, so the page gets its own reason.
     fn check_cell(&self, engine: &Engine, cell: [i64; 2]) -> Result<(), Value> {
-        let shape = engine.call("grid_shape", &json!({})).map_err(|e| err_json(&edit_reason(&e), None))?;
-        let (rows, cols) = (shape[0].as_i64().unwrap_or(0), shape[1].as_i64().unwrap_or(0));
+        let shape = engine
+            .call("grid_shape", &json!({}))
+            .map_err(|e| err_json(&edit_reason(&e), None))?;
+        let (rows, cols) = (
+            shape[0].as_i64().unwrap_or(0),
+            shape[1].as_i64().unwrap_or(0),
+        );
         if cell[0] < 0 || cell[1] < 0 || cell[0] >= rows || cell[1] >= cols {
             return Err(err_json("the cell is outside the map", Some("home_cell")));
         }
@@ -932,7 +1113,9 @@ impl Backend {
             if ended {
                 let _ = w.join();
             } else {
-                eprintln!("mal-ui: the advance did not stop within {CLOSE_WAIT:?}; leaving it behind");
+                eprintln!(
+                    "mal-ui: the advance did not stop within {CLOSE_WAIT:?}; leaving it behind"
+                );
             }
         }
         drop(engine);
@@ -960,7 +1143,10 @@ impl Drop for Backend {
 /// The advance: one day per iteration, a reading and an update at each boundary.
 /// Whether the run has the transmission model: then the people and the human layer are read (`read_view`, `read_cell_layers`).
 fn transmission_on(c: &Core) -> bool {
-    c.options.get("enable_transmission").and_then(Value::as_bool).unwrap_or(false)
+    c.options
+        .get("enable_transmission")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
 }
 
 /// What a day boundary (or an edit) reads of the engine for the page (the `sim-update` fields of contract section 3).
@@ -987,30 +1173,35 @@ fn run_loop(shared: Arc<Shared>, engine: Arc<Engine>, until: Option<i64>) {
             }
             c.day + 1
         };
-        let outcome = engine.call("run_until", &json!({"day": target})).and_then(|_| {
-            let (cell, bounds, transmission) = {
-                let c = shared.lock();
-                (c.single_cell(), c.bounds(), transmission_on(&c))
-            };
-            let individuals = match cell {
-                Some(cell) => Some(read_individuals(&engine, cell)?),
-                None => None,
-            };
-            Ok(Reads {
-                summary: engine.call("read_summary", &json!({}))?,
-                map: read_map(&engine)?,
-                individuals,
-                detail: read_detail(&engine, bounds, true)?,
-                layers: read_layers(&engine, transmission)?,
-            })
-        });
+        let outcome = engine
+            .call("run_until", &json!({"day": target}))
+            .and_then(|_| {
+                let (cell, bounds, transmission) = {
+                    let c = shared.lock();
+                    (c.single_cell(), c.bounds(), transmission_on(&c))
+                };
+                let individuals = match cell {
+                    Some(cell) => Some(read_individuals(&engine, cell)?),
+                    None => None,
+                };
+                Ok(Reads {
+                    summary: engine.call("read_summary", &json!({}))?,
+                    map: read_map(&engine)?,
+                    individuals,
+                    detail: read_detail(&engine, bounds, true)?,
+                    layers: read_layers(&engine, transmission)?,
+                })
+            });
         let mut c = shared.lock();
         if c.closing {
             return;
         }
         match outcome {
             Err(e) => {
-                let broken = engine.call("broken_day", &json!({})).ok().and_then(|v| v.as_i64());
+                let broken = engine
+                    .call("broken_day", &json!({}))
+                    .ok()
+                    .and_then(|v| v.as_i64());
                 c.failed_day = Some(broken.filter(|d| *d > 0).unwrap_or(target));
                 c.reason = Some(reason_of(&e));
                 c.state = State::Failed;
@@ -1052,7 +1243,10 @@ mod engine_option_tests {
     fn the_key_an_engine_refusal_names_is_the_option() {
         let m = "rollout 1: no arrancó el motor: ENGINE_FAILED: the run did not start (code 1) config: 'seed' = -1 is out of range [0, 2.14748e+09]";
         assert_eq!(engine_option(m), Some("seed"));
-        assert_eq!(engine_option("config: 'human_seeding_mode' = 'banana' is not valid"), Some("human_seeding_mode"));
+        assert_eq!(
+            engine_option("config: 'human_seeding_mode' = 'banana' is not valid"),
+            Some("human_seeding_mode")
+        );
     }
 
     #[test]
@@ -1088,7 +1282,11 @@ mod plan_edit_tests {
         assert_eq!(i.changes, json!({"infection_state": "infeccioso"}));
         let a = plan_edit("mosquito", &json!({"age_days": 0})).unwrap();
         assert_eq!(a.changes, json!({"age_days": 0}));
-        let p = plan_edit("mosquito", &json!({"position": {"cell": [4, 6], "at": [0.25, 0.5]}})).unwrap();
+        let p = plan_edit(
+            "mosquito",
+            &json!({"position": {"cell": [4, 6], "at": [0.25, 0.5]}}),
+        )
+        .unwrap();
         assert_eq!(p.engine_kind, "mosquito");
         assert_eq!(p.position, Some(([4, 6], (0.25, 0.5))));
         assert_eq!(p.target, "position");
@@ -1097,29 +1295,69 @@ mod plan_edit_tests {
     #[test]
     fn a_pool_takes_its_area_and_a_position() {
         let a = plan_edit("pool", &json!({"area_m2": 40.0})).unwrap();
-        assert_eq!(a, EditPlan { engine_kind: "charca", changes: json!({"area_m2": 40.0}), check_cell: None, position: None, target: "area_m2=40".to_string() });
-        let p = plan_edit("pool", &json!({"position": {"cell": [1, 2], "at": [0.1, 0.9]}})).unwrap();
+        assert_eq!(
+            a,
+            EditPlan {
+                engine_kind: "charca",
+                changes: json!({"area_m2": 40.0}),
+                check_cell: None,
+                position: None,
+                target: "area_m2=40".to_string()
+            }
+        );
+        let p = plan_edit(
+            "pool",
+            &json!({"position": {"cell": [1, 2], "at": [0.1, 0.9]}}),
+        )
+        .unwrap();
         assert_eq!(p.engine_kind, "charca");
     }
 
     #[test]
     fn values_the_engine_would_not_take_are_refused_with_their_field() {
         let bad_age = plan_edit("mosquito", &json!({"age_days": -1})).unwrap_err();
-        assert_eq!(bad_age, err_json("the value is not valid: the age is a whole number of days, 0 or more", Some("age_days")));
+        assert_eq!(
+            bad_age,
+            err_json(
+                "the value is not valid: the age is a whole number of days, 0 or more",
+                Some("age_days")
+            )
+        );
         assert!(plan_edit("mosquito", &json!({"age_days": 2.5})).is_err());
         assert!(plan_edit("pool", &json!({"area_m2": 0.0})).is_err());
         assert!(plan_edit("pool", &json!({"area_m2": -3.0})).is_err());
-        assert_eq!(plan_edit("mosquito", &json!({"gonotrophic_state": "flying"})).unwrap_err(), err_json("the state is not valid", Some("gonotrophic_state")));
-        assert_eq!(plan_edit("mosquito", &json!({"infection_state": "recuperado"})).unwrap_err(), err_json("the state is not valid", Some("infection_state")));
+        assert_eq!(
+            plan_edit("mosquito", &json!({"gonotrophic_state": "flying"})).unwrap_err(),
+            err_json("the state is not valid", Some("gonotrophic_state"))
+        );
+        assert_eq!(
+            plan_edit("mosquito", &json!({"infection_state": "recuperado"})).unwrap_err(),
+            err_json("the state is not valid", Some("infection_state"))
+        );
     }
 
     #[test]
     fn one_field_at_a_time_and_only_the_fields_the_engine_edits() {
-        assert_eq!(plan_edit("person", &json!({"state": "exposed", "home_cell": [1, 1]})).unwrap_err(), err_json("one field is changed at a time", None));
-        assert_eq!(plan_edit("person", &json!({})).unwrap_err(), err_json("one field is changed at a time", None));
+        assert_eq!(
+            plan_edit("person", &json!({"state": "exposed", "home_cell": [1, 1]})).unwrap_err(),
+            err_json("one field is changed at a time", None)
+        );
+        assert_eq!(
+            plan_edit("person", &json!({})).unwrap_err(),
+            err_json("one field is changed at a time", None)
+        );
         // the sex and the id of a mosquito are fixed
-        assert_eq!(plan_edit("mosquito", &json!({"sex": "male"})).unwrap_err(), err_json("this field cannot be edited", Some("sex")));
-        assert_eq!(plan_edit("pool", &json!({"gonotrophic_state": "fed"})).unwrap_err(), err_json("this field cannot be edited", Some("gonotrophic_state")));
-        assert_eq!(plan_edit("cohorte", &json!({"n": 3})).unwrap_err(), err_json("this kind of individual cannot be edited", Some("kind")));
+        assert_eq!(
+            plan_edit("mosquito", &json!({"sex": "male"})).unwrap_err(),
+            err_json("this field cannot be edited", Some("sex"))
+        );
+        assert_eq!(
+            plan_edit("pool", &json!({"gonotrophic_state": "fed"})).unwrap_err(),
+            err_json("this field cannot be edited", Some("gonotrophic_state"))
+        );
+        assert_eq!(
+            plan_edit("cohorte", &json!({"n": 3})).unwrap_err(),
+            err_json("this kind of individual cannot be edited", Some("kind"))
+        );
     }
 }

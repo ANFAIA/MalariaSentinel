@@ -15,7 +15,10 @@ pub struct LaunchError {
 
 impl LaunchError {
     pub fn new(reason: impl Into<String>, option: Option<&str>) -> Self {
-        LaunchError { reason: reason.into(), option: option.map(str::to_string) }
+        LaunchError {
+            reason: reason.into(),
+            option: option.map(str::to_string),
+        }
     }
 }
 
@@ -57,33 +60,89 @@ pub const LIVE_FLAGS: &[(&str, &str, Kind)] = &[
     ("bbox", "bbox", Kind::Value),
     ("scenario", "scenario", Kind::Value),
     ("seeding_mode", "seeding-mode", Kind::Value),
-    ("seed_adults_per_patch", "seed-adults-per-patch", Kind::Value),
-    ("seed_immatures_per_patch", "seed-immatures-per-patch", Kind::Value),
-    ("host_seeding_radius_km", "host-seeding-radius-km", Kind::Value),
+    (
+        "seed_adults_per_patch",
+        "seed-adults-per-patch",
+        Kind::Value,
+    ),
+    (
+        "seed_immatures_per_patch",
+        "seed-immatures-per-patch",
+        Kind::Value,
+    ),
+    (
+        "host_seeding_radius_km",
+        "host-seeding-radius-km",
+        Kind::Value,
+    ),
     ("n_detections", "n-detections", Kind::Value),
-    ("n_adults_per_detection", "n-adults-per-detection", Kind::Value),
-    ("n_larvae_per_detection", "n-larvae-per-detection", Kind::Value),
+    (
+        "n_adults_per_detection",
+        "n-adults-per-detection",
+        Kind::Value,
+    ),
+    (
+        "n_larvae_per_detection",
+        "n-larvae-per-detection",
+        Kind::Value,
+    ),
     ("detection_points", "detection-points", Kind::Value),
     ("detection_radius_km", "detection-radius-km", Kind::Value),
     ("enable_transmission", "enable-transmission", Kind::Switch),
-    ("transmission_snapshot_every", "transmission-snapshot-every", Kind::Value),
+    (
+        "transmission_snapshot_every",
+        "transmission-snapshot-every",
+        Kind::Value,
+    ),
     ("human_seeding_mode", "human-seeding-mode", Kind::Value),
     ("human_outbreak_day", "human-outbreak-day", Kind::Value),
     ("human_outbreak_foci", "human-outbreak-foci", Kind::Value),
     ("human_outbreak_cases", "human-outbreak-cases", Kind::Value),
     ("human_min_cell_pop", "human-min-cell-pop", Kind::Value),
     ("human_foci_coords", "human-foci-coords", Kind::Value),
-    ("human_cluster_radius_km", "human-cluster-radius-km", Kind::Value),
-    ("human_outbreak_min_density", "human-outbreak-min-density", Kind::Value),
-    ("human_cluster_max_core_pop", "human-cluster-max-core-pop", Kind::Value),
-    ("initial_human_prevalence", "initial-human-prevalence", Kind::Value),
-    ("initial_vector_infected_frac", "initial-vector-infected-frac", Kind::Value),
+    (
+        "human_cluster_radius_km",
+        "human-cluster-radius-km",
+        Kind::Value,
+    ),
+    (
+        "human_outbreak_min_density",
+        "human-outbreak-min-density",
+        Kind::Value,
+    ),
+    (
+        "human_cluster_max_core_pop",
+        "human-cluster-max-core-pop",
+        Kind::Value,
+    ),
+    (
+        "initial_human_prevalence",
+        "initial-human-prevalence",
+        Kind::Value,
+    ),
+    (
+        "initial_vector_infected_frac",
+        "initial-vector-infected-frac",
+        Kind::Value,
+    ),
     ("beta_hv", "beta-hv", Kind::Value),
     ("beta_vh", "beta-vh", Kind::Value),
-    ("human_incubation_days", "human-incubation-days", Kind::Value),
-    ("human_infectious_days", "human-infectious-days", Kind::Value),
+    (
+        "human_incubation_days",
+        "human-incubation-days",
+        Kind::Value,
+    ),
+    (
+        "human_infectious_days",
+        "human-infectious-days",
+        Kind::Value,
+    ),
     ("enable_immunity", "enable-immunity", Kind::Switch),
-    ("immunity_duration_days", "immunity-duration-days", Kind::Value),
+    (
+        "immunity_duration_days",
+        "immunity-duration-days",
+        Kind::Value,
+    ),
 ];
 
 /// The options a live simulation cannot take (plan section 7), each with its default (the one of `malariasim abm`, as
@@ -106,17 +165,35 @@ fn not_live() -> Vec<(&'static str, &'static str, Value)> {
 /// The first reason a live launch is refused (contract section 3, `launch`), or None: more than one rollout, a GIF,
 /// then the options of `not_live` that are not at their default.
 pub fn refused_live(options: &Value) -> Option<LaunchError> {
-    if options.get("n_rollouts").and_then(Value::as_i64).unwrap_or(1) > 1 {
-        return Some(LaunchError::new("several rollouts are not available in the live simulation", Some("rollouts")));
+    if options
+        .get("n_rollouts")
+        .and_then(Value::as_i64)
+        .unwrap_or(1)
+        > 1
+    {
+        return Some(LaunchError::new(
+            "several rollouts are not available in the live simulation",
+            Some("rollouts"),
+        ));
     }
     let gif = options.get("gif");
-    if matches!(gif, Some(Value::Bool(true))) || matches!(gif, Some(Value::String(t)) if !t.is_empty()) {
-        return Some(LaunchError::new("the gif is not available in the live simulation", Some("gif")));
+    if matches!(gif, Some(Value::Bool(true)))
+        || matches!(gif, Some(Value::String(t)) if !t.is_empty())
+    {
+        return Some(LaunchError::new(
+            "the gif is not available in the live simulation",
+            Some("gif"),
+        ));
     }
     not_live()
         .into_iter()
         .find(|(key, _, default)| differs_from(options.get(*key), default))
-        .map(|(_, option, _)| LaunchError::new(format!("{option} is not available in the live simulation"), Some(option)))
+        .map(|(_, option, _)| {
+            LaunchError::new(
+                format!("{option} is not available in the live simulation"),
+                Some(option),
+            )
+        })
 }
 
 /// A value the form sent that is not the default. A blank text or a missing value is "not given", never a change.
@@ -129,7 +206,9 @@ fn differs_from(value: Option<&Value>, default: &Value) -> bool {
 }
 
 fn non_blank(value: Option<String>) -> Option<String> {
-    value.map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+    value
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
 }
 
 /// Runs `malariasim abm --print-engine-config ...` once per launch.
@@ -144,21 +223,34 @@ impl PythonBridge {
     /// `MAL_UI_MALARIASIM` (a command line split on spaces) names the executable; by default `malariasim` from the
     /// workspace environment (`<repo>/.venv/bin/malariasim` when it exists).
     pub fn from_env() -> Self {
-        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..");
         let command = match std::env::var("MAL_UI_MALARIASIM") {
             Ok(c) if !c.trim().is_empty() => c.split_whitespace().map(str::to_string).collect(),
             _ => {
                 let venv = repo.join(".venv/bin/malariasim");
-                vec![if venv.exists() { venv.to_string_lossy().into_owned() } else { "malariasim".to_string() }]
+                vec![if venv.exists() {
+                    venv.to_string_lossy().into_owned()
+                } else {
+                    "malariasim".to_string()
+                }]
             }
         };
-        PythonBridge { command, data_root: std::env::var_os("MAL_UI_DATA_ROOT").map(PathBuf::from), workdir: None }
+        PythonBridge {
+            command,
+            data_root: std::env::var_os("MAL_UI_DATA_ROOT").map(PathBuf::from),
+            workdir: None,
+        }
     }
 
     /// The flags of the subprocess for these options: every live flag of `LIVE_FLAGS` that the form sent. The data root
     /// is the form's option, else the one of the environment.
     pub fn args(&self, options: &Value) -> Vec<String> {
-        let mut a: Vec<String> = ["abm", "--print-engine-config"].iter().map(|s| s.to_string()).collect();
+        let mut a: Vec<String> = ["abm", "--print-engine-config"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
         for (key, flag, kind) in LIVE_FLAGS {
             match kind {
                 Kind::Switch => {
@@ -174,7 +266,9 @@ impl PythonBridge {
                 }
             }
         }
-        let root = non_blank(text(options, "data_root")).map(PathBuf::from).or_else(|| self.data_root.clone());
+        let root = non_blank(text(options, "data_root"))
+            .map(PathBuf::from)
+            .or_else(|| self.data_root.clone());
         if let Some(root) = root {
             a.push("--data-root".into());
             a.push(root.to_string_lossy().into_owned());
@@ -190,23 +284,43 @@ impl ConfigProvider for PythonBridge {
         if let Some(dir) = &self.workdir {
             cmd.current_dir(dir);
         }
-        let out = cmd
-            .output()
-            .map_err(|e| LaunchError::new(format!("the configuration bridge could not start: {e}"), None))?;
+        let out = cmd.output().map_err(|e| {
+            LaunchError::new(
+                format!("the configuration bridge could not start: {e}"),
+                None,
+            )
+        })?;
         let stdout = String::from_utf8_lossy(&out.stdout);
         if out.status.success() {
-            return serde_json::from_str::<Value>(stdout.trim())
-                .map_err(|e| LaunchError::new(format!("the configuration bridge printed no JSON: {e}"), None));
+            return serde_json::from_str::<Value>(stdout.trim()).map_err(|e| {
+                LaunchError::new(
+                    format!("the configuration bridge printed no JSON: {e}"),
+                    None,
+                )
+            });
         }
         // exit code != 0: `{"error":{"option":..,"message":..}}` on stdout (contract section 2)
         if let Ok(v) = serde_json::from_str::<Value>(stdout.trim()) {
             if let Some(err) = v.get("error") {
-                let message = err.get("message").and_then(Value::as_str).unwrap_or("invalid option");
-                return Err(LaunchError::new(message, err.get("option").and_then(Value::as_str)));
+                let message = err
+                    .get("message")
+                    .and_then(Value::as_str)
+                    .unwrap_or("invalid option");
+                return Err(LaunchError::new(
+                    message,
+                    err.get("option").and_then(Value::as_str),
+                ));
             }
         }
-        let tail: String = String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("").to_string();
-        Err(LaunchError::new(format!("the configuration bridge failed ({}): {tail}", out.status), None))
+        let tail: String = String::from_utf8_lossy(&out.stderr)
+            .lines()
+            .last()
+            .unwrap_or("")
+            .to_string();
+        Err(LaunchError::new(
+            format!("the configuration bridge failed ({}): {tail}", out.status),
+            None,
+        ))
     }
 }
 
@@ -216,20 +330,44 @@ mod tests {
 
     #[test]
     fn bridge_flags_are_only_those_of_malariasim_abm() {
-        let b = PythonBridge { command: vec!["malariasim".into()], data_root: None, workdir: None };
+        let b = PythonBridge {
+            command: vec!["malariasim".into()],
+            data_root: None,
+            workdir: None,
+        };
         let a = b.args(&json!({"region":"accra-coastal-test","seed":1,"days":30,"threads":1,"population_limit":50,"n_rollouts":1}));
-        assert!(a.windows(2).any(|w| w[0] == "--threads" && w[1] == "1"), "{a:?}");
-        assert!(a.windows(2).any(|w| w[0] == "--population-limit" && w[1] == "50"), "{a:?}");
+        assert!(
+            a.windows(2).any(|w| w[0] == "--threads" && w[1] == "1"),
+            "{a:?}"
+        );
+        assert!(
+            a.windows(2)
+                .any(|w| w[0] == "--population-limit" && w[1] == "50"),
+            "{a:?}"
+        );
         assert!(!a.iter().any(|x| x == "--n-rollouts"), "{a:?}");
-        assert!(a.contains(&"--print-engine-config".to_string()) && a.contains(&"--aoi".to_string()));
+        assert!(
+            a.contains(&"--print-engine-config".to_string()) && a.contains(&"--aoi".to_string())
+        );
     }
 
     #[test]
     fn threads_and_population_limit_are_flags_of_abm_with_their_values() {
-        let a = PythonBridge { command: vec!["malariasim".into()], data_root: None, workdir: None }
-            .args(&json!({"region": "ghana", "threads": 4, "population_limit": 0}));
-        assert!(a.windows(2).any(|w| w[0] == "--threads" && w[1] == "4"), "{a:?}");
-        assert!(a.windows(2).any(|w| w[0] == "--population-limit" && w[1] == "0"), "{a:?}");
+        let a = PythonBridge {
+            command: vec!["malariasim".into()],
+            data_root: None,
+            workdir: None,
+        }
+        .args(&json!({"region": "ghana", "threads": 4, "population_limit": 0}));
+        assert!(
+            a.windows(2).any(|w| w[0] == "--threads" && w[1] == "4"),
+            "{a:?}"
+        );
+        assert!(
+            a.windows(2)
+                .any(|w| w[0] == "--population-limit" && w[1] == "0"),
+            "{a:?}"
+        );
     }
 }
 
@@ -238,7 +376,11 @@ mod live_flags_tests {
     use super::*;
 
     fn bridge(data_root: Option<&str>) -> PythonBridge {
-        PythonBridge { command: vec!["malariasim".into()], data_root: data_root.map(PathBuf::from), workdir: None }
+        PythonBridge {
+            command: vec!["malariasim".into()],
+            data_root: data_root.map(PathBuf::from),
+            workdir: None,
+        }
     }
 
     /// The pairs `--flag value` (and the switches) of an argument list, for assertions on one flag at a time.
@@ -267,15 +409,34 @@ mod live_flags_tests {
         assert_eq!(value_of(&a, "--seeding-mode").as_deref(), Some("explicit"));
         assert_eq!(value_of(&a, "--bbox").as_deref(), Some("-0.3,5.5,-0.1,5.7"));
         assert_eq!(value_of(&a, "--scenario").as_deref(), Some("E01"));
-        assert_eq!(value_of(&a, "--human-outbreak-cases").as_deref(), Some("20.5"));
-        assert_eq!(value_of(&a, "--initial-vector-infected-frac").as_deref(), Some("0.05"));
-        assert_eq!(value_of(&a, "--human-foci-coords").as_deref(), Some("3,4:10"));
-        assert_eq!(value_of(&a, "--immunity-duration-days").as_deref(), Some("180"));
-        assert!(a.contains(&"--enable-transmission".to_string()) && a.contains(&"--enable-immunity".to_string()));
+        assert_eq!(
+            value_of(&a, "--human-outbreak-cases").as_deref(),
+            Some("20.5")
+        );
+        assert_eq!(
+            value_of(&a, "--initial-vector-infected-frac").as_deref(),
+            Some("0.05")
+        );
+        assert_eq!(
+            value_of(&a, "--human-foci-coords").as_deref(),
+            Some("3,4:10")
+        );
+        assert_eq!(
+            value_of(&a, "--immunity-duration-days").as_deref(),
+            Some("180")
+        );
+        assert!(
+            a.contains(&"--enable-transmission".to_string())
+                && a.contains(&"--enable-immunity".to_string())
+        );
         // every key of LIVE_FLAGS that the test sends is passed, once
         for (key, flag, kind) in LIVE_FLAGS {
             if *kind == Kind::Value && o.get(*key).is_some() {
-                assert_eq!(a.iter().filter(|x| *x == &format!("--{flag}")).count(), 1, "{key}");
+                assert_eq!(
+                    a.iter().filter(|x| *x == &format!("--{flag}")).count(),
+                    1,
+                    "{key}"
+                );
             }
         }
     }
@@ -285,8 +446,16 @@ mod live_flags_tests {
         let o = json!({"region": "ghana", "bbox": "", "scenario": "", "human_foci_coords": "", "detection_points": "",
                        "enable_transmission": false, "enable_immunity": false, "initial_human_prevalence": "  "});
         let a = bridge(None).args(&o);
-        for flag in ["--bbox", "--scenario", "--human-foci-coords", "--detection-points", "--enable-transmission",
-                     "--enable-immunity", "--initial-human-prevalence", "--data-root"] {
+        for flag in [
+            "--bbox",
+            "--scenario",
+            "--human-foci-coords",
+            "--detection-points",
+            "--enable-transmission",
+            "--enable-immunity",
+            "--initial-human-prevalence",
+            "--data-root",
+        ] {
             assert!(!a.iter().any(|x| x == flag), "{flag} in {a:?}");
         }
     }
@@ -297,8 +466,18 @@ mod live_flags_tests {
                        "gif_max_width": 1280, "compile": false, "clean": false, "worktree": "", "timeout": "",
                        "cohort_log": "", "output_dir": "runs/abm", "debug": false});
         let a = bridge(None).args(&o);
-        for flag in ["--n-rollouts", "--gif", "--gif-every", "--compile", "--clean", "--worktree", "--timeout",
-                     "--cohort-log", "--output-dir", "--debug"] {
+        for flag in [
+            "--n-rollouts",
+            "--gif",
+            "--gif-every",
+            "--compile",
+            "--clean",
+            "--worktree",
+            "--timeout",
+            "--cohort-log",
+            "--output-dir",
+            "--debug",
+        ] {
             assert!(!a.iter().any(|x| x == flag), "{flag} in {a:?}");
         }
     }
@@ -307,7 +486,8 @@ mod live_flags_tests {
     fn the_data_root_of_the_form_wins_over_the_environment() {
         let a = bridge(Some("/env/root")).args(&json!({"region": "ghana", "data_root": ""}));
         assert_eq!(value_of(&a, "--data-root").as_deref(), Some("/env/root"));
-        let a = bridge(Some("/env/root")).args(&json!({"region": "ghana", "data_root": "/form/root"}));
+        let a =
+            bridge(Some("/env/root")).args(&json!({"region": "ghana", "data_root": "/form/root"}));
         assert_eq!(value_of(&a, "--data-root").as_deref(), Some("/form/root"));
         let a = bridge(None).args(&json!({"region": "ghana"}));
         assert!(!a.iter().any(|x| x == "--data-root"));
@@ -341,7 +521,11 @@ mod live_flags_tests {
             }
             let e = refused_live(&o).unwrap_or_else(|| panic!("{option} accepted: {o}"));
             assert_eq!(e.option.as_deref(), Some(option), "{o}");
-            assert!(e.reason.contains(option) || option == "rollouts" || option == "gif", "{}", e.reason);
+            assert!(
+                e.reason.contains(option) || option == "rollouts" || option == "gif",
+                "{}",
+                e.reason
+            );
         }
     }
 }
@@ -354,16 +538,24 @@ pub struct FixtureConfig {
 impl FixtureConfig {
     pub fn from_file(path: &std::path::Path) -> Result<Self, String> {
         let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        Ok(FixtureConfig { config: serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))? })
+        Ok(FixtureConfig {
+            config: serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?,
+        })
     }
 }
 
 impl ConfigProvider for FixtureConfig {
     fn engine_config(&self, options: &Value) -> Result<Value, LaunchError> {
         // A fixture knows one region: another one is an invalid option, as the real bridge would say.
-        if let (Some(asked), Some(have)) = (options.get("region").and_then(Value::as_str), self.config.get("aoi").and_then(Value::as_str)) {
+        if let (Some(asked), Some(have)) = (
+            options.get("region").and_then(Value::as_str),
+            self.config.get("aoi").and_then(Value::as_str),
+        ) {
             if asked != have {
-                return Err(LaunchError::new(format!("unknown region '{asked}'"), Some("region")));
+                return Err(LaunchError::new(
+                    format!("unknown region '{asked}'"),
+                    Some("region"),
+                ));
             }
         }
         // the two engine keys of the form, as the real command sets them (threads; population_limit 0 = no limit)
@@ -371,7 +563,11 @@ impl ConfigProvider for FixtureConfig {
         if let Some(t) = options.get("threads").and_then(Value::as_i64) {
             config["threads"] = json!(t);
         }
-        if let Some(limit) = options.get("population_limit").and_then(Value::as_i64).filter(|l| *l > 0) {
+        if let Some(limit) = options
+            .get("population_limit")
+            .and_then(Value::as_i64)
+            .filter(|l| *l > 0)
+        {
             config["max_population"] = json!(limit);
         }
         Ok(config)

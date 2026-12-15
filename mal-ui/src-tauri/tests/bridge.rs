@@ -42,7 +42,9 @@ fn the_command_line_takes_every_live_option_the_form_sends() {
         eprintln!("skipped: MAL_UI_MALARIASIM is not set");
         return;
     };
-    let config = bridge.engine_config(&live_options()).expect("the command line takes every live option");
+    let config = bridge
+        .engine_config(&live_options())
+        .expect("the command line takes every live option");
     assert_eq!(config["threads"], 1);
     assert_eq!(config["aoi"], "accra-coastal-test");
     assert_eq!(config["days"], 30);
@@ -56,6 +58,8 @@ fn the_command_line_names_an_invalid_live_option_back() {
     };
     let mut o = live_options();
     o["seeding_mode"] = json!("banana");
-    let e: LaunchError = bridge.engine_config(&o).expect_err("an unknown seeding mode is refused");
+    let e: LaunchError = bridge
+        .engine_config(&o)
+        .expect_err("an unknown seeding mode is refused");
     assert_eq!(e.option.as_deref(), Some("seeding mode"));
 }

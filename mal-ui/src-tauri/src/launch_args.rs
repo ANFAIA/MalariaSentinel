@@ -15,7 +15,10 @@ pub const OPTIONS_ENV: &str = "MAL_UI_INITIAL_OPTIONS";
 pub fn initial_options(args: &[String], env: Option<&str>) -> Result<Option<Value>, String> {
     let given = match from_args(args)? {
         Some(text) => Some(text),
-        None => env.map(str::trim).filter(|t| !t.is_empty()).map(str::to_string),
+        None => env
+            .map(str::trim)
+            .filter(|t| !t.is_empty())
+            .map(str::to_string),
     };
     match given {
         Some(text) => parse(&text).map(Some),
@@ -39,7 +42,8 @@ fn from_args(args: &[String]) -> Result<Option<String>, String> {
 }
 
 fn parse(text: &str) -> Result<Value, String> {
-    let value: Value = serde_json::from_str(text).map_err(|_| "the launch options are not valid JSON".to_string())?;
+    let value: Value = serde_json::from_str(text)
+        .map_err(|_| "the launch options are not valid JSON".to_string())?;
     if value.is_object() {
         Ok(value)
     } else {
@@ -64,8 +68,14 @@ mod tests {
 
     #[test]
     fn the_command_line_flag_gives_the_object() {
-        let got = initial_options(&args(&["--options", r#"{"region":"accra-coastal-test","days":12}"#]), None);
-        assert_eq!(got, Ok(Some(json!({"region": "accra-coastal-test", "days": 12}))));
+        let got = initial_options(
+            &args(&["--options", r#"{"region":"accra-coastal-test","days":12}"#]),
+            None,
+        );
+        assert_eq!(
+            got,
+            Ok(Some(json!({"region": "accra-coastal-test", "days": 12})))
+        );
     }
 
     #[test]
@@ -76,18 +86,26 @@ mod tests {
 
     #[test]
     fn the_environment_variable_is_read_when_there_is_no_flag() {
-        assert_eq!(initial_options(&args(&[]), Some(r#"{"days":3}"#)), Ok(Some(json!({"days": 3}))));
+        assert_eq!(
+            initial_options(&args(&[]), Some(r#"{"days":3}"#)),
+            Ok(Some(json!({"days": 3})))
+        );
     }
 
     #[test]
     fn the_command_line_wins_over_the_environment() {
-        let got = initial_options(&args(&["--options", r#"{"days":1}"#]), Some(r#"{"days":9}"#));
+        let got = initial_options(
+            &args(&["--options", r#"{"days":1}"#]),
+            Some(r#"{"days":9}"#),
+        );
         assert_eq!(got, Ok(Some(json!({"days": 1}))));
     }
 
     #[test]
     fn a_flag_without_a_value_is_refused() {
-        assert!(initial_options(&args(&["--options"]), None).unwrap_err().contains("--options needs"));
+        assert!(initial_options(&args(&["--options"]), None)
+            .unwrap_err()
+            .contains("--options needs"));
     }
 
     #[test]

@@ -23,7 +23,11 @@ pub struct AbiError {
 
 impl AbiError {
     fn local(token: &str, message: impl Into<String>) -> Self {
-        AbiError { code: 1000, token: token.to_string(), message: message.into() }
+        AbiError {
+            code: 1000,
+            token: token.to_string(),
+            message: message.into(),
+        }
     }
 }
 
@@ -71,13 +75,18 @@ pub fn library_path(packaged_dir: Option<&Path>) -> PathBuf {
             return p;
         }
     }
-    dir.join(if cfg!(target_os = "macos") { "libmal_abm_state_capi.dylib" } else { "libmal_abm_state_capi.so" })
+    dir.join(if cfg!(target_os = "macos") {
+        "libmal_abm_state_capi.dylib"
+    } else {
+        "libmal_abm_state_capi.so"
+    })
 }
 
 /// The engine reads `model_constants.yaml` from `MAL_MODEL_CONSTANTS`; when unset, the one of the repository.
 pub fn ensure_model_constants() {
     if std::env::var_os("MAL_MODEL_CONSTANTS").is_none() {
-        let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../mal-core/config/model_constants.yaml");
+        let p = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../mal-core/config/model_constants.yaml");
         if p.exists() {
             std::env::set_var("MAL_MODEL_CONSTANTS", p.canonicalize().unwrap_or(p));
         }
@@ -106,17 +115,28 @@ pub struct Api {
 impl Api {
     pub fn load(path: &Path) -> Result<Arc<Api>, AbiError> {
         unsafe {
-            let lib = Library::new(path)
-                .map_err(|e| AbiError::local("LIBRARY_NOT_FOUND", format!("cannot load {}: {e}", path.display())))?;
+            let lib = Library::new(path).map_err(|e| {
+                AbiError::local(
+                    "LIBRARY_NOT_FOUND",
+                    format!("cannot load {}: {e}", path.display()),
+                )
+            })?;
             macro_rules! sym {
                 ($name:literal, $t:ty) => {
-                    *lib.get::<$t>($name)
-                        .map_err(|e| AbiError::local("LIBRARY_NOT_FOUND", format!("missing symbol: {e}")))?
+                    *lib.get::<$t>($name).map_err(|e| {
+                        AbiError::local("LIBRARY_NOT_FOUND", format!("missing symbol: {e}"))
+                    })?
                 };
             }
-            let version: unsafe extern "C" fn() -> c_int = sym!(b"mal_abm_state_abi_version", unsafe extern "C" fn() -> c_int);
+            let version: unsafe extern "C" fn() -> c_int = sym!(
+                b"mal_abm_state_abi_version",
+                unsafe extern "C" fn() -> c_int
+            );
             if version() != EXPECTED_ABI_VERSION {
-                return Err(AbiError::local("ABI_VERSION", format!("ABI version {} is not {}", version(), EXPECTED_ABI_VERSION)));
+                return Err(AbiError::local(
+                    "ABI_VERSION",
+                    format!("ABI version {} is not {}", version(), EXPECTED_ABI_VERSION),
+                ));
             }
             Ok(Arc::new(Api {
                 create: sym!(b"mal_abm_state_create", CreateFn),
@@ -134,9 +154,14 @@ impl Api {
     /// Copies a library string and gives it back to the library, always.
     fn take(&self, ptr: *mut c_char) -> Result<String, AbiError> {
         if ptr.is_null() {
-            return Err(AbiError::local("ENGINE_FAILED", "the library returned no string (out of memory)"));
+            return Err(AbiError::local(
+                "ENGINE_FAILED",
+                "the library returned no string (out of memory)",
+            ));
         }
-        let text = unsafe { CStr::from_ptr(ptr) }.to_string_lossy().into_owned();
+        let text = unsafe { CStr::from_ptr(ptr) }
+            .to_string_lossy()
+            .into_owned();
         unsafe { (self.free_string)(ptr) };
         Ok(text)
     }
@@ -144,16 +169,25 @@ impl Api {
     /// Opens an envelope: `Ok(result)` or the error it carries.
     fn open_envelope(&self, ptr: *mut c_char) -> Result<Value, AbiError> {
         let text = self.take(ptr)?;
-        let env: Value = serde_json::from_str(&text)
-            .map_err(|e| AbiError::local("ENGINE_FAILED", format!("the envelope is not JSON: {e}")))?;
+        let env: Value = serde_json::from_str(&text).map_err(|e| {
+            AbiError::local("ENGINE_FAILED", format!("the envelope is not JSON: {e}"))
+        })?;
         if env.get("ok").and_then(Value::as_bool) == Some(true) {
             return Ok(env.get("result").cloned().unwrap_or(Value::Null));
         }
         let err = env.get("error").cloned().unwrap_or(Value::Null);
         Err(AbiError {
             code: err.get("code").and_then(Value::as_i64).unwrap_or(1000),
-            token: err.get("token").and_then(Value::as_str).unwrap_or("ENGINE_FAILED").to_string(),
-            message: err.get("message").and_then(Value::as_str).unwrap_or("").to_string(),
+            token: err
+                .get("token")
+                .and_then(Value::as_str)
+                .unwrap_or("ENGINE_FAILED")
+                .to_string(),
+            message: err
+                .get("message")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string(),
         })
     }
 }
@@ -174,7 +208,8 @@ impl Engine {
     /// Builds an engine from its configuration (slow: it reads the data). Returns it with the creation result
     /// `{max_days, completed_days}`.
     pub fn create(api: &Arc<Api>, config: &Value) -> Result<(Engine, Value), AbiError> {
-        let text = CString::new(config.to_string()).map_err(|_| AbiError::local("WRONG_VALUE", "NUL in the configuration"))?;
+        let text = CString::new(config.to_string())
+            .map_err(|_| AbiError::local("WRONG_VALUE", "NUL in the configuration"))?;
         let mut engine: *mut c_void = std::ptr::null_mut();
         let mut out: *mut c_char = std::ptr::null_mut();
         let code = unsafe { (api.create)(text.as_ptr(), &mut engine, &mut out) };
@@ -183,16 +218,23 @@ impl Engine {
             if !engine.is_null() {
                 unsafe { (api.destroy)(engine) };
             }
-            return Err(envelope.err().unwrap_or_else(|| AbiError::local("ENGINE_FAILED", format!("create returned {code}"))));
+            return Err(envelope.err().unwrap_or_else(|| {
+                AbiError::local("ENGINE_FAILED", format!("create returned {code}"))
+            }));
         }
-        let engine = Engine { api: Arc::clone(api), ptr: engine };
+        let engine = Engine {
+            api: Arc::clone(api),
+            ptr: engine,
+        };
         Ok((engine, envelope.unwrap_or(Value::Null)))
     }
 
     /// One operation by name with JSON arguments (`{}` when none).
     pub fn call(&self, op: &str, args: &Value) -> Result<Value, AbiError> {
-        let op = CString::new(op).map_err(|_| AbiError::local("WRONG_VALUE", "NUL in the operation"))?;
-        let args = CString::new(args.to_string()).map_err(|_| AbiError::local("WRONG_VALUE", "NUL in the arguments"))?;
+        let op =
+            CString::new(op).map_err(|_| AbiError::local("WRONG_VALUE", "NUL in the operation"))?;
+        let args = CString::new(args.to_string())
+            .map_err(|_| AbiError::local("WRONG_VALUE", "NUL in the arguments"))?;
         let ptr = unsafe { (self.api.call)(self.ptr, op.as_ptr(), args.as_ptr()) };
         self.api.open_envelope(ptr)
     }
@@ -230,7 +272,10 @@ mod tests {
         let lib = dir.join(library_file_name());
         std::fs::write(&lib, b"").unwrap();
         assert_eq!(library_path(Some(&dir)), lib);
-        assert_eq!(library_path(Some(&dir.join("absent"))), default_library_path());
+        assert_eq!(
+            library_path(Some(&dir.join("absent"))),
+            default_library_path()
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

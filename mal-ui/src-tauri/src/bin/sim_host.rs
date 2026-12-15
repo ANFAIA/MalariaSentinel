@@ -26,19 +26,26 @@ fn print_line(v: &Value) {
 /// `[a, b]` of a command's field (inclusive range); missing values make an empty range.
 fn pair(cmd: &Value, key: &str) -> [i64; 2] {
     let a = cmd.get(key).and_then(Value::as_array);
-    let at = |i: usize| a.and_then(|v| v.get(i)).and_then(Value::as_i64).unwrap_or(1);
+    let at = |i: usize| {
+        a.and_then(|v| v.get(i))
+            .and_then(Value::as_i64)
+            .unwrap_or(1)
+    };
     [at(0), at(1)]
 }
 
 fn main() {
     let provider: Arc<dyn ConfigProvider> = match std::env::var_os("MAL_UI_CONFIG_FIXTURE") {
-        Some(p) => Arc::new(FixtureConfig::from_file(std::path::Path::new(&p)).unwrap_or_else(|e| {
-            eprintln!("sim_host: {e}");
-            std::process::exit(2);
-        })),
+        Some(p) => Arc::new(
+            FixtureConfig::from_file(std::path::Path::new(&p)).unwrap_or_else(|e| {
+                eprintln!("sim_host: {e}");
+                std::process::exit(2);
+            }),
+        ),
         None => Arc::new(PythonBridge::from_env()),
     };
-    let emit = Arc::new(|payload: Value| print_line(&json!({"event": "sim-update", "payload": payload})));
+    let emit =
+        Arc::new(|payload: Value| print_line(&json!({"event": "sim-update", "payload": payload})));
     let backend = Backend::new(provider, default_library_path(), emit);
     for line in std::io::stdin().lock().lines() {
         let Ok(line) = line else { break };
@@ -61,7 +68,11 @@ fn main() {
             "wait" => backend.wait_for(
                 cmd.get("state").and_then(Value::as_str),
                 cmd.get("min_day").and_then(Value::as_i64),
-                Duration::from_secs_f64(cmd.get("timeout_s").and_then(Value::as_f64).unwrap_or(600.0)),
+                Duration::from_secs_f64(
+                    cmd.get("timeout_s")
+                        .and_then(Value::as_f64)
+                        .unwrap_or(600.0),
+                ),
             ),
             "close" => {
                 let r = backend.close();
