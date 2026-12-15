@@ -1,7 +1,7 @@
 # Plan: mover `lc_class_fractions_100m` de la etapa `ingest` a la etapa `download`
 
-**Estado:** EN EJECUCIÓN. Capa 1 congelada (`atdd-layer1-frozen-lc-class-fractions`). Capas 2-4 implementadas; decisiones P1-P7 provisionales (sección 8) pendientes de revisión del autor. No está en `completed/`.
-**Fecha:** 2026-12-14.
+**Estado:** CERRADO el 2026-12-15. Capa 1 congelada (`atdd-layer1-frozen-lc-class-fractions`). Capas 2-4 implementadas y verificadas. Decisiones D1-D5 y P1-P7 aprobadas por el autor el 2026-12-15, junto con las reescrituras de S3, S9 y S14 (sección 8). Pendientes no bloqueantes en el Apéndice B.
+**Fecha:** 2026-12-14 (creación); 2026-12-15 (cierre).
 **Método:** EGM + ATDD (overlay `egm-atdd`): escenarios de aceptación en Gherkin (capa 1), vocabulario DSL (capa 2), drivers y simulaciones (capa 3), esqueleto andante y fases.
 **Código de referencia:** worktree `MalariaSentinel-api`, rama `sim/abm-state-api`, commit `d31d590`. Solo lectura. No se ha modificado nada en el repositorio ni en sus worktrees.
 
@@ -234,9 +234,9 @@ Hechos: el artefacto es estático (un fichero por AOI, promedio de años), pero 
 
 ---
 
-### Decisiones del coordinador (PROVISIONALES, revisables por el autor al final)
+### Decisiones P1-P7 (aprobadas por el autor el 2026-12-15)
 
-Tomadas de forma autónoma por instrucción del coordinador, con el plan aprobado:
+Tomadas por el coordinador durante la ejecución autónoma y aprobadas sin cambios por el autor el 2026-12-15 (registro en la sección 9):
 
 - P1 (informe): el informe pasa a ser por artefacto, con estado `downloaded`, `up to date`, `skipped (motivo)` o `error (motivo)`. Se amplía el runner de forma mínima.
 - P2 (máscara): clave de inventario propia `coastline_mask`.
@@ -245,7 +245,13 @@ Tomadas de forma autónoma por instrucción del coordinador, con el plan aprobad
 - P5: ingest deja de llamar a Earth Engine y a GSHHG.
 - P6: el runner añade la rama `up to date` y el re-registro sin descarga de un fichero válido.
 - P7 (año registrado, D5): el atributo de año del fichero es el último año pedido; un artefacto de un año anterior no está al día para un año posterior (S18).
-- Escenarios no observables reescritos: S3 (antes "no falla"), S9 (conteos entre años en lugar de promedio exacto), S14 (sin escenario declarado).
+- Escenarios no observables reescritos (aprobados por el autor el 2026-12-15): S3 (antes "no falla"), S9 (conteos entre años en lugar de promedio exacto), S14 (sin escenario declarado; el ABM exige el artefacto también con escenario declarado).
+
+Enmienda de 2026-12-15 (consolidación de los tests de ingesta). Se describe aquí tras aplicarla en la misma sesión de cierre:
+- `mal-core/tests/test_spec_retirement_ingest.py`: `test_env_nc_follows_the_pinned_contract_variables_and_encoding` y `test_env_nc_spans_every_rainfall_day_and_takes_the_regional_name` se funden en `test_env_nc_follows_the_pinned_contract_and_spans_every_rainfall_day`. Mismas aserciones y un único build de 400 días. 5 → 4 tests.
+- `mal-core/tests/test_ingest_downloaded.py`: `test_downloaded_years_follow_the_manifest_period` y `test_downloaded_years_without_a_download_is_an_error` se funden en `test_downloaded_years_follow_the_manifest_period_and_need_a_download`. Mismas aserciones; el caso sin descarga usa un subdirectorio propio. 5 → 4 tests.
+- Ningún escenario S1-S18 pierde cobertura: estos dos ficheros no se mapean a escenarios. Los 25 tests de `acceptance/` no cambian. La guardia de red (`_network_guard.py`, marcador `offline`) no cambia.
+- Manifiesto regenerado: solo cambian los sha256 de esos dos ficheros.
 
 ### Procedimiento de enmienda (capas 1-3 congeladas y tests de ingesta consolidados)
 
@@ -269,7 +275,11 @@ Vacío al inicio. Cada cambio de un escenario congelado se registra aquí (fecha
 
 | Fecha | ID del escenario | Antes | Después | Motivo | Aprobado por |
 |---|---|---|---|---|---|
-| 2026-12-14 | (todos) | Gherkin del plan (S1-S14) | Fichero `.feature` como fuente única, S1-S18 con glosario | Revisión Goldfish de capa 1 (4 revisores) | Pendiente: revisión del autor de P1-P7 |
+| 2026-12-14 | (todos) | Gherkin del plan (S1-S14) | Fichero `.feature` como fuente única, S1-S18 con glosario | Revisión Goldfish de capa 1 (4 revisores) | Autor (2026-12-15, con P1-P7) |
+| 2026-12-15 | P1-P7 (sección 8) | Provisionales (coordinador) | Aprobadas sin cambios | Revisión del autor | Autor |
+| 2026-12-15 | S3, S9 (reescritura, sección 8) | Escenarios de 2026-12-14 | Reescritos como consta en la sección 8 | Escenarios no observables | Autor |
+| 2026-12-15 | S14 (aprobación de la reescritura) | Pendiente de revisión | Aprobado | Decisión del autor (fila de 2026-12-14) | Autor |
+| 2026-12-15 | `test_spec_retirement_ingest.py`, `test_ingest_downloaded.py` (enmienda, sección 8) | 5 + 5 tests | 4 + 4 tests: se funden los pares de env NetCDF y de `downloaded_years` | Consolidación pedida por el autor; ningún escenario pierde cobertura; manifiesto regenerado | Coordinador de cierre (instrucción del 2026-12-15) |
 | 2026-12-14 | S4, S9, S1, S2, S17 (sin cambio de escenario) | Drivers: S4 usa la DSL con `all_datasets`; S9 comprueba el promedio exacto del fixture (50/50); S1 comprueba el tipo antes de convertirlo; S2 comprueba los ficheros de cada orden; S17 nombra el fichero | Aserciones vacuas o débiles (revisión Goldfish de aserciones) | Coordinador (provisional) |
 | 2026-12-14 | (DSL) | `when_abm_prepares` → `when_abm_is_requested`; docstrings sin detalles técnicos; `given_only_coastline_downloader` | Fugas técnicas hacia arriba (revisión Goldfish de DSL) | Coordinador (provisional) |
 | 2026-12-14 | (guardia de red) | Parche de `rasterio.open` para rutas remotas y variables GDAL (`ALLOWED_EXTENSIONS=""`, proxy cerrado); límites documentados | Guardia GDAL más estricta pedida por el coordinador; verificada con lectura remota real | Coordinador (provisional) |
@@ -285,4 +295,21 @@ Vacío al inicio. Cada cambio de un escenario congelado se registra aquí (fecha
 - `cli.py` (`_ensure_abm_inputs`, l. 772) también construye el artefacto de forma perezosa. La pregunta 4 no lo menciona.
 - El mensaje de error del ABM (`wrapper.py:450-451`) remite a la función de ingesta. Hay que cambiarlo (S14).
 - La orden `download --all` citada en `wrapper.py` y en la documentación no existe (pregunta 3 de descarga).
-- `datos-download-ingest.md` ya recoge el movimiento como pendiente y da la misma razón de coste de contrato.
+- `datos-download-ingest.md` ya recoge el movimiento como pendiente y da la misma razón de coste de contrato. Al cierre se actualizó su tabla y su pendiente (ya no lo construye ingest).
+
+## Apéndice B. Estado de cierre y pendientes
+
+Contenido del registro de progreso (`lc_class_fractions_100m.progress.md`, borrado al cerrar) que sigue siendo útil:
+
+- Línea base de 2026-12-14, con la selección original: 155 pasan, 3 fallan, 2 errores, todos previos y ajenos a la ingesta (`abm_unico/test_01_equivalence.py::test_S6c_invalid_inputs[manifest-missing-field]`, `test_scenario_manifest.py::test_undeclared_scenario_never_builds_the_engine`, `test_swarm_sites_manifest.py::test_register_declares_the_key_and_the_flag_reaches_the_binary`, y dos errores en `test_engine_config.py`).
+- Selección de cierre (`cd mal-core && uv run pytest tests -k "ingest or download or lc_class or frozen_guard or manifest" -q --ignore=tests/abm_state_api --ignore=tests/test_abm_wrapper_failures.py`), tras la consolidación: 116 pasan, 2 fallan. Los dos fallos son previos y ajenos: `test_scenario_manifest.py::test_undeclared_scenario_never_builds_the_engine` y `test_swarm_sites_manifest.py::test_register_declares_the_key_and_the_flag_reaches_the_binary`. `tests/abm_state_api` aborta el proceso de Python en esta máquina y se excluye.
+- Ingesta sobre datos reales, en una copia de trabajo (los datos del usuario no se tocaron): sin red, `ingest` se detiene porque el artefacto no tiene versión de contrato y pide re-registrarlo (D3). Tras la descarga, en la rama de re-registro sin proveedor, la ingesta termina con código 0 y sin intentos de red.
+- Revisiones: la capa 1 pasó revisión Goldfish de cuatro revisores (comprensión, estructura, preparación para implementar, detalle técnico) y una revisión del diff; sus correcciones están aplicadas.
+
+Pendientes que no bloquean el cierre:
+
+- `docs/concepts/ingest/ingest.tex` (F6) sigue describiendo como productos de ingesta el artefacto de 100 m y el GeoPackage de hábitat. Las preguntas 4, 50 y 52 de `docs/concepts/ingest/questions.md` deben revisarse contra el código actual.
+- La cabecera de `mal-core/tests/acceptance/lc_class_fractions_100m.feature` (capa 1 congelada) cita la ruta antigua `docs/plans/in-process/`. Es solo un comentario; corregirlo sería una enmienda de capa 1 y no se ha hecho.
+- Goldfish sobre el diff de la enmienda de consolidación (paso 6 del procedimiento) no se ha ejecutado.
+- Los escenarios con Outline (S2, S3, S12, S13) se mantienen con sus filas de `Examples` tal cual: cada fila es un test, y reducirlas cambiaría la capa 1 congelada.
+- `docs/concepts/download/download.tex` se actualizó al cierre: tabla del ABM (el artefacto sustituye al GeoPackage de hábitat; `host_static` es requerido, como indica el catálogo), y los párrafos que atribuían a ingesta el GeoPackage. Compila con `tools/build_concepts.sh download`; `params-abm.tex` y `params-ingest.tex` se regeneraron (solo cambian los recuentos de referencias de `contracts.habitat`).

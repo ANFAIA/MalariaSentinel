@@ -8,7 +8,7 @@ y `malariasim ingest --aoi accra-coastal-test` dejan todo lo que el ABM lee, y `
 | Entrada | Clave de manifiesto | Quién la produce |
 |---|---|---|
 | env diario (NetCDF) | `env` (por año) | ingest (`build_env_tensor`) a partir de `chirps_rainfall_daily`, `era5_air_temp_daily`, `jrc_habitat_features`, `dw_class_fractions`, `coastline_land_mask` |
-| capa de suelo 100 m | `lc_class_fractions_100m` | ingest (Earth Engine + GSHHG) |
+| capa de suelo 100 m | `lc_class_fractions_100m` | download (Earth Engine; máscara costera `coastline_mask` antes). Movido en `docs/plans/completed/lc_class_fractions_100m.md` |
 | anfitriones | `host_static` | ingest (`build_host_dataset`) a partir de worldpop, glw_*, ghsl_urban, buildings, wildlife_proxy, worldpop_male_fraction |
 | viento | `wind` | download (era5 `wind_6hourly`) |
 | enjambres, escenario | `swarm_sites`, `scenario:<id>` | opcionales; el motor genera el campo de enjambres |
@@ -33,5 +33,5 @@ y `malariasim ingest --aoi accra-coastal-test` dejan todo lo que el ABM lee, y `
 
 ## Pendiente / opciones
 
-- `lc_class_fractions_100m` se sigue construyendo en ingest desde Earth Engine (no desde un fichero descargado). Opción: moverlo a un output de `dynamic_world` en download. No se hizo: cambia contratos y tablas del catálogo.
+- `lc_class_fractions_100m` ya no lo construye ingest: lo produce la etapa download (plan `docs/plans/completed/lc_class_fractions_100m.md`). Queda como referencia histórica de esta opción.
 - `--aoi ghana`: tres meses de datos de un AOI costero de 55 x 55 km no cubren Ghana; el objetivo real es accra-coastal-test.

@@ -85,7 +85,7 @@ manifest keys does it claim for them?**
 - Answer: the stage builds and registers three keys: `env`, `host_static`,
   `host_manifest`. The 100 m artefact `lc_class_fractions_100m` is a **download**
   product since the move of `lc_class_fractions_100m` (plan
-  `docs/plans/in-process/lc_class_fractions_100m.md`): ingest claims no key for it and
+  `docs/plans/completed/lc_class_fractions_100m.md`): ingest claims no key for it and
   only resolves it (`mal_core.download.lc_class_100m.require_lc_artefact`). Required
   for the ABM: `env`, `host_static`, `lc_class_fractions_100m`. On-disk names:
   `<aoi>_regional_<y0>_<y1>_env.nc`, `<aoi>_lc_class_fractions_100m.nc`,

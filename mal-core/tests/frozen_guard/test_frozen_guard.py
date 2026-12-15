@@ -2,7 +2,7 @@
 
 * The sha256 of every frozen layer-1 to layer-3 file must match ``manifest.json``.
   A change to one of them is an amendment: see plan section 9 (change log) and the
-  amendment procedure in docs/plans/in-process/lc_class_fractions_100m.md section 8.
+  amendment procedure in docs/plans/completed/lc_class_fractions_100m.md section 8.
 * The network guard used by the offline tests must really block a connection.
 """
 from __future__ import annotations

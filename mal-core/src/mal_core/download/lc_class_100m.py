@@ -1,6 +1,6 @@
 """Download stage: the 100 m habitat artefact (contract ``habitat`` 5.0) and its coastline mask.
 
-Plan ``docs/plans/in-process/lc_class_fractions_100m.md``, scenarios in
+Plan ``docs/plans/completed/lc_class_fractions_100m.md``, scenarios in
 ``mal-core/tests/acceptance/lc_class_fractions_100m.feature``.
 
 * ``coastline_mask`` is the land-polygon mask of the AOI (GSHHG clipped to the
