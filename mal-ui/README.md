@@ -75,6 +75,7 @@ The simulation reads the data of an area of interest (AOI) from one directory, t
 ~/.cache/malariasentinel/data/accra-coastal-test/
   accra-coastal-test_regional_2024_2024_env.nc
   accra-coastal-test_host_static.nc
+  accra-coastal-test_lc_class_fractions_100m.nc   # built by the download stage (land cover, 100 m)
   accra-coastal-test_land_mask.tif
   ...
 ```

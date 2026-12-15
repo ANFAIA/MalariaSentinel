@@ -95,8 +95,8 @@ Nothing depends on the research packages. When research code stabilizes, promote
   `mal-core/config/model_constants.yaml`, validated by pydantic (`extra=forbid`, no defaults)
   and mirrored in the C++ `config.cc`. Do not add magic numbers to Python or C++ code; every
   YAML leaf carries a comment and `[unit]`.
-- **Versioned contracts.** The environment-NC contract is `3.0` and the state-output contract
-  is `4.0`; they version independently. If you change a schema, bump the relevant version and
+- **Versioned contracts.** The environment-NC contract is `3.0`, the habitat contract (100 m
+  artefact) is `5.0` and the state-output contract (COG and sidecar) is `5.0`; they version independently. If you change a schema, bump the relevant version and
   update the sidecar and parity tests in the same PR.
 - **Protected files.** `AGENTS.md` is protected — edits go through gitagent with user approval.
 - **Generated and heavy data stay out of git.** Raw datasets and `runs/` are gitignored and
