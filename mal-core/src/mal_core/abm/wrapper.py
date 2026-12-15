@@ -337,7 +337,7 @@ def build_engine_flags(
     from mal_core.download.catalog import (
         INGEST_ARTIFACTS, resolve, resolve_scenario, resolve_swarm_sites,
     )
-    from mal_core.download.manifest import validate_completeness
+    from mal_core.download.manifest import DATA_ROOT, validate_completeness
 
     # the value rules of every option, before any file is read: the batch run, --print-engine-config and the live app
     # refuse the same values with the same message (option_rules.py)
@@ -354,7 +354,9 @@ def build_engine_flags(
             f"Run: malariasim download --aoi {aoi} --all"
         )
 
-    data_dir = (data_root or Path("data")) / aoi
+    # The same root the completeness check and validate_request read (the repository's data/, not the
+    # working directory: a run from mal-core/ used to look for mal-core/data and found no manifest).
+    data_dir = (data_root or DATA_ROOT) / aoi
 
     # The grid of the run comes from the catalog (aois.yaml) for every catalog slug, so the engine never
     # needs an AOI of its own. A slug outside the catalog must come with its bbox from the caller.
