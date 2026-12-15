@@ -114,8 +114,10 @@ bundle_macos() {
   # The check: every install name is either a system library or a bundled one (@loader_path); nothing is left
   # that points at the build machine or at a library that was not copied.
   for f in "$STAGE"/*.dylib; do
-    if otool -L "$f" | tail -n +2 | awk '{print $1}' | grep -vE '^(/usr/lib/|/System/|@loader_path/)' ; then
-      echo "error: $f refers to a library outside the system and the bundle (listed above)" >&2
+    bad=$(otool -L "$f" | tail -n +2 | awk 'NF { print $1 }' | grep -vE '^(/usr/lib/|/System/|@loader_path/)' || true)
+    if [ -n "$bad" ]; then
+      echo "error: $f refers to a library outside the system and the bundle:" >&2
+      while IFS= read -r line; do echo "  $line" >&2; done <<<"$bad"
       exit 1
     fi
   done
