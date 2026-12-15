@@ -1648,11 +1648,14 @@ convention for those products rather than an enforced contract.
 
 \subsection{What the ABM requires}
 
-The ABM wrapper validates completeness first
-(\code{mal-core/src/mal\_core/abm/wrapper.py:116-121}) and then resolves
-four paths: \code{env}, \code{habitat}, \code{host\_static} and \code{wind}. Only \code{env} and \code{habitat} are mandatory; the
-others are passed to the binary when present
-(\code{...:167-178}). The wind path is resolved by the literal key
+The ABM wrapper validates the request first
+(\code{mal-core/src/mal\_core/abm/wrapper.py:184-226}: \code{env} and \code{host\_static}
+must be in the manifest) and then resolves four inputs: \code{env}, the 100\,m
+class-count artefact (passed to the binary as \code{lc\_class\_fractions}),
+\code{host\_static} and \code{wind}. The artefact is checked by its own rule,
+\code{require\_lc\_artefact} (\code{.../wrapper.py:440-446}), and is skipped only
+when the caller asks for it; \code{wind} is passed to the binary when present
+(\code{...:450-451}). The wind path is resolved by the literal key
 \code{"wind"} rather than through a loader declaration, and the source says
 so in a comment (\code{...:149-152}). This is the one consumer that
 hard-codes a dataset key.
@@ -1668,8 +1671,10 @@ Path the ABM resolves & Manifest key & What fills it \\
 \code{env} & \code{env} & the ingest stage builds the env NetCDF from the
 downloaded CHIRPS rainfall, the ERA5 air temperature, the JRC
 permanent-water fraction and the Dynamic World class fractions \\
-\code{habitat} & \code{habitat} & the ingest stage builds the habitat
-GeoPackage from the JRC fraction and the Dynamic World fractions \\
+\code{lc\_class\_fractions} & \code{lc\_class\_fractions\_100m} & this stage
+builds the 100\,m class counts from the Dynamic World classes, after the
+coastline mask; the ABM refuses an entry without it or with another contract
+version \\
 \code{host\_static} & \code{host\_static} & the ingest stage builds it from
 WorldPop, GLW, GHSL, Overture buildings and the wildlife proxy \\
 \code{wind} & \code{wind} & the ERA5 loader's \code{wind\_6hourly} output
@@ -1678,21 +1683,24 @@ WorldPop, GLW, GHSL, Overture buildings and the wildlife proxy \\
 \end{longtable}
 \label{tab:abm-paths}
 
-Only one of the four is a download in itself: the ERA5 wind. The other three
-are derived by ingest, and every one of them is built from downloads that
-are in the default profile --- \code{env} from the CHIRPS rainfall, the
-ERA5 air temperature, the JRC permanent-water fraction and the Dynamic
-World class fractions; \code{habitat} from the JRC fraction and the Dynamic
-World fractions; \code{host\_static} from WorldPop, GLW, GHSL, Overture
-buildings and the wildlife proxy. The set of downloads the ABM needs is therefore the
-default profile of Section~\ref{sec:profile}, less the two products no
+Two of the four are downloads in themselves: the ERA5 wind, and the 100\,m
+artefact, which this stage builds from the Dynamic World land cover and the
+coastline mask (Section~\ref{sec:consumption}). The other two are derived by
+ingest: \code{env} from the CHIRPS rainfall, the ERA5 air temperature, the JRC
+permanent-water fraction and the Dynamic World class fractions; and
+\code{host\_static} from WorldPop, GLW, GHSL, Overture buildings and the wildlife
+proxy. The set of downloads the ABM needs is therefore the default profile of
+Section~\ref{sec:profile}, plus the 100\,m artefact and the coastline mask it
+is built from (which needs Earth Engine credentials), less the two products no
 consumer of the current contract reads.
 
 The \code{required\_for\_abm} flag is \emph{not} the gate the ABM uses. It is
-declared only by the Dynamic World and ERA5 loaders
-(\code{.../dynamic\_world.py:887}, \code{.../era5.py:506}), copied into the
-manifest entry, and displayed by \code{malariasim datasets}; the gate itself
-is completeness plus the presence of \code{env} and \code{habitat}.
+declared by the Dynamic World and ERA5 loaders
+(\code{.../dynamic\_world.py:887}, \code{.../era5.py:506}) and by the 100\,m
+artefact's registration (\code{.../lc\_class\_100m.py:79}); it is copied into the
+manifest entry and displayed by \code{malariasim datasets}. The gate itself is
+the completeness check (\code{env} and \code{host\_static}) plus the artefact's
+own check.
 
 \subsection{Ordering constraint with the rest of the pipeline}
 
@@ -1700,8 +1708,9 @@ The download stage must precede ingest, and ingest must precede the ABM. The
 \code{abm} command chains the first two automatically: it calls the download
 runner for the datasets the contract consumes and then builds the env NetCDF
 (\code{mal-core/src/mal\_core/cli.py:665-693}). The manifest carries raw
-layers and derived products alike --- the \code{env} and \code{habitat} keys
-are registered by ingest into the same file the download stage writes
+layers and derived products alike --- the \code{env} and \code{host\_static} keys
+are registered by ingest into the same file the download stage writes, and the
+\code{lc\_class\_fractions\_100m} key by the download stage itself
 (\code{mal-core/src/mal\_core/download/catalog.py:55-68}).
 
 % ---------------------------------------------------------------------------
@@ -1829,9 +1838,9 @@ Dynamic World & The download output is still the four areal fractions
 exists in the loader module and is built by this stage (\code{lc\_class\_100m.py}) after
 the coastline mask; ingest only resolves the file. & The counts become the one source of
 land cover. \\
-Habitat input & The GeoPackage under the \code{habitat} key is required with \code{env}
-(\S\ref{sec:consumption}). The class-count artefact is built by this stage and registered
-as required (habitat contract \mskey{contracts.habitat}). & The GeoPackage is not required. \\
+Habitat input & The class-count artefact is built by this stage and registered as required
+(habitat contract \mskey{contracts.habitat}); the ABM refuses a run without it. The habitat
+GeoPackage is no longer produced or read. & No further change. \\
 \bottomrule
 \end{longtable}
 \end{center}
@@ -1845,9 +1854,10 @@ one that covers the years before the satellite-timed flavour starts. A year befo
 These are absences of implementation, not of documentation.
 
 \begin{enumerate}
-\item \textbf{No transformation into model inputs.} The env tensor and the
-habitat GeoPackage are ingest products
-(\code{mal-core/src/mal\_core/download/catalog.py:55-68}).
+\item \textbf{No transformation into model inputs, with one exception.} The env
+tensor and the host grid are ingest products
+(\code{mal-core/src/mal\_core/download/catalog.py:55-68}). The 100\,m class-count
+artefact is the one model input this stage computes (Section~\ref{sec:consumption}).
 \item \textbf{No resampling for the consumer.} The runner writes what the
 loader returned; the loaders own the reduction
 (Section~\ref{sec:reduction}).

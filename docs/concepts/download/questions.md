@@ -597,7 +597,7 @@ rest of the pipeline?**
   in the `abm` command), `mal-core/src/mal_core/abm/wrapper.py:116-121`.
 - Answer: the env tensor is an ingest product. The 100 m class-count artefact
   (`lc_class_fractions_100m`) is a **download** product since the move planned in
-  `docs/plans/in-process/lc_class_fractions_100m.md`: the download stage builds it
+  `docs/plans/completed/lc_class_fractions_100m.md`: the download stage builds it
   after the coastline mask (`coastline_mask`), registers it with contract `habitat`
   5.0, and reports its status (`downloaded`, `up to date`, `skipped` with a reason,
   `error` with a reason). Ingest and the ABM only resolve it. The habitat GeoPackage
@@ -654,13 +654,14 @@ rest of the pipeline?**
 
 - Citation: `mal-commonlib/src/mal_commonlib/data/loaders/dynamic_world.py`
   (`load_dw_class_counts_100m`, the `DOWNLOADER` dict),
-  `mal-core/src/mal_core/ingest/daily_nc.py`
-  (`build_lc_class_fractions_100m`).
+  `mal-core/src/mal_core/download/lc_class_100m.py`
+  (`run_lc_class_100m`).
 - Answer: **built:** a per-class count of 10 m pixels on the 100 m block
   lattice, in the loader module but not among its download outputs: the
   download stage still produces the four areal fractions; the counts are
-  computed by the ingest builder. The sampled fallback every 100 m is
-  documented and not implemented.
+  computed by `run_lc_class_100m`, which the download stage runs after the
+  coastline mask. Ingest only resolves the file. The sampled fallback every
+  100 m is documented and not implemented.
 
 **47. Which manifest requirements change, and when?**
 
