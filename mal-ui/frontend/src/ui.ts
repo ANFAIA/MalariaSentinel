@@ -1052,7 +1052,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     return item;
   }
 
-  /** A person: `state` select (changing it edits the person) and the remove button (refused: L40). */
+  /** A person: `state` select (changing it edits the person) and the remove button (L40: removed for good). */
   function personItem(p: PersonEntry): HTMLElement {
     // with the state select beside it the state is shown once, by the select (N7); without it, the text gives the state
     const item = el(doc, "li", { "data-kind": "person", "data-id": p.id, "data-state": p.state, "data-search": `person ${p.id} ${p.state}` },
