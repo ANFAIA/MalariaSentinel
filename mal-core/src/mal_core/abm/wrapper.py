@@ -289,7 +289,8 @@ def run_abm_from_manifest(
     looked up by id only; an undeclared id is an explicit error.
 
     The optional manifest key ``swarm_sites`` (the static swarm-site field, plan §8.2)
-    is forwarded as ``--swarm-sites``; without it the binary generates the field.
+    is passed in the engine config dict under the same key (``swarm_sites``); without
+    it the engine generates the field.
 
     ``use_lc_artifact`` forwards the 100 m land-cover class-count artefact
     (manifest key ``lc_class_fractions_100m``, contract ``habitat`` 5.0) as
@@ -454,8 +455,9 @@ def build_engine_flags(
     if scenario_path is not None:
         flags["scenario"] = str(scenario_path)
     # Swarm-site field (plan §8.2): optional manifest key ``swarm_sites``. Declared =
-    # the AOI's persistent field, passed as ``--swarm-sites``; undeclared = the binary
-    # generates one per run and writes ``swarm_sites.json`` beside the output.
+    # the AOI's persistent field, passed as the ``swarm_sites`` key of the engine config
+    # dict; undeclared = the engine generates one per run and writes ``swarm_sites.json``
+    # beside the output.
     swarm_sites_path = resolve_swarm_sites(aoi, data_dir=data_dir, data_root=data_root)
     if swarm_sites_path is not None:
         flags["swarm_sites"] = str(swarm_sites_path)

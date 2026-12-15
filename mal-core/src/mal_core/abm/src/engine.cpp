@@ -119,8 +119,10 @@ void Engine::finish_individuals_(const SeedingConfig& cfg, uint64_t micro_seed) 
     }
     if (grid == nullptr) return;
 
-    // Daily mobility (Paso 2d, F1): sets the sex of the people and `indoor_mask`.
-    // Nothing reads the position or the away mask yet, so the run is unchanged.
+    // Daily mobility (Paso 2d, F1): sets the sex of the people. With the default
+    // configuration (mobility off) the run is unchanged. The position per phase is read
+    // by the spatial index and by the bite events; `indoor_mask` is filled at each flight,
+    // but no rule reads it yet.
     grid->set_mobility(make_mobility_config(load_config().mobility));
 
     if (spec) {
