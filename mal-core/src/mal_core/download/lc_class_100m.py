@@ -130,7 +130,9 @@ def require_lc_artefact(aoi: str, data_dir: Path) -> Path:
     if entry is None:
         raise FileNotFoundError(
             f"'{ARTEFACT_KEY}' is not in the inventory of {data_dir}. Run the download stage "
-            f"first, which produces it: `malariasim download --aoi {aoi}`."
+            f"first, which produces it: `malariasim download --aoi {aoi}`. "
+            "Note: `download` needs Earth Engine credentials; without them it reports this "
+            "artefact as `skipped: auth missing`."
         )
     version = entry.get("contract_version")
     if version is None:
