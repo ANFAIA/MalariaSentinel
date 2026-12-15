@@ -23,6 +23,7 @@ from typer.core import TyperCommand
 
 from mal_commonlib.aoi import Scale
 
+from .download.manifest import DATA_ROOT
 from .prediction.predictor import get_prediction_metadata, run_prediction
 from .scenario import load_scenario
 
@@ -162,7 +163,7 @@ def download(
     outputs: str = typer.Option("", "--outputs", help="Comma-separated output names (empty = all)"),
     years: str = typer.Option("", "--years", help="Comma-separated years"),
     months: str = typer.Option("", "--months", help="Comma-separated months"),
-    output_dir: Path = typer.Option(Path("data"), "--output-dir", help="Output root directory"),
+    output_dir: Path = typer.Option(DATA_ROOT, "--output-dir", help="Output root directory (default: the repository's data/)"),
 ) -> None:
     """Download datasets for an AOI via the plugin registry.
 
@@ -201,7 +202,7 @@ def ingest(
     aoi: str = typer.Option("ghana", "--aoi", help="AOI slug"),
     year: int | None = typer.Option(None, "--year", help="Restrict to one downloaded year (default: every year the download covers)"),
     month: int | None = typer.Option(None, "--month", help="Ignored (kept for old scripts): the window is what was downloaded"),
-    data_root: Path = typer.Option(Path("data"), "--data-root", help="Data root; the AOI directory is <data-root>/<aoi> (same as `download --output-dir`)"),
+    data_root: Path = typer.Option(DATA_ROOT, "--data-root", help="Data root; the AOI directory is <data-root>/<aoi> (same as `download --output-dir`; default: the repository's data/)"),
     data_dir: Path | None = typer.Option(None, "--data-dir", help="AOI directory, when it is not <data-root>/<aoi>"),
     what: str = typer.Option("all", "--what", help="What to build: env, hosts, all"),
 ) -> None:

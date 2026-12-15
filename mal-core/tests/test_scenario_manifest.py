@@ -217,6 +217,7 @@ def test_no_scenario_means_no_scenario_key(root, monkeypatch):
 
 def test_undeclared_scenario_never_builds_the_engine(tmp_path, monkeypatch):
     from mal_core.abm import wrapper, state_module
+    from mal_core.abm.option_rules import OptionError
 
     r = tmp_path / "data"
     d = _write_manifest(r, _base_datasets(scenarios=()))
@@ -226,10 +227,12 @@ def test_undeclared_scenario_never_builds_the_engine(tmp_path, monkeypatch):
         raise AssertionError("the engine must not be built for an undeclared scenario")
 
     monkeypatch.setattr(state_module, "import_state_module", boom)
-    with pytest.raises(FileNotFoundError, match="E01.*not declared"):
+    # The wrapper names the wrong option (OptionError, a ValueError), not a bare FileNotFoundError.
+    with pytest.raises(OptionError, match="E01.*not declared") as excinfo:
         wrapper.run_abm_from_manifest(
             aoi=AOI, days=1, bbox=BBOX, output_dir=tmp_path / "runs", data_root=r, scenario="E01",
         )
+    assert excinfo.value.option == "scenario"
 
 
 def test_cli_scenario_and_data_root_reach_the_wrapper(monkeypatch, tmp_path):
