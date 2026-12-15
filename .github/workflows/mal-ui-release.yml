@@ -37,7 +37,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     # Best-effort platforms do not fail the workflow (the release job still runs with what was built).
     continue-on-error: ${{ matrix.best_effort }}
-    timeout-minutes: 150
+    # The builds take 5 to 13 minutes; a job that hangs (the Windows MSI step did, in a test run) is cut here.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -261,8 +262,9 @@ jobs:
   release:
     name: draft release
     needs: build
-    # Runs when the builds ended, whatever their result; it fails only when nothing was built.
-    if: ${{ always() && needs.build.result != 'cancelled' }}
+    # Runs when the builds ended, whatever their result (a build cancelled by its timeout included: the matrix result
+    # then reads cancelled); it fails only when nothing was built.
+    if: ${{ always() }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
