@@ -152,8 +152,8 @@ def test_S6c_manifest_without_a_required_field_names_it(tmp_path, monkeypatch, m
 def test_S6c_cli_reports_each_invalid_request_with_nonzero_exit(tmp_path):
     from mal_core.cli import app
 
-    harness = _harness()
-    data_root = _copy_aoi(tmp_path)
+    _harness()
+    _copy_aoi(tmp_path)
     runner = CliRunner()
 
     unknown = runner.invoke(app, ["abm", "--aoi", "no-existe-aoi", "--data-root", str(tmp_path / "data"),

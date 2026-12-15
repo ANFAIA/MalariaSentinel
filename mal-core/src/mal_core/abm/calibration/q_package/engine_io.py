@@ -22,7 +22,6 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from mal_core.abm.clean_parquet import read_parquet_clean_frame
 
 # pandas 3 keeps strings in pyarrow arrays; once the engine module (its own Arrow) has run in this
 # process those strings come back zeroed (column names included). Object strings avoid it.

@@ -9,7 +9,7 @@ from typing import Any
 import xarray as xr
 
 from .registry import DownloaderSpec, discover_downloaders
-from .manifest import update_dataset, validate_completeness
+from .manifest import update_dataset
 from .writer import save_product
 
 log = logging.getLogger(__name__)

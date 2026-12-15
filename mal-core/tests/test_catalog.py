@@ -162,7 +162,7 @@ class TestRegisterExisting:
 
     def test_registers_downloadables_and_artifacts(self, tmp_path):
         d = self._mk_dir(tmp_path)
-        summary = register_existing("ghana", data_dir=d)
+        register_existing("ghana", data_dir=d)
         manifest = load_local_manifest(d)
         assert "chirps_rainfall_daily" in manifest
         assert manifest["chirps_rainfall_daily"]["files"]["chirps_rainfall_daily"] \

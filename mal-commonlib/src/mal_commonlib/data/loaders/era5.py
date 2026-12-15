@@ -291,7 +291,7 @@ def _load_era5_air_temp_single(
     if drop_dims:
         da_C = da_C.squeeze(drop_dims, drop=True)
 
-    ref = _ref_grid_for_aoi(aoi)
+    _ref_grid_for_aoi(aoi)
     daily_arrays: list[np.ndarray] = []
     if "time" in da_C.dims:
         for t in range(da_C.sizes["time"]):
