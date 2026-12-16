@@ -50,6 +50,7 @@ import xarray as xr
 
 from mal_commonlib.aoi import AOI
 from mal_commonlib.data import era5_earthengine as _ee_backend
+from mal_commonlib.data.download_files import ensure_product, is_valid_product, atomic_target
 from mal_commonlib.model_constants import model_constant
 
 
@@ -244,17 +245,20 @@ def _load_era5_air_temp_single(
     # CDS auth is checked up front, as before the Earth Engine backend existed.
     client = None if era5_backend() == "earthengine" else _cds_client("ERA5-Land")
 
-    if not target.exists():
+    def _fetch(part: pathlib.Path) -> None:
         if client is None:
             w, s, e, n = _padded_wsen(aoi.bbox)
             _ee_backend.export_air_temp_month(
-                target, north=n, west=w, south=s, east=e, year=year, month=month
+                part, north=n, west=w, south=s, east=e, year=year, month=month
             )
         else:
             request = _cds_request(year, month, aoi.bbox)
-            result = client.retrieve(ERA5_DATASET, request, target=str(target))
-            if not target.exists():
-                result.download(str(target))
+            result = client.retrieve(ERA5_DATASET, request, target=str(part))
+            if not part.exists():
+                result.download(str(part))
+
+    # a cached month is kept only when it opens and reads; anything else is downloaded again
+    ensure_product(target, "nc", _fetch)
 
     ds = xr.open_dataset(str(target))
     if ERA5_VARIABLE in ds.data_vars or ERA5_VARIABLE in ds:
@@ -451,12 +455,13 @@ def _download_era5_wind(
             days = [f"{d:02d}" for d in range(1, n_days + 1)]
 
             target = cdir / f"era5_wind_6h_{year}_{month_str}.nc"
-            if not target.exists():
+
+            def _fetch(part: pathlib.Path, year=year, m_int=m_int, month_str=month_str, days=days) -> None:
                 if use_ee:
                     # ERA5_WIND_GHANA_AOI is CDS-ordered [N, W, S, E].
                     n, w, s, e = ERA5_WIND_GHANA_AOI
                     _ee_backend.export_wind_month(
-                        target, north=n, west=w, south=s, east=e, year=year, month=m_int
+                        part, north=n, west=w, south=s, east=e, year=year, month=m_int
                     )
                 else:
                     client.retrieve(
@@ -471,8 +476,10 @@ def _download_era5_wind(
                             "area": ERA5_WIND_GHANA_AOI,
                             "format": "netcdf",
                         },
-                        str(target),
+                        str(part),
                     )
+
+            ensure_product(target, "nc", _fetch)
             monthly_files.append(str(target))
 
     datasets = [xr.open_dataset(f) for f in monthly_files]
@@ -490,6 +497,16 @@ def _wind_covers(path: pathlib.Path, years: Sequence[int], months: Sequence[int]
     have = {(int(str(m)[:4]), int(str(m)[5:7])) for m in np.unique(t)}
     want = {(y, m) for y in years for m in months}
     return want <= have
+
+
+def _merged_wind_reusable(path: pathlib.Path, years: Sequence[int], months: Sequence[int]) -> bool:
+    """True when the merged wind file is valid and holds every requested (year, month)."""
+    if not is_valid_product(path, "nc"):
+        return False
+    try:
+        return _wind_covers(path, years, months)
+    except (OSError, ValueError, KeyError):
+        return False
 
 
 def load_era5_wind_6hourly(
@@ -521,14 +538,14 @@ def load_era5_wind_6hourly(
     months_int = list(range(1, 13)) if months is None else list(months)
     # The merged file is named by year only, so a file written for a subset
     # of months (e.g. June alone) would otherwise be served for any request
-    # on those years. Reuse it only if it covers every requested (year, month).
-    if merged_path.exists() and merged_path.stat().st_size > 0 and _wind_covers(
-        merged_path, years, months_int
-    ):
+    # on those years. Reuse it only if it opens and covers every requested (year, month).
+    if _merged_wind_reusable(merged_path, years, months_int):
         ds = xr.open_dataset(merged_path)
     else:
         ds = _download_era5_wind(years, months=months, cache_dir=cache_dir)
-        ds.to_netcdf(merged_path)
+        merged_path.unlink(missing_ok=True)
+        with atomic_target(merged_path) as part:
+            ds.to_netcdf(part)
     # Return exactly the requested (year, month) pairs: a cached file may hold
     # more (it is named by year), and the manifest period must match the request.
     if not np.issubdtype(ds.valid_time.dtype, np.datetime64):

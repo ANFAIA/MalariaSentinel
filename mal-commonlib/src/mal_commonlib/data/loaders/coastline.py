@@ -62,6 +62,7 @@ from scipy import ndimage
 from shapely.geometry import box
 
 from mal_commonlib.model_constants import model_constant
+from mal_commonlib.data.download_files import atomic_target, ensure_product, is_valid_product
 
 if TYPE_CHECKING:
     from mal_commonlib.aoi import AOI
@@ -161,14 +162,18 @@ def _ensure_gshhg_shapefile(
         return shp_path
 
     zip_path = cache_dir / _GSHHG_SHP_ZIP_NAME
-    if not zip_path.exists():
+    if not is_valid_product(zip_path, "zip"):
         print(
             f"Downloading GSHHG shapefile archive "
             f"(~149 MB, all 5 resolutions x 6 levels): {_GSHHG_SHP_ZIP_URL}"
         )
-        with urllib.request.urlopen(_GSHHG_SHP_ZIP_URL, timeout=600) as response, \
-                open(zip_path, "wb") as out:
-            shutil.copyfileobj(response, out)
+
+        def _fetch(part: pathlib.Path) -> None:
+            with urllib.request.urlopen(_GSHHG_SHP_ZIP_URL, timeout=600) as response, \
+                    open(part, "wb") as out:
+                shutil.copyfileobj(response, out)
+
+        ensure_product(zip_path, "zip", _fetch)
 
     extract_dir = cache_dir / _GSHHG_SUBDIR / resolution
     if not (extract_dir / shp_name).exists():
@@ -188,7 +193,11 @@ def _ensure_gshhg_shapefile(
                     f"{_GSHHG_SUBDIR}/{resolution}/GSHHS_{resolution}_L"
                     f"{_LEVEL_LAND}.* (resolution={resolution!r})"
                 )
-            zf.extractall(cache_dir, members=members)
+            # each member goes through its part: a member under its final name is complete
+            for member in members:
+                with zf.open(member) as src, atomic_target(cache_dir / member) as part:
+                    with open(part, "wb") as dst:
+                        shutil.copyfileobj(src, dst)
 
     if not shp_path.exists():
         raise FileNotFoundError(

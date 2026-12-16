@@ -47,6 +47,7 @@ from rasterio.transform import from_bounds
 from rasterio.warp import Resampling, reproject
 
 from mal_commonlib.model_constants import model_constant
+from mal_commonlib.data.download_files import ensure_product, is_valid_product
 
 if TYPE_CHECKING:
     from mal_commonlib.aoi import AOI
@@ -231,7 +232,7 @@ def _year_mode_label_tifs(
         )
         path = cache_dir / key
         paths.append(path)
-        if path.exists() and path.stat().st_size > 0:
+        if is_valid_product(path, "tif"):
             continue
 
         coll = (
@@ -256,7 +257,7 @@ def _year_mode_label_tifs(
         )
         resp = requests.get(url, timeout=600)
         resp.raise_for_status()
-        path.write_bytes(resp.content)
+        ensure_product(path, "tif", lambda part, body=resp.content: part.write_bytes(body))
         log.info(
             "dynamic_world: cached %s (%d imgs, tile %d/%d)",
             path.name, n_img, idx + 1, len(tiles),
@@ -780,7 +781,7 @@ def _year_block_fraction_tifs(
             path = cache_dir / f"dw_block_frac_{year}_{tx}_{ty}_{nx}_{ny}.tif"
             paths.append(path)
             windows.append((tx, ty, nx, ny))
-            if path.exists() and path.stat().st_size > 0:
+            if is_valid_product(path, "tif"):
                 continue
             # The window is fixed by crs_transform (north-west corner) plus
             # dimensions. Passing a region as well made Earth Engine add a
@@ -795,7 +796,7 @@ def _year_block_fraction_tifs(
             )
             resp = requests.get(url, timeout=600)
             resp.raise_for_status()
-            path.write_bytes(resp.content)
+            ensure_product(path, "tif", lambda part, body=resp.content: part.write_bytes(body))
     return paths, windows
 
 

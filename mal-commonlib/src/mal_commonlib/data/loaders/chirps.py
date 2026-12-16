@@ -57,6 +57,7 @@ import xarray as xr
 
 from mal_commonlib.aoi import AOI
 from mal_commonlib.model_constants import model_constant
+from mal_commonlib.data.download_files import atomic_target, is_valid_product
 
 
 CHIRPS_NODATA: float = float(model_constant("ingest", "nodata_sentinel"))
@@ -138,8 +139,8 @@ def _download_and_clip_to_aoi(
 
     dest.parent.mkdir(parents=True, exist_ok=True)
 
-    # If already cached (AOI-clipped), just read it
-    if dest.exists() and dest.stat().st_size > 0:
+    # If already cached (AOI-clipped and valid), just read it
+    if is_valid_product(dest, "tif"):
         return _read_chirps_tif_gz(dest, aoi)
 
     # Download global .gz to temp
@@ -183,7 +184,7 @@ def _write_aoi_tif(path: pathlib.Path, da: xr.DataArray, aoi: AOI) -> None:
     arr = np.asarray(da.values, dtype=np.float32)
     # Replace NaN with nodata sentinel for writing
     arr = np.where(~np.isfinite(arr), np.float32(CHIRPS_NODATA), arr)
-    with rasterio.open(path, "w", **profile) as dst:
+    with atomic_target(path) as part, rasterio.open(part, "w", **profile) as dst:
         dst.write(arr, 1)
 
 

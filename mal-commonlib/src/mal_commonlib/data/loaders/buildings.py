@@ -37,6 +37,7 @@ import xarray as xr
 from rasterio.transform import from_bounds
 
 from mal_commonlib.model_constants import model_constant
+from mal_commonlib.data.download_files import atomic_target, is_valid_product
 
 if TYPE_CHECKING:
     from mal_commonlib.aoi import AOI
@@ -168,9 +169,8 @@ def _download_and_rasterize(
         fraction[cy, cx] = 1.0
 
     cache_dir.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(
-        cache_dir / f"buildings_{aoi.slug}_{release}.npz", fraction=fraction
-    )
+    with atomic_target(cache_dir / f"buildings_{aoi.slug}_{release}.npz") as part, open(part, "wb") as f:
+        np.savez_compressed(f, fraction=fraction)
     return fraction
 
 
@@ -199,7 +199,7 @@ def load_buildings_fraction(
     # Cached raster for this AOI + latest release?
     release = _resolve_latest_release()
     cache_path = cdir / f"buildings_{aoi.slug}_{release}.npz"
-    if cache_path.exists():
+    if is_valid_product(cache_path, "npz"):
         with np.load(cache_path) as z:
             fraction = z["fraction"].astype(np.float32, copy=False)
     else:
