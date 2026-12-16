@@ -27,7 +27,6 @@ from __future__ import annotations
 
 import os
 import pathlib
-import shutil
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -38,6 +37,7 @@ from rasterio.transform import from_bounds
 from rasterio.warp import Resampling
 
 from mal_commonlib.model_constants import model_constant
+from mal_commonlib.data.download_files import stream_to
 
 _NODATA = float(model_constant("ingest", "nodata_sentinel"))
 
@@ -101,21 +101,8 @@ def _default_cache_dir() -> pathlib.Path:
 
 
 def _download_to(url: str, dest: pathlib.Path, *, timeout: int = 120) -> pathlib.Path:
-    """Stream ``url`` to ``dest`` (skip if already cached)."""
-    import requests
-
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if dest.exists() and dest.stat().st_size > 0:
-        return dest
-    with requests.get(url, stream=True, timeout=timeout, allow_redirects=True) as r:
-        r.raise_for_status()
-        tmp = dest.with_suffix(dest.suffix + ".part")
-        with open(tmp, "wb") as f:
-            for chunk in r.iter_content(chunk_size=4 * 1024 * 1024):
-                if chunk:
-                    f.write(chunk)
-        shutil.move(str(tmp), str(dest))
-    return dest
+    """Stream ``url`` to ``dest`` through its ``.part`` file; a valid ``dest`` already there is kept."""
+    return stream_to(url, dest, "tif", timeout=timeout)
 
 
 def _aoi_to_src_bbox(aoi: AOI) -> tuple[float, float, float, float]:

@@ -6,4 +6,6 @@ pub mod abi;
 pub mod app;
 pub mod backend;
 pub mod config;
+pub mod data_jobs;
 pub mod launch_args;
+pub mod workspace;

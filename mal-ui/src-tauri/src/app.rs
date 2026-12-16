@@ -2,9 +2,11 @@
 //! The Tauri layer (contract section 3): commands `launch`, `continue_run`, `pause`, `get_state`, `close`,
 //! `initial_options`, and the `sim-update` event. All the logic is in `backend`.
 
-use crate::abi::{library_file_name, library_path};
+use crate::abi::{self, library_file_name, library_path};
 use crate::backend::Backend;
-use crate::config::PythonBridge;
+use crate::config::WorkspaceBridge;
+use crate::data_jobs::{self, DataJobs, Step};
+use crate::workspace::{self, WorkspaceState};
 use crate::launch_args::{self, OPTIONS_ENV};
 use serde_json::{json, Value};
 use std::path::Path;
@@ -119,6 +121,52 @@ fn initial_options() -> Value {
     }
 }
 
+/// `data_workspace {}`: `{workspace, source, candidate, error}`: the saved workspace (when valid), where `malariasim`
+/// comes from now, a suggested candidate, and why the saved one is not valid (plan mal-ui-datos, DA10, DA11).
+#[tauri::command]
+fn data_workspace(state: tauri::State<'_, Arc<WorkspaceState>>) -> Value {
+    let mut v = state.describe();
+    if let Some(o) = v.as_object_mut() {
+        o.insert("ok".into(), json!(true));
+    }
+    v
+}
+
+/// `data_set_workspace {path}`: validates and saves the folder; a refusal names what is missing (`option: workspace`).
+#[tauri::command]
+fn data_set_workspace(state: tauri::State<'_, Arc<WorkspaceState>>, path: String) -> Value {
+    match state.set(Path::new(path.trim())) {
+        Ok(ws) => json!({ "ok": true, "workspace": ws.to_string_lossy() }),
+        Err(reason) => json!({ "ok": false, "reason": reason, "option": "workspace" }),
+    }
+}
+
+/// `data_prepare {options}`: download, then ingest, with the options given (blank = the defaults of the command line).
+#[tauri::command]
+fn data_prepare(state: tauri::State<'_, Arc<DataJobs>>, options: Value) -> Value {
+    state.start(&[Step::Download, Step::Ingest], &options)
+}
+
+#[tauri::command]
+fn data_download(state: tauri::State<'_, Arc<DataJobs>>, options: Value) -> Value {
+    state.start(&[Step::Download], &options)
+}
+
+#[tauri::command]
+fn data_ingest(state: tauri::State<'_, Arc<DataJobs>>, options: Value) -> Value {
+    state.start(&[Step::Ingest], &options)
+}
+
+#[tauri::command]
+fn data_stop(state: tauri::State<'_, Arc<DataJobs>>) -> Value {
+    state.stop()
+}
+
+#[tauri::command]
+fn data_state(state: tauri::State<'_, Arc<DataJobs>>) -> Value {
+    state.state()
+}
+
 pub fn run(context: tauri::Context<tauri::Wry>) {
     let app = tauri::Builder::default()
         .setup(|app| {
@@ -136,11 +184,38 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
             if let Some(dir) = &packaged {
                 use_packaged_engine(dir);
             }
+            // The workspace (plan mal-ui-datos, phase 1): the setting lives in the configuration folder of the app.
+            let config_dir = app
+                .path()
+                .app_config_dir()
+                .unwrap_or_else(|_| std::env::temp_dir().join("malariasentinel"));
+            let workspace = Arc::new(WorkspaceState::new(
+                &config_dir,
+                std::env::var("MAL_UI_MALARIASIM").ok(),
+                workspace::path_dirs(),
+                workspace::candidate_starts(),
+            ));
+            // The engine's constants: the bundle's copy, else the workspace's (unless the user set the variable).
+            if std::env::var_os("MAL_MODEL_CONSTANTS").is_none() {
+                if let Some(p) = abi::model_constants_path(packaged.as_deref(), workspace.workspace().as_deref()) {
+                    std::env::set_var("MAL_MODEL_CONSTANTS", p);
+                }
+            }
+            let data_emit = {
+                let handle = app.handle().clone();
+                Arc::new(move |payload: Value| {
+                    let _ = handle.emit(data_jobs::EVENT, payload);
+                }) as data_jobs::Emit
+            };
+            app.manage(Arc::new(DataJobs::new(Arc::clone(&workspace), data_emit)));
             let backend = Backend::new(
-                Arc::new(PythonBridge::from_env()),
+                Arc::new(WorkspaceBridge {
+                    workspace: Arc::clone(&workspace),
+                }),
                 library_path(packaged.as_deref()),
                 emit,
             );
+            app.manage(workspace);
             app.manage(Arc::new(backend));
             Ok(())
         })
@@ -169,7 +244,14 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
             remove_individual,
             edit_individual,
             read_constants,
-            initial_options
+            initial_options,
+            data_workspace,
+            data_set_workspace,
+            data_prepare,
+            data_download,
+            data_ingest,
+            data_stop,
+            data_state
         ])
         .build(context)
         .expect("error while building the tauri application");

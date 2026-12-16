@@ -547,3 +547,18 @@ ul[aria-label="mosquitoes"] input, ul[aria-label="people"] input, ul[aria-label=
   .control-panel.collapsed::after, .side-panel.collapsed::after { content: none; }
   .control-panel.collapsed > .panel-body, .side-panel.collapsed > .panel-body { visibility: hidden; }
 }
+
+/* The screen switch and the Data screen (mal-ui-datos) */
+.screens { display: flex; gap: 8px; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.screens button { font: inherit; padding: 4px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); color: var(--ink); cursor: pointer; }
+.screens button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.data-app { padding: 16px; max-width: 880px; margin: 0 auto; }
+.data-app[hidden], .data-app section[hidden], .data-app form[hidden], .data-app p[hidden] { display: none; }
+.data-app form, .data-app section { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.data-app details { width: 100%; }
+.data-app details label { display: inline-flex; gap: 6px; margin: 4px 12px 4px 0; align-items: center; }
+.data-app input, .data-app select { font: inherit; min-width: 14em; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; }
+.data-app ol { font-family: ui-monospace, Menlo, monospace; font-size: 12px; padding-left: 0; list-style: none; max-height: 40vh; overflow: auto; background: var(--surface-2); border-radius: 6px; margin: 0; }
+.data-app ol li { padding: 2px 8px; white-space: pre-wrap; }
+.data-app ol li[data-stream="err"] { color: #b42318; }
+.data-app [role="alert"] { color: #b42318; width: 100%; }

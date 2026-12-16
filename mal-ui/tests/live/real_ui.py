@@ -19,11 +19,15 @@ Operations the DOM of F1 does not carry are NOT defined here: ``real_drivers`` f
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import sys
 import subprocess
 import time
+import shlex
+import uuid
+from pathlib import Path
 from urllib.request import urlopen
 
 from timing import traced
@@ -195,6 +199,68 @@ def _typed(name: str, raw):
     return raw
 
 
+# ---- data preparation (plan mal-ui-datos, section 4): the data screen, read through the contract (section 6) ----
+DATA_FIXTURE_ROOT = Path(os.environ.get("MAL_UI_FIXTURE_ROOT", "/tmp/mal-ui-da"))
+# one read of the data screen: the job, its alert, the workspace, the enabled actions and the log lines
+_DATA_JS = r"""
+const shown = (e) => !!e && !e.hasAttribute("hidden");
+const st = document.querySelector('[aria-label="data job"]');
+const al = document.querySelector('[aria-label="data alert"]');
+const ws = document.querySelector('[aria-label="workspace folder"]');
+const wf = document.querySelector('[aria-label="workspace form"]');
+const wa = document.querySelector('[aria-label="workspace alert"]');
+const enabled = {};
+for (const [k, label] of [["prepare", "prepare data"], ["download", "download data"], ["ingest", "ingest data"]]) {
+  const b = document.querySelector('[aria-label="' + label + '"]');
+  enabled[k] = !!b && !b.disabled;
+}
+const lines = [...document.querySelectorAll('[aria-label="data log"] > li')].map((li) => ({
+  text: li.textContent, step: li.getAttribute("data-step"), stream: li.getAttribute("data-stream"),
+  seen: li.getAttribute("data-seen") === null ? null : Number(li.getAttribute("data-seen"))}));
+return {
+  status: st ? {state: st.getAttribute("data-state"), step: st.getAttribute("data-step"),
+                failed: st.getAttribute("data-failed-step"), text: st.textContent.trim()} : null,
+  alert: shown(al) ? {reason: al.getAttribute("data-reason") || al.textContent.trim(), option: al.getAttribute("data-option")} : null,
+  workspace: ws ? {state: ws.getAttribute("data-state"), text: ws.textContent.trim()} : null,
+  asked: shown(wf), workspaceAlert: shown(wa) ? wa.textContent.trim() : null,
+  enabled: enabled, lines: lines};
+"""
+# stamps each log line with the time the page put it on the screen (the arrival of DA5), from the first call on
+_DATA_OBSERVE_JS = r"""
+const ol = document.querySelector('[aria-label="data log"]');
+if (ol && !ol.__stamped) {
+  ol.__stamped = true;
+  const stamp = (n) => { if (n.nodeType === 1 && n.tagName === "LI" && !n.hasAttribute("data-seen")) n.setAttribute("data-seen", String(Date.now() / 1000)); };
+  ol.querySelectorAll("li").forEach(stamp);
+  new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach(stamp))).observe(ol, {childList: true});
+}
+"""
+# the data options of the screen: key -> aria-label of its field (advanced options included)
+DATA_FIELD = {"region": "region", "datasets": "datasets", "outputs": "outputs", "years": "years", "months": "months",
+              "data_root": "data root", "ingest_year": "ingest year", "ingest_month": "ingest month",
+              "ingest_scope": "ingest scope", "data_dir": "data dir"}
+DATA_ACTION = {"prepare": "prepare data", "download": "download data", "ingest": "ingest data"}
+DATA_WAIT_S = 60
+
+
+def app_setting_file() -> Path:
+    """The saved workspace setting of the application (Tauri's configuration folder on Linux)."""
+    base = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config"))
+    return base / "org.anfaia.malui" / "workspace.json"
+
+
+def real_workspace() -> Path:
+    """The workspace of the real malariasim in the container (`MAL_UI_REAL_WORKSPACE` overrides it)."""
+    env = os.environ.get("MAL_UI_REAL_WORKSPACE")
+    if env:
+        return Path(env)
+    import data_fixtures
+    return data_fixtures.make_real_workspace(
+        DATA_FIXTURE_ROOT / "real-ws",
+        venv=Path(os.environ.get("MAL_UI_VENV", "/cache/venv")),
+        data_src=Path(os.environ.get("MAL_UI_DATA_SRC", "/data")))
+
+
 class UiDriver:
     """The real application through tauri-driver. Starts lazily on the first operation."""
 
@@ -219,6 +285,7 @@ class UiDriver:
                     break
                 except Exception:
                     time.sleep(0.2)
+        self._seed_workspace_setting()
         opts = webdriver.ChromeOptions()  # only a W3C capabilities container (see the F-1 spike)
         opts.set_capability("browserName", "wry")
         opts.set_capability("tauri:options", {"application": self._app})
@@ -226,6 +293,21 @@ class UiDriver:
         if self._start_url:
             self._d.get(self._start_url)
         return self._d
+
+    def _seed_workspace_setting(self) -> None:
+        """The saved workspace of the scenario, written before the first start of the application. A simulation
+        scenario starts with the real workspace; a data scenario (one that made a fixture) starts with none and
+        gives its own through the screen. The configuration folder is shared by a worker's scenarios, so it is reset
+        here, once per driver."""
+        if getattr(self, "_seeded", False):
+            return
+        self._seeded = True
+        setting = app_setting_file()
+        if getattr(self, "_fixture_made", False):
+            setting.unlink(missing_ok=True)
+        else:
+            setting.parent.mkdir(parents=True, exist_ok=True)
+            setting.write_text(json.dumps({"workspace": str(real_workspace())}) + "\n")
 
     def _quit_session(self) -> None:
         if self._d is not None:
@@ -985,3 +1067,271 @@ class UiDriver:
     def change_entries(self, kind: str) -> list:
         """The changes of the list of one kind (`kind`), in order."""
         return [c for c in self.changes() if c["kind"] == kind]
+
+
+    # -------------------------------------------------------------- data preparation (plan mal-ui-datos, section 4) ---
+    def _data_run_folder(self) -> Path:
+        """A folder for this driver's scenario: each scenario starts from a new one (one driver per scenario)."""
+        if getattr(self, "_run", None) is None:
+            self._run = uuid.uuid4().hex[:8]
+        return DATA_FIXTURE_ROOT / self._run
+
+    @traced("ui.data.scratch_folder")
+    def scratch_folder(self, name: str) -> str:
+        folder = self._data_run_folder() / name
+        folder.mkdir(parents=True, exist_ok=True)
+        return str(folder)
+
+    @traced("ui.data.workspace_fixture")
+    def workspace_fixture(self, mode: str = "ok", real: bool = False) -> str:
+        """The workspace of a scenario: the fake malariasim of `mode`, or the real checkout (`MAL_UI_REAL_WORKSPACE`)."""
+        self._fixture_made = True
+        if real:
+            ws = str(real_workspace())
+            self._workspace = ws
+            return ws
+        import data_fixtures
+        ws = self._data_run_folder() / "ws"
+        data_fixtures.make_workspace(ws, mode)
+        self._workspace = str(ws)
+        return str(ws)
+
+    @traced("ui.data.set_job_mode")
+    def set_job_mode(self, kind: str) -> None:
+        import data_fixtures
+        data_fixtures.set_mode(Path(self._workspace), kind)
+
+    @traced("ui.data.forget_workspace")
+    def forget_workspace(self) -> None:
+        """Removes the saved workspace setting of the application (before the window opens)."""
+        self._quit_session()
+        app_setting_file().unlink(missing_ok=True)
+        self._seeded = True  # a data scenario: the saved setting is not written again before the start
+        self._driver()
+
+    def _data_field(self, label: str):
+        """An element of the Data screen by its aria-label: scoped to `#data-app`, because the simulation's launch form
+        has fields with the same labels (`region`, `data root`)."""
+        from selenium.webdriver.common.by import By
+        return self._driver().find_element(By.CSS_SELECTOR, f'#data-app [aria-label="{label}"]')
+
+    def _data_snap(self) -> dict:
+        s = self._driver().execute_script(_DATA_JS)
+        return s
+
+    def _data_observe(self) -> None:
+        self._driver().execute_script(_DATA_OBSERVE_JS)
+
+    @traced("ui.data.open_data_screen")
+    def open_data_screen(self) -> None:
+        self._click(self._by_label("data screen"))
+        self._when_present('#data-app [aria-label="data options"]', DATA_WAIT_S, "the data screen")
+
+    @traced("ui.data.open_simulation_screen")
+    def open_simulation_screen(self) -> None:
+        self._click(self._by_label("simulation screen"))
+
+    @traced("ui.data.set_workspace")
+    def set_workspace(self, path: str) -> None:
+        """Gives the workspace through the screen: the folder is typed and accepted or refused (DA10, DA11)."""
+        self.open_data_screen()
+        field = self._data_field("workspace path")
+        field.clear()
+        field.send_keys(path)
+        self._click(self._data_field("set workspace"))
+        end = time.monotonic() + DATA_WAIT_S
+        while time.monotonic() < end:
+            s = self._data_snap()
+            # accepted (the folder shows as the workspace) or refused (an alert that names the workspace option: an
+            # alert left by an earlier step does not count)
+            if (s["workspace"] or {}).get("state") == "ok":
+                return
+            if s["alert"] is not None and s["alert"]["option"] == "workspace":
+                return
+            time.sleep(POLL_S)
+        raise TimeoutError("the workspace was neither accepted nor refused")
+
+    def _workspace_loaded(self) -> dict:
+        """The data screen's workspace as the application loaded it: the page reads it asynchronously after it opens,
+        so a read right after a (re)start waits for it."""
+        end = time.monotonic() + DATA_WAIT_S
+        while True:
+            s = self._data_snap()
+            if (s["workspace"] or {}).get("state") in ("ok", "missing") or time.monotonic() >= end:
+                return s
+            time.sleep(POLL_S)
+
+    def workspace_debug(self) -> dict:
+        """What the screen and the saved setting say (for the message of a failed workspace check)."""
+        setting = app_setting_file()
+        return {"screen": self._data_snap()["workspace"],
+                "setting": setting.read_text() if setting.exists() else None}
+
+    def workspace_state(self) -> str | None:
+        ws = self._workspace_loaded()["workspace"]
+        return ws["state"] if ws else None
+
+    def workspace_path(self) -> str | None:
+        ws = self._workspace_loaded()["workspace"]
+        if not ws or ws["state"] != "ok":
+            return None
+        return ws["text"].removeprefix("Workspace:").strip()
+
+    def workspace_asked(self) -> bool:
+        return bool(self._workspace_loaded()["asked"])
+
+    def data_alert(self) -> dict | None:
+        """The visible alert of the data screen (`reason`, `option`); a failed job's reason when no alert is shown."""
+        s = self._data_snap()
+        if s["alert"] is not None:
+            return {"reason": s["alert"]["reason"], "option": s["alert"]["option"]}
+        if s["status"] and s["status"]["state"] == "failed":
+            return {"reason": s["status"]["text"], "option": None}
+        return None
+
+    def _fill_data(self, options: dict) -> None:
+        self._driver().execute_script('document.querySelector(\'#data-app [aria-label="advanced options"]\').open = true;')
+        for key, label in DATA_FIELD.items():
+            if key not in options:
+                continue
+            value = options[key]
+            el = self._data_field(label)
+            el.clear()
+            el.send_keys(str(value))
+
+    def _start_data(self, action: str, options: dict) -> None:
+        self._data_observe()
+        # a job that started is recognised by a change of the log (a new job clears it) or of the status: the lines of an
+        # earlier job may still be on the screen, so a count of them proves nothing
+        before = self._data_snap()
+        self._fill_data(options)
+        self._click(self._data_field(DATA_ACTION[action]))
+        end = time.monotonic() + DATA_WAIT_S
+        while time.monotonic() < end:
+            s = self._data_snap()
+            started = s["lines"] != before["lines"] or s["status"] != before["status"]
+            if s["alert"] is not None or started:
+                return
+            time.sleep(POLL_S)
+        raise TimeoutError(f"the {action} data job neither started nor was refused; screen: {self._data_snap()}")
+
+    @traced("ui.data.prepare")
+    def prepare_data(self, options: dict) -> None:
+        self._start_data("prepare", options)
+
+    @traced("ui.data.download")
+    def download_data(self, options: dict) -> None:
+        self._start_data("download", options)
+
+    @traced("ui.data.ingest")
+    def ingest_data(self, options: dict) -> None:
+        self._start_data("ingest", options)
+
+    @traced("ui.data.stop")
+    def stop_data_job(self) -> None:
+        self._click(self._data_field("stop data job"))
+
+    def data_job_state(self) -> dict | None:
+        return self._data_snap()["status"]
+
+    @traced("ui.data.wait_state")
+    def wait_data_job_state(self, state: str, within: float = DATA_WAIT_S) -> None:
+        end = time.monotonic() + within
+        status = None
+        while time.monotonic() < end:
+            status = self.data_job_state()
+            if status and status["state"] == state:
+                return
+            time.sleep(POLL_S)
+        raise TimeoutError(f"the data job did not reach {state!r} within {within} s; last state {status}")
+
+    def failed_step(self) -> str | None:
+        status = self.data_job_state()
+        return status["failed"] if status else None
+
+    def commands_received(self) -> list:
+        """The argument lists of the steps the last job ran, read from the lines the screen shows (`$ <command>`).
+        A job still running is waited for (a real download takes minutes): its later steps are not on the screen yet."""
+        end = time.monotonic() + 900
+        while time.monotonic() < end:
+            status = self.data_job_state()
+            if not status or status["state"] != "running":
+                break
+            time.sleep(POLL_S)
+        out = []
+        for line in self._data_snap()["lines"]:
+            if line["stream"] == "app" and line["text"].startswith("$ "):
+                tokens = shlex.split(line["text"][2:])
+                idx = next((i for i, t in enumerate(tokens) if t in ("download", "ingest")), None)
+                if idx is not None:
+                    out.append(tokens[idx:])
+        return out
+
+    def log_lines_with_arrival(self, timeout: float = DATA_WAIT_S) -> list:
+        """(text, arrived) of the lines of the log, `arrived` = the time the page showed each line (epoch seconds)."""
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            s = self._data_snap()
+            if s["status"] and s["status"]["state"] != "running":
+                break
+            time.sleep(POLL_S)
+        return [(line["text"], line["seen"]) for line in self._data_snap()["lines"] if line["stream"] != "app"]
+
+    def job_processes_alive(self) -> int:
+        """How many of the processes of the last `hang` job are alive (the pids the fake wrote in the workspace)."""
+        import data_fixtures
+        return sum(1 for pid in data_fixtures.job_pids(Path(self._workspace)) if data_fixtures.alive(pid))
+
+    def downloaded_files_kept(self, region: str) -> bool:
+        import data_fixtures
+        return any(name.endswith("_population.tif") for name in data_fixtures.product_files(Path(self._workspace), region))
+
+    def actions_offered(self) -> list:
+        """The job actions the screen enables ('prepare', 'download', 'ingest')."""
+        return [k for k, on in self._data_snap()["enabled"].items() if on]
+
+    @traced("ui.data.seed_present")
+    def seed_present_region(self, region: str) -> None:
+        """The region's product is on disk, valid and registered (DA1): a download finds it present."""
+        import data_fixtures
+        data_fixtures.seed_present_region(Path(self._workspace), region)
+
+    def region_ready(self, region: str) -> bool:
+        """The region's manifest registers files, and every registered file is on disk (what a download and an ingest
+        leave in the workspace)."""
+        return self._region_files(region) is not None
+
+    def region_debug(self, region: str) -> dict:
+        folder = Path(self._workspace) / "data" / region
+        manifest = folder / "manifest.json"
+        return {"folder": str(folder), "manifest": manifest.exists(), "files": self._region_files(region)}
+
+    def _region_files(self, region: str):
+        import json
+        manifest = Path(self._workspace) / "data" / region / "manifest.json"
+        if not manifest.exists():
+            return None
+        datasets = json.loads(manifest.read_text()).get("datasets", {})
+        names = [f for ds in datasets.values() for f in ds.get("files", {}).values()]
+        folder = manifest.parent
+        if not names or not all((folder / n).is_file() for n in names):
+            return None
+        return sorted(names)
+
+    def data_omitted(self) -> list:
+        """The items the download omitted, as the screen shows them: `[{item, reason}]`."""
+        from selenium.webdriver.common.by import By
+        out = []
+        for li in self._driver().find_elements(By.CSS_SELECTOR, '#data-app [aria-label="data omitted"] li'):
+            out.append({"item": li.get_attribute("data-item"), "reason": li.get_attribute("data-reason") or ""})
+        return out
+
+    def data_resumed(self) -> list:
+        """The items the download found present and did not download again (the screen's resumed list)."""
+        from selenium.webdriver.common.by import By
+        return [li.get_attribute("data-item")
+                for li in self._driver().find_elements(By.CSS_SELECTOR, '#data-app [aria-label="data resumed"] li')]
+
+    def simulation_text_mentions(self, word: str) -> bool:
+        text = self._driver().execute_script('const a = document.getElementById("app"); return a ? a.innerText : "";')
+        return word.lower() in text.lower()

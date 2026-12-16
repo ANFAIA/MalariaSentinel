@@ -50,6 +50,7 @@ from rasterio.transform import from_bounds
 from rasterio.warp import Resampling
 
 from mal_commonlib.model_constants import model_constant
+from mal_commonlib.data.download_files import ensure_product, stream_to
 
 _NODATA = float(model_constant("ingest", "nodata_sentinel"))
 _NODATA_INT = int(model_constant("ingest", "nodata_sentinel_int"))
@@ -94,21 +95,8 @@ def _default_cache_dir() -> pathlib.Path:
 
 
 def _download_zip(url: str, dest: pathlib.Path, *, timeout: int = 300) -> pathlib.Path:
-    """Stream a ZIP file from *url* to *dest* (skip if already cached)."""
-    import requests
-
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if dest.exists() and dest.stat().st_size > 0:
-        return dest
-    with requests.get(url, stream=True, timeout=timeout, allow_redirects=True) as r:
-        r.raise_for_status()
-        tmp = dest.with_suffix(dest.suffix + ".part")
-        with open(tmp, "wb") as f:
-            for chunk in r.iter_content(chunk_size=4 * 1024 * 1024):
-                if chunk:
-                    f.write(chunk)
-        shutil.move(str(tmp), str(dest))
-    return dest
+    """Stream a ZIP file from *url* to *dest* through its ``.part`` file (kept when valid)."""
+    return stream_to(url, dest, "zip", timeout=timeout)
 
 
 def _extract_tif_from_zip(
@@ -116,22 +104,22 @@ def _extract_tif_from_zip(
     tif_name: str,
     dest_tif: pathlib.Path,
 ) -> pathlib.Path:
-    """Extract *tif_name* from *zip_path* into *dest_tif* (skip if exists)."""
-    if dest_tif.exists() and dest_tif.stat().st_size > 0:
-        return dest_tif
-    dest_tif.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(str(zip_path), "r") as zf:
-        # The TIF name inside the ZIP may have a directory prefix;
-        # find it by suffix match.
-        matches = [n for n in zf.namelist() if n.endswith(tif_name)]
-        if not matches:
-            raise FileNotFoundError(
-                f"TIF {tif_name!r} not found in ZIP {zip_path.name}; "
-                f"contents: {zf.namelist()}"
-            )
-        with zf.open(matches[0]) as src, open(dest_tif, "wb") as dst:
-            shutil.copyfileobj(src, dst)
-    return dest_tif
+    """Extract *tif_name* from *zip_path* into *dest_tif* (kept when it is a valid GeoTIFF)."""
+
+    def _fetch(part: pathlib.Path) -> None:
+        with zipfile.ZipFile(str(zip_path), "r") as zf:
+            # The TIF name inside the ZIP may have a directory prefix;
+            # find it by suffix match.
+            matches = [n for n in zf.namelist() if n.endswith(tif_name)]
+            if not matches:
+                raise FileNotFoundError(
+                    f"TIF {tif_name!r} not found in ZIP {zip_path.name}; "
+                    f"contents: {zf.namelist()}"
+                )
+            with zf.open(matches[0]) as src, open(part, "wb") as dst:
+                shutil.copyfileobj(src, dst)
+
+    return ensure_product(dest_tif, "tif", _fetch)
 
 
 def _aoi_to_src_bbox(aoi: AOI) -> tuple[float, float, float, float]:

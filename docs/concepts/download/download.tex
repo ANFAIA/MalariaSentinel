@@ -199,9 +199,9 @@ the catalogue functions is among them.
 
 \code{--datasets} and \code{--outputs} select what is fetched
 (Section~\ref{sec:profile}); \code{--years} selects the years a time-series
-product covers, and a time-series loader called without years is skipped
-with a warning (\code{runner.py:117-119}), so a run without \code{--years}
-fetches no time-series product at all. \code{--months} selects the calendar
+product covers, and a time-series loader called without years is not requested: the run
+reports it as \code{not\_requested} (Section~\ref{sec:result}), so a run without
+\code{--years} fetches no time-series product at all. \code{--months} selects the calendar
 months within those years: the runner passes the argument to every loader
 it calls (\code{runner.py:128}, \code{...:165}, \code{...:194}), but only
 four loaders honour it --- CHIRPS (\code{.../chirps.py:364,393-394}), both
@@ -226,9 +226,9 @@ fraction, the WorldPop population raster, the five livestock densities, the
 GHSL settlement class, the Overture building fraction, the wildlife host
 proxy and the coastline land mask. No time-series product is fetched,
 because no years were requested and a time-series loader without years is
-skipped with a warning (\code{runner.py:117-119}) --- and the status line
-still reports those loaders as \code{ok} (\code{runner.py:265}), so a bare
-run's report does not tell the reader that nothing was fetched for them. To
+reported as \code{not\_requested} in the run's summary
+(Section~\ref{sec:result}): the summary says that nothing was fetched for them,
+and that is not an omission, so the exit code stays 0. To
 fetch the time-series products, name the years: \code{malariasim download
 --aoi ghana --years 2024}. The membership of the profile is tabulated in
 Section~\ref{sec:profile}.
@@ -457,10 +457,9 @@ down to its ABM-profile outputs: the intersection of the loader's own
 outputs it actually has
 (\code{mal-core/src/mal\_core/download/runner.py:109-110}). A loader whose
 profile list is empty has all of its outputs filtered out, so it fetches
-nothing --- but it is still recorded in the status map as
-\code{\{"status": "ok"\}} (\code{.../runner.py:265}); only a missing
-credential produces \code{"status": "skipped"}
-(\code{.../runner.py:101-103}). A loader whose \code{abm\_default\_outputs}
+nothing --- and contributes no item to the run's summary. An output that
+is wanted but cannot be fetched, such as one whose credential is missing, is
+reported as \code{omitted} (Section~\ref{sec:result}). A loader whose \code{abm\_default\_outputs}
 is \code{None} is \emph{not} filtered at all.
 \item \textbf{Explicit mode.} Naming \code{--datasets} or \code{--outputs}
 disables the profile completely and selects exactly what was named
@@ -980,9 +979,9 @@ result is a per-dataset status map, not a pass/fail verdict for the AOI.
 manifest is rewritten after every output, a killed run leaves a manifest
 whose every declared file exists --- possibly an incomplete data set, but
 never a manifest pointing at a missing file.
-\item \textbf{Nothing is skipped because it already exists.} The runner does
-not consult the manifest before downloading; idempotence comes from the
-loaders' own caches.
+\item \textbf{Present outputs are not fetched again.} An output whose files
+are valid and registered in the manifest is \emph{present} and is skipped
+(Section~\ref{sec:result}); the others are fetched again.
 \item \textbf{The output directory is created before any credential check}
 (\code{runner.py:92-93}), so a run that skips everything still leaves an
 empty \code{data/<aoi>/}.
@@ -1042,11 +1041,12 @@ authenticate} command, then the loader is skipped. \\
 \end{longtable}
 \normalsize
 
-A missing credential never raises. The loader is skipped, the status is
-\code{\{"status": "skipped", "reason": "auth missing"\}}
-(\code{runner.py:102}), and the run continues with the next loader. A user
-without any credentials still receives a report; the report says which
-datasets were skipped and why.
+A missing credential never raises. The output is \emph{omitted} with its
+cause (\code{auth missing: <credential>}), the run continues with the next
+output, and the command ends with exit code 3 (Section~\ref{sec:result}). An
+output whose files are already present and valid is not checked for
+credentials at all. A user without any credentials still receives a report
+that says which outputs were omitted and why.
 
 \subsection{Inside a directly-called loader}
 
@@ -1125,9 +1125,10 @@ an \code{xarray.Dataset}, a GeoTIFF for anything else
 
 \code{save\_product} (\code{mal-core/src/mal\_core/download/writer.py:12-53})
 is the single save point. It infers the format when none is given
-(\code{.../writer.py:29-30}), writes GeoTIFFs through the \code{rio} accessor
-and NetCDFs through \code{xarray}
-(\code{.../writer.py:32-49}), and refuses a three-dimensional array sent to
+(\code{.../writer.py:29-30}), writes GeoTIFFs through the \code{rio} accessor and NetCDFs through \code{xarray}
+(\code{.../writer.py:32-49}), every product through a \code{.part} file that
+is moved to its final name only when it is complete (\code{atomic\_target},
+\code{mal\_commonlib/data/download\_files.py}), and refuses a three-dimensional array sent to
 the GeoTIFF writer with a \code{ValueError}
 (\code{.../writer.py:32-40}). Loaders never write files: they return data in
 memory, and the runner passes it to the writer.
@@ -1714,6 +1715,71 @@ are registered by ingest into the same file the download stage writes, and the
 (\code{mal-core/src/mal\_core/download/catalog.py:55-68}).
 
 % ---------------------------------------------------------------------------
+\section{The result of a run, its exit codes and resumption}
+\label{sec:result}
+
+Every output a run was asked for ends as one of five items, and the command
+prints them one per line, then a summary, then one final line that a program
+can read:
+
+\begin{description}
+\item[downloaded] written in this run.
+\item[present] already on disk, valid, and registered in the manifest:
+nothing was fetched. A run that is started again resumes here.
+\item[omitted] not fetched, with its cause: a missing credential, or a source
+that returned no data.
+\item[failed] the fetch or the write raised, with its cause.
+\item[not\_requested] a time series without \code{--years}, and the 100\,m
+artefact without \code{--years}. They cannot be asked for, so they are not an
+omission.
+\end{description}
+
+The exit code tells the caller how the run ended:
+
+\begin{description}
+\item[0] everything requested is downloaded or present and valid.
+\item[3] nothing failed, and at least one requested output was omitted.
+\item[4] at least one requested output failed. A failure wins over an
+omission.
+\end{description}
+
+Exit codes 1 and 2 are left to Python and to the command-line parser, as usual.
+The last line of the output is
+\code{MALARIASIM\_DOWNLOAD\_SUMMARY} followed by the summary as one line of
+JSON: \code{status} (\code{complete}, \code{omitted} or \code{failed}),
+\code{exit\_code}, \code{counts} (one count per item) and \code{items}
+(each item with its \code{status} and, when it has one, its \code{reason}).
+The application reads that line and the exit code
+(\code{mal-ui/src-tauri/src/data\_jobs.rs}).
+
+\subsection{What makes a file count as done}
+
+A file under its final name is done only when it opens and its data read
+(\code{is\_valid\_product} in \code{mal\_commonlib/data/download\_files.py}):
+a NetCDF must open and every variable must read, and the variable the output
+names must be there; a GeoTIFF must open and its first band must read; a zip,
+a gzip, a GeoPackage and an \code{.npz} must carry their own signature. An
+empty file is never done. A file that is not valid is fetched again, and the
+runner checks the file it wrote before it reports the output as downloaded.
+
+Resumption is per output. A daily or monthly NetCDF is one file, so it is
+present only as a whole; a time series of GeoTIFFs is present when every
+requested year is, and a run writes only the years that are missing. The
+loaders' caches follow the same rule.
+
+\subsection{What the runner does not yet guarantee}
+
+\begin{itemize}
+\item The variable name of a NetCDF output is checked after the write, not
+before the fetch: a file that is present is accepted by its name and
+validity, not by the variable it holds.
+\item The coastline mask's shapefile is extracted member by member through a
+\code{.part} file; the shapefile is not re-checked after it is extracted.
+\item Earth Engine exports are written in memory and then through a
+\code{.part} file, so an export that fails partway writes nothing; a
+computation that fails before the export is reported as failed, not retried.
+\end{itemize}
+
 \section{Cache, state and restart}
 \label{sec:state}
 
@@ -1734,11 +1800,11 @@ conventions above and registered in the manifest.
 \end{description}
 
 The runner passes a \code{cache\_dir} argument to every loader; when it is
-not given, each loader falls back to its own location
-(\code{mal-core/src/mal\_core/download/runner.py:95},
-\code{...:128}, \code{...:244}). A cached file makes a re-run cheap; a cold
-cache makes it slow, but the products and the manifest are the same either
-way.
+not given, each loader falls back to its own location. A cached file makes a
+re-run cheap; a cold cache makes it slow, but the products and the manifest
+are the same either way. A cached file is used only when it is valid: a
+truncated one is fetched again, as every file of a download is
+(Section~\ref{sec:result}).
 
 \subsection{The restart test}
 
@@ -1750,15 +1816,13 @@ Because the manifest is rewritten after every single output
 recomputed on every write (\code{.../manifest.py:172-180}), an interrupted
 run leaves a manifest that is internally consistent: every file it declares
 exists, and the set of files may be incomplete. Re-running the same command
-does not consult the manifest at all: the runner re-executes every selected
-loader and overwrites the products it writes. What it does \emph{not} do is
-skip what is already present --- idempotence comes from the loaders' own
-caches, not from the manifest.
+consults the manifest and the files: a valid file that the manifest registers
+is \emph{present} and is not fetched again; anything else is fetched again
+(Section~\ref{sec:result}).
 
-The one thing that is \emph{not} restart-safe is a half-written product file:
-the write and the manifest update are separate steps, so a crash between them
-leaves an orphan file that no manifest entry names. The next run overwrites
-it.
+A half-written file is never under its final name: every write goes through
+a \code{.part} file. The \code{.part} files that an interrupted run leaves
+are removed when the next run starts, before anything is written.
 
 % ---------------------------------------------------------------------------
 \section{Licensing and attribution}

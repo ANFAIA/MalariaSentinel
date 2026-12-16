@@ -2,9 +2,11 @@
 //! The configuration bridge (contract section 2): the engine's JSON configuration comes from ONE run of the
 //! `malariasim abm --print-engine-config` subprocess, which exits afterwards; nothing stays alive.
 
+use crate::workspace::WorkspaceState;
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::Arc;
 
 /// A launch the bridge could not honour, in the words of the IPC contract (`{ok:false, reason, option}`).
 #[derive(Debug, Clone, PartialEq)]
@@ -220,27 +222,19 @@ pub struct PythonBridge {
 }
 
 impl PythonBridge {
-    /// `MAL_UI_MALARIASIM` (a command line split on spaces) names the executable; by default `malariasim` from the
-    /// workspace environment (`<repo>/.venv/bin/malariasim` when it exists).
+    /// The command that runs `malariasim`: `MAL_UI_MALARIASIM`, then the workspace found from the current directory,
+    /// the executable or the build checkout, then the `PATH` (`workspace::resolve`). Used by the headless `sim_host`;
+    /// the app resolves through its saved workspace (`WorkspaceBridge`).
     pub fn from_env() -> Self {
-        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("..")
-            .join("..");
-        let command = match std::env::var("MAL_UI_MALARIASIM") {
-            Ok(c) if !c.trim().is_empty() => c.split_whitespace().map(str::to_string).collect(),
-            _ => {
-                let venv = repo.join(".venv/bin/malariasim");
-                vec![if venv.exists() {
-                    venv.to_string_lossy().into_owned()
-                } else {
-                    "malariasim".to_string()
-                }]
-            }
-        };
+        let env = std::env::var("MAL_UI_MALARIASIM").ok();
+        let ws = crate::workspace::detect(&crate::workspace::candidate_starts());
+        let command = crate::workspace::resolve(env.as_deref(), ws.as_deref(), &crate::workspace::path_dirs())
+            .map(|r| r.command)
+            .unwrap_or_else(|_| vec!["malariasim".to_string()]);
         PythonBridge {
             command,
             data_root: std::env::var_os("MAL_UI_DATA_ROOT").map(PathBuf::from),
-            workdir: None,
+            workdir: ws,
         }
     }
 
@@ -321,6 +315,33 @@ impl ConfigProvider for PythonBridge {
             format!("the configuration bridge failed ({}): {tail}", out.status),
             None,
         ))
+    }
+}
+
+/// The configuration bridge of the application: each launch runs the `malariasim` of the workspace as it is now (the
+/// workspace can change while the app runs, plan mal-ui-datos decision 1).
+pub struct WorkspaceBridge {
+    pub workspace: Arc<WorkspaceState>,
+}
+
+impl ConfigProvider for WorkspaceBridge {
+    fn engine_config(&self, options: &Value) -> Result<Value, LaunchError> {
+        let resolved = self
+            .workspace
+            .resolve()
+            .map_err(|reason| LaunchError::new(reason, None))?;
+        // The data the Data screen prepares live in `<workspace>/data`: that is where the simulation reads them, unless the
+        // environment says otherwise (DA12). The form's own data root, when given, still wins (`args`).
+        let workdir = self.workspace.workspace();
+        let data_root = std::env::var_os("MAL_UI_DATA_ROOT")
+            .map(PathBuf::from)
+            .or_else(|| workdir.as_ref().map(|ws| ws.join("data")));
+        PythonBridge {
+            command: resolved.command,
+            data_root,
+            workdir,
+        }
+        .engine_config(options)
     }
 }
 

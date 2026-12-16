@@ -560,3 +560,198 @@ def then_panel_lists_every_group(w, report):
 
 
 def read_panel_shown(w): return w.ui.panel_shown()
+
+
+# ---- data preparation (plan mal-ui-datos, section 3): the application prepares the data ----------------------
+# The workspace and the fake malariasim are set up through the screen where the scenario says so; the commands the
+# fake received are read from the workspace. Option names are the keys of the screen (`data_root`, `ingest_scope`, ...).
+DATA_OPTIONS = ("region", "datasets", "outputs", "years", "months", "data_root", "ingest_year", "ingest_month",
+                "ingest_scope", "data_dir")
+
+
+def given_data_options(w, region=REGION, **overrides):
+    """The options of a data job: the region, and the overrides (keys of DATA_OPTIONS). Nothing else by default."""
+    unknown = set(overrides) - set(DATA_OPTIONS)
+    assert not unknown, f"not a data option: {sorted(unknown)}"
+    return {"region": region, **overrides}
+
+
+def given_workspace(w, mode="ok", real=False):
+    """A valid workspace, saved through the data screen. The fake malariasim of `mode`, or the real checkout."""
+    path = w.ui.workspace_fixture(mode=mode, real=real)
+    w.ui.open_data_screen()
+    w.ui.set_workspace(path)
+    w.memo["workspace"] = path
+    return path
+
+
+def given_folder_with_malariasim(w, mode="ok"):
+    """A folder that is a valid workspace, not yet given to the application."""
+    return w.ui.workspace_fixture(mode=mode, real=False)
+
+
+def given_folder_without_malariasim(w):
+    """A folder with no malariasim in it: the application must refuse it."""
+    return w.ui.scratch_folder("no-malariasim")
+
+
+def given_no_workspace(w):
+    """The application starts with no saved workspace (the setting is removed before the window opens)."""
+    w.ui.forget_workspace()
+    w.memo["workspace"] = None
+
+
+def given_data_root(w):
+    """A folder for the data root option (inside the container, outside the workspace data folder)."""
+    return w.ui.scratch_folder("data-root")
+
+
+def workspace_data_root(w):
+    """The data folder of the workspace given by the scenario: where the application sends the download by default."""
+    return f"{w.memo['workspace']}/data"
+
+
+def given_job_process(w, kind):
+    """The fake malariasim behaves as `kind`: ok | lines | hang | credentials | ingest-fails."""
+    w.ui.set_job_mode(kind)
+
+
+# the real download of a region reaches the network: its wait is longer than the fake's (the scenarios say no time)
+REAL_JOB_S = 900
+
+
+def given_region_prepared_from_data_screen(w, region=REGION):
+    """A region whose data were prepared from the data screen, with the real malariasim (DA12)."""
+    given_workspace(w, real=True)
+    when_prepare_data(w, given_data_options(w, region=region))
+    then_job_state_is(w, "finished", within=REAL_JOB_S)
+
+
+def given_present_region(w, region=REGION):
+    """The region's data are on disk, valid and registered: an earlier download left them (DA1)."""
+    w.ui.seed_present_region(region)
+
+
+def when_prepare_data(w, options):
+    w.ui.prepare_data(options)
+
+
+def when_download(w, options):
+    w.ui.download_data(options)
+
+
+def when_ingest(w, options):
+    w.ui.ingest_data(options)
+
+
+def when_stop_job(w):
+    w.ui.stop_data_job()
+
+
+def when_set_workspace(w, path):
+    w.ui.set_workspace(path)
+
+
+def when_open_data_screen(w):
+    w.ui.open_data_screen()
+
+
+def when_launch_live_simulation(w, options):
+    w.ui.open_simulation_screen()
+    w.ui.launch(options)
+
+
+def then_job_state_is(w, state, within=60):
+    w.ui.wait_data_job_state(state, within)
+
+
+def then_steps_ran(w, order):
+    assert [c[0] for c in w.ui.commands_received()] == order
+
+
+def then_command_received(w, step, flags, absent=()):
+    """The command of `step` the fake received has each flag with its value, and none of the absent flags."""
+    received = [c for c in w.ui.commands_received() if c and c[0] == step]
+    assert received, f"no {step} command was received: {w.ui.commands_received()}"
+    argv = received[0]
+    for flag, value in flags.items():
+        assert flag in argv, f"{step}: {flag} missing in {argv}"
+        assert argv[argv.index(flag) + 1] == value, f"{step}: {flag} is {argv[argv.index(flag) + 1]!r}, not {value!r}"
+    for flag in absent:
+        assert flag not in argv, f"{step}: {flag} should not be there: {argv}"
+
+
+def then_no_command_received(w):
+    assert w.ui.commands_received() == [], "a process was started"
+
+
+def then_data_message_names(w, option):
+    """The alert of the data screen names the option (its `data-option`)."""
+    alert = w.ui.data_alert()
+    assert alert is not None and alert["option"] == option, f"alert {alert} does not name {option!r}"
+
+
+def then_data_alert_says(w, phrase):
+    alert = w.ui.data_alert()
+    assert alert is not None and phrase in alert["reason"], f"alert {alert} does not say {phrase!r}"
+
+
+def then_log_shows(w, lines, within):
+    """The lines of the output, in order, each shown within `within` seconds of its printing (the printing time is
+    the `[t=...]` the fake writes in front of each line)."""
+    shown = w.ui.log_lines_with_arrival()
+    texts = [(text, arrived) for text, arrived in shown if text.split("] ", 1)[-1] in lines]
+    assert [t.split("] ", 1)[-1] for t, _ in texts] == lines, f"lines not in order or missing: {shown}"
+    for text, arrived in texts:
+        printed = float(text[text.index("t=") + 2:text.index("]")])
+        assert arrived - printed <= within, f"{text!r} shown {arrived - printed:.1f} s after printing"
+
+
+def then_no_job_process_alive(w):
+    assert w.ui.job_processes_alive() == 0
+
+
+def then_failed_step_is(w, step):
+    assert w.ui.failed_step() == step
+
+
+def then_data_omits(w, item, cause):
+    """The download omitted `item` and the omission says `cause` (the screen's omitted list)."""
+    omitted = w.ui.data_omitted()
+    hit = [o for o in omitted if o["item"] == item]
+    assert hit, f"{item!r} is not among the omissions: {omitted}"
+    assert cause in hit[0]["reason"], f"the omission of {item!r} does not say {cause!r}: {hit[0]}"
+
+
+def then_data_resumed(w, item):
+    """The download found `item` present and did not download it again (the screen's resumed list)."""
+    resumed = w.ui.data_resumed()
+    assert item in resumed, f"{item!r} is not shown as resumed: {resumed}"
+
+
+def then_downloaded_files_kept(w, region):
+    assert w.ui.downloaded_files_kept(region)
+
+
+def then_actions_offered(w, actions):
+    assert set(w.ui.actions_offered()) == set(actions), w.ui.actions_offered()
+
+
+def then_workspace_asked(w):
+    assert w.ui.workspace_state() == "missing"
+    assert w.ui.workspace_asked()
+
+
+def then_workspace_is(w, path):
+    assert w.ui.workspace_path() == path, f"workspace is {w.ui.workspace_path()!r}, not {path!r}: {w.ui.workspace_debug()}"
+
+
+def then_region_ready(w, region):
+    """The region's data are ready for a simulation: its manifest registers files and every one of them is on disk.
+    The check reads what the download and the ingest left in the workspace (the driver), so it holds for the test double
+    and for the real malariasim. The simulation itself is covered by DA12 with the real command."""
+    assert w.ui.region_ready(region), f"the data of {region} are not registered and on disk: {w.ui.region_debug(region)}"
+
+
+def then_simulation_does_not_say(w, word):
+    assert not w.ui.simulation_text_mentions(word), f"the simulation says {word!r}"

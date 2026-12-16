@@ -82,6 +82,18 @@ pub fn library_path(packaged_dir: Option<&Path>) -> PathBuf {
     })
 }
 
+/// The constants file the engine reads: the copy in the bundle (`engine/`), else the one of the workspace
+/// (`mal-core/config/`), else None (the engine then reports its own missing-file error).
+pub fn model_constants_path(packaged_dir: Option<&Path>, workspace: Option<&Path>) -> Option<PathBuf> {
+    let packaged = packaged_dir.map(|d| d.join("model_constants.yaml"));
+    let in_workspace = workspace.map(|w| w.join("mal-core/config/model_constants.yaml"));
+    packaged
+        .into_iter()
+        .chain(in_workspace)
+        .find(|p| p.is_file())
+        .map(|p| p.canonicalize().unwrap_or(p))
+}
+
 /// The engine reads `model_constants.yaml` from `MAL_MODEL_CONSTANTS`; when unset, the one of the repository.
 pub fn ensure_model_constants() {
     if std::env::var_os("MAL_MODEL_CONSTANTS").is_none() {

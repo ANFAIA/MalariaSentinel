@@ -68,8 +68,9 @@ Override the build cache with `MAL_UI_CACHE=<dir>`.
 
 ## Data
 
-The simulation reads the data of an area of interest (AOI) from one directory, the **data root**. The default is
-`~/.cache/malariasentinel/data`, with one sub-directory per AOI:
+The simulation reads the data of an area of interest (AOI) from one directory, the **data root**. The Data screen
+prepares it in the data folder of the workspace (`<workspace>/data`), which is the default data root of the simulation
+when the application has a workspace; without one, the default is `~/.cache/malariasentinel/data`. One sub-directory per AOI:
 
 ```
 ~/.cache/malariasentinel/data/accra-coastal-test/
@@ -83,7 +84,7 @@ The simulation reads the data of an area of interest (AOI) from one directory, t
 - `accra-coastal-test` is a small test AOI and the one the scenarios use. Start with it: it is fast.
 - `ghana` is the full region; it needs the full download (`malariasim download --aoi ghana ...`).
 
-To read the data from another place, set `MAL_UI_DATA_ROOT` before launching:
+To read the data from another place, set `MAL_UI_DATA_ROOT` before launching (or give the data root in the launch form):
 
 ```bash
 MAL_UI_DATA_ROOT=/path/to/data mal-ui/run-app.sh
@@ -246,19 +247,30 @@ The bundle does **not** contain:
 
 ### What the user needs besides the app
 
-The app asks the Python workspace for the engine configuration once per launch (`malariasim abm --print-engine-config`),
-and reads the data of the area of interest from a data root.
+The app runs the **workspace** of the repository: its Python environment provides `malariasim`, which the app uses to
+prepare the data (Data screen) and to read the engine configuration once per launch
+(`malariasim abm --print-engine-config`). The app does not package Python.
 
 1. Install the workspace from a checkout of the same commit as the release (the engine constants and the Python
-   configuration must come from the same version):
-   `uv sync --python 3.12 --package mal-core --group abm`.
-2. Point the app at it: `MAL_UI_MALARIASIM=<checkout>/.venv/bin/malariasim` (or put `malariasim` on the `PATH`).
-   Without either, the app runs `malariasim` from the `PATH`.
-3. Point it at the data: `MAL_UI_DATA_ROOT=<dir>` (default `~/.cache/malariasentinel/data`). Download the `accra-coastal-test`
-   AOI there with `malariasim download` as described in the Data section above.
+   configuration must come from the same version): `uv sync --all-packages` in the checkout. The result is
+   `<checkout>/.venv/bin/malariasim`.
+2. Give the app the workspace, on the **Data** screen (the second button of the bar). The first time, the screen asks
+   for its folder; it offers the folder of the checkout when it finds one above the current directory, above the
+   application or above the build. A folder is accepted only if `<folder>/.venv/bin/malariasim` exists; otherwise the
+   screen says what is missing. The choice is saved in the configuration folder of the application
+   (`~/Library/Application Support/org.anfaia.malui/workspace.json` on macOS, `~/.config/org.anfaia.malui/` on Linux)
+   and used at the next start.
+3. Where `malariasim` comes from, in this order: `MAL_UI_MALARIASIM` (a command line, split on spaces), the saved
+   workspace, then the `PATH`. A Finder launch has only `/usr/bin:/bin` on the `PATH`, so the workspace is the normal way.
+4. Prepare the data of the region from the Data screen (**Prepare data** runs `download`, then `ingest`, with the
+   defaults of the command line; the advanced options take the rest). The data go to the workspace's `data/` folder,
+   or to the data root given in the advanced options; `MAL_UI_DATA_ROOT` is still read by the live simulation.
 
-Environment overrides, all optional: `MAL_ABM_CAPI_LIB` (another build of the engine library; it wins over the bundled one),
-`MAL_MODEL_CONSTANTS`, `MAL_ABM_CONSTANTS_DIR`, `GDAL_DATA`, `PROJ_DATA`.
+The model constants (`model_constants.yaml`) come from the app bundle; without it, from the workspace
+(`mal-core/config/`).
+
+Environment overrides, all optional: `MAL_UI_MALARIASIM`, `MAL_UI_DATA_ROOT`, `MAL_ABM_CAPI_LIB` (another build of the
+engine library; it wins over the bundled one), `MAL_MODEL_CONSTANTS`, `MAL_ABM_CONSTANTS_DIR`, `GDAL_DATA`, `PROJ_DATA`.
 
 ### Dependencies of the engine when building the release
 
