@@ -169,6 +169,11 @@ def download(
 
     Auto-discovers all registered downloaders and invokes them.
     Updates data/<aoi>/manifest.json after each successful download.
+    Files already on disk, valid and registered are kept: running it again resumes.
+
+    Exit codes: 0 everything requested is downloaded or present; 3 something was
+    omitted (e.g. missing credentials) and nothing failed; 4 something failed.
+    The last line printed is MALARIASIM_DOWNLOAD_SUMMARY followed by the summary as JSON.
 
     Examples:
       malariasim download --aoi ghana --datasets era5
@@ -182,6 +187,8 @@ def download(
     year_list = [int(y.strip()) for y in years.split(",") if y.strip()] if years else None
     month_list = [int(m.strip()) for m in months.split(",") if m.strip()] if months else None
 
+    from .download.summary import summarise, summary_line
+
     result = run_download(
         aoi=aoi,
         datasets=ds_list,
@@ -190,10 +197,19 @@ def download(
         months=month_list,
         output_dir=output_dir / aoi,
     )
-    for name, info in result.items():
-        status = info.get("status", "unknown")
-        typer.echo(f"  {name}: {status}")
-    typer.echo(f"Download complete: {len(result)} datasets processed")
+    summary = summarise(result)
+    for key, item in summary["items"].items():
+        reason = f" ({item['reason']})" if item.get("reason") else ""
+        typer.echo(f"  {key}: {item['status']}{reason}")
+    counts = summary["counts"]
+    typer.echo(
+        f"Download {summary['status']}: {counts['downloaded']} downloaded, {counts['present']} already present, "
+        f"{counts['omitted']} omitted, {counts['failed']} failed, {counts['not_requested']} not requested"
+    )
+    # the last line is the machine-readable summary (the app reads it); the exit code says what happened
+    typer.echo(summary_line(summary))
+    if summary["exit_code"]:
+        raise typer.Exit(code=summary["exit_code"])
 
 
 @app.command()
