@@ -322,3 +322,25 @@ Sigue la regla de §4: ARIA y `data-*`; el texto visible está en inglés.
 | Alerta | `[role="alert"][aria-label="data alert"]` con `data-reason`, `data-option` | un rechazo; el motivo de un trabajo fallido se muestra en el estado |
 | Estado | `[role="status"][aria-label="data job"]` con `data-state`, `data-step`, `data-failed-step` | el texto: `Idle`, `Running download`, `Finished`, `Stopped`, `Failed in <paso>: <motivo>` |
 | Registro | `ol[aria-label="data log"]` > `li[data-step][data-stream]` | una línea por salida; `data-seen` (segundos epoch, lo fija la página al mostrarla) para medir la llegada (DA5) |
+
+### 6.4 Resultado de la descarga (añadido por la enmienda de 2026-12-16 de `mal-ui-datos`)
+
+Solo añade: lo de §6.1–§6.3 sigue vigente salvo donde esta subsección lo amplía. La descarga termina con un código de
+salida y una línea `MALARIASIM_DOWNLOAD_SUMMARY <json>` (`docs/concepts/download`); la app los traduce así.
+
+* `status` de `data_state` y del evento `data-update` añade `finished_with_omissions`: nada falló, pero la descarga dejó
+  algo fuera (por ejemplo, credenciales de Earth Engine ausentes). Un fallo sigue siendo `failed`, con el paso y la causa.
+* `result` en `data_state` y en `{kind:"state"}`: `null` antes de que la descarga imprima su resumen; después,
+  `{status: "complete" | "omitted" | "failed", counts: {downloaded, present, omitted, failed, not_requested},
+  items: [{item, status, reason}]}`. `item` es `dataset.output` (o el nombre de un artefacto). `status` de cada ítem ∈
+  `downloaded | present | omitted | failed | not_requested`.
+* Reanudar = volver a pulsar «Download» o «Prepare data»: lo que ya está presente y es válido aparece como `present` y no
+  se vuelve a descargar.
+
+| Elemento | Selector | Contenido |
+|---|---|---|
+| Resultado | `section[aria-label="data result"]` con `data-state` (`complete\|omitted\|failed`); oculta sin resultado | |
+| Recuento | `p[aria-label="data counts"]` | `Downloaded n, already present n, omitted n, failed n` |
+| Omitidos y fallidos | `ol[aria-label="data omitted"]` > `li[data-item][data-reason][data-status]` | un elemento por ítem omitido o fallido; `data-reason` es la causa |
+| Reanudados | `ol[aria-label="data resumed"]` > `li[data-item]` | los ítems que la descarga encontró presentes y no volvió a bajar |
+| Estado con omisiones | `[role="status"][aria-label="data job"]` con `data-state="finished_with_omissions"` | el texto: `Finished with omissions: <item> (<causa>)` |

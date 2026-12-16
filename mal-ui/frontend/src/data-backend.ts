@@ -1,7 +1,8 @@
 // The data jobs' side of the IPC (plan mal-ui-datos, phase 2): the commands `data_*` and the event `data-update`.
 // The simulation's backend (backend.ts) is separate: a data job and a live simulation run at the same time.
 
-export type DataStatus = "idle" | "running" | "finished" | "failed" | "stopped";
+/** `finished_with_omissions`: nothing failed, but the download left something out (credentials, no data). */
+export type DataStatus = "idle" | "running" | "finished" | "finished_with_omissions" | "failed" | "stopped";
 export type DataStepName = "download" | "ingest";
 
 export interface DataLine {
@@ -10,12 +11,28 @@ export interface DataLine {
   text: string;
 }
 
+/** What the download did with one item (a dataset output, `dataset.output`, or an artefact name). */
+export interface DataItem {
+  item: string;
+  status: "downloaded" | "present" | "omitted" | "failed" | "not_requested";
+  reason: string | null;
+}
+
+/** The download's summary (the CLI's `MALARIASIM_DOWNLOAD_SUMMARY` line): `complete`, `omitted` or `failed`. */
+export interface DataResult {
+  status: "complete" | "omitted" | "failed";
+  counts: Record<string, number>;
+  items: DataItem[];
+}
+
 export interface DataState {
   status: DataStatus;
   steps: string[];
   step: string | null;
   failed_step: string | null;
   reason: string | null;
+  /** null until a download has printed its summary. */
+  result: DataResult | null;
   log: DataLine[];
 }
 
@@ -115,12 +132,16 @@ export interface MockDataConfig {
   tickMs?: number;
   /** A step that fails at its end (the job then ends as failed in that step). */
   failStep?: DataStepName | null;
+  /** The download omits this item (the job then ends as finished_with_omissions), with its cause. */
+  omit?: { item: string; reason: string } | null;
+  /** Items the download finds present and valid (a resumed run): they are not downloaded again. */
+  present?: string[];
 }
 
 /** A scripted data backend: the browser mock and the unit tests of the screen. It checks only that a region is given. */
 export class MockDataBackend implements DataBackend {
   #config: Required<MockDataConfig>;
-  #state: DataState = { status: "idle", steps: [], step: null, failed_step: null, reason: null, log: [] };
+  #state: DataState = { status: "idle", steps: [], step: null, failed_step: null, reason: null, result: null, log: [] };
   #listeners: Array<(u: DataUpdate) => void> = [];
   #timers: ReturnType<typeof setTimeout>[] = [];
   /** Every call, in order: `{op, options}` (the tests read it). */
@@ -133,6 +154,8 @@ export class MockDataBackend implements DataBackend {
       lines: config.lines ?? ["mock: starting", "mock: done"],
       tickMs: config.tickMs ?? 0,
       failStep: config.failStep ?? null,
+      omit: config.omit ?? null,
+      present: config.present ?? [],
     };
   }
 
@@ -171,7 +194,7 @@ export class MockDataBackend implements DataBackend {
     if (!options.region) {
       return Promise.resolve({ ok: false, reason: "a region is needed", option: "region" });
     }
-    this.#state = { status: "running", steps, step: null, failed_step: null, reason: null, log: [] };
+    this.#state = { status: "running", steps, step: null, failed_step: null, reason: null, result: null, log: [] };
     this.#publishState();
     let t = 0;
     for (const step of steps) {
@@ -187,6 +210,14 @@ export class MockDataBackend implements DataBackend {
         () => this.#set({ status: "failed", step: null, failed_step: failStep, reason: `the ${failStep} step ended with code 1` }),
         t,
       );
+    } else if (this.#config.omit && steps.includes("download")) {
+      const { item, reason } = this.#config.omit;
+      const items: DataItem[] = [
+        ...this.#config.present.map((p) => ({ item: p, status: "present" as const, reason: null })),
+        { item, status: "omitted" as const, reason },
+      ];
+      const result: DataResult = { status: "omitted", counts: { omitted: 1, present: this.#config.present.length }, items };
+      this.#later(() => this.#set({ status: "finished_with_omissions", step: null, result }), t);
     } else {
       this.#later(() => this.#set({ status: "finished", step: null }), t);
     }

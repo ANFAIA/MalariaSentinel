@@ -2,7 +2,16 @@
 // actions (prepare, download, ingest), stop, the advanced options of both commands, the status and the live log.
 // The page is in English. Selectors are in mal-ui/docs/ui-contract.md (section 6).
 
-import type { DataBackend, DataLine, DataOptions, DataReply, DataState, DataUpdate, WorkspaceInfo } from "./data-backend.ts";
+import type {
+  DataBackend,
+  DataLine,
+  DataOptions,
+  DataReply,
+  DataResult,
+  DataState,
+  DataUpdate,
+  WorkspaceInfo,
+} from "./data-backend.ts";
 
 /** One form field: its option key (the JSON key the backend reads), its accessible name, and how it is shown. */
 export interface DataField {
@@ -41,7 +50,7 @@ export function optionsFrom(values: Readonly<Record<string, string>>): DataOptio
 }
 
 /** The words the status shows for a state (the page is in English). */
-export function statusWords(s: Pick<DataState, "status" | "step" | "failed_step" | "reason">): string {
+export function statusWords(s: Pick<DataState, "status" | "step" | "failed_step" | "reason"> & { result?: DataResult | null }): string {
   switch (s.status) {
     case "idle":
       return "Idle";
@@ -49,6 +58,12 @@ export function statusWords(s: Pick<DataState, "status" | "step" | "failed_step"
       return s.step ? `Running ${s.step}` : "Starting";
     case "finished":
       return "Finished";
+    case "finished_with_omissions": {
+      // the items left out and why: the status names the dataset that was not downloaded
+      const omitted = (s.result?.items ?? []).filter((i) => i.status === "omitted");
+      const named = omitted.map((i) => (i.reason ? `${i.item} (${i.reason})` : i.item)).join("; ");
+      return `Finished with omissions: ${named || "some items were not downloaded"}`;
+    }
     case "stopped":
       return "Stopped";
     case "failed":
@@ -144,12 +159,17 @@ export function mountDataScreen(doc: Document, root: HTMLElement, backend: DataB
   }
   form.append(advanced);
 
-  // alert, status and log
+  // alert, status, the download's result and log
   const alert = el(doc, "p", { "aria-label": "data alert", hidden: "" });
   const status = el(doc, "p", { role: "status", "aria-label": "data job", "data-state": "idle" }, "Idle");
+  const result = el(doc, "section", { "aria-label": "data result", hidden: "" });
+  const resultCounts = el(doc, "p", { "aria-label": "data counts" });
+  const omittedList = el(doc, "ol", { "aria-label": "data omitted" });
+  const resumedList = el(doc, "ol", { "aria-label": "data resumed" });
+  result.append(resultCounts, omittedList, resumedList);
   const log = el(doc, "ol", { "aria-label": "data log" });
 
-  root.append(wsSection, form, alert, status, log);
+  root.append(wsSection, form, alert, status, result, log);
 
   const readValues = (): Record<string, string> => {
     for (const [key, input] of inputs) values[key] = String(input.value ?? "");
@@ -189,10 +209,37 @@ export function mountDataScreen(doc: Document, root: HTMLElement, backend: DataB
     if (info.source) wsText.setAttribute("data-source", info.source);
   };
 
-  const renderState = (s: Pick<DataState, "status" | "step" | "failed_step" | "reason">): void => {
+  /** What the download did: the omitted items with their cause, and the items it found present (resumed). */
+  const renderResult = (r: DataResult | null): void => {
+    omittedList.textContent = "";
+    resumedList.textContent = "";
+    if (!r) {
+      resultCounts.textContent = "";
+      result.removeAttribute("data-state");
+      setHidden(result, true);
+      return;
+    }
+    setHidden(result, false);
+    result.setAttribute("data-state", r.status);
+    const c = r.counts;
+    resultCounts.textContent =
+      `Downloaded ${c.downloaded ?? 0}, already present ${c.present ?? 0}, ` +
+      `omitted ${c.omitted ?? 0}, failed ${c.failed ?? 0}`;
+    for (const item of r.items.filter((i) => i.status === "omitted" || i.status === "failed")) {
+      const li = el(doc, "li", { "data-item": item.item, "data-reason": item.reason ?? "", "data-status": item.status },
+        item.reason ? `${item.item}: ${item.reason}` : item.item);
+      omittedList.append(li);
+    }
+    for (const item of r.items.filter((i) => i.status === "present")) {
+      resumedList.append(el(doc, "li", { "data-item": item.item }, item.item));
+    }
+  };
+
+  const renderState = (s: Pick<DataState, "status" | "step" | "failed_step" | "reason"> & { result?: DataResult | null }): void => {
     const words = statusWords(s);
     status.textContent = words;
     status.setAttribute("data-state", s.status);
+    renderResult(s.result ?? null);
     // a failed ingest leaves the download in place: only running the ingest again is offered (DA9)
     const onlyIngest = s.status === "failed" && s.failed_step === "ingest";
     for (const button of [prepare, download]) setDisabled(button, onlyIngest);

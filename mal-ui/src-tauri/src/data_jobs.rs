@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, ExitStatus, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
@@ -191,6 +191,24 @@ struct Inner {
     log: VecDeque<Value>,
     pid: Option<u32>,
     stop_requested: bool,
+    /// The summary the download step printed (its `MALARIASIM_DOWNLOAD_SUMMARY` line), when it printed one.
+    summary: Option<Value>,
+    /// The download step ended with omissions (exit code 3): the job ends as `finished_with_omissions`.
+    omitted: bool,
+}
+
+/// The final line of the download step: the marker, then the summary as JSON (the CLI's contract, docs/concepts/download).
+pub const SUMMARY_MARKER: &str = "MALARIASIM_DOWNLOAD_SUMMARY";
+/// The download's exit code when something was omitted (credentials missing, no data): not a failure.
+pub const EXIT_OMITTED: i32 = 3;
+/// The download's exit code when something failed.
+pub const EXIT_FAILED: i32 = 4;
+
+/// How a step ended when its exit was not a plain success: an omission lets the job go on, a failure stops it.
+#[derive(Debug, PartialEq)]
+pub enum StepEnd {
+    Done,
+    Omitted,
 }
 
 /// The one data job of the application (or none).
@@ -327,8 +345,81 @@ fn snapshot(g: &Inner) -> Value {
         "step": g.step,
         "failed_step": g.failed_step,
         "reason": g.reason,
+        "result": result_of(g),
         "log": g.log.iter().cloned().collect::<Vec<Value>>(),
     })
+}
+
+/// What the download reported, item by item: `{status, counts, items: [{item, status, reason}]}`, or null before a
+/// download has printed its summary.
+fn result_of(g: &Inner) -> Value {
+    let Some(summary) = g.summary.as_ref() else {
+        return Value::Null;
+    };
+    let items: Vec<Value> = summary
+        .get("items")
+        .and_then(Value::as_object)
+        .map(|items| {
+            items
+                .iter()
+                .map(|(key, info)| {
+                    json!({
+                        "item": key,
+                        "status": info.get("status").cloned().unwrap_or(Value::Null),
+                        "reason": info.get("reason").cloned().unwrap_or(Value::Null),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    json!({
+        "status": summary.get("status").cloned().unwrap_or(Value::Null),
+        "counts": summary.get("counts").cloned().unwrap_or(Value::Null),
+        "items": items,
+    })
+}
+
+/// The reason of a download that exited with a failure: the items that failed, with their causes.
+fn download_failure(summary: Option<&Value>) -> String {
+    let failed: Vec<String> = summary
+        .and_then(|s| s.get("items"))
+        .and_then(Value::as_object)
+        .map(|items| {
+            items
+                .iter()
+                .filter(|(_, info)| info.get("status").and_then(Value::as_str) == Some("failed"))
+                .map(|(key, info)| match info.get("reason").and_then(Value::as_str) {
+                    Some(reason) => format!("{key}: {reason}"),
+                    None => key.clone(),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    if failed.is_empty() {
+        "the download step failed".to_string()
+    } else {
+        format!("the download step failed: {}", failed.join("; "))
+    }
+}
+
+/// How a step that did not exit with 0 ended. Exit 3 (omissions) is an end the job goes on from; exit 4 of the
+/// download, and any other non-zero exit, is a failure with its cause. `last_err` is the step's last error line.
+pub fn classify_exit(name: &str, code: Option<i32>, summary: Option<&Value>, last_err: Option<String>) -> Result<StepEnd, String> {
+    match code {
+        Some(EXIT_OMITTED) if name == "download" => Ok(StepEnd::Omitted),
+        Some(EXIT_FAILED) if name == "download" => Err(download_failure(summary)),
+        _ => Err(match last_err {
+            Some(line) => format!("the {name} step ended with {}: {line}", describe_code(code)),
+            None => format!("the {name} step ended with {}", describe_code(code)),
+        }),
+    }
+}
+
+fn describe_code(code: Option<i32>) -> String {
+    match code {
+        Some(code) => format!("code {code}"),
+        None => "a signal".to_string(),
+    }
 }
 
 /// Sends a signal to the process group `pid` (the child was started as a group leader). Best effort: a group that is
@@ -360,6 +451,14 @@ fn push_line(inner: &Arc<Mutex<Inner>>, emit: &Emit, step: &'static str, stream:
         let mut g = inner.lock().unwrap_or_else(|e| e.into_inner());
         if stream == "err" && !text.trim().is_empty() {
             g.last_err = Some(text.trim().to_string());
+        }
+        // the download's summary: the last such line is the one kept (an unreadable line is only shown)
+        if step == "download" && stream == "out" {
+            if let Some(body) = text.trim().strip_prefix(SUMMARY_MARKER) {
+                if let Ok(summary) = serde_json::from_str::<Value>(body.trim()) {
+                    g.summary = Some(summary);
+                }
+            }
         }
         g.log.push_back(entry.clone());
         while g.log.len() > LOG_KEEP {
@@ -398,13 +497,6 @@ fn pump(
     }))
 }
 
-fn describe_exit(status: &ExitStatus) -> String {
-    match status.code() {
-        Some(code) => format!("code {code}"),
-        None => "a signal".to_string(),
-    }
-}
-
 /// Runs the steps in order, stopping at the first failure or at a stop request. Ends with one final state.
 fn run_plan(
     inner: Arc<Mutex<Inner>>,
@@ -428,12 +520,18 @@ fn run_plan(
         if stopped {
             break;
         }
-        if let Err(reason) = outcome {
-            let mut g = inner.lock().unwrap_or_else(|e| e.into_inner());
-            g.failed_step = Some(name);
-            g.reason = Some(reason);
-            g.status = "failed";
-            break;
+        match outcome {
+            Ok(StepEnd::Done) => {}
+            Ok(StepEnd::Omitted) => {
+                inner.lock().unwrap_or_else(|e| e.into_inner()).omitted = true;
+            }
+            Err(reason) => {
+                let mut g = inner.lock().unwrap_or_else(|e| e.into_inner());
+                g.failed_step = Some(name);
+                g.reason = Some(reason);
+                g.status = "failed";
+                break;
+            }
         }
     }
     {
@@ -442,7 +540,7 @@ fn run_plan(
             g.status = "stopped";
             g.reason = Some("stopped by the user".into());
         } else if g.status == "running" {
-            g.status = "finished";
+            g.status = if g.omitted { "finished_with_omissions" } else { "finished" };
         }
         g.step = None;
         g.pid = None;
@@ -458,7 +556,7 @@ fn run_step(
     workspace: &Path,
     name: &'static str,
     args: &[String],
-) -> Result<(), String> {
+) -> Result<StepEnd, String> {
     // the error line of this step only (an earlier step's message is not this step's failure)
     inner.lock().unwrap_or_else(|e| e.into_inner()).last_err = None;
     let mut cmd = Command::new(&command[0]);
@@ -509,16 +607,14 @@ fn run_step(
     }
     let status = status?;
     if status.success() {
-        return Ok(());
+        return Ok(StepEnd::Done);
     }
-    let last = {
+    let (last, summary) = {
         let mut g = inner.lock().unwrap_or_else(|e| e.into_inner());
-        g.last_err.take()
+        let summary = if name == "download" { g.summary.clone() } else { None };
+        (g.last_err.take(), summary)
     };
-    Err(match last {
-        Some(line) => format!("the {name} step ended with {}: {line}", describe_exit(&status)),
-        None => format!("the {name} step ended with {}", describe_exit(&status)),
-    })
+    classify_exit(name, status.code(), summary.as_ref(), last)
 }
 
 #[cfg(test)]
@@ -584,6 +680,58 @@ mod tests {
         assert!(ok.windows(2).any(|w| w == ["--what", "env"]));
         assert!(ok.windows(2).any(|w| w == ["--year", "2024"]));
         assert!(ok.windows(2).any(|w| w == ["--data-root", "/d"]));
+    }
+
+    fn summary_of(items: Value) -> Value {
+        json!({"status": "omitted", "exit_code": 3, "counts": {}, "items": items})
+    }
+
+    #[test]
+    fn an_omission_exit_of_the_download_lets_the_job_go_on() {
+        let end = classify_exit("download", Some(EXIT_OMITTED), None, None);
+        assert_eq!(end, Ok(StepEnd::Omitted));
+    }
+
+    #[test]
+    fn a_failure_exit_of_the_download_names_the_failed_items_and_their_causes() {
+        let s = summary_of(json!({
+            "st.product": {"status": "failed", "reason": "provider unreachable"},
+            "ee.product": {"status": "omitted", "reason": "auth missing"},
+        }));
+        let err = classify_exit("download", Some(EXIT_FAILED), Some(&s), None).unwrap_err();
+        assert_eq!(err, "the download step failed: st.product: provider unreachable");
+    }
+
+    #[test]
+    fn any_other_failure_keeps_the_last_error_line_of_its_step() {
+        let err = classify_exit("ingest", Some(1), None, Some("boom".into())).unwrap_err();
+        assert_eq!(err, "the ingest step ended with code 1: boom");
+        // exit 3 is the download's omission only: for the ingest it is a plain failure
+        assert!(classify_exit("ingest", Some(EXIT_OMITTED), None, None).is_err());
+    }
+
+    #[test]
+    fn the_summary_line_of_the_download_is_kept_and_shown_in_the_result() {
+        let inner = Arc::new(Mutex::new(Inner { status: "running", ..Inner::default() }));
+        let emit: Emit = Arc::new(|_| {});
+        let line = format!(
+            "{SUMMARY_MARKER} {}",
+            json!({"status": "omitted", "exit_code": 3, "counts": {"omitted": 1}, "items": {"ee.p": {"status": "omitted", "reason": "auth missing"}}})
+        );
+        push_line(&inner, &emit, "download", "out", line);
+        let g = inner.lock().unwrap();
+        let result = result_of(&g);
+        assert_eq!(result["status"], "omitted");
+        assert_eq!(result["items"][0]["item"], "ee.p");
+        assert_eq!(result["items"][0]["reason"], "auth missing");
+    }
+
+    #[test]
+    fn a_summary_printed_by_another_step_is_not_the_downloads() {
+        let inner = Arc::new(Mutex::new(Inner::default()));
+        let emit: Emit = Arc::new(|_| {});
+        push_line(&inner, &emit, "ingest", "out", format!("{SUMMARY_MARKER} {{\"status\":\"x\"}}"));
+        assert!(inner.lock().unwrap().summary.is_none());
     }
 
     #[test]
