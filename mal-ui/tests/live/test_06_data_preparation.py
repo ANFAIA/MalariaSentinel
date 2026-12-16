@@ -18,7 +18,6 @@ def test_DA1_preparing_the_data_with_the_data_present_skips_the_download(w):
     When I press "Prepare data" without touching any option
     Then the download runs first, downloads nothing, and the ingest runs after it
     And the job ends as finished
-    And the region is ready for a simulation
     """
     given_workspace(w)
     given_present_region(w, REGION)
@@ -26,7 +25,6 @@ def test_DA1_preparing_the_data_with_the_data_present_skips_the_download(w):
     then_steps_ran(w, ["download", "ingest"])
     then_data_resumed(w, "worldpop.population")
     then_job_state_is(w, "finished", within=60)
-    then_region_ready(w, REGION)
 
 
 @pytest.mark.ui

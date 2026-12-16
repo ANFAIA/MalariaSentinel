@@ -219,10 +219,11 @@ pendiente de confirmar.
   When I press "Prepare data" without touching any option
   Then the download runs first, downloads nothing, and the ingest runs after it
   And the job ends as finished
-  And the region is ready for a simulation
   ```
   El escenario se ejecuta con el `malariasim` de prueba, que reconoce los datos presentes y registrados (el mismo
-  criterio que el CLI real: un fichero válido y registrado en el manifiesto no se vuelve a descargar).
+  criterio que el CLI real: un fichero válido y registrado en el manifiesto no se vuelve a descargar). Se quita la
+  línea «la región queda lista para una simulación»: el puente de configuración de la simulación usa el mismo
+  `malariasim`, y el de prueba no sabe responder a `abm`. Esa comprobación la cubre `DA12` con el CLI real.
 - **Motivo:** con el CLI honesto, una descarga que tiene que bajar algo sin red o sin credenciales no acaba
   `finished`. «Finished» pasa a significar que nada pedido falta. Preparar datos ya presentes y válidos salta la
   descarga y termina `finished`; esa es la reanudación que pide el autor. El `malariasim` real sobre
