@@ -172,4 +172,59 @@ que el trabajo termina.
 
 ## 8. Registro de cambios de la especificación
 
-(vacío)
+Las enmiendas siguientes cambian el texto de dos escenarios de la capa 1. Los escenarios de la sección 2 no se editan:
+el texto nuevo vive aquí, y los tests `[UI]` de `mal-ui/tests/live/test_06_data_preparation.py` lo siguen. Ambas
+enmiendas tienen la misma aprobación.
+
+Dirección aprobada por el autor (2026-12-16: "resuelve el problema de fondo de las descargas y la reanudación"); texto
+pendiente de confirmar.
+
+### 8.1 Enmienda 2026-12-16: DA7 (credenciales de Earth Engine ausentes)
+
+- **Escenario:** `DA7`.
+- **Antes:**
+  ```gherkin
+  Given a workspace without Earth Engine credentials
+  When I prepare the data of a region that needs them
+  Then the job ends as failed within 60 seconds
+  And the message says the credentials are missing
+  ```
+- **Después:**
+  ```gherkin
+  Given a workspace without Earth Engine credentials
+  When I prepare the data of a region that needs them
+  Then the job ends as finished_with_omissions within 60 seconds
+  And the omission names lc_class_fractions_100m and says the credentials are missing
+  ```
+  Si además algo falla de verdad, el trabajo acaba `failed` y nombra el paso y la causa. Sin credenciales y sin fallos,
+  acaba `finished_with_omissions` nombrando el dataset omitido.
+- **Motivo:** el CLI omite el dataset que necesita credenciales (código de salida 3) y no lo trata como un fallo. Antes
+  la app mostraba «finished» con los datos incompletos y la omisión se perdía. Un fallo (código 4) y una omisión son
+  desenlaces distintos, y el escenario original los mezclaba.
+
+### 8.2 Enmienda 2026-12-16: DA1 (preparar con datos ya presentes)
+
+- **Escenario:** `DA1`.
+- **Antes:**
+  ```gherkin
+  Given a valid workspace and the region accra-coastal-test
+  When I press "Prepare data" without touching any option
+  Then the download runs first and the ingest runs after it
+  And the job ends as finished
+  And the region is ready for a simulation
+  ```
+- **Después:**
+  ```gherkin
+  Given a valid workspace and the region accra-coastal-test whose data are present and valid
+  When I press "Prepare data" without touching any option
+  Then the download runs first, downloads nothing, and the ingest runs after it
+  And the job ends as finished
+  And the region is ready for a simulation
+  ```
+  El escenario se ejecuta con el `malariasim` de prueba, que reconoce los datos presentes y registrados (el mismo
+  criterio que el CLI real: un fichero válido y registrado en el manifiesto no se vuelve a descargar).
+- **Motivo:** con el CLI honesto, una descarga que tiene que bajar algo sin red o sin credenciales no acaba
+  `finished`. «Finished» pasa a significar que nada pedido falta. Preparar datos ya presentes y válidos salta la
+  descarga y termina `finished`; esa es la reanudación que pide el autor. El `malariasim` real sobre
+  `accra-coastal-test` no puede cumplir el texto original en el entorno de prueba: necesita red y credenciales, y no
+  hay datos de la región en el repositorio.

@@ -1290,6 +1290,26 @@ class UiDriver:
         """The job actions the screen enables ('prepare', 'download', 'ingest')."""
         return [k for k, on in self._data_snap()["enabled"].items() if on]
 
+    @traced("ui.data.seed_present")
+    def seed_present_region(self, region: str) -> None:
+        """The region's product is on disk, valid and registered (DA1): a download finds it present."""
+        import data_fixtures
+        data_fixtures.seed_present_region(Path(self._workspace), region)
+
+    def data_omitted(self) -> list:
+        """The items the download omitted, as the screen shows them: `[{item, reason}]`."""
+        from selenium.webdriver.common.by import By
+        out = []
+        for li in self._driver().find_elements(By.CSS_SELECTOR, '#data-app [aria-label="data omitted"] li'):
+            out.append({"item": li.get_attribute("data-item"), "reason": li.get_attribute("data-reason") or ""})
+        return out
+
+    def data_resumed(self) -> list:
+        """The items the download found present and did not download again (the screen's resumed list)."""
+        from selenium.webdriver.common.by import By
+        return [li.get_attribute("data-item")
+                for li in self._driver().find_elements(By.CSS_SELECTOR, '#data-app [aria-label="data resumed"] li')]
+
     def simulation_text_mentions(self, word: str) -> bool:
         text = self._driver().execute_script('const a = document.getElementById("app"); return a ? a.innerText : "";')
         return word.lower() in text.lower()

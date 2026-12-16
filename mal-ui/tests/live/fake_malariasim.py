@@ -3,20 +3,26 @@
 """A test double of `malariasim` for the data scenarios DA2-DA11 (plan mal-ui-datos, section 4).
 
 The application runs it as `<workspace>/.venv/bin/malariasim download|ingest ...` with the workspace as its current
-directory. It imitates the two commands the app runs; nothing else of the CLI.
+directory. It imitates the two commands the app runs, and the contract of `download` that the app reads (plan AC,
+docs/concepts/download): the exit codes 0 / 3 / 4 and the last line `MALARIASIM_DOWNLOAD_SUMMARY <json>`. Nothing else
+of the CLI. It is stdlib-only (the workspace's python is not the project's).
 
 * every call appends its argument list (a JSON array) to `calls.jsonl` in the workspace;
 * the behaviour comes from the file `fake.mode` in the workspace (default `ok`):
-  - `ok`: prints a line per step, with the epoch time of the printing (`[t=...]`), and succeeds;
+  - `ok`: prints a line per step, with the epoch time of the printing (`[t=...]`), and succeeds; the product of the
+    region is written unless it is already there and registered in the manifest, which the summary reports as
+    `present` (a resumed run, DA1);
   - `lines`: prints one line a second for ten seconds (DA5);
   - `hang`: prints one line, starts a child and a grandchild that sleep, and waits (DA6, DA8); the pids of the process
     and of the grandchild go to `job.pids`;
-  - `credentials`: the download refuses for missing Earth Engine credentials and exits 1 (DA7). The real CLI skips such
-    a dataset with a warning and exits 0: DA7 as written cannot tell the two apart (see the report of the change);
-  - `ingest-fails`: the download succeeds, the ingest exits 3 with a message on stderr (DA9);
-* `download` writes the minimal manifest `<output-dir>/<aoi>/manifest.json` and one product file of the region, so the
-  data are "there" after the step (DA9 checks they stay after a failed ingest);
+  - `credentials`: the download omits the 100 m artefact for missing Earth Engine credentials and exits 3 (DA7);
+  - `ingest-fails`: the download succeeds, the ingest exits 1 with a message on stderr (DA9);
+* `download` writes the minimal manifest `<output-dir>/<aoi>/manifest.json` (the entries the runner writes: a dataset
+  with its files) and one product file of the region;
 * `ingest` writes `<data-root>/<aoi>/ingest.json`.
+
+The fake emulates presence by name and registration; the content checks of a file are covered by the unit tests of
+mal-core (test_download_resume.py), not here.
 """
 from __future__ import annotations
 
@@ -26,6 +32,10 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+SUMMARY_MARKER = "MALARIASIM_DOWNLOAD_SUMMARY"
+PRODUCT_KEY = "worldpop_population"  # the manifest key of the product the fake writes
+PRODUCT_ITEM = "worldpop.population"  # its name in the summary (`dataset.output`)
 
 
 def option(argv: list[str], flag: str, default: str | None = None) -> str | None:
@@ -45,13 +55,23 @@ def mode_of(cwd: Path) -> str:
     return f.read_text().strip() if f.exists() else "ok"
 
 
+def _manifest(path: Path) -> dict:
+    return json.loads(path.read_text()) if path.exists() else {"datasets": {}}
+
+
+def _summary(items: dict, status: str, code: int) -> None:
+    counts = {k: 0 for k in ("downloaded", "present", "omitted", "failed", "not_requested")}
+    for info in items.values():
+        counts[info["status"]] += 1
+    payload = {"status": status, "exit_code": code, "counts": counts, "items": items}
+    print(f"{SUMMARY_MARKER} {json.dumps(payload, sort_keys=True)}", flush=True)
+
+
 def download(argv: list[str], cwd: Path, mode: str) -> int:
     aoi = option(argv, "--aoi", "ghana")
     out_root = Path(option(argv, "--output-dir", str(cwd / "data")))
+    aoi_dir = out_root / aoi
     say(f"download {aoi}: start")
-    if mode == "credentials":
-        print("Downloader 'lc_class_fractions_100m' requires Earth Engine credentials: they are missing", file=sys.stderr, flush=True)
-        return 1
     if mode == "hang":
         say("download: running (hang)")
         child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)"])
@@ -62,11 +82,31 @@ def download(argv: list[str], cwd: Path, mode: str) -> int:
         for i in range(1, 11):
             say(f"download: line {i}")
             time.sleep(1)
-    aoi_dir = out_root / aoi
+    if mode == "credentials":
+        # the real command skips the artefact with a warning and reports it: exit 3, nothing else is missing
+        message = "auth missing: Earth Engine credentials (earthengine authenticate)"
+        say(f"lc_class_fractions_100m for {aoi}: {message}; required for ABM: skipped")
+        _summary({"lc_class_fractions_100m": {"status": "omitted", "reason": message}}, "omitted", 3)
+        return 3
+
     aoi_dir.mkdir(parents=True, exist_ok=True)
-    (aoi_dir / f"{aoi}_population.tif").write_text("fake product\n")
-    (aoi_dir / "manifest.json").write_text(json.dumps({"aoi": aoi, "datasets": {"population": f"{aoi}_population.tif"}}, indent=2) + "\n")
-    say(f"download {aoi}: done")
+    product = aoi_dir / f"{aoi}_population.tif"
+    manifest_path = aoi_dir / "manifest.json"
+    manifest = _manifest(manifest_path)
+    registered = manifest.get("datasets", {}).get(PRODUCT_KEY, {}).get("files", {}).get(PRODUCT_KEY) == product.name
+    if registered and product.exists():
+        say(f"download {aoi}: {PRODUCT_ITEM} is already here and valid: nothing to download")
+        status = "present"
+    else:
+        product.write_text("fake product\n")
+        manifest.setdefault("datasets", {})[PRODUCT_KEY] = {
+            "type": "static", "format": "tif", "files": {PRODUCT_KEY: product.name},
+        }
+        manifest["expected_files"] = sorted({f for d in manifest["datasets"].values() for f in d["files"].values()})
+        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+        say(f"download {aoi}: done")
+        status = "downloaded"
+    _summary({PRODUCT_ITEM: {"status": status}}, "complete", 0)
     return 0
 
 
@@ -76,7 +116,7 @@ def ingest(argv: list[str], cwd: Path, mode: str) -> int:
     say(f"ingest {aoi}: start")
     if mode == "ingest-fails":
         print("ingest: the environment file is missing", file=sys.stderr, flush=True)
-        return 3
+        return 1
     aoi_dir = root / aoi
     aoi_dir.mkdir(parents=True, exist_ok=True)
     (aoi_dir / "ingest.json").write_text(json.dumps({"aoi": aoi, "what": option(argv, "--what", "all")}) + "\n")

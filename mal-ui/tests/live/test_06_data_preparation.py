@@ -11,18 +11,21 @@ from dsl import *  # noqa: F401,F403
 
 
 @pytest.mark.ui
-def test_DA1_preparing_the_data_runs_the_download_then_the_ingest(w):
-    """DA1: preparing the data runs the download and then the ingest
-    Given a valid workspace and the region accra-coastal-test
+def test_DA1_preparing_the_data_with_the_data_present_skips_the_download(w):
+    """DA1: preparing the data with the data already present and valid skips the download and finishes
+    (amendment of 2026-12-16, plan section 8; the layer-1 text of section 2 is not changed)
+    Given a valid workspace and the region accra-coastal-test whose data are present and valid
     When I press "Prepare data" without touching any option
-    Then the download runs first and the ingest runs after it
+    Then the download runs first, downloads nothing, and the ingest runs after it
     And the job ends as finished
     And the region is ready for a simulation
     """
-    given_workspace(w, real=True)
+    given_workspace(w)
+    given_present_region(w, REGION)
     when_prepare_data(w, given_data_options(w))
     then_steps_ran(w, ["download", "ingest"])
-    then_job_state_is(w, "finished", within=REAL_JOB_S)
+    then_data_resumed(w, "worldpop.population")
+    then_job_state_is(w, "finished", within=60)
     then_region_ready(w, REGION)
 
 
@@ -113,17 +116,18 @@ def test_DA6_stopping_a_job_ends_it_cleanly(w):
 
 
 @pytest.mark.ui
-def test_DA7_missing_earth_engine_credentials_fail_with_a_message_not_a_hang(w):
-    """DA7: missing Earth Engine credentials fail with a message, not a hang
+def test_DA7_missing_earth_engine_credentials_finish_with_the_omission_named(w):
+    """DA7: missing Earth Engine credentials finish with the omission named, not a hang
+    (amendment of 2026-12-16, plan section 8; the layer-1 text of section 2 is not changed)
     Given a workspace without Earth Engine credentials
     When I prepare the data of a region that needs them
-    Then the job ends as failed within 60 seconds
-    And the message says the credentials are missing
+    Then the job ends as finished_with_omissions within 60 seconds
+    And the omission names lc_class_fractions_100m and says the credentials are missing
     """
     given_workspace(w, mode="credentials")
     when_prepare_data(w, given_data_options(w))
-    then_job_state_is(w, "failed", within=60)
-    then_data_alert_says(w, "credentials")
+    then_job_state_is(w, "finished_with_omissions", within=60)
+    then_data_omits(w, "lc_class_fractions_100m", "credentials")
 
 
 @pytest.mark.ui

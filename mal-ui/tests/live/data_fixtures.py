@@ -77,6 +77,20 @@ def product_files(workspace: Path, aoi: str) -> list[str]:
     return sorted(p.name for p in d.iterdir()) if d.is_dir() else []
 
 
+def seed_present_region(workspace: Path, aoi: str) -> None:
+    """The product of `aoi` already on disk and registered in its manifest, as an earlier download leaves it (DA1): the
+    fake reports it `present` and writes nothing."""
+    d = workspace / "data" / aoi
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"{aoi}_population.tif").write_text("fake product\n")
+    (d / "manifest.json").write_text(json.dumps({
+        "aoi": aoi,
+        "datasets": {"worldpop_population": {"type": "static", "format": "tif",
+                                             "files": {"worldpop_population": f"{aoi}_population.tif"}}},
+        "expected_files": [f"{aoi}_population.tif"],
+    }, indent=2) + "\n")
+
+
 def make_real_workspace(root: Path, venv: Path, data_src: Path) -> Path:
     """The real malariasim as a workspace: `.venv` is the environment, `data` a WRITABLE copy of the data (the mount of
     the container is read-only and a download writes its manifest into it). An existing `data` folder is kept."""

@@ -627,6 +627,11 @@ def given_region_prepared_from_data_screen(w, region=REGION):
     then_job_state_is(w, "finished", within=REAL_JOB_S)
 
 
+def given_present_region(w, region=REGION):
+    """The region's data are on disk, valid and registered: an earlier download left them (DA1)."""
+    w.ui.seed_present_region(region)
+
+
 def when_prepare_data(w, options):
     w.ui.prepare_data(options)
 
@@ -708,6 +713,20 @@ def then_no_job_process_alive(w):
 
 def then_failed_step_is(w, step):
     assert w.ui.failed_step() == step
+
+
+def then_data_omits(w, item, cause):
+    """The download omitted `item` and the omission says `cause` (the screen's omitted list)."""
+    omitted = w.ui.data_omitted()
+    hit = [o for o in omitted if o["item"] == item]
+    assert hit, f"{item!r} is not among the omissions: {omitted}"
+    assert cause in hit[0]["reason"], f"the omission of {item!r} does not say {cause!r}: {hit[0]}"
+
+
+def then_data_resumed(w, item):
+    """The download found `item` present and did not download it again (the screen's resumed list)."""
+    resumed = w.ui.data_resumed()
+    assert item in resumed, f"{item!r} is not shown as resumed: {resumed}"
 
 
 def then_downloaded_files_kept(w, region):
