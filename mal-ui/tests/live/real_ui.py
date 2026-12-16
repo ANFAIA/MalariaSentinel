@@ -1296,6 +1296,28 @@ class UiDriver:
         import data_fixtures
         data_fixtures.seed_present_region(Path(self._workspace), region)
 
+    def region_ready(self, region: str) -> bool:
+        """The region's manifest registers files, and every registered file is on disk (what a download and an ingest
+        leave in the workspace)."""
+        return self._region_files(region) is not None
+
+    def region_debug(self, region: str) -> dict:
+        folder = Path(self._workspace) / "data" / region
+        manifest = folder / "manifest.json"
+        return {"folder": str(folder), "manifest": manifest.exists(), "files": self._region_files(region)}
+
+    def _region_files(self, region: str):
+        import json
+        manifest = Path(self._workspace) / "data" / region / "manifest.json"
+        if not manifest.exists():
+            return None
+        datasets = json.loads(manifest.read_text()).get("datasets", {})
+        names = [f for ds in datasets.values() for f in ds.get("files", {}).values()]
+        folder = manifest.parent
+        if not names or not all((folder / n).is_file() for n in names):
+            return None
+        return sorted(names)
+
     def data_omitted(self) -> list:
         """The items the download omitted, as the screen shows them: `[{item, reason}]`."""
         from selenium.webdriver.common.by import By

@@ -747,10 +747,10 @@ def then_workspace_is(w, path):
 
 
 def then_region_ready(w, region):
-    """The region can be simulated: a live simulation of it is created without an error."""
-    w.ui.open_simulation_screen()
-    w.ui.launch(given_options(w, region=region))
-    assert not w.ui.error_shown(), f"the simulation of {region} was refused: {w.ui.reason()}"
+    """The region's data are ready for a simulation: its manifest registers files and every one of them is on disk.
+    The check reads what the download and the ingest left in the workspace (the driver), so it holds for the test double
+    and for the real malariasim. The simulation itself is covered by DA12 with the real command."""
+    assert w.ui.region_ready(region), f"the data of {region} are not registered and on disk: {w.ui.region_debug(region)}"
 
 
 def then_simulation_does_not_say(w, word):

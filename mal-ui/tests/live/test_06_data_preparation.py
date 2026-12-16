@@ -11,20 +11,19 @@ from dsl import *  # noqa: F401,F403
 
 
 @pytest.mark.ui
-def test_DA1_preparing_the_data_with_the_data_present_skips_the_download(w):
-    """DA1: preparing the data with the data already present and valid skips the download and finishes
-    (amendment of 2026-12-16, plan section 8; the layer-1 text of section 2 is not changed)
-    Given a valid workspace and the region accra-coastal-test whose data are present and valid
+def test_DA1_preparing_the_data_runs_the_download_then_the_ingest(w):
+    """DA1: preparing the data runs the download and then the ingest
+    Given a valid workspace and the region accra-coastal-test
     When I press "Prepare data" without touching any option
-    Then the download runs first, downloads nothing, and the ingest runs after it
+    Then the download runs first and the ingest runs after it
     And the job ends as finished
+    And the region is ready for a simulation
     """
     given_workspace(w)
-    given_present_region(w, REGION)
     when_prepare_data(w, given_data_options(w))
     then_steps_ran(w, ["download", "ingest"])
-    then_data_resumed(w, "worldpop.population")
     then_job_state_is(w, "finished", within=60)
+    then_region_ready(w, REGION)
 
 
 @pytest.mark.ui
@@ -206,3 +205,20 @@ def test_DA12_after_preparing_the_data_the_simulation_can_be_launched(w):
     when_launch_live_simulation(w, given_options(w, region=REGION))
     then_day_is(w, 0)
     then_simulation_does_not_say(w, "download")
+
+
+@pytest.mark.ui
+def test_DA13_with_the_data_already_present_preparing_them_skips_the_download(w):
+    """DA13: with the data already present and valid, preparing them skips the download
+    (added 2026-12-16 at the author's request: a new scenario of plan section 2)
+    Given a valid workspace and the region accra-coastal-test whose data are present and valid
+    When I press "Prepare data" without touching any option
+    Then the download runs first, downloads nothing, and the ingest runs after it
+    And the job ends as finished
+    """
+    given_workspace(w)
+    given_present_region(w, REGION)
+    when_prepare_data(w, given_data_options(w))
+    then_steps_ran(w, ["download", "ingest"])
+    then_data_resumed(w, "worldpop.population")
+    then_job_state_is(w, "finished", within=60)
