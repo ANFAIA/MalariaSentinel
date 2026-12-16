@@ -616,11 +616,15 @@ def given_job_process(w, kind):
     w.ui.set_job_mode(kind)
 
 
+# the real download of a region reaches the network: its wait is longer than the fake's (the scenarios say no time)
+REAL_JOB_S = 900
+
+
 def given_region_prepared_from_data_screen(w, region=REGION):
     """A region whose data were prepared from the data screen, with the real malariasim (DA12)."""
     given_workspace(w, real=True)
     when_prepare_data(w, given_data_options(w, region=region))
-    then_job_state_is(w, "finished")
+    then_job_state_is(w, "finished", within=REAL_JOB_S)
 
 
 def when_prepare_data(w, options):
@@ -720,11 +724,12 @@ def then_workspace_asked(w):
 
 
 def then_workspace_is(w, path):
-    assert w.ui.workspace_path() == path, f"workspace is {w.ui.workspace_path()!r}, not {path!r}"
+    assert w.ui.workspace_path() == path, f"workspace is {w.ui.workspace_path()!r}, not {path!r}: {w.ui.workspace_debug()}"
 
 
 def then_region_ready(w, region):
     """The region can be simulated: a live simulation of it is created without an error."""
+    w.ui.open_simulation_screen()
     w.ui.launch(given_options(w, region=region))
     assert not w.ui.error_shown(), f"the simulation of {region} was refused: {w.ui.reason()}"
 

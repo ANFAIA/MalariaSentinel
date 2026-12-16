@@ -57,7 +57,7 @@ UI_OPS = (
     "adults_by_cell", "no_days_notice", "series_shown",
     # data preparation (plan mal-ui-datos, section 4): the data screen and the fake malariasim
     "workspace_fixture", "scratch_folder", "forget_workspace", "set_job_mode", "open_data_screen",
-    "open_simulation_screen", "set_workspace", "workspace_state", "workspace_path", "workspace_asked",
+    "open_simulation_screen", "set_workspace", "workspace_state", "workspace_path", "workspace_asked", "workspace_debug",
     "prepare_data", "download_data", "ingest_data", "stop_data_job", "wait_data_job_state",
     "commands_received", "data_alert", "log_lines_with_arrival", "job_processes_alive", "failed_step",
     "downloaded_files_kept", "actions_offered", "simulation_text_mentions",

@@ -243,6 +243,24 @@ DATA_ACTION = {"prepare": "prepare data", "download": "download data", "ingest":
 DATA_WAIT_S = 60
 
 
+def app_setting_file() -> Path:
+    """The saved workspace setting of the application (Tauri's configuration folder on Linux)."""
+    base = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config"))
+    return base / "org.anfaia.malui" / "workspace.json"
+
+
+def real_workspace() -> Path:
+    """The workspace of the real malariasim in the container (`MAL_UI_REAL_WORKSPACE` overrides it)."""
+    env = os.environ.get("MAL_UI_REAL_WORKSPACE")
+    if env:
+        return Path(env)
+    import data_fixtures
+    return data_fixtures.make_real_workspace(
+        DATA_FIXTURE_ROOT / "real-ws",
+        venv=Path(os.environ.get("MAL_UI_VENV", "/cache/venv")),
+        data_src=Path(os.environ.get("MAL_UI_DATA_SRC", "/data")))
+
+
 class UiDriver:
     """The real application through tauri-driver. Starts lazily on the first operation."""
 
@@ -267,6 +285,7 @@ class UiDriver:
                     break
                 except Exception:
                     time.sleep(0.2)
+        self._seed_workspace_setting()
         opts = webdriver.ChromeOptions()  # only a W3C capabilities container (see the F-1 spike)
         opts.set_capability("browserName", "wry")
         opts.set_capability("tauri:options", {"application": self._app})
@@ -274,6 +293,21 @@ class UiDriver:
         if self._start_url:
             self._d.get(self._start_url)
         return self._d
+
+    def _seed_workspace_setting(self) -> None:
+        """The saved workspace of the scenario, written before the first start of the application. A simulation
+        scenario starts with the real workspace; a data scenario (one that made a fixture) starts with none and
+        gives its own through the screen. The configuration folder is shared by a worker's scenarios, so it is reset
+        here, once per driver."""
+        if getattr(self, "_seeded", False):
+            return
+        self._seeded = True
+        setting = app_setting_file()
+        if getattr(self, "_fixture_made", False):
+            setting.unlink(missing_ok=True)
+        else:
+            setting.parent.mkdir(parents=True, exist_ok=True)
+            setting.write_text(json.dumps({"workspace": str(real_workspace())}) + "\n")
 
     def _quit_session(self) -> None:
         if self._d is not None:
@@ -1051,10 +1085,9 @@ class UiDriver:
     @traced("ui.data.workspace_fixture")
     def workspace_fixture(self, mode: str = "ok", real: bool = False) -> str:
         """The workspace of a scenario: the fake malariasim of `mode`, or the real checkout (`MAL_UI_REAL_WORKSPACE`)."""
+        self._fixture_made = True
         if real:
-            ws = os.environ.get("MAL_UI_REAL_WORKSPACE")
-            if not ws:
-                raise RuntimeError("MAL_UI_REAL_WORKSPACE is not set: DA1 and DA12 need the real malariasim")
+            ws = str(real_workspace())
             self._workspace = ws
             return ws
         import data_fixtures
@@ -1072,9 +1105,15 @@ class UiDriver:
     def forget_workspace(self) -> None:
         """Removes the saved workspace setting of the application (before the window opens)."""
         self._quit_session()
-        setting = Path.home() / ".config" / "org.anfaia.malui" / "workspace.json"
-        setting.unlink(missing_ok=True)
+        app_setting_file().unlink(missing_ok=True)
+        self._seeded = True  # a data scenario: the saved setting is not written again before the start
         self._driver()
+
+    def _data_field(self, label: str):
+        """An element of the Data screen by its aria-label: scoped to `#data-app`, because the simulation's launch form
+        has fields with the same labels (`region`, `data root`)."""
+        from selenium.webdriver.common.by import By
+        return self._driver().find_element(By.CSS_SELECTOR, f'#data-app [aria-label="{label}"]')
 
     def _data_snap(self) -> dict:
         s = self._driver().execute_script(_DATA_JS)
@@ -1086,7 +1125,7 @@ class UiDriver:
     @traced("ui.data.open_data_screen")
     def open_data_screen(self) -> None:
         self._click(self._by_label("data screen"))
-        self._when_present('[aria-label="data options"]', DATA_WAIT_S, "the data screen")
+        self._when_present('#data-app [aria-label="data options"]', DATA_WAIT_S, "the data screen")
 
     @traced("ui.data.open_simulation_screen")
     def open_simulation_screen(self) -> None:
@@ -1096,30 +1135,50 @@ class UiDriver:
     def set_workspace(self, path: str) -> None:
         """Gives the workspace through the screen: the folder is typed and accepted or refused (DA10, DA11)."""
         self.open_data_screen()
-        field = self._by_label("workspace path")
+        field = self._data_field("workspace path")
         field.clear()
         field.send_keys(path)
-        self._click(self._by_label("set workspace"))
+        self._click(self._data_field("set workspace"))
         end = time.monotonic() + DATA_WAIT_S
         while time.monotonic() < end:
             s = self._data_snap()
-            if s["alert"] is not None or (s["workspace"] or {}).get("state") == "ok":
+            # accepted (the folder shows as the workspace) or refused (an alert that names the workspace option: an
+            # alert left by an earlier step does not count)
+            if (s["workspace"] or {}).get("state") == "ok":
+                return
+            if s["alert"] is not None and s["alert"]["option"] == "workspace":
                 return
             time.sleep(POLL_S)
         raise TimeoutError("the workspace was neither accepted nor refused")
 
+    def _workspace_loaded(self) -> dict:
+        """The data screen's workspace as the application loaded it: the page reads it asynchronously after it opens,
+        so a read right after a (re)start waits for it."""
+        end = time.monotonic() + DATA_WAIT_S
+        while True:
+            s = self._data_snap()
+            if (s["workspace"] or {}).get("state") in ("ok", "missing") or time.monotonic() >= end:
+                return s
+            time.sleep(POLL_S)
+
+    def workspace_debug(self) -> dict:
+        """What the screen and the saved setting say (for the message of a failed workspace check)."""
+        setting = app_setting_file()
+        return {"screen": self._data_snap()["workspace"],
+                "setting": setting.read_text() if setting.exists() else None}
+
     def workspace_state(self) -> str | None:
-        ws = self._data_snap()["workspace"]
+        ws = self._workspace_loaded()["workspace"]
         return ws["state"] if ws else None
 
     def workspace_path(self) -> str | None:
-        ws = self._data_snap()["workspace"]
+        ws = self._workspace_loaded()["workspace"]
         if not ws or ws["state"] != "ok":
             return None
         return ws["text"].removeprefix("Workspace:").strip()
 
     def workspace_asked(self) -> bool:
-        return bool(self._data_snap()["asked"])
+        return bool(self._workspace_loaded()["asked"])
 
     def data_alert(self) -> dict | None:
         """The visible alert of the data screen (`reason`, `option`); a failed job's reason when no alert is shown."""
@@ -1131,32 +1190,30 @@ class UiDriver:
         return None
 
     def _fill_data(self, options: dict) -> None:
-        self._driver().execute_script('document.querySelector(\'[aria-label="advanced options"]\').open = true;')
+        self._driver().execute_script('document.querySelector(\'#data-app [aria-label="advanced options"]\').open = true;')
         for key, label in DATA_FIELD.items():
             if key not in options:
                 continue
             value = options[key]
-            el = self._by_label(label)
-            if key == "ingest_scope":
-                from selenium.webdriver.support.ui import Select
-                Select(el).select_by_value(str(value))
-            else:
-                el.clear()
-                el.send_keys(str(value))
+            el = self._data_field(label)
+            el.clear()
+            el.send_keys(str(value))
 
     def _start_data(self, action: str, options: dict) -> None:
         self._data_observe()
-        before = len([line for line in self._data_snap()["lines"] if line["stream"] == "app"])
+        # a job that started is recognised by a change of the log (a new job clears it) or of the status: the lines of an
+        # earlier job may still be on the screen, so a count of them proves nothing
+        before = self._data_snap()
         self._fill_data(options)
-        self._click(self._by_label(DATA_ACTION[action]))
+        self._click(self._data_field(DATA_ACTION[action]))
         end = time.monotonic() + DATA_WAIT_S
         while time.monotonic() < end:
             s = self._data_snap()
-            started = len([line for line in s["lines"] if line["stream"] == "app"]) > before
+            started = s["lines"] != before["lines"] or s["status"] != before["status"]
             if s["alert"] is not None or started:
                 return
             time.sleep(POLL_S)
-        raise TimeoutError(f"the {action} data job neither started nor was refused")
+        raise TimeoutError(f"the {action} data job neither started nor was refused; screen: {self._data_snap()}")
 
     @traced("ui.data.prepare")
     def prepare_data(self, options: dict) -> None:
@@ -1172,7 +1229,7 @@ class UiDriver:
 
     @traced("ui.data.stop")
     def stop_data_job(self) -> None:
-        self._click(self._by_label("stop data job"))
+        self._click(self._data_field("stop data job"))
 
     def data_job_state(self) -> dict | None:
         return self._data_snap()["status"]
@@ -1193,7 +1250,14 @@ class UiDriver:
         return status["failed"] if status else None
 
     def commands_received(self) -> list:
-        """The argument lists of the steps the last job ran, read from the lines the screen shows (`$ <command>`)."""
+        """The argument lists of the steps the last job ran, read from the lines the screen shows (`$ <command>`).
+        A job still running is waited for (a real download takes minutes): its later steps are not on the screen yet."""
+        end = time.monotonic() + 900
+        while time.monotonic() < end:
+            status = self.data_job_state()
+            if not status or status["state"] != "running":
+                break
+            time.sleep(POLL_S)
         out = []
         for line in self._data_snap()["lines"]:
             if line["stream"] == "app" and line["text"].startswith("$ "):

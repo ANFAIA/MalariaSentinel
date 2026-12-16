@@ -75,3 +75,17 @@ def product_files(workspace: Path, aoi: str) -> list[str]:
     """The files of a region under the workspace data folder (what `download` wrote)."""
     d = workspace / "data" / aoi
     return sorted(p.name for p in d.iterdir()) if d.is_dir() else []
+
+
+def make_real_workspace(root: Path, venv: Path, data_src: Path) -> Path:
+    """The real malariasim as a workspace: `.venv` is the environment, `data` a WRITABLE copy of the data (the mount of
+    the container is read-only and a download writes its manifest into it). An existing `data` folder is kept."""
+    root.mkdir(parents=True, exist_ok=True)
+    dot_venv = root / ".venv"
+    if not dot_venv.exists():
+        dot_venv.symlink_to(venv)
+    data = root / "data"
+    if not data.exists() and data_src.is_dir():
+        shutil.copytree(data_src, data, symlinks=False)
+    data.mkdir(exist_ok=True)
+    return root

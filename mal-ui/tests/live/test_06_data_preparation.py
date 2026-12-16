@@ -22,7 +22,7 @@ def test_DA1_preparing_the_data_runs_the_download_then_the_ingest(w):
     given_workspace(w, real=True)
     when_prepare_data(w, given_data_options(w))
     then_steps_ran(w, ["download", "ingest"])
-    then_job_state_is(w, "finished")
+    then_job_state_is(w, "finished", within=REAL_JOB_S)
     then_region_ready(w, REGION)
 
 
