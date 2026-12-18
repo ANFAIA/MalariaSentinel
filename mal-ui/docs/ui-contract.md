@@ -278,7 +278,7 @@ tal como aparece en el formulario (`years`, `region`, `ingest scope`, `workspace
 
 | Comando | Argumentos | Respuesta |
 |---|---|---|
-| `data_workspace` | `{}` | `{ok:true, workspace, source, candidate, error}`: la carpeta guardada (solo si es válida), de dónde sale `malariasim` (`environment`, `workspace` o `path`), un candidato sugerido y el motivo por el que la guardada no vale |
+| `data_workspace` | `{}` | `{ok:true, workspace, source, candidate, error, embedded, data_root}`: la carpeta guardada (solo si es válida), de dónde sale `malariasim` (`environment`, `workspace`, `embedded` o `path`), un candidato sugerido, el motivo por el que la guardada no vale, `embedded` (la app ejecuta su propio Python: no se pide carpeta) y `data_root` (la carpeta de datos que usan los trabajos y la simulación) |
 | `data_set_workspace` | `{path}` | `{ok:true, workspace}`; si la carpeta no tiene `.venv/bin/malariasim`, `{ok:false, reason:"no malariasim in <carpeta>: expected …", option:"workspace"}` y no se guarda nada |
 | `data_prepare` | `{options}` | `{ok:true, status:"running", steps:["download","ingest"]}`, o rechazo con la opción |
 | `data_download` / `data_ingest` | `{options}` | igual, con un solo paso |
