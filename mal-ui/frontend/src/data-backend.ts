@@ -36,12 +36,15 @@ export interface DataState {
   log: DataLine[];
 }
 
-/** `data_workspace`: the saved workspace (when valid), where `malariasim` comes from, a candidate, and why the saved one fails. */
+/** `data_workspace`: the saved workspace (when valid), where `malariasim` comes from, a candidate, and why the saved one fails.
+ * `embedded`: the application runs its own Python (no folder is asked for); `data_root`: the folder the data are kept in. */
 export interface WorkspaceInfo {
   workspace: string | null;
   source: string | null;
   candidate: string | null;
   error: string | null;
+  embedded: boolean;
+  data_root: string | null;
 }
 
 /** `{kind:"state"}` (a state without its log) and `{kind:"line"}` (one line of the output). */
@@ -127,6 +130,9 @@ export interface MockDataConfig {
   /** The workspace the mock reports; null = none saved, with this error and candidate. */
   workspace?: string | null;
   candidate?: string | null;
+  /** The application runs its embedded Python (no workspace is needed); the data root it reports. */
+  embedded?: boolean;
+  dataRoot?: string | null;
   /** Lines each step prints (the mock prints them with `tickMs` between them). */
   lines?: string[];
   tickMs?: number;
@@ -156,16 +162,21 @@ export class MockDataBackend implements DataBackend {
       failStep: config.failStep ?? null,
       omit: config.omit ?? null,
       present: config.present ?? [],
+      embedded: config.embedded ?? false,
+      dataRoot: config.dataRoot ?? null,
     };
   }
 
   async workspace(): Promise<WorkspaceInfo> {
     this.calls.push({ op: "workspace" });
+    const embedded = this.#config.embedded;
     return {
       workspace: this.#config.workspace,
-      source: this.#config.workspace ? "workspace" : null,
+      source: this.#config.workspace ? "workspace" : embedded ? "embedded" : null,
       candidate: this.#config.candidate,
-      error: this.#config.workspace ? null : "a workspace is needed: choose the folder of the repository",
+      error: this.#config.workspace || embedded ? null : "a workspace is needed: choose the folder of the repository",
+      embedded,
+      data_root: this.#config.dataRoot,
     };
   }
 
