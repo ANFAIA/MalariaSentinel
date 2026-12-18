@@ -1,5 +1,7 @@
 # La app MalariaSentinel prepara los datos: workspace, descarga e ingesta desde una pantalla
 
+Adición del 2026-12-18: escenarios `DA14`–`DA16` (sección 2, al final; el Python embebido de la app), sin enmienda de los anteriores.
+
 Plan EGM + ATDD. La capa 1 (escenarios `DA1`–`DA13`) la aprueba el autor y queda congelada; solo cambia por una
 enmienda registrada en la sección 8. `DA13` se añadió el 2026-12-16 a petición del autor, como escenario nuevo. Los escenarios usan el prefijo `DA` para no chocar con los `L` de
 `abm-en-directo.md`.
@@ -137,6 +139,36 @@ Además, estos comportamientos cuelgan de los escenarios anteriores y no necesit
   del autor, cubierta por `DA8` y por los escenarios de `abm-en-directo.md`).
 - Reanudar una descarga interrumpida: `DA9` comprueba que lo descargado se conserva; la reanudación es la del CLI.
 
+Adición del 2026-12-18 (escenarios nuevos, no enmiendas): la app instalada ejecuta su propio Python, con `mal-core`,
+`mal-commonlib` y sus dependencias dentro del bundle. Sin workspace, la pantalla «Datos» no pide ninguna carpeta y los
+datos van a la carpeta de datos de la app. Tests `[UI]` en `mal-ui/tests/live/test_07_embedded_python.py`.
+
+```gherkin
+Scenario DA14: with the application freshly installed and no workspace, preparing the data works
+  Given the application as installed, with no saved workspace
+  And the region accra-coastal-test whose data are present and valid in the data folder of the user
+  When I press "Prepare data" without touching any option
+  Then the data screen does not ask for any folder
+  And the download runs first and the ingest runs after it
+  And the job ends as finished
+  And the region is ready in the data folder of the user
+
+Scenario DA15: the application shows the configuration of the simulation without any workspace
+  Given the application as installed, with no saved workspace
+  When I open the simulation of the region accra-coastal-test
+  Then the simulation is created at day 0
+  And no message says that malariasim or a workspace is missing
+
+Scenario DA16: with a user data root, what is downloaded stays there and the simulation finds it
+  Given the application as installed, with no saved workspace
+  And a data root of the user
+  When I prepare the data of the region accra-coastal-test with that data root, its data present and valid
+  Then the region is ready in that data root
+  When I launch the live simulation of that region
+  Then the simulation is created at day 0
+  And it does not say that the download has to be run first
+```
+
 ## 3. Vocabulario DSL (capa 2)
 
 ```
@@ -184,6 +216,8 @@ Los tests `[UI]` de `mal-ui/tests/live/test_06_data_preparation.py` siguen el te
 - `DA1`: no se enmendó. Su texto de la sección 2 es el vigente; se ejecuta con el `malariasim` de prueba en modo de
   descarga desde cero, y la comprobación de «la región queda lista» se hace en el driver sobre lo registrado.
 - `DA13`: añadido el 2026-12-16 a petición del autor (escenario nuevo en la sección 2, no una enmienda).
+- `DA14`–`DA16`: añadidos el 2026-12-18 (Python embebido; escenarios nuevos en la sección 2, no enmiendas). Sus tests
+  `[UI]` no se han ejecutado: el contenedor no tiene todavía el Python embebido (mal-ui/README.md, sección Release).
 
 Dirección aprobada por el autor (2026-12-16: "resuelve el problema de fondo de las descargas y la reanudación").
 
