@@ -1,0 +1,38 @@
+# Dependencies of the embedded Python of the app (mal-ui/release/stage-python.sh): what `malariasim abm
+# --print-engine-config`, `download` and `ingest` import, run and call. Versions come from uv.lock (the constraints
+# file the staging script exports from it). Not here, on purpose: pytest and its plugins (mal-core declares them as
+# runtime dependencies by mistake), torch, marimo, polars, jupyter, sympy, matplotlib and the test suites.
+#
+# earthengine-api is not declared by mal-commonlib, yet mal_commonlib.data.loaders.dynamic_world and
+# mal_commonlib.data.era5_earthengine import `ee`: it is listed here until mal-commonlib declares it.
+
+# mal-commonlib (its declared dependencies)
+numpy>=2.5.0
+pandas>=3.0.3
+rasterio>=1.5.0
+rioxarray>=0.22.0
+scipy>=1.18.0
+pydantic>=2.7
+pyproj>=3.6
+shapely>=2.0
+geopandas>=0.14
+cdsapi>=0.7
+earthaccess>=0.12
+requests>=2.32
+h5py>=3.10
+pyhdf>=0.11
+planetary-computer>=1.0
+pystac-client>=0.8
+netcdf4>=1.7.4
+pyarrow>=15.0.0
+pyogrio>=0.9.0
+pyyaml>=6.0
+duckdb>=1.5.5
+
+# Not listed: fiona (declared by mal-commonlib, imported nowhere; geopandas writes through pyogrio).
+
+# mal-core (its declared dependencies, without pytest)
+typer>=0.12
+
+# not declared by mal-commonlib, imported by its loaders
+earthengine-api==1.7.48
