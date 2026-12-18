@@ -195,6 +195,8 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
                 .path()
                 .app_data_dir()
                 .unwrap_or_else(|_| std::env::temp_dir().join("malariasentinel-data"));
+            // the jobs and the bridge run in this folder: it must exist before the first launch (a first start has none)
+            let _ = std::fs::create_dir_all(&app_dir);
             let embedded = app
                 .path()
                 .resource_dir()
