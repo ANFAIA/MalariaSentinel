@@ -193,6 +193,17 @@ jobs:
       - name: Stage the engine next to the app
         run: mal-ui/release/stage-engine.sh "$RUNNER_TEMP/engine-build" mal-ui/src-tauri/target/engine-staging
 
+      # The embedded Python (mal-ui/release/stage-python.sh): mal_core and mal_commonlib with their dependencies, run by the
+      # app with no workspace. uv is pinned to the version the staging was checked with; the interpreter is a
+      # python-build-standalone build of uv, in a cache of this job (not the runner's Python).
+      - name: Stage the Python (embedded in the app)
+        run: |
+          PY=$(command -v python3 || command -v python)
+          "$PY" -m pip install --user --quiet uv==0.12.5
+          # the user's scripts folder (Unix; the Windows runner needs its own folder here: not verified yet)
+          export PATH="$("$PY" -m site --user-base)/bin:$PATH"
+          mal-ui/release/stage-python.sh mal-ui/src-tauri/target/python-staging
+
       - name: Frontend (tests and bundle)
         working-directory: mal-ui/frontend
         run: |
@@ -318,8 +329,8 @@ jobs:
             for f in dist/*; do echo "- \`$(basename "$f")\`"; done
             echo
             echo "Not signed yet: macOS (Gatekeeper) and Windows (SmartScreen) warn on first launch."
-            echo "The engine library is inside each bundle; the app needs the Python workspace for the configuration"
-            echo "bridge and the data (mal-ui/README.md, section Release)."
+            echo "The engine library and the Python that runs malariasim are inside each bundle: the app needs no workspace"
+            echo "(mal-ui/README.md, section Release)."
           } > "$NOTES"
           PRERELEASE=()
           if [[ "$VERSION" == *-* ]]; then PRERELEASE=(--prerelease); fi
