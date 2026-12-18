@@ -14,6 +14,7 @@ fn real_bridge() -> Option<PythonBridge> {
         command: command.split_whitespace().map(str::to_string).collect(),
         data_root: std::env::var_os("MAL_UI_DATA_ROOT").map(PathBuf::from),
         workdir: None,
+        embedded: false,
     })
 }
 

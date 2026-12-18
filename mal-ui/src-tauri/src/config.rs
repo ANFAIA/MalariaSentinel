@@ -219,6 +219,8 @@ pub struct PythonBridge {
     pub command: Vec<String>,
     pub data_root: Option<PathBuf>,
     pub workdir: Option<PathBuf>,
+    /// The command is the embedded Python of the bundle: it runs with its own environment (`workspace::configure_embedded`).
+    pub embedded: bool,
 }
 
 impl PythonBridge {
@@ -228,13 +230,14 @@ impl PythonBridge {
     pub fn from_env() -> Self {
         let env = std::env::var("MAL_UI_MALARIASIM").ok();
         let ws = crate::workspace::detect(&crate::workspace::candidate_starts());
-        let command = crate::workspace::resolve(env.as_deref(), ws.as_deref(), &crate::workspace::path_dirs())
+        let command = crate::workspace::resolve(env.as_deref(), ws.as_deref(), None, &crate::workspace::path_dirs())
             .map(|r| r.command)
             .unwrap_or_else(|_| vec!["malariasim".to_string()]);
         PythonBridge {
             command,
             data_root: std::env::var_os("MAL_UI_DATA_ROOT").map(PathBuf::from),
             workdir: ws,
+            embedded: false,
         }
     }
 
@@ -274,6 +277,9 @@ impl PythonBridge {
 impl ConfigProvider for PythonBridge {
     fn engine_config(&self, options: &Value) -> Result<Value, LaunchError> {
         let mut cmd = Command::new(&self.command[0]);
+        if self.embedded {
+            crate::workspace::configure_embedded(&mut cmd);
+        }
         cmd.args(&self.command[1..]).args(self.args(options));
         if let Some(dir) = &self.workdir {
             cmd.current_dir(dir);
@@ -330,16 +336,14 @@ impl ConfigProvider for WorkspaceBridge {
             .workspace
             .resolve()
             .map_err(|reason| LaunchError::new(reason, None))?;
-        // The data the Data screen prepares live in `<workspace>/data`: that is where the simulation reads them, unless the
-        // environment says otherwise (DA12). The form's own data root, when given, still wins (`args`).
-        let workdir = self.workspace.workspace();
-        let data_root = std::env::var_os("MAL_UI_DATA_ROOT")
-            .map(PathBuf::from)
-            .or_else(|| workdir.as_ref().map(|ws| ws.join("data")));
+        // The data the Data screen prepares live in the data root of the workspace or of the application: that is where
+        // the simulation reads them, unless the environment says otherwise (DA12). The form's own data root still wins.
+        let data_root = self.workspace.data_root();
         PythonBridge {
             command: resolved.command,
             data_root,
-            workdir,
+            workdir: self.workspace.workdir(),
+            embedded: resolved.source == crate::workspace::Source::Embedded,
         }
         .engine_config(options)
     }
@@ -355,6 +359,7 @@ mod tests {
             command: vec!["malariasim".into()],
             data_root: None,
             workdir: None,
+            embedded: false,
         };
         let a = b.args(&json!({"region":"accra-coastal-test","seed":1,"days":30,"threads":1,"population_limit":50,"n_rollouts":1}));
         assert!(
@@ -378,6 +383,7 @@ mod tests {
             command: vec!["malariasim".into()],
             data_root: None,
             workdir: None,
+            embedded: false,
         }
         .args(&json!({"region": "ghana", "threads": 4, "population_limit": 0}));
         assert!(
@@ -401,6 +407,7 @@ mod live_flags_tests {
             command: vec!["malariasim".into()],
             data_root: data_root.map(PathBuf::from),
             workdir: None,
+            embedded: false,
         }
     }
 

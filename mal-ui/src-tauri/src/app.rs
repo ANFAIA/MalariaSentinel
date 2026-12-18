@@ -189,12 +189,26 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
                 .path()
                 .app_config_dir()
                 .unwrap_or_else(|_| std::env::temp_dir().join("malariasentinel"));
-            let workspace = Arc::new(WorkspaceState::new(
-                &config_dir,
-                std::env::var("MAL_UI_MALARIASIM").ok(),
-                workspace::path_dirs(),
-                workspace::candidate_starts(),
-            ));
+            // The embedded Python of the bundle (resources/python) and the folder of the app's own data: the data root of
+            // an installed app is `<app data>/data`, since the bundle is read-only (mal-ui/README.md, section Release).
+            let app_dir = app
+                .path()
+                .app_data_dir()
+                .unwrap_or_else(|_| std::env::temp_dir().join("malariasentinel-data"));
+            let embedded = app
+                .path()
+                .resource_dir()
+                .ok()
+                .map(|dir| dir.join(workspace::EMBEDDED_DIR));
+            let workspace = Arc::new(
+                WorkspaceState::new(
+                    &config_dir,
+                    std::env::var("MAL_UI_MALARIASIM").ok(),
+                    workspace::path_dirs(),
+                    workspace::candidate_starts(),
+                )
+                .with_embedded(embedded, app_dir),
+            );
             // The engine's constants: the bundle's copy, else the workspace's (unless the user set the variable).
             if std::env::var_os("MAL_MODEL_CONSTANTS").is_none() {
                 if let Some(p) = abi::model_constants_path(packaged.as_deref(), workspace.workspace().as_deref()) {
