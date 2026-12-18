@@ -21,16 +21,34 @@ What the module holds, and where each thing belongs:
 """
 from __future__ import annotations
 
+import os
 import pathlib
 from dataclasses import dataclass, field
 
+
+def _env_path(name: str, default: pathlib.Path) -> pathlib.Path:
+    """The folder named by the environment variable, or the default (an installed bundle has no repository)."""
+    value = os.environ.get(name, "").strip()
+    return pathlib.Path(value).expanduser() if value else default
+
+
+def _ensure_dir(path: pathlib.Path) -> None:
+    """Creates the folder when it can: the folders of an installed bundle are read-only, so a failure is not an error."""
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+
+
 # --- Paths ---
+# MAL_DATA_ROOT: the data root (the folder that holds <aoi>/manifest.json); MAL_RUNS_DIR: the run outputs. The
+# embedded Python of the app sets both (mal-ui/README.md, section Release); a checkout uses the repository's folders.
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
-DATA_DIR = REPO_ROOT / "data"
+DATA_DIR = _env_path("MAL_DATA_ROOT", REPO_ROOT / "data")
 PAPERS_DIR = REPO_ROOT / "papers"
 TERRAIN_DIR = REPO_ROOT / "terrain"
-RUNS_DIR = REPO_ROOT / "runs"
-RUNS_DIR.mkdir(exist_ok=True)
+RUNS_DIR = _env_path("MAL_RUNS_DIR", REPO_ROOT / "runs")
+_ensure_dir(RUNS_DIR)
 
 # --- Datasets (under data/) ---
 DATA_REGIONS = {
@@ -45,7 +63,7 @@ SRTM_DEM = TERRAIN_DIR / "srtm_maps/ghana_idit/SRTMGL1_-2.97_0.79_4.69_9.79.tif"
 OCCURRENCE = DATA_DIR / "ghana_idit/occurrence.txt"
 RUNS = RUNS_DIR
 LAYER_DIR = RUNS / "layers"
-LAYER_DIR.mkdir(exist_ok=True)
+_ensure_dir(LAYER_DIR)
 STACK_CACHE = RUNS / "env_stack.npz"
 
 # --- AOI & grid (from the SRTM DEM bounds; metres, not degrees) ---
