@@ -2,12 +2,13 @@
 // <canvas> in the live page. Pure parts first (palette, scales, layout: unit-tested with Node), then the drawing, which
 // takes a 2D context and nothing else from the DOM. No external library and no CDN.
 //
-// The rules copied from the GIF: adults per km2 on a FIXED log scale (1 to 1 000 000 per km2, viridis); the breeding
+// The rules copied from the GIF: adults per km2 on a FIXED log scale (1 to 1 000 000 per km2, the sequential ramp of palette.ts); the breeding
 // water as a second map of the same extent (share of wet pools per cell, cells with immatures marked); the weather
 // strip (rain bars, temperature line); the population curves on a log axis; in the transmission view the human SEIR,
 // the bites of the day and the infectious females. Individuals are drawn when the view holds few cells (see zoomLevel).
 
 import type { Detail, DetailMosquito, DetailPool, Layers, MapCell, Summary } from "./backend.ts";
+import { alpha, CATEGORY, mixHex, OKABE_ITO, PATTERN, rampColor, SCENE, SERIES_SCENE } from "./palette.ts";
 
 /** The most cells in view for which the page draws the individuals (the engine reads them for at most this many). */
 export const DETAIL_MAX_CELLS = 36;
@@ -25,56 +26,42 @@ export function zoomLevel(cellCount: number): Level {
 export type Modality = "base" | "transmission";
 
 // ---------------------------------------------------------------------------------------------
-// Palette (the GIF's tokens, viz.cpp / viz_common.cpp / viz_tx.cpp)
+// Palette: every colour comes from palette.ts (the one place); PAL names the roles the drawing uses.
 
 export const PAL = {
-  bg: "#0d0f13",
-  panel: "#171a20",
-  panelBorder: "#303642",
-  text: "#e4e7ee",
-  dim: "#949ba8",
-  land: "#3a3e46",
-  grid: "rgba(46, 49, 58, 0.9)",
-  cellLine: "rgba(72, 77, 87, 0.8)",
-  sandDry: "#dec48c",
-  wet: "#1e78d2",
-  imm: "#ff9628",
-  adult: "#ffd680",
-  egg: "#ffaa28",
-  larva: "#3cc878",
-  pupa: "#e650b4",
-  rain: "rgba(70, 130, 220, 0.75)",
-  temp: "#ff785a",
-  hostSeek: "#ffbe3c",
-  bloodFed: "#be6ef0",
-  gravid: "#ff3ca0",
-  infectious: "#ff2828",
-  male: "#e2dccd",
-  outline: "#0a0a0c",
-  seirS: "#7896c8",
-  seirE: "#ebb43c",
-  seirI: "#dc3c3c",
-  seirR: "#5abe78",
-  biteHuman: "#ffd25a",
-  biteAnimal: "#a0c85a",
-  incidence: "#ff9650",
+  bg: SCENE.bg,
+  panel: SCENE.panel,
+  panelBorder: SCENE.panelBorder,
+  text: SCENE.text,
+  dim: SCENE.dim,
+  land: SCENE.empty,
+  cellLine: SCENE.cellLine,
+  frame: SCENE.frame,
+  cluster: SCENE.cluster,
+  white: SCENE.white,
+  outline: OKABE_ITO.black,            // the black contour of the symbols
+  imm: SCENE.white,                    // the immature dot of a pool: white with a black contour
+  wet: CATEGORY.wetPool,
+  dryPool: CATEGORY.dryPool,
+  swarm: CATEGORY.swarm,
+  bite: CATEGORY.bite,
+  flight: CATEGORY.flight,
+  hostSeek: CATEGORY.femaleHostSeeking,
+  bloodFed: CATEGORY.femaleBloodFed,
+  gravid: CATEGORY.femaleGravid,
+  male: CATEGORY.male,
+  infectious: CATEGORY.infectious,
+  seirS: CATEGORY.personS,
+  seirE: CATEGORY.personE,
+  seirI: CATEGORY.personI,
+  seirR: CATEGORY.personR,
+  adult: SERIES_SCENE.adults,
+  egg: SERIES_SCENE.eggs,
+  larva: SERIES_SCENE.larvae,
+  pupa: SERIES_SCENE.pupae,
+  rain: SERIES_SCENE.rain,
+  temp: SERIES_SCENE.temp,
 } as const;
-
-// Viridis (colour-blind safe), five stops, as in viz.cpp.
-const VIRIDIS: [number, number, number][] = [
-  [68, 1, 84], [59, 82, 139], [33, 145, 140], [94, 201, 98], [253, 231, 37],
-];
-
-const mix = (a: readonly number[], b: readonly number[], t: number): string => {
-  const c = a.map((v, i) => Math.round(v + (b[i]! - v) * t));
-  return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
-};
-
-export function viridis(t: number): string {
-  const x = Math.min(1, Math.max(0, t)) * 4;
-  const i = Math.min(3, Math.floor(x));
-  return mix(VIRIDIS[i]!, VIRIDIS[i + 1]!, x - i);
-}
 
 /** The fixed log scale of the density map: decades of adults per km2, 1 to 1e6 (kDensLoDec = 0, kDensHiDec = 6). */
 export const DENSITY_DECADES = 6;
@@ -88,12 +75,7 @@ export function densityT(perKm2: number): number {
 /** The colour of a cell with `adults` on `cellKm2` km2; null for a cell without adults (the basemap shows). */
 export function densityColor(adults: number, cellKm2: number): string | null {
   if (adults <= 0 || cellKm2 <= 0) return null;
-  return viridis(densityT(adults / cellKm2));
-}
-
-/** The colour of a share of wet pools: dry pools are pale sand, wet pools a strong blue (the GIF's two states). */
-export function wetColor(share: number): string {
-  return mix([222, 196, 140], [30, 120, 210], Math.min(1, Math.max(0, share)));
+  return rampColor(densityT(adults / cellKm2));
 }
 
 /** Decade label of the density scale: 1, 10, 100, 1k, 10k, 100k, 1M (fmt_decade of viz.cpp). */
@@ -195,24 +177,28 @@ export function drawDensity(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, cell
 /** The breeding-water map of the base view: share of wet pools per cell; a dot where the cell holds immatures. */
 /** The wet share of a cell as a colour of one blue ramp: 0 = pale, 1 = intense. */
 export function waterColor(share: number): string {
-  return mix([219, 233, 247], [8, 48, 107], Math.min(1, Math.max(0, share)));
+  return rampColor(Math.min(1, Math.max(0, share)));
 }
 
 /** The breeding-water map of the base view: the blue of each cell is its share of wet pools; no pools = dark grey. */
 export function drawWater(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, layers: Layers | null, w: number, h: number): void {
   clear(ctx, w, h);
-  ctx.fillStyle = "#262a31";
+  ctx.fillStyle = PAL.land;
   ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
   for (const [row, col, pools, wet, imm] of layers?.pools ?? []) {
     if (row < b.r0 || row > b.r1 || col < b.c0 || col > b.c1 || pools <= 0) continue;
     const x = rect.x + (col - b.c0) * s, y = rect.y + (row - b.r0) * s;
     ctx.fillStyle = waterColor(wet / pools);
     ctx.fillRect(x, y, s, s);
-    if (imm > 0 && s >= 8) {   // immatures: a small, quiet orange dot
-      ctx.fillStyle = PAL.imm;
+    if (imm > 0 && s >= 8) {   // immatures: a small white dot with a black contour (the same mark as in the zoom view)
+      const r = Math.max(1.2, Math.min(s / 12, 2.5));
       ctx.beginPath();
-      ctx.arc(x + s - 4, y + 4, Math.max(1.2, Math.min(s / 12, 2.5)), 0, Math.PI * 2);
+      ctx.arc(x + s - 4, y + 4, r, 0, Math.PI * 2);
+      ctx.fillStyle = PAL.imm;
       ctx.fill();
+      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = PAL.outline;
+      ctx.stroke();
     }
   }
   ctx.strokeStyle = PAL.cellLine;
@@ -229,10 +215,10 @@ export function drawHumans(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, layer
     const n = sS + sE + sI + sR;
     if (n <= 0) continue;
     const x = rect.x + (col - b.c0) * s, y = rect.y + (row - b.r0) * s;
-    ctx.fillStyle = mix([58, 62, 70], [214, 48, 48], Math.min(1, sI / n * 4));
+    ctx.fillStyle = mixHex(PAL.land, PAL.seirI, Math.min(1, sI / n * 4));
     ctx.fillRect(x, y, s, s);
     if (sE > 0) {
-      ctx.fillStyle = `rgba(235, 180, 60, ${Math.min(0.85, 0.25 + (sE / n) * 3).toFixed(2)})`;
+      ctx.fillStyle = alpha(PAL.seirE, Math.min(0.85, 0.25 + (sE / n) * 3));
       ctx.fillRect(x, y, s, s);
     }
   }
@@ -309,7 +295,7 @@ export const STATE_LETTER: Record<string, string> = { susceptible: "S", exposed:
 /** The cell grid with the coordinates of each cell (row, column), faint: the frame the individuals sit in. */
 function cellFrame(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, level: Level): void {
   const nc = b.c1 - b.c0 + 1, nr = b.r1 - b.r0 + 1;
-  ctx.strokeStyle = "rgba(160, 170, 185, 0.22)";
+  ctx.strokeStyle = PAL.frame;
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let i = 0; i <= nc; i++) { const x = Math.round(rect.x + i * s) + 0.5; ctx.moveTo(x, rect.y); ctx.lineTo(x, rect.y + rect.h); }
@@ -318,8 +304,8 @@ function cellFrame(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, level: Level)
   ctx.font = `${level === "cell" ? 12 : 10}px system-ui, sans-serif`;
   ctx.textBaseline = "top";
   ctx.lineWidth = 3;
-  ctx.strokeStyle = "rgba(13, 15, 19, 0.85)";
-  ctx.fillStyle = "rgba(236, 240, 246, 0.95)";
+  ctx.strokeStyle = alpha(SCENE.bg, 0.85);
+  ctx.fillStyle = alpha(SCENE.text, 0.95);
   for (let r = b.r0; r <= b.r1; r++) {
     for (let c = b.c0; c <= b.c1; c++) {
       const x = rect.x + (c - b.c0) * s, y = rect.y + (r - b.r0) * s;
@@ -346,11 +332,11 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
   if (focusKey?.startsWith("h:")) for (const bt of d.bites) if (bt.person === Number(focusKey.slice(2))) focusMos.add(bt.mosquito);
 
   // 1. the cells: the density under it is dimmed so the individuals read above it
-  ctx.fillStyle = "rgba(13, 15, 19, 0.7)";
+  ctx.fillStyle = alpha(SCENE.bg, 0.7);
   ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
   cellFrame(ctx, rect, s, b, level);
 
-  // 2. context: the breeding water (wet = filled blue, dry = hollow sand dashed) and the swarm sites (diamonds).
+  // 2. context: the breeding water (wet = filled, dry = hollow and dashed; urban = hatched) and the swarm sites (diamonds).
   // Crowded pools are a cluster, coloured by the share of wet ones.
   if (view.layers.has("pools")) {
     const { singles, clusters } = groupPoints(P.pools, Math.max(binOf(level, s), 2 * sz.pool + 2), Infinity);
@@ -361,16 +347,17 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
       ctx.beginPath();
       ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
       const wetCluster = wet / c.items.length >= 0.5;
-      ctx.fillStyle = wetCluster ? PAL.wet : PAL.sandDry;   // solid: a pool cluster is never see-through
-      ctx.fill();
-      ctx.strokeStyle = wetCluster ? "#0a1a2e" : "#5b4a2a";
+      if (wetCluster) { ctx.fillStyle = PAL.wet; ctx.fill(); }   // wet: solid (never see-through); dry: hollow, dashed
+      ctx.strokeStyle = wetCluster ? PAL.outline : PAL.dryPool;
       ctx.lineWidth = 1;
+      ctx.setLineDash(wetCluster ? [] : PATTERN.dash);
       ctx.stroke();
+      ctx.setLineDash([]);
       if (r >= 8) {
         ctx.font = "bold 9px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillStyle = wetCluster ? "#ffffff" : "#1b1408";
+        ctx.fillStyle = wetCluster ? PAL.outline : PAL.text;
         ctx.fillText(`x${c.items.length}`, c.x, c.y + 0.5);
         ctx.textAlign = "start";
         ctx.textBaseline = "alphabetic";
@@ -380,20 +367,15 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
       const p = poolByKey.get(q.key);
       if (p === undefined) continue;
       const [x, y] = pointIn(rect, s, b, p.cell, p.frac);
-      const r = poolRadius(p.area_m2, level);
-      ctx.fillStyle = p.wet ? PAL.wet : PAL.sandDry;
-      ctx.strokeStyle = p.wet ? "#0a1a2e" : "#5b4a2a";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      if (p.habitat === "urban") ctx.rect(x - r, y - r, 2 * r, 2 * r);   // urban containers: a square, the open ones a disc
-      else ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      if (p.eggs + p.larvae + p.pupae > 0) {
+      drawPool(ctx, x, y, poolRadius(p.area_m2, level), p);
+      if (p.eggs + p.larvae + p.pupae > 0) {   // immatures: a white dot with a black contour, always a circle
         ctx.beginPath();
-        ctx.arc(x, y, Math.max(1.6, r * 0.28), 0, Math.PI * 2);
+        ctx.arc(x, y, Math.max(1.6, poolRadius(p.area_m2, level) * 0.28), 0, Math.PI * 2);
         ctx.fillStyle = PAL.imm;
         ctx.fill();
+        ctx.lineWidth = 0.8;
+        ctx.strokeStyle = PAL.outline;
+        ctx.stroke();
       }
     }
   }
@@ -403,16 +385,16 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
       const r = Math.max(4, sz.mos * 1.6);
       ctx.beginPath();
       ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath();
-      ctx.fillStyle = "rgba(226, 220, 205, 0.12)";
+      ctx.fillStyle = alpha(PAL.swarm, 0.12);
       ctx.fill();
-      ctx.strokeStyle = PAL.male;
+      ctx.strokeStyle = PAL.swarm;
       ctx.lineWidth = 1;
       ctx.setLineDash([3, 2]);
       ctx.stroke();
       ctx.setLineDash([]);
       if (level === "cell") {
         ctx.font = "11px system-ui, sans-serif";
-        ctx.fillStyle = PAL.male;
+        ctx.fillStyle = PAL.swarm;
         const label = `swarm ${w.occupancy} males`;
         const tw = ctx.measureText(label).width;
         const lx = x + r + 3 + tw > rect.x + rect.w ? x - r - 3 - tw : x + r + 3;   // never past the map's edge
@@ -427,7 +409,7 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
       ctx.beginPath();
       ctx.moveTo(x0, y0);
       ctx.lineTo(x1, y1);
-      ctx.strokeStyle = strong ? "rgba(255, 220, 120, 0.95)" : "rgba(255, 190, 60, 0.14)";
+      ctx.strokeStyle = strong ? alpha(PAL.flight, 0.95) : alpha(PAL.flight, 0.14);
       ctx.lineWidth = strong ? 1.3 : 0.6;
       ctx.stroke();
     };
@@ -449,7 +431,7 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
       for (const bt of d.bites) {
         const [x, y] = pointIn(rect, s, b, bt.cell, bt.frac);
         const strong = focusMos.has(bt.mosquito) || focusKey === `h:${bt.person}`;
-        ctx.strokeStyle = strong ? PAL.biteHuman : "rgba(255, 210, 90, 0.35)";
+        ctx.strokeStyle = strong ? PAL.bite : alpha(PAL.bite, 0.35);
         ctx.lineWidth = strong ? 1.6 : 0.8;
         const k = strong ? 4 : 2.5;
         ctx.beginPath();
@@ -473,7 +455,7 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
       ctx.strokeRect(p.x - half, p.y - half, 2 * half, 2 * half);
       if (level === "cell") {
         ctx.font = "bold 8px system-ui, sans-serif";
-        ctx.fillStyle = "#0a0a0c";
+        ctx.fillStyle = PAL.outline;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(STATE_LETTER[state] ?? "S", p.x, p.y + 0.5);
@@ -481,7 +463,7 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
         ctx.textBaseline = "alphabetic";
       }
     }
-    for (const c of clusters) drawCluster(ctx, c.x, c.y, c.items.length, PAL.seirS, "sq", level);
+    for (const c of clusters) drawCluster(ctx, c.x, c.y, c.items.length, PAL.cluster, "sq", level);
   }
 
   // 5. mosquitoes: females are discs (colour = state), males triangles, infectious ones a red outline, inseminated a dashed
@@ -492,7 +474,7 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
     const { singles, clusters } = groupPoints(P.mos.filter((p) => p !== focusPt), binOf(level, s), Infinity);
     if (focusPt !== undefined) singles.push(focusPt);
     for (const p of singles) drawMosquito(ctx, p.x, p.y, p.m!, sz.mos, focusKey === p.key || focusMos.has(p.m!.id));
-    for (const c of clusters) drawCluster(ctx, c.x, c.y, c.items.length, "#c9d1dd", "disc", level);
+    for (const c of clusters) drawCluster(ctx, c.x, c.y, c.items.length, PAL.cluster, "disc", level);
   }
 
   // 6. the focused individual: a white ring just outside its own symbol (its size is not changed)
@@ -513,11 +495,49 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
     if (halo !== null) {
       ctx.beginPath();
       ctx.arc(halo.x, halo.y, halo.r, 0, Math.PI * 2);
-      ctx.strokeStyle = "#ffffff";
+      ctx.strokeStyle = PAL.white;
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
   }
+}
+
+/**
+ * How a pool is drawn, from its two facts: always a circle; an urban pool (the engine's "urban" habitat) is hatched; a wet
+ * pool is filled and a dry one hollow and dashed (the state is the fill, so it does not rest on the colour alone).
+ */
+export function poolMark(p: { habitat: string; wet: boolean }): { hatched: boolean; filled: boolean } {
+  return { hatched: p.habitat === "urban", filled: p.wet };
+}
+
+function drawPool(ctx: Ctx, x: number, y: number, r: number, p: { habitat: string; wet: boolean }): void {
+  const mark = poolMark(p);
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  if (mark.filled) { ctx.fillStyle = PAL.wet; ctx.fill(); }
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = mark.filled ? PAL.outline : PAL.dryPool;
+  ctx.setLineDash(mark.filled ? [] : PATTERN.dash);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  if (mark.hatched) hatchCircle(ctx, x, y, r, mark.filled ? PAL.outline : PAL.dryPool);
+}
+
+/** Diagonal stripes inside a circle, clipped to it: the mark of an urban pool (no DOM pattern needed). */
+function hatchCircle(ctx: Ctx, x: number, y: number, r: number, colour: string): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let c = -2 * r; c <= 2 * r; c += PATTERN.hatchStep) {
+    ctx.moveTo(x + c - 2 * r, y - 2 * r);
+    ctx.lineTo(x + c + 2 * r, y + 2 * r);
+  }
+  ctx.stroke();
+  ctx.restore();
 }
 
 /** A cluster: one shape with its count when it is large enough to hold the figure; a dot otherwise. */
@@ -538,9 +558,9 @@ function drawCluster(ctx: Ctx, x: number, y: number, n: number, colour: string, 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineWidth = 2.5;
-  ctx.strokeStyle = "rgba(0, 0, 0, 0.8)";
+  ctx.strokeStyle = alpha(PAL.outline, 0.8);
   ctx.strokeText(`x${n}`, x, y + 0.5);
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = PAL.white;
   ctx.fillText(`x${n}`, x, y + 0.5);
   ctx.textAlign = "start";
   ctx.textBaseline = "alphabetic";
@@ -566,8 +586,9 @@ function drawMosquito(ctx: Ctx, x: number, y: number, m: DetailMosquito, r: numb
     ctx.fillStyle = PAL.male;
     ctx.fill();
   }
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = PAL.outline;
+  // the contour: black on a female; a male is black too, so its contour is white (it must show on the dark map)
+  ctx.lineWidth = m.sex === "female" ? 1 : 1.2;
+  ctx.strokeStyle = m.sex === "female" ? PAL.outline : PAL.white;
   ctx.stroke();
   if (infectious) {
     ctx.beginPath();
@@ -581,7 +602,7 @@ function drawMosquito(ctx: Ctx, x: number, y: number, m: DetailMosquito, r: numb
     ctx.setLineDash([1.5, 1.5]);
     ctx.beginPath();
     ctx.arc(x, y, r + 4.5, 0, Math.PI * 2);
-    ctx.strokeStyle = PAL.male;
+    ctx.strokeStyle = PAL.white;
     ctx.lineWidth = 0.8;
     ctx.stroke();
     ctx.restore();
@@ -589,7 +610,7 @@ function drawMosquito(ctx: Ctx, x: number, y: number, m: DetailMosquito, r: numb
   if (focused) {
     ctx.beginPath();
     ctx.arc(x, y, r + 7, 0, Math.PI * 2);
-    ctx.strokeStyle = "#ffffff";
+    ctx.strokeStyle = PAL.white;
     ctx.lineWidth = 1.2;
     ctx.stroke();
   }
@@ -777,7 +798,7 @@ function drawPanel(ctx: Ctx, p: PanelBox, plot: Rect, hover: number | null): voi
   }
   if (hover !== null && hover >= p.start && hover < p.start + p.n) {
     const gx = xOf(p, plot, hover);
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.strokeStyle = alpha(PAL.white, 0.45);
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(gx + 0.5, plot.y);
@@ -813,7 +834,7 @@ function buildPanels(history: readonly Summary[], modality: Modality, w: number,
         { name: "R", color: PAL.seirR, kind: "line", values: tx.map((t) => t?.human_r ?? null), fmt: fmtInt, unit: logUnit(top) },
       ] },
       { title: "Bites per day", r: { x: pw + gap, y: 0, w: pw, h }, start: 0, n, series: [
-        { name: "bites", color: PAL.biteHuman, kind: "bar", values: tx.map((t) => t?.bites ?? null), fmt: fmtInt,
+        { name: "bites", color: SERIES_SCENE.bites, kind: "bar", values: tx.map((t) => t?.bites ?? null), fmt: fmtInt,
           unit: (v) => v / Math.max(1, ...tx.map((t) => t?.bites ?? 0)) },
       ] },
       { title: "Infectious females", r: { x: 2 * (pw + gap), y: 0, w: pw, h }, start: 0, n, series: [
@@ -883,7 +904,7 @@ export function panelTip(px: number): { index: number; lines: string[] } | null 
 
 /** The colour ramp of the density legend (CSS gradient stops) and its decade ticks. */
 export function densityRamp(steps = 7): string[] {
-  return Array.from({ length: steps }, (_, i) => viridis(i / (steps - 1)));
+  return Array.from({ length: steps }, (_, i) => rampColor(i / (steps - 1)));
 }
 
 /** The note of a sampled view: how many of each kind are drawn (the engine lists at most the limit of each kind). */

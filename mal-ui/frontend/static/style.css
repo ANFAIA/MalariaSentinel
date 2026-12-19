@@ -34,9 +34,19 @@
   --warn: #8a4b00; --warn-bg: #fbeed2;
   --info-bg: #e9f1fb;
   --input: #ffffff;
-  /* the series colours of the page */
-  --s1: #1f5fa8; --s2: #b4530a; --s3: #0d6b43; --s4: #7142c9;
-  --bar: #c0392b;
+  /* the series of the charts, by name (palette.ts SERIES_LIGHT): the light theme needs 3:1 against white */
+  --ser-adults: #0072B2; --ser-eggs: #D55E00; --ser-larvae: #009E73; --ser-pupae: #CC79A7;
+  --ser-S: #0072B2; --ser-E: #CC79A7; --ser-I: #D55E00; --ser-R: #009E73;
+  --ser-bites: #CC79A7; --ser-infectious: #D55E00; --ser-rain: #0072B2; --ser-temp: #D55E00;
+  --ser-moisture: #009E73;
+  --bar: #0072B2;
+  /* the colours of the zoom view and of its legend (palette.ts; the canvas is dark whatever the theme): see palette.test.ts */
+  --pal-bg: #0d0f13; --pal-text: #e4e7ee; --pal-empty: #1c2026; --pal-outline: #000000; --pal-white: #ffffff;
+  --pal-personS: #56B4E9; --pal-personE: #F0E442; --pal-personI: #D55E00; --pal-personR: #009E73;
+  --pal-femaleHost: #E69F00; --pal-femaleBlood: #CC79A7; --pal-femaleGravid: #0072B2; --pal-male: #000000;
+  --pal-wet: #42d4f4; --pal-dry: #9A6324; --pal-swarm: #bfef45; --pal-bite: #f032e6; --pal-flight: #ffd8b1;
+  --pal-cluster: #c9d1dd;
+  --pal-ramp0: #e6f5fd; --pal-ramp1: #56B4E9; --pal-ramp2: #0072B2;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 15px;
@@ -73,8 +83,11 @@
     --warn: #fcc66b; --warn-bg: #3a2b0e;
     --info-bg: #13294a;
     --input: #0e141d;
-    --s1: #8ec0ff; --s2: #ffb47c; --s3: #76e4a8; --s4: #c7aaff;
-    --bar: #ff8a7a;
+      --ser-adults: #E69F00; --ser-eggs: #56B4E9; --ser-larvae: #009E73; --ser-pupae: #CC79A7;
+      --ser-S: #56B4E9; --ser-E: #F0E442; --ser-I: #D55E00; --ser-R: #009E73;
+      --ser-bites: #CC79A7; --ser-infectious: #D55E00; --ser-rain: #56B4E9; --ser-temp: #E69F00;
+      --ser-moisture: #009E73;
+    --bar: #56B4E9;
   }
 }
 
@@ -336,7 +349,7 @@ p.empty, p[data-no-days] { color: var(--muted); font-size: 0.8125rem; margin: 8p
 .series-block > h4 { margin-top: 0; }
 .series p[data-no-days] { color: var(--muted); font-size: 0.8125rem; margin: 4px 0; }
 .chart-figure { margin: 4px 0 8px; }
-.chart { width: 100%; height: auto; display: block; background: var(--surface-2); border-radius: 8px; }
+.chart { width: 100%; height: auto; display: block; background: var(--surface); border-radius: 8px; }
 .chart .axis { stroke: var(--line-strong); stroke-width: 1; }
 .chart .line { fill: none; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
 .chart circle { stroke: none; }
@@ -382,7 +395,7 @@ details.series-data > summary::before { width: 6px; height: 6px; }
    the density map, keeping the cells' ARIA and data-* (mal-ui/docs/ui-contract.md section 4). ------------------ */
 .maps-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
 .maps-row > .map-stage { flex: 1 1 15rem; max-width: 36rem; }
-.map-stage, .water-stage { aspect-ratio: 1 / 1; background: #0d0f13; border-radius: 12px; overflow: hidden; }
+.map-stage, .water-stage { aspect-ratio: 1 / 1; background: var(--pal-bg); border-radius: 12px; overflow: hidden; }
 .gif-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 /* the grid is a transparent box over the canvas in every mode, the addition's included (U13: data-zoomed is the grid of
    the chosen cell only, not a box in the flow) */
@@ -398,7 +411,7 @@ details.series-data > summary::before { width: 6px; height: 6px; }
 .view-toggle button + button { border-left: 1px solid var(--line-strong); }
 .view-toggle button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 700; box-shadow: inset 0 -2px 0 var(--accent); }
 .view-toggle button:disabled { opacity: 0.5; cursor: not-allowed; }
-.gif-panels-box { position: relative; height: 210px; margin-top: 12px; border-radius: 12px; overflow: hidden; background: #0d0f13; }
+.gif-panels-box { position: relative; height: 210px; margin-top: 12px; border-radius: 12px; overflow: hidden; background: var(--pal-bg); }
 .gif-panels-box[hidden] { display: none; }
 .gif-panels { height: 100%; }
 .gif-canvas[hidden] { display: none; }
@@ -416,19 +429,33 @@ section[aria-label="constants panel"] li, section[aria-label="constants panel"] 
 .zoom-panel[hidden] { display: none; }
 .zoom-layers { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.8125rem; color: var(--ink-2); }
 .zoom-layers label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-.zoom-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 0.75rem; color: var(--ink-2); }
+.zoom-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; padding: 6px 10px; border-radius: 8px; font-size: 0.75rem; color: var(--pal-text); background: var(--pal-bg); }
 .legend-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .zoom-legend .sw { width: 12px; height: 12px; display: inline-block; box-sizing: border-box; }
-.sw-female { border-radius: 50%; background: #ffbe3c; border: 1px solid #0a0a0c; }
-.sw-male { clip-path: polygon(50% 0, 100% 100%, 0 100%); background: #e2dccd; border: 0; }
-.sw-infected { border-radius: 50%; border: 2px solid #ff2828; background: #ffbe3c; }
-.sw-wet { border-radius: 50%; background: #1e78d2; }
-.sw-dry { border-radius: 50%; background: #dec48c; border: 1px solid #5b4a2a; }
-.sw-urban { border-radius: 0; background: #1e78d2; border: 1px solid #0a1a2e; }
-.sw-swarm { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); border: 1px dashed #e2dccd; box-sizing: border-box; }
-.sw-cluster { border-radius: 50%; background: #c9d1dd; }
-.sw-person { background: #7896c8; }
-.sw-flight { height: 1px !important; background: #ffbe3c; opacity: 0.6; align-self: center; }
+.sw-female-host, .sw-female-blood, .sw-female-gravid { border-radius: 50%; border: 1px solid var(--pal-outline); }
+.sw-female-host { background: var(--pal-femaleHost); }
+.sw-female-blood { background: var(--pal-femaleBlood); }
+.sw-female-gravid { background: var(--pal-femaleGravid); }
+/* the male: a triangle with a white contour, as in the zoom view (black inside, white edge) */
+.sw-male { width: 0 !important; height: 0 !important; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 11px solid var(--pal-white); position: relative; }
+.sw-male::after { content: ""; position: absolute; left: -4px; top: 2px; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 7px solid var(--pal-male); }
+.sw-infected { border-radius: 50%; border: 2px solid var(--pal-personI); background: transparent; box-sizing: border-box; }
+.sw-wet { border-radius: 50%; background: var(--pal-wet); border: 1px solid var(--pal-outline); }
+.sw-dry { border-radius: 50%; background: transparent; border: 1px dashed var(--pal-dry); box-sizing: border-box; }
+.sw-urban { border-radius: 50%; border: 1px solid var(--pal-outline); background: repeating-linear-gradient(45deg, var(--pal-outline) 0 1px, var(--pal-wet) 1px 4px); }
+.sw-immature { border-radius: 50%; background: var(--pal-white); border: 1px solid var(--pal-outline); }
+.sw-swarm { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: var(--pal-swarm); }
+.sw-person-S, .sw-person-E, .sw-person-I, .sw-person-R { display: inline-flex; align-items: center; justify-content: center; border-radius: 0; font: bold 8px/1 system-ui, sans-serif; color: var(--pal-outline); }
+.sw-person-S { background: var(--pal-personS); }
+.sw-person-E { background: var(--pal-personE); }
+.sw-person-I { background: var(--pal-personI); }
+.sw-person-R { background: var(--pal-personR); }
+.sw-person-S::after { content: "S"; }
+.sw-person-E::after { content: "E"; }
+.sw-person-I::after { content: "I"; }
+.sw-person-R::after { content: "R"; }
+.sw-bite { background: linear-gradient(45deg, transparent 42%, var(--pal-bite) 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, var(--pal-bite) 42% 58%, transparent 58%); }
+.sw-flight { height: 1px !important; background: var(--pal-flight); opacity: 0.8; align-self: center; }
 .zoom-tip {
   position: absolute; z-index: 3; pointer-events: none; max-width: 15rem; padding: 6px 8px; border-radius: 8px;
   background: rgba(11, 16, 23, 0.94); color: #e8edf4; font-size: 0.75rem; line-height: 1.4; box-shadow: var(--shadow-2);
@@ -503,8 +530,8 @@ ul[aria-label="mosquitoes"] input, ul[aria-label="people"] input, ul[aria-label=
 .zoom-sample { margin: 8px 0 0; font-size: 0.8125rem; color: var(--warn); }
 .zoom-sample[hidden] { display: none; }
 .water-key { display: inline-flex; align-items: center; gap: 8px; font-size: 0.75rem; color: var(--ink-2); white-space: nowrap; }
-.water-key .grad { width: 112px; height: 12px; border-radius: 6px; border: 1px solid var(--line-strong); background: linear-gradient(to right, #dbe9f7, #08306b); }
-.water-key .no-pools { width: 12px; height: 12px; border-radius: 3px; background: #262a31; }
+.water-key .grad { width: 112px; height: 12px; border-radius: 6px; border: 1px solid var(--line-strong); background: linear-gradient(to right, var(--pal-ramp0), var(--pal-ramp1), var(--pal-ramp2)); }
+.water-key .no-pools { width: 12px; height: 12px; border-radius: 3px; background: var(--pal-empty); }
 
 /* --- the folding panels: the toggle sits at the top edge; a folded panel is a strip with its name, and its body is
    hidden (visibility) so nothing inside is in the tab order or reached by mistake --------------------------- */

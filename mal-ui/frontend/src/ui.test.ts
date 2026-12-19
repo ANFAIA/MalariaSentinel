@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { parseHTML } from "linkedom";
 import { MockBackend } from "./backend.ts";
 import { cellColor, mount, offeredIn, type App } from "./ui.ts";
+import { lstar } from "./palette.ts";
 import { FIELDS } from "./options.ts";
 
 interface Page { doc: Document; app: App; backend: MockBackend; q: (sel: string) => HTMLElement; all: (sel: string) => HTMLElement[] }
@@ -174,12 +175,11 @@ test("DOM: the map is a grid with data-rows/cols/day, gridcells with data-row/co
 });
 
 test("map colour is log scale: zero is lightest and each decade darkens by about the same step", () => {
-  const lightness = (c: string): number => Number(/(\d+)%\)$/.exec(c)?.[1]);
   const max = 10000;
-  assert.ok(lightness(cellColor(0, max)) > lightness(cellColor(1, max)));
-  assert.ok(lightness(cellColor(1, max)) > lightness(cellColor(max, max)));
-  const step1 = lightness(cellColor(10, max)) - lightness(cellColor(100, max));
-  const step2 = lightness(cellColor(100, max)) - lightness(cellColor(1000, max));
+  assert.ok(lstar(cellColor(0, max)) > lstar(cellColor(1, max)));
+  assert.ok(lstar(cellColor(1, max)) > lstar(cellColor(max, max)));
+  const step1 = lstar(cellColor(10, max)) - lstar(cellColor(100, max));
+  const step2 = lstar(cellColor(100, max)) - lstar(cellColor(1000, max));
   assert.ok(Math.abs(step1 - step2) <= 3);
 });
 

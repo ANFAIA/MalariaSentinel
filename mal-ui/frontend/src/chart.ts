@@ -1,11 +1,12 @@
 // Pure geometry and colour of the page's map and series: no DOM, so the scales and the lines are unit-tested with Node.
+// The colours come from palette.ts (the one place of the palette).
+
+import { rampColor } from "./palette.ts";
 // The page draws them (ui.ts): a log colour scale for the map, and simple SVG line charts for the series.
 
-/** Log-scale colour of a cell: 0 adults = very light, the busiest cell = dark red (a yellow-to-red sequential ramp). */
+/** Log-scale colour of a cell: 0 adults = the lightest shade of the ramp, the busiest cell = the darkest (palette.ts). */
 export function cellColor(adults: number, max: number): string {
-  const t = max <= 0 || adults <= 0 ? 0 : Math.log1p(adults) / Math.log1p(max);
-  const light = Math.round(95 - 60 * t);
-  return `hsl(${Math.round(50 - 50 * t)}, 85%, ${light}%)`;
+  return rampColor(logPosition(adults, max));
 }
 
 /** Position in [0, 1] of a value on the log scale that runs from 0 to `max` (0 for an empty value). */
@@ -27,7 +28,7 @@ export function legendTicks(max: number): { value: number; pos: number }[] {
   return ticks;
 }
 
-/** The colours of the legend ramp: `steps` shades from 0 to `max` adults, in the log scale of the map. */
+/** The colours of the legend ramp: `steps` shades from 0 to `max` adults, in the log scale of the map (palette.ts). */
 export function rampColors(max: number, steps = 7): string[] {
   return Array.from({ length: steps }, (_, i) => {
     const t = steps <= 1 ? 0 : i / (steps - 1);
