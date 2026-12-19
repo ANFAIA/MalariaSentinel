@@ -267,7 +267,7 @@ def build_daily_env_nc(
         raise ValueError(
             f"era5_air_temp_daily NC does not cover {len(missing)} env days, "
             f"first absent: {missing[0]}. "
-            f"Re-run: malariasim download --datasets era5 --outputs air_temp_daily"
+            f"Re-run: malariasim download --datasets era5 --outputs air_temp_daily --years <y>"
         )
     at_index = {str(t): i for i, t in enumerate(at_times)}
     # NOTE: re-index via lookup for robustness against non-contiguous axes.

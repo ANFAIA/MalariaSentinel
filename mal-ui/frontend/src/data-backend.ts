@@ -82,6 +82,29 @@ function asFailure(e: unknown): { ok: false; reason: string } {
   return { ok: false, reason: e instanceof Error ? e.message : String(e) };
 }
 
+/** The time series of the registry: `[dataset, output, in the ABM profile]`. A copy of data_jobs.rs `TIME_SERIES`. */
+const TIME_SERIES: ReadonlyArray<readonly [string, string, boolean]> = [
+  ["chirps", "rainfall_daily", true],
+  ["chirps", "v2_rainfall_daily", false],
+  ["dynamic_world", "class_fractions", true],
+  ["era5", "air_temp_daily", true],
+  ["era5", "wind_6hourly", true],
+  ["modis", "ndvi", false],
+  ["smap", "salinity", false],
+];
+
+/** Whether a request includes a time series, so it needs years: the rule of data_jobs.rs `time_series_requested`. */
+function needsYears(options: DataOptions): boolean {
+  const ds = options.datasets ? options.datasets.split(",").map((s) => s.trim()) : null;
+  const outs = options.outputs ? options.outputs.split(",").map((s) => s.trim()) : null;
+  const profile = ds === null && outs === null;
+  if (profile || ds?.includes("lc_class_fractions_100m")) return true;
+  return TIME_SERIES.some(
+    ([dataset, output, inProfile]) =>
+      (ds === null || ds.includes(dataset)) && (outs === null || outs.includes(output)) && (!profile || inProfile),
+  );
+}
+
 /** The window's backend: `invoke` and `listen` of Tauri, loaded lazily so the browser mock never imports them. */
 export class TauriDataBackend implements DataBackend {
   readonly #invoke: Invoke;
@@ -227,8 +250,10 @@ export class MockDataBackend implements DataBackend {
     if (!options.region) {
       return Promise.resolve({ ok: false, reason: "a region is needed", option: "region" });
     }
-    // a blank years field is refused before anything starts (the backend does the same, DA18)
-    if (steps.includes("download") && "years" in options && !options.years) {
+    // the years are refused before anything starts: a blank field (DA18), or an absent one when the request includes a
+    // time series (the backend does the same: data_jobs.rs `download_args`)
+    const yearsMissing = !options.years && ("years" in options || needsYears(options));
+    if (steps.includes("download") && yearsMissing) {
       return Promise.resolve({ ok: false, reason: "the years are needed: name the years the download covers, e.g. 2024", option: "years" });
     }
     this.#state = { status: "running", steps, step: null, failed_step: null, reason: null, result: null, log: [] };

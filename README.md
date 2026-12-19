@@ -155,7 +155,7 @@ with the pipeline itself — every dataset is registered in the AOI manifest
 
 ```bash
 # Download datasets for an AOI (idempotent: skips what already exists)
-uv run malariasim download --aoi ghana --datasets era5
+uv run malariasim download --aoi ghana --datasets era5 --years 2024
 uv run malariasim ingest --aoi ghana --year 2024 --month 6
 uv run malariasim abm --aoi ghana --days 30
 ```

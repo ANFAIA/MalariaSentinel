@@ -132,7 +132,7 @@ def require_lc_artefact(aoi: str, data_dir: Path) -> Path:
     if entry is None:
         raise FileNotFoundError(
             f"'{ARTEFACT_KEY}' is not in the inventory of {data_dir}. Run the download stage "
-            f"first, which produces it: `malariasim download --aoi {aoi}`. "
+            f"first, which produces it: `malariasim download --aoi {aoi} --years <y>`. "
             "Note: `download` needs Earth Engine credentials; without them it fails (exit 4) "
             "and names this artefact and the missing credentials."
         )
@@ -141,19 +141,19 @@ def require_lc_artefact(aoi: str, data_dir: Path) -> Path:
         raise ValueError(
             f"'{ARTEFACT_KEY}' in {data_dir} has no contract version (written by an older "
             f"stage). Run the download stage to register the artefact again: "
-            f"`malariasim download --aoi {aoi}`."
+            f"`malariasim download --aoi {aoi} --years <y>`."
         )
     if str(version) != HABITAT_VERSION:
         raise ValueError(
             f"'{ARTEFACT_KEY}' in {data_dir} has contract version '{version}' but "
             f"'{HABITAT_VERSION}' is expected. Run the download stage again: "
-            f"`malariasim download --aoi {aoi}`."
+            f"`malariasim download --aoi {aoi} --years <y>`."
         )
     path = artefact_path(aoi, data_dir)
     if not path.exists():
         raise FileNotFoundError(
             f"the file of '{ARTEFACT_KEY}' is missing: {path}. Run the download stage again: "
-            f"`malariasim download --aoi {aoi}`."
+            f"`malariasim download --aoi {aoi} --years <y>`."
         )
     return path
 

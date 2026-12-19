@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseHTML } from "linkedom";
-import { MockDataBackend, type DataReply } from "./data-backend.ts";
+import { MockDataBackend, type DataOptions, type DataReply } from "./data-backend.ts";
 import { mountDataScreen, optionsFrom, statusWords } from "./data-screen.ts";
 
 // The Data screen (plan mal-ui-datos, phase 3): the form sends what the user filled, the replies show as they are, the
@@ -118,6 +118,19 @@ test("an emptied years field starts no job and the alert names years (DA18)", as
   const alert = q('[aria-label="data alert"]');
   assert.equal(alert.getAttribute("data-option"), "years");
   assert.ok(alert.textContent?.startsWith("years:"), alert.textContent ?? "");
+});
+
+test("a time series request without years is refused by the backend, a static one is not (the rule of data_jobs.rs)", async () => {
+  const backend = new MockDataBackend({ tickMs: 0 });
+  const cases: DataOptions[] = [{ region: "accra-coastal-test" }, { region: "accra-coastal-test", datasets: "chirps" }];
+  for (const options of cases) {
+    const reply = await backend.prepare(options);
+    assert.equal(reply.ok, false, JSON.stringify(options));
+    assert.equal((reply as { option?: string }).option, "years");
+  }
+  assert.equal((await backend.state()).status, "idle", "a refused request starts no job");
+  const reply = await backend.download({ region: "accra-coastal-test", datasets: "worldpop", outputs: "population" });
+  assert.equal(reply.ok, true);
 });
 
 test("every advanced option reaches the backend under its own key", async () => {

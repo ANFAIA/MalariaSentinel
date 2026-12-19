@@ -57,7 +57,7 @@ def _downloaded_raster(aoi_slug: str, key: str, data_dir: pathlib.Path, *, requi
         if required:
             raise FileNotFoundError(
                 f"host ingest: '{key}' is not in the manifest of {data_dir}. "
-                f"Run: malariasim download --aoi {aoi_slug}"
+                f"Run: malariasim download --aoi {aoi_slug} --years <y>"
             )
         return None
     return rioxarray.open_rasterio(path, masked=False).squeeze("band", drop=True)

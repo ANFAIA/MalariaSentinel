@@ -14,7 +14,7 @@ Engine, `mal_core.download.lc_class_100m.run_lc_class_100m`).
 wind files and an `lc_class_fractions_100m` DERIVED from the 1 km habitat statics of the env file with
 the rule of `mal-execution/scripts/make_synthetic_aoi.py`. It is not Dynamic World at 100 m (the pools
 follow the 1 km composition of the cell). To use the real artefact, a download run with Earth Engine credentials is needed
-(`malariasim download --aoi accra-coastal-test`, which registers it with contract 5.0).
+(`malariasim download --aoi accra-coastal-test --years 2024`, which registers it with contract 5.0).
 
 ## Reproduce
 

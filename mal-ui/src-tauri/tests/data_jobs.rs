@@ -109,19 +109,19 @@ fn alive(pid: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// DA2: without options the download asks for all datasets and outputs and the workspace data root; the ingest covers
-/// every year (no `--year`). The steps run in order.
+/// DA2: without options the download asks for all datasets and outputs, for the years given (the prefilled default) and
+/// the workspace data root; the ingest covers every year (no `--year`). The steps run in order.
 #[test]
 fn da2_prepare_with_no_options_runs_download_then_ingest_with_the_defaults() {
     let h = harness("da2");
-    let reply = h.jobs.start(&[Step::Download, Step::Ingest], &json!({"region": "accra-coastal-test"}));
+    let reply = h.jobs.start(&[Step::Download, Step::Ingest], &json!({"region": "accra-coastal-test", "years": "2025"}));
     assert_eq!(reply["ok"], true, "{reply}");
     let s = wait_idle(&h.jobs, Duration::from_secs(30));
     assert_eq!(s["status"], "finished", "{s}");
     let c = calls(&h.ws);
     let data = h.ws.join("data");
     assert_eq!(c.len(), 2, "{c:?}");
-    assert_eq!(c[0], format!("download --aoi accra-coastal-test --output-dir {}", data.display()));
+    assert_eq!(c[0], format!("download --aoi accra-coastal-test --years 2025 --output-dir {}", data.display()));
     assert_eq!(c[1], format!("ingest --aoi accra-coastal-test --data-root {}", data.display()));
 }
 
@@ -153,8 +153,9 @@ fn da4_an_invalid_option_runs_nothing_and_names_it() {
     let h = harness("da4");
     for (options, option, bad_value) in [
         (json!({"region": "accra-coastal-test", "years": "twenty"}), "years", "twenty"),
-        (json!({"region": "atlantis"}), "region", "atlantis"),
-        (json!({"region": "accra-coastal-test", "ingest_scope": "everything"}), "ingest scope", "everything"),
+        (json!({"region": "accra-coastal-test"}), "years", "the years are needed"),
+        (json!({"region": "atlantis", "years": "2024"}), "region", "atlantis"),
+        (json!({"region": "accra-coastal-test", "years": "2024", "ingest_scope": "everything"}), "ingest scope", "everything"),
     ] {
         let reply = h.jobs.start(&[Step::Download, Step::Ingest], &options);
         assert_eq!(reply["ok"], false, "{reply}");
@@ -170,7 +171,7 @@ fn da4_an_invalid_option_runs_nothing_and_names_it() {
 fn da5_the_output_of_the_process_is_shown_as_it_is_produced() {
     let h = harness("da5");
     fs::write(h.ws.join("fake.mode"), "lines").unwrap();
-    assert_eq!(h.jobs.start(&[Step::Download], &json!({"region": "accra-coastal-test"}))["ok"], true);
+    assert_eq!(h.jobs.start(&[Step::Download], &json!({"region": "accra-coastal-test", "years": "2024"}))["ok"], true);
     let s = wait_idle(&h.jobs, Duration::from_secs(30));
     assert_eq!(s["status"], "finished", "{s}");
     let texts: Vec<String> = s["log"]
@@ -193,7 +194,7 @@ fn da5_the_output_of_the_process_is_shown_as_it_is_produced() {
 fn da6_stopping_ends_the_job_and_its_processes() {
     let h = harness("da6");
     fs::write(h.ws.join("fake.mode"), "hang").unwrap();
-    assert_eq!(h.jobs.start(&[Step::Download], &json!({"region": "accra-coastal-test"}))["ok"], true);
+    assert_eq!(h.jobs.start(&[Step::Download], &json!({"region": "accra-coastal-test", "years": "2024"}))["ok"], true);
     let start = Instant::now();
     while !h.ws.join("grandchild.pid").exists() {
         assert!(start.elapsed() < Duration::from_secs(20), "the job never started its children");
@@ -215,7 +216,7 @@ fn da6_stopping_ends_the_job_and_its_processes() {
 fn da8_only_one_data_job_runs_at_a_time() {
     let h = harness("da8");
     fs::write(h.ws.join("fake.mode"), "hang").unwrap();
-    assert_eq!(h.jobs.start(&[Step::Download], &json!({"region": "accra-coastal-test"}))["ok"], true);
+    assert_eq!(h.jobs.start(&[Step::Download], &json!({"region": "accra-coastal-test", "years": "2024"}))["ok"], true);
     let second = h.jobs.start(&[Step::Ingest], &json!({"region": "accra-coastal-test"}));
     assert_eq!(second["ok"], false);
     assert_eq!(second["reason"], "a data job is already active");
@@ -229,7 +230,7 @@ fn da8_only_one_data_job_runs_at_a_time() {
 fn da9_a_failed_ingest_says_in_which_step_and_keeps_the_download() {
     let h = harness("da9");
     fs::write(h.ws.join("fake.mode"), "fail").unwrap();
-    assert_eq!(h.jobs.start(&[Step::Download, Step::Ingest], &json!({"region": "accra-coastal-test"}))["ok"], true);
+    assert_eq!(h.jobs.start(&[Step::Download, Step::Ingest], &json!({"region": "accra-coastal-test", "years": "2024"}))["ok"], true);
     let s = wait_idle(&h.jobs, Duration::from_secs(30));
     assert_eq!(s["status"], "failed", "{s}");
     assert_eq!(s["failed_step"], "ingest", "{s}");
@@ -258,7 +259,7 @@ fn without_a_workspace_nothing_starts_and_the_screen_is_told() {
 fn da17_missing_earth_engine_credentials_fail_the_download_and_the_ingest_does_not_run() {
     let h = harness("da17");
     fs::write(h.ws.join("fake.mode"), "credentials").unwrap();
-    let reply = h.jobs.start(&[Step::Download, Step::Ingest], &json!({"region": "accra-coastal-test"}));
+    let reply = h.jobs.start(&[Step::Download, Step::Ingest], &json!({"region": "accra-coastal-test", "years": "2024"}));
     assert_eq!(reply["ok"], true, "{reply}");
     let s = wait_idle(&h.jobs, Duration::from_secs(30));
     assert_eq!(s["status"], "failed", "{s}");
