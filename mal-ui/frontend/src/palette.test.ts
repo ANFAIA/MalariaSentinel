@@ -6,7 +6,7 @@ import {
   alpha, CATEGORY, contrast, lstar, OKABE_ITO, PATTERN, RAMP_STOPS, rampColor, SAME_MEANING, SCENE, SERIES_DARK,
   SERIES_LIGHT, SERIES_SCENE, seriesKey, TRUBETSKOY, luminance, mixHex,
 } from "./palette.ts";
-import { femaleGroup, personMark, poolMark } from "./gif.ts";
+import { femaleGroup, personMark, poolMark, poolRadius } from "./gif.ts";
 
 const read = (rel: string): string => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
 const CSS = read("../static/style.css");
@@ -154,6 +154,18 @@ test("the luminance of the reference colours is exact (WCAG)", () => {
 test("the pattern of the symbols: the stripes and the dashes that the preview tool also reads", () => {
   assert.equal(PATTERN.hatchStep, 3.5);
   assert.deepEqual([...PATTERN.dash], [3, 2]);
+});
+
+test("a wet and a dry urban pool differ in their stripes, not only in colour (thick and solid vs fine on a hollow)", () => {
+  assert.ok(PATTERN.hatchWetWidth >= 2 * PATTERN.hatchDryWidth, "width");
+  assert.ok(PATTERN.hatchWetStep > PATTERN.hatchDryStep, "step");
+  assert.ok(PATTERN.hatchWetStep >= 4, "a wet stripe is not texture at the size of a pool");
+});
+
+test("a pool is bigger than a female disc at the cell (its floor is 7 px; a female is 5.5 px) and never below 4.5 px across the cells", () => {
+  const female = 4.2 * 1.3;
+  assert.ok(poolRadius(0, "cell") >= female + 1.5, `${poolRadius(0, "cell")}`);
+  assert.ok(poolRadius(0, "cells") >= 4.5);
 });
 
 test("the four states of a person and the three groups of a female are told apart by a mark, not only by the colour", () => {

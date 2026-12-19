@@ -249,7 +249,7 @@ function sizes(level: Level, s: number) {
 /** The radius of a pool in px, by its area: 1 m2 is the minimum that shows, 100 m2 and more the largest. */
 export function poolRadius(areaM2: number, level: Level): number {
   const a = Math.sqrt(Math.max(areaM2, 0));
-  return level === "cell" ? Math.min(8, Math.max(4.5, 0.6 * a + 2)) : Math.min(4, Math.max(3, 0.35 * a + 1.5));
+  return level === "cell" ? Math.min(8, Math.max(7, 0.6 * a + 2)) : Math.min(5, Math.max(4.5, 0.35 * a + 1.5));
 }
 
 /** The bin (px) inside which individuals are grouped: a seventh of a cell in one cell, a third of it in several. */
@@ -373,7 +373,9 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
       drawPool(ctx, x, y, poolRadius(p.area_m2, level), p);
       if (p.eggs + p.larvae + p.pupae > 0) {   // immatures: a white dot with a black contour, always a circle
         ctx.beginPath();
-        ctx.arc(x, y, Math.max(3, poolRadius(p.area_m2, level) * 0.28), 0, Math.PI * 2);
+        // on the edge, not in the centre: a wet pool has no mark inside (the blood-fed female keeps her dot)
+        ctx.arc(x + poolRadius(p.area_m2, level) * 0.72, y - poolRadius(p.area_m2, level) * 0.72,
+          Math.max(3, poolRadius(p.area_m2, level) * 0.28), 0, Math.PI * 2);
         ctx.fillStyle = PAL.imm;
         ctx.fill();
         ctx.lineWidth = 1;
@@ -391,7 +393,7 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
       ctx.fillStyle = PAL.swarm;   // solid: a swarm site is not a faint mark
       ctx.fill();
       ctx.strokeStyle = PAL.outline;
-      ctx.lineWidth = 1;
+      ctx.lineWidth = 2;
       ctx.stroke();
       if (level === "cell") {
         ctx.font = "11px system-ui, sans-serif";
@@ -410,8 +412,8 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
       ctx.beginPath();
       ctx.moveTo(x0, y0);
       ctx.lineTo(x1, y1);
-      ctx.strokeStyle = strong ? PAL.flight : alpha(PAL.flight, 0.6);
-      ctx.lineWidth = strong ? 1.8 : 1.2;
+      ctx.strokeStyle = strong ? PAL.flight : alpha(PAL.flight, 0.85);
+      ctx.lineWidth = strong ? 2.4 : 1.8;
       ctx.setLineDash(PATTERN.flightDash);   // dashed: a flight is a line of its own, not a solid stroke
       ctx.stroke();
       ctx.setLineDash([]);
@@ -513,19 +515,21 @@ function drawPool(ctx: Ctx, x: number, y: number, r: number, p: { habitat: strin
   ctx.setLineDash(mark.filled ? [] : PATTERN.dryDash);
   ctx.stroke();
   ctx.setLineDash([]);
-  if (mark.hatched) hatchCircle(ctx, x, y, r, mark.filled ? PAL.outline : PAL.dryPool);
+  // wet urban: thick solid stripes in black; dry urban: fine stripes in the dry colour (grey: the two never look alike)
+  if (mark.hatched && mark.filled) hatchCircle(ctx, x, y, r, PAL.outline, PATTERN.hatchWetStep, PATTERN.hatchWetWidth);
+  if (mark.hatched && !mark.filled) hatchCircle(ctx, x, y, r, PAL.dryPool, PATTERN.hatchDryStep, PATTERN.hatchDryWidth);
 }
 
 /** Diagonal stripes inside a circle, clipped to it: the mark of an urban pool (no DOM pattern needed). */
-function hatchCircle(ctx: Ctx, x: number, y: number, r: number, colour: string): void {
+function hatchCircle(ctx: Ctx, x: number, y: number, r: number, colour: string, step: number, width: number): void {
   ctx.save();
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.clip();
   ctx.strokeStyle = colour;
-  ctx.lineWidth = 1;
+  ctx.lineWidth = width;
   ctx.beginPath();
-  for (let c = -2 * r; c <= 2 * r; c += PATTERN.hatchStep) {
+  for (let c = -2 * r; c <= 2 * r; c += step) {
     ctx.moveTo(x + c - 2 * r, y - 2 * r);
     ctx.lineTo(x + c + 2 * r, y + 2 * r);
   }
@@ -567,9 +571,9 @@ function drawPerson(ctx: Ctx, x: number, y: number, half: number, state: string,
     ctx.lineWidth = 1;
     ctx.strokeStyle = PAL.outline;
     ctx.strokeRect(x - half, y - half, 2 * half, 2 * half);
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 2.2;
     ctx.strokeStyle = PAL.white;
-    ctx.strokeRect(x - half + 1.5, y - half + 1.5, 2 * half - 3, 2 * half - 3);
+    ctx.strokeRect(x - half + 2, y - half + 2, 2 * half - 4, 2 * half - 4);
   } else {
     ctx.lineWidth = 1;
     ctx.strokeStyle = PAL.outline;
@@ -667,16 +671,16 @@ function drawMosquito(ctx: Ctx, x: number, y: number, m: DetailMosquito, r: numb
       ctx.beginPath();
       ctx.arc(x, y, r + 2.6, 0, Math.PI * 2);
       ctx.strokeStyle = PAL.white;
-      ctx.lineWidth = 0.9;
+      ctx.lineWidth = 1.4;
       ctx.stroke();
     }
   }
   if (infectious) {
     // a thick white band with a black line inside it: a ring of its own (the halo of the focus is dashed, not thick)
     ctx.beginPath();
-    ctx.arc(x, y, r + 3, 0, Math.PI * 2);
+    ctx.arc(x, y, r + 3.4, 0, Math.PI * 2);
     ctx.strokeStyle = PAL.infectious;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 4;
     ctx.stroke();
     ctx.beginPath();
     ctx.arc(x, y, r + 1.5, 0, Math.PI * 2);

@@ -198,12 +198,16 @@ export function contrast(a: string, b: string): number {
 
 /** The drawing patterns of the symbols (the same numbers the preview tool reads): hatching of urban pools, dashes of dry ones. */
 export const PATTERN = {
-  hatchStep: 3.5,        // px between the diagonal stripes of an urban pool
+  hatchStep: 3.5,        // px between the diagonal stripes of an urban pool (the default, kept for the tests)
+  hatchWetStep: 5,       // a wet urban pool: thick, solid stripes, 5 px apart, 2.2 px wide (readable in grey and small)
+  hatchWetWidth: 2.2,
+  hatchDryStep: 3,       // a dry urban pool: fine stripes on the hollow circle, 0.8 px wide
+  hatchDryWidth: 0.8,
   dash: [3, 2],          // the dashes of the dashed symbols of the legend
   flightDash: [4, 2],    // the dashes of a flight
   inseminatedDash: [0.6, 1.8],  // the dots of an inseminated female's ring (fine, not dashes)
   dryDash: [6, 3],       // the long dashes of a dry pool
-  haloDash: [2, 2],      // the dashes of the halo of the individual in focus
+  haloDash: [3, 3],      // the dashes of the halo of the individual in focus (longer than the dots of an inseminated ring)
 } as const;
 
 /** CIE L* (0 black, 100 white) of a hex colour: the lightness a reader perceives, used to check the ramps. */

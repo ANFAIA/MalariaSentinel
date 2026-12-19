@@ -447,7 +447,7 @@ section[aria-label="constants panel"] li, section[aria-label="constants panel"] 
 .sw-inseminated { border-radius: 50%; border: 2px dotted var(--pal-white); background: transparent; box-sizing: border-box; }
 .sw-wet { border-radius: 50%; background: var(--pal-wet); border: 1px solid var(--pal-white); box-sizing: border-box; }
 .sw-dry { border-radius: 50%; background: transparent; border: 2px dashed var(--pal-dry); box-sizing: border-box; }
-.sw-urban { border-radius: 50%; border: 1px solid var(--pal-outline); background: repeating-linear-gradient(45deg, var(--pal-outline) 0 1px, var(--pal-wet) 1px 4px); }
+.sw-urban { border-radius: 50%; border: 1px solid var(--pal-white); background: repeating-linear-gradient(45deg, var(--pal-outline) 0 2.2px, var(--pal-wet) 2.2px 5px); }
 .sw-immature { border-radius: 50%; background: transparent; }
 .sw-immature::after { content: ""; position: absolute; left: 4px; top: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--pal-white); border: 1px solid var(--pal-outline); box-sizing: border-box; }
 .sw-count { width: auto !important; height: auto !important; font: bold 10px/1 system-ui, sans-serif; color: var(--pal-white); }

@@ -330,7 +330,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     legendItem("female-gravid", "female: double ring, light halo (gravid)"), legendItem("male", "male: triangle, white edge"),
     legendItem("infected", "infectious: thick white band"), legendItem("inseminated", "inseminated: dotted ring, centre dot"),
     legendItem("wet", "wet pool: filled, white edge"), legendItem("dry", "dry pool: hollow, long dashes"),
-    legendItem("urban", "urban pool: striped circle"), legendItem("immature", "immatures in a pool: white dot"),
+    legendItem("urban", "urban pool: thick stripes (wet), fine (dry)"), legendItem("immature", "immatures in a pool: white dot"),
     legendItem("count", "xN: a count of pools or individuals"), legendItem("swarm", "swarm site: solid diamond"),
     legendItem("person-S", "person S: plain square"), legendItem("person-E", "person E: thick black edge"),
     legendItem("person-I", "person I: white outer edge"), legendItem("person-R", "person R: double edge"),
