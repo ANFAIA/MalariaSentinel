@@ -153,7 +153,7 @@ _LOG = _JS + "\nreturn window.__malRec.log;"
 # (tauri-utils, platform.rs, resource_dir_from) is the folder of the binary only when the binary sits in a cargo folder
 # named `target`; the container builds into /cache/cargo-target, so the binary's resource folder is /usr/lib/mal-ui.
 EMBEDDED_RESOURCE = Path("/usr/lib/mal-ui/python")
-EMBEDDED_STAGE = Path(os.environ.get("MAL_UI_EMBEDDED_STAGE", "/cache/python-staging"))   # `build-app.sh embedded`
+EMBEDDED_STAGE = Path(os.environ.get("MAL_UI_EMBEDDED_STAGE", "/cache/python-staging/py"))   # `build-app.sh embedded`
 
 
 def available() -> bool:
