@@ -9,6 +9,7 @@ on 2026-09-27 — no v1 manifests exist on disk.)
 from __future__ import annotations
 import json
 import logging
+import os
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -25,7 +26,8 @@ def _find_repo_root() -> Path:
 
 
 _REPO_ROOT = _find_repo_root()
-DATA_ROOT = _REPO_ROOT / "data"
+# MAL_DATA_ROOT names the data root of an installed bundle (no repository there); see mal_commonlib.config.
+DATA_ROOT = Path(os.environ["MAL_DATA_ROOT"]).expanduser() if os.environ.get("MAL_DATA_ROOT", "").strip() else _REPO_ROOT / "data"
 
 
 def read_manifest(aoi: str, data_root: Path | None = None) -> dict:

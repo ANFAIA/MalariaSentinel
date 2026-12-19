@@ -53,6 +53,14 @@ test("without a workspace the screen asks for one and offers the candidate", asy
   assert.ok(q('[aria-label="workspace alert"]').textContent?.includes("workspace is needed"));
 });
 
+test("with the application's own Python the screen asks for no folder and shows where the data go", async () => {
+  const { q, screen } = page({ workspace: null, embedded: true, dataRoot: "/home/user/data" });
+  await screen.ready;
+  assert.equal(q('[aria-label="workspace folder"]').getAttribute("data-state"), "embedded");
+  assert.equal(q('[aria-label="workspace form"]').hasAttribute("hidden"), true);
+  assert.ok(q('[aria-label="workspace folder"]').textContent?.includes("/home/user/data"));
+});
+
 test("a workspace that is given and accepted replaces the request", async () => {
   const { q, field, click, screen } = page({ workspace: null });
   await screen.ready;

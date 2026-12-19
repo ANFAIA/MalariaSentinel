@@ -62,6 +62,22 @@ check() { # <bundle name> <folder>: the engine loads from the unpacked bundle an
     cat "$WORK/load.err"
     return 1
   fi
+  # The embedded Python (stage-python.sh): run from the unpacked bundle, with an empty environment and no workspace. The
+  # command answers with JSON on its last line (the engine configuration, or the reason of the refusal, exit 1).
+  local py
+  py=$(find "$dir" -type f \( -path '*/python/bin/python3.12' -o -path '*/python/python.exe' \) | head -n 1)
+  if [ -z "$py" ]; then echo "FAIL $name: no embedded Python inside"; return 1; fi
+  local empty="$WORK/empty-data-root" answer
+  mkdir -p "$empty"
+  answer=$(env -i MAL_MODEL_CONSTANTS="$(dirname "$lib")/model_constants.yaml" PYTHONDONTWRITEBYTECODE=1 \
+             "$py" -c 'from mal_core import cli_main; cli_main()' abm --print-engine-config --aoi accra-coastal-test \
+             --data-root "$empty" 2>"$WORK/py.err" | tail -n 1) || true
+  if ! printf '%s' "$answer" | "${PYCMD[@]}" -I -c 'import json, sys; json.loads(sys.stdin.read())' 2>/dev/null; then
+    echo "FAIL $name: the embedded Python (${py#"$dir"/}) did not answer with JSON:"
+    cat "$WORK/py.err"
+    return 1
+  fi
+  echo "OK   $name: embedded Python ${py#"$dir"/} answers malariasim abm --print-engine-config with an empty environment"
   if [ "$(uname -s)" = Darwin ]; then
     # The signature of the whole bundle (resources included) must hold: an unsealed .app is reported as damaged.
     local macapp

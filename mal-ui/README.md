@@ -69,8 +69,10 @@ Override the build cache with `MAL_UI_CACHE=<dir>`.
 ## Data
 
 The simulation reads the data of an area of interest (AOI) from one directory, the **data root**. The Data screen
-prepares it in the data folder of the workspace (`<workspace>/data`), which is the default data root of the simulation
-when the application has a workspace; without one, the default is `~/.cache/malariasentinel/data`. One sub-directory per AOI:
+prepares it in the data root of the application: `<app data>/data` (`~/Library/Application Support/org.anfaia.malui/data`
+on macOS, `~/.local/share/org.anfaia.malui/data` on Linux), which is the default when there is no workspace; with a
+workspace (a development checkout) it is `<workspace>/data`. `MAL_DATA_ROOT` sets the default for the command line, the
+Data screen's data root wins over all of them. One sub-directory per AOI:
 
 ```
 ~/.cache/malariasentinel/data/accra-coastal-test/
@@ -242,35 +244,71 @@ their own packages): Homebrew's GDAL links nearly all of Homebrew, which makes a
 
 The bundle does **not** contain:
 
-- the Python workspace (`mal-core`, `malariasim`), which the configuration bridge needs (see below);
+- the repository's Python workspace: the bundle carries its own Python with `mal-core` and `mal-commonlib` (see
+  "Python embebido" below);
 - any dataset (`data/`, `~/.cache/malariasentinel/data`), nor the repository, the papers or the runs.
 
 ### What the user needs besides the app
 
-The app runs the **workspace** of the repository: its Python environment provides `malariasim`, which the app uses to
-prepare the data (Data screen) and to read the engine configuration once per launch
-(`malariasim abm --print-engine-config`). The app does not package Python.
+Nothing. The bundle runs `malariasim` with its own Python (section "Python embebido"): the Data screen prepares the
+data and the simulation reads the engine configuration with no workspace, no `.venv` and no `PATH`.
 
-1. Install the workspace from a checkout of the same commit as the release (the engine constants and the Python
-   configuration must come from the same version): `uv sync --all-packages` in the checkout. The result is
-   `<checkout>/.venv/bin/malariasim`.
-2. Give the app the workspace, on the **Data** screen (the second button of the bar). The first time, the screen asks
-   for its folder; it offers the folder of the checkout when it finds one above the current directory, above the
-   application or above the build. A folder is accepted only if `<folder>/.venv/bin/malariasim` exists; otherwise the
-   screen says what is missing. The choice is saved in the configuration folder of the application
-   (`~/Library/Application Support/org.anfaia.malui/workspace.json` on macOS, `~/.config/org.anfaia.malui/` on Linux)
-   and used at the next start.
-3. Where `malariasim` comes from, in this order: `MAL_UI_MALARIASIM` (a command line, split on spaces), the saved
-   workspace, then the `PATH`. A Finder launch has only `/usr/bin:/bin` on the `PATH`, so the workspace is the normal way.
-4. Prepare the data of the region from the Data screen (**Prepare data** runs `download`, then `ingest`, with the
-   defaults of the command line; the advanced options take the rest). The data go to the workspace's `data/` folder,
-   or to the data root given in the advanced options; `MAL_UI_DATA_ROOT` is still read by the live simulation.
+Where `malariasim` comes from, in this order (`src-tauri/src/workspace.rs`, `resolve`):
+
+1. `MAL_UI_MALARIASIM` (a command line, split on spaces): a development override.
+2. The saved workspace, when it is valid (`<workspace>/.venv/bin/malariasim`): a development override. It is set on the
+   Data screen ("Use this folder") and kept in the configuration folder of the application (`workspace.json`) until
+   it is removed. The screen asks for it only when the application has no embedded Python (a build without bundle).
+3. The embedded Python of the bundle (`resources/python`).
+4. `malariasim` on the `PATH` (a Finder launch has only `/usr/bin:/bin`).
+
+The data go to the data root of the application, or to the data root given in the advanced options;
+`MAL_UI_DATA_ROOT` is still read by the live simulation.
 
 The model constants (`model_constants.yaml`) come from the app bundle; without it, from the workspace
 (`mal-core/config/`).
 
 Environment overrides, all optional: `MAL_UI_MALARIASIM`, `MAL_UI_DATA_ROOT`, `MAL_ABM_CAPI_LIB` (another build of the
 engine library; it wins over the bundled one), `MAL_MODEL_CONSTANTS`, `MAL_ABM_CONSTANTS_DIR`, `GDAL_DATA`, `PROJ_DATA`.
+
+### Python embebido
+
+The app runs `malariasim` with a Python of its own, staged by `mal-ui/release/stage-python.sh` into
+`src-tauri/target/python-staging` and shipped as the resource `python/` (`tauri.release.conf.json`):
+
+- **Interpreter**: a python-build-standalone build of CPython 3.12 (uv-managed, relocatable: it finds its library from
+  its own folder). It is taken from a cache of the build (`UV_PYTHON_INSTALL_DIR`), never from the user's uv
+  installations. The standard library is pruned (`test`, IDLE, Tk, the build configuration).
+- **Packages**: `mal_core` and `mal_commonlib` (installed without their declared dependencies) and the dependencies
+  they run with, listed in `mal-ui/release/python-requirements.in` and pinned by `uv.lock` (the constraints are exported
+  from it). Not shipped: pytest and its plugins (declared by mal-core), torch, marimo, polars, jupyter, sympy,
+  matplotlib, the test suites, C headers, Cython sources, the `pip` of the interpreter, `fiona` (declared by
+  mal-commonlib, imported nowhere; geopandas writes through pyogrio).
+- **Measured** (macOS arm64, 2026-12-18, Python 3.12.14): the whole stage 726.6 MB, of which site-packages 673.5 MB;
+  216.4 MB as a `tar.gz`. The largest packages: pyarrow (~127 MB), googleapiclient (~111 MB: the discovery documents
+  that earthengine-api uses), pyogrio, rasterio, netCDF4, scipy, duckdb, pandas.
+- **Resolution** (`workspace.rs`): the embedded Python runs as `python -c "from mal_core import cli_main; cli_main()"
+  <args>` (the entry point of `malariasim`), with an environment of its own (`configure_embedded`: no user
+  site-packages, no `PYTHONPATH`/`PYTHONHOME` of the shell, no bytecode written into the read-only bundle).
+  `MAL_MODEL_CONSTANTS` is set by the application (the engine's `model_constants.yaml`): `mal_core` reads it when it is
+  imported, so the embedded Python needs it. The data root is `<app data>/data` (`app_data_dir`); the jobs run in the app
+  data folder (the bundle is read-only).
+- **Checks**: `stage-python.sh` checks that no library the stage loads points at the build machine (macOS `otool`).
+  `verify-bundles.sh` unpacks each installer, runs the embedded Python from it with an empty environment and checks that
+  `malariasim abm --print-engine-config` answers with JSON.
+
+Known limits, not solved in this change:
+
+- `pyhdf` (modis loader) has no wheel for PyPI here: it is built from its source distribution, on this Mac against a
+  macOS 26.4 target. A bundle built that way does not load on older macOS, and CI needs the HDF4 headers to build it.
+- `earthengine-api` is not declared by mal-commonlib; it is listed in `python-requirements.in` until it is declared.
+- `download` of a dataset that needs Earth Engine without credentials ends as `failed` (exit 4) in the current code, not as
+  an omission (exit 3, the DA7 amendment): the loader writes an empty product and then fails its validation. The same
+  happens from the source tree, so it is not caused by the bundle.
+- The `ingest` of `accra-coastal-test` needs the artefact `lc_class_fractions_100m` registered by `download` with Earth
+  Engine credentials; the test copy of the data does not have it, so `ingest` and `abm --print-engine-config` were
+  checked on a copy whose manifest was given that entry by hand (test only; `data/` untouched).
+- Windows and Linux: `stage-python.sh` has the layout of python-build-standalone for both, but only macOS arm64 was run.
 
 ### Dependencies of the engine when building the release
 

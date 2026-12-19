@@ -29,7 +29,7 @@ export const DATA_FIELDS: readonly DataField[] = [
   { key: "outputs", label: "outputs", placeholder: "empty = all" },
   { key: "years", label: "years", placeholder: "e.g. 2024,2025" },
   { key: "months", label: "months", placeholder: "e.g. 1,2,3" },
-  { key: "data_root", label: "data root", placeholder: "empty = the workspace data folder" },
+  { key: "data_root", label: "data root", placeholder: "empty = the data folder of the workspace or of the application" },
   { key: "ingest_year", label: "ingest year", placeholder: "empty = every downloaded year" },
   { key: "ingest_month", label: "ingest month", placeholder: "ignored by the command" },
   { key: "ingest_scope", label: "ingest scope", choices: ["", "env", "hosts", "all"] },
@@ -195,6 +195,12 @@ export function mountDataScreen(doc: Document, root: HTMLElement, backend: DataB
     if (info.workspace) {
       wsText.textContent = `Workspace: ${info.workspace}`;
       wsText.setAttribute("data-state", "ok");
+      setHidden(wsForm, true);
+      setAlertShown(wsAlert, false);
+    } else if (info.embedded) {
+      // the application's own Python: no folder is asked for; the data are kept in the data folder of the application
+      wsText.textContent = `Python of the application; data folder: ${info.data_root ?? "the application's data folder"}`;
+      wsText.setAttribute("data-state", "embedded");
       setHidden(wsForm, true);
       setAlertShown(wsAlert, false);
     } else {

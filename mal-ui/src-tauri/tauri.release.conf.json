@@ -6,7 +6,8 @@
       "signingIdentity": "-"
     },
     "resources": {
-      "target/engine-staging/": "engine/"
+      "target/engine-staging/": "engine/",
+      "target/python-staging/": "python/"
     }
   }
 }

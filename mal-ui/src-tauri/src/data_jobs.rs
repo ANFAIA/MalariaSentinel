@@ -168,8 +168,8 @@ pub fn ingest_args(opts: &Value, data_root: &Path, known: Option<&[String]>) -> 
 
 /// The region names of the workspace's catalogue (`mal-commonlib/src/mal_commonlib/aois.yaml`: top-level keys).
 /// None when the catalogue is not there: the region is then only checked as a name.
-pub fn known_regions(workspace: &Path) -> Option<Vec<String>> {
-    let text = std::fs::read_to_string(workspace.join("mal-commonlib/src/mal_commonlib/aois.yaml")).ok()?;
+pub fn known_regions(catalogue: &Path) -> Option<Vec<String>> {
+    let text = std::fs::read_to_string(catalogue).ok()?;
     let keys: Vec<String> = text
         .lines()
         .filter_map(|l| l.strip_suffix(':'))
@@ -238,12 +238,14 @@ impl DataJobs {
 
     /// Checks the options of the steps and starts them in one thread. The reply is `{ok:true, status, steps}` or a refusal.
     pub fn start(&self, steps: &[Step], options: &Value) -> Value {
-        let (ws, command) = match self.prepare() {
+        let (workdir, command, embedded) = match self.prepare() {
             Ok(p) => p,
             Err(r) => return refusal(r),
         };
-        let known = known_regions(&ws);
-        let data_root = ws.join("data");
+        // the regions of the workspace's catalogue, else of the embedded Python's; the data root is the one the
+        // workspace or the application gives (`WorkspaceState::data_root`), never the bundle
+        let known = self.workspace.catalogue().and_then(|c| known_regions(&c));
+        let data_root = self.workspace.data_root().unwrap_or_else(|| workdir.join("data"));
         let mut plan: Vec<(Step, Vec<String>)> = Vec::new();
         for step in steps {
             let args = match step {
@@ -273,7 +275,7 @@ impl DataJobs {
         self.publish_state();
         let inner = Arc::clone(&self.inner);
         let emit = Arc::clone(&self.emit);
-        thread::spawn(move || run_plan(inner, emit, command, ws, plan));
+        thread::spawn(move || run_plan(inner, emit, command, workdir, embedded, plan));
         json!({ "ok": true, "status": "running", "steps": names })
     }
 
@@ -296,19 +298,19 @@ impl DataJobs {
         json!({ "ok": true, "status": "running" })
     }
 
-    fn prepare(&self) -> Result<(PathBuf, Vec<String>), Refusal> {
-        let ws = self.workspace.workspace().ok_or_else(|| match self.workspace.saved() {
-            Some(saved) => {
-                let why = crate::workspace::validate(&saved).err().unwrap_or_default();
-                Refusal { reason: why, option: Some("workspace".into()) }
-            }
-            None => Refusal {
-                reason: "a workspace is needed: choose the folder of the repository".into(),
-                option: Some("workspace".into()),
-            },
+    /// The command that runs `malariasim` (the embedded Python, the workspace, or the `PATH`), the folder the jobs run in
+    /// (the saved workspace, else the application's data folder) and whether the command is the embedded Python.
+    fn prepare(&self) -> Result<(PathBuf, Vec<String>, bool), Refusal> {
+        let resolved = self.workspace.resolve().map_err(|reason| Refusal {
+            reason,
+            option: Some("workspace".into()),
         })?;
-        let resolved = self.workspace.resolve().map_err(|reason| Refusal { reason, option: None })?;
-        Ok((ws, resolved.command))
+        let workdir = self
+            .workspace
+            .workdir()
+            .or_else(|| std::env::current_dir().ok())
+            .unwrap_or_else(|| PathBuf::from("."));
+        Ok((workdir, resolved.command, resolved.source == crate::workspace::Source::Embedded))
     }
 
     fn publish_state(&self) {
@@ -503,6 +505,7 @@ fn run_plan(
     emit: Emit,
     command: Vec<String>,
     workspace: PathBuf,
+    embedded: bool,
     plan: Vec<(Step, Vec<String>)>,
 ) {
     for (step, args) in plan {
@@ -515,7 +518,7 @@ fn run_plan(
             g.step = Some(name);
         }
         publish(&inner, &emit);
-        let outcome = run_step(&inner, &emit, &command, &workspace, name, &args);
+        let outcome = run_step(&inner, &emit, &command, &workspace, embedded, name, &args);
         let stopped = inner.lock().map(|g| g.stop_requested).unwrap_or(true);
         if stopped {
             break;
@@ -554,12 +557,16 @@ fn run_step(
     emit: &Emit,
     command: &[String],
     workspace: &Path,
+    embedded: bool,
     name: &'static str,
     args: &[String],
 ) -> Result<StepEnd, String> {
     // the error line of this step only (an earlier step's message is not this step's failure)
     inner.lock().unwrap_or_else(|e| e.into_inner()).last_err = None;
     let mut cmd = Command::new(&command[0]);
+    if embedded {
+        crate::workspace::configure_embedded(&mut cmd);
+    }
     cmd.args(&command[1..])
         .args(args)
         .current_dir(workspace)
@@ -736,10 +743,10 @@ mod tests {
 
     #[test]
     fn the_known_regions_are_the_top_level_keys_of_the_catalogue() {
-        let ws = std::env::temp_dir().join(format!("mal-ui-aois-{}", std::process::id()));
-        let dir = ws.join("mal-commonlib/src/mal_commonlib");
+        let dir = std::env::temp_dir().join(format!("mal-ui-aois-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("aois.yaml"), "ghana:\n  name: Ghana\n  bbox: [1, 2]\naccra-coastal-test:\n  name: x\n").unwrap();
-        assert_eq!(known_regions(&ws).unwrap(), vec!["ghana", "accra-coastal-test"]);
+        let catalogue = dir.join("aois.yaml");
+        std::fs::write(&catalogue, "ghana:\n  name: Ghana\n  bbox: [1, 2]\naccra-coastal-test:\n  name: x\n").unwrap();
+        assert_eq!(known_regions(&catalogue).unwrap(), vec!["ghana", "accra-coastal-test"]);
     }
 }
