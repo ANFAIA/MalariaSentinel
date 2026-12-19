@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { axisOf, cellColor, legendTicks, lineRuns, logPosition, rampColors } from "./chart.ts";
+import { lstar, RAMP_STOPS } from "./palette.ts";
 
-test("the map colour is the same scale as before: lightness falls as adults rise", () => {
-  const lightness = (c: string): number => Number(/(\d+)%\)$/.exec(c)?.[1]);
-  assert.equal(cellColor(0, 100), "hsl(50, 85%, 95%)");
-  assert.ok(lightness(cellColor(1, 100)) > lightness(cellColor(100, 100)));
+test("the map colour is the palette's sequential ramp: 0 adults is its lightest shade, lightness falls as adults rise", () => {
+  assert.equal(cellColor(0, 100), RAMP_STOPS[0]);
+  assert.ok(lstar(cellColor(1, 100)) > lstar(cellColor(100, 100)));
 });
 
 test("the log position is 0 at an empty value, 1 at the maximum, and monotone in between", () => {
@@ -29,8 +29,7 @@ test("a tick that would sit on the max label at the right end is left out", () =
 test("the legend ramp has as many shades as asked, the first the lightest and the last the darkest", () => {
   const ramp = rampColors(10000, 5);
   assert.equal(ramp.length, 5);
-  const lightness = (c: string): number => Number(/(\d+)%\)$/.exec(c)?.[1]);
-  assert.ok(lightness(ramp[0] ?? "") > lightness(ramp[4] ?? ""));
+  assert.ok(lstar(ramp[0] ?? "") > lstar(ramp[4] ?? ""));
 });
 
 test("axis kinds: log and zero start at 0, range starts at the smallest value", () => {

@@ -11,6 +11,7 @@ import {
 } from "./gif.ts";
 import { checkForm, FIELDS, formValuesFor, optionLabel, type Field, type FormError, type LaunchOptions } from "./options.ts";
 import { axisOf, cellColor, lineRuns, type AxisKind } from "./chart.ts";
+import { alpha, SCENE, seriesKey, SERIES_DASH } from "./palette.ts";
 import { View } from "./view.ts";
 import { adultsWord, cellLabel, describePosition, moveCell, placeBubble } from "./map-cells.ts";
 import { mountConstantsPanel } from "./constants-panel.ts";
@@ -323,10 +324,20 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     item.append(el(doc, "span", { class: `sw sw-${swatch}`, "aria-hidden": "true" }), el(doc, "span", {}, text));
     return item;
   };
-  zoomLegend.append(legendItem("female", "female (colour = state)"), legendItem("male", "male"), legendItem("infected", "infectious"), legendItem("wet", "wet pool"), legendItem("dry", "dry pool"), legendItem("urban", "urban pool (square)"), legendItem("swarm", "swarm site"), legendItem("person", "person: S E I R"), legendItem("flight", "flight / bite"));
-  const zoomSample = el(doc, "p", { class: "zoom-sample", hidden: true });
+  // the legend names each symbol by its shape and its state, not by its colour (the colour is not a reliable key)
+  zoomLegend.append(
+    legendItem("female-host", "female: plain disc, thick edge (host seeking)"), legendItem("female-blood", "female: disc with a dot (blood-fed)"),
+    legendItem("female-gravid", "female: double ring, light halo (gravid)"), legendItem("male", "male: triangle, white edge"),
+    legendItem("infected", "infectious: thick white band"), legendItem("inseminated", "inseminated: dotted ring, centre dot"),
+    legendItem("wet", "wet pool: filled, white edge"), legendItem("dry", "dry pool: hollow, long dashes"),
+    legendItem("urban", "urban pool: thick stripes (wet), fine (dry)"), legendItem("immature", "immatures in a pool: white dot"),
+    legendItem("count", "xN: a count of pools or individuals"), legendItem("swarm", "swarm site: solid diamond"),
+    legendItem("person-S", "person S: plain square"), legendItem("person-E", "person E: thick black edge"),
+    legendItem("person-I", "person I: white outer edge"), legendItem("person-R", "person R: double edge"),
+    legendItem("bite", "bite: cross"), legendItem("flight", "flight: dashed line"), legendItem("focus", "focus: dashed white ring"));
+    const zoomSample = el(doc, "p", { class: "zoom-sample", hidden: true });
   const zoomHint = el(doc, "p", { class: "zoom-hint" },
-    "Pool size = its area: the smallest shown is 1 m², the largest 100 m² or more. Square = urban (closed) container. " +
+    "Pool size = its area: the smallest shown is 1 m², the largest 100 m² or more. A striped circle = urban (closed) container; every pool is a circle. " +
     "Hover an individual for its data; click one to choose it in the list below (its controls are there, in idle or paused); shift+click keeps it highlighted (Esc clears).");
   zoomPanel.append(layerGroup, zoomLegend, zoomSample, zoomHint);
   // the tooltip of the individual under the pointer (aria-hidden: the same facts are in the lists below)
@@ -692,7 +703,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       }
       if (framed) {
         // the positions clicked so far, as marks on the cell (a click inside the cell is the position of the mark)
-        ctx.fillStyle = "#ffffff";
+        ctx.fillStyle = SCENE.white;
         for (const [fx, fy] of addPositions) ctx.fillRect(rect.x + fx * rect.w - 3, rect.y + fy * rect.h - 3, 6, 6);
       }
       drawCaption(ctx, "adults per km²", sW, sH);
@@ -730,9 +741,9 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     ctx.save();
     ctx.font = "12px system-ui, sans-serif";
     const tw = ctx.measureText(text).width;
-    ctx.fillStyle = "rgba(13, 15, 19, 0.78)";
+    ctx.fillStyle = alpha(SCENE.bg, 0.78);
     ctx.fillRect(6, h - 26, Math.min(w - 12, tw + 12), 20);
-    ctx.fillStyle = "#e4e7ee";
+    ctx.fillStyle = SCENE.text;
     ctx.fillText(text, 12, h - 11);
     ctx.restore();
   }
@@ -805,21 +816,22 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     const base = doc.createElementNS(SVG_NS, "line");
     for (const [k, v] of Object.entries({ x1: 0, y1: H - 1, x2: W, y2: H - 1, class: "axis" })) base.setAttribute(k, String(v));
     svg.append(base);
-    lines.forEach((line, i) => {
+    lines.forEach((line) => {
       for (const run of lineRuns(line.values, line.toUnit, W, H)) {
         if (run.length === 1) {
           const dot = doc.createElementNS(SVG_NS, "circle");
           dot.setAttribute("cx", String(run[0]?.x ?? 0));
           dot.setAttribute("cy", String(run[0]?.y ?? 0));
           dot.setAttribute("r", "3");
-          dot.setAttribute("style", `fill:var(--s${i + 1})`);
+          dot.setAttribute("style", `fill:var(--ser-${seriesKey(line.name)})`);
           svg.append(dot);
           continue;
         }
         const poly = doc.createElementNS(SVG_NS, "polyline");
         poly.setAttribute("points", run.map((p) => `${p.x},${p.y}`).join(" "));
         poly.setAttribute("class", "line");
-        poly.setAttribute("style", `stroke:var(--s${i + 1})`);
+        const dash = SERIES_DASH[seriesKey(line.name)];   // a second mark besides the colour: dashes for some series
+        poly.setAttribute("style", `stroke:var(--ser-${seriesKey(line.name)});` + (dash ? `stroke-dasharray:${dash}` : ""));
         svg.append(poly);
       }
     });
@@ -837,15 +849,16 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       mark("0", H - 6);
     }
     const key = el(doc, "ul", { class: "chart-key" });
-    key.append(...lines.map((line, i) => keyItem(line, i)));
+    key.append(...lines.map((line) => keyItem(line)));
     const figure = el(doc, "figure", { class: "chart-figure" });
     figure.append(svg, key, el(doc, "figcaption", { class: "chart-caption" }, caption));
     return figure;
   }
 
-  function keyItem(line: ChartLine, i: number): HTMLElement {
+  function keyItem(line: ChartLine): HTMLElement {
     const item = el(doc, "li", {});
-    item.append(el(doc, "span", { class: "swatch", style: `background:var(--s${i + 1})` }), ` ${line.name}: max ${round1(line.max)}`);
+    item.append(el(doc, "span", { class: "swatch", style: `background:var(--ser-${seriesKey(line.name)})` }),
+      ` ${line.name}: max ${round1(line.max)}`);
     return item;
   }
 
