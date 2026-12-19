@@ -2,6 +2,7 @@
 
 Adición del 2026-12-18: escenarios `DA14`–`DA16` (sección 2, al final; el Python embebido de la app), sin enmienda de los anteriores.
 Adición del 2026-12-19: escenario `DA17` (sección 2) y regla «siempre falla en la descarga» (sección 8); DA7 no se enmienda.
+Adición del 2026-12-19: escenario `DA18` (sección 2) y el campo «years» prerrellenado (sección 8); DA1 y DA2 no se enmiendan.
 
 Plan EGM + ATDD. La capa 1 (escenarios `DA1`–`DA13`) la aprueba el autor y queda congelada; solo cambia por una
 enmienda registrada en la sección 8. `DA13` se añadió el 2026-12-16 a petición del autor, como escenario nuevo. Los escenarios usan el prefijo `DA` para no chocar con los `L` de
@@ -182,6 +183,16 @@ Scenario DA17: a download that cannot obtain an item fails in the download, and 
   And the ingest did not run
 ```
 
+Adición del 2026-12-19 (escenario nuevo, no una enmienda; a petición del autor): el campo «years» de la descarga.
+
+```gherkin
+Scenario DA18: with the years field emptied, preparing the data starts no job and the message names years
+  Given a valid workspace and the region accra-coastal-test
+  When I prepare the data of a region with the years field emptied
+  Then no job is started
+  And the message names years
+```
+
 ## 3. Vocabulario DSL (capa 2)
 
 ```
@@ -234,6 +245,18 @@ Los tests `[UI]` de `mal-ui/tests/live/test_06_data_preparation.py` siguen el te
 - `DA14`–`DA16`: añadidos el 2026-12-18 (Python embebido; escenarios nuevos en la sección 2, no enmiendas). Sus tests
   `[UI]` no se han ejecutado: el contenedor no tiene todavía el Python embebido (mal-ui/README.md, sección Release).
 - `DA17`: añadido el 2026-12-19 a petición del autor (escenario nuevo en la sección 2, no una enmienda).
+- `DA18`: añadido el 2026-12-19 a petición del autor (escenario nuevo en la sección 2, no una enmienda). Su test `[UI]`
+  (`test_DA18_…` en `test_06_data_preparation.py`) está escrito y **sin ejecutar**: el contenedor Docker/OrbStack estaba
+  cerrado.
+- **Campo «years» prerrellenado** (2026-12-19, decisión del autor): la pantalla «Datos» rellena el campo con los años que
+  el manifiesto de la región ya registra (los periodos de sus series temporales); si no hay ninguno, con el año anterior
+  al actual (`data_years`, `mal-ui/src-tauri/src/data_jobs.rs`, `default_years`). Así «Preparar datos» sin tocar ninguna
+  opción sigue funcionando: **`DA1` y `DA2` no se enmiendan**. Un campo `years` vacío no lanza nada (`DA18`): el backend
+  lo rechaza nombrando `years` antes de empezar, y el CLI rechaza una descarga con series temporales sin `--years`
+  (código de salida 2, antes de descargar nada; `docs/concepts/download`).
+  - Pendiente de decisión del autor: la aserción `absent=["--years"]` del test `[UI]` de `DA2` (`test_06`) ya no casa con
+    el campo prerrellenado (la pantalla envía `--years <año por defecto>`). No se ha editado: la regla de esta sección
+    es no tocar los drivers de la capa 1.
 
 **Regla «siempre falla en la descarga»** (decisión del autor, 2026-12-19: «tiene que fallar en algún lado, o en la
 descarga, o en la ingesta, o en el ABM; dejemos definido dónde falla, pero que SIEMPRE falle en el mismo sitio»). Es una

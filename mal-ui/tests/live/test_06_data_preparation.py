@@ -239,3 +239,19 @@ def test_DA13_with_the_data_already_present_preparing_them_skips_the_download(w)
     then_steps_ran(w, ["download", "ingest"])
     then_data_resumed(w, "worldpop.population")
     then_job_state_is(w, "finished", within=60)
+
+
+@pytest.mark.ui
+def test_DA18_with_the_years_field_emptied_no_job_is_started_and_the_message_names_years(w):
+    """DA18: with the years field emptied, preparing the data starts no job and the message names years
+    (added 2026-12-19 at the author's request, plan section 2)
+    Given a valid workspace and the region accra-coastal-test
+    When I prepare the data of a region with the years field emptied
+    Then no job is started
+    And the message names years
+    """
+    given_workspace(w)
+    when_prepare_data(w, given_data_options(w, years=""))
+    then_no_command_received(w)
+    then_job_state_is(w, "idle")
+    then_data_message_names(w, "years")
