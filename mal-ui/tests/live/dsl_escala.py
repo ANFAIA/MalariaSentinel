@@ -13,8 +13,13 @@ class ScaleDriverPending(NotImplementedError):
 
 
 def escala_driver(w):
-    """The driver of the scale elements (scale bar, cell size, metric window, swarm drawing). Not yet wired."""
-    raise ScaleDriverPending("driver de escala pendiente: requiere la app construida (contenedor); no hay driver en el host")
+    """The driver of the scale elements (scale bar, cell size, metric window, swarm drawing). It is the real `[UI]`
+    driver's (`UiDriver.scale()`, real_ui_escala.py) when that driver is wired (the container); on the host the empty
+    SUT has none, and the step says so."""
+    real = getattr(w.ui, "_real", None)   # the composite's real driver; the empty SUT has none
+    if real is None or not hasattr(real, "scale"):
+        raise ScaleDriverPending("driver de escala pendiente: requiere la app construida (contenedor); no hay driver en el host")
+    return real.scale()
 
 
 def cell_size_metres(w) -> tuple[int, int]:

@@ -1341,3 +1341,13 @@ class UiDriver:
     def simulation_text_mentions(self, word: str) -> bool:
         text = self._driver().execute_script('const a = document.getElementById("app"); return a ? a.innerText : "";')
         return word.lower() in text.lower()
+
+    # ------------------------------------------------ scale (plan abm-en-directo, Grupo J: L56-L61) ---
+    # Added by the extension of 2026-12-19; the operations above are unchanged. The scale elements are read by
+    # real_ui_escala.py (contract, section "Nota de escala").
+    def scale(self):
+        """The scale driver of the zoom: the scale bar, the cell size and the metric zoom (real_ui_escala.py)."""
+        if getattr(self, "_escala", None) is None:
+            from real_ui_escala import EscalaDriver  # lazy, like selenium: the host never imports it
+            self._escala = EscalaDriver(self)
+        return self._escala
