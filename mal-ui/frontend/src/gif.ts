@@ -249,7 +249,7 @@ function sizes(level: Level, s: number) {
 /** The radius of a pool in px, by its area: 1 m2 is the minimum that shows, 100 m2 and more the largest. */
 export function poolRadius(areaM2: number, level: Level): number {
   const a = Math.sqrt(Math.max(areaM2, 0));
-  return level === "cell" ? Math.min(8, Math.max(3, 0.6 * a + 2)) : Math.min(4, Math.max(2, 0.35 * a + 1.5));
+  return level === "cell" ? Math.min(8, Math.max(4.5, 0.6 * a + 2)) : Math.min(4, Math.max(3, 0.35 * a + 1.5));
 }
 
 /** The bin (px) inside which individuals are grouped: a seventh of a cell in one cell, a third of it in several. */
@@ -288,6 +288,9 @@ function pointsOf(rect: Rect, s: number, b: ViewBounds, d: Detail): {
   const people = d.people.map((p) => { const [x, y] = at(p.cell, p.frac); return { key: `h:${p.id}`, x, y }; });
   return { mos, pools, swarms, people };
 }
+
+/** The half side of a person's square in px, by level: a floor that holds at any zoom (the letter needs 10 px). */
+export const PERSON_HALF: Record<Level, number> = { map: 4, cells: 4, cell: 7 };
 
 const STATE_COLOUR: Record<string, string> = { susceptible: PAL.seirS, exposed: PAL.seirE, infectious: PAL.seirI, recovered: PAL.seirR };
 export const STATE_LETTER: Record<string, string> = { susceptible: "S", exposed: "E", infectious: "I", recovered: "R" };
@@ -370,10 +373,10 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
       drawPool(ctx, x, y, poolRadius(p.area_m2, level), p);
       if (p.eggs + p.larvae + p.pupae > 0) {   // immatures: a white dot with a black contour, always a circle
         ctx.beginPath();
-        ctx.arc(x, y, Math.max(1.6, poolRadius(p.area_m2, level) * 0.28), 0, Math.PI * 2);
+        ctx.arc(x, y, Math.max(3, poolRadius(p.area_m2, level) * 0.28), 0, Math.PI * 2);
         ctx.fillStyle = PAL.imm;
         ctx.fill();
-        ctx.lineWidth = 0.8;
+        ctx.lineWidth = 1;
         ctx.strokeStyle = PAL.outline;
         ctx.stroke();
       }
@@ -445,7 +448,7 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
   if (view.layers.has("people")) {
     const people = P.people.map((p, i) => ({ ...p, state: d.people[i]!.state }));
     const { singles, clusters } = groupPoints(people, binOf(level, s), Infinity);
-    const half = level === "cell" ? 5.5 : 2.2;   // smaller than the mosquitoes when several cells show: they are the subject
+    const half = PERSON_HALF[level];   // fixed floors in px: a person is never smaller at any zoom
     for (const p of singles) {
       const state = (p as { state: string }).state;
       drawPerson(ctx, p.x, p.y, half, state, level);
@@ -471,7 +474,7 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
       return hit === undefined ? null : { x: hit.x, y: hit.y, r };
     };
     const halo = pick(P.mos, sz.mos + 3)
-      ?? pick(P.people, (level === "cell" ? 5.5 : 2.2) + 3)
+      ?? pick(P.people, PERSON_HALF[level] + 3)
       ?? pick(P.swarms, Math.max(4, sz.mos * 1.6) + 4)
       ?? (() => {
         const pool = d.pools.find((p) => `p:${p.id}` === focusKey);
@@ -482,9 +485,11 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
     if (halo !== null) {
       ctx.beginPath();
       ctx.arc(halo.x, halo.y, halo.r, 0, Math.PI * 2);
+      ctx.setLineDash(PATTERN.haloDash);
       ctx.strokeStyle = PAL.white;
       ctx.lineWidth = 1.5;
       ctx.stroke();
+      ctx.setLineDash([]);
     }
   }
 }
@@ -502,9 +507,10 @@ function drawPool(ctx: Ctx, x: number, y: number, r: number, p: { habitat: strin
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   if (mark.filled) { ctx.fillStyle = PAL.wet; ctx.fill(); }
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = mark.filled ? PAL.outline : PAL.dryPool;
-  ctx.setLineDash(mark.filled ? [] : PATTERN.dash);
+  // wet: a white contour (it tells it from a female disc of similar lightness); dry: long dashes, a thicker line
+  ctx.lineWidth = mark.filled ? 1.2 : 1.6;
+  ctx.strokeStyle = mark.filled ? PAL.white : PAL.dryPool;
+  ctx.setLineDash(mark.filled ? [] : PATTERN.dryDash);
   ctx.stroke();
   ctx.setLineDash([]);
   if (mark.hatched) hatchCircle(ctx, x, y, r, mark.filled ? PAL.outline : PAL.dryPool);
@@ -570,7 +576,7 @@ function drawPerson(ctx: Ctx, x: number, y: number, half: number, state: string,
     ctx.strokeRect(x - half, y - half, 2 * half, 2 * half);
   }
   if (level === "cell") {
-    ctx.font = "bold 8px system-ui, sans-serif";
+    ctx.font = "bold 10px system-ui, sans-serif";   // 10 px: the letter reads at the cell's size, not only with the mark
     ctx.fillStyle = PAL.outline;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -634,7 +640,9 @@ function drawMosquito(ctx: Ctx, x: number, y: number, m: DetailMosquito, r: numb
     ctx.fill();
   }
   // the contour: black on a female; a male is black too, so its contour is white (it must show on the dark map)
-  ctx.lineWidth = m.sex === "female" ? 1 : 1.2;
+  // a host-seeking female has a thick black contour (it is told from the yellow and the orange of the family)
+  const host = m.sex === "female" && femaleGroup(m.gonotrophic_state) === "host";
+  ctx.lineWidth = m.sex === "female" ? (host ? 2.2 : 1) : 1.2;
   ctx.strokeStyle = m.sex === "female" ? PAL.outline : PAL.white;
   ctx.stroke();
   if (m.sex === "female") {
@@ -655,35 +663,52 @@ function drawMosquito(ctx: Ctx, x: number, y: number, m: DetailMosquito, r: numb
       ctx.strokeStyle = PAL.white;
       ctx.lineWidth = 0.9;
       ctx.stroke();
+      // a light halo: the gravid disc is the darkest of the females, so it keeps a light edge outside
+      ctx.beginPath();
+      ctx.arc(x, y, r + 2.6, 0, Math.PI * 2);
+      ctx.strokeStyle = PAL.white;
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
     }
   }
   if (infectious) {
-    // thick white ring with a black outer contour: a shape of its own, not the colour of another group
+    // a thick white band with a black line inside it: a ring of its own (the halo of the focus is dashed, not thick)
     ctx.beginPath();
     ctx.arc(x, y, r + 3, 0, Math.PI * 2);
-    ctx.strokeStyle = PAL.outline;
-    ctx.lineWidth = 3.8;
-    ctx.stroke();
     ctx.strokeStyle = PAL.infectious;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y, r + 1.5, 0, Math.PI * 2);
+    ctx.strokeStyle = PAL.outline;
+    ctx.lineWidth = 0.9;
     ctx.stroke();
   }
   if (m.sex === "female" && m.inseminated === true) {
+    // inseminated: a ring of fine dots and a white centre dot (not the long dashes of a dry pool)
     ctx.save();
-    ctx.setLineDash([1.5, 1.5]);
+    ctx.setLineDash(PATTERN.inseminatedDash);
     ctx.beginPath();
     ctx.arc(x, y, r + 4.5, 0, Math.PI * 2);
     ctx.strokeStyle = PAL.white;
-    ctx.lineWidth = 0.8;
+    ctx.lineWidth = 1.2;
     ctx.stroke();
     ctx.restore();
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(1, r * 0.22), 0, Math.PI * 2);
+    ctx.fillStyle = PAL.white;
+    ctx.fill();
   }
   if (focused) {
+    // the focus: a dashed white ring (the infectious ring is a thick band, so the two never look alike)
+    ctx.save();
+    ctx.setLineDash(PATTERN.haloDash);
     ctx.beginPath();
     ctx.arc(x, y, r + 7, 0, Math.PI * 2);
     ctx.strokeStyle = PAL.white;
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1.4;
     ctx.stroke();
+    ctx.restore();
   }
 }
 

@@ -36,15 +36,15 @@
   --input: #ffffff;
   /* the series of the charts, by name (palette.ts SERIES_LIGHT): the light theme needs 3:1 against white */
   --ser-adults: #0072B2; --ser-eggs: #D55E00; --ser-larvae: #009E73; --ser-pupae: #CC79A7;
-  --ser-S: #0072B2; --ser-E: #CC79A7; --ser-I: #D55E00; --ser-R: #009E73;
+  --ser-S: #0072B2; --ser-E: #D55E00; --ser-I: #CC79A7; --ser-R: #009E73;
   --ser-bites: #CC79A7; --ser-infectious: #D55E00; --ser-rain: #0072B2; --ser-temp: #D55E00;
   --ser-moisture: #009E73;
   --bar: #0072B2;
   /* the colours of the zoom view and of its legend (palette.ts; the canvas is dark whatever the theme): see palette.test.ts */
   --pal-bg: #0d0f13; --pal-text: #e4e7ee; --pal-empty: #1c2026; --pal-outline: #000000; --pal-white: #ffffff;
-  --pal-personS: #56B4E9; --pal-personE: #F0E442; --pal-personI: #D55E00; --pal-personR: #009E73;
-  --pal-femaleHost: #E69F00; --pal-femaleBlood: #CC79A7; --pal-femaleGravid: #0072B2; --pal-male: #000000;
-  --pal-wet: #42d4f4; --pal-dry: #e4e7ee; --pal-swarm: #bfef45; --pal-bite: #b8c0cc; --pal-flight: #ffd8b1; --pal-infectious: #ffffff;
+  --pal-personS: #56B4E9; --pal-personE: #D55E00; --pal-personI: #0072B2; --pal-personR: #CC79A7;
+  --pal-femaleHost: #E69F00; --pal-femaleBlood: #F0E442; --pal-femaleGravid: #009E73; --pal-male: #000000;
+  --pal-wet: #FABED4; --pal-dry: #e4e7ee; --pal-swarm: #AAFFC3; --pal-bite: #b8c0cc; --pal-flight: #ffd8b1; --pal-infectious: #ffffff;
   --pal-cluster: #c9d1dd;
   --pal-ramp0: #e6f5fd; --pal-ramp1: #56B4E9; --pal-ramp2: #0072B2;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -84,7 +84,7 @@
     --info-bg: #13294a;
     --input: #0e141d;
       --ser-adults: #E69F00; --ser-eggs: #56B4E9; --ser-larvae: #009E73; --ser-pupae: #CC79A7;
-      --ser-S: #56B4E9; --ser-E: #F0E442; --ser-I: #D55E00; --ser-R: #009E73;
+      --ser-S: #56B4E9; --ser-E: #D55E00; --ser-I: #CC79A7; --ser-R: #009E73;
       --ser-bites: #CC79A7; --ser-infectious: #D55E00; --ser-rain: #56B4E9; --ser-temp: #E69F00;
       --ser-moisture: #009E73;
     --bar: #56B4E9;
@@ -431,27 +431,29 @@ section[aria-label="constants panel"] li, section[aria-label="constants panel"] 
 .zoom-layers label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .zoom-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; padding: 6px 10px; border-radius: 8px; font-size: 0.75rem; color: var(--pal-text); background: var(--pal-bg); }
 .legend-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.zoom-legend .sw { width: 14px; height: 14px; display: inline-block; box-sizing: border-box; position: relative; flex: none; }
+.zoom-legend .sw { width: 18px; height: 18px; display: inline-block; box-sizing: border-box; position: relative; flex: none; }
 .sw-female-host, .sw-female-blood, .sw-female-gravid { border-radius: 50%; border: 1px solid var(--pal-outline); }
+.sw-female-host { border-width: 2px; }
 .sw-female-host { background: var(--pal-femaleHost); }
 .sw-female-blood { background: var(--pal-femaleBlood); }
 .sw-female-blood::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: var(--pal-outline); }
 .sw-female-gravid { background: var(--pal-femaleGravid); }
 .sw-female-gravid::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; border: 1px solid var(--pal-outline); }
+.sw-female-gravid { box-shadow: 0 0 0 2px var(--pal-white); }
 /* the male: a triangle with a white edge (black inside), as in the zoom view */
-.sw-male { width: 0 !important; height: 0 !important; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 13px solid var(--pal-white); position: relative; }
-.sw-male::after { content: ""; position: absolute; left: -5px; top: 2px; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 9px solid var(--pal-male); }
-.sw-infected { border-radius: 50%; border: 3px solid var(--pal-infectious); background: transparent; box-sizing: border-box; box-shadow: 0 0 0 1px var(--pal-outline); }
-.sw-inseminated { border-radius: 50%; border: 1px dashed var(--pal-white); background: transparent; box-sizing: border-box; }
-.sw-wet { border-radius: 50%; background: var(--pal-wet); border: 1px solid var(--pal-outline); }
-.sw-dry { border-radius: 50%; background: transparent; border: 1px dashed var(--pal-dry); box-sizing: border-box; }
+.sw-male { width: 0 !important; height: 0 !important; border-left: 9px solid transparent; border-right: 9px solid transparent; border-bottom: 16px solid var(--pal-white); position: relative; }
+.sw-male::after { content: ""; position: absolute; left: -6px; top: 2px; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 12px solid var(--pal-male); }
+.sw-infected { border-radius: 50%; border: 4px solid var(--pal-infectious); background: transparent; box-sizing: border-box; box-shadow: inset 0 0 0 1px var(--pal-outline), 0 0 0 1px var(--pal-outline); }
+.sw-inseminated { border-radius: 50%; border: 2px dotted var(--pal-white); background: transparent; box-sizing: border-box; }
+.sw-wet { border-radius: 50%; background: var(--pal-wet); border: 1px solid var(--pal-white); box-sizing: border-box; }
+.sw-dry { border-radius: 50%; background: transparent; border: 2px dashed var(--pal-dry); box-sizing: border-box; }
 .sw-urban { border-radius: 50%; border: 1px solid var(--pal-outline); background: repeating-linear-gradient(45deg, var(--pal-outline) 0 1px, var(--pal-wet) 1px 4px); }
 .sw-immature { border-radius: 50%; background: transparent; }
 .sw-immature::after { content: ""; position: absolute; left: 4px; top: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--pal-white); border: 1px solid var(--pal-outline); box-sizing: border-box; }
 .sw-count { width: auto !important; height: auto !important; font: bold 10px/1 system-ui, sans-serif; color: var(--pal-white); }
 .sw-count::after { content: "x37"; }
 .sw-swarm { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); background: var(--pal-swarm); }
-.sw-person-S, .sw-person-E, .sw-person-I, .sw-person-R { display: inline-flex; align-items: center; justify-content: center; border-radius: 0; font: bold 8px/1 system-ui, sans-serif; color: var(--pal-outline); border: 1px solid var(--pal-outline); box-sizing: border-box; }
+.sw-person-S, .sw-person-E, .sw-person-I, .sw-person-R { display: inline-flex; align-items: center; justify-content: center; border-radius: 0; font: bold 10px/1 system-ui, sans-serif; color: var(--pal-outline); border: 1px solid var(--pal-outline); box-sizing: border-box; }
 .sw-person-S { background: var(--pal-personS); }
 .sw-person-E { background: var(--pal-personE); border-width: 3px; }
 .sw-person-I { background: var(--pal-personI); box-shadow: 0 0 0 2px var(--pal-white); }
@@ -462,7 +464,7 @@ section[aria-label="constants panel"] li, section[aria-label="constants panel"] 
 .sw-person-R::after { content: "R"; }
 .sw-bite { background: linear-gradient(45deg, transparent 42%, var(--pal-bite) 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, var(--pal-bite) 42% 58%, transparent 58%); }
 .sw-flight { height: 2px !important; width: 14px !important; align-self: center; background: repeating-linear-gradient(90deg, var(--pal-flight) 0 4px, transparent 4px 6px); }
-.sw-focus { border-radius: 50%; border: 2px solid var(--pal-white); background: transparent; box-sizing: border-box; }
+.sw-focus { border-radius: 50%; border: 2px dashed var(--pal-white); background: transparent; box-sizing: border-box; }
 .zoom-tip {
   position: absolute; z-index: 3; pointer-events: none; max-width: 15rem; padding: 6px 8px; border-radius: 8px;
   background: rgba(11, 16, 23, 0.94); color: #e8edf4; font-size: 0.75rem; line-height: 1.4; box-shadow: var(--shadow-2);

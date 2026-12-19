@@ -24,19 +24,38 @@ test("the Okabe-Ito colours are the published eight, in their exact values", () 
 
 test("the categories take exactly the colours decided in docs/palette.md", () => {
   assert.equal(CATEGORY.personS, OKABE_ITO.skyBlue);
-  assert.equal(CATEGORY.personE, OKABE_ITO.yellow);
-  assert.equal(CATEGORY.personI, OKABE_ITO.vermilion);
-  assert.equal(CATEGORY.personR, OKABE_ITO.bluishGreen);
+  assert.equal(CATEGORY.personE, OKABE_ITO.vermilion);
+  assert.equal(CATEGORY.personI, OKABE_ITO.blue);
+  assert.equal(CATEGORY.personR, OKABE_ITO.reddishPurple);
   assert.equal(CATEGORY.femaleHostSeeking, OKABE_ITO.orange);
-  assert.equal(CATEGORY.femaleBloodFed, OKABE_ITO.reddishPurple);
-  assert.equal(CATEGORY.femaleGravid, OKABE_ITO.blue);
+  assert.equal(CATEGORY.femaleBloodFed, OKABE_ITO.yellow);
+  assert.equal(CATEGORY.femaleGravid, OKABE_ITO.bluishGreen);
   assert.equal(CATEGORY.male, OKABE_ITO.black);
   assert.equal(CATEGORY.infectious, "#ffffff");
-  assert.equal(CATEGORY.wetPool, TRUBETSKOY.cyan);
+  assert.equal(CATEGORY.wetPool, TRUBETSKOY.pink);
   assert.equal(CATEGORY.dryPool, SCENE.text);
-  assert.equal(CATEGORY.swarm, TRUBETSKOY.lime);
+  assert.equal(CATEGORY.swarm, TRUBETSKOY.mint);
   assert.equal(CATEGORY.bite, "#b8c0cc");
   assert.equal(CATEGORY.flight, TRUBETSKOY.apricot);
+});
+
+test("the luminance separations of the review: the yellow-olive family, the blue family, I against R, the trio", () => {
+  const L = (k: keyof typeof CATEGORY): number => lstar(CATEGORY[k]);
+  const far = (a: number, b: number, min: number): boolean => Math.abs(a - b) >= min;
+  // persona E, host-seeking female and swarm site: 15 L* apart from one another
+  assert.ok(far(L("personE"), L("femaleHostSeeking"), 15), "E / host");
+  assert.ok(far(L("swarm"), L("personE"), 15), "swarm / E");
+  assert.ok(far(L("swarm"), L("femaleHostSeeking"), 15), "swarm / host");
+  // persona S, wet pool and gravid female: 12 L* apart from one another
+  assert.ok(far(L("personS"), L("femaleGravid"), 12), "S / gravid");
+  assert.ok(far(L("wetPool"), L("personS"), 12), "wet / S");
+  assert.ok(far(L("wetPool"), L("femaleGravid"), 12), "wet / gravid");
+  // persona R is clearly lighter than I (15 L*, the darkest of the four people)
+  assert.ok(L("personR") - L("personI") >= 15, "R - I");
+  // host-seeking, blood-fed and persona I: 10 L* apart from one another (the tritanopia trio)
+  assert.ok(far(L("femaleHostSeeking"), L("femaleBloodFed"), 10));
+  assert.ok(far(L("femaleHostSeeking"), L("personI"), 10));
+  assert.ok(far(L("femaleBloodFed"), L("personI"), 10));
 });
 
 test("no two categories share a colour: each one has its own (and its own shape, see gif.ts)", () => {
@@ -109,9 +128,9 @@ test("the density ramp is monotone in lightness: lighter for fewer adults, darke
   for (let i = 1; i < steps.length; i++) assert.ok(steps[i]! < steps[i - 1]! + 1e-9, `step ${i}`);
 });
 
-test("the last two decades (100k and 1M) differ in lightness: at least 8 L* apart", () => {
+test("the last two decades (100k and 1M) differ in lightness: at least 15 L* apart", () => {
   const d = lstar(rampColor(5 / 6)) - lstar(rampColor(1));
-  assert.ok(d >= 8, `${d.toFixed(1)}`);
+  assert.ok(d >= 15, `${d.toFixed(1)}`);
 });
 
 test("the ramp's dark end still reads against the land of an empty cell (3:1)", () => {

@@ -326,15 +326,15 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   };
   // the legend names each symbol by its shape and its state, not by its colour (the colour is not a reliable key)
   zoomLegend.append(
-    legendItem("female-host", "female: plain disc (host seeking)"), legendItem("female-blood", "female: disc with a dot (blood-fed)"),
-    legendItem("female-gravid", "female: double ring (gravid)"), legendItem("male", "male: triangle, white edge"),
-    legendItem("infected", "infectious: thick white ring"), legendItem("inseminated", "inseminated: dashed white ring"),
-    legendItem("wet", "wet pool: filled circle"), legendItem("dry", "dry pool: hollow dashed circle"),
+    legendItem("female-host", "female: plain disc, thick edge (host seeking)"), legendItem("female-blood", "female: disc with a dot (blood-fed)"),
+    legendItem("female-gravid", "female: double ring, light halo (gravid)"), legendItem("male", "male: triangle, white edge"),
+    legendItem("infected", "infectious: thick white band"), legendItem("inseminated", "inseminated: dotted ring, centre dot"),
+    legendItem("wet", "wet pool: filled, white edge"), legendItem("dry", "dry pool: hollow, long dashes"),
     legendItem("urban", "urban pool: striped circle"), legendItem("immature", "immatures in a pool: white dot"),
     legendItem("count", "xN: a count of pools or individuals"), legendItem("swarm", "swarm site: solid diamond"),
     legendItem("person-S", "person S: plain square"), legendItem("person-E", "person E: thick black edge"),
     legendItem("person-I", "person I: white outer edge"), legendItem("person-R", "person R: double edge"),
-    legendItem("bite", "bite: cross"), legendItem("flight", "flight: dashed line"), legendItem("focus", "white ring: the individual in focus"));
+    legendItem("bite", "bite: cross"), legendItem("flight", "flight: dashed line"), legendItem("focus", "focus: dashed white ring"));
     const zoomSample = el(doc, "p", { class: "zoom-sample", hidden: true });
   const zoomHint = el(doc, "p", { class: "zoom-hint" },
     "Pool size = its area: the smallest shown is 1 m², the largest 100 m² or more. A striped circle = urban (closed) container; every pool is a circle. " +
