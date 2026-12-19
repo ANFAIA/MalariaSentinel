@@ -421,3 +421,24 @@ Escala del dibujo: los símbolos de mosquito, persona, enjambre, picadura y char
 y se amplían cuando el tamaño real es menor; la leyenda lo dice una sola vez. Las charcas, las personas (en el zoom
 métrico), el radio del enjambre (0,5 m) y su zona de captura (0,7 m) se dibujan a su tamaño real. Los machos de un enjambre
 se dibujan dentro de `swarm_radius_m` alrededor del sitio: su posición es ilustrativa.
+
+## Nota de geometria del dibujo (2026-12-19, Grupo J: L58-L60)
+
+Selectores nuevos; ninguno de los anteriores cambia. Publican lo que el canvas de la celda en vista dibuja, para que los
+escenarios lo lean sin mirar pixeles. La lista es visualmente oculta (clase `visually-hidden`, fuera del ojo y del orden
+de tabulacion) y se rellena en cada pintado de la vista de una celda; con mas de una celda, o sin zoom, queda vacia.
+
+| Selector | Que es |
+|---|---|
+| `ol[aria-label="drawn geometry"][data-ppm][data-total]` (`data-truncated` si hay mas de 400 mosquitos o personas) | la geometria de la celda en vista; `data-ppm` son los px por metro de la vista |
+| `li[data-kind="pool|swarm|swarm-male|mosquito|person"][data-id][data-x-m][data-y-m]` | un elemento dibujado; `data-x-m` y `data-y-m` son sus metros desde la esquina noroeste de la celda |
+| `data-r-m` (charca, enjambre) | el radio del circulo tal como se dibuja: el real (sqrt(area/pi)) donde la charca mide mas que su marca minima; el del enjambre (0,5 m) solo si se dibuja (2 px o mas) |
+| `data-capture-m` (enjambre) | la zona de captura, solo si se dibuja |
+| `data-area-m2` (charca) | el area de la charca en el registro |
+| `data-swarm-id` (`swarm-male`) | el enjambre al que pertenece el macho |
+| `data-illustrative="true"` (`swarm-male`) | la posicion del macho es ilustrativa (dentro de swarm_radius_m del sitio) |
+| `data-occupancy` (enjambre) | los machos del sitio |
+| `data-state` (persona, mosquito) | el estado SEIR de la persona o el estado de infeccion del mosquito |
+
+Ademas, la leyenda de la vista de zoom: `p[aria-label="zoom hint"]` lleva el texto de la nota de simbolos (la que dice
+que los simbolos estan ampliados y que los machos del enjambre son ilustrativos).

@@ -553,6 +553,67 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
 }
 
 /**
+ * One element the zoom draws in the one cell in view, in metres from the cell's north-west corner: the places and radii
+ * the canvas uses (drawDetail), published by the page as a list (contract, section "Geometria del dibujo").
+ */
+export interface DrawnItem {
+  kind: "pool" | "swarm" | "swarm-male" | "mosquito" | "person";
+  id: number;
+  xM: number; yM: number;
+  rM?: number;         // a pool: its circle's radius as drawn (real metres); a swarm site: its radius, when drawn (2 px or more)
+  captureM?: number;   // a swarm site: its zone of capture, when drawn
+  areaM2?: number;     // a pool: its area in the record
+  swarm?: number;      // a swarm male: the site it belongs to
+  illustrative?: boolean; // a swarm male: its place is illustrative (scale.ts, swarmOffset)
+  state?: string;      // a person: its SEIR state; a mosquito: its infection state
+  occupancy?: number;  // a swarm site: its males
+}
+
+/**
+ * The elements drawDetail draws in the one cell of the view, with their metres from the cell's north-west corner. It
+ * reads the same points (pointsOf), the same radii (poolRadius, the swarm radii) and the same layers as drawDetail, so
+ * what the list says is what the canvas draws. Every element is drawn alone: drawDetail's grouping has no clusters.
+ */
+export function drawnGeometry(rect: Rect, s: number, b: ViewBounds, d: Detail, view: DetailView, level: Level): DrawnItem[] {
+  const P = pointsOf(rect, s, b, d, view);
+  const ppm = s / (view.cellM ?? DEFAULT_CELL_M);
+  const out: DrawnItem[] = [];
+  const at = (x: number, y: number): { xM: number; yM: number } => ({ xM: (x - rect.x) / ppm, yM: (y - rect.y) / ppm });
+  if (view.layers.has("pools")) {
+    const poolById = new Map(d.pools.map((p) => [p.id, p]));
+    for (const q of P.pools) {
+      const p = poolById.get(Number(q.key.slice(2)));
+      if (p === undefined) continue;
+      out.push({ kind: "pool", id: p.id, ...at(q.x, q.y), rM: poolRadius(p.area_m2, level, ppm) / ppm, areaM2: p.area_m2 });
+    }
+  }
+  if (view.layers.has("swarms")) {
+    const swarmR = view.swarmRadiusM ?? SWARM_RADIUS_M;
+    const swarmC = view.swarmCaptureM ?? SWARM_CAPTURE_M;
+    d.swarms.forEach((w, i) => {
+      const q = P.swarms[i]!;
+      const item: DrawnItem = { kind: "swarm", id: w.id, ...at(q.x, q.y), occupancy: w.occupancy };
+      if (swarmR * ppm >= 2) item.rM = swarmR;          // drawn at its real size only where it is 2 px or more
+      if (swarmC * ppm >= 2) item.captureM = swarmC;
+      out.push(item);
+    });
+  }
+  const swarmIds = new Set(d.swarms.map((w) => w.id));
+  if (view.layers.has("mosquitoes")) {
+    for (const p of P.mos) {
+      const m = p.m!;
+      const inSwarm = m.sex === "male" && m.swarm_site_id !== null && swarmIds.has(m.swarm_site_id);
+      if (inSwarm) out.push({ kind: "swarm-male", id: m.id, ...at(p.x, p.y), swarm: m.swarm_site_id!, illustrative: true });
+      else out.push({ kind: "mosquito", id: m.id, ...at(p.x, p.y), state: m.infection_state });
+    }
+  }
+  if (view.layers.has("people")) {
+    P.people.forEach((p, i) => out.push({ kind: "person", id: d.people[i]!.id, ...at(p.x, p.y), state: d.people[i]!.state }));
+  }
+  return out;
+}
+
+/**
  * How a pool is drawn, from its two facts: always a circle; an urban pool (the engine's "urban" habitat) is hatched; a wet
  * pool is filled and a dry one hollow and dashed (the state is the fill, so it does not rest on the colour alone).
  */
