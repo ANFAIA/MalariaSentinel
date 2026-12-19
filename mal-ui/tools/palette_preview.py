@@ -186,8 +186,11 @@ class Canvas:
         return self.img.resize((self.img.width // SS, self.img.height // SS), Image.LANCZOS).convert("RGB")
 
 
-def draw_person(cv, app, x, y, half, state, colour, letter):
-    """A person as gif.ts drawPerson: the square in the state's colour, and the contour of the state (personMark)."""
+PERSON_HALF = {"cell": 7}          # gif.ts PERSON_HALF: the square's half side at the cell level (px)
+
+
+def draw_person(cv, app, x, y, half, state, colour, letter, size=10):
+    """A person as gif.ts drawPerson: the square in the state's colour, the contour of the state, and the letter."""
     O, S = app["OKABE"], app["SCENE"]
     cv.rect(x - half, y - half, 2 * half, 2 * half, rgb(colour))
     mark = {"exposed": "thick", "infectious": "outer-white", "recovered": "inner-white"}.get(state, "plain")
@@ -201,7 +204,7 @@ def draw_person(cv, app, x, y, half, state, colour, letter):
         cv.frame(x - half + 1.5, y - half + 1.5, 2 * half - 3, 2 * half - 3, rgb(S["white"]), 1)
     else:
         cv.frame(x - half, y - half, 2 * half, 2 * half, rgb(O["black"]), 1)
-    cv.text(x, y, letter, rgb(O["black"]), size=8, bold=True, anchor="mm")
+    cv.text(x, y, letter, rgb(O["black"]), size=size, bold=True, anchor="mm")
 
 
 def scene_zoom(cv, app, x0, y0, size):
@@ -215,8 +218,8 @@ def scene_zoom(cv, app, x0, y0, size):
     def at(fx, fy):
         return x0 + fx * size, y0 + fy * size
 
+    # pools: (x, y, radius, habitat, wet, immatures); the radii respect the floor of gif.ts poolRadius (4.5 px)
     pool_r = {"open_wet": 9, "open_dry": 6, "urban_wet": 11, "urban_dry": 8, "open_wet_small": 5}
-    # pools: (x, y, radius, habitat, wet, immatures)
     pools = [
         (*at(0.14, 0.50), pool_r["open_wet"], "open", True, "egg"),
         (*at(0.32, 0.50), pool_r["open_dry"], "open", False, None),
@@ -230,7 +233,7 @@ def scene_zoom(cv, app, x0, y0, size):
     for (fx, fy), (tx, ty) in flights:
         cv.dashed_segment(at(fx, fy), at(tx, ty), rgb(C["flight"], 153), 1.2, P["flightDash"])
 
-    # the swarm site: a solid lime diamond with a black edge
+    # the swarm site: a solid diamond with a black edge
     sx, sy = at(0.62, 0.20)
     r = max(4, 4.2 * 1.3 * 1.6)
     cv.poly([(sx, sy - r), (sx + r, sy), (sx, sy + r), (sx - r, sy)], fill=rgb(C["swarm"]), outline=rgb(O["black"]), width=1)
@@ -242,21 +245,22 @@ def scene_zoom(cv, app, x0, y0, size):
         cv.line([(bx - k, by - k), (bx + k, by + k)], rgb(C["bite"]), 2)
         cv.line([(bx + k, by - k), (bx - k, by + k)], rgb(C["bite"]), 2)
 
-    # pools, as gif.ts drawPool: always a circle; wet filled, dry dashed and hollow; urban hatched; immatures a white dot
+    # pools, as gif.ts drawPool: always a circle; wet filled with a white edge, dry hollow with long dashes; urban hatched;
+    # immatures a white dot with a black edge (at least 3 px)
     for x, y, r, habitat, wet, imm in pools:
         if wet:
-            cv.circle(x, y, r, fill=rgb(C["wetPool"]), outline=rgb(O["black"]), width=1)
+            cv.circle(x, y, r, fill=rgb(C["wetPool"]), outline=rgb(S["white"]), width=1.2)
             if habitat == "urban":
                 cv.hatch_circle(x, y, r, rgb(O["black"]), P["hatchStep"])
         else:
-            cv.circle(x, y, r, outline=rgb(C["dryPool"]), width=1, dash=P["dash"])
+            cv.circle(x, y, r, outline=rgb(C["dryPool"]), width=1.6, dash=P["dryDash"])
             if habitat == "urban":
                 cv.hatch_circle(x, y, r, rgb(C["dryPool"]), P["hatchStep"])
         if imm:
-            cv.circle(x, y, max(1.6, r * 0.28), fill=rgb(S["white"]), outline=rgb(O["black"]), width=0.8)
+            cv.circle(x, y, max(3, r * 0.28), fill=rgb(S["white"]), outline=rgb(O["black"]), width=1)
 
-    # people: squares; the state's colour and contour (personMark), and the letter
-    half = 5.5
+    # people: squares of at least 14 px (PERSON_HALF) with the contour of their state and the letter (10 px)
+    half = PERSON_HALF["cell"]
     for state, letter, colour, pos in [
         ("susceptible", "S", C["personS"], [(0.10, 0.12), (0.18, 0.12), (0.26, 0.12)]),
         ("exposed", "E", C["personE"], [(0.34, 0.12), (0.42, 0.12), (0.50, 0.12)]),
@@ -267,9 +271,9 @@ def scene_zoom(cv, app, x0, y0, size):
             x, y = at(fx, fy)
             draw_person(cv, app, x, y, half, state, colour, letter)
 
-    # mosquitoes: females are discs; the group is a mark inside (host seeking plain, blood-fed a dot, gravid a double
-    # ring); males are triangles (black, white edge); an infectious one has a thick white ring with a black edge; an
-    # inseminated one a white dashed ring. A crowd is a cluster with its count.
+    # mosquitoes: females are discs (the group is a mark inside: host seeking plain with a thick edge, blood-fed a dot,
+    # gravid a double ring and a light halo); males are triangles (black, white edge); an infectious one has a thick white
+    # band with a black line inside; an inseminated one a dotted ring with a centre dot. A crowd is a cluster with its count.
     mr = 4.2 * 1.3
     mos = [
         ("F", "host", (0.10, 0.84), {}), ("F", "host", (0.18, 0.92), {"infectious": True}),
@@ -284,17 +288,19 @@ def scene_zoom(cv, app, x0, y0, size):
     for sex, state, (fx, fy), flags in mos:
         x, y = at(fx, fy)
         if sex == "F":
-            cv.circle(x, y, mr, fill=rgb(state_colour[state]), outline=rgb(O["black"]), width=1)
+            cv.circle(x, y, mr, fill=rgb(state_colour[state]), outline=rgb(O["black"]), width=2.2 if state == "host" else 1)
             if state == "blood":
                 cv.circle(x, y, mr * 0.35, fill=rgb(O["black"]))
             elif state == "gravid":
                 cv.circle(x, y, mr * 0.62, outline=rgb(O["black"]), width=1)
                 cv.circle(x, y, mr * 0.3, outline=rgb(S["white"]), width=0.9)
+                cv.circle(x, y, mr + 2.6, outline=rgb(S["white"]), width=0.9)
             if flags.get("infectious"):
-                cv.circle(x, y, mr + 3, outline=rgb(O["black"]), width=3.8)
-                cv.circle(x, y, mr + 3, outline=rgb(C["infectious"]), width=2)
+                cv.circle(x, y, mr + 3, outline=rgb(C["infectious"]), width=3)
+                cv.circle(x, y, mr + 1.5, outline=rgb(O["black"]), width=0.9)
             if flags.get("inseminated"):
-                cv.circle(x, y, mr + 4.5, outline=rgb(S["white"]), width=0.8, dash=(1.5, 1.5))
+                cv.circle(x, y, mr + 4.5, outline=rgb(S["white"]), width=1.2, dash=P["inseminatedDash"])
+                cv.circle(x, y, max(1, mr * 0.22), fill=rgb(S["white"]))
         else:
             cv.poly([(x, y - mr * 1.2), (x + mr, y + mr * 0.8), (x - mr, y + mr * 0.8)],
                     fill=rgb(C["male"]), outline=rgb(S["white"]), width=1.2)
@@ -304,23 +310,23 @@ def scene_zoom(cv, app, x0, y0, size):
     r = min(11, 5.5 + 2 * math.log10(n + 1))
     cv.circle(cx, cy, r, fill=rgb(S["cluster"], 153), outline=rgb(O["black"]), width=0.6)
     cv.text(cx, cy, f"x{n}", rgb(S["white"]), size=9, bold=True, anchor="mm", stroke=(rgb(O["black"]), 2))
-    # the individual in focus: a white ring just outside its symbol
+    # the individual in focus: a dashed white ring just outside its symbol
     fx, fy = at(0.64, 0.84)
-    cv.circle(fx, fy, mr + 7, outline=rgb(S["white"]), width=1.2)
+    cv.circle(fx, fy, mr + 7, outline=rgb(S["white"]), width=1.4, dash=P["haloDash"])
 
 
 def legend(cv, app, x0, y0, width):
-    """The symbols of the zoom view, by shape and state (as the page's legend lists them)."""
+    """The symbols of the zoom view, by shape and state, every symbol at least 18 px (as the page's legend)."""
     C, S, P, O = app["CATEGORY"], app["SCENE"], app["PATTERN"], app["OKABE"]
     rows = 7
     cv.rect(x0, y0, width, 26 + rows * 30, rgb(S["bg"]))
     items = [
-        ("disc", C["femaleHostSeeking"], "female, host seeking (plain)"),
+        ("disc-host", C["femaleHostSeeking"], "female, host seeking (plain)"),
         ("disc-dot", C["femaleBloodFed"], "female, blood-fed (dot)"),
         ("disc-rings", C["femaleGravid"], "female, gravid (double ring)"),
         ("tri", C["male"], "male (white edge)"),
-        ("thick-ring", C["infectious"], "infectious (thick ring)"),
-        ("dash-ring", S["white"], "inseminated (dashed ring)"),
+        ("thick-ring", C["infectious"], "infectious (thick band)"),
+        ("dot-ring", S["white"], "inseminated (dotted ring)"),
         ("wet", C["wetPool"], "wet pool (filled)"),
         ("dry", C["dryPool"], "dry pool (hollow, dashed)"),
         ("urban", C["wetPool"], "urban pool (striped)"),
@@ -331,57 +337,59 @@ def legend(cv, app, x0, y0, width):
         ("sq-E", C["personE"], "person E (thick edge)"),
         ("sq-I", C["personI"], "person I (white outer edge)"),
         ("sq-R", C["personR"], "person R (white inner edge)"),
-        ("cross", C["bite"], "bite: cross"),
+        ("cross", C["bite"], "bite (cross)"),
         ("line", C["flight"], "flight (dashed line)"),
-        ("focus", S["white"], "focus (white ring)"),
+        ("focus", S["white"], "focus (dashed white ring)"),
     ]
     cols = 3
     colw = width / cols
     for i, (kind, colour, label) in enumerate(items):
         cx = x0 + 12 + (i % cols) * colw
         cy = y0 + 22 + (i // cols) * 30
-        mx = cx + 8   # the centre of a 16 px symbol
-        if kind == "disc":
-            cv.circle(mx, cy, 6, fill=rgb(colour), outline=rgb(O["black"]), width=1)
+        mx = cx + 10   # the centre of an 18 px symbol
+        if kind == "disc-host":
+            cv.circle(mx, cy, 9, fill=rgb(colour), outline=rgb(O["black"]), width=2.2)
         elif kind == "disc-dot":
-            cv.circle(mx, cy, 6, fill=rgb(colour), outline=rgb(O["black"]), width=1)
-            cv.circle(mx, cy, 2.1, fill=rgb(O["black"]))
+            cv.circle(mx, cy, 9, fill=rgb(colour), outline=rgb(O["black"]), width=1)
+            cv.circle(mx, cy, 3, fill=rgb(O["black"]))
         elif kind == "disc-rings":
-            cv.circle(mx, cy, 6, fill=rgb(colour), outline=rgb(O["black"]), width=1)
-            cv.circle(mx, cy, 3.7, outline=rgb(O["black"]), width=1)
+            cv.circle(mx, cy, 9, fill=rgb(colour), outline=rgb(S["white"]), width=1)
+            cv.circle(mx, cy, 6.4, fill=rgb(colour), outline=rgb(O["black"]), width=1)
+            cv.circle(mx, cy, 3.4, outline=rgb(S["white"]), width=0.9)
         elif kind == "tri":
-            cv.poly([(mx, cy - 7), (mx + 7, cy + 6), (mx - 7, cy + 6)], fill=rgb(colour), outline=rgb(S["white"]), width=1.2)
+            cv.poly([(mx, cy - 9), (mx + 9, cy + 8), (mx - 9, cy + 8)], fill=rgb(colour), outline=rgb(S["white"]), width=1.2)
         elif kind == "thick-ring":
-            cv.circle(mx, cy, 7, outline=rgb(O["black"]), width=4)
-            cv.circle(mx, cy, 7, outline=rgb(colour), width=2.2)
-        elif kind == "dash-ring":
-            cv.circle(mx, cy, 7, outline=rgb(colour), width=1, dash=(2, 2))
+            cv.circle(mx, cy, 8, outline=rgb(colour), width=4)
+            cv.circle(mx, cy, 6.5, outline=rgb(O["black"]), width=1)
+        elif kind == "dot-ring":
+            cv.circle(mx, cy, 8, outline=rgb(colour), width=1.6, dash=P["inseminatedDash"])
+            cv.circle(mx, cy, 2.2, fill=rgb(colour))
         elif kind == "wet":
-            cv.circle(mx, cy, 6, fill=rgb(colour), outline=rgb(O["black"]), width=1)
+            cv.circle(mx, cy, 8, fill=rgb(colour), outline=rgb(S["white"]), width=1.2)
         elif kind == "dry":
-            cv.circle(mx, cy, 6, outline=rgb(colour), width=1, dash=P["dash"])
+            cv.circle(mx, cy, 8, outline=rgb(colour), width=2, dash=P["dryDash"])
         elif kind == "urban":
-            cv.circle(mx, cy, 6, fill=rgb(colour), outline=rgb(O["black"]), width=1)
-            cv.hatch_circle(mx, cy, 6, rgb(O["black"]), P["hatchStep"])
+            cv.circle(mx, cy, 8, fill=rgb(colour), outline=rgb(S["white"]), width=1.2)
+            cv.hatch_circle(mx, cy, 8, rgb(O["black"]), P["hatchStep"])
         elif kind == "dot":
-            cv.circle(mx, cy, 4, fill=rgb(colour), outline=rgb(O["black"]), width=0.8)
+            cv.circle(mx, cy, 5, fill=rgb(colour), outline=rgb(O["black"]), width=1)
         elif kind == "count":
             cv.text(cx, cy, "x37", rgb(colour), size=10, bold=True, anchor="lm")
             cx = cx + 22
         elif kind == "swarm":
-            cv.poly([(mx, cy - 7), (mx + 7, cy), (mx, cy + 7), (mx - 7, cy)], fill=rgb(colour), outline=rgb(O["black"]), width=1)
+            cv.poly([(mx, cy - 9), (mx + 9, cy), (mx, cy + 9), (mx - 9, cy)], fill=rgb(colour), outline=rgb(O["black"]), width=1)
         elif kind.startswith("sq-"):
             letter = kind[-1]
             state = {"S": "susceptible", "E": "exposed", "I": "infectious", "R": "recovered"}[letter]
-            draw_person(cv, app, mx, cy, 6, state, colour, letter)
+            draw_person(cv, app, mx, cy, 9, state, colour, letter, size=11)
         elif kind == "cross":
-            cv.line([(mx - 5, cy - 5), (mx + 5, cy + 5)], rgb(colour), 2)
-            cv.line([(mx + 5, cy - 5), (mx - 5, cy + 5)], rgb(colour), 2)
+            cv.line([(mx - 6, cy - 6), (mx + 6, cy + 6)], rgb(colour), 2)
+            cv.line([(mx + 6, cy - 6), (mx - 6, cy + 6)], rgb(colour), 2)
         elif kind == "line":
-            cv.dashed_segment((mx - 7, cy), (mx + 7, cy), rgb(colour), 1.8, P["flightDash"])
+            cv.dashed_segment((mx - 9, cy), (mx + 9, cy), rgb(colour), 1.8, P["flightDash"])
         elif kind == "focus":
-            cv.circle(mx, cy, 7, outline=rgb(colour), width=2)
-        tx = cx + 22
+            cv.circle(mx, cy, 9, outline=rgb(colour), width=1.4, dash=P["haloDash"])
+        tx = cx + 26
         cv.text(tx, cy, label, rgb(S["text"]), size=11, anchor="lm")
 
 

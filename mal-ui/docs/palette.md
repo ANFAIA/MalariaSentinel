@@ -2,42 +2,52 @@
 
 Decisión del autor: los colores de la simulación deben ser accesibles para personas con daltonismo. La paleta
 es **Okabe-Ito** (Okabe y Ito, 2008). **Trubetskoy** cubre tres categorías de la vista de zoom que Okabe-Ito no
-puede cubrir, y tres categorías más son **neutras** (blanco y grises), porque no quedaba color. Las charcas se dibujan
-**siempre como círculos**; las de ciudad, como círculos rayados.
+puede cubrir, y tres categorías más son **neutras** (blanco y grises). Las charcas se dibujan **siempre como
+círculos**; las de ciudad, como círculos rayados.
 
-Regla de diseño de la revisión: **el color no es la única clave**. Cada categoría tiene además una forma o una marca
-propia, de modo que sigue distinguiéndose en escala de grises y con protanopia, deuteranopia o tritanopia.
+Regla de diseño de las revisiones: **el color no es la única clave**. Cada categoría tiene además una forma o una
+marca propia, y las categorías que comparten familia de tono están separadas por luminosidad (L*, CIE).
 
 El código es la fuente: `mal-ui/frontend/src/palette.ts`. Ningún otro archivo escribe un hex de categoría, serie o
 rampa. `style.css` repite los valores que pinta como tokens `--pal-*` y `--ser-*`, y `palette.test.ts` comprueba que
-coinciden.
+coinciden y que se cumplen las distancias de luminosidad.
 
-## 1. Individuos de la vista de zoom: color y marca
+## 1. Individuos de la vista de zoom: color, luminosidad y marca
 
-| Elemento | Antes | Después (color) | Marca propia (forma y contorno) |
+| Elemento | Antes (color) | Después (color, L*) | Marca propia |
 |---|---|---|---|
-| Persona S (susceptible) | `#7896c8` | Okabe azul cielo `#56B4E9` | cuadrado con contorno fino negro |
-| Persona E (expuesta) | `#ebb43c` | Okabe amarillo `#F0E442` | cuadrado con contorno **grueso** negro |
-| Persona I (infecciosa) | `#dc3c3c` | Okabe bermellón `#D55E00` | cuadrado con **contorno blanco exterior** |
-| Persona R (recuperada) | `#5abe78` | Okabe verde azulado `#009E73` | cuadrado con **contorno blanco interior** |
-| Hembra en búsqueda de huésped | `#ffbe3c` | Okabe naranja `#E69F00` | disco **liso** |
-| Hembra alimentada con sangre | `#be6ef0` | Okabe púrpura rojizo `#CC79A7` | disco con **punto negro central** |
-| Hembra grávida | `#ff3ca0` | Okabe azul `#0072B2` | disco con **doble anillo** interior (negro y blanco) |
+| Persona S (susceptible) | `#7896c8` | Okabe azul cielo `#56B4E9` (70) | cuadrado, contorno fino negro |
+| Persona E (expuesta) | `#ebb43c` | Okabe bermellón `#D55E00` (54) | cuadrado, contorno **grueso** negro |
+| Persona I (infecciosa) | `#dc3c3c` | Okabe azul `#0072B2` (46), el más oscuro | cuadrado, **contorno blanco exterior** |
+| Persona R (recuperada) | `#5abe78` | Okabe púrpura rojizo `#CC79A7` (61) | cuadrado, **contorno blanco interior** |
+| Hembra en búsqueda de huésped | `#ffbe3c` | Okabe naranja `#E69F00` (71) | disco, **contorno negro grueso** |
+| Hembra alimentada con sangre | `#be6ef0` | Okabe amarillo `#F0E442` (89) | disco con **punto negro central** |
+| Hembra grávida | `#ff3ca0` | Okabe verde azulado `#009E73` (58) | disco con **doble anillo** interior y **halo blanco** |
 | Macho | `#e2dccd` | Okabe negro `#000000` | triángulo con **contorno blanco** |
-| Infecciosa | anillo `#ff2828` | **blanco** `#ffffff`, anillo **grueso** con contorno negro exterior | anillo grueso (no depende de un color) |
-| Inseminada | anillo punteado `#e2dccd` | blanco, anillo punteado fino | anillo punteado |
-| Charca húmeda | `#1e78d2` | Trubetskoy cian `#42d4f4` | círculo **lleno** |
-| Charca seca | `#dec48c` (arena) | **gris claro** `#e4e7ee` (neutro) | círculo **hueco y punteado** |
-| Charca de ciudad (`urban`) | cuadrado azul | círculo **rayado** (líneas a 45°, recortadas al círculo), con el color de su estado | rayas |
-| Inmaduros en la charca | punto `#ff9628` | punto blanco con contorno negro | punto |
+| Infecciosa | anillo `#ff2828` | blanco `#ffffff` (100), **banda gruesa** con línea negra interior | banda |
+| Inseminada | anillo punteado | blanco, **puntos finos** y punto central | puntos |
+| Charca húmeda | `#1e78d2` | Trubetskoy rosa `#fabed4` (83), **contorno blanco** | círculo **lleno** |
+| Charca seca | `#dec48c` (arena) | gris claro `#e4e7ee` (neutro) | círculo **hueco, trazo largo** (6 y 3 px) |
+| Charca de ciudad (`urban`) | cuadrado azul | círculo **rayado** (45°, recortado al círculo), con el color de su estado | rayas |
+| Inmaduros en la charca | punto `#ff9628` | punto blanco con contorno negro, **radio mínimo 3 px** | punto |
 | Grupo de charcas o individuos | cuenta sobre el color del grupo | cuenta `xN` en blanco | círculo con la cuenta |
-| Enjambre | rombo punteado `#e2dccd` | Trubetskoy lima `#bfef45` **sólido** | rombo sólido con contorno negro |
-| Picadura | cruz `#ffd25a` | **gris** `#b8c0cc` (neutro) | cruz |
-| Vuelo | línea `#ffbe3c` tenue | Trubetskoy albaricoque `#ffd8b1` | línea **discontinua**, más gruesa y opaca |
-| Individuo enfocado | halo blanco | blanco | anillo blanco |
+| Enjambre | rombo punteado | Trubetskoy menta `#aaffc3` (94), **sólido** | rombo con contorno negro |
+| Picadura | cruz `#ffd25a` | gris `#b8c0cc` (neutro) | cruz |
+| Vuelo | línea tenue | Trubetskoy albaricoque `#ffd8b1` (89) | línea **discontinua** |
+| Individuo enfocado | halo blanco | blanco | anillo **discontinuo** |
 
-Okabe-Ito cubre personas (4), hembras (3) y macho (1, el negro): los ocho colores. Trubetskoy: cian, lima y
-albaricoque. Neutros: blanco (infecciosa), gris claro (charca seca) y gris (picadura).
+Distancias de luminosidad que cumple la paleta (`palette.test.ts`):
+
+| Grupo | Pares | Mínimo |
+|---|---|---|
+| Familia amarillo-oliva | E (54) / hembra en búsqueda (71) / enjambre (94) | ≥ 15 L* (17, 23, 39) |
+| Familia azul | S (70) / charca húmeda (83) / grávida (58) | ≥ 12 L* (13, 12, 25) |
+| Persona I frente a R | R (61) − I (46) | ≥ 15 L* |
+| Tritanopía, rosa-salmón | búsqueda (71) / alimentada (89) / I (46) | ≥ 10 L* |
+
+Tamaños mínimos (`gif.ts`, fijos en píxeles, valen en cualquier zoom): persona 14 px en la celda (`PERSON_HALF`), con
+su letra de 10 px; charca mínimo 4,5 px en la celda y 3 px en el grupo; punto de inmaduros 3 px; iconos de la leyenda
+18 px.
 
 Mapa y series:
 
@@ -48,7 +58,7 @@ Mapa y series:
 | Celda sin adultos / sin charcas | `#3a3e46` / `#262a31` | `#1c2026` |
 | Humanos (transmisión) | gris → `#d63030`; expuestos amarillo tenue | gris oscuro → bermellón; expuestos amarillo |
 | Series de población (adultos, huevos, larvas, pupas) | `#ffd680`, `#ffaa28`, `#3cc878`, `#e650b4` | naranja, azul cielo, verde azulado, púrpura rojizo |
-| Series SEIR (S, E, I, R) | las de las personas | las de las personas |
+| Series SEIR (S, E, I, R) | las de las personas | las de las personas (E bermellón, I azul, R púrpura) |
 | Picaduras (barras) | `#ffd25a` | gris `#b8c0cc` |
 | Infecciosos (serie) | `#ff2828` | bermellón `#D55E00` |
 | Lluvia / temperatura | `rgba(70,130,220,.75)` / `#ff785a` | azul `#0072B2` / amarillo `#F0E442` |
@@ -60,25 +70,23 @@ Sin cambios (cromo de la interfaz, no datos): colores de estado (`--st-*`), erro
 
 ## 2. La rampa de la densidad
 
-Tres paradas: `#e6f5fd` (azul muy claro) en 0, `#56B4E9` (azul cielo) en 0,6 y `#0072B2` (azul Okabe) en 1. La
-luminosidad CIE L* baja en cada paso: 96 → 70 → 46. Se eligió por tres razones:
+Tres paradas: `#e6f5fd` (azul muy claro) en 0, `#56B4E9` (azul cielo) en 0,75 y `#0072B2` (azul Okabe) en 1. La
+luminosidad CIE L* baja en cada paso: 96 → 70 → 46.
 
-- **Monótona en luminosidad**: más adultos, más oscuro. Se lee en escala de grises y con las deficiencias de visión
-  de color.
-- **Escalones separados**: la parada intermedia está en 0,6 y no en 0,5. Así 100k (0,83) y 1M (1) difieren al menos
-  8 L* (`palette.test.ts`; hoy son 10,1). Con la parada en 0,5 la diferencia era menor.
+- **100k y 1M separados 15,9 L*** (≥ 15 pedidos). La parada intermedia está en 0,75: con 0,6 la diferencia era de
+  10 L*, y con 0,5 era menor. Así 100k (0,83) queda en 62 L* y 1M en 46 L*.
+- **Monótona en luminosidad**: más adultos, más oscuro. Se lee en escala de grises y con deficiencias de color.
+- **Celda vacía**: el extremo oscuro (`#0072B2`) contrasta 3,2:1 con `#1c2026`, y la celda vacía sigue contrastando.
 - **Sin arcoíris**: el viridis anterior tenía verdes y amarillos que se confunden en deuteranopia y protanopia.
-
-El extremo oscuro (`#0072B2`) contrasta 3,2:1 con la celda vacía (`#1c2026`).
 
 ## 3. Charcas
 
 - **Siempre círculos.** `gif.ts` no tiene ninguna forma cuadrada para charcas. `poolMark` decide dos cosas, rayada
-  (`habitat === "urban"`) y llena (`wet`). Lo comprueba `palette.test.ts`.
+  (`habitat === "urban"`) y llena (`wet`).
 - **Ciudad** = `habitat === "urban"`, el valor que emite el motor (`mal-core/src/mal_core/abm/src/state_read.cpp`,
   `tn = {"open","crop","urban","surface","wetland"}`).
 - **Rayado**: líneas diagonales cada 3,5 px (`PATTERN.hatchStep`), recortadas al círculo con `clip()`.
-- **Húmeda o seca sin depender del color**: húmeda = lleno; seca = hueco con contorno punteado (`PATTERN.dash`).
+- **Húmeda**: lleno con contorno blanco. **Seca**: hueco con trazo largo (`PATTERN.dryDash`), más grueso.
 - **Grupo de charcas**: círculo con la cuenta `xN`; húmedo lleno, seco hueco.
 
 ## 4. Series de los gráficos SVG
@@ -86,45 +94,48 @@ El extremo oscuro (`#0072B2`) contrasta 3,2:1 con la celda vacía (`#1c2026`).
 Cada serie tiene su clave por nombre (`seriesKey`). Su color sale de `SERIES_LIGHT` o `SERIES_DARK` y llega a la
 página como `--ser-<clave>`.
 
-- **Tema claro**: el azul cielo y el amarillo no llegan a 3:1 sobre blanco. La serie E va en púrpura rojizo (3,06:1)
-  y la S en azul Okabe. El fondo del gráfico es la superficie del tema (blanco en claro).
-- **Tema oscuro**: azul cielo, amarillo, naranja y bermellón (todos ≥ 3:1 sobre `#131a24`).
+- **Tema claro**: el azul cielo y el amarillo no llegan a 3:1 sobre blanco. La serie E va en bermellón, la I en
+  púrpura rojizo (3,06:1), la S en azul Okabe y la R en verde azulado.
+- **Tema oscuro**: azul cielo, bermellón, púrpura rojizo, verde azulado, amarillo y naranja (≥ 3:1 sobre `#131a24`).
 - **Redundancia**: algunas series van discontinuas (`SERIES_DASH`): huevos punteados, E discontinua, pupas en
-  trazo-punto y humedad discontinua. Cada gráfico lista el nombre de sus series junto a la muestra de color.
+  trazo-punto y humedad discontinua.
 
-## 5. Por qué Trubetskoy, y qué es neutro
+## 5. Trubetskoy y los neutros
 
-La vista de zoom puede mostrar a la vez más categorías que colores Okabe-Ito legibles. En un fondo oscuro el negro no
-se ve, así que quedan siete cromáticos. Okabe cubre personas (4), hembras (3) y macho (negro con contorno blanco).
-Quedan tres categorías que Okabe no cubre: **charca húmeda**, **enjambre** y **vuelo**. Trubetskoy les da cian,
-lima y albaricoque. Otras tres se resuelven con neutros, porque una cuarta paleta de color habría competido con las
-personas: **infecciosa** (blanco), **charca seca** (gris claro) y **picadura** (gris).
+Okabe-Ito tiene siete cromáticos legibles en fondo oscuro (el negro no se ve). Cubre las personas (4), las hembras
+(3) y el macho (negro con contorno blanco). Quedan tres categorías que Okabe no cubre con la separación pedida:
+**charca húmeda** (rosa), **enjambre** (menta) y **vuelo** (albaricoque). Tres más son neutras: **infecciosa**
+(blanco), **charca seca** (gris claro) y **picadura** (gris).
+
+El enjambre no puede ser amarillo-oliva ni azul: debe quedar a ≥ 15 L* de E (54) y de la hembra en búsqueda (71), y
+las únicas opciones libres con esa distancia son claras (≥ 86 L*) u oscuras (≤ 39 L*, ilegibles sobre el fondo). La
+menta (94 L*) es la única clara que no pertenece a la familia amarilla.
 
 **Advertencia sobre los hexadecimales de Trubetskoy**: no están verificados contra la fuente. La página de
-origen (sashamaps.net) no devolvió la tabla en la sesión que los escribió. Los valores son los publicados en su
-paleta de 20 colores, según ese conocimiento, y **el autor debe comprobarlos**.
+origen (sashamaps.net) no devolvió la tabla en la sesión que los escribió. Los valores (`#fabed4`, `#aaffc3`,
+`#ffd8b1`) son los publicados en su paleta de 20 colores, según ese conocimiento, y **el autor debe comprobarlos**.
 
 ## 6. Contrastes (fondo oscuro `#0d0f13`)
 
 | Elemento | Color | Contraste |
 |---|---|---|
-| Persona E / hembra en búsqueda | `#F0E442` / `#E69F00` | 14,5 / 8,5 |
-| Persona S / I / R | `#56B4E9` / `#D55E00` / `#009E73` | 8,3 / 5,0 / 5,6 |
-| Hembra alimentada / grávida | `#CC79A7` / `#0072B2` | 6,3 / 3,7 |
-| Charca húmeda / seca | `#42d4f4` / `#e4e7ee` | 10,9 / 15,5 |
-| Infecciosa / picadura / vuelo / enjambre | `#ffffff` / `#b8c0cc` / `#ffd8b1` / `#bfef45` | 19,2 / 10,5 / 14,3 / 14,3 |
+| Persona E / hembra en búsqueda | `#D55E00` / `#E69F00` | 5,0 / 8,5 |
+| Persona S / I / R | `#56B4E9` / `#0072B2` / `#CC79A7` | 8,3 / 3,7 / 6,3 |
+| Hembra alimentada / grávida | `#F0E442` / `#009E73` | 14,5 / 5,6 |
+| Charca húmeda / seca | `#FABED4` / `#e4e7ee` | 12,2 / 15,5 |
+| Infecciosa / picadura / vuelo / enjambre | `#ffffff` / `#b8c0cc` / `#ffd8b1` / `#aaffc3` | 19,2 / 10,5 / 14,3 / 16,3 |
 | Macho (negro, con contorno blanco) | `#000000` | 1,1 sobre el fondo; contorno blanco 19:1 |
 | Rampa, extremo oscuro sobre celda vacía | `#0072B2` / `#1c2026` | 3,2 |
 | Texto sobre el panel | `#e4e7ee` / `#171a20` | 14,1 |
 
-Los tests exigen ≥ 3:1 para gráficos (WCAG 1.4.11) y ≥ 4,5:1 para texto.
+Los tests exigen ≥ 3:1 para gráficos (WCAG 1.4.11) y ≥ 4,5:1 para texto. El azul de la persona I (3,7:1) y de la
+rampa (3,2:1) cumplen el mínimo de gráficos.
 
 ## 7. Leyenda
 
-La leyenda de la vista de zoom nombra cada símbolo **por su forma y su estado**, no por su color (p. ej. «person I
-(white outer edge)», «infectious (thick ring)»). Va sobre una tarjeta oscura para que el macho y el anillo blanco se
-vean en tema claro y oscuro. Incluye las entradas de inseminada, el contador `xN`, la charca rayada (ciudad), la
-charca seca y el halo del individuo enfocado.
+La leyenda de la vista de zoom nombra cada símbolo **por su forma y su estado**, no por su color, con iconos de 18 px
+(p. ej. «person I (white outer edge)», «infectious (thick band)», «focus (dashed white ring)»). Va sobre una tarjeta
+oscura para que el macho y el anillo blanco se vean en tema claro y oscuro.
 
 ## 8. Qué no se ha tocado
 
@@ -135,10 +146,9 @@ charca seca y el halo del individuo enfocado.
 ## 9. Imágenes de revisión
 
 `mal-ui/tools/palette_preview.py` dibuja una escena sin simulación (una celda con individuos colocados a mano, con su
-leyenda, y el mapa de densidad con su escala). Los colores y los tamaños no se copian: se leen de `palette.ts` y
-`gif.ts` con node (`--experimental-strip-types`), los mismos módulos que importa la página. Las formas siguen a
-`gif.ts` (`drawPerson`, `drawMosquito`, `drawPool`, `drawDetail`); si cambia el dibujo, hay que cambiar también la
-herramienta.
+leyenda, y el mapa de densidad con su escala). Los colores y los tamaños se leen de `palette.ts` y `gif.ts` con node
+(`--experimental-strip-types`), los mismos módulos que importa la página. Las formas y los mínimos siguen a `gif.ts`
+(`drawPerson`, `drawMosquito`, `drawPool`, `drawDetail`); si cambia el dibujo, hay que cambiar también la herramienta.
 
 ```bash
 python3 mal-ui/tools/palette_preview.py          # escribe mal-ui/tools/out/preview_*.png
