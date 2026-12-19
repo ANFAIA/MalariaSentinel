@@ -1,6 +1,7 @@
 # La app MalariaSentinel prepara los datos: workspace, descarga e ingesta desde una pantalla
 
 Adición del 2026-12-18: escenarios `DA14`–`DA16` (sección 2, al final; el Python embebido de la app), sin enmienda de los anteriores.
+Adición del 2026-12-19: escenario `DA17` (sección 2) y regla «siempre falla en la descarga» (sección 8); DA7 no se enmienda.
 
 Plan EGM + ATDD. La capa 1 (escenarios `DA1`–`DA13`) la aprueba el autor y queda congelada; solo cambia por una
 enmienda registrada en la sección 8. `DA13` se añadió el 2026-12-16 a petición del autor, como escenario nuevo. Los escenarios usan el prefijo `DA` para no chocar con los `L` de
@@ -34,7 +35,8 @@ Objetivos:
 - `download`: `--aoi`, `--datasets`, `--outputs`, `--years`, `--months`, `--output-dir`; vacío en datasets/outputs
   significa todos los registrados.
 - `ingest`: `--aoi`, `--year`, `--month` (ignorado), `--data-root`, `--data-dir`, `--what` (`env`, `hosts`, `all`).
-- `download` de `lc_class_fractions_100m` necesita credenciales de Earth Engine (hoy: «skipped: auth missing»).
+- `download` de `lc_class_fractions_100m` necesita credenciales de Earth Engine (sin ellas, hoy: falla con «auth missing»
+  y código 4; antes era una omisión con código 3, retirada el 2026-12-19).
 
 ### Decisiones de diseño que se derivan
 
@@ -169,6 +171,17 @@ Scenario DA16: with a user data root, what is downloaded stays there and the sim
   And it does not say that the download has to be run first
 ```
 
+Adición del 2026-12-19 (escenario nuevo, no una enmienda; a petición del autor): la regla de la descarga, «siempre falla
+en la descarga», sección 8.
+
+```gherkin
+Scenario DA17: a download that cannot obtain an item fails in the download, and the ingest does not run
+  Given a region whose data need Earth Engine credentials that the workspace does not have
+  When I prepare the data
+  Then the job ends as failed in the step download, naming lc_class_fractions_100m and saying the credentials are missing
+  And the ingest did not run
+```
+
 ## 3. Vocabulario DSL (capa 2)
 
 ```
@@ -215,31 +228,26 @@ Los tests `[UI]` de `mal-ui/tests/live/test_06_data_preparation.py` siguen el te
 
 - `DA1`: no se enmendó. Su texto de la sección 2 es el vigente; se ejecuta con el `malariasim` de prueba en modo de
   descarga desde cero, y la comprobación de «la región queda lista» se hace en el driver sobre lo registrado.
+- `DA7`: **no se enmienda** (2026-12-19). Su texto original de la sección 2 («falla con mensaje, no se cuelga»)
+  sigue siendo válido: con credenciales de Earth Engine ausentes el trabajo acaba `failed` y el mensaje dice que faltan.
 - `DA13`: añadido el 2026-12-16 a petición del autor (escenario nuevo en la sección 2, no una enmienda).
 - `DA14`–`DA16`: añadidos el 2026-12-18 (Python embebido; escenarios nuevos en la sección 2, no enmiendas). Sus tests
   `[UI]` no se han ejecutado: el contenedor no tiene todavía el Python embebido (mal-ui/README.md, sección Release).
+- `DA17`: añadido el 2026-12-19 a petición del autor (escenario nuevo en la sección 2, no una enmienda).
 
-Dirección aprobada por el autor (2026-12-16: "resuelve el problema de fondo de las descargas y la reanudación").
+**Regla «siempre falla en la descarga»** (decisión del autor, 2026-12-19: «tiene que fallar en algún lado, o en la
+descarga, o en la ingesta, o en el ABM; dejemos definido dónde falla, pero que SIEMPRE falle en el mismo sitio»). Es una
+precisión de DA7 y DA17, no un escenario nuevo:
 
-### 8.1 Enmienda 2026-12-16: DA7 (texto pendiente de confirmar) (credenciales de Earth Engine ausentes)
+1. Un dato pedido que la descarga no obtiene, por la causa que sea (también la falta de credenciales de Earth Engine),
+   hace fallar la descarga: `malariasim download` sale con código 4 y el resumen nombra el dataset y la causa.
+2. La descarga solo acaba bien (código 0) cuando todo lo pedido está descargado o presente y válido. Un dato que no se
+   pidió (una serie temporal sin `--years`) no es un fallo.
+3. Si la descarga falla, la ingesta no se ejecuta. La ingesta y el ABM no descargan: si se invocan con datos que faltan,
+   se niegan nombrando el artefacto y dicen que hay que ejecutar la descarga antes.
+4. El resultado de un trabajo de datos es `finished` o `failed`, con el paso en el que falló (`download` o `ingest`).
+   El estado intermedio «terminado con omisiones» (`finished_with_omissions`) y el código de salida 3 se retiran: el
+   código 3 no lo usa ya ningún comando.
 
-- **Escenario:** `DA7`.
-- **Antes:**
-  ```gherkin
-  Given a workspace without Earth Engine credentials
-  When I prepare the data of a region that needs them
-  Then the job ends as failed within 60 seconds
-  And the message says the credentials are missing
-  ```
-- **Después:**
-  ```gherkin
-  Given a workspace without Earth Engine credentials
-  When I prepare the data of a region that needs them
-  Then the job ends as finished_with_omissions within 60 seconds
-  And the omission names lc_class_fractions_100m and says the credentials are missing
-  ```
-  Si además algo falla de verdad, el trabajo acaba `failed` y nombra el paso y la causa. Sin credenciales y sin fallos,
-  acaba `finished_with_omissions` nombrando el dataset omitido.
-- **Motivo:** el CLI omite el dataset que necesita credenciales (código de salida 3) y no lo trata como un fallo. Antes
-  la app mostraba «finished» con los datos incompletos y la omisión se perdía. Un fallo (código 4) y una omisión son
-  desenlaces distintos, y el escenario original los mezclaba.
+Motivo: una omisión y un fallo eran dos desenlaces para la misma situación (un dato que falta). Con la regla hay un
+solo sitio donde se reporta: la descarga.
