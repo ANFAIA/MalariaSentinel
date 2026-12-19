@@ -358,3 +358,23 @@ fuente única es `frontend/src/palette.ts`, y el detalle está en `docs/palette.
   Las clases `.sw-*` cambian de nombre con ellas; el contrato no las nombra.
 - Las series de los gráficos SVG pintan con `var(--ser-<clave>)` en su estilo (`stroke`, `fill` o `background`) y, en algunas, una
   línea discontinua (`stroke-dasharray`). Los selectores y los `data-*` del contrato no cambian.
+
+## Nota de escala (2026-12-19, `docs/scale.md`)
+
+Selectores nuevos; ninguno de los anteriores cambia. La geometría está en `frontend/src/scale.ts`.
+
+| Selector | Qué es |
+|---|---|
+| `div[aria-label="scale bar"][data-m][data-px]` (`hidden` sin mapa) | barra de escala de la vista: `data-m` son los metros de la barra y `data-px` su longitud en px; el texto (`span.scale-text`) es la etiqueta (`10 m`, `2 km`…). Redondeada a 1, 2 o 5 × 10ⁿ m |
+| `p[aria-label="cell size"][data-width-m][data-height-m]` | tamaño de la celda en metros, ancho y alto (`Cell size: 1 km × 1 km (square)`). Si el motor no envía `cell_m`, dice que se supone 1 km |
+| `div[role="group"][aria-label="metric zoom controls"]` (solo con una celda en vista) | controles del zoom métrico: `button[aria-label="metric zoom"]` (lo abre, a la celda entera), `metric zoom in`, `metric zoom out`, `metric pan north\|south\|west\|east`, `metric back to cell` (vuelve a la celda). Los de abrir y cerrar se alternan con `hidden` |
+| `p[aria-label="metric window"]` (`hidden` fuera del zoom métrico) | nota de la ventana: su lado y su posición en la celda, en metros |
+
+Teclado del zoom métrico (mientras está activo y el foco no está en un campo): `+` o `=` acerca, `-` aleja, `0` vuelve a la
+celda entera, las flechas desplazan una cuarta parte de la ventana, y `Escape` vuelve a la celda. La rueda sobre el mapa
+acerca o aleja. Un zoom a varias celdas sale del zoom métrico.
+
+Escala del dibujo: los símbolos de mosquito, persona, enjambre, picadura y charca se dibujan con su mínimo de accesibilidad
+y se amplían cuando el tamaño real es menor; la leyenda lo dice una sola vez. Las charcas, las personas (en el zoom
+métrico), el radio del enjambre (0,5 m) y su zona de captura (0,7 m) se dibujan a su tamaño real. Los machos de un enjambre
+se dibujan dentro de `swarm_radius_m` alrededor del sitio: su posición es ilustrativa.
