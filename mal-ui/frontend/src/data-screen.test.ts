@@ -28,9 +28,10 @@ function page(config?: ConstructorParameters<typeof MockDataBackend>[0]) {
   return { doc, backend, screen, q, field, click };
 }
 
-test("the options sent are the fields that are not blank, trimmed", () => {
+test("the options sent are the fields that are not blank, trimmed; a blank years field is sent so it is refused", () => {
   assert.deepEqual(optionsFrom({ region: " ghana ", years: "", months: "  ", ingest_scope: "env" }), {
     region: "ghana",
+    years: "",
     ingest_scope: "env",
   });
 });
@@ -70,12 +71,53 @@ test("a workspace that is given and accepted replaces the request", async () => 
   assert.equal(q('[aria-label="workspace form"]').hasAttribute("hidden"), true);
 });
 
-test("prepare sends the region alone when no advanced option was touched", async () => {
+test("prepare sends the region and the prefilled years when no advanced option was touched", async () => {
   const { backend, click, screen } = page();
   await screen.ready;
   await click("prepare data");
   const call = backend.calls.find((c) => c.op === "prepare");
-  assert.deepEqual(call?.options, { region: "accra-coastal-test" });
+  assert.deepEqual(call?.options, { region: "accra-coastal-test", years: "2025" });
+});
+
+test("the years field is prefilled with the region's registered years when its manifest has them", async () => {
+  const { field, screen } = page({ yearsDefault: { years: "2024", source: "manifest" } });
+  await screen.ready;
+  assert.equal(field("years").value, "2024");
+  assert.equal(field("years").getAttribute("data-source"), "manifest");
+});
+
+test("a region change refills the years field while the user has not typed in it", async () => {
+  const { backend, field, screen } = page({ yearsDefault: { years: "2024", source: "manifest" } });
+  await screen.ready;
+  field("region").value = "ghana";
+  field("region").dispatchEvent(new (field("region").ownerDocument.defaultView!.Event)("change"));
+  await settle();
+  assert.ok(backend.calls.some((c) => c.op === "yearsDefault"));
+  assert.equal(field("years").value, "2024");
+});
+
+test("a years field the user typed in is kept when the region changes", async () => {
+  const { field, screen } = page({ yearsDefault: { years: "2024", source: "manifest" } });
+  await screen.ready;
+  field("years").value = "2023";
+  field("years").dispatchEvent(new (field("years").ownerDocument.defaultView!.Event)("input"));
+  field("region").value = "ghana";
+  field("region").dispatchEvent(new (field("region").ownerDocument.defaultView!.Event)("change"));
+  await settle();
+  assert.equal(field("years").value, "2023");
+});
+
+test("an emptied years field starts no job and the alert names years (DA18)", async () => {
+  const { backend, field, click, q, screen } = page({ lines: ["never"] });
+  await screen.ready;
+  field("years").value = "";
+  field("years").dispatchEvent(new (field("years").ownerDocument.defaultView!.Event)("input"));
+  await click("prepare data");
+  assert.equal(backend.calls.filter((c) => c.op === "prepare" || c.op === "download").length, 1, "the request is refused");
+  assert.equal(q('[aria-label="data job"]').getAttribute("data-state"), "idle");
+  const alert = q('[aria-label="data alert"]');
+  assert.equal(alert.getAttribute("data-option"), "years");
+  assert.ok(alert.textContent?.startsWith("years:"), alert.textContent ?? "");
 });
 
 test("every advanced option reaches the backend under its own key", async () => {

@@ -84,7 +84,12 @@ Data screen's data root wins over all of them. One sub-directory per AOI:
 ```
 
 - `accra-coastal-test` is a small test AOI and the one the scenarios use. Start with it: it is fast.
-- `ghana` is the full region; it needs the full download (`malariasim download --aoi ghana ...`).
+- `ghana` is the full region; it needs the full download (`malariasim download --aoi ghana --years 2024 ...`).
+- The download needs the years (`--years`): its default profile has time series (rainfall, air temperature, wind, land
+  cover), which the command refuses without them, before it downloads anything (exit code 2). The Data screen fills the
+  years field with the years the region's manifest already registers, else the previous year; an emptied field starts
+  no job and the message names `years` (scenario DA18). `malariasim download --aoi <region> --datasets worldpop --outputs
+  population` needs no years: it is static.
 
 To read the data from another place, set `MAL_UI_DATA_ROOT` before launching (or give the data root in the launch form):
 

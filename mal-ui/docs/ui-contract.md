@@ -370,6 +370,24 @@ Earth Engine) hace fallar la descarga; la ingesta no se ejecuta. `malariasim dow
 * `ol[aria-label="data failed"]`: lista de ítems no obtenidos (ver arriba).
 * Tras un fallo en `download` no hay ningún `li[data-step="ingest"]` en `data log`.
 
+### 6.6 Nota de 2026-12-19: el campo `years` (solo añade)
+
+Decisión del autor (2026-12-19): la descarga pide `--years`. Escenario `DA18` de `docs/plans/in-process/mal-ui-datos.md`.
+
+* **Comando nuevo** `data_years` con `{region}`: `{ok:true, years, source}`. `years` es la cadena por defecto del campo
+  `years` (`2024` o `2024,2025`); `source` ∈ `manifest | previous-year`. `manifest`: los años que el manifiesto de la
+  región (`<data_root>/<region>/manifest.json`) ya registra (los años que cubren los periodos de sus series temporales y
+  las claves de año de sus ficheros); `previous-year`: el año anterior al actual, si el manifiesto no registra ninguno.
+* **Campo prerrellenado**: la pantalla rellena `years` con esa respuesta al abrirse y al cambiar la región, mientras el
+  usuario no haya escrito en el campo. `data-source` del campo `years` guarda el `source`. Así «Preparar datos» sin tocar
+  ninguna opción envía `--years` con el año por defecto.
+* **Campo vacío**: `data_prepare` y `data_download` con la clave `years` presente y en blanco responden
+  `{ok:false, reason:"the years are needed: …", option:"years"}` y no lanzan nada. Sin la clave `years` la orden no lleva
+  `--years`, y el CLI la rechaza antes de descargar nada con el código 2 (ver `docs/concepts/download`); la pantalla
+  nunca envía la clave sin valor, así que esto solo le pasa a quien llama al backend sin pantalla.
+* **`not_requested` retirado**: el estado de ítem `not_requested` (§6.4 y §6.5) ya no se produce. Una serie temporal sin
+  `--years` no se pide: la descarga se rechaza antes de empezar. El texto de §6.4 y §6.5 se deja tal cual (solo añadimos).
+
 ## Nota de paleta (colores de la simulación, 2026-12)
 
 Los colores de la simulación son Okabe-Ito (Trubetskoy solo para cinco categorías de la vista de zoom); su
