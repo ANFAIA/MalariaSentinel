@@ -116,23 +116,65 @@ fn region(opts: &Value, known: Option<&[String]>) -> Result<String, Refusal> {
     Ok(r)
 }
 
+/// The time series of the registry, as `(dataset, output, in the ABM profile)`. The backend does not load the registry,
+/// so this table copies it: `mal_core.download.registry` (`is_time_series`, `outputs`, `abm_default_outputs`). A change
+/// there changes this table too.
+const TIME_SERIES: &[(&str, &str, bool)] = &[
+    ("chirps", "rainfall_daily", true),
+    ("chirps", "v2_rainfall_daily", false),
+    ("dynamic_world", "class_fractions", true),
+    ("era5", "air_temp_daily", true),
+    ("era5", "wind_6hourly", true),
+    ("modis", "ndvi", false),
+    ("smap", "salinity", false),
+];
+
+/// The 100 m land-cover artefact: a time series of the ABM profile, or named by `--datasets`.
+const ARTEFACT: &str = "lc_class_fractions_100m";
+
+/// Whether a download request includes a time series, and so needs `--years`: the same rule as the command
+/// (`mal_core.download.runner.time_series_requested`). The ABM profile (no datasets and no outputs) includes them;
+/// otherwise the datasets and the outputs named select them. A request of static outputs (e.g. `population`) needs none.
+pub fn time_series_requested(datasets: Option<&str>, outputs: Option<&str>) -> bool {
+    let ds: Option<Vec<&str>> = datasets.map(|d| d.split(',').map(str::trim).collect());
+    let outs: Option<Vec<&str>> = outputs.map(|o| o.split(',').map(str::trim).collect());
+    let profile = ds.is_none() && outs.is_none();
+    if profile || ds.as_ref().is_some_and(|d| d.contains(&ARTEFACT)) {
+        return true;
+    }
+    TIME_SERIES.iter().any(|&(dataset, output, in_profile)| {
+        ds.as_ref().is_none_or(|d| d.contains(&dataset))
+            && outs.as_ref().is_none_or(|o| o.contains(&output))
+            && (!profile || in_profile)
+    })
+}
+
+fn years_needed() -> Refusal {
+    refuse("the years are needed: name the years the download covers, e.g. 2024", "years")
+}
+
 /// The arguments of `malariasim download` (without the program). `data_root` is the default `--output-dir`.
-/// A years field that is there and blank is refused here, before anything starts (plan mal-ui-datos, DA18): the screen
-/// prefills the field (`DataJobs::years_default`), so a blank one is the user's choice. An absent field is not refused
-/// here: the command refuses a time series without `--years` (exit 2), before it downloads anything.
+/// The years are needed whenever the request includes a time series (`time_series_requested`): an absent field is
+/// refused here, before anything starts, as the command would refuse it (exit 2). A years field that is there and blank
+/// is refused too, whatever the request (plan mal-ui-datos, DA18): the screen prefills the field
+/// (`DataJobs::years_default`), so a blank one is the user's choice.
 pub fn download_args(opts: &Value, data_root: &Path, known: Option<&[String]>) -> Result<Vec<String>, Refusal> {
     let mut a = vec!["download".to_string(), "--aoi".into(), region(opts, known)?];
-    if let Some(v) = names(opts, "datasets", "datasets")? {
-        a.extend(["--datasets".into(), v]);
+    let datasets = names(opts, "datasets", "datasets")?;
+    if let Some(v) = &datasets {
+        a.extend(["--datasets".into(), v.clone()]);
     }
-    if let Some(v) = names(opts, "outputs", "outputs")? {
-        a.extend(["--outputs".into(), v]);
+    let outputs = names(opts, "outputs", "outputs")?;
+    if let Some(v) = &outputs {
+        a.extend(["--outputs".into(), v.clone()]);
     }
     if opts.get("years").is_some() && text(opts, "years").is_none() {
-        return Err(refuse("the years are needed: name the years the download covers, e.g. 2024", "years"));
+        return Err(years_needed());
     }
-    if let Some(v) = int_list(opts, "years", "years", 1900, 2100)? {
-        a.extend(["--years".into(), v]);
+    match int_list(opts, "years", "years", 1900, 2100)? {
+        Some(v) => a.extend(["--years".into(), v]),
+        None if time_series_requested(datasets.as_deref(), outputs.as_deref()) => return Err(years_needed()),
+        None => {}
     }
     if let Some(v) = int_list(opts, "months", "months", 1, 12)? {
         a.extend(["--months".into(), v]);
@@ -688,9 +730,49 @@ mod tests {
     }
 
     #[test]
-    fn download_with_the_region_only_asks_for_everything_and_the_workspace_data_root() {
-        let a = download_args(&opts(json!({"region": "accra-coastal-test"})), Path::new("/ws/data"), None).unwrap();
-        assert_eq!(a, vec!["download", "--aoi", "accra-coastal-test", "--output-dir", "/ws/data"]);
+    fn download_with_the_region_and_years_asks_for_everything_and_the_workspace_data_root() {
+        let a = download_args(&opts(json!({"region": "accra-coastal-test", "years": "2025"})), Path::new("/ws/data"), None)
+            .unwrap();
+        assert_eq!(a, vec!["download", "--aoi", "accra-coastal-test", "--years", "2025", "--output-dir", "/ws/data"]);
+    }
+
+    #[test]
+    fn a_time_series_request_without_years_is_refused_naming_the_years() {
+        // the profile (no datasets, no outputs), a dataset of time series, the artefact and an output of time series
+        for options in [
+            json!({"region": "accra-coastal-test"}),
+            json!({"region": "accra-coastal-test", "datasets": "chirps"}),
+            json!({"region": "accra-coastal-test", "datasets": "lc_class_fractions_100m"}),
+            json!({"region": "accra-coastal-test", "outputs": "rainfall_daily"}),
+            json!({"region": "accra-coastal-test", "datasets": "era5", "outputs": "wind_6hourly"}),
+        ] {
+            let r = download_args(&opts(options.clone()), Path::new("/ws/data"), None).unwrap_err();
+            assert_eq!(r.option.as_deref(), Some("years"), "{options}");
+            assert!(r.reason.starts_with("the years are needed"), "{}", r.reason);
+        }
+    }
+
+    #[test]
+    fn a_static_request_needs_no_years() {
+        for options in [
+            json!({"region": "accra-coastal-test", "datasets": "worldpop"}),
+            json!({"region": "accra-coastal-test", "outputs": "population"}),
+            json!({"region": "accra-coastal-test", "datasets": "worldpop", "outputs": "rainfall_daily"}),
+        ] {
+            let a = download_args(&opts(options.clone()), Path::new("/ws/data"), None).unwrap_or_else(|r| panic!("{options}: {r:?}"));
+            assert!(!a.iter().any(|x| x == "--years"), "{a:?}");
+        }
+    }
+
+    #[test]
+    fn the_time_series_rule_follows_the_command() {
+        assert!(time_series_requested(None, None));
+        assert!(time_series_requested(Some("era5"), None));
+        assert!(time_series_requested(Some("modis"), None));
+        assert!(time_series_requested(Some("era5,worldpop"), Some("wind_6hourly")));
+        assert!(!time_series_requested(Some("worldpop"), None));
+        assert!(!time_series_requested(None, Some("population,land_mask")));
+        assert!(!time_series_requested(Some("era5"), Some("population")));
     }
 
     #[test]
@@ -766,7 +848,7 @@ mod tests {
         let known = vec!["ghana".to_string(), "accra-coastal-test".to_string()];
         let r = download_args(&opts(json!({"region": "atlantis"})), Path::new("/d"), Some(&known)).unwrap_err();
         assert_eq!(r.option.as_deref(), Some("region"));
-        assert!(download_args(&opts(json!({"region": "ghana"})), Path::new("/d"), Some(&known)).is_ok());
+        assert!(download_args(&opts(json!({"region": "ghana", "years": "2024"})), Path::new("/d"), Some(&known)).is_ok());
     }
 
     #[test]
