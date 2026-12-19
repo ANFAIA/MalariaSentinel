@@ -121,7 +121,11 @@ if [ "$(uname -s)" = Linux ]; then
   while IFS= read -r f; do
     while IFS= read -r line; do
       case "$line" in
-        *"=> not found"*) bad="$bad\n  $f: ${line%%=>*}" ;;
+        *"=> not found"*)
+          # a wheel's own libraries (the `*.libs` folders) are loaded through the RUNPATH of the object that needs them:
+          # `ldd` of a single file may not find them, so the name is looked for in the stage itself
+          name=${line%%=>*}; name=${name//[[:space:]]/}
+          [ -n "$(find "$STAGE" -name "$name" -print -quit)" ] || bad="$bad\n  $f: $name" ;;
         *"=> "*)
           dep=${line#*=> }
           dep=${dep%% (*}
