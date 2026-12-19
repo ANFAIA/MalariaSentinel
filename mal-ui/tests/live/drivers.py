@@ -62,7 +62,7 @@ UI_OPS = (
     "commands_received", "data_alert", "log_lines_with_arrival", "job_processes_alive", "failed_step",
     "downloaded_files_kept", "actions_offered", "simulation_text_mentions",
     # the embedded Python of the application (plan mal-ui-datos, DA14-DA16): chosen before the application starts
-    "use_embedded_python",
+    "use_embedded_python", "data_job_state",
     # the scale givens (Grupo J, dsl_escala): the pool's area through its controls
     "edit_pool_area",
 )
