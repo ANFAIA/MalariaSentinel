@@ -23,6 +23,11 @@ case "$1:$mode" in
   ingest:fail)
     echo "ingest: the environment file is missing" >&2
     exit 3 ;;
+  download:credentials)
+    echo 'MALARIASIM_DOWNLOAD_SUMMARY {"counts":{"downloaded":0,"failed":1,"not_requested":0,"present":0},"exit_code":4,"items":{"lc_class_fractions_100m":{"reason":"auth missing: credenciales de Earth Engine ausentes (earthengine authenticate)","status":"failed"}},"status":"failed"}'
+    echo "download: lc_class_fractions_100m: credenciales de Earth Engine ausentes" >&2
+    echo "download done"
+    exit 4 ;;
   download:hang)
     echo "$$" > child.pid
     sleep 60 & echo "$!" > grandchild.pid
@@ -246,3 +251,24 @@ fn without_a_workspace_nothing_starts_and_the_screen_is_told() {
     assert_eq!(reply["ok"], false);
     assert_eq!(reply["option"], "workspace");
 }
+
+/// DA17: without Earth Engine credentials the download fails in its step, naming the dataset and the missing
+/// credentials; the ingest does not run.
+#[test]
+fn da17_missing_earth_engine_credentials_fail_the_download_and_the_ingest_does_not_run() {
+    let h = harness("da17");
+    fs::write(h.ws.join("fake.mode"), "credentials").unwrap();
+    let reply = h.jobs.start(&[Step::Download, Step::Ingest], &json!({"region": "accra-coastal-test"}));
+    assert_eq!(reply["ok"], true, "{reply}");
+    let s = wait_idle(&h.jobs, Duration::from_secs(30));
+    assert_eq!(s["status"], "failed", "{s}");
+    assert_eq!(s["failed_step"], "download", "{s}");
+    let reason = s["reason"].as_str().unwrap_or_default();
+    assert!(reason.contains("lc_class_fractions_100m"), "{reason}");
+    assert!(reason.contains("credenciales de Earth Engine ausentes"), "{reason}");
+    assert_eq!(s["result"]["status"], "failed", "{s}");
+    let c = calls(&h.ws);
+    assert_eq!(c.len(), 1, "the ingest must not run after a failed download: {c:?}");
+    assert!(c[0].starts_with("download "), "{c:?}");
+}
+

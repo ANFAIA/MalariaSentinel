@@ -193,23 +193,13 @@ struct Inner {
     stop_requested: bool,
     /// The summary the download step printed (its `MALARIASIM_DOWNLOAD_SUMMARY` line), when it printed one.
     summary: Option<Value>,
-    /// The download step ended with omissions (exit code 3): the job ends as `finished_with_omissions`.
-    omitted: bool,
 }
 
 /// The final line of the download step: the marker, then the summary as JSON (the CLI's contract, docs/concepts/download).
 pub const SUMMARY_MARKER: &str = "MALARIASIM_DOWNLOAD_SUMMARY";
-/// The download's exit code when something was omitted (credentials missing, no data): not a failure.
-pub const EXIT_OMITTED: i32 = 3;
-/// The download's exit code when something failed.
+/// The download's exit code when something was not obtained (a missing credential included): the job fails in the
+/// step `download`, and the ingest does not run (docs/concepts/download, "The result of a run").
 pub const EXIT_FAILED: i32 = 4;
-
-/// How a step ended when its exit was not a plain success: an omission lets the job go on, a failure stops it.
-#[derive(Debug, PartialEq)]
-pub enum StepEnd {
-    Done,
-    Omitted,
-}
 
 /// The one data job of the application (or none).
 pub struct DataJobs {
@@ -381,9 +371,9 @@ fn result_of(g: &Inner) -> Value {
     })
 }
 
-/// The reason of a download that exited with a failure: the items that failed, with their causes.
-fn download_failure(summary: Option<&Value>) -> String {
-    let failed: Vec<String> = summary
+/// The causes of the download's failed items, `item: reason` joined by `; `; None when no item failed.
+fn download_failure(summary: Option<&Value>) -> Option<String> {
+    let mut failed: Vec<String> = summary
         .and_then(|s| s.get("items"))
         .and_then(Value::as_object)
         .map(|items| {
@@ -397,24 +387,23 @@ fn download_failure(summary: Option<&Value>) -> String {
                 .collect()
         })
         .unwrap_or_default();
-    if failed.is_empty() {
-        "the download step failed".to_string()
-    } else {
-        format!("the download step failed: {}", failed.join("; "))
-    }
+    failed.sort(); // the items come in the summary's key order: the reason reads the same every time
+    (!failed.is_empty()).then(|| failed.join("; "))
 }
 
-/// How a step that did not exit with 0 ended. Exit 3 (omissions) is an end the job goes on from; exit 4 of the
-/// download, and any other non-zero exit, is a failure with its cause. `last_err` is the step's last error line.
-pub fn classify_exit(name: &str, code: Option<i32>, summary: Option<&Value>, last_err: Option<String>) -> Result<StepEnd, String> {
-    match code {
-        Some(EXIT_OMITTED) if name == "download" => Ok(StepEnd::Omitted),
-        Some(EXIT_FAILED) if name == "download" => Err(download_failure(summary)),
-        _ => Err(match last_err {
-            Some(line) => format!("the {name} step ended with {}: {line}", describe_code(code)),
-            None => format!("the {name} step ended with {}", describe_code(code)),
-        }),
+/// How a step that did not exit with 0 ended: always a failure, with its cause. The download's cause names the items
+/// that were not obtained (a missing credential is one of them, with its dataset); any other failure, and a download
+/// that printed no summary, is named by the step's last error line. `last_err` is that line.
+pub fn classify_exit(name: &str, code: Option<i32>, summary: Option<&Value>, last_err: Option<String>) -> Result<(), String> {
+    if name == "download" {
+        if let Some(causes) = download_failure(summary) {
+            return Err(causes);
+        }
     }
+    Err(match last_err {
+        Some(line) => format!("the {name} step ended with {}: {line}", describe_code(code)),
+        None => format!("the {name} step ended with {}", describe_code(code)),
+    })
 }
 
 fn describe_code(code: Option<i32>) -> String {
@@ -524,10 +513,7 @@ fn run_plan(
             break;
         }
         match outcome {
-            Ok(StepEnd::Done) => {}
-            Ok(StepEnd::Omitted) => {
-                inner.lock().unwrap_or_else(|e| e.into_inner()).omitted = true;
-            }
+            Ok(()) => {}
             Err(reason) => {
                 let mut g = inner.lock().unwrap_or_else(|e| e.into_inner());
                 g.failed_step = Some(name);
@@ -543,7 +529,7 @@ fn run_plan(
             g.status = "stopped";
             g.reason = Some("stopped by the user".into());
         } else if g.status == "running" {
-            g.status = if g.omitted { "finished_with_omissions" } else { "finished" };
+            g.status = "finished";
         }
         g.step = None;
         g.pid = None;
@@ -560,7 +546,7 @@ fn run_step(
     embedded: bool,
     name: &'static str,
     args: &[String],
-) -> Result<StepEnd, String> {
+) -> Result<(), String> {
     // the error line of this step only (an earlier step's message is not this step's failure)
     inner.lock().unwrap_or_else(|e| e.into_inner()).last_err = None;
     let mut cmd = Command::new(&command[0]);
@@ -614,7 +600,7 @@ fn run_step(
     }
     let status = status?;
     if status.success() {
-        return Ok(StepEnd::Done);
+        return Ok(());
     }
     let (last, summary) = {
         let mut g = inner.lock().unwrap_or_else(|e| e.into_inner());
@@ -690,31 +676,48 @@ mod tests {
     }
 
     fn summary_of(items: Value) -> Value {
-        json!({"status": "omitted", "exit_code": 3, "counts": {}, "items": items})
+        json!({"status": "failed", "exit_code": 4, "counts": {}, "items": items})
     }
 
     #[test]
-    fn an_omission_exit_of_the_download_lets_the_job_go_on() {
-        let end = classify_exit("download", Some(EXIT_OMITTED), None, None);
-        assert_eq!(end, Ok(StepEnd::Omitted));
-    }
-
-    #[test]
-    fn a_failure_exit_of_the_download_names_the_failed_items_and_their_causes() {
+    fn a_missing_credential_fails_the_download_and_names_the_dataset_and_the_cause() {
         let s = summary_of(json!({
-            "st.product": {"status": "failed", "reason": "provider unreachable"},
-            "ee.product": {"status": "omitted", "reason": "auth missing"},
+            "lc_class_fractions_100m": {"status": "failed", "reason": "auth missing: credenciales de Earth Engine ausentes (earthengine authenticate)"},
+            "st.product": {"status": "downloaded"},
         }));
         let err = classify_exit("download", Some(EXIT_FAILED), Some(&s), None).unwrap_err();
-        assert_eq!(err, "the download step failed: st.product: provider unreachable");
+        assert_eq!(
+            err,
+            "lc_class_fractions_100m: auth missing: credenciales de Earth Engine ausentes (earthengine authenticate)"
+        );
+    }
+
+    #[test]
+    fn a_failure_exit_of_the_download_names_every_failed_item_and_its_cause() {
+        let s = summary_of(json!({
+            "st.product": {"status": "failed", "reason": "provider unreachable"},
+            "ee.product": {"status": "failed", "reason": "credenciales de Earth Engine ausentes"},
+        }));
+        let err = classify_exit("download", Some(EXIT_FAILED), Some(&s), None).unwrap_err();
+        assert_eq!(err, "ee.product: credenciales de Earth Engine ausentes; st.product: provider unreachable");
+    }
+
+    #[test]
+    fn a_download_exit_without_a_summary_keeps_its_last_error_line() {
+        let err = classify_exit("download", Some(EXIT_FAILED), None, Some("boom".into())).unwrap_err();
+        assert_eq!(err, "the download step ended with code 4: boom");
+    }
+
+    #[test]
+    fn exit_3_is_not_used_any_more_so_it_is_a_failure_of_any_step() {
+        assert!(classify_exit("download", Some(3), None, None).is_err());
+        assert!(classify_exit("ingest", Some(3), None, None).is_err());
     }
 
     #[test]
     fn any_other_failure_keeps_the_last_error_line_of_its_step() {
         let err = classify_exit("ingest", Some(1), None, Some("boom".into())).unwrap_err();
         assert_eq!(err, "the ingest step ended with code 1: boom");
-        // exit 3 is the download's omission only: for the ingest it is a plain failure
-        assert!(classify_exit("ingest", Some(EXIT_OMITTED), None, None).is_err());
     }
 
     #[test]
@@ -723,14 +726,15 @@ mod tests {
         let emit: Emit = Arc::new(|_| {});
         let line = format!(
             "{SUMMARY_MARKER} {}",
-            json!({"status": "omitted", "exit_code": 3, "counts": {"omitted": 1}, "items": {"ee.p": {"status": "omitted", "reason": "auth missing"}}})
+            json!({"status": "failed", "exit_code": 4, "counts": {"failed": 1}, "items": {"ee.p": {"status": "failed", "reason": "credenciales de Earth Engine ausentes"}}})
         );
         push_line(&inner, &emit, "download", "out", line);
         let g = inner.lock().unwrap();
         let result = result_of(&g);
-        assert_eq!(result["status"], "omitted");
+        assert_eq!(result["status"], "failed");
         assert_eq!(result["items"][0]["item"], "ee.p");
-        assert_eq!(result["items"][0]["reason"], "auth missing");
+        assert_eq!(result["items"][0]["status"], "failed");
+        assert_eq!(result["items"][0]["reason"], "credenciales de Earth Engine ausentes");
     }
 
     #[test]

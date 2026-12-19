@@ -58,12 +58,6 @@ export function statusWords(s: Pick<DataState, "status" | "step" | "failed_step"
       return s.step ? `Running ${s.step}` : "Starting";
     case "finished":
       return "Finished";
-    case "finished_with_omissions": {
-      // the items left out and why: the status names the dataset that was not downloaded
-      const omitted = (s.result?.items ?? []).filter((i) => i.status === "omitted");
-      const named = omitted.map((i) => (i.reason ? `${i.item} (${i.reason})` : i.item)).join("; ");
-      return `Finished with omissions: ${named || "some items were not downloaded"}`;
-    }
     case "stopped":
       return "Stopped";
     case "failed":
@@ -164,9 +158,9 @@ export function mountDataScreen(doc: Document, root: HTMLElement, backend: DataB
   const status = el(doc, "p", { role: "status", "aria-label": "data job", "data-state": "idle" }, "Idle");
   const result = el(doc, "section", { "aria-label": "data result", hidden: "" });
   const resultCounts = el(doc, "p", { "aria-label": "data counts" });
-  const omittedList = el(doc, "ol", { "aria-label": "data omitted" });
+  const failedList = el(doc, "ol", { "aria-label": "data failed" });
   const resumedList = el(doc, "ol", { "aria-label": "data resumed" });
-  result.append(resultCounts, omittedList, resumedList);
+  result.append(resultCounts, failedList, resumedList);
   const log = el(doc, "ol", { "aria-label": "data log" });
 
   root.append(wsSection, form, alert, status, result, log);
@@ -215,9 +209,9 @@ export function mountDataScreen(doc: Document, root: HTMLElement, backend: DataB
     if (info.source) wsText.setAttribute("data-source", info.source);
   };
 
-  /** What the download did: the omitted items with their cause, and the items it found present (resumed). */
+  /** What the download did: the items it did not obtain with their cause, and the items it found present (resumed). */
   const renderResult = (r: DataResult | null): void => {
-    omittedList.textContent = "";
+    failedList.textContent = "";
     resumedList.textContent = "";
     if (!r) {
       resultCounts.textContent = "";
@@ -229,12 +223,11 @@ export function mountDataScreen(doc: Document, root: HTMLElement, backend: DataB
     result.setAttribute("data-state", r.status);
     const c = r.counts;
     resultCounts.textContent =
-      `Downloaded ${c.downloaded ?? 0}, already present ${c.present ?? 0}, ` +
-      `omitted ${c.omitted ?? 0}, failed ${c.failed ?? 0}`;
-    for (const item of r.items.filter((i) => i.status === "omitted" || i.status === "failed")) {
+      `Downloaded ${c.downloaded ?? 0}, already present ${c.present ?? 0}, failed ${c.failed ?? 0}`;
+    for (const item of r.items.filter((i) => i.status === "failed")) {
       const li = el(doc, "li", { "data-item": item.item, "data-reason": item.reason ?? "", "data-status": item.status },
         item.reason ? `${item.item}: ${item.reason}` : item.item);
-      omittedList.append(li);
+      failedList.append(li);
     }
     for (const item of r.items.filter((i) => i.status === "present")) {
       resumedList.append(el(doc, "li", { "data-item": item.item }, item.item));

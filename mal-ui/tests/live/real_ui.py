@@ -1318,13 +1318,19 @@ class UiDriver:
             return None
         return sorted(names)
 
-    def data_omitted(self) -> list:
-        """The items the download omitted, as the screen shows them: `[{item, reason}]`."""
+    def data_failed(self) -> list:
+        """The items the download did not obtain, as the screen shows them: `[{item, reason}]` (the retired list
+        `data omitted` is not read any more: docs/ui-contract.md, section 6, note of the failure rule)."""
         from selenium.webdriver.common.by import By
         out = []
-        for li in self._driver().find_elements(By.CSS_SELECTOR, '#data-app [aria-label="data omitted"] li'):
+        for li in self._driver().find_elements(By.CSS_SELECTOR, '#data-app [aria-label="data failed"] li'):
             out.append({"item": li.get_attribute("data-item"), "reason": li.get_attribute("data-reason") or ""})
         return out
+
+    def data_job_text(self) -> str:
+        """The words of the job's status as the screen shows them, e.g. `Failed in download: <item>: <cause>`."""
+        from selenium.webdriver.common.by import By
+        return self._driver().find_element(By.CSS_SELECTOR, '#data-app [aria-label="data job"]').text
 
     def data_resumed(self) -> list:
         """The items the download found present and did not download again (the screen's resumed list)."""

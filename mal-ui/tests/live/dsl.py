@@ -715,12 +715,11 @@ def then_failed_step_is(w, step):
     assert w.ui.failed_step() == step
 
 
-def then_data_omits(w, item, cause):
-    """The download omitted `item` and the omission says `cause` (the screen's omitted list)."""
-    omitted = w.ui.data_omitted()
-    hit = [o for o in omitted if o["item"] == item]
-    assert hit, f"{item!r} is not among the omissions: {omitted}"
-    assert cause in hit[0]["reason"], f"the omission of {item!r} does not say {cause!r}: {hit[0]}"
+def then_job_says(w, *words):
+    """The status of the job shows each of `words` (the screen's status line)."""
+    text = w.ui.data_job_text()
+    for word in words:
+        assert word in text, f"the job status does not say {word!r}: {text!r}"
 
 
 def then_data_resumed(w, item):

@@ -345,6 +345,31 @@ salida y una línea `MALARIASIM_DOWNLOAD_SUMMARY <json>` (`docs/concepts/downloa
 | Reanudados | `ol[aria-label="data resumed"]` > `li[data-item]` | los ítems que la descarga encontró presentes y no volvió a bajar |
 | Estado con omisiones | `[role="status"][aria-label="data job"]` con `data-state="finished_with_omissions"` | el texto: `Finished with omissions: <item> (<causa>)` |
 
+### 6.5 Nota de 2026-12-19: la descarga siempre falla en la descarga (retirados y nuevos)
+
+Solo añade. Decisión del autor (2026-12-19): un dato que la descarga no obtiene (también por falta de credenciales de
+Earth Engine) hace fallar la descarga; la ingesta no se ejecuta. `malariasim download` sale con código 4 (no hay código
+3). Escenario `DA17` de `docs/plans/in-process/mal-ui-datos.md`; `DA7` no cambia.
+
+**Retirado** (los selectores de arriba siguen en el contrato, pero ya no se producen):
+
+* `data_state.status` y `data-state` de `data job`: `finished_with_omissions` (y su texto `Finished with omissions: …`).
+  Los estados son `idle | running | finished | failed | stopped`.
+* `result.status` y `data-state` de `data result`: `omitted`. Quedan `complete | failed`.
+* Ítems: el estado `omitted` de `result.items[].status`, y el recuento `omitted` de `data counts`. Quedan
+  `downloaded | present | failed | not_requested`.
+* `ol[aria-label="data omitted"]`: retirada. Sus elementos se muestran ahora en `ol[aria-label="data failed"]`
+  (`li[data-item][data-reason][data-status="failed"]`), con el mismo significado de `data-reason`.
+
+**Nuevo**:
+
+* `reason` de un trabajo que falla en la descarga: `<dataset>.<output>: <causa>` (o el nombre del artefacto:
+  `lc_class_fractions_100m: <causa>`), con `failed_step: "download"`. Así el texto del estado es
+  `Failed in download: lc_class_fractions_100m: credenciales de Earth Engine ausentes (…)`. Para los demás pasos, el
+  `reason` sigue siendo `the <paso> step ended with code <n>: <última línea de error>`.
+* `ol[aria-label="data failed"]`: lista de ítems no obtenidos (ver arriba).
+* Tras un fallo en `download` no hay ningún `li[data-step="ingest"]` en `data log`.
+
 ## Nota de paleta (colores de la simulación, 2026-12)
 
 Los colores de la simulación son Okabe-Ito (Trubetskoy solo para cinco categorías de la vista de zoom); su

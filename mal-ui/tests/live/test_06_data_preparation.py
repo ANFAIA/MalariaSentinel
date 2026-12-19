@@ -113,18 +113,35 @@ def test_DA6_stopping_a_job_ends_it_cleanly(w):
 
 
 @pytest.mark.ui
-def test_DA7_missing_earth_engine_credentials_finish_with_the_omission_named(w):
-    """DA7: missing Earth Engine credentials finish with the omission named, not a hang
-    (amendment of 2026-12-16, plan section 8; the layer-1 text of section 2 is not changed)
+def test_DA7_missing_earth_engine_credentials_fail_with_a_message_not_a_hang(w):
+    """DA7: missing Earth Engine credentials fail with a message, not a hang
+    (the layer-1 text, not amended: plan section 8; the rule "always fails in the download" is DA17)
     Given a workspace without Earth Engine credentials
     When I prepare the data of a region that needs them
-    Then the job ends as finished_with_omissions within 60 seconds
-    And the omission names lc_class_fractions_100m and says the credentials are missing
+    Then the job ends as failed within 60 seconds
+    And the message says the credentials are missing
     """
     given_workspace(w, mode="credentials")
     when_prepare_data(w, given_data_options(w))
-    then_job_state_is(w, "finished_with_omissions", within=60)
-    then_data_omits(w, "lc_class_fractions_100m", "credentials")
+    then_job_state_is(w, "failed", within=60)
+    then_job_says(w, "credenciales de Earth Engine ausentes")
+
+
+@pytest.mark.ui
+def test_DA17_missing_earth_engine_credentials_fail_in_the_download_and_the_ingest_does_not_run(w):
+    """DA17: a download that cannot obtain an item fails in the download; the ingest does not run
+    (added 2026-12-19 at the author's request, plan section 2)
+    Given a region whose data need Earth Engine credentials that the workspace does not have
+    When I prepare the data
+    Then the job ends as failed in the step download, naming lc_class_fractions_100m and saying the credentials are missing
+    And the ingest did not run
+    """
+    given_workspace(w, mode="credentials")
+    when_prepare_data(w, given_data_options(w))
+    then_job_state_is(w, "failed", within=60)
+    then_failed_step_is(w, "download")
+    then_job_says(w, "lc_class_fractions_100m", "credenciales de Earth Engine ausentes")
+    then_steps_ran(w, ["download"])
 
 
 @pytest.mark.ui

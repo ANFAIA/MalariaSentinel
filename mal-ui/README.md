@@ -302,9 +302,11 @@ Known limits, not solved in this change:
 - `pyhdf` (modis loader) has no wheel for PyPI here: it is built from its source distribution, on this Mac against a
   macOS 26.4 target. A bundle built that way does not load on older macOS, and CI needs the HDF4 headers to build it.
 - `earthengine-api` is not declared by mal-commonlib; it is listed in `python-requirements.in` until it is declared.
-- `download` of a dataset that needs Earth Engine without credentials ends as `failed` (exit 4) in the current code, not as
-  an omission (exit 3, the DA7 amendment): the loader writes an empty product and then fails its validation. The same
-  happens from the source tree, so it is not caused by the bundle.
+- `download` of a dataset that needs Earth Engine without credentials ends as `failed` (exit 4), and the job fails in the
+  step `download` with the cause named (rule of 2026-12-19, scenario DA17: an item the download does not obtain fails the
+  download, and the ingest does not run). Its `[UI]` scenarios are written and not yet run (no container here).
+  The loader's empty product, which the validation rejected without naming the cause, is covered by the runner: a product
+  that is not valid after writing names the missing credential when one is missing.
 - The `ingest` of `accra-coastal-test` needs the artefact `lc_class_fractions_100m` registered by `download` with Earth
   Engine credentials; the test copy of the data does not have it, so `ingest` and `abm --print-engine-config` were
   checked on a copy whose manifest was given that entry by hand (test only; `data/` untouched).
