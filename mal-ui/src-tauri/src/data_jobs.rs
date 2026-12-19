@@ -7,13 +7,13 @@
 
 use crate::workspace::WorkspaceState;
 use serde_json::{json, Value};
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// The event the window listens to (payloads: `{kind:"state", ...}` and `{kind:"line", step, stream, text}`).
 pub const EVENT: &str = "data-update";
@@ -117,6 +117,9 @@ fn region(opts: &Value, known: Option<&[String]>) -> Result<String, Refusal> {
 }
 
 /// The arguments of `malariasim download` (without the program). `data_root` is the default `--output-dir`.
+/// A years field that is there and blank is refused here, before anything starts (plan mal-ui-datos, DA18): the screen
+/// prefills the field (`DataJobs::years_default`), so a blank one is the user's choice. An absent field is not refused
+/// here: the command refuses a time series without `--years` (exit 2), before it downloads anything.
 pub fn download_args(opts: &Value, data_root: &Path, known: Option<&[String]>) -> Result<Vec<String>, Refusal> {
     let mut a = vec!["download".to_string(), "--aoi".into(), region(opts, known)?];
     if let Some(v) = names(opts, "datasets", "datasets")? {
@@ -124,6 +127,9 @@ pub fn download_args(opts: &Value, data_root: &Path, known: Option<&[String]>) -
     }
     if let Some(v) = names(opts, "outputs", "outputs")? {
         a.extend(["--outputs".into(), v]);
+    }
+    if opts.get("years").is_some() && text(opts, "years").is_none() {
+        return Err(refuse("the years are needed: name the years the download covers, e.g. 2024", "years"));
     }
     if let Some(v) = int_list(opts, "years", "years", 1900, 2100)? {
         a.extend(["--years".into(), v]);
@@ -164,6 +170,61 @@ pub fn ingest_args(opts: &Value, data_root: &Path, known: Option<&[String]>) -> 
         a.extend(["--what".into(), scope]);
     }
     Ok(a)
+}
+
+/// The year of the current day (UTC), from the system clock: the days since 1970 turned into a civil year.
+pub fn current_year() -> i64 {
+    let days = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() / 86_400).unwrap_or(0) as i64;
+    // civil_from_days (H. Hinnant, public domain): the year and month of a day count
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    yoe + era * 400 + i64::from(month <= 2)
+}
+
+/// The years a region's manifest registers: every year the periods of its time series cover, and the years of their
+/// files (a tif product is one file per year). Empty when there is no such entry.
+pub fn registered_years(manifest: &Value) -> BTreeSet<i64> {
+    let mut years = BTreeSet::new();
+    let Some(datasets) = manifest.get("datasets").and_then(Value::as_object) else { return years };
+    for entry in datasets.values() {
+        if entry.get("type").and_then(Value::as_str) != Some("time-series") {
+            continue;
+        }
+        if let Some(period) = entry.get("period") {
+            let year_of = |key: &str| period.get(key).and_then(Value::as_str).and_then(|d| d.get(..4)?.parse::<i64>().ok());
+            if let (Some(start), Some(end)) = (year_of("start"), year_of("end")) {
+                if start <= end && end - start < 200 {
+                    years.extend(start..=end);
+                }
+            }
+        }
+        if let Some(files) = entry.get("files").and_then(Value::as_object) {
+            years.extend(files.keys().filter_map(|k| k.parse::<i64>().ok()).filter(|y| (1900..=2100).contains(y)));
+        }
+    }
+    years
+}
+
+/// The default of the years field of a region, and where it comes from (`manifest`: the years the region's manifest
+/// registers, as a list; `previous-year`: the year before `current`, whose data are complete, the current year's not).
+pub fn default_years(data_root: Option<&Path>, region: &str, current: i64) -> (String, &'static str) {
+    let slug_ok = !region.is_empty() && region.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_');
+    if let (Some(root), true) = (data_root, slug_ok) {
+        let manifest = root.join(region).join("manifest.json");
+        if let Some(manifest) = std::fs::read_to_string(manifest).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) {
+            let years = registered_years(&manifest);
+            if !years.is_empty() {
+                let list: Vec<String> = years.iter().map(i64::to_string).collect();
+                return (list.join(","), "manifest");
+            }
+        }
+    }
+    ((current - 1).to_string(), "previous-year")
 }
 
 /// The region names of the workspace's catalogue (`mal-commonlib/src/mal_commonlib/aois.yaml`: top-level keys).
@@ -286,6 +347,14 @@ impl DataJobs {
         }
         self.publish_state();
         json!({ "ok": true, "status": "running" })
+    }
+
+    /// `{ok, years, source}`: the default of the years field for a region (see `default_years`), in the data root the
+    /// jobs use (`data_years`).
+    pub fn years_default(&self, region: &str) -> Value {
+        let root = self.workspace.data_root();
+        let (years, source) = default_years(root.as_deref(), region, current_year());
+        json!({ "ok": true, "years": years, "source": source })
     }
 
     /// The command that runs `malariasim` (the embedded Python, the workspace, or the `PATH`), the folder the jobs run in
@@ -622,6 +691,49 @@ mod tests {
     fn download_with_the_region_only_asks_for_everything_and_the_workspace_data_root() {
         let a = download_args(&opts(json!({"region": "accra-coastal-test"})), Path::new("/ws/data"), None).unwrap();
         assert_eq!(a, vec!["download", "--aoi", "accra-coastal-test", "--output-dir", "/ws/data"]);
+    }
+
+    #[test]
+    fn a_blank_years_field_is_refused_naming_the_years_and_starts_nothing() {
+        for options in [json!({"region": "accra-coastal-test", "years": ""}), json!({"region": "accra-coastal-test", "years": "  "})] {
+            let r = download_args(&opts(options), Path::new("/ws/data"), None).unwrap_err();
+            assert_eq!(r.option.as_deref(), Some("years"));
+            assert!(r.reason.starts_with("the years are needed"), "{}", r.reason);
+        }
+    }
+
+    #[test]
+    fn the_manifest_registers_the_years_its_time_series_cover() {
+        let manifest = json!({"datasets": {
+            "chirps_rainfall_daily": {"type": "time-series", "period": {"start": "2024-01-01", "end": "2025-12-31"}},
+            "dw_class_fractions": {"type": "time-series", "period": {"start": "2024-01-01", "end": "2024-01-01"}},
+            "worldpop": {"type": "static", "period": None::<String>},
+            "ghsl": {"type": "time-series", "files": {"2023": "a.tif", "x": "b.tif"}}
+        }});
+        assert_eq!(registered_years(&manifest).into_iter().collect::<Vec<_>>(), vec![2023, 2024, 2025]);
+        assert!(registered_years(&json!({})).is_empty());
+    }
+
+    #[test]
+    fn the_default_years_are_the_manifest_years_else_the_previous_year() {
+        let root = std::env::temp_dir().join(format!("mal-ui-years-{}", std::process::id()));
+        let region = root.join("accra-coastal-test");
+        std::fs::create_dir_all(&region).unwrap();
+        std::fs::write(
+            region.join("manifest.json"),
+            r#"{"datasets": {"chirps": {"type": "time-series", "period": {"start": "2024-01-01", "end": "2024-12-31"}}}}"#,
+        )
+        .unwrap();
+        assert_eq!(default_years(Some(&root), "accra-coastal-test", 2026), ("2024".to_string(), "manifest"));
+        assert_eq!(default_years(Some(&root), "ghana", 2026), ("2025".to_string(), "previous-year"));
+        assert_eq!(default_years(None, "accra-coastal-test", 2026), ("2025".to_string(), "previous-year"));
+        assert_eq!(default_years(Some(&root), "../etc", 2026), ("2025".to_string(), "previous-year"));
+    }
+
+    #[test]
+    fn the_current_year_is_the_calendar_year_of_the_clock() {
+        let year = current_year();
+        assert!((2025..=2200).contains(&year), "{year}");
     }
 
     #[test]

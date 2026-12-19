@@ -68,7 +68,7 @@ _build_sim_cmd() {
   fi
   if [[ -z "$data_ready" ]]; then
     sync_args="$sync_args --group download --group ingest"
-    cmd="cd /work/code/$repo_name && uv sync $sync_args && uv run malariasim abm --compile && uv run malariasim download --aoi $aoi && uv run malariasim ingest --aoi $aoi --year $year --month $month --data-dir data/$aoi --output-dir data/$aoi && "
+    cmd="cd /work/code/$repo_name && uv sync $sync_args && uv run malariasim abm --compile && uv run malariasim download --aoi $aoi --years $year && uv run malariasim ingest --aoi $aoi --year $year --month $month --data-dir data/$aoi --output-dir data/$aoi && "
   fi
   cmd="$cmd uv run malariasim abm --aoi $aoi --year $year --month $month --days $days --seed $seed --n-rollouts $n_rollouts --snapshot-every $snapshot_every --timeout 2000000 --output-dir runs/abm/$run_name$gif_flag"
   printf '%s' "$cmd"

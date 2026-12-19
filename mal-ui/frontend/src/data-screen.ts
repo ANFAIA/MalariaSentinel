@@ -39,12 +39,13 @@ export const DATA_FIELDS: readonly DataField[] = [
 /** The region a new visit starts with: the test region of the plan. */
 const DEFAULT_REGION = "accra-coastal-test";
 
-/** The options the backend receives: the fields that are not blank, trimmed. */
+/** The options the backend receives: the fields that are not blank, trimmed. The years field is sent even blank: an
+ * emptied years field is refused, not left to the command (DA18). */
 export function optionsFrom(values: Readonly<Record<string, string>>): DataOptions {
   const out: DataOptions = {};
   for (const [key, value] of Object.entries(values)) {
     const v = value.trim();
-    if (v !== "") out[key] = v;
+    if (v !== "" || key === "years") out[key] = v;
   }
   return out;
 }
@@ -289,6 +290,22 @@ export function mountDataScreen(doc: Document, root: HTMLElement, backend: DataB
   });
   form.addEventListener("submit", (ev) => ev.preventDefault());
 
+  // The years field is prefilled with the region's default (DA1, DA2). Once the user types in it, the value is theirs:
+  // a region change does not overwrite it, and an emptied field is refused when the data are prepared (DA18).
+  const yearsField = inputs.get("years")!;
+  let yearsTouched = false;
+  yearsField.addEventListener("input", () => {
+    yearsTouched = true;
+  });
+  const prefillYears = async (region: string): Promise<void> => {
+    if (yearsTouched) return;
+    const reply = await backend.yearsDefault(region);
+    if (yearsTouched || !reply.ok) return;
+    yearsField.value = reply.years;
+    yearsField.setAttribute("data-source", reply.source);
+  };
+  regionInput.addEventListener("change", () => void prefillYears(regionInput.value.trim()));
+
   const onUpdate = (u: DataUpdate): void => {
     if (u.kind === "line") appendLine(u);
     else renderState(u);
@@ -298,6 +315,7 @@ export function mountDataScreen(doc: Document, root: HTMLElement, backend: DataB
     await backend.onUpdate(onUpdate);
     await refreshWorkspace();
     await refreshState();
+    await prefillYears(regionInput.value.trim());
   })();
 
   return { ready };

@@ -262,7 +262,7 @@ def test_auth_gate_reports_a_failure_with_its_cause_and_does_not_raise(tmp_path,
     monkeypatch.setattr(runner_mod, "_missing_credentials",
                         lambda spec: {"status": "failed", "reason": "credenciales de CDS ausentes"})
     out_dir = tmp_path / "data" / "ghana"
-    results = runner_mod.run_download("ghana", output_dir=out_dir)
+    results = runner_mod.run_download("ghana", datasets=["st"], output_dir=out_dir)
     assert results["st"]["status"] == "error"
     assert results["st"]["outputs"]["population"]["status"] == "failed"
     assert "credenciales de CDS ausentes" in results["st"]["reason"]

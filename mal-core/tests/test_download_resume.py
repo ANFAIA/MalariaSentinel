@@ -175,10 +175,10 @@ def test_a_second_run_resumes_what_is_present_and_valid(tmp_path, monkeypatch, n
     loader = _Loader()
     _use(monkeypatch, st=_static_spec("st", loader))
     out = tmp_path / AOI
-    first = runner_mod.run_download(AOI, output_dir=out)
+    first = runner_mod.run_download(AOI, datasets=["st"], output_dir=out)
     assert summarise(first)["items"]["st.product"]["status"] == "downloaded"
 
-    second = runner_mod.run_download(AOI, output_dir=out)
+    second = runner_mod.run_download(AOI, datasets=["st"], output_dir=out)
     assert loader.calls == 1, "the loader is not called for an output that is present and valid"
     assert summarise(second)["items"]["st.product"]["status"] == "present"
     assert summarise(second)["exit_code"] == EXIT_COMPLETE
@@ -188,11 +188,11 @@ def test_a_truncated_final_file_is_downloaded_again(tmp_path, monkeypatch, no_cr
     loader = _Loader()
     _use(monkeypatch, st=_static_spec("st", loader))
     out = tmp_path / AOI
-    runner_mod.run_download(AOI, output_dir=out)
+    runner_mod.run_download(AOI, datasets=["st"], output_dir=out)
     final = out / f"{AOI}_product.tif"
     final.write_bytes(final.read_bytes()[:10])
 
-    result = runner_mod.run_download(AOI, output_dir=out)
+    result = runner_mod.run_download(AOI, datasets=["st"], output_dir=out)
     assert loader.calls == 2
     assert summarise(result)["items"]["st.product"]["status"] == "downloaded"
     assert is_valid_product(final, "tif")
@@ -201,7 +201,7 @@ def test_a_truncated_final_file_is_downloaded_again(tmp_path, monkeypatch, no_cr
 def test_a_missing_credential_fails_the_download_with_its_cause(tmp_path, monkeypatch, no_credentials):
     loader = _Loader()
     _use(monkeypatch, ee=_static_spec("ee", loader, requires_auth=["earthengine"]))
-    result = runner_mod.run_download(AOI, output_dir=tmp_path / AOI)
+    result = runner_mod.run_download(AOI, datasets=["ee"], output_dir=tmp_path / AOI)
     summary = summarise(result)
     assert loader.calls == 0, "the loader is not called without its credentials"
     item = summary["items"]["ee.product"]
@@ -215,7 +215,7 @@ def test_a_missing_credential_does_not_stop_the_other_outputs(tmp_path, monkeypa
     ee = _Loader()
     good = _Loader()
     _use(monkeypatch, ee=_static_spec("ee", ee, requires_auth=["earthengine"]), good=_static_spec("good", good))
-    summary = summarise(runner_mod.run_download(AOI, output_dir=tmp_path / AOI))
+    summary = summarise(runner_mod.run_download(AOI, datasets=["ee", "good"], output_dir=tmp_path / AOI))
     assert summary["items"]["good.product"]["status"] == "downloaded"
     assert summary["items"]["ee.product"]["status"] == "failed"
     assert summary["exit_code"] == EXIT_FAILED
@@ -225,7 +225,7 @@ def test_a_failing_loader_is_a_failure_and_the_others_are_kept(tmp_path, monkeyp
     bad = _Loader(error=OSError("provider unreachable"))
     good = _Loader()
     _use(monkeypatch, bad=_static_spec("bad", bad), good=_static_spec("good", good))
-    result = runner_mod.run_download(AOI, output_dir=tmp_path / AOI)
+    result = runner_mod.run_download(AOI, datasets=["bad", "good"], output_dir=tmp_path / AOI)
     summary = summarise(result)
     assert summary["items"]["bad.product"]["status"] == "failed"
     assert "provider unreachable" in summary["items"]["bad.product"]["reason"]
@@ -233,33 +233,81 @@ def test_a_failing_loader_is_a_failure_and_the_others_are_kept(tmp_path, monkeyp
     assert summary["exit_code"] == EXIT_FAILED
 
 
-def test_a_time_series_without_years_is_not_requested_not_a_failure(tmp_path, monkeypatch, no_credentials):
-    loader = _Loader(result=xr.DataArray(np.zeros((3, 2, 2), np.float32), dims=("time", "y", "x"),
-                                         coords={"time": np.arange("2024-01-01", "2024-01-04", dtype="datetime64[D]")}))
-    spec = DownloaderSpec(
-        name="ts", description="d", requires_auth=[], outputs={"rain_daily": loader},
-        manifest_keys={"rain_daily": "rain_key"}, module_name="ts", is_time_series=True,
-        formats={"rain_daily": "daily"},
+def _ts_spec(name: str, loader: _Loader, output: str = "rain_daily", **kw) -> DownloaderSpec:
+    return DownloaderSpec(
+        name=name, description="d", requires_auth=kw.get("requires_auth", []), outputs={output: loader},
+        manifest_keys={output: f"{name}_key"}, module_name=name, is_time_series=True, formats={output: "daily"},
+        abm_default_outputs=kw.get("abm_default_outputs"),
     )
-    _use(monkeypatch, ts=spec)
-    summary = summarise(runner_mod.run_download(AOI, output_dir=tmp_path / AOI))
-    assert summary["items"]["ts.rain_daily"]["status"] == "not_requested"
+
+
+def _daily_result() -> xr.DataArray:
+    return xr.DataArray(np.zeros((3, 2, 2), np.float32), dims=("time", "y", "x"),
+                        coords={"time": np.arange("2024-01-01", "2024-01-04", dtype="datetime64[D]")})
+
+
+def test_a_time_series_without_years_is_refused_before_anything_is_downloaded(tmp_path, monkeypatch, no_credentials):
+    loader = _Loader(result=_daily_result())
+    _use(monkeypatch, ts=_ts_spec("ts", loader))
+    out = tmp_path / AOI
+    with pytest.raises(runner_mod.YearsRequired, match=r"--years is required.*ts\.rain_daily.*--years 2024"):
+        runner_mod.run_download(AOI, datasets=["ts"], output_dir=out)
     assert loader.calls == 0
-    assert summary["exit_code"] == EXIT_COMPLETE
+    assert not out.exists(), "the refusal comes before the output directory is touched"
 
 
-def test_a_time_series_without_years_needs_no_credential(tmp_path, monkeypatch, no_credentials):
-    """Without --years a credentialed time series is not requested at all: no credential is asked for."""
+def test_a_time_series_without_years_is_refused_even_when_its_credential_is_missing(tmp_path, monkeypatch, no_credentials):
+    """The refusal is about the request, not the credential: a credentialed series is refused the same way."""
     ee = _Loader()
-    spec = DownloaderSpec(
-        name="ee", description="d", requires_auth=["earthengine"], outputs={"rain_daily": ee},
-        manifest_keys={"rain_daily": "rain_key"}, module_name="ee", is_time_series=True,
-        formats={"rain_daily": "daily"},
-    )
-    _use(monkeypatch, ee=spec)
-    summary = summarise(runner_mod.run_download(AOI, output_dir=tmp_path / AOI))
-    assert summary["items"]["ee.rain_daily"]["status"] == "not_requested"
+    _use(monkeypatch, ee=_ts_spec("ee", ee, requires_auth=["earthengine"]))
+    with pytest.raises(runner_mod.YearsRequired):
+        runner_mod.run_download(AOI, output_dir=tmp_path / AOI)
+    assert ee.calls == 0
+
+
+def test_the_default_profile_without_years_is_refused_and_names_the_series_and_the_artefact(tmp_path, monkeypatch, no_credentials):
+    loader = _Loader(result=_daily_result())
+    _use(monkeypatch, ts=_ts_spec("ts", loader, abm_default_outputs=["rain_daily"]),
+         st=_static_spec("st", _Loader()))
+    with pytest.raises(runner_mod.YearsRequired) as err:
+        runner_mod.run_download(AOI, output_dir=tmp_path / AOI)
+    message = str(err.value)
+    assert "ts.rain_daily" in message and "lc_class_fractions_100m" in message
+    assert "--years is required" in message and "malariasim download --aoi ghana --years 2024" in message
+    assert loader.calls == 0
+
+
+def test_static_outputs_without_years_need_no_years(tmp_path, monkeypatch, no_credentials):
+    static = _Loader()
+    ts = _Loader(result=_daily_result())
+    _use(monkeypatch, st=_static_spec("st", static), ts=_ts_spec("ts", ts))
+    summary = summarise(runner_mod.run_download(AOI, outputs=["product"], output_dir=tmp_path / AOI))
+    assert summary["items"]["st.product"]["status"] == "downloaded"
+    assert "ts.rain_daily" not in summary["items"], "an output not asked for is not in the run"
     assert summary["exit_code"] == EXIT_COMPLETE
+    assert static.calls == 1 and ts.calls == 0
+
+
+def test_the_time_series_of_a_request_are_named_by_its_selection(monkeypatch):
+    registry = {
+        "ts": _ts_spec("ts", _Loader(), abm_default_outputs=["rain_daily"]),
+        "ts2": _ts_spec("ts2", _Loader(), output="other_daily"),
+        "st": _static_spec("st", _Loader()),
+    }
+    names = runner_mod.time_series_requested
+    assert names(registry, None, ["product"]) == []
+    assert names(registry, ["st"], None) == []
+    assert names(registry, ["ts2"], None) == ["ts2.other_daily"]
+    assert names(registry, None, None) == ["ts.rain_daily", "ts2.other_daily", "lc_class_fractions_100m"]
+    assert names(registry, None, ["rain_daily"]) == ["ts.rain_daily"]
+    assert names(registry, ["ts"], None) == ["ts.rain_daily"]
+    assert names(registry, ["lc_class_fractions_100m"], None) == ["lc_class_fractions_100m"]
+
+
+def test_the_summary_has_no_not_requested_status():
+    summary = summarise({"st": {"status": "ok", "outputs": {"a": {"status": "downloaded"}}}})
+    assert set(summary["counts"]) == {"downloaded", "present", "failed"}
+    assert summarise({"x": {"status": "ok", "outputs": {"a": {"status": "not_requested"}}}})["exit_code"] == EXIT_FAILED
 
 
 def test_an_unknown_dataset_is_a_failure(tmp_path, monkeypatch, no_credentials):
@@ -397,3 +445,49 @@ def test_the_command_exits_four_on_a_failure(tmp_path, monkeypatch):
     })
     result = CliRunner().invoke(app, ["download", "--aoi", AOI, "--output-dir", str(tmp_path)])
     assert result.exit_code == EXIT_FAILED, result.output
+
+
+def test_the_command_refuses_a_time_series_without_years_with_exit_two_before_any_download(tmp_path, monkeypatch, no_credentials):
+    from mal_core.cli import app
+
+    loader = _Loader(result=_daily_result())
+    _use(monkeypatch, ts=_ts_spec("ts", loader))
+    result = CliRunner().invoke(app, ["download", "--aoi", AOI, "--datasets", "ts", "--output-dir", str(tmp_path)])
+    assert result.exit_code == 2, result.output
+    assert "--years is required" in result.output
+    assert f"malariasim download --aoi {AOI} --years 2024" in result.output
+    assert loader.calls == 0
+    assert not (tmp_path / AOI).exists()
+    assert SUMMARY_MARKER not in result.output, "no run, so no summary"
+
+
+def test_the_command_refuses_the_default_profile_without_years(tmp_path, monkeypatch, no_credentials):
+    from mal_core.cli import app
+
+    loader = _Loader(result=_daily_result())
+    _use(monkeypatch, ts=_ts_spec("ts", loader, abm_default_outputs=["rain_daily"]))
+    result = CliRunner().invoke(app, ["download", "--aoi", AOI, "--output-dir", str(tmp_path)])
+    assert result.exit_code == 2, result.output
+    assert "--years" in result.output and loader.calls == 0
+
+
+def test_the_command_downloads_static_outputs_without_years(tmp_path, monkeypatch, no_credentials):
+    from mal_core.cli import app
+
+    static = _Loader()
+    _use(monkeypatch, st=_static_spec("st", static))
+    result = CliRunner().invoke(app, ["download", "--aoi", AOI, "--datasets", "st", "--output-dir", str(tmp_path)])
+    assert result.exit_code == EXIT_COMPLETE, result.output
+    assert static.calls == 1
+
+
+def test_the_command_with_years_downloads_the_time_series(tmp_path, monkeypatch, no_credentials):
+    from mal_core.cli import app
+
+    loader = _Loader(result=_daily_result())
+    _use(monkeypatch, ts=_ts_spec("ts", loader))
+    result = CliRunner().invoke(app, ["download", "--aoi", AOI, "--datasets", "ts", "--years", "2024",
+                                      "--output-dir", str(tmp_path)])
+    assert result.exit_code == EXIT_COMPLETE, result.output
+    assert loader.calls == 1
+    assert json.loads(result.output.strip().splitlines()[-1].split(" ", 1)[1])["status"] == "complete"

@@ -14,7 +14,7 @@ export interface DataLine {
 /** What the download did with one item (a dataset output, `dataset.output`, or an artefact name). */
 export interface DataItem {
   item: string;
-  status: "downloaded" | "present" | "failed" | "not_requested";
+  status: "downloaded" | "present" | "failed";
   reason: string | null;
 }
 
@@ -54,6 +54,14 @@ export type DataUpdate =
 
 export type DataOptions = Record<string, string>;
 
+/** `data_years`: the default of the years field of a region: the years its manifest registers, else the previous year. */
+export interface YearsDefault {
+  years: string;
+  source: "manifest" | "previous-year";
+}
+
+export type YearsReply = ({ ok: true } & YearsDefault) | { ok: false; reason: string };
+
 export type DataReply = ({ ok: true } & Record<string, unknown>) | { ok: false; reason: string; option?: string };
 
 export interface DataBackend {
@@ -64,6 +72,7 @@ export interface DataBackend {
   ingest(options: DataOptions): Promise<DataReply>;
   stop(): Promise<DataReply>;
   state(): Promise<DataState>;
+  yearsDefault(region: string): Promise<YearsReply>;
   onUpdate(cb: (u: DataUpdate) => void): Promise<() => void>;
 }
 
@@ -121,6 +130,9 @@ export class TauriDataBackend implements DataBackend {
   state(): Promise<DataState> {
     return this.#call("data_state") as Promise<DataState>;
   }
+  yearsDefault(region: string): Promise<YearsReply> {
+    return this.#call("data_years", { region }) as Promise<YearsReply>;
+  }
   onUpdate(cb: (u: DataUpdate) => void): Promise<() => void> {
     return this.#listen(cb);
   }
@@ -143,6 +155,8 @@ export interface MockDataConfig {
   fail?: { item: string; reason: string } | null;
   /** Items the download finds present and valid (a resumed run): they are not downloaded again. */
   present?: string[];
+  /** The default of the years field the backend gives for a region (the region's manifest, else the previous year). */
+  yearsDefault?: YearsDefault;
 }
 
 /** A scripted data backend: the browser mock and the unit tests of the screen. It checks only that a region is given. */
@@ -165,6 +179,7 @@ export class MockDataBackend implements DataBackend {
       present: config.present ?? [],
       embedded: config.embedded ?? false,
       dataRoot: config.dataRoot ?? null,
+      yearsDefault: config.yearsDefault ?? { years: "2025", source: "previous-year" },
     };
   }
 
@@ -198,6 +213,12 @@ export class MockDataBackend implements DataBackend {
     return this.#start("ingest", ["ingest"], options);
   }
 
+  async yearsDefault(region: string): Promise<YearsReply> {
+    this.calls.push({ op: "yearsDefault" });
+    if (!region) return { ok: false, reason: "a region is needed" };
+    return { ok: true, ...this.#config.yearsDefault };
+  }
+
   #start(op: string, steps: string[], options: DataOptions): Promise<DataReply> {
     this.calls.push({ op, options });
     if (this.#state.status === "running") {
@@ -205,6 +226,10 @@ export class MockDataBackend implements DataBackend {
     }
     if (!options.region) {
       return Promise.resolve({ ok: false, reason: "a region is needed", option: "region" });
+    }
+    // a blank years field is refused before anything starts (the backend does the same, DA18)
+    if (steps.includes("download") && "years" in options && !options.years) {
+      return Promise.resolve({ ok: false, reason: "the years are needed: name the years the download covers, e.g. 2024", option: "years" });
     }
     this.#state = { status: "running", steps, step: null, failed_step: null, reason: null, result: null, log: [] };
     this.#publishState();

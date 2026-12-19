@@ -171,18 +171,23 @@ def download(
     Updates data/<aoi>/manifest.json after each successful download.
     Files already on disk, valid and registered are kept: running it again resumes.
 
-    Exit codes: 0 everything requested is downloaded or present; 4 something failed,
-    a missing credential (e.g. Earth Engine) included, and the summary names it.
-    A time series without --years is not requested, which is not a failure.
-    Exit code 3 is not used. The last line printed is MALARIASIM_DOWNLOAD_SUMMARY
-    followed by the summary as JSON.
+    A request that includes a time series (the default profile does: rainfall, air temperature, wind,
+    land cover) needs --years. Without it the command stops at once, before downloading anything, with
+    a usage error that names --years (exit 2). Static outputs (e.g. --outputs population) need no years.
+
+    Exit codes: 0 everything requested is downloaded or present; 2 usage error, a time series
+    requested without --years (nothing was downloaded); 4 something failed, a missing credential
+    (e.g. Earth Engine) included, and the summary names it. Exit code 3 is not used. The last line
+    printed (after a run) is MALARIASIM_DOWNLOAD_SUMMARY followed by the summary as JSON.
 
     Examples:
-      malariasim download --aoi ghana
       malariasim download --aoi ghana --years 2024,2025
+      malariasim download --aoi ghana --datasets worldpop --outputs population
       malariasim download --aoi ghana --datasets era5 --outputs wind_6hourly --years 2024,2025
     """
     from .download import run_download
+    from .download.runner import YearsRequired
+    from .download.summary import EXIT_USAGE
 
     ds_list = [s.strip() for s in datasets.split(",") if s.strip()] if datasets else None
     out_list = [s.strip() for s in outputs.split(",") if s.strip()] if outputs else None
@@ -191,14 +196,19 @@ def download(
 
     from .download.summary import summarise, summary_line
 
-    result = run_download(
-        aoi=aoi,
-        datasets=ds_list,
-        outputs=out_list,
-        years=year_list,
-        months=month_list,
-        output_dir=output_dir / aoi,
-    )
+    try:
+        result = run_download(
+            aoi=aoi,
+            datasets=ds_list,
+            outputs=out_list,
+            years=year_list,
+            months=month_list,
+            output_dir=output_dir / aoi,
+        )
+    except YearsRequired as exc:
+        # refused before anything was downloaded: a usage error (exit 2), not a failed download (exit 4)
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=EXIT_USAGE) from None
     summary = summarise(result)
     for key, item in summary["items"].items():
         reason = f" ({item['reason']})" if item.get("reason") else ""
@@ -206,7 +216,7 @@ def download(
     counts = summary["counts"]
     typer.echo(
         f"Download {summary['status']}: {counts['downloaded']} downloaded, {counts['present']} already present, "
-        f"{counts['failed']} failed, {counts['not_requested']} not requested"
+        f"{counts['failed']} failed"
     )
     # the last line is the machine-readable summary (the app reads it); the exit code says what happened
     typer.echo(summary_line(summary))

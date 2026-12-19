@@ -167,6 +167,13 @@ fn data_state(state: tauri::State<'_, Arc<DataJobs>>) -> Value {
     state.state()
 }
 
+/// `data_years {region}`: the default of the years field for the region, `{ok, years, source}` (`manifest`: the years the
+/// region's manifest registers; `previous-year`: the year before the current one). The screen fills the field with it.
+#[tauri::command]
+fn data_years(state: tauri::State<'_, Arc<DataJobs>>, region: String) -> Value {
+    state.years_default(region.trim())
+}
+
 pub fn run(context: tauri::Context<tauri::Wry>) {
     let app = tauri::Builder::default()
         .setup(|app| {
@@ -267,7 +274,8 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
             data_download,
             data_ingest,
             data_stop,
-            data_state
+            data_state,
+            data_years
         ])
         .build(context)
         .expect("error while building the tauri application");
