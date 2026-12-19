@@ -2481,7 +2481,9 @@ number that stands for it. Callers compare the number or the token, never the
 message. A refused call does not change the state (the checks are made before
 the change, and the scenarios check it for a constant and for an addition);
 a sequence of calls is not one edit. The table lists every code of the
-interface.
+interface, with two exceptions in use: \code{RUN_IN_PROGRESS} is not produced by the
+C interface, where a call waits instead (see Concurrency), and \code{REMOVE_NOT_SUPPORTED}
+is never produced: its number is kept and not reused.
 
 \paragraph{Run control.} A run advances in whole days. \code{run_until}
 computes days until the target day is complete, the last day is reached, or
