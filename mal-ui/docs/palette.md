@@ -19,22 +19,23 @@ coinciden y que se cumplen las distancias de luminosidad.
 | Persona S (susceptible) | `#7896c8` | Okabe azul cielo `#56B4E9` (70) | cuadrado, contorno fino negro |
 | Persona E (expuesta) | `#ebb43c` | Okabe bermellón `#D55E00` (54) | cuadrado, contorno **grueso** negro |
 | Persona I (infecciosa) | `#dc3c3c` | Okabe azul `#0072B2` (46), el más oscuro | cuadrado, **contorno blanco exterior** |
-| Persona R (recuperada) | `#5abe78` | Okabe púrpura rojizo `#CC79A7` (61) | cuadrado, **contorno blanco interior** |
+| Persona R (recuperada) | `#5abe78` | Okabe púrpura rojizo `#CC79A7` (61) | cuadrado, **contorno blanco interior de 2,2 px** |
 | Hembra en búsqueda de huésped | `#ffbe3c` | Okabe naranja `#E69F00` (71) | disco, **contorno negro grueso** |
 | Hembra alimentada con sangre | `#be6ef0` | Okabe amarillo `#F0E442` (89) | disco con **punto negro central** |
 | Hembra grávida | `#ff3ca0` | Okabe verde azulado `#009E73` (58) | disco con **doble anillo** interior y **halo blanco** |
 | Macho | `#e2dccd` | Okabe negro `#000000` | triángulo con **contorno blanco** |
-| Infecciosa | anillo `#ff2828` | blanco `#ffffff` (100), **banda gruesa** con línea negra interior | banda |
+| Infecciosa | anillo `#ff2828` | blanco `#ffffff` (100), **banda de 4 px** con línea negra interior | banda gruesa |
 | Inseminada | anillo punteado | blanco, **puntos finos** y punto central | puntos |
-| Charca húmeda | `#1e78d2` | Trubetskoy rosa `#fabed4` (83), **contorno blanco** | círculo **lleno** |
-| Charca seca | `#dec48c` (arena) | gris claro `#e4e7ee` (neutro) | círculo **hueco, trazo largo** (6 y 3 px) |
-| Charca de ciudad (`urban`) | cuadrado azul | círculo **rayado** (45°, recortado al círculo), con el color de su estado | rayas |
-| Inmaduros en la charca | punto `#ff9628` | punto blanco con contorno negro, **radio mínimo 3 px** | punto |
+| Charca húmeda | `#1e78d2` | Trubetskoy rosa `#fabed4` (83), **contorno blanco** | círculo **lleno**, **sin marca interior**, mínimo **7 px** (mayor que la hembra) |
+| Charca seca | `#dec48c` (arena) | gris claro `#e4e7ee` (neutro) | círculo **hueco, trazo largo** (6 y 3 px) con rayas **finas** |
+| Charca de ciudad húmeda (`urban`) | cuadrado azul | círculo con rayas **gruesas y sólidas** (2,2 px cada 5 px) | rayas gruesas |
+| Charca de ciudad seca (`urban`) | — | hueco punteado con rayas **finas** (0,8 px cada 3 px) | rayas finas |
+| Inmaduros en la charca | punto `#ff9628` | punto blanco con contorno negro en el **borde** superior derecho (no en el centro), radio mínimo 3 px | punto en el borde |
 | Grupo de charcas o individuos | cuenta sobre el color del grupo | cuenta `xN` en blanco | círculo con la cuenta |
-| Enjambre | rombo punteado | Trubetskoy menta `#aaffc3` (94), **sólido** | rombo con contorno negro |
+| Enjambre | rombo punteado | Trubetskoy menta `#aaffc3` (94), **sólido** | rombo con contorno negro de **2 px** |
 | Picadura | cruz `#ffd25a` | gris `#b8c0cc` (neutro) | cruz |
-| Vuelo | línea tenue | Trubetskoy albaricoque `#ffd8b1` (89) | línea **discontinua** |
-| Individuo enfocado | halo blanco | blanco | anillo **discontinuo** |
+| Vuelo | línea tenue | Trubetskoy albaricoque `#ffd8b1` (89) | línea **discontinua** de 1,8 px, opacidad 0,85 |
+| Individuo enfocado | halo blanco | blanco | anillo **discontinuo** de trazo 3/3 px |
 
 Distancias de luminosidad que cumple la paleta (`palette.test.ts`):
 
@@ -46,8 +47,8 @@ Distancias de luminosidad que cumple la paleta (`palette.test.ts`):
 | Tritanopía, rosa-salmón | búsqueda (71) / alimentada (89) / I (46) | ≥ 10 L* |
 
 Tamaños mínimos (`gif.ts`, fijos en píxeles, valen en cualquier zoom): persona 14 px en la celda (`PERSON_HALF`), con
-su letra de 10 px; charca mínimo 4,5 px en la celda y 3 px en el grupo; punto de inmaduros 3 px; iconos de la leyenda
-18 px.
+su letra de 10 px; charca mínimo 7 px en la celda (un disco de hembra mide 5,5 px) y 4,5 px en el grupo; punto de
+inmaduros 3 px; iconos de la leyenda 18 px.
 
 Mapa y series:
 
@@ -86,7 +87,9 @@ luminosidad CIE L* baja en cada paso: 96 → 70 → 46.
 - **Ciudad** = `habitat === "urban"`, el valor que emite el motor (`mal-core/src/mal_core/abm/src/state_read.cpp`,
   `tn = {"open","crop","urban","surface","wetland"}`).
 - **Rayado**: líneas diagonales cada 3,5 px (`PATTERN.hatchStep`), recortadas al círculo con `clip()`.
-- **Húmeda**: lleno con contorno blanco. **Seca**: hueco con trazo largo (`PATTERN.dryDash`), más grueso.
+- **Húmeda**: lleno con contorno blanco, sin marca interior. **Seca**: hueco con trazo largo (`PATTERN.dryDash`).
+- **Ciudad húmeda**: rayas gruesas y sólidas (`hatchWetStep` 5, `hatchWetWidth` 2,2). **Ciudad seca**: rayas finas sobre
+  el hueco (`hatchDryStep` 3, `hatchDryWidth` 0,8). En grises se distinguen por la textura, no por el tono.
 - **Grupo de charcas**: círculo con la cuenta `xN`; húmedo lleno, seco hueco.
 
 ## 4. Series de los gráficos SVG
@@ -136,6 +139,18 @@ rampa (3,2:1) cumplen el mínimo de gráficos.
 La leyenda de la vista de zoom nombra cada símbolo **por su forma y su estado**, no por su color, con iconos de 18 px
 (p. ej. «person I (white outer edge)», «infectious (thick band)», «focus (dashed white ring)»). Va sobre una tarjeta
 oscura para que el macho y el anillo blanco se vean en tema claro y oscuro.
+
+## 7 bis. Última ronda: lo que se corrigió y lo que queda
+
+- **Graves**: (1) charcas urbanas húmeda y seca distinguibles en grises por textura (ver sección 3); (2) la charca
+  húmeda ya no tiene punto central, su mínimo es 7 px (la hembra alimentada conserva su punto negro).
+- **Menores**: grávida con halo más grueso (1,4 px); infecciosa con banda de 4 px; foco discontinuo de trazo 3/3; vuelo
+  de 1,8 px y opacidad 0,85; enjambre con contorno negro de 2 px; persona R con contorno interior de 2,2 px.
+- **No tocados** (por la regla de la ronda): colores de categoría, Okabe-Ito asignada, personas, hembras y las
+  distancias de luminosidad de la sección 1.
+- **Pendiente, a juicio del autor**: el enjambre frente a la hembra alimentada se separa por contorno y por luminosidad
+  (94 frente a 89 L*), pero la separación es escasa; la persona E frente a la hembra en búsqueda se separa por forma
+  (cuadrado frente a disco) y por luminancia (17 L*).
 
 ## 8. Qué no se ha tocado
 

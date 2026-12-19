@@ -161,14 +161,14 @@ class Canvas:
         self._paint([_t(fill), _t(outline)], lambda d: d.polygon(xy, fill=fill, outline=outline,
                                                               width=max(1, int(round(width * SS))) if outline else 0))
 
-    def hatch_circle(self, x, y, r, colour, step):
+    def hatch_circle(self, x, y, r, colour, step, width=1):
         """Diagonal stripes clipped to the circle: an urban pool (the same geometry as gif.ts hatchCircle)."""
         layer = Image.new("RGBA", self.img.size, (0, 0, 0, 0))
         ld = ImageDraw.Draw(layer)
         c = -2 * r
         while c <= 2 * r:
             ld.line([((x + c - 2 * r) * SS, (y - 2 * r) * SS), ((x + c + 2 * r) * SS, (y + 2 * r) * SS)],
-                    fill=colour, width=SS)
+                    fill=colour, width=max(1, int(round(width * SS))))
             c += step
         mask = Image.new("L", self.img.size, 0)
         ImageDraw.Draw(mask).ellipse([(x - r) * SS, (y - r) * SS, (x + r) * SS, (y + r) * SS], fill=255)
@@ -201,7 +201,7 @@ def draw_person(cv, app, x, y, half, state, colour, letter, size=10):
         cv.frame(x - half, y - half, 2 * half, 2 * half, rgb(O["black"]), 1)
     elif mark == "inner-white":
         cv.frame(x - half, y - half, 2 * half, 2 * half, rgb(O["black"]), 1)
-        cv.frame(x - half + 1.5, y - half + 1.5, 2 * half - 3, 2 * half - 3, rgb(S["white"]), 1)
+        cv.frame(x - half + 2, y - half + 2, 2 * half - 4, 2 * half - 4, rgb(S["white"]), 2.2)
     else:
         cv.frame(x - half, y - half, 2 * half, 2 * half, rgb(O["black"]), 1)
     cv.text(x, y, letter, rgb(O["black"]), size=size, bold=True, anchor="mm")
@@ -219,7 +219,7 @@ def scene_zoom(cv, app, x0, y0, size):
         return x0 + fx * size, y0 + fy * size
 
     # pools: (x, y, radius, habitat, wet, immatures); the radii respect the floor of gif.ts poolRadius (4.5 px)
-    pool_r = {"open_wet": 9, "open_dry": 6, "urban_wet": 11, "urban_dry": 8, "open_wet_small": 5}
+    pool_r = {"open_wet": 8, "open_dry": 7, "urban_wet": 8, "urban_dry": 7.5, "open_wet_small": 7}   # floor 7 px
     pools = [
         (*at(0.14, 0.50), pool_r["open_wet"], "open", True, "egg"),
         (*at(0.32, 0.50), pool_r["open_dry"], "open", False, None),
@@ -231,12 +231,12 @@ def scene_zoom(cv, app, x0, y0, size):
     # the flights: dashed, faint in the base view (gif.ts alpha 0.6), from the mosquitoes to their pool
     flights = [((0.64, 0.84), (0.52, 0.48)), ((0.40, 0.84), (0.32, 0.50)), ((0.10, 0.82), (0.14, 0.50))]
     for (fx, fy), (tx, ty) in flights:
-        cv.dashed_segment(at(fx, fy), at(tx, ty), rgb(C["flight"], 153), 1.2, P["flightDash"])
+        cv.dashed_segment(at(fx, fy), at(tx, ty), rgb(C["flight"], 217), 1.8, P["flightDash"])
 
     # the swarm site: a solid diamond with a black edge
     sx, sy = at(0.62, 0.20)
     r = max(4, 4.2 * 1.3 * 1.6)
-    cv.poly([(sx, sy - r), (sx + r, sy), (sx, sy + r), (sx - r, sy)], fill=rgb(C["swarm"]), outline=rgb(O["black"]), width=1)
+    cv.poly([(sx, sy - r), (sx + r, sy), (sx, sy + r), (sx - r, sy)], fill=rgb(C["swarm"]), outline=rgb(O["black"]), width=2)
     cv.text(sx + r + 4, sy - 6, "swarm 3 males", rgb(C["swarm"]), size=11)
 
     # bites: neutral crosses (gif.ts: the bite colour, strong here so that the legend can be checked)
@@ -250,14 +250,14 @@ def scene_zoom(cv, app, x0, y0, size):
     for x, y, r, habitat, wet, imm in pools:
         if wet:
             cv.circle(x, y, r, fill=rgb(C["wetPool"]), outline=rgb(S["white"]), width=1.2)
-            if habitat == "urban":
-                cv.hatch_circle(x, y, r, rgb(O["black"]), P["hatchStep"])
+            if habitat == "urban":   # thick, solid stripes (gif.ts hatchWetStep / hatchWetWidth)
+                cv.hatch_circle(x, y, r, rgb(O["black"]), P["hatchWetStep"], P["hatchWetWidth"])
         else:
             cv.circle(x, y, r, outline=rgb(C["dryPool"]), width=1.6, dash=P["dryDash"])
-            if habitat == "urban":
-                cv.hatch_circle(x, y, r, rgb(C["dryPool"]), P["hatchStep"])
-        if imm:
-            cv.circle(x, y, max(3, r * 0.28), fill=rgb(S["white"]), outline=rgb(O["black"]), width=1)
+            if habitat == "urban":   # fine stripes on the hollow (gif.ts hatchDryStep / hatchDryWidth)
+                cv.hatch_circle(x, y, r, rgb(C["dryPool"]), P["hatchDryStep"], P["hatchDryWidth"])
+        if imm:   # on the upper-right edge, not in the centre
+            cv.circle(x + r * 0.72, y - r * 0.72, max(3, r * 0.28), fill=rgb(S["white"]), outline=rgb(O["black"]), width=1)
 
     # people: squares of at least 14 px (PERSON_HALF) with the contour of their state and the letter (10 px)
     half = PERSON_HALF["cell"]
@@ -294,9 +294,9 @@ def scene_zoom(cv, app, x0, y0, size):
             elif state == "gravid":
                 cv.circle(x, y, mr * 0.62, outline=rgb(O["black"]), width=1)
                 cv.circle(x, y, mr * 0.3, outline=rgb(S["white"]), width=0.9)
-                cv.circle(x, y, mr + 2.6, outline=rgb(S["white"]), width=0.9)
+                cv.circle(x, y, mr + 2.6, outline=rgb(S["white"]), width=1.4)
             if flags.get("infectious"):
-                cv.circle(x, y, mr + 3, outline=rgb(C["infectious"]), width=3)
+                cv.circle(x, y, mr + 3.4, outline=rgb(C["infectious"]), width=4)
                 cv.circle(x, y, mr + 1.5, outline=rgb(O["black"]), width=0.9)
             if flags.get("inseminated"):
                 cv.circle(x, y, mr + 4.5, outline=rgb(S["white"]), width=1.2, dash=P["inseminatedDash"])
@@ -329,7 +329,7 @@ def legend(cv, app, x0, y0, width):
         ("dot-ring", S["white"], "inseminated (dotted ring)"),
         ("wet", C["wetPool"], "wet pool (filled)"),
         ("dry", C["dryPool"], "dry pool (hollow, dashed)"),
-        ("urban", C["wetPool"], "urban pool (striped)"),
+        ("urban", C["wetPool"], "urban: thick stripes (wet)"),
         ("dot", S["white"], "immatures in pool (dot)"),
         ("count", S["white"], "xN (count of a group)"),
         ("swarm", C["swarm"], "swarm site (diamond)"),
@@ -370,7 +370,7 @@ def legend(cv, app, x0, y0, width):
             cv.circle(mx, cy, 8, outline=rgb(colour), width=2, dash=P["dryDash"])
         elif kind == "urban":
             cv.circle(mx, cy, 8, fill=rgb(colour), outline=rgb(S["white"]), width=1.2)
-            cv.hatch_circle(mx, cy, 8, rgb(O["black"]), P["hatchStep"])
+            cv.hatch_circle(mx, cy, 8, rgb(O["black"]), P["hatchWetStep"], P["hatchWetWidth"])
         elif kind == "dot":
             cv.circle(mx, cy, 5, fill=rgb(colour), outline=rgb(O["black"]), width=1)
         elif kind == "count":
