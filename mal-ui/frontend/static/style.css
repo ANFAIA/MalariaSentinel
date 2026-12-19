@@ -471,6 +471,18 @@ section[aria-label="constants panel"] li, section[aria-label="constants panel"] 
 }
 .zoom-tip[hidden] { display: none; }
 .zoom-hint { margin: 8px 0 0; font-size: 0.75rem; color: var(--muted); }
+/* the scale (scale.ts): the bar of the view's true length under the maps, the cell's size, and the metric zoom's controls */
+.scale-bar { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; font-size: 0.75rem; color: var(--ink-2); }
+.scale-bar[hidden] { display: none; }
+.scale-line { display: inline-block; height: 6px; border: 2px solid var(--ink-2); border-top: none; box-sizing: content-box; min-width: 1px; }
+.cell-size { margin: 4px 0 0; font-size: 0.75rem; color: var(--ink-2); }
+.cell-size[hidden] { display: none; }
+.metric-zoom { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 0; }
+.metric-zoom[hidden] { display: none; }
+.metric-zoom button { font-size: 0.75rem; padding: 2px 8px; }
+.metric-zoom button[hidden] { display: none; }
+.metric-note { margin: 6px 0 0; font-size: 0.75rem; color: var(--ink-2); }
+.metric-note[hidden] { display: none; }
 
 /* --- the constants: one row per constant (name, value, unit, kind, range, the edit) ------------------------- */
 section[aria-label="constants panel"] ul { list-style: none; margin: 0; padding: 0; }

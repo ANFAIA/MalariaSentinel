@@ -3,6 +3,7 @@
 * **Author:** david-fm
 * **Date:** 2026-12-13
 * **Status:** **Ejecución completa (2026-12-15)**: fases F-1, F0a, F0b, F1 a F6 hechas y las escenas L1–L55 en verde (`mal-ui/tests/live/green.txt`). Solo queda la **pasada final de escenarios**, que corre el autor o el coordinador; tras ella el plan pasa a `docs/plans/completed/`. Detalle en «Estado de las fases» (§6). Originalmente: **Capa 1 CONGELADA el 2026-12-13** (enmendada en L1, L37 y L42 el 2026-12-13; en L45, L46 y L47–L55 el 2026-12-14; en L40, L54, §4 hecho 4 y §7 el 2026-12-15, §8; L43 y S46 de abm_state_api, aprobadas por el autor el 2026-12-15, §8) (etiqueta `atdd-layer1-frozen-abm-en-directo`). Cambios solo por el control de cambios (§8). D1–D5 decididas; supuestos A1–A7 aceptados.
+* **Adición aprobada por el autor (2026-12-19):** Grupo J, escala y distancias (L56–L61), en §2. No modifica L1–L55.
 * **Método:** EGM + ATDD. Los escenarios (§2) son la especificación; los ficheros se derivan de los tests que fallan.
 * **Rama de trabajo:** `sim/abm-state-api` (continúa el plan completado `docs/plans/completed/abm-state-api/`).
 * **IDs:** los escenarios de este plan se llaman `L1`…`L55` (de *live*) para no chocar con los `S*` de `abm_state_api`.
@@ -565,6 +566,65 @@ Then the constants panel shows, for each constant, the reason "the simulation is
 And once the simulation is paused, the apply buttons are offered
 ```
 
+### Grupo J: escala y distancias (adición aprobada por el autor, 2026-12-19)
+
+Extensión: añade escenarios nuevos (L56 en adelante). No modifica ni sustituye ninguno de L1–L55. La vista de zoom debe
+mostrar distancias y medidas coherentes con la configuración y con el motor (`mal-ui/docs/scale.md`): el tamaño real de la
+celda, una barra de escala, un zoom métrico dentro de la celda y los machos de un enjambre dentro de su radio, dibujados
+como ilustración.
+
+**L56: la vista indica el tamaño real de la celda y una barra de escala** `[UI]`
+```gherkin
+Given a live simulation paused at day 10 whose cells are 1 km on a side
+When I look at the whole territory
+Then the page says the cell is 1 km by 1 km
+And a scale bar is shown, labelled with a length in metres or kilometres
+And the scale bar is no longer than its share of the view, and its length is the true length of its pixels
+```
+
+**L57: al ampliar dentro de la celda la escala cambia, y el zoom métrico muestra la celda a su tamaño real** `[UI]`
+```gherkin
+Given a live simulation paused at day 10 with one cell in view
+When I open the metric zoom of that cell
+Then the page shows a window of the cell, with its side in metres
+And the scale bar is 200 m or less for the whole cell and 100 m or less after one zoom in
+And when I zoom in again the scale bar is shorter
+And Escape goes back to the whole cell
+```
+
+**L58: los machos de un enjambre aparecen dentro de su radio configurado, y el dibujo lo dice** `[UI]`
+```gherkin
+Given a live simulation paused at day 10 with a swarm site in one cell and males in it
+When I open the metric zoom of that cell
+Then the swarm's radius and its capture zone are drawn to scale
+And every male of the swarm is drawn inside the radius of the swarm of the configuration
+And the legend says that the spread of the males is illustrative
+```
+
+**L59: el tamaño de una charca corresponde a su área, y los símbolos ampliados lo dicen** `[UI]`
+```gherkin
+Given a live simulation paused at day 10 with a pool of 25 m2 in one cell
+When I open the metric zoom of that cell at a window of 12 m
+Then the pool is drawn as a circle whose area is 25 m2 at the scale of the bar
+And the legend says once that the symbols are enlarged and that the scale is the bar's
+```
+
+**L60: el clic y la selección siguen funcionando con el zoom métrico** `[UI]`
+```gherkin
+Given a live simulation paused at day 10 with one cell in view and a mosquito drawn in it
+When I open the metric zoom of that cell and zoom in
+And I click on that mosquito
+Then the mosquito is chosen, and its detail opens
+And a click on an empty spot of the cell is the cell's click, with its menu
+```
+
+**L61: el zoom métrico solo existe con una celda, y se sale con cualquier otro zoom** `[UI]`
+```gherkin
+Given a live simulation paused at day 10 with one cell in view and the metric zoom on
+When I zoom to a range of two or more cells
+Then the metric zoom is gone, and its controls are not offered
+```
+
 ---
 
 ## 3. Vocabulario DSL (capa 2)
@@ -717,3 +777,4 @@ Avance de un día; velocidad de reproducción; AOI grande (rendimiento del zoom)
 | 2026-12-15 | L54 | `And the cell (4, 6) lists one person fewer` (la fila de 2026-12-14 queda como historia) | `And P is no longer listed in the cell (4, 6)` | Restaurado: con ids estables, el id de P no lo tiene otra persona y no se reutiliza, así que "P no aparece" es comprobable. Identidad al mover (decisión de diseño): la persona toma una ranura nueva de la celda de destino (id nuevo, como dice D15 y el título de L54); su id anterior queda retirado; las demás personas de ambas celdas conservan su id. Test: `test_04_completeness.py::test_L54_…` (`then_not_listed_by_id`). Aprobado por el autor (objetivo) |
 | 2026-12-15 | L43 | `Given … with transmission enabled`; `When I try to remove a person, which is rejected` | `Given … with transmission enabled and a population limit of 1`; `When I try to add 1 female mosquito in the cell (4, 6), which is rejected for the population limit` | Quitar una persona deja de rechazarse (L40), y el rechazo que probaba L43 desaparece. Se sustituye por un alta rechazada por el límite de población, que la interfaz sí produce y que pasa por el mismo camino del motor (`entities_edited` solo se marca si la orden se acepta). **Propuesta del agente; aprobada por el autor el 2026-12-15** |
 | 2026-12-15 | S46 de abm_state_api (plan completado, otra capa 1) | "No se permite quitar personas (D15)": `remove_entity` se rechaza con `REMOVE_NOT_SUPPORTED` y X sigue leyéndose | Quitar X se acepta; X deja de leerse; el resto conserva su id; una persona nueva no recibe el id de X | Mismo cambio de producto que L40. Se registra aquí por trazabilidad. Test: `mal-core/tests/abm_state_api/test_06_rejections_limits.py::test_S46_quitar_una_persona_la_quita_y_las_demas_conservan_su_id`. **Aprobado por el autor el 2026-12-15** |
+| 2026-12-19 | L56–L61 | (no existían) | Grupo J: escala y distancias (tamaño de la celda, barra de escala, zoom métrico, machos del enjambre, charcas por área, clic con zoom) | Adición aprobada por el autor, decisión de 2026-12-19. Ningún escenario anterior se modifica. Test: `mal-ui/tests/live/test_08_escala.py` |

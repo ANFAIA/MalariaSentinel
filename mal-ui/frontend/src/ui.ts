@@ -6,8 +6,8 @@ import type {
 } from "./backend.ts";
 import {
   ALL_LAYERS, boundsOf, countOf, decadeLabel, densityRamp, densityT, drawDensity, drawDetail, drawHumans,
-  drawPanels, drawWater, fitRect, hitDetail, panelTip, sampleNote, type Layer, type Level, type Modality, shortCount, STATE_LETTER,
-  type ViewBounds, zoomLevel, type Hit,
+  drawPanels, drawWater, fitRect, hitDetail, panelTip, sampleNote, type DetailView, type Layer, type Level, type Modality,
+  shortCount, STATE_LETTER, type ViewBounds, zoomLevel, type Hit,
 } from "./gif.ts";
 import { checkForm, FIELDS, formValuesFor, optionLabel, type Field, type FormError, type LaunchOptions } from "./options.ts";
 import { axisOf, cellColor, lineRuns, type AxisKind } from "./chart.ts";
@@ -16,6 +16,10 @@ import { View } from "./view.ts";
 import { adultsWord, cellLabel, describePosition, moveCell, placeBubble } from "./map-cells.ts";
 import { mountConstantsPanel } from "./constants-panel.ts";
 import { mosquitoEditors, personMoveEditor, poolEditors, type EntityHooks } from "./entity-editor.ts";
+import {
+  cellSizeText, clampWindow, DEFAULT_CELL_M, lengthText, metresPerPx, METRIC_MIN_SIDE_M, scaleBar, SWARM_CAPTURE_M, SWARM_RADIUS_M,
+  wholeCell, windowFrame, windowPan, windowZoomIn, windowZoomOut, type Window as MetricWindow,
+} from "./scale.ts";
 
 export { cellColor };
 
@@ -254,7 +258,25 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const dragHint = el(doc, "p", { class: "drag-hint" },
     "Drag over the map to zoom to those cells. Double-click or Escape shows the whole map. Shift+Enter on two cells zooms to the range between them.");
   const dragBox = el(doc, "div", { class: "drag-box", "aria-hidden": "true", hidden: true });
-  const labelled = (text: string, input: HTMLElement): HTMLElement => {
+  // the scale (scale.ts): a bar of the view's true length, and the size of the cell in metres, under the maps (always
+  // there with a map); the metric zoom of one cell is a window of it at its real size, with the controls below
+  const scaleBarEl = el(doc, "div", { "aria-label": "scale bar", class: "scale-bar", hidden: true });
+  const scaleLine = el(doc, "span", { class: "scale-line", "aria-hidden": "true" });
+  const scaleText = el(doc, "span", { class: "scale-text" });
+  scaleBarEl.append(scaleLine, scaleText);
+  const cellSizeEl = el(doc, "p", { "aria-label": "cell size", class: "cell-size", hidden: true });
+  const metricGroup = el(doc, "div", { role: "group", "aria-label": "metric zoom controls", class: "metric-zoom", hidden: true });
+  const metricStart = el(doc, "button", { type: "button", "aria-label": "metric zoom" }, "Metric zoom");
+  const metricIn = el(doc, "button", { type: "button", "aria-label": "metric zoom in" }, "Zoom in");
+  const metricOut = el(doc, "button", { type: "button", "aria-label": "metric zoom out" }, "Zoom out");
+  const metricNorth = el(doc, "button", { type: "button", "aria-label": "metric pan north" }, "North");
+  const metricSouth = el(doc, "button", { type: "button", "aria-label": "metric pan south" }, "South");
+  const metricWest = el(doc, "button", { type: "button", "aria-label": "metric pan west" }, "West");
+  const metricEast = el(doc, "button", { type: "button", "aria-label": "metric pan east" }, "East");
+  const metricBack = el(doc, "button", { type: "button", "aria-label": "metric back to cell" }, "Whole cell");
+  metricGroup.append(metricStart, metricIn, metricOut, metricWest, metricNorth, metricSouth, metricEast, metricBack);
+  const metricNote = el(doc, "p", { "aria-label": "metric window", class: "metric-note", hidden: true });
+  const labelled =(text: string, input: HTMLElement): HTMLElement => {
     const label = el(doc, "label", {}, `${text} `);
     label.append(input);
     return label;
@@ -336,13 +358,17 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     legendItem("person-I", "person I: white outer edge"), legendItem("person-R", "person R: double edge"),
     legendItem("bite", "bite: cross"), legendItem("flight", "flight: dashed line"), legendItem("focus", "focus: dashed white ring"));
     const zoomSample = el(doc, "p", { class: "zoom-sample", hidden: true });
+  // the one note on the symbols' size (the legend says it once): the symbols are enlarged, the bar is the true scale
   const zoomHint = el(doc, "p", { class: "zoom-hint" },
-    "Pool size = its area: the smallest shown is 1 m², the largest 100 m² or more. A striped circle = urban (closed) container; every pool is a circle. " +
+    "Symbols are enlarged where they are larger than their real size; the scale is the bar's. " +
+    "A pool is a circle of its real area (π r² = area), drawn at least at its mark. A striped circle = urban (closed) container. " +
+    "A swarm's males are spread inside its ring (illustrative: the engine keeps the site, not each male); the solid ring is the swarm's radius, the dashed one its capture zone. " +
     "Hover an individual for its data; click one to choose it in the list below (its controls are there, in idle or paused); shift+click keeps it highlighted (Esc clears).");
-  zoomPanel.append(layerGroup, zoomLegend, zoomSample, zoomHint);
+  zoomPanel.append(layerGroup, metricGroup, metricNote, zoomLegend, zoomSample, zoomHint);
   // the tooltip of the individual under the pointer (aria-hidden: the same facts are in the lists below)
   const zoomTip = el(doc, "div", { class: "zoom-tip", "aria-hidden": "true", hidden: true });
-  mapPanel.append(el(doc, "h3", {}, "Map"), viewToggle, wholeMapBtn, preciseZoom, zoomSlot, mapEmpty, mapsRow, dragHint, panelsBox, legendRow,
+  mapPanel.append(el(doc, "h3", {}, "Map"), viewToggle, wholeMapBtn, preciseZoom, zoomSlot, mapEmpty, mapsRow, scaleBarEl, cellSizeEl,
+    dragHint, panelsBox, legendRow,
     zoomPanel, pendingList, individualsSlot);
   centre.append(bar, constantForm, addForm, mapPanel);
   const right = el(doc, "section", { class: "panel side-panel" });
@@ -380,6 +406,8 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   rightToggle.addEventListener("click", () => toggleSide("right"));
   renderPanels();
   // completeness (L47-L51): every constant of the engine, in its own panel below the map
+  // the swarm radii the drawing uses are the engine's (read once, before any zoom; the defaults stay if it cannot read them)
+  track(loadSwarmConstants());
   const constants = mountConstantsPanel(doc, backend, {
     onError: (reason, option) => showError(reason, option),
     onConstants: (paths) => constantChoices.replaceChildren(...paths.map((c) => el(doc, "option", { value: c }))),
@@ -406,6 +434,11 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const zoomLayers = new Set<Layer>(ALL_LAYERS);
   let zoomHover: string | null = null;
   let zoomSelected: string | null = null;
+  // the metric zoom (scale.ts): a window of the one cell in view, drawn at its real size; null is the cell view. The swarm
+  // radii of the engine (read once; the defaults until then) and the side of the cell in view, in metres
+  let metricWin: MetricWindow | null = null;
+  let swarmM = { radiusM: SWARM_RADIUS_M, captureM: SWARM_CAPTURE_M };
+  let viewCellM = DEFAULT_CELL_M;
   let zoomGeom: { rect: { x: number; y: number; w: number; h: number; s: number }; b: ViewBounds; level: Level;
     d: Detail } | null = null;
   // the density map's geometry (for the drag selection), the day under the pointer on the panels, and a drag in progress
@@ -640,10 +673,108 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     if (menu !== null && cellAt(menu.row, menu.col) === null) closeMenu(false);
   }
 
+  /** The side of a cell in metres: the map's `cell_m` (the engine's resolution). 1 km only when the page has none. */
+  function cellSideM(map: MapData): number {
+    return map.cell_m !== undefined && map.cell_m > 0 ? map.cell_m : DEFAULT_CELL_M;
+  }
+
   /** The area of one cell in km2 (the density of the GIF is per km2; the page gives the cell's side in metres). */
   function cellKm2(map: MapData): number {
-    const m = map.cell_m ?? 1000;
+    const m = cellSideM(map);
     return (m / 1000) * (m / 1000);
+  }
+
+  /** The zoom view's detail with the metres of the view: the cell's side and the engine's swarm radii (scale.ts). */
+  function detailView(focus: string | null): DetailView {
+    return { layers: zoomLayers, focus, cellM: viewCellM, swarmRadiusM: swarmM.radiusM, swarmCaptureM: swarmM.captureM };
+  }
+
+  /** The scale bar (true length of the view's px) and the cell's size in metres. `mPerPx` null: no size yet, no bar. */
+  function paintScale(mPerPx: number | null, cellKnown: boolean): void {
+    const bar = mPerPx === null ? null : scaleBar(mPerPx);
+    setHidden(scaleBarEl, bar === null);
+    if (bar !== null) {
+      scaleLine.style.width = `${bar.px.toFixed(1)}px`;
+      scaleText.textContent = bar.label;
+      scaleBarEl.setAttribute("data-m", String(bar.metres));
+      scaleBarEl.setAttribute("data-px", bar.px.toFixed(1));
+    } else {
+      scaleBarEl.removeAttribute("data-m");
+      scaleBarEl.removeAttribute("data-px");
+    }
+    const size = cellSizeText(viewCellM, viewCellM);
+    setHidden(cellSizeEl, lastMap === null);
+    cellSizeEl.textContent = cellKnown
+      ? `Cell size: ${size} (square)`
+      : `Cell size: ${size} (the engine reported no size; 1 km assumed)`;
+    cellSizeEl.setAttribute("data-width-m", String(viewCellM));
+    cellSizeEl.setAttribute("data-height-m", String(viewCellM));
+  }
+
+  /** The metric zoom's controls and its note: the window in words (its side, and where it lies in the cell). */
+  function paintMetric(level: Level): void {
+    const inCell = level === "cell";
+    setHidden(metricGroup, !inCell);
+    setHidden(metricStart, metricWin !== null);
+    for (const e of [metricIn, metricOut, metricNorth, metricSouth, metricWest, metricEast, metricBack]) {
+      setHidden(e, metricWin === null);
+    }
+    setHidden(metricNote, metricWin === null || !inCell);
+    if (metricWin !== null && inCell) {
+      const w = metricWin;
+      metricNote.textContent = `Metric zoom: a window ${lengthText(w.side)} × ${lengthText(w.side)} of the cell, ` +
+        `from its north-west corner ${lengthText(w.left)} east and ${lengthText(w.top)} south (minimum window ${lengthText(METRIC_MIN_SIDE_M)}).`;
+      metricNote.setAttribute("data-side-m", String(w.side));
+    }
+  }
+
+  /** The metric window's change: `next` replaces the window (null back to the cell view) and the page is painted again. */
+  function metricSet(next: MetricWindow | null): void {
+    metricWin = next;
+    paintMaps();
+  }
+
+  /** The window of the one cell in view, or null when the view holds no single cell. */
+  function metricZoom(zoomIn: boolean): void {
+    if (metricWin === null) return;
+    metricSet(zoomIn ? windowZoomIn(metricWin, viewCellM) : windowZoomOut(metricWin, viewCellM));
+  }
+
+  function metricPan(dx: number, dy: number): void {
+    if (metricWin === null) return;
+    metricSet(windowPan(metricWin, viewCellM, dx, dy));
+  }
+
+  /** The keys of the metric zoom (while it is on, and not in a field): +/- zoom, 0 the whole cell, arrows pan. */
+  function handleMetricKey(ev: KeyboardEvent): boolean {
+    const target = ev.target as Element | null;
+    if (target !== null && typeof target.closest === "function" && target.closest("input, textarea, select") !== null) return false;
+    switch (ev.key) {
+      case "+": case "=": metricZoom(true); break;
+      case "-": case "_": metricZoom(false); break;
+      case "0": metricSet(wholeCell(viewCellM)); break;
+      case "ArrowLeft": metricPan(-1, 0); break;
+      case "ArrowRight": metricPan(1, 0); break;
+      case "ArrowUp": metricPan(0, -1); break;
+      case "ArrowDown": metricPan(0, 1); break;
+      default: return false;
+    }
+    return true;
+  }
+
+  /** The swarm radii of the engine (mating.swarm_radius_m, mating.swarm_capture_radius_m) for the drawing, read once. */
+  async function loadSwarmConstants(): Promise<void> {
+    const reply = await backend.readConstants();
+    if (!reply.ok) return;
+    const value = (path: string): number | null => {
+      const v = reply.constants.find((c) => c.path === path)?.value;
+      return typeof v === "number" && v > 0 ? v : null;
+    };
+    swarmM = {
+      radiusM: value("mating.swarm_radius_m") ?? SWARM_RADIUS_M,
+      captureM: value("mating.swarm_capture_radius_m") ?? SWARM_CAPTURE_M,
+    };
+    paintMaps();
   }
 
   /** Draws the maps, the individuals of a small view and the panels on their canvases (gif.ts). Called after every
@@ -666,12 +797,23 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     setHidden(placement, !addFrameShown());
     if (map === null || b === null) {
       placement.toggleAttribute("data-drawn", false);
+      paintScale(null, true);
+      paintMetric("map");
       return;
     }
     const sW = stage.clientWidth, sH = stage.clientHeight;
     const nc = b.c1 - b.c0 + 1, nr = b.r1 - b.r0 + 1;
-    const rect = fitRect(sW, sH, nc, nr);
+    viewCellM = cellSideM(map);
+    // one cell: its frame is the window of the cell (the whole cell, or the metric window on it, drawn at its real size);
+    // more cells: the fit of the view. The metric window is only for one cell: any other view leaves it.
+    const oneCell = zoomLevel(countOf(b)) === "cell";
+    if (!oneCell) metricWin = null;
+    const rect = oneCell
+      ? windowFrame(sW, sH, viewCellM, clampWindow(metricWin ?? wholeCell(viewCellM), viewCellM))
+      : fitRect(sW, sH, nc, nr);
     densityGeom = { rect, b };
+    paintScale(metresPerPx(viewCellM, rect.s), map.cell_m !== undefined);
+    paintMetric(oneCell ? "cell" : "cells");
     grid.setAttribute("style", `left:${rect.x}px;top:${rect.y}px;width:${rect.w}px;height:${rect.h}px`);
     // the addition's cell (U13): the frame is that cell where the zoom draws it, and the positions clicked are marked on it
     const framed = addFrameShown();
@@ -699,7 +841,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       zoomSample.textContent = note ?? "";
       zoomSample.hidden = note === null;
       if (zoomGeom !== null && d !== null) {
-        drawDetail(ctx, rect, rect.s, b, d, modality, level, { layers: zoomLayers, focus: zoomSelected ?? zoomHover });
+        drawDetail(ctx, rect, rect.s, b, d, modality, level, detailView(zoomSelected ?? zoomHover));
       }
       if (framed) {
         // the positions clicked so far, as marks on the cell (a click inside the cell is the position of the mark)
@@ -1217,12 +1359,26 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     ev.preventDefault();
   }, { capture: true });
   stage.addEventListener("dblclick", () => zoomOutButton.click());
+  // the metric zoom: its buttons, and the wheel over the cell (up zooms in, down out; the window stays in the cell)
+  metricStart.addEventListener("click", () => metricSet(wholeCell(viewCellM)));
+  metricIn.addEventListener("click", () => metricZoom(true));
+  metricOut.addEventListener("click", () => metricZoom(false));
+  metricWest.addEventListener("click", () => metricPan(-1, 0));
+  metricEast.addEventListener("click", () => metricPan(1, 0));
+  metricNorth.addEventListener("click", () => metricPan(0, -1));
+  metricSouth.addEventListener("click", () => metricPan(0, 1));
+  metricBack.addEventListener("click", () => metricSet(null));
+  stage.addEventListener("wheel", (ev) => {
+    if (metricWin === null) return;
+    ev.preventDefault();
+    metricZoom(ev.deltaY < 0);
+  }, { passive: false });
   // the individual under the pointer: a tooltip, and a click selects it (its interactions are then drawn strong)
   const hitAt = (ev: PointerEvent): Hit | null => {
     const g = zoomGeom;
     if (g === null) return null;
     const box = stage.getBoundingClientRect();
-    return hitDetail(g.rect, g.rect.s, g.b, g.d, g.level, { layers: zoomLayers, focus: null }, ev.clientX - box.left, ev.clientY - box.top);
+    return hitDetail(g.rect, g.rect.s, g.b, g.d, g.level, detailView(null), ev.clientX - box.left, ev.clientY - box.top);
   };
   stage.addEventListener("pointermove", (ev) => {
     const hit = hitAt(ev);
@@ -1280,6 +1436,12 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   }
   root.addEventListener("keydown", (ev) => {
     const target = ev.target as HTMLElement | null;
+    // the metric zoom's keys (+ - 0 and the arrows) while it is on: the one cell has no other cell to move to
+    if (metricWin !== null && handleMetricKey(ev)) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      return;
+    }
     // Shift+Enter on two cells: the range between them is the new view (the cells keep their menu on a plain Enter)
     if (ev.key === "Enter" && ev.shiftKey && target?.getAttribute("role") === "gridcell") {
       ev.preventDefault();
@@ -1299,6 +1461,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       return;
     }
     if (ev.key !== "Escape") return;
+    if (metricWin !== null) { metricSet(null); return; }   // Escape leaves the metric zoom first, back to the cell
     if (keyAnchor !== null) { keyAnchor = null; zoomMessage(null); return; }
     if (zoomSelected !== null) {
       zoomSelected = null;
@@ -1316,6 +1479,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     }
     closeMenu(false);
     clearError();
+    metricWin = null;   // a new zoom is a new view: the metric window of the old one does not carry over
     view.zoomOn(rows, cols);
     renderView();
     track(applyView());
