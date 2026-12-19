@@ -324,15 +324,20 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     item.append(el(doc, "span", { class: `sw sw-${swatch}`, "aria-hidden": "true" }), el(doc, "span", {}, text));
     return item;
   };
-  zoomLegend.append(legendItem("female-host", "female, host seeking"), legendItem("female-blood", "female, blood-fed"),
-    legendItem("female-gravid", "female, gravid"), legendItem("male", "male"), legendItem("infected", "infectious (red ring)"),
-    legendItem("wet", "wet pool"), legendItem("dry", "dry pool (hollow)"), legendItem("urban", "urban pool (hatched)"),
-    legendItem("immature", "immatures in pool (dot)"), legendItem("swarm", "swarm site"),
-    legendItem("person-S", "person S"), legendItem("person-E", "person E"), legendItem("person-I", "person I"), legendItem("person-R", "person R"),
-    legendItem("bite", "bite"), legendItem("flight", "flight"));
-  const zoomSample = el(doc, "p", { class: "zoom-sample", hidden: true });
+  // the legend names each symbol by its shape and its state, not by its colour (the colour is not a reliable key)
+  zoomLegend.append(
+    legendItem("female-host", "female: plain disc (host seeking)"), legendItem("female-blood", "female: disc with a dot (blood-fed)"),
+    legendItem("female-gravid", "female: double ring (gravid)"), legendItem("male", "male: triangle, white edge"),
+    legendItem("infected", "infectious: thick white ring"), legendItem("inseminated", "inseminated: dashed white ring"),
+    legendItem("wet", "wet pool: filled circle"), legendItem("dry", "dry pool: hollow dashed circle"),
+    legendItem("urban", "urban pool: striped circle"), legendItem("immature", "immatures in a pool: white dot"),
+    legendItem("count", "xN: a count of pools or individuals"), legendItem("swarm", "swarm site: solid diamond"),
+    legendItem("person-S", "person S: plain square"), legendItem("person-E", "person E: thick black edge"),
+    legendItem("person-I", "person I: white outer edge"), legendItem("person-R", "person R: double edge"),
+    legendItem("bite", "bite: cross"), legendItem("flight", "flight: dashed line"), legendItem("focus", "white ring: the individual in focus"));
+    const zoomSample = el(doc, "p", { class: "zoom-sample", hidden: true });
   const zoomHint = el(doc, "p", { class: "zoom-hint" },
-    "Pool size = its area: the smallest shown is 1 m², the largest 100 m² or more. Hatched = urban (closed) container; always a circle. " +
+    "Pool size = its area: the smallest shown is 1 m², the largest 100 m² or more. A striped circle = urban (closed) container; every pool is a circle. " +
     "Hover an individual for its data; click one to choose it in the list below (its controls are there, in idle or paused); shift+click keeps it highlighted (Esc clears).");
   zoomPanel.append(layerGroup, zoomLegend, zoomSample, zoomHint);
   // the tooltip of the individual under the pointer (aria-hidden: the same facts are in the lists below)

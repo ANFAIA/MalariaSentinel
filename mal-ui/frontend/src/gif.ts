@@ -385,13 +385,11 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
       const r = Math.max(4, sz.mos * 1.6);
       ctx.beginPath();
       ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath();
-      ctx.fillStyle = alpha(PAL.swarm, 0.12);
+      ctx.fillStyle = PAL.swarm;   // solid: a swarm site is not a faint mark
       ctx.fill();
-      ctx.strokeStyle = PAL.swarm;
+      ctx.strokeStyle = PAL.outline;
       ctx.lineWidth = 1;
-      ctx.setLineDash([3, 2]);
       ctx.stroke();
-      ctx.setLineDash([]);
       if (level === "cell") {
         ctx.font = "11px system-ui, sans-serif";
         ctx.fillStyle = PAL.swarm;
@@ -409,9 +407,11 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
       ctx.beginPath();
       ctx.moveTo(x0, y0);
       ctx.lineTo(x1, y1);
-      ctx.strokeStyle = strong ? alpha(PAL.flight, 0.95) : alpha(PAL.flight, 0.14);
-      ctx.lineWidth = strong ? 1.3 : 0.6;
+      ctx.strokeStyle = strong ? PAL.flight : alpha(PAL.flight, 0.6);
+      ctx.lineWidth = strong ? 1.8 : 1.2;
+      ctx.setLineDash(PATTERN.flightDash);   // dashed: a flight is a line of its own, not a solid stroke
       ctx.stroke();
+      ctx.setLineDash([]);
     };
     const poolAt = new Map(d.pools.map((p) => [p.id, p]));
     const swarmAt = new Map(d.swarms.map((w) => [w.id, w]));
@@ -431,7 +431,7 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
       for (const bt of d.bites) {
         const [x, y] = pointIn(rect, s, b, bt.cell, bt.frac);
         const strong = focusMos.has(bt.mosquito) || focusKey === `h:${bt.person}`;
-        ctx.strokeStyle = strong ? PAL.bite : alpha(PAL.bite, 0.35);
+        ctx.strokeStyle = strong ? PAL.bite : alpha(PAL.bite, 0.6);
         ctx.lineWidth = strong ? 1.6 : 0.8;
         const k = strong ? 4 : 2.5;
         ctx.beginPath();
@@ -448,20 +448,7 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
     const half = level === "cell" ? 5.5 : 2.2;   // smaller than the mosquitoes when several cells show: they are the subject
     for (const p of singles) {
       const state = (p as { state: string }).state;
-      ctx.fillStyle = STATE_COLOUR[state] ?? PAL.seirS;
-      ctx.fillRect(p.x - half, p.y - half, 2 * half, 2 * half);
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = PAL.outline;
-      ctx.strokeRect(p.x - half, p.y - half, 2 * half, 2 * half);
-      if (level === "cell") {
-        ctx.font = "bold 8px system-ui, sans-serif";
-        ctx.fillStyle = PAL.outline;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(STATE_LETTER[state] ?? "S", p.x, p.y + 0.5);
-        ctx.textAlign = "start";
-        ctx.textBaseline = "alphabetic";
-      }
+      drawPerson(ctx, p.x, p.y, half, state, level);
     }
     for (const c of clusters) drawCluster(ctx, c.x, c.y, c.items.length, PAL.cluster, "sq", level);
   }
@@ -540,6 +527,59 @@ function hatchCircle(ctx: Ctx, x: number, y: number, r: number, colour: string):
   ctx.restore();
 }
 
+/**
+ * A person: a square in the colour of its state, with a contour that tells the state apart without the colour: S plain,
+ * E a thick black contour, I a white outer contour, R a white inner contour. At the cell level
+ * the letter is written too, but the mark does not depend on it.
+ */
+/** The contour of a person's state: a mark that does not need the colour (the four differ). */
+export type PersonMark = "plain" | "thick" | "outer-white" | "inner-white";
+export function personMark(state: string): PersonMark {
+  if (state === "exposed") return "thick";
+  if (state === "infectious") return "outer-white";
+  if (state === "recovered") return "inner-white";
+  return "plain";
+}
+
+function drawPerson(ctx: Ctx, x: number, y: number, half: number, state: string, level: Level): void {
+  ctx.fillStyle = STATE_COLOUR[state] ?? PAL.seirS;
+  ctx.fillRect(x - half, y - half, 2 * half, 2 * half);
+  const thick = level === "cell" ? 2.2 : 1.1;
+  const mark = personMark(state);
+  if (mark === "thick") {
+    ctx.lineWidth = thick;
+    ctx.strokeStyle = PAL.outline;
+    ctx.strokeRect(x - half + thick / 2, y - half + thick / 2, 2 * half - thick, 2 * half - thick);
+  } else if (mark === "outer-white") {
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = PAL.white;
+    ctx.strokeRect(x - half - 1.2, y - half - 1.2, 2 * half + 2.4, 2 * half + 2.4);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = PAL.outline;
+    ctx.strokeRect(x - half, y - half, 2 * half, 2 * half);
+  } else if (mark === "inner-white") {
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = PAL.outline;
+    ctx.strokeRect(x - half, y - half, 2 * half, 2 * half);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = PAL.white;
+    ctx.strokeRect(x - half + 1.5, y - half + 1.5, 2 * half - 3, 2 * half - 3);
+  } else {
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = PAL.outline;
+    ctx.strokeRect(x - half, y - half, 2 * half, 2 * half);
+  }
+  if (level === "cell") {
+    ctx.font = "bold 8px system-ui, sans-serif";
+    ctx.fillStyle = PAL.outline;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(STATE_LETTER[state] ?? "S", x, y + 0.5);
+    ctx.textAlign = "start";
+    ctx.textBaseline = "alphabetic";
+  }
+}
+
 /** A cluster: one shape with its count when it is large enough to hold the figure; a dot otherwise. */
 function drawCluster(ctx: Ctx, x: number, y: number, n: number, colour: string, shape: "disc" | "sq", level: Level): void {
   // big enough for its figure: a count is printed on every cluster, so that "x37" reads at a glance
@@ -566,11 +606,18 @@ function drawCluster(ctx: Ctx, x: number, y: number, n: number, colour: string, 
   ctx.textBaseline = "alphabetic";
 }
 
-/** The colour of a female by her gonotrophic state (host seeking, blood-fed, gravid). */
+/** The group of a female by her gonotrophic state: host seeking (plain disc), blood-fed (dot), gravid (double ring). */
+export type FemaleGroup = "host" | "blood" | "gravid";
+export function femaleGroup(state: string): FemaleGroup {
+  if (["oviposition_seeking", "ovipositing", "gravid"].includes(state)) return "gravid";
+  if (["fed", "resting", "egg_maturing", "blood_fed"].includes(state)) return "blood";
+  return "host";
+}
+
+/** The colour of a female by her group (the colour and the mark tell the three groups apart). */
 export function femaleColor(state: string): string {
-  if (["oviposition_seeking", "ovipositing", "gravid"].includes(state)) return PAL.gravid;
-  if (["fed", "resting", "egg_maturing", "blood_fed"].includes(state)) return PAL.bloodFed;
-  return PAL.hostSeek;
+  const g = femaleGroup(state);
+  return g === "gravid" ? PAL.gravid : g === "blood" ? PAL.bloodFed : PAL.hostSeek;
 }
 
 function drawMosquito(ctx: Ctx, x: number, y: number, m: DetailMosquito, r: number, focused: boolean): void {
@@ -590,11 +637,35 @@ function drawMosquito(ctx: Ctx, x: number, y: number, m: DetailMosquito, r: numb
   ctx.lineWidth = m.sex === "female" ? 1 : 1.2;
   ctx.strokeStyle = m.sex === "female" ? PAL.outline : PAL.white;
   ctx.stroke();
-  if (infectious) {
+  if (m.sex === "female") {
+    // the mark of the group, inside the disc: blood-fed a black dot; gravid an inner double ring
+    const g = femaleGroup(m.gonotrophic_state);
     ctx.beginPath();
-    ctx.arc(x, y, r + 2.2, 0, Math.PI * 2);
+    if (g === "blood") {
+      ctx.arc(x, y, r * 0.35, 0, Math.PI * 2);
+      ctx.fillStyle = PAL.outline;
+      ctx.fill();
+    } else if (g === "gravid") {
+      ctx.arc(x, y, r * 0.62, 0, Math.PI * 2);
+      ctx.strokeStyle = PAL.outline;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x, y, r * 0.3, 0, Math.PI * 2);
+      ctx.strokeStyle = PAL.white;
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+    }
+  }
+  if (infectious) {
+    // thick white ring with a black outer contour: a shape of its own, not the colour of another group
+    ctx.beginPath();
+    ctx.arc(x, y, r + 3, 0, Math.PI * 2);
+    ctx.strokeStyle = PAL.outline;
+    ctx.lineWidth = 3.8;
+    ctx.stroke();
     ctx.strokeStyle = PAL.infectious;
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = 2;
     ctx.stroke();
   }
   if (m.sex === "female" && m.inseminated === true) {

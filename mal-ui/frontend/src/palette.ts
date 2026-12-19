@@ -18,12 +18,13 @@ export const OKABE_ITO = {
   black: "#000000",
 } as const;
 
-/** Trubetskoy's 20-colour palette (sashamaps.net): only the five categories that Okabe-Ito cannot cover in the zoom view. */
+/**
+ * Trubetskoy's 20-colour palette (sashamaps.net), the values as published in it. NOT verified against the source in
+ * the session that wrote them: the author must check them. Only the three categories that Okabe-Ito cannot cover.
+ */
 export const TRUBETSKOY = {
   cyan: "#42d4f4",
-  brown: "#9A6324",
   lime: "#bfef45",
-  magenta: "#f032e6",
   apricot: "#ffd8b1",
 } as const;
 
@@ -41,26 +42,31 @@ export const SCENE = {
   frame: "rgba(160, 170, 185, 0.22)",
 } as const;
 
-/** The categories of the individuals (zoom view). Each has its own colour and also its own shape (see gif.ts). */
+/**
+ * The categories of the individuals and of the pools (zoom view). Each has its own colour AND its own shape (gif.ts):
+ * the people are told apart by their contour, the females by an inner mark, the pools by their fill and hatching.
+ * Okabe-Ito carries the people, the females and the male; Trubetskoy (cyan, lime, apricot) only the overflow; the
+ * infectious ring, the bite and the dry pool are neutrals, because the palette has no colour left for them.
+ */
 export const CATEGORY = {
-  personS: OKABE_ITO.skyBlue,        // square, letter S
-  personE: OKABE_ITO.yellow,         // square, letter E
-  personI: OKABE_ITO.vermilion,      // square, letter I
-  personR: OKABE_ITO.bluishGreen,    // square, letter R
-  femaleHostSeeking: OKABE_ITO.orange,   // disc
-  femaleBloodFed: OKABE_ITO.reddishPurple, // disc
-  femaleGravid: OKABE_ITO.blue,      // disc
-  male: OKABE_ITO.black,             // triangle, with a white contour (black alone is invisible on the dark map)
-  infectious: OKABE_ITO.vermilion,   // ring around the mosquito: the same red as the infectious person
-  wetPool: TRUBETSKOY.cyan,          // circle, filled
-  dryPool: TRUBETSKOY.brown,         // circle, hollow and dashed
-  swarm: TRUBETSKOY.lime,            // dashed diamond
-  bite: TRUBETSKOY.magenta,          // cross
-  flight: TRUBETSKOY.apricot,        // line
+  personS: OKABE_ITO.skyBlue,            // square, plain contour
+  personE: OKABE_ITO.yellow,             // square, thick black contour
+  personI: OKABE_ITO.vermilion,          // square, white outer contour
+  personR: OKABE_ITO.bluishGreen,        // square, double contour (white outside, black inside)
+  femaleHostSeeking: OKABE_ITO.orange,   // disc, plain
+  femaleBloodFed: OKABE_ITO.reddishPurple, // disc with a black dot in the centre
+  femaleGravid: OKABE_ITO.blue,          // disc with an inner double ring
+  male: OKABE_ITO.black,                 // triangle, with a white contour (black alone is invisible on the dark map)
+  infectious: SCENE.white,               // thick white ring round the mosquito
+  wetPool: TRUBETSKOY.cyan,              // circle, filled
+  dryPool: SCENE.text,                   // circle, hollow and dashed, light on the dark map
+  swarm: TRUBETSKOY.lime,                // solid diamond
+  bite: "#b8c0cc",                       // cross, neutral grey
+  flight: TRUBETSKOY.apricot,            // dashed line
 } as const;
 
-/** Pairs of categories that share a colour ON PURPOSE because they mean the same thing (tested as the only allowed ones). */
-export const SAME_MEANING: readonly (readonly [string, string])[] = [["infectious", "personI"]];
+/** Pairs of categories that share a colour ON PURPOSE (none now: every category has its own colour). */
+export const SAME_MEANING: readonly (readonly [string, string])[] = [];
 
 /** The series of the panels and the charts: the key of a series is its name in the data (see seriesKey). */
 export const SERIES_SCENE = {
@@ -72,7 +78,7 @@ export const SERIES_SCENE = {
   E: OKABE_ITO.yellow,
   I: OKABE_ITO.vermilion,
   R: OKABE_ITO.bluishGreen,
-  bites: TRUBETSKOY.magenta,
+  bites: CATEGORY.bite,
   infectious: OKABE_ITO.vermilion,
   rain: OKABE_ITO.blue,
   temp: OKABE_ITO.yellow,
@@ -135,15 +141,19 @@ export function seriesKey(name: string): keyof typeof SERIES_LIGHT {
 
 /**
  * The sequential ramp of the density (adults per km2) and of the share of wet pools: light sky blue at 0, Okabe-Ito blue
- * at 1. Its luminance falls at every step, so it reads in grey and with the common colour-vision deficiencies.
+ * at 1. Its luminance falls at every step, so it reads in grey and with the common colour-vision deficiencies. The
+ * middle stop sits at 0.6 (not 0.5) so that the last two decades (100k and 1M) keep a clear difference in lightness.
  */
 export const RAMP_STOPS = ["#e6f5fd", OKABE_ITO.skyBlue, OKABE_ITO.blue] as const;
+export const RAMP_POS = [0, 0.6, 1] as const;
 
-/** The colour at t in [0, 1] of the sequential ramp (piecewise linear in sRGB over RAMP_STOPS). */
+/** The colour at t in [0, 1] of the sequential ramp (piecewise linear in sRGB over RAMP_STOPS at RAMP_POS). */
 export function rampColor(t: number): string {
-  const x = Math.min(1, Math.max(0, t)) * (RAMP_STOPS.length - 1);
-  const i = Math.min(RAMP_STOPS.length - 2, Math.floor(x));
-  return mixHex(RAMP_STOPS[i]!, RAMP_STOPS[i + 1]!, x - i);
+  const x = Math.min(1, Math.max(0, t));
+  let i = 0;
+  while (i < RAMP_STOPS.length - 2 && x > RAMP_POS[i + 1]!) i++;
+  const f = (x - RAMP_POS[i]!) / (RAMP_POS[i + 1]! - RAMP_POS[i]!);
+  return mixHex(RAMP_STOPS[i]!, RAMP_STOPS[i + 1]!, f);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -190,6 +200,7 @@ export function contrast(a: string, b: string): number {
 export const PATTERN = {
   hatchStep: 3.5,        // px between the diagonal stripes of an urban pool
   dash: [3, 2],          // the dashes of a dry pool's contour and of the dashed symbols
+  flightDash: [4, 2],    // the dashes of a flight
 } as const;
 
 /** CIE L* (0 black, 100 white) of a hex colour: the lightness a reader perceives, used to check the ramps. */

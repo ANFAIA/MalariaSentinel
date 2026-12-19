@@ -6,7 +6,7 @@ import {
   alpha, CATEGORY, contrast, lstar, OKABE_ITO, PATTERN, RAMP_STOPS, rampColor, SAME_MEANING, SCENE, SERIES_DARK,
   SERIES_LIGHT, SERIES_SCENE, seriesKey, TRUBETSKOY, luminance, mixHex,
 } from "./palette.ts";
-import { poolMark } from "./gif.ts";
+import { femaleGroup, personMark, poolMark } from "./gif.ts";
 
 const read = (rel: string): string => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
 const CSS = read("../static/style.css");
@@ -31,34 +31,35 @@ test("the categories take exactly the colours decided in docs/palette.md", () =>
   assert.equal(CATEGORY.femaleBloodFed, OKABE_ITO.reddishPurple);
   assert.equal(CATEGORY.femaleGravid, OKABE_ITO.blue);
   assert.equal(CATEGORY.male, OKABE_ITO.black);
-  assert.equal(CATEGORY.infectious, OKABE_ITO.vermilion);
+  assert.equal(CATEGORY.infectious, "#ffffff");
   assert.equal(CATEGORY.wetPool, TRUBETSKOY.cyan);
-  assert.equal(CATEGORY.dryPool, TRUBETSKOY.brown);
+  assert.equal(CATEGORY.dryPool, SCENE.text);
   assert.equal(CATEGORY.swarm, TRUBETSKOY.lime);
-  assert.equal(CATEGORY.bite, TRUBETSKOY.magenta);
+  assert.equal(CATEGORY.bite, "#b8c0cc");
   assert.equal(CATEGORY.flight, TRUBETSKOY.apricot);
 });
 
-test("no two categories share a colour, except the pairs that mean the same thing (infectious and infectious person)", () => {
+test("no two categories share a colour: each one has its own (and its own shape, see gif.ts)", () => {
   const seen = new Map<string, string>();
   for (const name of ZOOM_CATEGORIES) {
     const colour = CATEGORY[name].toLowerCase();
     const other = seen.get(colour);
     if (other !== undefined) {
-      assert.ok(SAME_MEANING.some(([a, b]) => (a === name && b === other) || (a === other && b === name)),
-        `${name} and ${other} share ${colour} without the same meaning`);
+      assert.fail(`${name} and ${other} share ${colour}`);
     }
     seen.set(colour, name);
   }
-  assert.deepEqual([...SAME_MEANING], [["infectious", "personI"]]);
+  assert.deepEqual([...SAME_MEANING], []);
 });
 
-test("the zoom view uses Okabe-Ito for the people and the female mosquitoes, Trubetskoy only for the overflow", () => {
+test("the zoom view uses Okabe-Ito for the people and the female mosquitoes, Trubetskoy for three, neutrals for three", () => {
   const okabe = new Set(Object.values(OKABE_ITO).map((c) => c.toLowerCase()));
   const trub = new Set(Object.values(TRUBETSKOY).map((c) => c.toLowerCase()));
   const fromTrubetskoy = ZOOM_CATEGORIES.filter((n) => trub.has(CATEGORY[n].toLowerCase()));
-  assert.deepEqual(fromTrubetskoy.sort(), ["bite", "dryPool", "flight", "swarm", "wetPool"]);
-  for (const n of ZOOM_CATEGORIES.filter((c) => !fromTrubetskoy.includes(c))) {
+  assert.deepEqual(fromTrubetskoy.sort(), ["flight", "swarm", "wetPool"]);
+  // the neutrals: the infectious ring, the bite and the dry pool (the palette has no colour left for them)
+  const neutral = ["infectious", "bite", "dryPool"];
+  for (const n of ZOOM_CATEGORIES.filter((c) => !fromTrubetskoy.includes(c) && !neutral.includes(c))) {
     assert.ok(okabe.has(CATEGORY[n].toLowerCase()), `${n} is not Okabe-Ito`);
   }
 });
@@ -108,6 +109,11 @@ test("the density ramp is monotone in lightness: lighter for fewer adults, darke
   for (let i = 1; i < steps.length; i++) assert.ok(steps[i]! < steps[i - 1]! + 1e-9, `step ${i}`);
 });
 
+test("the last two decades (100k and 1M) differ in lightness: at least 8 L* apart", () => {
+  const d = lstar(rampColor(5 / 6)) - lstar(rampColor(1));
+  assert.ok(d >= 8, `${d.toFixed(1)}`);
+});
+
 test("the ramp's dark end still reads against the land of an empty cell (3:1)", () => {
   assert.ok(contrast(rampColor(1), SCENE.empty) >= 3, `${contrast(rampColor(1), SCENE.empty).toFixed(2)}`);
 });
@@ -129,6 +135,13 @@ test("the luminance of the reference colours is exact (WCAG)", () => {
 test("the pattern of the symbols: the stripes and the dashes that the preview tool also reads", () => {
   assert.equal(PATTERN.hatchStep, 3.5);
   assert.deepEqual([...PATTERN.dash], [3, 2]);
+});
+
+test("the four states of a person and the three groups of a female are told apart by a mark, not only by the colour", () => {
+  const marks = ["susceptible", "exposed", "infectious", "recovered"].map(personMark);
+  assert.equal(new Set(marks).size, 4);
+  const groups = ["host_seeking", "fed", "gravid"].map(femaleGroup);
+  assert.deepEqual(groups, ["host", "blood", "gravid"]);
 });
 
 test("a pool is always a circle: only its habitat (urban = hatched) and its state (wet = filled) change its look", () => {
@@ -159,7 +172,7 @@ test("style.css mirrors the palette: the --pal tokens of the zoom view and the s
     bg: SCENE.bg, text: SCENE.text, empty: SCENE.empty, outline: "#000000", white: "#ffffff",
     personS: CATEGORY.personS, personE: CATEGORY.personE, personI: CATEGORY.personI, personR: CATEGORY.personR,
     femaleHost: CATEGORY.femaleHostSeeking, femaleBlood: CATEGORY.femaleBloodFed, femaleGravid: CATEGORY.femaleGravid,
-    male: CATEGORY.male, wet: CATEGORY.wetPool, dry: CATEGORY.dryPool, swarm: CATEGORY.swarm, bite: CATEGORY.bite,
+    male: CATEGORY.male, infectious: CATEGORY.infectious, wet: CATEGORY.wetPool, dry: CATEGORY.dryPool, swarm: CATEGORY.swarm, bite: CATEGORY.bite,
     flight: CATEGORY.flight, cluster: SCENE.cluster, ramp0: RAMP_STOPS[0], ramp1: RAMP_STOPS[1], ramp2: RAMP_STOPS[2],
   };
   for (const [k, v] of Object.entries(expectPal)) assert.equal(pal[k], v.toLowerCase(), `--pal-${k}`);
