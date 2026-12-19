@@ -9,6 +9,7 @@
 
 import type { Detail, DetailMosquito, DetailPool, Layers, MapCell, Summary } from "./backend.ts";
 import { alpha, CATEGORY, mixHex, OKABE_ITO, PATTERN, rampColor, SCENE, SERIES_SCENE } from "./palette.ts";
+import { DEFAULT_CELL_M, SWARM_CAPTURE_M, SWARM_RADIUS_M, swarmOffset } from "./scale.ts";
 
 /** The most cells in view for which the page draws the individuals (the engine reads them for at most this many). */
 export const DETAIL_MAX_CELLS = 36;
@@ -232,8 +233,14 @@ export function drawHumans(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, layer
 export type Layer = "mosquitoes" | "pools" | "swarms" | "people" | "interactions";
 export const ALL_LAYERS: readonly Layer[] = ["mosquitoes", "pools", "swarms", "people", "interactions"];
 
-/** What the zoom draws: the shown layers, and the individual in focus (hovered or selected), as a key. */
-export interface DetailView { layers: ReadonlySet<Layer>; focus: string | null }
+/**
+ * What the zoom draws: the shown layers, and the individual in focus (hovered or selected), as a key. The metres of the
+ * view (scale.ts): the side of a cell, and the swarm radii of the engine's configuration (the defaults when absent).
+ */
+export interface DetailView {
+  layers: ReadonlySet<Layer>; focus: string | null;
+  cellM?: number; swarmRadiusM?: number; swarmCaptureM?: number;
+}
 
 /** The key of an individual: "m:<id>" mosquito, "p:<id>" pool, "s:<id>" swarm site, "h:<id>" person. */
 type Point = { key: string; x: number; y: number; m?: DetailMosquito };
@@ -246,10 +253,15 @@ function sizes(level: Level, s: number) {
   return { pool: base.pool * k, mos: base.mos * k, person: base.person * k };
 }
 
-/** The radius of a pool in px, by its area: 1 m2 is the minimum that shows, 100 m2 and more the largest. */
-export function poolRadius(areaM2: number, level: Level): number {
-  const a = Math.sqrt(Math.max(areaM2, 0));
-  return level === "cell" ? Math.min(8, Math.max(7, 0.6 * a + 2)) : Math.min(5, Math.max(4.5, 0.35 * a + 1.5));
+/**
+ * The radius of a pool in px: a circle of its real area (pi r^2 = area) at `pxPerM` px per metre of the view, and never
+ * below the mark of the level (the accessibility floor: 7 px in one cell, 4.5 px in several). A pool smaller than its mark
+ * is drawn at the mark, enlarged (the legend says so once). `pxPerM` 0 gives the mark.
+ */
+export function poolRadius(areaM2: number, level: Level, pxPerM = 0): number {
+  const mark = level === "cell" ? 7 : 4.5;
+  const real = pxPerM > 0 ? Math.sqrt(Math.max(areaM2, 0) / Math.PI) * pxPerM : 0;
+  return Math.max(mark, real);
 }
 
 /** The bin (px) inside which individuals are grouped: a seventh of a cell in one cell, a third of it in several. */
@@ -277,12 +289,27 @@ export function groupPoints<T extends { x: number; y: number }>(items: T[], bin:
   return { singles, clusters };
 }
 
-/** Points of the view in canvas px, per kind (mosquitoes, pools, swarm sites, people). */
-function pointsOf(rect: Rect, s: number, b: ViewBounds, d: Detail): {
+/**
+ * Points of the view in canvas px, per kind (mosquitoes, pools, swarm sites, people). A male inside a swarm with its site
+ * in view is drawn at his illustrative place around the site (scale.ts: swarmOffset), in metres of the view.
+ */
+function pointsOf(rect: Rect, s: number, b: ViewBounds, d: Detail, view: DetailView): {
   mos: Point[]; pools: Point[]; swarms: Point[]; people: Point[];
 } {
   const at = (cell: [number, number], frac: [number, number]): [number, number] => pointIn(rect, s, b, cell, frac);
-  const mos = d.mosquitoes.map((m) => { const [x, y] = at(m.cell, m.frac); return { key: `m:${m.id}`, x, y, m }; });
+  const ppm = s / (view.cellM ?? DEFAULT_CELL_M);            // px per metre of this view
+  const swarmAt = new Map(d.swarms.map((w) => [w.id, at(w.cell, w.frac)]));
+  const radius = view.swarmRadiusM ?? SWARM_RADIUS_M;
+  const mos = d.mosquitoes.map((m) => {
+    let [x, y] = at(m.cell, m.frac);
+    const site = m.swarm_site_id !== null ? swarmAt.get(m.swarm_site_id) : undefined;
+    if (m.sex === "male" && site !== undefined && m.swarm_site_id !== null) {
+      const [east, north] = swarmOffset(m.id, m.swarm_site_id, radius);
+      x = site[0] + east * ppm;
+      y = site[1] - north * ppm;
+    }
+    return { key: `m:${m.id}`, x, y, m };
+  });
   const pools = d.pools.map((p) => { const [x, y] = at(p.cell, p.frac); return { key: `p:${p.id}`, x, y }; });
   const swarms = d.swarms.map((w) => { const [x, y] = at(w.cell, w.frac); return { key: `s:${w.id}`, x, y }; });
   const people = d.people.map((p) => { const [x, y] = at(p.cell, p.frac); return { key: `h:${p.id}`, x, y }; });
@@ -291,6 +318,14 @@ function pointsOf(rect: Rect, s: number, b: ViewBounds, d: Detail): {
 
 /** The half side of a person's square in px, by level: a floor that holds at any zoom (the letter needs 10 px). */
 export const PERSON_HALF: Record<Level, number> = { map: 4, cells: 4, cell: 7 };
+
+/** A person's footprint in metres (the half side: 0,5 m square). Drawn at this size where the view is large enough. */
+export const PERSON_HALF_M = 0.25;
+
+/** The half side of a person in px of a view: the floor of the level, or the footprint at its real size when larger. */
+export function personHalf(level: Level, ppm: number): number {
+  return Math.max(PERSON_HALF[level], PERSON_HALF_M * ppm);
+}
 
 const STATE_COLOUR: Record<string, string> = { susceptible: PAL.seirS, exposed: PAL.seirE, infectious: PAL.seirI, recovered: PAL.seirR };
 export const STATE_LETTER: Record<string, string> = { susceptible: "S", exposed: "E", infectious: "I", recovered: "R" };
@@ -325,7 +360,10 @@ function cellFrame(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, level: Level)
 export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: Detail, modality: Modality,
   level: Level, view: DetailView): void {
   const sz = sizes(level, s);
-  const P = pointsOf(rect, s, b, d);
+  const P = pointsOf(rect, s, b, d, view);
+  const ppm = s / (view.cellM ?? DEFAULT_CELL_M);   // px per metre: the real sizes (pools, persons, swarm circles)
+  const swarmR = view.swarmRadiusM ?? SWARM_RADIUS_M;
+  const swarmC = view.swarmCaptureM ?? SWARM_CAPTURE_M;
   const focusKey = view.focus;
   // the focused mosquito, or the mosquitoes that relate to a focused pool, swarm site or bite
   const focusMos = new Set<number>();
@@ -370,12 +408,12 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
       const p = poolByKey.get(q.key);
       if (p === undefined) continue;
       const [x, y] = pointIn(rect, s, b, p.cell, p.frac);
-      drawPool(ctx, x, y, poolRadius(p.area_m2, level), p);
+      const r = poolRadius(p.area_m2, level, ppm);
+      drawPool(ctx, x, y, r, p);
       if (p.eggs + p.larvae + p.pupae > 0) {   // immatures: a white dot with a black contour, always a circle
         ctx.beginPath();
         // on the edge, not in the centre: a wet pool has no mark inside (the blood-fed female keeps her dot)
-        ctx.arc(x + poolRadius(p.area_m2, level) * 0.72, y - poolRadius(p.area_m2, level) * 0.72,
-          Math.max(3, poolRadius(p.area_m2, level) * 0.28), 0, Math.PI * 2);
+        ctx.arc(x + r * 0.72, y - r * 0.72, Math.max(3, r * 0.28), 0, Math.PI * 2);
         ctx.fillStyle = PAL.imm;
         ctx.fill();
         ctx.lineWidth = 1;
@@ -395,6 +433,24 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
       ctx.strokeStyle = PAL.outline;
       ctx.lineWidth = 2;
       ctx.stroke();
+      // the zone of the swarm at its real size, where it is at least 2 px: the envelope of its males (solid-ish, thin)
+      // and the zone of capture (dashed). Smaller than that they would be a dot: the diamond stands for the site.
+      if (swarmR * ppm >= 2) {
+        ctx.beginPath();
+        ctx.arc(x, y, swarmR * ppm, 0, Math.PI * 2);
+        ctx.strokeStyle = PAL.swarm;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+      if (swarmC * ppm >= 2) {
+        ctx.beginPath();
+        ctx.arc(x, y, swarmC * ppm, 0, Math.PI * 2);
+        ctx.strokeStyle = PAL.swarm;
+        ctx.lineWidth = 1;
+        ctx.setLineDash(PATTERN.dryDash);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
       if (level === "cell") {
         ctx.font = "11px system-ui, sans-serif";
         ctx.fillStyle = PAL.swarm;
@@ -450,7 +506,7 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
   if (view.layers.has("people")) {
     const people = P.people.map((p, i) => ({ ...p, state: d.people[i]!.state }));
     const { singles, clusters } = groupPoints(people, binOf(level, s), Infinity);
-    const half = PERSON_HALF[level];   // fixed floors in px: a person is never smaller at any zoom
+    const half = personHalf(level, ppm);   // the floor in px (never smaller at any zoom), or the footprint when larger
     for (const p of singles) {
       const state = (p as { state: string }).state;
       drawPerson(ctx, p.x, p.y, half, state, level);
@@ -476,13 +532,13 @@ export function drawDetail(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, d: De
       return hit === undefined ? null : { x: hit.x, y: hit.y, r };
     };
     const halo = pick(P.mos, sz.mos + 3)
-      ?? pick(P.people, PERSON_HALF[level] + 3)
+      ?? pick(P.people, personHalf(level, ppm) + 3)
       ?? pick(P.swarms, Math.max(4, sz.mos * 1.6) + 4)
       ?? (() => {
         const pool = d.pools.find((p) => `p:${p.id}` === focusKey);
         if (pool === undefined) return null;
         const [x, y] = pointIn(rect, s, b, pool.cell, pool.frac);
-        return { x, y, r: poolRadius(pool.area_m2, level) + 3 };
+        return { x, y, r: poolRadius(pool.area_m2, level, ppm) + 3 };
       })();
     if (halo !== null) {
       ctx.beginPath();
@@ -722,12 +778,15 @@ export interface Hit { key: string | null; lines: string[] }
 export function hitDetail(rect: Rect, s: number, b: ViewBounds, d: Detail, level: Level, view: DetailView,
   px: number, py: number): Hit | null {
   const sz = sizes(level, s);
-  const P = pointsOf(rect, s, b, d);
-  const near = (pts: Point[], r: number): Point | null => {
-    let best: Point | null = null, bd = r * r;
+  const P = pointsOf(rect, s, b, d, view);
+  const ppm = s / (view.cellM ?? DEFAULT_CELL_M);
+  // the nearest point whose own radius (`radiusOf`, as drawn) reaches the pointer; a point with no radius takes `r`
+  const near = (pts: Point[], r: number, radiusOf: (p: Point) => number = () => r): Point | null => {
+    let best: Point | null = null, bd = Infinity;
     for (const p of pts) {
+      const reach = radiusOf(p);
       const dd = (p.x - px) ** 2 + (p.y - py) ** 2;
-      if (dd <= bd) { bd = dd; best = p; }
+      if (dd <= reach * reach && dd < bd) { bd = dd; best = p; }
     }
     return best;
   };
@@ -746,14 +805,15 @@ export function hitDetail(rect: Rect, s: number, b: ViewBounds, d: Detail, level
     }
   }
   if (view.layers.has("people") && d.people.length > 0) {
-    const ph = near(P.people, sz.person + 4);
+    const ph = near(P.people, 0, () => personHalf(level, ppm) + 4);
     if (ph !== null) {
       const p = d.people.find((q) => `h:${q.id}` === ph.key)!;
       return { key: ph.key, lines: [`Person ${p.id} · ${p.state}`, cell(p.cell)] };
     }
   }
   if (view.layers.has("pools")) {
-    const ph = near(P.pools, sz.pool + 4);
+    const areaOf = new Map(d.pools.map((q) => [`p:${q.id}`, q.area_m2]));
+    const ph = near(P.pools, 0, (p) => poolRadius(areaOf.get(p.key) ?? 0, level, ppm) + 4);
     if (ph !== null) {
       const p = d.pools.find((q) => `p:${q.id}` === ph.key)!;
       return { key: ph.key, lines: [
