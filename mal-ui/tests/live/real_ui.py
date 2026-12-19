@@ -151,8 +151,9 @@ _LOG = _JS + "\nreturn window.__malRec.log;"
 
 # The embedded Python of the application (the resource `python/`, plan mal-ui-datos DA14-DA16). Tauri's resource_dir
 # (tauri-utils, platform.rs, resource_dir_from) is the folder of the binary only when the binary sits in a cargo folder
-# named `target`; the container builds into /cache/cargo-target, so the binary's resource folder is /usr/lib/mal-ui.
-EMBEDDED_RESOURCE = Path("/usr/lib/mal-ui/python")
+# named `target`; the container builds into /cache/cargo-target, so the binary's resource folder is /usr/lib/<name>, and
+# <name> is the productName of tauri.conf.json (tauri-codegen: PackageInfo.name = product_name when it is set).
+EMBEDDED_RESOURCE = Path("/usr/lib/MalariaSentinel/python")
 EMBEDDED_STAGE = Path(os.environ.get("MAL_UI_EMBEDDED_STAGE", "/cache/python-staging/py"))   # `build-app.sh embedded`
 
 
