@@ -147,54 +147,52 @@ test("after a failed ingest only the ingest is offered: the download and the pre
   assert.equal(q('[aria-label="ingest data"]').hasAttribute("disabled"), false);
 });
 
-// --- the download's result (plan mal-ui-datos, AC): an omission is not a failure, and what was resumed is shown ---
+// --- the download's result (plan mal-ui-datos, DA17): an item the download does not obtain fails the job in the download ---
 
-test("a job whose download omitted an item ends as finished with omissions, naming it and its cause", async () => {
+test("a download that does not obtain an item fails the job there, naming the item and its cause, and the ingest does not run", async () => {
   const { click, q, screen } = page({
     lines: ["one"],
-    omit: { item: "lc_class_fractions_100m", reason: "auth missing: Earth Engine credentials" },
+    fail: { item: "lc_class_fractions_100m", reason: "credenciales de Earth Engine ausentes" },
     present: ["chirps.rainfall_daily"],
   });
   await screen.ready;
-  await click("download data");
+  await click("prepare data");
   await settle(30);
   const job = q('[aria-label="data job"]');
-  assert.equal(job.getAttribute("data-state"), "finished_with_omissions");
-  assert.ok(job.textContent?.includes("lc_class_fractions_100m (auth missing: Earth Engine credentials)"), job.textContent ?? "");
-  const omitted = [...q('[aria-label="data omitted"]').querySelectorAll("li")];
-  assert.equal(omitted.length, 1);
-  assert.equal(omitted[0]?.getAttribute("data-item"), "lc_class_fractions_100m");
-  assert.equal(omitted[0]?.getAttribute("data-reason"), "auth missing: Earth Engine credentials");
+  assert.equal(job.getAttribute("data-state"), "failed");
+  assert.ok(
+    job.textContent?.includes("Failed in download: lc_class_fractions_100m: credenciales de Earth Engine ausentes"),
+    job.textContent ?? "",
+  );
+  const failed = [...q('[aria-label="data failed"]').querySelectorAll("li")];
+  assert.equal(failed.length, 1);
+  assert.equal(failed[0]?.getAttribute("data-item"), "lc_class_fractions_100m");
+  assert.equal(failed[0]?.getAttribute("data-reason"), "credenciales de Earth Engine ausentes");
+  assert.equal(failed[0]?.getAttribute("data-status"), "failed");
   const resumed = [...q('[aria-label="data resumed"]').querySelectorAll("li")].map((li) => li.getAttribute("data-item"));
   assert.deepEqual(resumed, ["chirps.rainfall_daily"], "what was found present is shown as resumed");
-  assert.equal(q('[aria-label="data result"]').hasAttribute("hidden"), false);
+  assert.equal(q('[aria-label="data result"]').getAttribute("data-state"), "failed");
+  assert.equal(q('[aria-label="data log"]').querySelectorAll('li[data-step="ingest"]').length, 0, "the ingest did not run");
 });
 
-test("a finished job with nothing omitted shows no omitted list", async () => {
+test("a finished job with nothing failed shows no failed list", async () => {
   const { click, q, screen } = page({ lines: ["one"], present: ["chirps.rainfall_daily"] });
   await screen.ready;
   await click("download data");
   await settle(30);
   assert.equal(q('[aria-label="data job"]').getAttribute("data-state"), "finished");
-  assert.equal(q('[aria-label="data omitted"]').querySelectorAll("li").length, 0);
+  assert.equal(q('[aria-label="data failed"]').querySelectorAll("li").length, 0);
 });
 
-test("the words of a job with omissions name each omitted item; without items they still say so", () => {
-  const result = {
-    status: "omitted" as const,
-    counts: { omitted: 2 },
-    items: [
-      { item: "a.x", status: "omitted" as const, reason: "auth missing" },
-      { item: "b.y", status: "downloaded" as const, reason: null },
-      { item: "c.z", status: "omitted" as const, reason: null },
-    ],
-  };
+test("the words of a failed download name the item and its cause", () => {
   assert.equal(
-    statusWords({ status: "finished_with_omissions", step: null, failed_step: null, reason: null, result }),
-    "Finished with omissions: a.x (auth missing); c.z",
-  );
-  assert.equal(
-    statusWords({ status: "finished_with_omissions", step: null, failed_step: null, reason: null, result: null }),
-    "Finished with omissions: some items were not downloaded",
+    statusWords({
+      status: "failed",
+      step: null,
+      failed_step: "download",
+      reason: "lc_class_fractions_100m: credenciales de Earth Engine ausentes",
+      result: null,
+    }),
+    "Failed in download: lc_class_fractions_100m: credenciales de Earth Engine ausentes",
   );
 });

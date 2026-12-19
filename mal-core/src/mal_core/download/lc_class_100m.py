@@ -28,7 +28,9 @@ MASK_KEY = "coastline_mask"
 LC_100M_MANIFEST_KEY = ARTEFACT_KEY
 from ..ingest.daily_nc import HABITAT_CONTRACT_VERSION as HABITAT_VERSION  # contracts.habitat, 5.0
 
-_AUTH_REASON = "auth missing"
+# the artefact's own report of a missing credential: a ``skipped`` entry whose reason names the cause; the summary of
+# the download counts it as a failure (download/summary.py: any status that is not downloaded, present or not requested)
+_AUTH_REASON = "auth missing: credenciales de Earth Engine ausentes (earthengine authenticate)"
 
 
 def artefact_path(aoi: str, data_dir: Path) -> Path:
@@ -131,8 +133,8 @@ def require_lc_artefact(aoi: str, data_dir: Path) -> Path:
         raise FileNotFoundError(
             f"'{ARTEFACT_KEY}' is not in the inventory of {data_dir}. Run the download stage "
             f"first, which produces it: `malariasim download --aoi {aoi}`. "
-            "Note: `download` needs Earth Engine credentials; without them it reports this "
-            "artefact as `skipped: auth missing`."
+            "Note: `download` needs Earth Engine credentials; without them it fails (exit 4) "
+            "and names this artefact and the missing credentials."
         )
     version = entry.get("contract_version")
     if version is None:

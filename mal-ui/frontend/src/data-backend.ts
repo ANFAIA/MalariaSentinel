@@ -1,8 +1,8 @@
 // The data jobs' side of the IPC (plan mal-ui-datos, phase 2): the commands `data_*` and the event `data-update`.
 // The simulation's backend (backend.ts) is separate: a data job and a live simulation run at the same time.
 
-/** `finished_with_omissions`: nothing failed, but the download left something out (credentials, no data). */
-export type DataStatus = "idle" | "running" | "finished" | "finished_with_omissions" | "failed" | "stopped";
+/** A job ends `finished` (every step ran) or `failed` (in the step `failed_step`: the ingest does not run after a failed download). */
+export type DataStatus = "idle" | "running" | "finished" | "failed" | "stopped";
 export type DataStepName = "download" | "ingest";
 
 export interface DataLine {
@@ -14,13 +14,13 @@ export interface DataLine {
 /** What the download did with one item (a dataset output, `dataset.output`, or an artefact name). */
 export interface DataItem {
   item: string;
-  status: "downloaded" | "present" | "omitted" | "failed" | "not_requested";
+  status: "downloaded" | "present" | "failed" | "not_requested";
   reason: string | null;
 }
 
-/** The download's summary (the CLI's `MALARIASIM_DOWNLOAD_SUMMARY` line): `complete`, `omitted` or `failed`. */
+/** The download's summary (the CLI's `MALARIASIM_DOWNLOAD_SUMMARY` line): `complete` (exit 0) or `failed` (exit 4). */
 export interface DataResult {
-  status: "complete" | "omitted" | "failed";
+  status: "complete" | "failed";
   counts: Record<string, number>;
   items: DataItem[];
 }
@@ -138,8 +138,9 @@ export interface MockDataConfig {
   tickMs?: number;
   /** A step that fails at its end (the job then ends as failed in that step). */
   failStep?: DataStepName | null;
-  /** The download omits this item (the job then ends as finished_with_omissions), with its cause. */
-  omit?: { item: string; reason: string } | null;
+  /** The download does not obtain this item (a missing credential, say): the job fails in the step `download`, names
+   * the item and its cause, and the ingest does not run. */
+  fail?: { item: string; reason: string } | null;
   /** Items the download finds present and valid (a resumed run): they are not downloaded again. */
   present?: string[];
 }
@@ -160,7 +161,7 @@ export class MockDataBackend implements DataBackend {
       lines: config.lines ?? ["mock: starting", "mock: done"],
       tickMs: config.tickMs ?? 0,
       failStep: config.failStep ?? null,
-      omit: config.omit ?? null,
+      fail: config.fail ?? null,
       present: config.present ?? [],
       embedded: config.embedded ?? false,
       dataRoot: config.dataRoot ?? null,
@@ -207,8 +208,11 @@ export class MockDataBackend implements DataBackend {
     }
     this.#state = { status: "running", steps, step: null, failed_step: null, reason: null, result: null, log: [] };
     this.#publishState();
+    // a failed download stops the job there: the steps after it do not run (the ingest is not started)
+    const failed = this.#config.fail !== null && steps.includes("download");
+    const ran = failed ? steps.slice(0, steps.indexOf("download") + 1) : steps;
     let t = 0;
-    for (const step of steps) {
+    for (const step of ran) {
       this.#later(() => this.#set({ step }), t);
       for (const text of this.#config.lines) {
         t += this.#config.tickMs;
@@ -221,14 +225,21 @@ export class MockDataBackend implements DataBackend {
         () => this.#set({ status: "failed", step: null, failed_step: failStep, reason: `the ${failStep} step ended with code 1` }),
         t,
       );
-    } else if (this.#config.omit && steps.includes("download")) {
-      const { item, reason } = this.#config.omit;
+    } else if (failed) {
+      const { item, reason } = this.#config.fail!;
       const items: DataItem[] = [
         ...this.#config.present.map((p) => ({ item: p, status: "present" as const, reason: null })),
-        { item, status: "omitted" as const, reason },
+        { item, status: "failed" as const, reason },
       ];
-      const result: DataResult = { status: "omitted", counts: { omitted: 1, present: this.#config.present.length }, items };
-      this.#later(() => this.#set({ status: "finished_with_omissions", step: null, result }), t);
+      const result: DataResult = {
+        status: "failed",
+        counts: { failed: 1, present: this.#config.present.length },
+        items,
+      };
+      this.#later(
+        () => this.#set({ status: "failed", step: null, failed_step: "download", reason: `${item}: ${reason}`, result }),
+        t,
+      );
     } else {
       this.#later(() => this.#set({ status: "finished", step: null }), t);
     }

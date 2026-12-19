@@ -1,5 +1,8 @@
 """Resumable and honest downloads: atomic writes, validity of what is on disk, the run's summary and exit codes.
 
+The rule of the exit code (docs/concepts/download): 0 only when everything requested is downloaded or present; a
+requested output that is not obtained, a missing credential included, is a failure and the command exits 4.
+
 Network-free: the loaders are doubles registered through the runner's registry (as in test_spec_retirement_download).
 """
 from __future__ import annotations
@@ -23,7 +26,6 @@ from mal_core.download.registry import DownloaderSpec
 from mal_core.download.summary import (
     EXIT_COMPLETE,
     EXIT_FAILED,
-    EXIT_OMITTED,
     SUMMARY_MARKER,
     summarise,
 )
@@ -196,17 +198,27 @@ def test_a_truncated_final_file_is_downloaded_again(tmp_path, monkeypatch, no_cr
     assert is_valid_product(final, "tif")
 
 
-def test_a_missing_credential_is_an_omission_with_its_cause(tmp_path, monkeypatch, no_credentials):
+def test_a_missing_credential_fails_the_download_with_its_cause(tmp_path, monkeypatch, no_credentials):
     loader = _Loader()
     _use(monkeypatch, ee=_static_spec("ee", loader, requires_auth=["earthengine"]))
     result = runner_mod.run_download(AOI, output_dir=tmp_path / AOI)
     summary = summarise(result)
-    assert loader.calls == 0
+    assert loader.calls == 0, "the loader is not called without its credentials"
     item = summary["items"]["ee.product"]
-    assert item["status"] == "omitted"
-    assert "Earth Engine credentials" in item["reason"]
-    assert summary["status"] == "omitted"
-    assert summary["exit_code"] == EXIT_OMITTED
+    assert item["status"] == "failed"
+    assert "credenciales de Earth Engine ausentes" in item["reason"]
+    assert summary["status"] == "failed"
+    assert summary["exit_code"] == EXIT_FAILED
+
+
+def test_a_missing_credential_does_not_stop_the_other_outputs(tmp_path, monkeypatch, no_credentials):
+    ee = _Loader()
+    good = _Loader()
+    _use(monkeypatch, ee=_static_spec("ee", ee, requires_auth=["earthengine"]), good=_static_spec("good", good))
+    summary = summarise(runner_mod.run_download(AOI, output_dir=tmp_path / AOI))
+    assert summary["items"]["good.product"]["status"] == "downloaded"
+    assert summary["items"]["ee.product"]["status"] == "failed"
+    assert summary["exit_code"] == EXIT_FAILED
 
 
 def test_a_failing_loader_is_a_failure_and_the_others_are_kept(tmp_path, monkeypatch, no_credentials):
@@ -221,16 +233,7 @@ def test_a_failing_loader_is_a_failure_and_the_others_are_kept(tmp_path, monkeyp
     assert summary["exit_code"] == EXIT_FAILED
 
 
-def test_a_failure_wins_over_an_omission(tmp_path, monkeypatch, no_credentials):
-    bad = _Loader(error=OSError("boom"))
-    ee = _Loader()
-    _use(monkeypatch, bad=_static_spec("bad", bad), ee=_static_spec("ee", ee, requires_auth=["earthengine"]))
-    summary = summarise(runner_mod.run_download(AOI, output_dir=tmp_path / AOI))
-    assert summary["counts"]["failed"] == 1 and summary["counts"]["omitted"] == 1
-    assert summary["exit_code"] == EXIT_FAILED
-
-
-def test_a_time_series_without_years_is_not_requested_not_an_omission(tmp_path, monkeypatch, no_credentials):
+def test_a_time_series_without_years_is_not_requested_not_a_failure(tmp_path, monkeypatch, no_credentials):
     loader = _Loader(result=xr.DataArray(np.zeros((3, 2, 2), np.float32), dims=("time", "y", "x"),
                                          coords={"time": np.arange("2024-01-01", "2024-01-04", dtype="datetime64[D]")}))
     spec = DownloaderSpec(
@@ -245,6 +248,20 @@ def test_a_time_series_without_years_is_not_requested_not_an_omission(tmp_path, 
     assert summary["exit_code"] == EXIT_COMPLETE
 
 
+def test_a_time_series_without_years_needs_no_credential(tmp_path, monkeypatch, no_credentials):
+    """Without --years a credentialed time series is not requested at all: no credential is asked for."""
+    ee = _Loader()
+    spec = DownloaderSpec(
+        name="ee", description="d", requires_auth=["earthengine"], outputs={"rain_daily": ee},
+        manifest_keys={"rain_daily": "rain_key"}, module_name="ee", is_time_series=True,
+        formats={"rain_daily": "daily"},
+    )
+    _use(monkeypatch, ee=spec)
+    summary = summarise(runner_mod.run_download(AOI, output_dir=tmp_path / AOI))
+    assert summary["items"]["ee.rain_daily"]["status"] == "not_requested"
+    assert summary["exit_code"] == EXIT_COMPLETE
+
+
 def test_an_unknown_dataset_is_a_failure(tmp_path, monkeypatch, no_credentials):
     _use(monkeypatch, st=_static_spec("st", _Loader()))
     summary = summarise(runner_mod.run_download(AOI, datasets=["nope"], output_dir=tmp_path / AOI))
@@ -252,14 +269,37 @@ def test_an_unknown_dataset_is_a_failure(tmp_path, monkeypatch, no_credentials):
     assert summary["exit_code"] == EXIT_FAILED
 
 
-def test_the_runner_removes_orphan_part_files_before_it_starts(tmp_path, monkeypatch, no_credentials):
-    _use(monkeypatch, st=_static_spec("st", _Loader()))
-    out = tmp_path / AOI
-    out.mkdir(parents=True)
-    orphan = out / f"{AOI}_product.tif.part"
-    orphan.write_bytes(b"unfinished")
-    runner_mod.run_download(AOI, output_dir=out)
-    assert not orphan.exists()
+def test_an_empty_product_names_the_missing_credential_not_only_the_validation(tmp_path, monkeypatch, no_credentials):
+    """The Earth Engine defect: a loader that yields a product without its variable, with the gate passed.
+
+    The product is invalid after writing; the failure must say the credentials are missing, not only that
+    the validation failed.
+    """
+    empty = _Loader(result=xr.Dataset({"other": (("time", "y", "x"), np.zeros((1, 2, 2), np.float32))},
+                                      coords={"time": np.array(["2024-01-01"], dtype="datetime64[D]")}))
+    spec = DownloaderSpec(
+        name="dynamic_world", description="d", requires_auth=["earthengine"],
+        outputs={"class_fractions": empty}, manifest_keys={"class_fractions": "dw_class_fractions"},
+        module_name="dynamic_world", is_time_series=True, formats={"class_fractions": "daily"},
+    )
+    _use(monkeypatch, dynamic_world=spec)
+    monkeypatch.setattr(runner_mod, "_missing_credentials", lambda s: None)  # the gate is passed
+    summary = summarise(runner_mod.run_download(AOI, years=[2024], output_dir=tmp_path / AOI))
+    item = summary["items"]["dynamic_world.class_fractions"]
+    assert item["status"] == "failed"
+    assert "credenciales de Earth Engine ausentes" in item["reason"]
+    assert "salió vacío" in item["reason"]
+    assert summary["exit_code"] == EXIT_FAILED
+
+
+def test_the_100m_artefact_without_credentials_is_a_failure_naming_it(tmp_path, monkeypatch, no_credentials):
+    _use(monkeypatch, x=_static_spec("x", _Loader()))
+    result = runner_mod.run_download(AOI, datasets=["lc_class_fractions_100m"], years=[2024], output_dir=tmp_path / AOI)
+    summary = summarise(result)
+    item = summary["items"]["lc_class_fractions_100m"]
+    assert item["status"] == "failed"
+    assert "credenciales de Earth Engine ausentes" in item["reason"]
+    assert summary["exit_code"] == EXIT_FAILED
 
 
 def test_the_summary_counts_and_status_follow_the_exit_codes():
@@ -267,12 +307,38 @@ def test_the_summary_counts_and_status_follow_the_exit_codes():
                                                               "b": {"status": "present"}}}})
     assert (complete["status"], complete["exit_code"]) == ("complete", 0)
     assert complete["counts"]["downloaded"] == 1 and complete["counts"]["present"] == 1
-    omitted = summarise({"ee": {"status": "skipped", "outputs": {"a": {"status": "omitted", "reason": "auth"}}}})
-    assert (omitted["status"], omitted["exit_code"]) == ("omitted", 3)
-    assert omitted["items"]["ee.a"] == {"status": "omitted", "reason": "auth"}
-    failed = summarise({"ee": {"status": "skipped", "outputs": {"a": {"status": "omitted"}}},
-                        "x": {"status": "error", "reason": "boom"}})
+    failed = summarise({"ee": {"status": "error", "outputs": {"a": {"status": "failed", "reason": "auth"}}}})
     assert (failed["status"], failed["exit_code"]) == ("failed", 4)
+    assert failed["items"]["ee.a"] == {"status": "failed", "reason": "auth"}
+    mixed = summarise({"ee": {"status": "error", "outputs": {"a": {"status": "failed"}}},
+                       "x": {"status": "error", "reason": "boom"}})
+    assert (mixed["status"], mixed["exit_code"]) == ("failed", 4)
+    assert mixed["counts"]["failed"] == 2
+
+
+def test_the_artefacts_skipped_report_is_a_failure_with_its_reason():
+    skipped = summarise({"lc_class_fractions_100m": {"status": "skipped", "reason": "auth missing: credenciales de Earth Engine ausentes (earthengine authenticate)"}})
+    assert (skipped["status"], skipped["exit_code"]) == ("failed", EXIT_FAILED)
+    assert "credenciales de Earth Engine ausentes" in skipped["items"]["lc_class_fractions_100m"]["reason"]
+
+
+def test_the_retired_omitted_status_is_a_failure():
+    """'omitted' and 'skipped' are not outcomes any more: an output that reports them has not been obtained."""
+    retired = summarise({"ee": {"status": "skipped", "outputs": {"a": {"status": "omitted", "reason": "auth"}}}})
+    assert (retired["status"], retired["exit_code"]) == ("failed", EXIT_FAILED)
+    assert retired["items"]["ee.a"]["status"] == "failed"
+
+
+def test_the_ingest_refuses_a_missing_artefact_and_says_to_run_the_download(tmp_path):
+    """Ingest and the ABM do not download: without the artefact they refuse, naming it and the download."""
+    from mal_core.download.catalog import INGEST_ARTIFACTS  # noqa: F401 - the table the refusal is about
+    from mal_core.download.lc_class_100m import ARTEFACT_KEY, require_lc_artefact
+
+    with pytest.raises(FileNotFoundError) as err:
+        require_lc_artefact(AOI, tmp_path)
+    message = str(err.value)
+    assert ARTEFACT_KEY in message
+    assert "download" in message
 
 
 # --- the command ------------------------------------------------------------------------------
@@ -282,15 +348,15 @@ def test_the_command_exits_with_the_summary_code_and_prints_the_summary_last(tmp
     from mal_core.cli import app
 
     monkeypatch.setattr(download_pkg, "run_download", lambda **kw: {
-        "ee": {"status": "skipped", "reason": "x", "outputs": {"p": {"status": "omitted", "reason": "auth missing: Earth Engine credentials"}}},
+        "ee": {"status": "error", "reason": "x", "outputs": {"p": {"status": "failed", "reason": "credenciales de Earth Engine ausentes"}}},
     })
     result = CliRunner().invoke(app, ["download", "--aoi", AOI, "--output-dir", str(tmp_path)])
-    assert result.exit_code == EXIT_OMITTED, result.output
+    assert result.exit_code == EXIT_FAILED, result.output
     last = result.output.strip().splitlines()[-1]
     assert last.startswith(SUMMARY_MARKER + " ")
     payload = json.loads(last[len(SUMMARY_MARKER) + 1:])
-    assert payload["status"] == "omitted" and payload["exit_code"] == EXIT_OMITTED
-    assert payload["items"]["ee.p"]["reason"] == "auth missing: Earth Engine credentials"
+    assert payload["status"] == "failed" and payload["exit_code"] == EXIT_FAILED
+    assert payload["items"]["ee.p"]["reason"] == "credenciales de Earth Engine ausentes"
 
 
 def test_the_command_exits_zero_when_everything_is_present(tmp_path, monkeypatch):

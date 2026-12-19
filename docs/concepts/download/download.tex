@@ -228,18 +228,17 @@ proxy and the coastline land mask. No time-series product is fetched,
 because no years were requested and a time-series loader without years is
 reported as \code{not\_requested} in the run's summary
 (Section~\ref{sec:result}): the summary says that nothing was fetched for them,
-and that is not an omission, so the exit code stays 0. To
+and that is not a failure, so the exit code stays 0. To
 fetch the time-series products, name the years: \code{malariasim download
 --aoi ghana --years 2024}. The membership of the profile is tabulated in
 Section~\ref{sec:profile}.
 
 \subsection{An advertised flag that does not exist}
 
-The \code{download} subcommand's own docstring shows
-\code{malariasim download --aoi ghana --all}
-(\code{mal-core/src/mal\_core/cli.py:171-173}), and the ABM's remediation
-message tells the user to run \code{malariasim download --aoi \{aoi\} --all}
-(\code{mal-core/src/mal\_core/abm/wrapper.py:118-121}). There is no \code{--all}
+The \code{download} subcommand's docstring showed the same flag until
+2026-12-19, when it was corrected. The ABM's remediation message still tells the
+user to run \code{malariasim download --aoi \{aoi\} --all}
+(\code{mal-core/src/mal\_core/abm/wrapper.py:355}). There is no \code{--all}
 option in the option list
 (\code{mal-core/src/mal\_core/cli.py:158-163}); the CLI would reject the
 command. The behaviour the message was trying to describe is obtained by
@@ -459,7 +458,7 @@ outputs it actually has
 profile list is empty has all of its outputs filtered out, so it fetches
 nothing --- and contributes no item to the run's summary. An output that
 is wanted but cannot be fetched, such as one whose credential is missing, is
-reported as \code{omitted} (Section~\ref{sec:result}). A loader whose \code{abm\_default\_outputs}
+reported as \code{failed}, and the command exits 4 (Section~\ref{sec:result}). A loader whose \code{abm\_default\_outputs}
 is \code{None} is \emph{not} filtered at all.
 \item \textbf{Explicit mode.} Naming \code{--datasets} or \code{--outputs}
 disables the profile completely and selects exactly what was named
@@ -912,30 +911,30 @@ run_download(aoi, datasets, outputs, years, months, output_dir, cache_dir):
     cache = cache_dir or None
     profile_mode = (datasets is None and outputs is None)
     for each (name, spec) in selected:
-        if not credential_present(spec): record(name, skipped); continue
         try:
             for each (output_name, func) in spec.outputs:
                 if outputs given and output_name not in outputs: continue
                 if profile_mode and spec.abm_default_outputs is not None
                         and output_name not in spec.abm_default_outputs: continue
+                if output is present and valid: record(output, present); continue
+                if a credential the spec needs is missing: record(output, failed, cause); continue
                 if spec.is_time_series:
-                    if no years given: warn and continue
+                    if no years given: record(output, not_requested); continue
                     format = spec.formats[output_name] or "monthly"
                     result = func(aoi=aoi_obj, years=years, months=months, cache_dir=cache)
-                    if result is None: continue          # nothing to write
+                    if result is None: record(output, failed, "no data"); continue
                     if format == "daily":        write ONE multi-year NetCDF
                     elif format == "monthly_nc": write ONE multi-year monthly NetCDF
                     else: for each year: reduce over time; write GeoTIFF
                 else:
                     result = func(aoi=aoi_obj, cache_dir=cache)
-                    if result is None: continue
-                    write GeoTIFF or NetCDF
-                register what was written
-            record(name, ok)
+                    if result is None: record(output, failed, "no data"); continue
+                    write GeoTIFF or NetCDF (an invalid file after writing: failed)
+                register what was written: record(output, downloaded)
         except Exception as e:
-            log it;  record(name, error, str(e))          # next loader continues
+            log it;  record(output, failed, str(e))      # the next output continues
     warn_manifest_limits(aoi)                  # advisory; never fails the run
-    return the per-dataset status map
+    return the per-output summary; exit 4 when any output is failed, else 0
 \end{lstlisting}
 
 \subsection{Step, actor, order and mode}
@@ -965,16 +964,17 @@ These are the falsifiable claims the order produces.
 written and registered before the next output of the same loader is touched
 (\code{runner.py:106-262}); a loader that fails on its third output leaves its
 first two registered.
-\item \textbf{A missing credential removes the whole loader, not one output.}
-The gate runs before the output loop (\code{runner.py:101-103}), so the ERA5
-loader, whose two outputs share the \code{cds} credential, contributes
-neither or both.
+\item \textbf{A missing credential fails each output that needs it, not the
+whole run.} The check runs per output, before its loader is called
+(\code{\_missing\_credentials}): the outputs that share a credential fail with
+the same cause, and the loaders that need no credential are still downloaded.
 \item \textbf{A loader that returns \code{None} writes nothing and registers
 nothing} (\code{runner.py:129-130}, \code{...:166-167}, \code{...:195-196},
 \code{...:246-247}).
-\item \textbf{A failure is contained to its loader.} The exception is caught
-at the loader level and reported as a status (\code{runner.py:266-268}); the
-result is a per-dataset status map, not a pass/fail verdict for the AOI.
+\item \textbf{A failure is contained to its output.} The exception is caught
+at the output level and reported as that output's \code{failed} item, with its
+cause (\code{\_run\_output}); the other outputs and loaders go on. The run's
+verdict is its exit code: 4 when anything failed (Section~\ref{sec:result}).
 \item \textbf{The manifest is consistent after an interruption.} Because the
 manifest is rewritten after every output, a killed run leaves a manifest
 whose every declared file exists --- possibly an incomplete data set, but
@@ -1017,8 +1017,8 @@ per-dataset status map.
 
 \subsection{The gate}
 
-\code{\_check\_auth} (\code{mal-core/src/mal\_core/download/runner.py:20-46})
-probes one artefact per credential family:
+\code{\_auth\_problem} and \code{\_missing\_credentials} (\code{mal-core/src/mal\_core/download/runner.py})
+probe one artefact per credential family, and the output that needs a missing one fails:
 
 \small
 \begin{longtable}{@{}p{1.9cm}p{5.2cm}p{0.38\textwidth}@{}}
@@ -1027,26 +1027,27 @@ Family & Probe & Missing-credential behaviour \\
 \midrule
 \endhead
 \code{cds} & the file \code{\textasciitilde/.cdsapirc}, or the path in
-\code{CDSAPI\_RC} (\code{runner.py:22-33}) & warning, then the loader is
-skipped. The probe catches \code{OSError} as well as a missing file, so a
+\code{CDSAPI\_RC} (\code{runner.py:22-33}) & the output fails with its cause; the
+loader is not called. The probe catches \code{OSError} as well as a missing file, so a
 sandboxed home directory reads as "no auth". \\
 \code{earthdata} & the environment variable \code{EARTHDATA\_TOKEN} is set
-(\code{runner.py:34-37}) & warning, then the loader is skipped. \\
+(\code{runner.py:34-37}) & the output fails with its cause; the loader
+is not called. \\
 \code{earthengine} & the file
 \code{\textasciitilde/.config/\allowbreak earthengine/\allowbreak credentials}
-exists (\code{runner.py:38-45}) & warning naming the \code{earthengine
-authenticate} command, then the loader is skipped. \\
-\code{none} & nothing (\code{runner.py:21-46}) & never skipped. \\
+exists (\code{runner.py:38-45}) & the output fails, its cause naming the
+\code{earthengine authenticate} command; the loader is not called. \\
+\code{none} & nothing (\code{runner.py:21-46}) & never fails for a credential. \\
 \bottomrule
 \end{longtable}
 \normalsize
 
-A missing credential never raises. The output is \emph{omitted} with its
-cause (\code{auth missing: <credential>}), the run continues with the next
-output, and the command ends with exit code 3 (Section~\ref{sec:result}). An
+A missing credential never raises. The output is \emph{failed} with its
+cause (the message names the credential), the run continues with the next
+output, and the command ends with exit code 4 (Section~\ref{sec:result}). An
 output whose files are already present and valid is not checked for
 credentials at all. A user without any credentials still receives a report
-that says which outputs were omitted and why.
+that says which outputs were not obtained and why; the run is not a success.
 
 \subsection{Inside a directly-called loader}
 
@@ -1457,12 +1458,12 @@ backend for ERA5 and then needs \code{CDSAPI\_RC} or
 an error (\code{era5.py}, \code{era5\_backend}) \\
 \code{CDSAPI\_RC} & unset; the probe then falls back to
 \code{\textasciitilde/.cdsapirc} & with \code{MAL\_ERA5\_BACKEND=cds} the CDS
-probe fails, the ERA5 loader is
-skipped with the status \code{auth missing}, and the run continues without
-temperature or wind --- no error, no product
+probe fails, the ERA5 outputs fail
+with their cause, and the run continues without temperature or wind; the
+command exits 4
 (\code{runner.py:22-33}) \\
-\code{EARTHDATA\_TOKEN} & unset & the MODIS and SMAP loaders are skipped in
-the same way (\code{runner.py:34-37}) \\
+\code{EARTHDATA\_TOKEN} & unset & the MODIS and SMAP outputs fail in
+the same way when they are requested (\code{runner.py:34-37}) \\
 \code{ERA5\_AREA\_PAD\_DEG} & the loader's own module constant, half a
 degree (\code{.../era5.py:56}) & too small a padding makes the CDS request
 area return a mostly empty source slice, and the loader then raises
@@ -1474,10 +1475,9 @@ AOI grid (\code{.../era5.py:120-127}, \code{...:158-186}) \\
 \code{\textasciitilde/.cache} & nothing breaks, but the cache moves and the
 next run re-downloads everything
 (\code{.../chirps.py:85-89}) \\
-\code{--years} & none & every time-series product is skipped with a warning
-and the status map still reports those loaders as \code{ok}, so a run that
-fetched no time-series product looks successful
-(\code{runner.py:117-119}, \code{...:265}) \\
+\code{--years} & none & every time-series product is \code{not\_requested}, which is
+not a failure: a run that fetched no time-series product exits 0, and its
+summary says so item by item (\code{runner.py:117-119}) \\
 \code{--months} & all twelve & honoured only by CHIRPS, ERA5, MODIS and
 SMAP; the other loaders ignore it (Section~\ref{sec:entry}) \\
 \code{--output-dir} & \code{data} & the products and the manifest move out
@@ -1600,7 +1600,7 @@ for the ABM with its contract version. The report gives each one a status:
 \code{downloaded}; \code{up to date} (a valid file recorded for the latest year, or a valid
 file without a contract version, which is re-registered without contacting a provider);
 \code{skipped} with a reason (for example \code{auth missing} when the Earth Engine credential
-file is absent; the run still exits normally); or \code{error} with a reason (the provider or
+file is absent; the summary counts it as \code{failed} and the command exits 4); or \code{error} with a reason (the provider or
 the coastline source cannot be reached; no partial file is left). Ingest and the ABM never
 build it: they only check the entry, its contract version and its file.
 
@@ -1718,7 +1718,7 @@ are registered by ingest into the same file the download stage writes, and the
 \section{The result of a run, its exit codes and resumption}
 \label{sec:result}
 
-Every output a run was asked for ends as one of five items, and the command
+Every output a run was asked for ends as one of four items, and the command
 prints them one per line, then a summary, then one final line that a program
 can read:
 
@@ -1726,31 +1726,40 @@ can read:
 \item[downloaded] written in this run.
 \item[present] already on disk, valid, and registered in the manifest:
 nothing was fetched. A run that is started again resumes here.
-\item[omitted] not fetched, with its cause: a missing credential, or a source
-that returned no data.
-\item[failed] the fetch or the write raised, with its cause.
+\item[failed] not obtained, with its cause. That covers a missing credential
+(the message names it, for example the Earth Engine credentials), a source that
+returned no data, a fetch or a write that raised, and a product that is not
+valid after it was written.
 \item[not\_requested] a time series without \code{--years}, and the 100\,m
-artefact without \code{--years}. They cannot be asked for, so they are not an
-omission.
+artefact without \code{--years}. They cannot be asked for, so they are not a
+failure.
 \end{description}
+
+A download is complete only when everything it was asked for is downloaded or
+present and valid. A requested output that is not obtained fails the download,
+whatever the cause, and the summary names the dataset and the cause. Ingest and
+the ABM never download: without a file they refuse, naming it and telling the
+user to run the download first.
 
 The exit code tells the caller how the run ended:
 
 \begin{description}
 \item[0] everything requested is downloaded or present and valid.
-\item[3] nothing failed, and at least one requested output was omitted.
-\item[4] at least one requested output failed. A failure wins over an
-omission.
+\item[4] at least one requested output failed, a missing credential included.
+The summary and the message name the item and its cause.
 \end{description}
 
-Exit codes 1 and 2 are left to Python and to the command-line parser, as usual.
-The last line of the output is
+Exit code 3 is not used. It was the exit of an ``omitted'' outcome, which is
+retired: an output that cannot be obtained is a failure, so one situation has
+one answer. Exit codes 1 and 2 are left to Python and to the command-line
+parser, as usual. The last line of the output is
 \code{MALARIASIM\_DOWNLOAD\_SUMMARY} followed by the summary as one line of
-JSON: \code{status} (\code{complete}, \code{omitted} or \code{failed}),
-\code{exit\_code}, \code{counts} (one count per item) and \code{items}
-(each item with its \code{status} and, when it has one, its \code{reason}).
+JSON: \code{status} (\code{complete} or \code{failed}), \code{exit\_code},
+\code{counts} (one count per item) and \code{items} (each item with its
+\code{status} and, when it has one, its \code{reason}).
 The application reads that line and the exit code
-(\code{mal-ui/src-tauri/src/data\_jobs.rs}).
+(\code{mal-ui/src-tauri/src/data\_jobs.rs}): a failed download ends the data job
+as failed in the step \code{download}, and the ingest does not run.
 
 \subsection{What makes a file count as done}
 
@@ -2103,9 +2112,9 @@ disagree. The document describes the code; the disagreements are listed here
 so that they are not lost.
 
 \begin{itemize}
-\item \code{cli.py:171-173} and \code{abm/wrapper.py:118-121} advertise a
-\code{--all} flag the CLI does not define; the behaviour is obtained by
-omitting \code{--datasets} and \code{--outputs}.
+\item \code{abm/wrapper.py:355} advertises a \code{--all} flag the CLI does
+not define; the behaviour is obtained by omitting \code{--datasets} and
+\code{--outputs}.
 \item \code{runner.py:203-209}: the \code{"sum"} and \code{"first"} reduction
 branches are unreachable, because no loader declares a \code{reductions} map.
 \item \code{tools/gen\_concepts\_values.py:334}: the generated dataset
