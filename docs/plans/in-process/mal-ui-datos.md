@@ -254,9 +254,9 @@ Los tests `[UI]` de `mal-ui/tests/live/test_06_data_preparation.py` siguen el te
   opción sigue funcionando: **`DA1` y `DA2` no se enmiendan**. Un campo `years` vacío no lanza nada (`DA18`): el backend
   lo rechaza nombrando `years` antes de empezar, y el CLI rechaza una descarga con series temporales sin `--years`
   (código de salida 2, antes de descargar nada; `docs/concepts/download`).
-  - Pendiente de decisión del autor: la aserción `absent=["--years"]` del test `[UI]` de `DA2` (`test_06`) ya no casa con
-    el campo prerrellenado (la pantalla envía `--years <año por defecto>`). No se ha editado: la regla de esta sección
-    es no tocar los drivers de la capa 1.
+  - Ajuste del test `[UI]` de `DA2` (`test_06`, 2026-12-19): ya no exige la ausencia de `--years`, porque la pantalla envía
+    `--years <año por defecto>`. El texto de `DA2` en la sección 2 no cambia (no habla de años); es un ajuste de la capa 3
+    por la decisión del autor de pedir `--years`, no una enmienda de la capa 1.
 
 **Regla «siempre falla en la descarga»** (decisión del autor, 2026-12-19: «tiene que fallar en algún lado, o en la
 descarga, o en la ingesta, o en el ABM; dejemos definido dónde falla, pero que SIEMPRE falle en el mismo sitio»). Es una

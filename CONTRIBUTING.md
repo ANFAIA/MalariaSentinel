@@ -100,7 +100,7 @@ Nothing depends on the research packages. When research code stabilizes, promote
   update the sidecar and parity tests in the same PR.
 - **Protected files.** `AGENTS.md` is protected — edits go through gitagent with user approval.
 - **Generated and heavy data stay out of git.** Raw datasets and `runs/` are gitignored and
-  regenerated with `uv run malariasim download` / the pipeline.
+  regenerated with `uv run malariasim download --years <year>` / the pipeline.
 
 ## PR checklist
 

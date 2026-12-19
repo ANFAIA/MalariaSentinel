@@ -37,7 +37,7 @@ def test_DA2_without_options_the_defaults_of_the_command_line_are_used(w):
     given_workspace(w)
     when_prepare_data(w, given_data_options(w))
     then_command_received(w, "download", flags={"--aoi": REGION, "--output-dir": workspace_data_root(w)},
-                          absent=["--datasets", "--outputs", "--years", "--months"])
+                          absent=["--datasets", "--outputs", "--months"])   # --years is prefilled by the screen (plan §8), whatever its value
     then_command_received(w, "ingest", flags={"--aoi": REGION, "--data-root": workspace_data_root(w)},
                           absent=["--year"])
 

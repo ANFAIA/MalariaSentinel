@@ -107,7 +107,7 @@ config; it calls `hcloud`, which reads the token from
   ingested AOI (e.g. `data/ghana`, must contain `manifest.json`). It is
   rsynced into the repo at `data/<aoi>/` and the ABM runs immediately.
   Only the lightweight `abm` uv profile is installed.
-- **No `--data-ready`** — the VM runs `malariasim download --aoi X` +
+- **No `--data-ready`** — the VM runs `malariasim download --aoi X --years <year>` +
   `malariasim ingest` first, then the ABM. The `download` + `ingest` uv
   groups are installed too.
 
