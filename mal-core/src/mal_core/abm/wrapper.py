@@ -352,7 +352,7 @@ def build_engine_flags(
     if complete:  # non-empty list = missing files
         raise FileNotFoundError(
             f"Missing required ABM data for AOI '{aoi}': {complete}. "
-            f"Run: malariasim download --aoi {aoi} --all"
+            f"Run: malariasim download --aoi {aoi} --years {year}, then malariasim ingest --aoi {aoi}"
         )
 
     # The same root the completeness check and validate_request read (the repository's data/, not the
