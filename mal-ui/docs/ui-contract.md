@@ -344,3 +344,17 @@ salida y una línea `MALARIASIM_DOWNLOAD_SUMMARY <json>` (`docs/concepts/downloa
 | Omitidos y fallidos | `ol[aria-label="data omitted"]` > `li[data-item][data-reason][data-status]` | un elemento por ítem omitido o fallido; `data-reason` es la causa |
 | Reanudados | `ol[aria-label="data resumed"]` > `li[data-item]` | los ítems que la descarga encontró presentes y no volvió a bajar |
 | Estado con omisiones | `[role="status"][aria-label="data job"]` con `data-state="finished_with_omissions"` | el texto: `Finished with omissions: <item> (<causa>)` |
+
+## Nota de paleta (colores de la simulación, 2026-12)
+
+Los colores de la simulación son Okabe-Ito (Trubetskoy solo para cinco categorías de la vista de zoom); su
+fuente única es `frontend/src/palette.ts`, y el detalle está en `docs/palette.md`. Lo que cambia en el contrato:
+
+- Las charcas se dibujan siempre como círculos. Las de ciudad (`habitat="urban"`) llevan rayas; las secas son huecas
+  y punteadas (`wet=false`). Los pools son canvas: el contrato no añade atributos DOM para ellas. La lista de
+  individuos conserva `data-habitat` y `data-wet`.
+- La leyenda de la vista de zoom (`div[aria-label="zoom legend"]`) tiene ahora una muestra por símbolo (las hembras
+  por estado, las cuatro personas por letra, la charca húmeda, seca y urbana, el enjambre, la picadura y el vuelo).
+  Las clases `.sw-*` cambian de nombre con ellas; el contrato no las nombra.
+- Las series de los gráficos SVG pintan con `var(--ser-<clave>)` en su estilo (`stroke`, `fill` o `background`) y, en algunas, una
+  línea discontinua (`stroke-dasharray`). Los selectores y los `data-*` del contrato no cambian.
