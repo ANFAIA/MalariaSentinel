@@ -8,6 +8,7 @@ from dsl import *  # noqa: F401,F403
 
 def given_installed_application_without_workspace(w):
     """The application as installed: no saved workspace, the embedded Python of the bundle is the one that runs."""
+    w.ui.use_embedded_python(True)   # before the first start of the application: the resource is placed then
     given_no_workspace(w)
     w.ui.open_data_screen()
 

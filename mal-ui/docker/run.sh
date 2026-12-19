@@ -5,7 +5,7 @@ set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 NAME=$(basename "$ROOT")
 CACHE="$HOME/.cache/malariasentinel-ui/$NAME"
-mkdir -p "$CACHE/cargo-target" "$CACHE/cmake-build" "$CACHE/cargo-registry" "$CACHE/uv-cache" "$CACHE/uv-python" "$CACHE/venv" "$CACHE/node-modules" "$CACHE/abm-build"
+mkdir -p "$CACHE/cargo-target" "$CACHE/cmake-build" "$CACHE/cargo-registry" "$CACHE/uv-cache" "$CACHE/uv-python" "$CACHE/venv" "$CACHE/node-modules" "$CACHE/abm-build" "$CACHE/python-staging"
 exec docker run --rm --platform linux/arm64 \
   -v "$ROOT":/work \
   -v "$CACHE/cargo-target":/cache/cargo-target \
@@ -13,6 +13,7 @@ exec docker run --rm --platform linux/arm64 \
   -v "$CACHE/cargo-registry":/cache/cargo-registry \
   -v "$CACHE/uv-cache":/cache/uv-cache \
   -v "$CACHE/uv-python":/cache/uv-python \
+  -v "$CACHE/python-staging":/cache/python-staging \
   -v "$CACHE/node-modules":/work/mal-ui/frontend/node_modules \
   -v "$CACHE/abm-build":/work/mal-core/src/mal_core/abm/build \
   -v "$CACHE/venv":/cache/venv \
