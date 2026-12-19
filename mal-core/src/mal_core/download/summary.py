@@ -6,12 +6,16 @@ A run reports every output it was asked for as one of:
 * ``present``      already on disk, valid and registered in the manifest: nothing was downloaded (a resumed run);
 * ``failed``        not obtained, with the cause: a missing credential (the download cannot be completed without
   it), the source returned no data, the download or the write raised. Any other status a loader reports (the 100 m
-  artefact's ``skipped`` included) is a failure too, with the reason it carries;
-* ``not_requested`` a time series without ``--years``: it cannot be asked for, and is not a failure.
+  artefact's ``skipped`` included) is a failure too, with the reason it carries.
+
+There is no ``not_requested``: a request that includes a time series without ``--years`` is refused before the run
+starts (``runner.YearsRequired``), so no output of a run can be left out for want of a year.
 
 Exit codes of ``malariasim download``:
 
 * ``0`` (EXIT_COMPLETE): everything requested is downloaded or present and valid;
+* ``2`` (EXIT_USAGE): the request was refused before anything was downloaded, because it includes a time series and
+  names no ``--years`` (a Click usage error: no summary line is printed);
 * ``4`` (EXIT_FAILED): at least one requested output failed, for whatever cause (a missing credential included).
 
 Exit code ``3`` is not used: the command never returns it. It was the exit of an "omitted" outcome, which is
@@ -26,6 +30,7 @@ import json
 from typing import Any
 
 EXIT_COMPLETE = 0
+EXIT_USAGE = 2
 EXIT_FAILED = 4
 SUMMARY_MARKER = "MALARIASIM_DOWNLOAD_SUMMARY"
 
@@ -39,9 +44,8 @@ _STATUS = {
     "up to date": "present",
     "failed": "failed",
     "error": "failed",
-    "not_requested": "not_requested",
 }
-_COUNTED = ("downloaded", "present", "failed", "not_requested")
+_COUNTED = ("downloaded", "present", "failed")
 
 
 def _flatten(results: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
@@ -85,6 +89,7 @@ def summary_line(summary: dict[str, Any]) -> str:
 
 __all__ = [
     "EXIT_COMPLETE",
+    "EXIT_USAGE",
     "EXIT_FAILED",
     "SUMMARY_MARKER",
     "summarise",

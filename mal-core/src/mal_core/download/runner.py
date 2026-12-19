@@ -124,6 +124,50 @@ def _empty_product_reason(spec: DownloaderSpec, name: str, detail: str) -> str:
     return f"{name} {detail}"
 
 
+class YearsRequired(ValueError):
+    """A request that includes a time series and names no year: refused before anything is downloaded.
+
+    The CLI reports it as a usage error (exit code 2, docs/concepts/download). Library callers get the same refusal.
+    """
+
+
+def years_required_message(aoi: str, names: list[str]) -> str:
+    """The message of :class:`YearsRequired`: it names the option and an example that runs."""
+    return (
+        f"--years is required: the request includes time series ({', '.join(names)}), which are downloaded "
+        f"for the years named. Example: malariasim download --aoi {aoi} --years 2024"
+    )
+
+
+def _artefact_requested(datasets: list[str] | None, outputs: list[str] | None) -> bool:
+    """The 100 m artefact is requested by the ABM profile (no --datasets and no --outputs) or named by --datasets."""
+    return (datasets is None and outputs is None) or bool(datasets and "lc_class_fractions_100m" in datasets)
+
+
+def time_series_requested(
+    registry: dict[str, DownloaderSpec], datasets: list[str] | None, outputs: list[str] | None,
+) -> list[str]:
+    """The time-series outputs a request asks for, as ``dataset.output`` (the 100 m artefact by its own name).
+
+    Follows the selection of :func:`run_download`: the --datasets filter, the --outputs filter and the ABM profile.
+    An empty list means the request is static and needs no --years.
+    """
+    use_abm_profile = datasets is None and outputs is None
+    names: list[str] = []
+    for name, spec in registry.items():
+        if (datasets and name not in datasets) or not spec.is_time_series:
+            continue
+        for output_name in spec.outputs:
+            if outputs and output_name not in outputs:
+                continue
+            if use_abm_profile and spec.abm_default_outputs is not None and output_name not in spec.abm_default_outputs:
+                continue
+            names.append(f"{name}.{output_name}")
+    if _artefact_requested(datasets, outputs):
+        names.append("lc_class_fractions_100m")
+    return names
+
+
 def _run_daily_or_monthly(aoi, aoi_obj, out_dir, cache, years, months, spec, output_name, func, fmt, required) -> dict:
     key = spec.manifest_keys[output_name]
     if fmt == "daily":
@@ -246,8 +290,6 @@ def _run_output(aoi, aoi_obj, out_dir, cache, years, months, spec, output_name, 
     try:
         if not spec.is_time_series:
             return _run_static(aoi, aoi_obj, out_dir, cache, spec, output_name, func, required)
-        if not years:
-            return {"status": "not_requested", "reason": "a time series needs --years"}
         fmt = (spec.formats or {}).get(output_name, "monthly")
         if fmt in ("daily", "monthly_nc"):
             return _run_daily_or_monthly(aoi, aoi_obj, out_dir, cache, years, months, spec, output_name, func, fmt, required)
@@ -285,6 +327,9 @@ def run_download(
     see ``summary.py``), one entry per artefact of the 100 m habitat stage, and an ``error`` entry for each requested
     name that does not exist. A missing credential is an output that failed, with its cause. ``summary.summarise``
     turns it into the command's summary and its exit code.
+
+    Raises :class:`YearsRequired` before anything is downloaded when the request includes a time series and names no
+    year: a time series cannot be left out silently, so it is refused rather than reported.
     """
     from mal_commonlib.aoi import AOI
 
@@ -292,6 +337,8 @@ def run_download(
     registry = discover_downloaders()
     if not registry:
         return {"downloaders": {"status": "error", "reason": "No downloaders registered"}}
+    if not years and (names := time_series_requested(registry, datasets, outputs)):
+        raise YearsRequired(years_required_message(aoi, names))
 
     selected = {k: v for k, v in registry.items() if not datasets or k in datasets}
     out_dir = Path(output_dir) if output_dir else (_REPO_ROOT / "data" / aoi)
@@ -324,18 +371,15 @@ def run_download(
         results[name] = _dataset_entry(per_output)
 
     # The 100 m habitat artefact and its coastline mask (plan lc_class_fractions_100m).
-    if datasets is None or "lc_class_fractions_100m" in datasets:
+    # The artefact is built for the latest requested year: the guard above has made sure years are given.
+    if _artefact_requested(datasets, outputs):
         from .lc_class_100m import run_lc_class_100m
 
-        if not years:
-            # the artefact is built for the latest requested year: without --years it is not requested
-            results["lc_class_fractions_100m"] = {"status": "not_requested", "reason": "needs --years"}
-        else:
-            try:
-                results.update(run_lc_class_100m(aoi, out_dir=out_dir, years=years, cache_dir=cache))
-            except Exception as e:  # reported as a failure of the artefact; the other datasets are kept
-                log.error("100 m artefact failed: %s", e)
-                results["lc_class_fractions_100m"] = {"status": "error", "reason": str(e)}
+        try:
+            results.update(run_lc_class_100m(aoi, out_dir=out_dir, years=years, cache_dir=cache))
+        except Exception as e:  # reported as a failure of the artefact; the other datasets are kept
+            log.error("100 m artefact failed: %s", e)
+            results["lc_class_fractions_100m"] = {"status": "error", "reason": str(e)}
 
     # One aggregated usage-limit warning per run (docs/licenses.md)
     try:
