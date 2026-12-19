@@ -11,10 +11,14 @@ import pytest
 from dsl import *  # noqa: F401,F403
 from dsl_escala import (
     bar_metres, cell_menu_open, cell_size_metres, chosen_individual, click_empty_spot_of_cell, click_individual,
+    given_mosquito_in, given_pool_of_area, given_swarm_with_males,
     legend_says_males_illustrative, legend_says_symbols_enlarged, metric_window_side_metres, metric_zoom_offered,
     open_metric_zoom, pool_drawn_area_m2, press_escape, swarm_drawn_radius_metres, swarm_males_radii_metres, zoom_in_metric,
     zoom_to_range,
 )
+
+# the scale bar's lengths of the page: 1, 2 or 5 times a power of ten metres (contract, "Nota de escala": 1, 2 o 5 x 10^n m)
+NICE_BAR_METRES = {k * 10 ** n for n in range(0, 6) for k in (1, 2, 5)}
 
 SWARM_RADIUS_M = 0.5    # mating.swarm_radius_m (the engine's constant)
 SWARM_CAPTURE_M = 0.7   # mating.swarm_capture_radius_m
@@ -31,7 +35,7 @@ def test_L56_view_shows_the_cell_size_and_a_scale_bar(w):
     """
     given_live_simulation(w, at_day=10, state="paused")
     assert cell_size_metres(w) == (1000, 1000)
-    assert bar_metres(w) in (1, 2, 5, 10, 20, 50, 100, 200, 500, 1000)
+    assert bar_metres(w) in NICE_BAR_METRES
 
 
 @pytest.mark.ui
@@ -68,7 +72,8 @@ def test_L58_swarm_males_inside_the_configured_radius(w):
     And the legend says that the spread of the males is illustrative
     """
     given_live_simulation(w, at_day=10, state="paused")
-    zoom_to_range(w, (5, 5), (5, 5))
+    given_swarm_with_males(w)
+    zoom_to_range(w, (w.cell[0], w.cell[0]), (w.cell[1], w.cell[1]))
     open_metric_zoom(w)
     zoom_in_metric(w)
     assert math.isclose(swarm_drawn_radius_metres(w), SWARM_RADIUS_M, rel_tol=1e-3)
@@ -87,6 +92,7 @@ def test_L59_pool_size_is_its_area(w):
     And the legend says once that the symbols are enlarged and that the scale is the bar's
     """
     given_live_simulation(w, at_day=10, state="paused")
+    given_pool_of_area(w, (5, 5), 25.0)
     zoom_to_range(w, (5, 5), (5, 5))
     open_metric_zoom(w)
     zoom_in_metric(w)
@@ -105,6 +111,7 @@ def test_L60_click_and_selection_work_with_the_metric_zoom(w):
     And a click on an empty spot of the cell is the cell's click, with its menu
     """
     given_live_simulation(w, at_day=10, state="paused")
+    given_mosquito_in(w, (5, 5))
     zoom_to_range(w, (5, 5), (5, 5))
     open_metric_zoom(w)
     zoom_in_metric(w)

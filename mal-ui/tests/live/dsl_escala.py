@@ -92,3 +92,46 @@ def zoom_to_range(w, rows: tuple[int, int], cols: tuple[int, int]) -> None:
 
 def metric_zoom_offered(w) -> bool:
     return escala_driver(w).metric_zoom_offered()
+
+
+# ---------------------------------------------------------------- givens of L58-L60 (the world, through the UI and the engine) ---
+MAX_DAY_FOR_SWARM = 30   # the swarm of a cell may take days to be occupied: the simulation advances up to this day
+
+
+def given_swarm_with_males(w, max_day: int = MAX_DAY_FOR_SWARM):
+    """A cell whose swarm site has males: the simulation advances (5 days at a time, paused) until a swarm of a cell in
+    the grid is occupied. Sets `w.cell`. Advancing past day 10 is a change of the scenario's text, reported as such."""
+    driver = escala_driver(w)
+    while True:
+        cell = driver.find_cell_with_swarm_males()
+        if cell is not None:
+            w.cell = cell
+            return cell
+        day = w.ui.day()
+        if day >= max_day:
+            raise AssertionError(f"no swarm of the grid is occupied by day {day} (searched up to day {max_day})")
+        w.ui.continue_(until=min(max_day, day + 5))
+        w.ui.wait_until_state("paused")
+
+
+def given_pool_of_area(w, cell, area_m2: float = 25.0) -> int:
+    """A pool in `cell` whose area is `area_m2`: added through the page's add form, then its area set in its controls."""
+    w.ui.zoom_on((cell[0], cell[0]), (cell[1], cell[1]))
+    before = {e["id"] for e in w.ui.listed("pool")}
+    w.ui.add("pool", cell, (0.3, 0.3))
+    added = [e["id"] for e in w.ui.listed("pool") if e["id"] not in before]
+    assert added, "the page did not list the pool added"
+    w.ui.edit_pool_area(added[0], area_m2)
+    w.memo["pool_id"] = added[0]
+    return added[0]
+
+
+def given_mosquito_in(w, cell) -> int:
+    """A female mosquito added in the middle of `cell` through the page's add form (in the metric window's centre)."""
+    w.ui.zoom_on((cell[0], cell[0]), (cell[1], cell[1]))
+    before = {e["id"] for e in w.ui.listed("mosquito")}
+    w.ui.add("mosquito", cell, (0.5, 0.5), spec={"sex": "female"})
+    added = [e["id"] for e in w.ui.listed("mosquito") if e["id"] not in before]
+    assert added, "the page did not list the mosquito added"
+    w.memo["mosquito_id"] = added[0]
+    return added[0]

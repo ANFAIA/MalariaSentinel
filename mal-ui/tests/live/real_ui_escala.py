@@ -1,20 +1,17 @@
 # SPDX-License-Identifier: MIT
 """Layer 3: the scale driver of Grupo J (plan abm-en-directo, L56-L61: scale and distances).
 
-It reads the scale elements of the view through the published contract (``mal-ui/docs/ui-contract.md``, section "Nota
-de escala"): the scale bar, the cell size, the metric zoom's controls and its window note, the cell menu and the
-selected individual. It is reached from ``real_ui.UiDriver.scale()`` and wired by ``dsl_escala.escala_driver``.
+It reads the scale elements of the view through the published contract (``mal-ui/docs/ui-contract.md``, sections "Nota
+de escala" and "Nota de geometria del dibujo"): the scale bar, the cell size, the metric zoom's controls and its window
+note, the cell menu, the chosen individual, and the drawn geometry of the one cell in view (``ol[aria-label="drawn
+geometry"]``: the swarm sites and males, the pools, the individuals, in metres from the cell's north-west corner).
 
-What the contract does NOT publish is not read here: the drawing of the swarm (its radius, its males), the drawn area
-of a pool and the position of a drawn individual are pixels of the canvas, and no attribute tells where they are. Those
-operations raise ``ContractGap`` with the missing piece named, so a scenario that needs them is red for the reason the
-contract gives, not for an assertion about the page. The amendment that would publish them is proposed in the report
-of the pass (Grupo J), not invented here.
-
-Runs only in the Linux container, through the ``UiDriver`` of ``real_ui.py`` (its WebDriver session).
+It is reached from ``real_ui.UiDriver.scale()`` and wired by ``dsl_escala.escala_driver``. Runs only in the Linux
+container, through the WebDriver session of ``UiDriver``.
 """
 from __future__ import annotations
 
+import math
 from typing import Optional
 
 
@@ -32,6 +29,34 @@ class EscalaDriver:
     def _js(self, script: str, *args):
         self._ui._snap()   # the page is ready and answering: the same wait every reading of the driver makes
         return self._ui._driver().execute_script(script, *args)
+
+    def drawn(self) -> list[dict]:
+        """The elements the zoom draws in the cell in view (``ol[aria-label="drawn geometry"] > li``), as dicts with the
+        snake-case keys of their attributes and the numbers as floats. Empty when no cell is in view."""
+        raw = self._js(
+            "const ol = document.querySelector('[aria-label=\"drawn geometry\"]');"
+            "if (!ol) return [];"
+            "return Array.from(ol.querySelectorAll('li')).map((li) => Object.fromEntries("
+            "Array.from(li.attributes).filter((a) => a.name.startsWith('data-')).map((a) => [a.name.slice(5), a.value])));")
+        out = []
+        for entry in raw:
+            item = {}
+            for key, value in entry.items():
+                name = key.replace("-", "_")
+                if name in ("kind", "state", "illustrative"):
+                    item[name] = value
+                else:
+                    item[name] = float(value) if name not in ("id", "swarm_id", "occupancy") else int(float(value))
+            item["illustrative"] = item.get("illustrative") == "true"
+            out.append(item)
+        return out
+
+    def _ppm(self) -> float:
+        ppm = self._js("const e = document.querySelector('[aria-label=\"drawn geometry\"]');"
+                       "return e && e.hasAttribute('data-ppm') ? e.getAttribute('data-ppm') : null;")
+        if ppm is None:
+            raise LookupError("the page draws no cell in view: no drawn geometry (ol[aria-label=\"drawn geometry\"])")
+        return float(ppm)
 
     # ------------------------------------------------------------------ scale (L56) ---
     def cell_size_metres(self) -> tuple[int, int]:
@@ -100,28 +125,94 @@ class EscalaDriver:
             "return li ? [li.getAttribute('data-kind'), li.getAttribute('data-id')] : null;")
         return None if found is None else (found[0], int(found[1]))
 
+    def _click_cell_metres(self, x_m: float, y_m: float) -> None:
+        """One click at (x_m, y_m) metres from the cell's north-west corner: the map's grid box is the cell (its style is
+        the cell's rect), so the point is the box's corner plus the metres in px (the drawn geometry's px per metre)."""
+        from selenium.webdriver.common.action_chains import ActionChains
+        from selenium.webdriver.common.by import By
+        ppm = self._ppm()
+        grid = self._ui._driver().find_element(By.CSS_SELECTOR, '[role="grid"][aria-label="map"]')
+        self._js("arguments[0].scrollIntoView({block: 'center'});", grid)
+        box = self._ui._driver().execute_script(
+            "const r = arguments[0].getBoundingClientRect(); return [r.left, r.top, r.width, r.height];", grid)
+        dx = box[0] + x_m * ppm - (box[0] + box[2] / 2)
+        dy = box[1] + y_m * ppm - (box[1] + box[3] / 2)
+        ActionChains(self._ui._driver()).move_to_element_with_offset(grid, dx, dy).click().perform()
+
     def click_individual(self, kind: str, id_: int) -> None:
-        raise ContractGap(
-            "the contract publishes no position of a drawn individual: a mosquito is a canvas mark, its list entry "
-            f"({kind} {id_}) has no coordinates, so the click cannot be placed (ui-contract.md, section 4)")
+        """A plain click on the drawn element of that kind and id (its place in the drawn geometry), in the zoom view."""
+        hit = [d for d in self.drawn() if d["kind"] == kind and d["id"] == id_]
+        if not hit:
+            raise LookupError(f"{kind} {id_} is not drawn in the cell in view")
+        self._click_cell_metres(hit[0]["x_m"], hit[0]["y_m"])
 
     def click_empty_spot_of_cell(self) -> None:
-        raise ContractGap(
-            "the contract publishes no empty spot of the canvas: a click on a point that may hold a drawn individual "
-            "is not the cell's click by construction")
+        """A click on a point of the cell that no drawn element covers (at least 3 m from each of them): the cell's click."""
+        items = self.drawn()
+        best = None
+        for i in range(1, 20):
+            for j in range(1, 20):
+                x, y = i * 50.0, j * 50.0
+                clear = min((math.hypot(x - d["x_m"], y - d["y_m"]) - d.get("r_m", 0.0) for d in items), default=1e9)
+                if best is None or clear > best[0]:
+                    best = (clear, x, y)
+        if best is None or best[0] < 3.0:
+            raise LookupError("no empty spot of the cell is at least 3 m from the drawn elements")
+        self._click_cell_metres(best[1], best[2])
 
     # ------------------------------------------------------------------ drawing and legend (L58, L59) ---
     def swarm_drawn_radius_metres(self) -> float:
-        raise ContractGap("the contract publishes no drawn geometry of the swarm (the radius is a canvas stroke)")
+        """The radius of the swarm's ring as drawn (metres), from the swarm site of the cell in view. A ring is drawn only
+        where it is 2 px or more (contract): a missing radius is a missing ring, and the scenario says so."""
+        sites = [d for d in self.drawn() if d["kind"] == "swarm"]
+        if not sites:
+            raise LookupError("no swarm site is drawn in the cell in view")
+        if "r_m" not in sites[0]:
+            raise LookupError("the swarm ring is not drawn at this scale (its radius is under 2 px)")
+        return sites[0]["r_m"]
 
     def swarm_males_radii_metres(self) -> list[float]:
-        raise ContractGap("the contract publishes no drawn position of the swarm's males (canvas marks)")
+        """The distance in metres of each male drawn in a swarm from its site (the males are illustrative, inside the radius)."""
+        sites = {d["id"]: d for d in self.drawn() if d["kind"] == "swarm"}
+        radii = []
+        for d in self.drawn():
+            if d["kind"] != "swarm-male":
+                continue
+            site = sites.get(d.get("swarm_id"))
+            if site is None:
+                raise LookupError(f"swarm male {d['id']} has no drawn swarm site")
+            radii.append(math.hypot(d["x_m"] - site["x_m"], d["y_m"] - site["y_m"]))
+        return radii
 
     def pool_drawn_area_m2(self, pool_id: int) -> float:
-        raise ContractGap(f"the contract publishes no drawn area of pool {pool_id} (a canvas circle)")
+        """The area of the pool's circle as drawn: pi r^2, r the radius published for it (real metres)."""
+        hit = [d for d in self.drawn() if d["kind"] == "pool" and d["id"] == pool_id]
+        if not hit:
+            raise LookupError(f"pool {pool_id} is not drawn in the cell in view")
+        return math.pi * hit[0]["r_m"] ** 2
+
+    def _hint(self) -> str:
+        text = self._js("const e = document.querySelector('[aria-label=\"zoom hint\"]'); return e ? e.textContent : null;")
+        if text is None:
+            raise LookupError('the zoom legend has no note (p[aria-label="zoom hint"])')
+        return text.lower()
 
     def legend_says_symbols_enlarged(self) -> bool:
-        raise ContractGap('the legend note has no aria-label (p.zoom-hint): its text is not published as an attribute')
+        text = self._hint()
+        return "enlarged" in text and "the bar's" in text
 
     def legend_says_males_illustrative(self) -> bool:
-        raise ContractGap('the legend note has no aria-label (p.zoom-hint): its text is not published as an attribute')
+        return "illustrative" in self._hint()
+
+    # ------------------------------------------------------------------ givens (the world the scenarios start from) ---
+    def find_cell_with_swarm_males(self, limit: int = 40) -> Optional[tuple[int, int]]:
+        """A cell whose zoom draws a swarm site with males in it (the most populated cells first), or None."""
+        ui = self._ui
+        ui.zoom_out()
+        grid = ui._grid(cells=True)
+        cands = sorted(((int(r), int(c), int(a)) for r, c, a in grid["cells"]), key=lambda t: (-t[2], t[0], t[1]))
+        for r, c, _ in cands[:limit]:
+            ui.zoom_on((r, r), (c, c))
+            if any(d["kind"] == "swarm" and d.get("occupancy", 0) > 0 for d in self.drawn()):
+                return (r, c)
+        return None
