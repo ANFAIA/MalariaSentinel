@@ -159,8 +159,8 @@ def predict(
 @_requires_model_constants
 def download(
     aoi: str = typer.Option("ghana", "--aoi", help="AOI slug"),
-    datasets: str = typer.Option("", "--datasets", help="Comma-separated dataset names (empty = all registered)"),
-    outputs: str = typer.Option("", "--outputs", help="Comma-separated output names (empty = all)"),
+    datasets: str = typer.Option("", "--datasets", help="Comma-separated dataset names (empty = every registered loader, its ABM-profile outputs)"),
+    outputs: str = typer.Option("", "--outputs", help="Comma-separated output names (empty = the ABM profile; naming one disables the profile)"),
     years: str = typer.Option("", "--years", help="Comma-separated years"),
     months: str = typer.Option("", "--months", help="Comma-separated months"),
     output_dir: Path = typer.Option(DATA_ROOT, "--output-dir", help="Output root directory (default: the repository's data/)"),
@@ -171,14 +171,16 @@ def download(
     Updates data/<aoi>/manifest.json after each successful download.
     Files already on disk, valid and registered are kept: running it again resumes.
 
-    Exit codes: 0 everything requested is downloaded or present; 3 something was
-    omitted (e.g. missing credentials) and nothing failed; 4 something failed.
-    The last line printed is MALARIASIM_DOWNLOAD_SUMMARY followed by the summary as JSON.
+    Exit codes: 0 everything requested is downloaded or present; 4 something failed,
+    a missing credential (e.g. Earth Engine) included, and the summary names it.
+    A time series without --years is not requested, which is not a failure.
+    Exit code 3 is not used. The last line printed is MALARIASIM_DOWNLOAD_SUMMARY
+    followed by the summary as JSON.
 
     Examples:
-      malariasim download --aoi ghana --datasets era5
+      malariasim download --aoi ghana
+      malariasim download --aoi ghana --years 2024,2025
       malariasim download --aoi ghana --datasets era5 --outputs wind_6hourly --years 2024,2025
-      malariasim download --aoi ghana --all
     """
     from .download import run_download
 
@@ -204,7 +206,7 @@ def download(
     counts = summary["counts"]
     typer.echo(
         f"Download {summary['status']}: {counts['downloaded']} downloaded, {counts['present']} already present, "
-        f"{counts['omitted']} omitted, {counts['failed']} failed, {counts['not_requested']} not requested"
+        f"{counts['failed']} failed, {counts['not_requested']} not requested"
     )
     # the last line is the machine-readable summary (the app reads it); the exit code says what happened
     typer.echo(summary_line(summary))

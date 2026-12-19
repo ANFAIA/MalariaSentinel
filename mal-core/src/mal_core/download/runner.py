@@ -28,15 +28,16 @@ _REPO_ROOT = Path(__file__).resolve().parents[4]
 # the artefacts built by the 100 m stage (lc_class_100m), named like datasets on the command line
 _ARTEFACT_NAMES = ("lc_class_fractions_100m",)
 
-_AUTH_NAMES = {
-    "cds": "CDS credentials (~/.cdsapirc or CDSAPI_RC)",
-    "earthdata": "EARTHDATA_TOKEN",
-    "earthengine": "Earth Engine credentials (earthengine authenticate)",
+# What is missing when a credential is absent: the cause a failed output carries (summary.py).
+_AUTH_MISSING = {
+    "cds": "credenciales de CDS ausentes (~/.cdsapirc o CDSAPI_RC)",
+    "earthdata": "credenciales de Earthdata ausentes (EARTHDATA_TOKEN)",
+    "earthengine": "credenciales de Earth Engine ausentes (earthengine authenticate)",
 }
 
 
 def _auth_problem(spec: DownloaderSpec) -> str | None:
-    """The first credential the spec needs and the environment lacks, or None when all of them are there."""
+    """The first credential the spec needs and the environment lacks (its cause), or None when all of them are there."""
     for auth in spec.requires_auth:
         if auth == "cds":
             # CDSAPI_RC overrides the rc location (cdsapi honours it too);
@@ -48,31 +49,27 @@ def _auth_problem(spec: DownloaderSpec) -> str | None:
             except OSError:
                 have_rc = False
             if not have_rc:
-                return _AUTH_NAMES[auth]
+                return _AUTH_MISSING[auth]
         elif auth == "earthdata":
             if not os.environ.get("EARTHDATA_TOKEN"):
-                return _AUTH_NAMES[auth]
+                return _AUTH_MISSING[auth]
         elif auth == "earthengine":
             if not (Path.home() / ".config" / "earthengine" / "credentials").exists():
-                return _AUTH_NAMES[auth]
+                return _AUTH_MISSING[auth]
     return None
 
 
-def _check_auth(spec: DownloaderSpec) -> bool:
-    """Check that the credentials a downloader needs are available.
+def _missing_credentials(spec: DownloaderSpec) -> dict[str, Any] | None:
+    """The ``failed`` entry of an output whose credentials are missing, or None when they are all there.
 
-    Looks for the CDS rc file, the ``EARTHDATA_TOKEN`` environment variable
-    and the Earth Engine credentials file, as declared by the spec's
-    ``requires_auth`` list.
-
-    Returns:
-        True when every required credential is present; False otherwise.
+    A missing credential is a failure of the output, with its cause: the download is not complete without it
+    (the exit code of ``malariasim download`` is 4, docs/concepts/download).
     """
     problem = _auth_problem(spec)
-    if problem is not None:
-        log.warning("Downloader '%s' requires %s — omitted", spec.name, problem)
-        return False
-    return True
+    if problem is None:
+        return None
+    log.error("Downloader '%s' no obtiene sus datos: %s", spec.name, problem)
+    return {"status": "failed", "reason": problem}
 
 
 def _standard_path(aoi: str, product: str, year: int | None, ext: str, data_dir: Path | None = None) -> Path:
@@ -115,6 +112,18 @@ def _register(aoi: str, spec: DownloaderSpec, output_name: str, file_key: str | 
     )
 
 
+def _empty_product_reason(spec: DownloaderSpec, name: str, detail: str) -> str:
+    """Why a written product is not valid: the missing credential when there is one, else the validation's own words.
+
+    A product that comes out empty (the source gave no values) when a credential the spec needs is absent is the
+    credential's failure; the summary must say so, not only that the validation failed.
+    """
+    problem = _auth_problem(spec)
+    if problem is not None:
+        return f"{name} salió vacío: {problem}"
+    return f"{name} {detail}"
+
+
 def _run_daily_or_monthly(aoi, aoi_obj, out_dir, cache, years, months, spec, output_name, func, fmt, required) -> dict:
     key = spec.manifest_keys[output_name]
     if fmt == "daily":
@@ -123,12 +132,12 @@ def _run_daily_or_monthly(aoi, aoi_obj, out_dir, cache, years, months, spec, out
         path = _standard_path_monthly_nc(aoi, output_name, min(years), max(years), data_dir=out_dir)
     if _present(out_dir, path, "nc", key, key):
         return {"status": "present", "files": [path.name]}
-    if not _check_auth(spec):
-        return {"status": "omitted", "reason": f"auth missing: {_auth_problem(spec)}"}
+    if (missing := _missing_credentials(spec)) is not None:
+        return missing
 
     result = func(aoi=aoi_obj, years=years, months=months, cache_dir=cache)
     if result is None:
-        return {"status": "omitted", "reason": "the source returned no data"}
+        return {"status": "failed", "reason": "the source returned no data"}
     # daily: the loader's DataArray name is the contract channel; monthly_nc strips "_salinity" (ABM/ingest names)
     if fmt == "daily":
         nc_var_name = (
@@ -139,7 +148,7 @@ def _run_daily_or_monthly(aoi, aoi_obj, out_dir, cache, years, months, spec, out
     save_product(result, path, format="nc", var_name=nc_var_name)
     if not is_valid_product(path, "nc", var=nc_var_name):
         path.unlink(missing_ok=True)
-        raise ValueError(f"{path.name} does not hold the variable {nc_var_name!r} after writing")
+        raise ValueError(_empty_product_reason(spec, path.name, f"does not hold the variable {nc_var_name!r} after writing"))
     time_dim = "time" if "time" in result.dims else "valid_time"
     t0 = str(result[time_dim].values[0])[:10]
     t1 = str(result[time_dim].values[-1])[:10]
@@ -156,12 +165,12 @@ def _run_time_series_tif(aoi, aoi_obj, out_dir, cache, years, months, spec, outp
     present = {yr: _present(out_dir, p, "tif", key, str(yr)) for yr, p in targets.items()}
     if all(present.values()):
         return {"status": "present", "files": [p.name for p in targets.values()]}
-    if not _check_auth(spec):
-        return {"status": "omitted", "reason": f"auth missing: {_auth_problem(spec)}"}
+    if (missing := _missing_credentials(spec)) is not None:
+        return missing
 
     result = func(aoi=aoi_obj, years=years, months=months, cache_dir=cache)
     if result is None:
-        return {"status": "omitted", "reason": "the source returned no data"}
+        return {"status": "failed", "reason": "the source returned no data"}
 
     written: list[str] = []
     has_time = "time" in result.dims or "valid_time" in result.dims
@@ -208,18 +217,18 @@ def _run_static(aoi, aoi_obj, out_dir, cache, spec, output_name, func, required)
     for ext, path in candidates.items():
         if _present(out_dir, path, ext, key, key):
             return {"status": "present", "files": [path.name]}
-    if not _check_auth(spec):
-        return {"status": "omitted", "reason": f"auth missing: {_auth_problem(spec)}"}
+    if (missing := _missing_credentials(spec)) is not None:
+        return missing
 
     result = func(aoi=aoi_obj, cache_dir=cache)
     if result is None:
-        return {"status": "omitted", "reason": "the source returned no data"}
+        return {"status": "failed", "reason": "the source returned no data"}
     ext = "nc" if isinstance(result, xr.Dataset) else "tif"
     path = candidates[ext]
     save_product(result, path)
     if not is_valid_product(path, ext):
         path.unlink(missing_ok=True)
-        raise ValueError(f"{path.name} is not a valid {ext} file after writing")
+        raise ValueError(_empty_product_reason(spec, path.name, f"is not a valid {ext} file after writing"))
     _register(aoi, spec, output_name, None, path, out_dir,
               type="static", required_for_abm=required, format=ext)
     log.info("    → %s", path.name)
@@ -245,16 +254,15 @@ def _run_output(aoi, aoi_obj, out_dir, cache, years, months, spec, output_name, 
 
 
 def _dataset_entry(outputs: dict[str, dict]) -> dict[str, Any]:
-    """The dataset-level entry: ``error`` when an output failed, ``skipped`` when one was omitted, else ``ok``."""
+    """The dataset-level entry: ``error`` when an output failed (the cause of each one), else ``ok``."""
     failed = [o for o, i in outputs.items() if i["status"] == "failed"]
-    omitted = [o for o, i in outputs.items() if i["status"] == "omitted"]
     if failed:
         return {"status": "error", "outputs": outputs,
                 "reason": "; ".join(f"{o}: {outputs[o].get('reason', '')}" for o in failed)}
-    if omitted:
-        return {"status": "skipped", "outputs": outputs,
-                "reason": "; ".join(f"{o}: {outputs[o].get('reason', '')}" for o in omitted)}
     return {"status": "ok", "outputs": outputs}
+
+
+
 
 
 def run_download(
@@ -269,9 +277,10 @@ def run_download(
 ) -> dict[str, Any]:
     """Download datasets for an AOI, using standard naming + manifest registration.
 
-    Returns one entry per dataset (``status``: ``ok`` | ``skipped`` | ``error``, with ``outputs``: one entry per
-    requested output, see ``summary.py``), one entry per artefact of the 100 m habitat stage, and an ``error`` entry
-    for each requested name that does not exist. ``summary.summarise`` turns it into the command's summary.
+    Returns one entry per dataset (``status``: ``ok`` | ``error``, with ``outputs``: one entry per requested output,
+    see ``summary.py``), one entry per artefact of the 100 m habitat stage, and an ``error`` entry for each requested
+    name that does not exist. A missing credential is an output that failed, with its cause. ``summary.summarise``
+    turns it into the command's summary and its exit code.
     """
     from mal_commonlib.aoi import AOI
 

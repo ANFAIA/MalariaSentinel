@@ -250,7 +250,7 @@ def test_runner_registers_the_dataset_in_the_manifest(tmp_path, monkeypatch):
     assert "ghana_rainfall_daily_2024_2025_daily.nc" in manifest["expected_files"]
 
 
-def test_auth_gate_reports_skipped_and_does_not_raise(tmp_path, monkeypatch):
+def test_auth_gate_reports_a_failure_with_its_cause_and_does_not_raise(tmp_path, monkeypatch):
     registry = _fake_registry(
         st=DownloaderSpec(
             name="st", description="d", requires_auth=["cds"],
@@ -259,11 +259,13 @@ def test_auth_gate_reports_skipped_and_does_not_raise(tmp_path, monkeypatch):
         ),
     )
     monkeypatch.setattr(runner_mod, "discover_downloaders", lambda: registry)
-    monkeypatch.setattr(runner_mod, "_check_auth", lambda spec: False)
+    monkeypatch.setattr(runner_mod, "_missing_credentials",
+                        lambda spec: {"status": "failed", "reason": "credenciales de CDS ausentes"})
     out_dir = tmp_path / "data" / "ghana"
     results = runner_mod.run_download("ghana", output_dir=out_dir)
-    assert results["st"]["status"] == "skipped"
-    assert "reason" in results["st"]
+    assert results["st"]["status"] == "error"
+    assert results["st"]["outputs"]["population"]["status"] == "failed"
+    assert "credenciales de CDS ausentes" in results["st"]["reason"]
 
 
 # ---------------------------------------------------------------------------

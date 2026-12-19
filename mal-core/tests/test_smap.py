@@ -78,7 +78,7 @@ def _fake_salinity_loader(aoi=None, *, years=None, months=None, cache_dir=None):
 
 
 def test_runner_monthly_nc_branch(tmp_path, monkeypatch):
-    monkeypatch.setattr(runner_mod, "_check_auth", lambda spec: True)
+    monkeypatch.setattr(runner_mod, "_missing_credentials", lambda spec: None)
     # Replace only the smap outputs slot; the DOWNLOADER dict is cached, so we
     # mutate the dict that discover_downloaders() reads.
     monkeypatch.setitem(
