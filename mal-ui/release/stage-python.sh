@@ -113,6 +113,31 @@ if [ "$(uname -s)" = Darwin ]; then
   fi
 fi
 
+if [ "$(uname -s)" = Linux ]; then
+  # Linux: each library a staged file loads must be in the stage or in the system's folders. `ldd` names a library it
+  # cannot find as "not found"; a path outside the stage and the system (a folder of the build machine) is not on the
+  # user's machine. The wheels bundle their own libraries (`*.libs` folders, relative RPATH): those are in the stage.
+  bad=""
+  while IFS= read -r f; do
+    while IFS= read -r line; do
+      case "$line" in
+        *"=> not found"*) bad="$bad\n  $f: ${line%%=>*}" ;;
+        *"=> "*)
+          dep=${line#*=> }
+          dep=${dep%% (*}
+          case "$dep" in
+            "$STAGE"/* | /lib/* | /lib64/* | /usr/lib/* | /usr/lib64/*) ;;
+            *) bad="$bad\n  $f -> $dep" ;;
+          esac ;;
+      esac
+    done < <(ldd "$f" 2>/dev/null)
+  done < <(find "$STAGE" -type f \( -name '*.so' -o -name '*.so.*' -o -perm -u+x \))
+  if [ -n "$bad" ]; then
+    echo "error: the staged Python loads libraries the user's system may not have:$(printf '%b' "$bad" | sort -u)" >&2
+    exit 1
+  fi
+fi
+
 echo "staged in $STAGE:"
 echo "  interpreter: $("$STAGE_PY" -I -c 'import sys; print(sys.version.split()[0])')"
 echo "  site-packages: $(du -sk "$SITE" | awk '{ printf "%.1f MB", $1 / 1024 }')"
