@@ -199,9 +199,10 @@ the catalogue functions is among them.
 
 \code{--datasets} and \code{--outputs} select what is fetched
 (Section~\ref{sec:profile}); \code{--years} selects the years a time-series
-product covers, and a time-series loader called without years is not requested: the run
-reports it as \code{not\_requested} (Section~\ref{sec:result}), so a run without
-\code{--years} fetches no time-series product at all. \code{--months} selects the calendar
+product covers. A request that includes a time-series product, or the 100\,m artefact,
+and names no years is refused before anything is fetched (exit code 2,
+Section~\ref{sec:result}): the years are not optional for those products, and
+a refusal is not a silent omission. \code{--months} selects the calendar
 months within those years: the runner passes the argument to every loader
 it calls (\code{runner.py:128}, \code{...:165}, \code{...:194}), but only
 four loaders honour it --- CHIRPS (\code{.../chirps.py:364,393-394}), both
@@ -220,31 +221,31 @@ months argument at all, and their products are not time series.
 \code{malariasim download --aoi ghana} --- no \code{--datasets}, no
 \code{--outputs}, no \code{--years} --- puts the runner in profile mode
 (Section~\ref{sec:profile}): every registered loader is selected, and each
-is filtered down to its ABM-profile outputs. What a bare run actually
-fetches is therefore the static part of that profile: the JRC permanent-water
-fraction, the WorldPop population raster, the five livestock densities, the
-GHSL settlement class, the Overture building fraction, the wildlife host
-proxy and the coastline land mask. No time-series product is fetched,
-because no years were requested and a time-series loader without years is
-reported as \code{not\_requested} in the run's summary
-(Section~\ref{sec:result}): the summary says that nothing was fetched for them,
-and that is not a failure, so the exit code stays 0. To
-fetch the time-series products, name the years: \code{malariasim download
+is filtered down to its ABM-profile outputs. The profile has time-series
+products (rainfall, air temperature, wind, land cover) and the 100\,m
+artefact, so a bare run is refused: it names \code{--years}, fetches nothing,
+and exits with code 2 (Section~\ref{sec:result}). Until 2026-12-19 a bare run
+exited 0 with those products marked as not requested, and the failure came
+later, in the ingest. A run that asks only for static outputs needs no years:
+\code{malariasim download --aoi ghana --datasets worldpop --outputs population}
+fetches the WorldPop population raster. The static part of the profile is the
+JRC permanent-water fraction, the WorldPop population raster, the five
+livestock densities, the GHSL settlement class, the Overture building
+fraction, the wildlife host proxy and the coastline land mask. To fetch the
+time-series products, name the years: \code{malariasim download
 --aoi ghana --years 2024}. The membership of the profile is tabulated in
 Section~\ref{sec:profile}.
 
-\subsection{An advertised flag that does not exist}
+\subsection{A flag that was advertised and did not exist}
 
-The \code{download} subcommand's docstring showed the same flag until
-2026-12-19, when it was corrected. The ABM's remediation message still tells the
-user to run \code{malariasim download --aoi \{aoi\} --all}
-(\code{mal-core/src/mal\_core/abm/wrapper.py:355}). There is no \code{--all}
-option in the option list
-(\code{mal-core/src/mal\_core/cli.py:158-163}); the CLI would reject the
-command. The behaviour the message was trying to describe is obtained by
-omitting both \code{--datasets} and \code{--outputs}
-(Section~\ref{sec:profile}). This is recorded as a defect in
-Section~\ref{sec:discrepancies}; the document describes the real invocation.
+Until 2026-12-19 the ABM's remediation message told the user to run
+\code{malariasim download --aoi \{aoi\} --all}
+(\code{mal-core/src/mal\_core/abm/wrapper.py}), and the \code{download}
+docstring showed the same flag. There is no \code{--all} option: the CLI never
+defined it. The message now names the command that works, \code{malariasim
+download --aoi \{aoi\} --years <year>} followed by \code{malariasim ingest
+--aoi \{aoi\}}, and the docstring shows \code{--years}. The defect is recorded in
+Section~\ref{sec:discrepancies}.
 
 % ---------------------------------------------------------------------------
 \section{The dataset registry: what exists and how it is declared}
@@ -907,9 +908,13 @@ entry.
 run_download(aoi, datasets, outputs, years, months, output_dir, cache_dir):
     aoi_obj = AOI.from_slug(aoi);  registry = discover_downloaders()
     selected = registry restricted by --datasets, or all of registry
+    profile_mode = (datasets is None and outputs is None)
+    if no years and the request has a time-series output
+            (a selected loader with is_time_series, after the --outputs and
+            profile filters, or the 100 m artefact in profile mode or named
+            by --datasets): refuse, before anything is written; the CLI exits 2
     out_dir = output_dir or data/<aoi>;  create it
     cache = cache_dir or None
-    profile_mode = (datasets is None and outputs is None)
     for each (name, spec) in selected:
         try:
             for each (output_name, func) in spec.outputs:
@@ -919,7 +924,7 @@ run_download(aoi, datasets, outputs, years, months, output_dir, cache_dir):
                 if output is present and valid: record(output, present); continue
                 if a credential the spec needs is missing: record(output, failed, cause); continue
                 if spec.is_time_series:
-                    if no years given: record(output, not_requested); continue
+                    # no years here: the refusal above has stopped the run
                     format = spec.formats[output_name] or "monthly"
                     result = func(aoi=aoi_obj, years=years, months=months, cache_dir=cache)
                     if result is None: record(output, failed, "no data"); continue
@@ -1475,9 +1480,9 @@ AOI grid (\code{.../era5.py:120-127}, \code{...:158-186}) \\
 \code{\textasciitilde/.cache} & nothing breaks, but the cache moves and the
 next run re-downloads everything
 (\code{.../chirps.py:85-89}) \\
-\code{--years} & none & every time-series product is \code{not\_requested}, which is
-not a failure: a run that fetched no time-series product exits 0, and its
-summary says so item by item (\code{runner.py:117-119}) \\
+\code{--years} & none & a request with a time-series product, or the 100\,m artefact,
+is refused before anything is fetched (exit code 2); a static request needs no
+years (\code{runner.py}, \code{YearsRequired}) \\
 \code{--months} & all twelve & honoured only by CHIRPS, ERA5, MODIS and
 SMAP; the other loaders ignore it (Section~\ref{sec:entry}) \\
 \code{--output-dir} & \code{data} & the products and the manifest move out
@@ -1730,10 +1735,12 @@ nothing was fetched. A run that is started again resumes here.
 (the message names it, for example the Earth Engine credentials), a source that
 returned no data, a fetch or a write that raised, and a product that is not
 valid after it was written.
-\item[not\_requested] a time series without \code{--years}, and the 100\,m
-artefact without \code{--years}. They cannot be asked for, so they are not a
-failure.
 \end{description}
+
+There is no fourth status. A time series, or the 100\,m artefact, asked for
+without \code{--years} is not an item of the run: the request is refused
+before anything is written (exit code 2, below), so no output is left out
+silently.
 
 A download is complete only when everything it was asked for is downloaded or
 present and valid. A requested output that is not obtained fails the download,
@@ -1745,14 +1752,23 @@ The exit code tells the caller how the run ended:
 
 \begin{description}
 \item[0] everything requested is downloaded or present and valid.
+\item[2] a usage refusal, before anything was downloaded: the request includes
+a time series, or the 100\,m artefact, and names no \code{--years}. The message
+on the error stream starts with \code{--years is required} and gives an example
+that runs (\code{malariasim download --aoi ghana --years 2024}). No summary line
+is printed, because no run took place. Exit code 2 is the code the
+command-line convention gives to a bad request; it is the code the Typer and
+Click parsers use for their own usage errors, and this command uses it for the
+same kind of refusal. The application reads any non-zero exit as a failure of
+the step \code{download}.
 \item[4] at least one requested output failed, a missing credential included.
 The summary and the message name the item and its cause.
 \end{description}
 
 Exit code 3 is not used. It was the exit of an ``omitted'' outcome, which is
 retired: an output that cannot be obtained is a failure, so one situation has
-one answer. Exit codes 1 and 2 are left to Python and to the command-line
-parser, as usual. The last line of the output is
+one answer. Exit code 1 is left to Python, as usual. The last line of the
+output, after a run, is
 \code{MALARIASIM\_DOWNLOAD\_SUMMARY} followed by the summary as one line of
 JSON: \code{status} (\code{complete} or \code{failed}), \code{exit\_code},
 \code{counts} (one count per item) and \code{items} (each item with its
@@ -1946,9 +1962,9 @@ checks the manifest and returns an existing file instead of fetching. The
 loaders always fetch; the manifest is written by the runner and read by
 consumers. The convention described in the project's \code{AGENTS.md} as
 ``load-or-download'' is not implemented in the code.
-\item \textbf{No \code{--all} flag.} The two places that advertise it
-(\code{cli.py:171-173}, \code{abm/wrapper.py:118-121}) refer to a flag that
-does not exist.
+\item \textbf{The \code{--all} flag is gone (2026-12-19).} The flag was
+advertised by the ABM message and the download docstring and never existed;
+both now name \code{--years} (Section~\ref{sec:discrepancies}).
 \item \textbf{No configurable year-aggregation rule in practice.} The runner
 supports \code{"sum"}, \code{"first"} and the default \code{"mean"}
 (\code{runner.py:203-209}), but no loader declares a \code{reductions} map,
@@ -2112,9 +2128,9 @@ disagree. The document describes the code; the disagreements are listed here
 so that they are not lost.
 
 \begin{itemize}
-\item \code{abm/wrapper.py:355} advertises a \code{--all} flag the CLI does
-not define; the behaviour is obtained by omitting \code{--datasets} and
-\code{--outputs}.
+\item \code{abm/wrapper.py} advertised a \code{--all} flag the CLI never
+defined. Corrected on 2026-12-19: the message names \code{--years} and the
+ingest that follows.
 \item \code{runner.py:203-209}: the \code{"sum"} and \code{"first"} reduction
 branches are unreachable, because no loader declares a \code{reductions} map.
 \item \code{tools/gen\_concepts\_values.py:334}: the generated dataset

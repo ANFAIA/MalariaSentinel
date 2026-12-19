@@ -59,6 +59,8 @@ one (as the runner's own error message and the CLI docstring both suggest)?"
   the ABM's remediation hint is therefore not executable. "Download
   everything" is expressed by passing no `--datasets` and no `--outputs`
   (see Q8). → also listed in part (c).
+  **Resuelto 2026-12-19:** el mensaje del ABM y la docstring nombran ahora
+  `--years` (y `malariasim ingest` después); no hay `--all`.
 
 **4. Is the "load-or-download" API (manifest check → load if present →
 download and register if absent) actually implemented?**
@@ -750,7 +752,7 @@ can check each of the following against the cited file:
 2. **`--all` is advertised but not defined.** Both the `download` docstring
    (`cli.py:171-173`) and the ABM's remediation message
    (`wrapper.py:118-121`) tell the user to run a command that the CLI will
-   reject. The document should describe the real invocation ("omit
+   reject. *(Corregido 2026-12-19: ambos mensajes nombran `--years`.)* The document should describe the real invocation ("omit
    `--datasets` and `--outputs`"), and the two messages should be fixed.
 3. **The ABM profile is not fully described by its table.** `modis` is
    absent from `registry.py:63-91` and declares no `abm_default_outputs` of
