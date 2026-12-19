@@ -846,6 +846,10 @@ error, and no virtual ecologist. The observation layer is:
   person is a one-pixel dot at its position in metres, coloured by its
   SEIR state, the trail of each adult is the polyline of its daily
   positions, and the scale rule is one cell long.
+\item \textbf{The state of a run in progress} (not a file): the state can be read between
+  days, and some of it edited, through the state API described in the implementation notes
+  (``The state API: reading and editing a run in progress''). It adds no output and no
+  change to the outputs above.
 \item \textbf{Debug Parquet files} (\code{--debug}, optional, independent of
   \code{--scenario} and of the GIF; the size is the user's): \code{_agents} (one row
   per adult per day: position in metres, gonotrophic state, cascade stage, vector
@@ -2447,6 +2451,133 @@ the engine under \code{mal-core/src/mal_core/abm/}.
 
 \end{enumerate}
 
+\subsection*{The state API: reading and editing a run in progress}
+
+The state API is a facility of the implementation, not a part of the
+model. It runs the engine day by day, stops it at a day boundary, reads
+the state, edits some of it, and continues. It adds no process and no rule:
+a run that is never edited gives the same daily results as a batch run with
+the same options (the guarantees below).
+
+% The operation list (\stateoperations) and the table of refusal codes.
+\input{../generated/state-api.tex}
+
+\paragraph{Interface.} The facility is a plain C interface, declared in
+\code{mal-core/src/mal_core/abm/include/mal_abm_state.h} and built as the
+library \code{mal_abm_state_capi}. Its version is
+\codeconst{abm.state_abi_version}. A run is created from the configuration of
+a command-line run (a JSON object with the keys of \code{malariasim abm}).
+Every other operation goes through one entry point: it takes the operation
+name and a JSON object of arguments, and returns a JSON envelope that is
+either a result or an error with a numeric code and a token. The operations
+are \stateoperations. The Python module \code{mal_abm_state} offers the same
+operations as methods of its class \code{Engine}, with the same refusals as
+exception messages. The desktop application (\code{mal-ui}) is a client of
+the C interface: it advances one day per call and reads the state at each
+day boundary.
+
+\paragraph{Refusals.} A refused call returns the token of its refusal and the
+number that stands for it. Callers compare the number or the token, never the
+message. A refused call does not change the state (the checks are made before
+the change, and the scenarios check it for a constant and for an addition);
+a sequence of calls is not one edit. The table lists every code of the
+interface.
+
+\paragraph{Run control.} A run advances in whole days. \code{run_until}
+computes days until the target day is complete, the last day is reached, or
+a stop request is seen at a day boundary. A stop request takes effect at the
+end of the day in progress, never in the middle of a day; a request sent
+while no run is in progress is discarded when the next run starts. A target
+after the last day runs to the last day and reports a warning, not an
+error. A target before the current day is refused with \code{DAY_PASSED};
+the current day itself is a no-op. \code{continue_run} is refused with
+\code{RUN_ENDED} once the last day is complete. \code{stop_now}, \code{is_running}
+and \code{completed_days} take no lock and may be called from any thread
+at any time.
+
+\paragraph{Concurrency.} Every other call on one engine is serialised. A
+read or an edit issued while a day is being computed by another thread waits
+for that call to return (up to one day, or up to the whole target of a
+\code{run_until}); it is not refused. A caller that needs to read during a
+run advances one day at a time. Two engines in one process take turns on the
+process-wide constants: they are correct, not parallel.
+
+\paragraph{Readable state.} Mosquitoes, people, breeding pools, cohorts and
+swarm sites, by kind, in given cells, or in a rectangular view with a sampling
+limit; the pools and the people of each cell; the summary of the last
+completed day (females, males, infectious adults, eggs, larvae, pupae, wet
+pools, pools, pools with immatures, people, the land means of rainfall and
+temperature, the mean pluvial moisture \(z\), and, with transmission, the
+human compartments, the infectious vectors and the bites of the day); every
+constant with its value, its type and, when a change is refused now, the
+reason (\code{edit_refusal}); the forcing of a cell on a day; the bites of the
+last completed day only (another day is refused with \code{DAY_UNAVAILABLE}); and
+the log of accepted edits. A number that the engine cannot write in JSON (a
+non-finite value) is written as \code{null}, which means ``no value''.
+
+\paragraph{Edits.} A constant is changed with \code{change_constant}, after the
+engine checks its type and its range. Most constants take effect from the
+next day, because the structures derived from them are rebuilt at the day
+boundary. A few take effect at once: the swarm field is generated again in
+the edit itself when its density or its separation changes. Some are refused
+once the run has started, with the reason in the refusal. The rainfall of a
+cell (variable \code{rain_mm}) can be overridden from a day after the last completed
+one on (\code{override_forcing}). Mosquitoes,
+people, breeding pools, cohorts and swarm sites are added, edited and removed
+with \code{add_entity}, \code{edit_entity} and \code{remove_entity}, with the
+fields that the readings give. Identifiers cannot be changed
+(\code{IMMUTABLE_FIELD}) and derived fields, such as a mosquito's cell or a
+swarm site's occupancy, cannot be set (\code{DERIVED_FIELD}). \code{write_outputs}
+writes the output files of a command-line run, the ones the command line writes at the
+end of a run.
+
+\paragraph{Guarantees, within one session.}
+\begin{enumerate}
+\item Days are neither repeated nor skipped. Each completed day is computed
+  once; a run stopped at a day boundary resumes at the next day.
+\item An interruption does not change the result. A run stopped and continued
+  at any day boundary has the same state as a run that was not stopped (the
+  state API scenarios check it, and so does the live scenario that pauses at
+  day 10, 20 and 30).
+\item Batch equivalence. With the same options, seed and number of threads,
+  the adults of each day are the same as in the batch run. The number of
+  threads matters: the parallel loops of the engine are repeatable for a fixed
+  count only.
+\item A person's identifier is stable within a session. It is
+  \((\text{cell}\ll 32)\,|\,\text{slot}\): the slots are given when the engine
+  is built and afterwards only grow. Removing a person does not renumber the
+  others, and a person added later takes a new slot. Moving a person is
+  removal and addition: the person has a new identifier in its new cell.
+\item A refused operation leaves the engine as it was (see Refusals).
+\end{enumerate}
+
+\paragraph{Not provided.}
+\begin{itemize}
+\item Identifiers across sessions. An identifier says nothing about a person
+  in another run, even with the same options.
+\item Movement within the day. After the flights of each day the people are
+  back at their homes, so the position read for a person at a day boundary is its
+  home position. The displacements of the day's phases are not exposed.
+\item Saving and restoring a state. No operation saves or loads an engine; a
+  session ends with its engine.
+\item Pausing in the middle of a day. A pause takes effect at a day boundary.
+\item Background launch. The Python module keeps \code{launch},
+  \code{stop_in}, \code{wait_idle} and \code{release_hold} for a run in a
+  thread; the C interface has none of them.
+\item More than one rollout. The C interface builds one rollout from its
+  configuration.
+\end{itemize}
+
+\paragraph{Population limit and failure.} The population limit (the option
+\code{population_limit}, the engine key \code{max_population}; zero means no
+limit) is an operational guard, as the note above says. An addition that would
+go over the limit is refused with \code{POPULATION_MAX}. A day that goes over
+it is aborted, and so is any day that fails for another reason: the run
+returns \code{POPULATION_MAX} or \code{ENGINE_FAILED}, the completed days stay
+readable, and the aborted day is not a completed day, so its state must not
+be read as a result. Later runs and edits are refused with
+\code{ENGINE_BROKEN}.
+
 % =====================================================================
 \section{Provenance, versioning, and testing status}
 
@@ -2481,7 +2612,13 @@ gonotrophic cycle, the perception cascade and the human population; the Python s
 tests for the wrapper, the runner, the output contract, and the habitat
 contract, plus golden fixtures that pin the per-day outputs of a small
 synthetic scenario. The Python--C++ parity that does exist compares the
-two loaders of the constants file. There is \emph{no} parity test of the
+two loaders of the constants file.
+The state API (the implementation notes above) has two scenario suites:
+one under \bcode{mal-core/tests/abm_state_api}, which drives the engine through the Python
+module, and one under \bcode{mal-ui/tests/live}, which drives the C interface from the
+desktop application's Rust crate and from a \code{ctypes} harness. The end-to-end pass of
+the second suite in its container is recorded in its plan
+(\bcode{docs/plans/in-process/abm-en-directo.md}, section~6). There is \emph{no} parity test of the
 habitat implementation: the Python habitat tests
 (\bcode{mal-core/tests/test_habitat_python_contract.py}) are
 self-contained, they pin the Python diagnostic capacity constant and the
