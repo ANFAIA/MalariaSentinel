@@ -178,8 +178,8 @@ DATA FLAG
   --data-ready DIR  Local folder with the AOI's already-downloaded +
                     ingested data (e.g. data/ghana). It is copied into the
                     repo at data/<aoi>/ and the ABM runs directly.
-                    If omitted, the VM runs `malariasim download` + `ingest`
-                    first, then the ABM.
+                    If omitted, the VM runs `malariasim download --years <year>`
+                    + `ingest` first, then the ABM.
 
 DEFAULTS
   --name            ms-<unix-ts>-<pid>
