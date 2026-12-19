@@ -269,14 +269,31 @@ def test_an_unknown_dataset_is_a_failure(tmp_path, monkeypatch, no_credentials):
     assert summary["exit_code"] == EXIT_FAILED
 
 
+def test_a_dataset_with_its_own_variables_is_a_valid_daily_product(tmp_path, monkeypatch, no_credentials):
+    """dynamic_world returns one variable per land-cover class, none named after the output: it is a valid product."""
+    fractions = xr.Dataset(
+        {name: (("time", "y", "x"), np.full((1, 3, 3), 0.25, np.float32))
+         for name in ("lc_built", "lc_wetland", "lc_crop", "lc_open_plus_water")},
+        coords={"time": np.array(["2024-01-01"], dtype="datetime64[D]")},
+    )
+    spec = DownloaderSpec(
+        name="dynamic_world", description="d", requires_auth=[],
+        outputs={"class_fractions": _Loader(result=fractions)}, manifest_keys={"class_fractions": "dw_class_fractions"},
+        module_name="dynamic_world", is_time_series=True, formats={"class_fractions": "daily"},
+    )
+    _use(monkeypatch, dynamic_world=spec)
+    summary = summarise(runner_mod.run_download(AOI, years=[2024], output_dir=tmp_path / AOI))
+    # the other item of a run with years, the 100 m artefact, needs the credentials this test does not have
+    assert summary["items"]["dynamic_world.class_fractions"]["status"] == "downloaded"
+
+
 def test_an_empty_product_names_the_missing_credential_not_only_the_validation(tmp_path, monkeypatch, no_credentials):
     """The Earth Engine defect: a loader that yields a product without its variable, with the gate passed.
 
     The product is invalid after writing; the failure must say the credentials are missing, not only that
     the validation failed.
     """
-    empty = _Loader(result=xr.Dataset({"other": (("time", "y", "x"), np.zeros((1, 2, 2), np.float32))},
-                                      coords={"time": np.array(["2024-01-01"], dtype="datetime64[D]")}))
+    empty = _Loader(result=xr.Dataset(coords={"time": np.array(["2024-01-01"], dtype="datetime64[D]")}))   # no data variable
     spec = DownloaderSpec(
         name="dynamic_world", description="d", requires_auth=["earthengine"],
         outputs={"class_fractions": empty}, manifest_keys={"class_fractions": "dw_class_fractions"},

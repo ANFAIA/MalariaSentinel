@@ -146,9 +146,13 @@ def _run_daily_or_monthly(aoi, aoi_obj, out_dir, cache, years, months, spec, out
     else:
         nc_var_name = output_name.removesuffix("_salinity")
     save_product(result, path, format="nc", var_name=nc_var_name)
-    if not is_valid_product(path, "nc", var=nc_var_name):
+    # A DataArray is written under ``nc_var_name`` and must hold it. A Dataset keeps its own variables (the land-cover
+    # fractions of dynamic_world are one per class): it must hold at least one readable data variable, whatever its name.
+    expected_var = nc_var_name if isinstance(result, xr.DataArray) else None
+    if not is_valid_product(path, "nc", var=expected_var):
         path.unlink(missing_ok=True)
-        raise ValueError(_empty_product_reason(spec, path.name, f"does not hold the variable {nc_var_name!r} after writing"))
+        what = f"the variable {nc_var_name!r}" if expected_var is not None else "a data variable"
+        raise ValueError(_empty_product_reason(spec, path.name, f"does not hold {what} after writing"))
     time_dim = "time" if "time" in result.dims else "valid_time"
     t0 = str(result[time_dim].values[0])[:10]
     t1 = str(result[time_dim].values[-1])[:10]
