@@ -8,6 +8,7 @@ use crate::config::WorkspaceBridge;
 use crate::data_jobs::{self, DataJobs, Step};
 use crate::workspace::{self, WorkspaceState};
 use crate::launch_args::{self, OPTIONS_ENV};
+use crate::scenario_jobs::{self, ScenarioJobs};
 use serde_json::{json, Value};
 use std::path::Path;
 use std::sync::Arc;
@@ -174,6 +175,30 @@ fn data_years(state: tauri::State<'_, Arc<DataJobs>>, region: String) -> Value {
     state.years_default(region.trim())
 }
 
+/// `scenario_run_available {}`: `{ok, available, reason?}`: whether a scenario run can start (plan mal-ui-escenarios, sec. 9).
+#[tauri::command]
+fn scenario_run_available(state: tauri::State<'_, Arc<ScenarioJobs>>) -> Value {
+    state.available()
+}
+
+/// `scenario_run {id}`: starts the run of one scenario; the outcome comes as the `scenario-run` event.
+#[tauri::command]
+fn scenario_run(state: tauri::State<'_, Arc<ScenarioJobs>>, id: String) -> Value {
+    state.start(&id)
+}
+
+/// `scenario_overlay {}`: `{ok, report, recordings}`: the report of the last run (null when none) and the recorded ids.
+#[tauri::command]
+fn scenario_overlay(state: tauri::State<'_, Arc<ScenarioJobs>>) -> Value {
+    state.overlay()
+}
+
+/// `scenario_overlay_recording {id}`: `{ok, recording}`: the recording of the id from the overlay (null when none).
+#[tauri::command]
+fn scenario_overlay_recording(state: tauri::State<'_, Arc<ScenarioJobs>>, id: String) -> Value {
+    state.overlay_recording(&id)
+}
+
 pub fn run(context: tauri::Context<tauri::Wry>) {
     let app = tauri::Builder::default()
         .setup(|app| {
@@ -204,6 +229,7 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
                 .unwrap_or_else(|_| std::env::temp_dir().join("malariasentinel-data"));
             // the jobs and the bridge run in this folder: it must exist before the first launch (a first start has none)
             let _ = std::fs::create_dir_all(&app_dir);
+            let scenario_overlay = app_dir.join("scenarios");
             let embedded = app
                 .path()
                 .resource_dir()
@@ -231,6 +257,13 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
                 }) as data_jobs::Emit
             };
             app.manage(Arc::new(DataJobs::new(Arc::clone(&workspace), data_emit)));
+            let scenario_emit = {
+                let handle = app.handle().clone();
+                Arc::new(move |payload: Value| {
+                    let _ = handle.emit(scenario_jobs::EVENT, payload);
+                }) as data_jobs::Emit
+            };
+            app.manage(Arc::new(ScenarioJobs::new(Arc::clone(&workspace), scenario_overlay, scenario_emit)));
             let backend = Backend::new(
                 Arc::new(WorkspaceBridge {
                     workspace: Arc::clone(&workspace),
@@ -275,7 +308,11 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
             data_ingest,
             data_stop,
             data_state,
-            data_years
+            data_years,
+            scenario_run_available,
+            scenario_run,
+            scenario_overlay,
+            scenario_overlay_recording
         ])
         .build(context)
         .expect("error while building the tauri application");

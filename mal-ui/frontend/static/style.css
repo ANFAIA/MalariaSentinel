@@ -610,3 +610,45 @@ ul[aria-label="mosquitoes"] input, ul[aria-label="people"] input, ul[aria-label=
 .data-app [role="alert"] { color: #b42318; width: 100%; }
 /* the drawn geometry of the zoom (gif.ts, drawnGeometry): read by the page, not seen; accessible to a reader */
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: -1px; padding: 0; border: 0; }
+
+
+/* The Scenarios screen (mal-ui-escenarios): the blog list, and the read-only viewer with the test's sidebar */
+.scenarios-app { padding: 16px; max-width: 1200px; margin: 0 auto; }
+.scenarios-app[hidden], .scenarios-app [hidden] { display: none; }
+.scenarios-app input[type="search"] { font: inherit; width: 100%; max-width: 560px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 12px; }
+.scenario-list { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
+.scenario-list article { padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.scenario-list h3 { margin: 0 0 4px; font-size: 1.05rem; }
+.scenario-list h3 button { font: inherit; font-weight: 700; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; text-align: left; text-decoration: underline; }
+.scenario-description { margin: 0 0 8px; color: var(--muted); }
+.scenario-meta { display: flex; gap: 8px; align-items: center; margin: 0; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.scenarios-app .badge { padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); }
+.scenarios-app .badge[data-status="passed"] { color: #067647; }
+.scenarios-app .badge[data-status="failed"] { color: #b42318; }
+.scenarios-app [role="status"], .scenarios-app [role="alert"] { color: var(--muted); }
+.scenarios-app [role="alert"] { color: #b42318; }
+.viewer-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 16px; align-items: start; }
+.viewer-main { min-width: 0; }
+.viewer-main > button { font: inherit; padding: 4px 12px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); color: var(--ink); cursor: pointer; }
+.replay-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.replay-controls button { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); color: var(--ink); cursor: pointer; }
+.replay-controls button[disabled] { opacity: 0.45; cursor: default; }
+.step-indicator { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); }
+.test-info { padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.test-info h2 { margin: 2px 0 8px; font-size: 1rem; }
+.test-info .test-id { margin: 0; font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); }
+.test-info .test-text { white-space: pre-wrap; font-size: 12px; background: var(--surface-2); padding: 8px; border-radius: 6px; overflow: auto; max-height: 40vh; }
+.test-info ol { padding-left: 1.2em; font-size: 13px; }
+.test-info ol li { margin-bottom: 4px; }
+.test-info p[data-status="passed"] { color: #067647; font-weight: 700; }
+.test-info p[data-status="failed"] { color: #b42318; font-weight: 700; }
+.test-info p[data-status="not run"] { color: var(--muted); font-weight: 700; }
+/* the read-only page has no launch panel: its grid is the map and the side panel */
+.viewer-app > .layout { grid-template-columns: minmax(0, 1fr) minmax(280px, 336px); }
+@media (max-width: 1100px) {
+  .viewer-app > .layout { grid-template-columns: minmax(0, 1fr); }
+  .viewer-app > .layout .side-panel { grid-column: auto; }
+}
+@media (max-width: 720px) {
+  .viewer-layout { grid-template-columns: minmax(0, 1fr); }
+}

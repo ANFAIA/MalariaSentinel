@@ -99,7 +99,16 @@ export interface App {
   destroy(): void;
 }
 
-export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
+/** Options of the page. `readOnly` (the scenarios viewer): no launch form, no edit tools, no continue or pause, no edits
+ * of an individual, and no launch; the map, the summary, the series and the zoom stay. */
+export interface MountOptions {
+  readOnly?: boolean;
+}
+
+export function mount(doc: Document, root: HTMLElement, backend: Backend, options: MountOptions = {}): App {
+  const readOnly = options.readOnly === true;
+  /** Editing is possible in idle and paused, and never in the read-only page. */
+  const editable = (state: SimState): boolean => !readOnly && isEditable(state);
   let current: StateReply = { state: "none", day: 0, days_total: 0, options: {}, history: [], changes: [] };
   let pending: Promise<void> = Promise.resolve();
   const track = (p: Promise<void>): void => {
@@ -297,7 +306,9 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   left.append(leftToggle, leftBody);
   const centre = el(doc, "section", { class: "centre" });
   const bar = el(doc, "div", { class: "toolbar" });
-  bar.append(status, alertSlot, controls, controlsHint, editTools);
+  // read-only: the continue, pause and until controls and the edit tools are not part of the page (they stay built)
+  if (readOnly) bar.append(status, alertSlot);
+  else bar.append(status, alertSlot, controls, controlsHint, editTools);
   const mapPanel = el(doc, "div", { class: "panel map-panel" });
   // the zoom view's own controls: one checkbox per layer, and a compact legend of its symbols (shown with the detail)
   const zoomPanel = el(doc, "div", { class: "zoom-panel", hidden: true });
@@ -358,7 +369,9 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     el(doc, "h3", {}, "Changes"), changesList, changesEmpty, el(doc, "h3", {}, "Options shown"), optionsShown);
   right.append(rightToggle, rightBody);
   const layout = el(doc, "div", { class: "layout" });
-  layout.append(left, centre, right);
+  // read-only: no launch panel on the left (the launch form is not in the page; nothing can be launched)
+  if (readOnly) layout.append(centre, right);
+  else layout.append(left, centre, right);
   root.replaceChildren(header, layout);
   // the folds: open by default, and folded only by the user, for this page only (no storage). The launch form is never
   // folded by the page itself: a launch needs its fields.
@@ -397,7 +410,8 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       track(refresh());
     },
   });
-  centre.append(constants.element);
+  // its apply buttons are edits: the read-only page does not show the panel
+  if (!readOnly) centre.append(constants.element);
   // the edit controls of a listed individual (L52-L54): in idle and paused only, as the other edit tools
   const entityHooks: EntityHooks = {
     edit: (kind, id, change) => individualCommand(() => backend.editIndividual(kind, id, change)),
@@ -488,7 +502,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     status.textContent = current.state === "none" ? "No simulation" : `${current.state}: day ${current.day} of ${current.days_total}`;
     const o = offeredIn(current.state);
     setHidden(controlsHint, current.state !== "none");
-    if (!isEditable(current.state)) closeEditing();
+    if (!editable(current.state)) closeEditing();
     setOffered(continueBtn, o.continue);
     setOffered(pauseBtn, o.pause);
     setOffered(untilInput, o.until);
@@ -523,7 +537,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
 
   /** The forms and the placement frame follow the edit state (they are hidden outside idle and paused). */
   function renderEditing(): void {
-    const editing = isEditable(current.state);
+    const editing = editable(current.state);
     constantForm.hidden = !(editing && constantOpen);
     addForm.hidden = !(editing && addOpen);
     if (addCell !== null) {
@@ -553,7 +567,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
 
   /** U13: the frame of the addition is shown on the zoom while the state allows it, a cell is chosen and the view holds it. */
   function addFrameShown(): boolean {
-    return isEditable(current.state) && addOpen && addCell !== null && addHeld();
+    return editable(current.state) && addOpen && addCell !== null && addHeld();
   }
 
   function renderChanges(): void {
@@ -1200,7 +1214,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
         "data-larvae": p.larvae, "data-pupae": p.pupae, "data-search": `pool ${p.id} ${p.habitat} ${p.wet ? "wet" : "dry"}`,
       }, `pool ${p.id}: ${p.habitat}`);
       appendRemove(item, "pool", p.id);
-      if (isEditable(current.state)) item.append(poolEditors(doc, p, entityHooks));
+      if (editable(current.state)) item.append(poolEditors(doc, p, entityHooks));
       poolList.append(item);
     }
     // U9: one collapsible group per kind, open at first: the lists are the same, the groups only fold and filter
@@ -1279,8 +1293,8 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   function personItem(p: PersonEntry): HTMLElement {
     // with the state select beside it the state is shown once, by the select (N7); without it, the text gives the state
     const item = el(doc, "li", { "data-kind": "person", "data-id": p.id, "data-state": p.state, "data-search": `person ${p.id} ${p.state}` },
-      isEditable(current.state) ? `person ${p.id}` : `person ${p.id}: ${p.state}`);
-    if (isEditable(current.state)) {
+      editable(current.state) ? `person ${p.id}` : `person ${p.id}: ${p.state}`);
+    if (editable(current.state)) {
       const select = el(doc, "select", { "aria-label": "state", "data-kind": "person", "data-id": p.id });
       // the listed state is the selected option (an attribute: the page and the DOM tests agree on it)
       select.append(...PERSON_STATES.map((s) => el(doc, "option", { value: s, selected: s === p.state }, s)));
@@ -1290,13 +1304,13 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       item.append(select);
     }
     appendRemove(item, "person", p.id);
-    if (isEditable(current.state)) item.append(personMoveEditor(doc, p, entityHooks));
+    if (editable(current.state)) item.append(personMoveEditor(doc, p, entityHooks));
     return item;
   }
 
   /** The remove button of a listed individual, in idle and paused only (the edit tools' state, A4). */
   function appendRemove(item: HTMLElement, kind: string, id: number): void {
-    if (!isEditable(current.state)) return;
+    if (!editable(current.state)) return;
     const button = el(doc, "button", { type: "button", "aria-label": "remove", "data-kind": kind, "data-id": id }, `remove ${kind} ${id}`);
     button.addEventListener("click", () => track(individualCommand(() => backend.removeIndividual(kind, id))));
     item.append(button);
@@ -1313,7 +1327,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     }
     const section = el(doc, "section", { "aria-label": "individual detail", "data-kind": "mosquito", "data-id": m.id });
     section.append(el(doc, "h4", {}, `Mosquito ${m.id}`), list);
-    if (isEditable(current.state)) section.append(mosquitoEditors(doc, m, entityHooks));
+    if (editable(current.state)) section.append(mosquitoEditors(doc, m, entityHooks));
     return section;
   }
 
@@ -1696,7 +1710,8 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     renderPanels();
   }
 
-  const offUpdate = backend.onUpdate((u) => {
+  // subscribed at the end of the setup (below): a backend may call the listener at once, the page must be built by then
+  const applyUpdate = (u: SimUpdate): void => {
     current = { ...current, state: u.state, day: u.day, days_total: u.days_total, summary: u.summary, history: u.history };
     lastMap = u.map;
     lastIndividuals = u.individuals;
@@ -1722,7 +1737,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       track(applyView()); // a new simulation starts with the whole territory on the backend: send the view again
     }
     if (u.state === "failed") track(refresh()); // the failed day and reason come with get_state
-  });
+  };
 
   async function refresh(): Promise<void> {
     const s = await backend.getState();
@@ -1732,6 +1747,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
 
   // --- actions ------------------------------------------------------------------------------
   async function onLaunch(): Promise<void> {
+    if (readOnly) return;
     clearError();
     const raw: Record<string, string | boolean> = {};
     for (const [key, input] of inputs) raw[key] = input.type === "checkbox" ? input.checked : input.value;
@@ -1915,7 +1931,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     }
     stage.append(box);
     menu = { row, col, box };
-    setHidden(box.querySelector('[data-action="add"]'), !isEditable(current.state));
+    setHidden(box.querySelector('[data-action="add"]'), !editable(current.state));
     // beside the cell, inside the map: the stage's and the cell's boxes in the same coordinates
     const stageBox = boxOf(stage);
     const cellBox = boxOf(cell);
@@ -1947,7 +1963,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     }
     closeMenu(false);
     if (action === "add") {
-      if (!isEditable(current.state)) return;
+      if (!editable(current.state)) return;
       closeEditing();
       addOpen = true;
       chooseAddCell(row, col);
@@ -2069,6 +2085,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     notice.setAttribute("data-count", String(count));
   }
 
+  const offUpdate = backend.onUpdate(applyUpdate);
   renderAll();
   track(refresh());
   track(loadInitialOptions());
