@@ -6,6 +6,9 @@
 #     library from its own path), with the standard library pruned (tests, IDLE, Tk, the build configuration);
 #   * lib/python3.12/site-packages: mal_core, mal_commonlib and the dependencies they run with
 #     (mal-ui/release/python-requirements.in), every version pinned by uv.lock.
+#   * lib/python3.12/site-packages/mal_core/round_models: the trained models q of the calibration package (one JSON per
+#     species row, mal-core/config/round_models, versioned in the repository, about 24 kB): the default heuristic mode
+#     `approx` refuses to run without them, and mal_core.abm.wrapper looks for them there.
 # The data the run reads (model_constants.yaml, the AOI catalogue, GDAL and PROJ data) is not staged here: the
 # constants go with the engine (stage-engine.sh) and the GDAL and PROJ data come inside the wheels.
 #
@@ -64,6 +67,15 @@ trap 'rm -f "$CONSTRAINTS"' EXIT
   -r "$ROOT/mal-ui/release/python-requirements.in"
 # The two packages themselves, without their declared dependencies (mal-core declares pytest; the list above is the truth).
 "$UV" pip install --quiet --python "$STAGE_PY" --target "$SITE" --no-deps "$ROOT/mal-commonlib" "$ROOT/mal-core"
+
+# 3b. The trained models q (only the species files: the reports and the sweep of the calibration are not read by a run).
+mkdir -p "$SITE/mal_core/round_models"
+for f in "$ROOT"/mal-core/config/round_models/*.json; do
+  case "$(basename "$f")" in q-package-*) continue ;; esac
+  cp "$f" "$SITE/mal_core/round_models/"
+done
+[ -n "$(find "$SITE/mal_core/round_models" -name '*.json' -print -quit)" ] \
+  || { echo "error: no model q found in $ROOT/mal-core/config/round_models" >&2; exit 1; }
 
 # 4. What a run never reads: the pip of the interpreter, console scripts of the target folder, caches, test suites,
 #    C headers and Cython sources of the packages (the compiled modules are what the runs load).
@@ -144,5 +156,6 @@ fi
 
 echo "staged in $STAGE:"
 echo "  interpreter: $("$STAGE_PY" -I -c 'import sys; print(sys.version.split()[0])')"
+echo "  models q:      $(find "$SITE/mal_core/round_models" -name '*.json' | wc -l | tr -d ' ') files, $(du -sk "$SITE/mal_core/round_models" | awk '{ print $1 }') kB"
 echo "  site-packages: $(du -sk "$SITE" | awk '{ printf "%.1f MB", $1 / 1024 }')"
 echo "  whole stage:   $(du -sk "$STAGE" | awk '{ printf "%.1f MB", $1 / 1024 }')"
