@@ -178,6 +178,21 @@ class EscalaDriver:
             raise LookupError(f"{kind} {id_} is not drawn in the cell in view")
         self._click_cell_metres(hit[0]["x_m"], hit[0]["y_m"])
 
+    def reference_view(self, side_px: int = 600, width: int = 1600, height: int = 1200, timeout: float = 10.0) -> tuple[int, int]:
+        """The reference size of the view for the scale scenarios: the stage's shorter side is `side_px` px or more.
+        The window of the app is 1200x800 and its layout gives the stage 279 px there; the window is resized (WebDriver)
+        until the stage has the reference size. Used by L57 only (its bar bound is the stage's, not the page's)."""
+        self._ui._driver().set_window_size(width, height)
+        end = time.monotonic() + timeout
+        while True:
+            w_px, h_px = self.view_stage_px()
+            if min(w_px, h_px) >= side_px:
+                return w_px, h_px
+            if time.monotonic() >= end:
+                raise AssertionError(f"the stage is {w_px}x{h_px} px at window {width}x{height}: "
+                                     f"the reference view needs {side_px} px on its shorter side")
+            time.sleep(0.1)
+
     def view_stage_px(self) -> tuple[int, int]:
         """The size in px of the map's stage (`div.map-stage`): the box the window of the cell is drawn in."""
         box = self._js("const e = document.querySelector('div.map-stage'); return e ? [e.clientWidth, e.clientHeight] : null;")
