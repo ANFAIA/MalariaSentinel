@@ -63,4 +63,4 @@ test_L27_leaving_the_cell_returns_to_aggregates 0.6
 test_L17_zoom_on_3x3_holds_only_those_cells 0.6
 test_L19_moving_the_view_replaces_the_loaded_cells 0.5
 test_L20_zooming_out_returns_to_the_whole_territory 0.4
-test_L21_zoom_outside_the_map_is_clipped 0.4
+test_L21_zoom_at_the_edge_of_the_map_stays_inside_it 0.4

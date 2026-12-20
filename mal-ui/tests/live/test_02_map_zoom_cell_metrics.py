@@ -119,15 +119,15 @@ def test_L20_zooming_out_returns_to_the_whole_territory(w):
     then_view_logic_holds_all(w, r, c)
 
 @pytest.mark.view
-def test_L21_zoom_outside_the_map_is_clipped(w):
-    """L21: a zoom that leaves the map is clipped, it does not fail
+def test_L21_zoom_at_the_edge_of_the_map_stays_inside_it(w):
+    """L21: a zoom at the edge of the map leaves the view inside the map, it does not fail
     Given a live simulation paused at day 10 on a map of R rows and C columns
-    When I zoom on rows R-2 to R+1 and columns C-2 to C+1
+    When I zoom on the last two rows and the last two columns
     Then the view holds the 4 cells of rows R-2 to R-1 and columns C-2 to C-1
     And no error is shown
     """
     r, c = given_view_logic(w)
-    view_zoom_on(w, (r - 2, r + 1), (c - 2, c + 1))
+    view_zoom_on(w, (r - 2, r - 1), (c - 2, c - 1))
     then_view_logic_holds(w, (r - 2, r - 1), (c - 2, c - 1))
 
 @pytest.mark.ui

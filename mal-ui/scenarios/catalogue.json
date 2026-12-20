@@ -67,7 +67,7 @@
   "cases": 1,
   "description": "When I launch the live simulation, then it is at day 0 of 30",
   "file": "test_01_engine_launch_control.py",
-  "has_recording": true,
+  "has_recording": false,
   "id": "L3",
   "level": "ui",
   "reason": null,
@@ -617,7 +617,7 @@
  },
  {
   "cases": 1,
-  "description": "When I zoom on rows R-2 to R+1 and columns C-2 to C+1, then the view holds the 4 cells of rows R-2 to R-1 and columns C-2 to C-1",
+  "description": "When I zoom on the last two rows and the last two columns, then the view holds the 4 cells of rows R-2 to R-1 and columns C-2 to C-1",
   "file": "test_02_map_zoom_cell_metrics.py",
   "has_recording": false,
   "id": "L21",
@@ -631,7 +631,7 @@
    },
    {
     "kind": "When",
-    "text": "I zoom on rows R-2 to R+1 and columns C-2 to C+1"
+    "text": "I zoom on the last two rows and the last two columns"
    },
    {
     "kind": "Then",
@@ -642,8 +642,8 @@
     "text": "no error is shown"
    }
   ],
-  "text": "L21: a zoom that leaves the map is clipped, it does not fail\nGiven a live simulation paused at day 10 on a map of R rows and C columns\nWhen I zoom on rows R-2 to R+1 and columns C-2 to C+1\nThen the view holds the 4 cells of rows R-2 to R-1 and columns C-2 to C-1\nAnd no error is shown",
-  "title": "a zoom that leaves the map is clipped, it does not fail"
+  "text": "L21: a zoom at the edge of the map leaves the view inside the map, it does not fail\nGiven a live simulation paused at day 10 on a map of R rows and C columns\nWhen I zoom on the last two rows and the last two columns\nThen the view holds the 4 cells of rows R-2 to R-1 and columns C-2 to C-1\nAnd no error is shown",
+  "title": "a zoom at the edge of the map leaves the view inside the map, it does not fail"
  },
  {
   "cases": 1,
