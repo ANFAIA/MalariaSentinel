@@ -229,7 +229,12 @@ pub fn current_year() -> i64 {
 }
 
 /// The years a region's manifest registers: every year the periods of its time series cover, and the years of their
-/// files (a tif product is one file per year). Empty when there is no such entry.
+/// files (a tif product is one file per year; a multi-year NetCDF registers each year it holds under its own key, next
+/// to the primary file under the dataset's key, and an older manifest with only that key and its `period` is read by the
+/// period). Empty when there is no such entry.
+///
+/// A year registered is a year whose file the download keeps and does not fetch again (`mal_core.download.runner`, per
+/// year), so the field prefilled with all of them costs no network for the complete years and completes the rest.
 pub fn registered_years(manifest: &Value) -> BTreeSet<i64> {
     let mut years = BTreeSet::new();
     let Some(datasets) = manifest.get("datasets").and_then(Value::as_object) else { return years };
@@ -794,6 +799,17 @@ mod tests {
         }});
         assert_eq!(registered_years(&manifest).into_iter().collect::<Vec<_>>(), vec![2023, 2024, 2025]);
         assert!(registered_years(&json!({})).is_empty());
+    }
+
+    #[test]
+    fn a_multi_year_file_registered_year_by_year_gives_every_year() {
+        // the manifest of two runs, 2024 and 2025: the primary file under the key, one key per year
+        let manifest = json!({"datasets": {"chirps_rainfall_daily": {
+            "type": "time-series",
+            "files": {"chirps_rainfall_daily": "a_2025_2025_daily.nc", "2024": "a_2024_2024_daily.nc", "2025": "a_2025_2025_daily.nc"},
+            "period": {"start": "2025-01-01", "end": "2025-12-31"}
+        }}});
+        assert_eq!(registered_years(&manifest).into_iter().collect::<Vec<_>>(), vec![2024, 2025]);
     }
 
     #[test]

@@ -666,11 +666,12 @@ Field & Type & Meaning \\
 \code{required\_for\_abm} & bool & Copied from the loader's per-output flag
 (\code{.../manifest.py:166}). \\
 \code{files} & map & For per-year outputs, the key is the year as a string;
-for single-file outputs, the key is the dataset key itself
-(\code{.../manifest.py:176-179}). \\
+for single-file outputs, the key is the dataset key itself. A multi-year
+NetCDF has both: one key per year it holds, and the dataset key, which names
+its \emph{primary} file (Section~\ref{sec:manifest-years}). \\
 \code{variables} & list & Optional; names of the variables in the file. \\
 \code{period} & map & Optional; \code{\{"start": ..., "end": ...\}} for
-multi-year NetCDF products (\code{.../manifest.py:170}). \\
+multi-year NetCDF products; it describes the primary file. \\
 \code{license} & str & Optional; identifier from the licence registry
 (\code{.../manifest.py:172}). \\
 \code{attribution} & str & Optional; the literal credit line
@@ -686,12 +687,31 @@ One detail of that table needs spelling out. The \emph{rule} for the \code{files
 carries a year keys the entry by that year, as a string, and a write that
 carries no year keys it by the dataset's own manifest key. Which of the two
 happens is decided by the write path, not by the nature of the product: the
-multi-year NetCDF path passes no year (\code{runner.py:147-159}), the
-per-year GeoTIFF path passes one (\code{runner.py:210-222}) and the static
-path passes none (\code{runner.py:252-262}). A per-year output is therefore
-a \code{"time-series"} entry with one key per year; a multi-year NetCDF is
-a \code{"time-series"} entry with a single key; a static output is a
-\code{"static"} entry with a single key.
+multi-year NetCDF path passes no year but the list of years its data
+cover, the per-year GeoTIFF path passes one and the static path passes none.
+A per-year output is therefore a \code{"time-series"} entry with one key per
+year; a static output is a \code{"static"} entry with a single key; a
+multi-year NetCDF is the third case, described next.
+
+\subsubsection{A multi-year NetCDF registers every year it holds}
+\label{sec:manifest-years}
+
+Runs are not all of the same width: a user may fetch 2024, later 2025, later
+2024--2026. Each run writes its own file
+(\code{<aoi>\_<output>\_<start>\_<end>\_daily.nc}, over the years that were
+\emph{missing}, see Section~\ref{sec:order}), and the manifest keeps all of
+them. The entry holds one key per year, naming the file that holds that
+year, and the dataset's own key, which names the \emph{primary} file: the one
+that covers the most years (the latest registered on a tie), and the one the
+\code{period} describes. Single-file consumers (the ingest) read the primary
+file through the dataset key, as before; a consumer that asks for a year gets
+the file of that year. The years come from the file's own time axis, not from
+its name, so a source that returned no data for a requested year leaves that
+year unregistered and the next run asks for it again.
+An entry written before this rule (one file under the dataset key and a
+\code{period}) is read as holding every year of its \code{period}: its keys
+are completed the first time a file is registered next to it, and nothing has
+to be migrated by hand.
 
 An entry taken from the real Ghana manifest
 (\code{data/ghana/manifest.json}) reads, for the ERA5 daily temperature:
@@ -789,7 +809,8 @@ It does the following:
 
 \begin{enumerate}
 \item For every dataset entry with a \code{period} \emph{and} a requested
-year list, it checks that the period covers each requested year, and that at
+year list, it checks that each requested year is covered by the period or is
+registered under its own year key with its file on disk, and that at
 least one declared file exists
 (\code{.../manifest.py:205-225}).
 \item For every other entry, it checks that each declared file exists under
@@ -922,6 +943,7 @@ run_download(aoi, datasets, outputs, years, months, output_dir, cache_dir):
                 if profile_mode and spec.abm_default_outputs is not None
                         and output_name not in spec.abm_default_outputs: continue
                 if output is present and valid: record(output, present); continue
+                    # time series: per year; only the years not registered-and-valid are fetched
                 if a credential the spec needs is missing: record(output, failed, cause); continue
                 if spec.is_time_series:
                     # no years here: the refusal above has stopped the run
@@ -986,7 +1008,15 @@ whose every declared file exists --- possibly an incomplete data set, but
 never a manifest pointing at a missing file.
 \item \textbf{Present outputs are not fetched again.} An output whose files
 are valid and registered in the manifest is \emph{present} and is skipped
-(Section~\ref{sec:result}); the others are fetched again.
+(Section~\ref{sec:result}); the others are fetched again. For a time series
+the check is per year and per file: each requested year must be registered and
+its file valid, and only the years that are not are fetched. A run repeated
+with years already present and valid fetches nothing and exits 0. A valid
+multi-year NetCDF that follows the naming convention and is on disk but not
+registered (a manifest from before every year was registered) is adopted by
+the download stage: its years are read from its time axis and registered. This
+is the one place where a conventional name is looked at, and it is the
+download's own, not a consumer's (Section~\ref{sec:slots}).
 \item \textbf{The output directory is created before any credential check}
 (\code{runner.py:92-93}), so a run that skips everything still leaves an
 empty \code{data/<aoi>/}.

@@ -106,7 +106,8 @@ def test_runner_monthly_nc_branch(tmp_path, monkeypatch):
     entry = manifest["datasets"]["smap_salinity"]
     assert entry["format"] == "nc"
     assert entry["period"] == {"start": "2024-01-01", "end": "2025-06-01"}
-    assert list(entry["files"].values()) == ["ghana_salinity_2024_2025_monthly.nc"]
+    # one file under the dataset's key, and each year it holds registered under its own key
+    assert entry["files"] == {k: "ghana_salinity_2024_2025_monthly.nc" for k in ("smap_salinity", "2024", "2025")}
 
     with xr.open_dataset(out) as ds:
         assert "salinity" in ds

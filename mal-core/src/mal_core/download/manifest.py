@@ -118,6 +118,24 @@ def resolve_dataset_file(
     return path
 
 
+def registered_years(entry: dict) -> dict[int, str]:
+    """The years a time-series entry registers, as ``{year: file name}``.
+
+    Year keys (``files["2024"]``) are read as they are. An entry written before
+    the manifest registered every year (one file under the dataset's own key and
+    its ``period``) is read tolerantly: the primary file is taken to hold every
+    year of the ``period``, unless year keys already name it.
+    """
+    files = entry.get("files", {})
+    out = {int(k): v for k, v in files.items() if str(k).isdigit()}
+    primary = next((v for k, v in files.items() if not str(k).isdigit()), None)
+    period = entry.get("period") or {}
+    if primary and primary not in out.values() and period.get("start") and period.get("end"):
+        for y in range(int(period["start"][:4]), int(period["end"][:4]) + 1):
+            out.setdefault(y, primary)
+    return out
+
+
 def update_dataset(
     aoi: str,
     dataset_name: str,
@@ -133,6 +151,7 @@ def update_dataset(
     attribution: str | None = None,
     version: str | None = None,
     contract_version: str | None = None,
+    covers: list[int] | None = None,
     data_root: Path | None = None,
 ) -> Path:
     """Update a specific dataset entry in the manifest.
@@ -157,6 +176,14 @@ def update_dataset(
         contract_version: contract version the file was written under
             (e.g. the 100 m artefact, ``contracts.habitat``); None leaves
             the existing value untouched.
+        covers: for a multi-year NetCDF written without ``year``, the years
+            whose data the file holds. Each year is registered under its own
+            key (``files["2024"] = filename``), so an entry can hold several
+            files, one or more per year range, and a re-run can tell which
+            years are present. The key of the dataset itself keeps naming the
+            *primary* file, the one single-file consumers read: the file that
+            covers the most years (the latest registered one on a tie), and
+            ``period`` describes that file.
     """
     root = data_root or DATA_ROOT
     path = root / aoi / "manifest.json"
@@ -176,8 +203,6 @@ def update_dataset(
     ds["required_for_abm"] = required_for_abm
     if variables:
         ds["variables"] = variables
-    if period:
-        ds["period"] = period
     if license:
         ds["license"] = license
     if attribution:
@@ -187,10 +212,29 @@ def update_dataset(
     if contract_version:
         ds["contract_version"] = contract_version
 
+    files = ds.setdefault("files", {})
     if year:
-        ds.setdefault("files", {})[str(year)] = filename
+        if period:
+            ds["period"] = period
+        files[str(year)] = filename
+    elif covers:
+        # A multi-year file: the primary keeps the widest coverage (the latest on a tie).
+        legacy = registered_years(ds)  # an old single-file entry becomes year keys here
+        for y, name in legacy.items():
+            files.setdefault(str(y), name)
+        old_primary = files.get(dataset_name)
+        old_cover = sum(1 for name in legacy.values() if name == old_primary)
+        if old_primary == filename or old_primary is None or len(set(covers)) >= old_cover:
+            files.pop(dataset_name, None)
+            ds["files"] = files = {dataset_name: filename, **files}
+            if period:
+                ds["period"] = period
+        for y in covers:
+            files[str(y)] = filename
     else:
-        ds.setdefault("files", {})[dataset_name] = filename
+        if period:
+            ds["period"] = period
+        files[dataset_name] = filename
 
     all_files = []
     for d in manifest.get("datasets", {}).values():
@@ -225,8 +269,11 @@ def validate_completeness(
             if period_start and period_end:
                 start_year = int(period_start[:4])
                 end_year = int(period_end[:4])
+                registered = registered_years(ds)
                 for y in years:
-                    if y < start_year or y > end_year:
+                    if (y < start_year or y > end_year) and not (
+                        y in registered and (data_dir / registered[y]).exists()
+                    ):
                         missing.append(
                             f"{ds_name}: period {period_start}..{period_end} "
                             f"does not cover year {y}"
@@ -268,4 +315,4 @@ def get_dataset_files(
     if year:
         fname = ds.get("files", {}).get(str(year))
         return [data_dir / fname] if fname else []
-    return [data_dir / f for f in ds.get("files", {}).values()]
+    return [data_dir / f for f in dict.fromkeys(ds.get("files", {}).values())]

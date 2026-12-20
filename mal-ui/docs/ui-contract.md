@@ -388,6 +388,14 @@ Decisión del autor (2026-12-19): la descarga pide `--years`. Escenario `DA18` d
 * **`not_requested` retirado**: el estado de ítem `not_requested` (§6.4 y §6.5) ya no se produce. Una serie temporal sin
   `--years` no se pide: la descarga se rechaza antes de empezar. El texto de §6.4 y §6.5 se deja tal cual (solo añadimos).
 
+### 6.7 Nota de 2026-12-20: los años registrados son los años por fichero (solo añade)
+
+La descarga registra ahora **cada año** de una serie temporal multianual en el manifiesto (una clave de año por fichero, junto a
+la clave del dataset, que nombra el fichero principal; ver `docs/concepts/download`), y repetir una descarga con años ya
+presentes y válidos no descarga nada. Consecuencia para `data_years` (sin cambio de contrato ni de código en la pantalla): los
+años que prerrellenan `years` siguen siendo todos los que el manifiesto registra, y ya no provocan re-descargas de los años
+completos; solo se descargan los que falten. `DA14`–`DA18` no cambian.
+
 ## Nota de paleta (colores de la simulación, 2026-12)
 
 Los colores de la simulación son Okabe-Ito (Trubetskoy solo para cinco categorías de la vista de zoom); su

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +19,7 @@ from mal_commonlib.data.download_files import is_valid_product, remove_orphan_pa
 
 from .catalog import load_local_manifest
 from .registry import DownloaderSpec, discover_downloaders
-from .manifest import update_dataset
+from .manifest import registered_years, update_dataset
 from .writer import save_product
 
 log = logging.getLogger(__name__)
@@ -99,6 +100,51 @@ def _present(out_dir: Path, path: Path, kind: str, manifest_key: str, file_key: 
     return registered and is_valid_product(path, kind)
 
 
+def _nc_years(path: Path) -> list[int]:
+    """The years of a NetCDF's time axis (``time`` or ``valid_time``); the years of its name when it has none."""
+    try:
+        with xr.open_dataset(path) as ds:
+            for dim in ("time", "valid_time"):
+                if dim in ds.coords:
+                    return sorted({int(y) for y in ds[dim].dt.year.values})
+    except Exception:  # unreadable: the name is all that is left
+        pass
+    m = re.search(r"_(\d{4})_(\d{4})_(?:daily|monthly)\.nc$", path.name)
+    return list(range(int(m.group(1)), int(m.group(2)) + 1)) if m else []
+
+
+def _years_on_disk(aoi: str, spec: DownloaderSpec, output_name: str, out_dir: Path, fmt: str) -> set[int]:
+    """The requested-years bookkeeping of a multi-year NetCDF output: the years whose file is registered and valid.
+
+    A file that follows the naming convention (``<aoi>_<product>_<start>_<end>_<daily|monthly>.nc``), is valid and
+    is not registered yet (a manifest written when only the last run's file was kept) is adopted: its years are
+    read from its time axis and registered, so what is on disk and complete is not downloaded again.
+    """
+    key = spec.manifest_keys[output_name]
+    suffix = "daily" if fmt == "daily" else "monthly"
+    entry = load_local_manifest(out_dir).get(key, {})
+    registered = registered_years(entry)
+    valid: dict[str, bool] = {}
+
+    def ok(name: str) -> bool:
+        if name not in valid:
+            valid[name] = is_valid_product(out_dir / name, "nc")
+        return valid[name]
+
+    have = {y for y, name in registered.items() if ok(name)}
+    known = set(registered.values())
+    pattern = re.compile(rf"^{re.escape(aoi)}_{re.escape(output_name)}_\d{{4}}_\d{{4}}_{suffix}\.nc$")
+    for path in sorted(out_dir.glob(f"{aoi}_{output_name}_*_{suffix}.nc")):
+        if path.name in known or not pattern.match(path.name) or not ok(path.name):
+            continue
+        years = _nc_years(path)
+        if years:
+            _register(aoi, spec, output_name, None, path, out_dir, type="time-series", format="nc", covers=years,
+                      required_for_abm=bool(entry.get("required_for_abm", False)))
+            have.update(years)
+    return have
+
+
 def _register(aoi: str, spec: DownloaderSpec, output_name: str, file_key: str | None, path: Path, out_dir: Path, **meta) -> None:
     update_dataset(
         aoi,
@@ -170,12 +216,21 @@ def time_series_requested(
 
 def _run_daily_or_monthly(aoi, aoi_obj, out_dir, cache, years, months, spec, output_name, func, fmt, required) -> dict:
     key = spec.manifest_keys[output_name]
+    # Present is decided per year: every requested year must be registered and its file valid. Only the years that
+    # are not are downloaded, so repeating a run, or asking for a range of years already fetched one by one,
+    # fetches nothing.
+    have = _years_on_disk(aoi, spec, output_name, out_dir, fmt)
+    years = sorted(set(years))
+    todo = [y for y in years if y not in have]
+    if not todo:
+        entry = load_local_manifest(out_dir).get(key, {})
+        names = registered_years(entry)
+        return {"status": "present", "files": list(dict.fromkeys(names[y] for y in years))}
+    years = todo
     if fmt == "daily":
         path = _standard_path_daily(aoi, output_name, min(years), max(years), data_dir=out_dir)
     else:
         path = _standard_path_monthly_nc(aoi, output_name, min(years), max(years), data_dir=out_dir)
-    if _present(out_dir, path, "nc", key, key):
-        return {"status": "present", "files": [path.name]}
     if (missing := _missing_credentials(spec)) is not None:
         return missing
 
@@ -200,8 +255,9 @@ def _run_daily_or_monthly(aoi, aoi_obj, out_dir, cache, years, months, spec, out
     time_dim = "time" if "time" in result.dims else "valid_time"
     t0 = str(result[time_dim].values[0])[:10]
     t1 = str(result[time_dim].values[-1])[:10]
+    covers = sorted({int(y) for y in result[time_dim].dt.year.values}) or years
     _register(aoi, spec, output_name, None, path, out_dir,
-              type="time-series", required_for_abm=required, format="nc",
+              type="time-series", required_for_abm=required, format="nc", covers=covers,
               period={"start": t0, "end": t1}, version=(spec.versions or {}).get(output_name))
     log.info("    %s NC → %s (period %s to %s)", fmt, path.name, t0, t1)
     return {"status": "downloaded", "files": [path.name]}
