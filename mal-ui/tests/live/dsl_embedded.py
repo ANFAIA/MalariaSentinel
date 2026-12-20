@@ -64,3 +64,8 @@ def then_job_state_is(w, state, within=60):
     except TimeoutError as exc:
         lines = [t for t, _ in w.ui.log_lines_with_arrival(timeout=0)]
         raise TimeoutError(f"{exc}; log: {lines[-12:]}") from None
+
+
+def then_no_error_shown(w):
+    """No error on the page; a shown error names its reason (for the report of the scenario)."""
+    assert not w.ui.error_shown(), f"the page shows an error: {w.ui.reason()!r}"

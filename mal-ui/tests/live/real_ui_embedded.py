@@ -7,9 +7,9 @@ scenarios stay as they are. The embedded Python exists only in an installed appl
 mal-ui/release/stage-python.sh); the Linux container does not have one yet (mal-ui/README.md, section Release).
 """
 import json
+import os
+import shutil
 from pathlib import Path
-
-import data_fixtures
 
 
 def user_data_root(ui) -> str:
@@ -20,9 +20,15 @@ def user_data_root(ui) -> str:
 
 
 def seed_present_region_in(root: str, region: str) -> None:
-    """The region's product already on disk in `root`, registered in its manifest (as an earlier download leaves it).
-    `data_fixtures.seed_present_region` takes the workspace folder, whose data folder is `<workspace>/data`."""
-    data_fixtures.seed_present_region(Path(root).parent, region)
+    """The region's data already present and valid in `root` (DA14-DA16: "present and valid in the data folder of the
+    user"): a copy of the region's folder of the real data (MAL_UI_DATA_SRC, the `/data` mount of the container), with its
+    manifest and every file the manifest registers. Nothing is downloaded: the download finds every file present."""
+    src = Path(os.environ.get("MAL_UI_DATA_SRC", "/data")) / region
+    if not (src / "manifest.json").is_file():
+        raise FileNotFoundError(f"the region {region} is not in the real data ({src}): no valid data to seed")
+    dest = Path(root) / region
+    shutil.copytree(src, dest, symlinks=False, dirs_exist_ok=True)
+
 
 
 def region_ready_in(root: str, region: str) -> bool:
