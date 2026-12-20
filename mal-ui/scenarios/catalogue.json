@@ -67,7 +67,7 @@
   "cases": 1,
   "description": "When I launch the live simulation, then it is at day 0 of 30",
   "file": "test_01_engine_launch_control.py",
-  "has_recording": false,
+  "has_recording": true,
   "id": "L3",
   "level": "ui",
   "reason": null,
@@ -386,8 +386,8 @@
   "has_recording": false,
   "id": "L13",
   "level": "ui",
-  "reason": null,
-  "status": "passed",
+  "reason": "AssertionError",
+  "status": "failed",
   "steps": [
    {
     "kind": "Given",
@@ -532,8 +532,8 @@
   "has_recording": false,
   "id": "L18",
   "level": "ui",
-  "reason": null,
-  "status": "passed",
+  "reason": "selenium.common.exceptions.NoSuchElementException: Message: ; For documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#no-such-element-exception",
+  "status": "failed",
   "steps": [
    {
     "kind": "Given",
@@ -652,8 +652,8 @@
   "has_recording": false,
   "id": "L22",
   "level": "ui",
-  "reason": null,
-  "status": "passed",
+  "reason": "selenium.common.exceptions.NoSuchElementException: Message: ; For documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#no-such-element-exception",
+  "status": "failed",
   "steps": [
    {
     "kind": "Given",
@@ -724,8 +724,8 @@
   "has_recording": false,
   "id": "L24",
   "level": "ui",
-  "reason": null,
-  "status": "passed",
+  "reason": "AssertionError",
+  "status": "failed",
   "steps": [
    {
     "kind": "Given",
@@ -970,8 +970,8 @@
   "has_recording": false,
   "id": "L33",
   "level": "ui",
-  "reason": null,
-  "status": "passed",
+  "reason": "AssertionError",
+  "status": "failed",
   "steps": [
    {
     "kind": "Given",
@@ -1090,8 +1090,8 @@
   "has_recording": false,
   "id": "L37",
   "level": "ui",
-  "reason": null,
-  "status": "passed",
+  "reason": "AssertionError",
+  "status": "failed",
   "steps": [
    {
     "kind": "Given",
@@ -1176,8 +1176,8 @@
   "has_recording": false,
   "id": "L40",
   "level": "ui",
-  "reason": null,
-  "status": "passed",
+  "reason": "AssertionError",
+  "status": "failed",
   "steps": [
    {
     "kind": "Given",
@@ -1210,8 +1210,8 @@
   "has_recording": false,
   "id": "L41",
   "level": "ui",
-  "reason": null,
-  "status": "passed",
+  "reason": "AssertionError: pool: 241 listed, expected 242",
+  "status": "failed",
   "steps": [
    {
     "kind": "Given",
@@ -1236,8 +1236,8 @@
   "has_recording": false,
   "id": "L42",
   "level": "ui",
-  "reason": null,
-  "status": "passed",
+  "reason": "AssertionError: assert 1 == 2\n +  where 1 = len([{'day': 12, 'kind': 'constant', 'target': 'species.active.male_daily_survival', 'value': 0.5}])",
+  "status": "failed",
   "steps": [
    {
     "kind": "Given",
@@ -1270,8 +1270,8 @@
   "has_recording": false,
   "id": "L43",
   "level": "ui",
-  "reason": null,
-  "status": "passed",
+  "reason": "AssertionError: reason '', expected 'population limit exceeded'",
+  "status": "failed",
   "steps": [
    {
     "kind": "Given",
@@ -1372,8 +1372,8 @@
   "has_recording": false,
   "id": "L46",
   "level": "ui",
-  "reason": null,
-  "status": "passed",
+  "reason": "AssertionError: reason '', expected 'population limit exceeded'",
+  "status": "failed",
   "steps": [
    {
     "kind": "Given",
@@ -1560,8 +1560,8 @@
   "has_recording": false,
   "id": "L53",
   "level": "ui",
-  "reason": null,
-  "status": "passed",
+  "reason": "AssertionError",
+  "status": "failed",
   "steps": [
    {
     "kind": "Given",
@@ -1590,8 +1590,8 @@
   "has_recording": false,
   "id": "L54",
   "level": "ui",
-  "reason": null,
-  "status": "passed",
+  "reason": "AssertionError",
+  "status": "failed",
   "steps": [
    {
     "kind": "Given",
@@ -1651,7 +1651,7 @@
   "id": "L56",
   "level": "ui",
   "reason": null,
-  "status": "not run",
+  "status": "passed",
   "steps": [
    {
     "kind": "Given",
@@ -1679,21 +1679,17 @@
  },
  {
   "cases": 1,
-  "description": "When I open the metric zoom of that cell, then the page shows a window of the cell, with its side in metres",
+  "description": "a live simulation paused at day 10 with one cell in view",
   "file": "test_08_escala.py",
   "has_recording": false,
   "id": "L57",
   "level": "ui",
-  "reason": null,
-  "status": "not run",
+  "reason": "TimeoutError: the metric window stayed at 500 m after one notch of the wheel",
+  "status": "failed",
   "steps": [
    {
     "kind": "Given",
     "text": "a live simulation paused at day 10 with one cell in view"
-   },
-   {
-    "kind": "When",
-    "text": "I open the metric zoom of that cell"
    },
    {
     "kind": "Then",
@@ -1701,29 +1697,29 @@
    },
    {
     "kind": "And",
-    "text": "the scale bar is 200 m or less for the whole cell and 100 m or less after one zoom in"
+    "text": "tras ampliar, los metros por píxel de la escala son menores (la mitad con un zoom de rueda) y la longitud en pantalla de la barra corresponde a esa escala (con el redondeo de la barra)"
    },
    {
     "kind": "And",
-    "text": "when I zoom in again the scale bar is shorter"
+    "text": "when I zoom in again the metres per pixel are smaller again, with the same correspondence"
    },
    {
     "kind": "And",
     "text": "Escape goes back to the whole cell"
    }
   ],
-  "text": "L57: al ampliar dentro de la celda la escala cambia, y el zoom métrico muestra la celda a su tamaño real\nGiven a live simulation paused at day 10 with one cell in view\nWhen I open the metric zoom of that cell\nThen the page shows a window of the cell, with its side in metres\nAnd the scale bar is 200 m or less for the whole cell and 100 m or less after one zoom in\nAnd when I zoom in again the scale bar is shorter\nAnd Escape goes back to the whole cell",
+  "text": "L57: al ampliar dentro de la celda la escala cambia, y el zoom métrico muestra la celda a su tamaño real\nGiven a live simulation paused at day 10 with one cell in view\nThen the page shows a window of the cell, with its side in metres\nAnd tras ampliar, los metros por píxel de la escala son menores (la mitad con un zoom de rueda) y la longitud en pantalla de la barra corresponde a esa escala (con el redondeo de la barra)\nAnd when I zoom in again the metres per pixel are smaller again, with the same correspondence\nAnd Escape goes back to the whole cell",
   "title": "al ampliar dentro de la celda la escala cambia, y el zoom métrico muestra la celda a su tamaño real"
  },
  {
   "cases": 1,
-  "description": "When I open the metric zoom of that cell, then the swarm's radius and its capture zone are drawn to scale",
+  "description": "When I open the metric zoom of that cell at a window of 16 m or less, then the swarm's radius and its capture zone are drawn to scale",
   "file": "test_08_escala.py",
   "has_recording": false,
   "id": "L58",
   "level": "ui",
-  "reason": null,
-  "status": "not run",
+  "reason": "TimeoutError: the metric window stayed at 500 m after one notch of the wheel",
+  "status": "failed",
   "steps": [
    {
     "kind": "Given",
@@ -1731,7 +1727,7 @@
    },
    {
     "kind": "When",
-    "text": "I open the metric zoom of that cell"
+    "text": "I open the metric zoom of that cell at a window of 16 m or less"
    },
    {
     "kind": "Then",
@@ -1746,18 +1742,18 @@
     "text": "the legend says that the spread of the males is illustrative"
    }
   ],
-  "text": "L58: los machos de un enjambre aparecen dentro de su radio configurado, y el dibujo lo dice\nGiven a live simulation paused at day 10 with a swarm site in one cell and males in it\nWhen I open the metric zoom of that cell\nThen the swarm's radius and its capture zone are drawn to scale\nAnd every male of the swarm is drawn inside the radius of the swarm of the configuration\nAnd the legend says that the spread of the males is illustrative",
+  "text": "L58: los machos de un enjambre aparecen dentro de su radio configurado, y el dibujo lo dice\nGiven a live simulation paused at day 10 with a swarm site in one cell and males in it\nWhen I open the metric zoom of that cell at a window of 16 m or less\nThen the swarm's radius and its capture zone are drawn to scale\nAnd every male of the swarm is drawn inside the radius of the swarm of the configuration\nAnd the legend says that the spread of the males is illustrative",
   "title": "los machos de un enjambre aparecen dentro de su radio configurado, y el dibujo lo dice"
  },
  {
   "cases": 1,
-  "description": "When I open the metric zoom of that cell at a window of 12 m, then the pool is drawn as a circle whose area is 25 m2 at the scale of the bar",
+  "description": "When I open the metric zoom of that cell at a window of 16 m or less, then the pool is drawn as a circle whose area is 25 m2 at the scale of the bar",
   "file": "test_08_escala.py",
   "has_recording": false,
   "id": "L59",
   "level": "ui",
-  "reason": null,
-  "status": "not run",
+  "reason": "AssertionError: the page did not list the pool added",
+  "status": "failed",
   "steps": [
    {
     "kind": "Given",
@@ -1765,7 +1761,7 @@
    },
    {
     "kind": "When",
-    "text": "I open the metric zoom of that cell at a window of 12 m"
+    "text": "I open the metric zoom of that cell at a window of 16 m or less"
    },
    {
     "kind": "Then",
@@ -1776,18 +1772,18 @@
     "text": "the legend says once that the symbols are enlarged and that the scale is the bar's"
    }
   ],
-  "text": "L59: el tamaño de una charca corresponde a su área, y los símbolos ampliados lo dicen\nGiven a live simulation paused at day 10 with a pool of 25 m2 in one cell\nWhen I open the metric zoom of that cell at a window of 12 m\nThen the pool is drawn as a circle whose area is 25 m2 at the scale of the bar\nAnd the legend says once that the symbols are enlarged and that the scale is the bar's",
+  "text": "L59: el tamaño de una charca corresponde a su área, y los símbolos ampliados lo dicen\nGiven a live simulation paused at day 10 with a pool of 25 m2 in one cell\nWhen I open the metric zoom of that cell at a window of 16 m or less\nThen the pool is drawn as a circle whose area is 25 m2 at the scale of the bar\nAnd the legend says once that the symbols are enlarged and that the scale is the bar's",
   "title": "el tamaño de una charca corresponde a su área, y los símbolos ampliados lo dicen"
  },
  {
   "cases": 1,
-  "description": "When I open the metric zoom of that cell and zoom in, then the mosquito is chosen, and its detail opens",
+  "description": "When I zoom in on that cell, then the mosquito is chosen, and its detail opens",
   "file": "test_08_escala.py",
   "has_recording": false,
   "id": "L60",
   "level": "ui",
-  "reason": null,
-  "status": "not run",
+  "reason": "AssertionError: the page did not list the mosquito added",
+  "status": "failed",
   "steps": [
    {
     "kind": "Given",
@@ -1795,7 +1791,7 @@
    },
    {
     "kind": "When",
-    "text": "I open the metric zoom of that cell and zoom in"
+    "text": "I zoom in on that cell"
    },
    {
     "kind": "And",
@@ -1810,18 +1806,18 @@
     "text": "a click on an empty spot of the cell is the cell's click, with its menu"
    }
   ],
-  "text": "L60: el clic y la selección siguen funcionando con el zoom métrico\nGiven a live simulation paused at day 10 with one cell in view and a mosquito drawn in it\nWhen I open the metric zoom of that cell and zoom in\nAnd I click on that mosquito\nThen the mosquito is chosen, and its detail opens\nAnd a click on an empty spot of the cell is the cell's click, with its menu",
+  "text": "L60: el clic y la selección siguen funcionando con el zoom métrico\nGiven a live simulation paused at day 10 with one cell in view and a mosquito drawn in it\nWhen I zoom in on that cell\nAnd I click on that mosquito\nThen the mosquito is chosen, and its detail opens\nAnd a click on an empty spot of the cell is the cell's click, with its menu",
   "title": "el clic y la selección siguen funcionando con el zoom métrico"
  },
  {
   "cases": 1,
-  "description": "When I zoom to a range of two or more cells, then the metric zoom is gone, and its controls are not offered",
+  "description": "When I zoom to a range of two or more cells, then the metric zoom is gone, and the window is not shown",
   "file": "test_08_escala.py",
   "has_recording": false,
   "id": "L61",
   "level": "ui",
-  "reason": null,
-  "status": "not run",
+  "reason": "selenium.common.exceptions.NoSuchElementException: Message: ; For documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#no-such-element-exception",
+  "status": "failed",
   "steps": [
    {
     "kind": "Given",
@@ -1833,11 +1829,237 @@
    },
    {
     "kind": "Then",
-    "text": "the metric zoom is gone, and its controls are not offered"
+    "text": "the metric zoom is gone, and the window is not shown"
    }
   ],
-  "text": "L61: el zoom métrico solo existe con una celda, y se sale con cualquier otro zoom\nGiven a live simulation paused at day 10 with one cell in view and the metric zoom on\nWhen I zoom to a range of two or more cells\nThen the metric zoom is gone, and its controls are not offered",
+  "text": "L61: el zoom métrico solo existe con una celda, y se sale con cualquier otro zoom\nGiven a live simulation paused at day 10 with one cell in view and the metric zoom on\nWhen I zoom to a range of two or more cells\nThen the metric zoom is gone, and the window is not shown",
   "title": "el zoom métrico solo existe con una celda, y se sale con cualquier otro zoom"
+ },
+ {
+  "cases": 1,
+  "description": "When I turn the mouse wheel up one notch with the pointer over the cell (1, 1), then the view holds half its rows and half its columns, rounded up, and the cell (1, 1) is among them",
+  "file": "test_09_mapa_controles.py",
+  "has_recording": false,
+  "id": "L62",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10 with the whole territory in view"
+   },
+   {
+    "kind": "When",
+    "text": "I turn the mouse wheel up one notch with the pointer over the cell (1, 1)"
+   },
+   {
+    "kind": "Then",
+    "text": "the view holds half its rows and half its columns, rounded up, and the cell (1, 1) is among them"
+   },
+   {
+    "kind": "When",
+    "text": "I turn the mouse wheel down one notch with the pointer over the cell (1, 1)"
+   },
+   {
+    "kind": "Then",
+    "text": "the view holds the whole territory"
+   }
+  ],
+  "text": "L62: la rueda acerca y aleja la vista por mitades, centrada en el puntero\nGiven a live simulation paused at day 10 with the whole territory in view\nWhen I turn the mouse wheel up one notch with the pointer over the cell (1, 1)\nThen the view holds half its rows and half its columns, rounded up, and the cell (1, 1) is among them\nWhen I turn the mouse wheel down one notch with the pointer over the cell (1, 1)\nThen the view holds the whole territory",
+  "title": "la rueda acerca y aleja la vista por mitades, centrada en el puntero"
+ },
+ {
+  "cases": 1,
+  "description": "When I turn the mouse wheel up one notch with the pointer a quarter of the way across and down that cell, then the window is half the side of the cell",
+  "file": "test_09_mapa_controles.py",
+  "has_recording": false,
+  "id": "L63",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10 with one cell in view"
+   },
+   {
+    "kind": "When",
+    "text": "I turn the mouse wheel up one notch with the pointer a quarter of the way across and down that cell"
+   },
+   {
+    "kind": "Then",
+    "text": "the window is half the side of the cell"
+   },
+   {
+    "kind": "And",
+    "text": "its north-west corner is an eighth of the cell's side east and south, so the point under the pointer stays under it"
+   }
+  ],
+  "text": "L63: la rueda sobre una celda abre su ventana métrica a media escala, y el punto bajo el puntero queda bajo él\nGiven a live simulation paused at day 10 with one cell in view\nWhen I turn the mouse wheel up one notch with the pointer a quarter of the way across and down that cell\nThen the window is half the side of the cell\nAnd its north-west corner is an eighth of the cell's side east and south, so the point under the pointer stays under it",
+  "title": "la rueda sobre una celda abre su ventana métrica a media escala, y el punto bajo el puntero queda bajo él"
+ },
+ {
+  "cases": 1,
+  "description": "When I drag the map by one cell to the west, then the view holds the cells from row 2 to 3 and column 6 to 7",
+  "file": "test_09_mapa_controles.py",
+  "has_recording": false,
+  "id": "L64",
+  "level": "ui",
+  "reason": "selenium.common.exceptions.NoSuchElementException: Message: ; For documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#no-such-element-exception",
+  "status": "failed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10, zoomed on the cells from row 2 to 3 and column 5 to 6"
+   },
+   {
+    "kind": "When",
+    "text": "I drag the map by one cell to the west"
+   },
+   {
+    "kind": "Then",
+    "text": "the view holds the cells from row 2 to 3 and column 6 to 7"
+   },
+   {
+    "kind": "And",
+    "text": "no cell menu is open"
+   }
+  ],
+  "text": "L64: arrastrar el mapa mueve las celdas, y el arrastre no abre el menú de una celda\nGiven a live simulation paused at day 10, zoomed on the cells from row 2 to 3 and column 5 to 6\nWhen I drag the map by one cell to the west\nThen the view holds the cells from row 2 to 3 and column 6 to 7\nAnd no cell menu is open",
+  "title": "arrastrar el mapa mueve las celdas, y el arrastre no abre el menú de una celda"
+ },
+ {
+  "cases": 1,
+  "description": "When I drag the window 100 m to the east, then the window's north-west corner is 100 m further east, at the same south",
+  "file": "test_09_mapa_controles.py",
+  "has_recording": false,
+  "id": "L65",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10 with one cell in view and its metric window at half the cell's side"
+   },
+   {
+    "kind": "When",
+    "text": "I drag the window 100 m to the east"
+   },
+   {
+    "kind": "Then",
+    "text": "the window's north-west corner is 100 m further east, at the same south"
+   },
+   {
+    "kind": "And",
+    "text": "no cell menu is open"
+   }
+  ],
+  "text": "L65: arrastrar la ventana métrica la mueve con el puntero, y el arrastre no elige individuos ni abre el menú\nGiven a live simulation paused at day 10 with one cell in view and its metric window at half the cell's side\nWhen I drag the window 100 m to the east\nThen the window's north-west corner is 100 m further east, at the same south\nAnd no cell menu is open",
+  "title": "arrastrar la ventana métrica la mueve con el puntero, y el arrastre no elige individuos ni abre el menú"
+ },
+ {
+  "cases": 1,
+  "description": "When I click on the cell (2, 5) without moving the pointer, then the menu of that cell is open",
+  "file": "test_09_mapa_controles.py",
+  "has_recording": false,
+  "id": "L66",
+  "level": "ui",
+  "reason": "TimeoutError: timed out after 300 s waiting for the view (2, 3) x (5, 6)",
+  "status": "failed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10, zoomed on the cells from row 2 to 3 and column 5 to 6"
+   },
+   {
+    "kind": "When",
+    "text": "I click on the cell (2, 5) without moving the pointer"
+   },
+   {
+    "kind": "Then",
+    "text": "the menu of that cell is open"
+   },
+   {
+    "kind": "And",
+    "text": "the view is unchanged"
+   }
+  ],
+  "text": "L66: un clic sin arrastre sigue siendo el clic de la celda, y abre su menú\nGiven a live simulation paused at day 10, zoomed on the cells from row 2 to 3 and column 5 to 6\nWhen I click on the cell (2, 5) without moving the pointer\nThen the menu of that cell is open\nAnd the view is unchanged",
+  "title": "un clic sin arrastre sigue siendo el clic de la celda, y abre su menú"
+ },
+ {
+  "cases": 1,
+  "description": "When I press +, then the window is a quarter of the cell's side, centred where it was: its north-west corner is three eighths of the cell's side east and south",
+  "file": "test_09_mapa_controles.py",
+  "has_recording": false,
+  "id": "L67",
+  "level": "ui",
+  "reason": "selenium.common.exceptions.MoveTargetOutOfBoundsException: Message:",
+  "status": "failed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10 with one cell in view and its metric window at half the cell's side"
+   },
+   {
+    "kind": "When",
+    "text": "I press +"
+   },
+   {
+    "kind": "Then",
+    "text": "the window is a quarter of the cell's side, centred where it was: its north-west corner is three eighths of the cell's side east and south"
+   },
+   {
+    "kind": "When",
+    "text": "I press the right arrow"
+   },
+   {
+    "kind": "Then",
+    "text": "the window has moved a quarter of its side to the east: its north-west corner is seven sixteenths of the cell's side east"
+   },
+   {
+    "kind": "When",
+    "text": "I press Escape"
+   },
+   {
+    "kind": "Then",
+    "text": "the window is the whole cell"
+   }
+  ],
+  "text": "L67: las teclas + y - acercan y alejan la ventana métrica, las flechas la desplazan y Escape vuelve a la celda\nGiven a live simulation paused at day 10 with one cell in view and its metric window at half the cell's side\nWhen I press +\nThen the window is a quarter of the cell's side, centred where it was: its north-west corner is three eighths of the cell's side east and south\nWhen I press the right arrow\nThen the window has moved a quarter of its side to the east: its north-west corner is seven sixteenths of the cell's side east\nWhen I press Escape\nThen the window is the whole cell",
+  "title": "las teclas + y - acercan y alejan la ventana métrica, las flechas la desplazan y Escape vuelve a la celda"
+ },
+ {
+  "cases": 1,
+  "description": "When I press Shift and the right arrow, then the view holds the cells from row 2 to 3 and column 6 to 7",
+  "file": "test_09_mapa_controles.py",
+  "has_recording": false,
+  "id": "L68",
+  "level": "ui",
+  "reason": "selenium.common.exceptions.NoSuchElementException: Message: ; For documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#no-such-element-exception",
+  "status": "failed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10, zoomed on the cells from row 2 to 3 and column 5 to 6"
+   },
+   {
+    "kind": "When",
+    "text": "I press Shift and the right arrow"
+   },
+   {
+    "kind": "Then",
+    "text": "the view holds the cells from row 2 to 3 and column 6 to 7"
+   },
+   {
+    "kind": "And",
+    "text": "the page offers no button of the metric zoom"
+   }
+  ],
+  "text": "L68: el zoom métrico no tiene botones: la rueda, el arrastre y las teclas lo cambian; Shift con las flechas mueve las celdas\nGiven a live simulation paused at day 10, zoomed on the cells from row 2 to 3 and column 5 to 6\nWhen I press Shift and the right arrow\nThen the view holds the cells from row 2 to 3 and column 6 to 7\nAnd the page offers no button of the metric zoom",
+  "title": "el zoom métrico no tiene botones: la rueda, el arrastre y las teclas lo cambian; Shift con las flechas mueve las celdas"
  },
  {
   "cases": 1,
