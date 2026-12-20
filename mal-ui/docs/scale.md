@@ -63,11 +63,14 @@ escala; la leyenda lo dice una vez); la discrepancia `cell_area_km2` del motor (
   es esa longitud dividida entre los m por px: la barra mide lo que dice.
 - **Celda cuadrada:** `windowFrame` ajusta una ventana cuadrada dentro de la caja (letterbox, centrada) y dibuja la celda
   con el mismo lado en px en ambos ejes. Una celda no se deforma.
-- **Zoom métrico:** la ventana es un trozo de la celda, de hasta la celda entera hasta 10 m de lado. Se cambia con los
-  botones «Metric zoom», «Zoom in/out», los cuatro desplazamientos y «Whole cell»; con la rueda (arriba acerca); con las
-  teclas `+ - 0` y las flechas; `Escape` vuelve a la celda. Un zoom a varias celdas la sale. Los clics, la selección y la
-  colocación de una adición usan la misma transformación (`pointIn` con la ventana): el elemento que se pinza es el que se
-  dibuja allí (`gif.scale.test.ts`).
+- **Zoom métrico:** con una celda en vista, la ventana es un trozo de la celda, de la celda entera hasta 10 m de lado; la
+  nota la muestra siempre. Se cambia con la rueda (arriba acerca, centrada en el puntero: el metro bajo él no se mueve), con
+  el arrastre (desplaza la ventana) y con las teclas `+ -`, las flechas y `0`; `Escape` vuelve a la celda entera. No hay
+  botones (2026-12-20). Un zoom a varias celdas la sale. Los clics, la selección y la colocación de una adición usan la
+  misma transformación (`pointIn` con la ventana): el elemento que se pinza es el que se dibuja allí (`gif.scale.test.ts`).
+- **Rueda y arrastre del mapa (2026-12-20):** la rueda acerca o aleja por mitades y dobles, centrada en el puntero, por la
+  cadena territorio → rangos de celdas → una celda → su ventana métrica (hasta 10 m). El arrastre desplaza (nunca amplía): los
+  rangos de celdas por celdas enteras, la ventana por metros. Un clic sin arrastre (menos de 6 px) es el de la celda.
 - **Símbolos:** cada objeto tiene un radio real en px (si lo tiene) y un mínimo de la vista. Se dibuja el mayor de los dos.
   Cuando el mínimo gana, el símbolo está ampliado. La leyenda lo dice una sola vez.
 

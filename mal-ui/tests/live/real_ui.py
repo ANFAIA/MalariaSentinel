@@ -807,6 +807,38 @@ class UiDriver:
         g = self._snap(cells=True)["grid"]
         self._await_view((0, int(g["rows"]) - 1), (0, int(g["cols"]) - 1), timeout)
 
+    # ------------------------------------------------------------------ zoom gestures (the wheel and the drag) ---
+    # The map zooms by the mouse wheel and pans by a drag: no buttons (contract section 4, "Nota de zoom por rueda y
+    # arrastre"). These two methods are the driver's only gestures on the map; every scenario that zooms or moves the map
+    # by the pointer goes through them. The numeric fields (zoom_on) stay the way to an exact range of cells.
+    def _map_stage(self):
+        """The map's stage: the parent of the grid (``[role="grid"][aria-label="map"]``), the box the pointer acts on."""
+        from selenium.webdriver.common.by import By
+        return self._by_label("map").find_element(By.XPATH, "./..")
+
+    @traced("ui.zoom_by_wheel")
+    def zoom_by_wheel(self, zoom_in: bool, target=None, dx: float = 0, dy: float = 0) -> None:
+        """One notch of the mouse wheel over the map: up (``zoom_in``) zooms in, down zooms out. The pointer is `dx`, `dy` px
+        from the centre of `target` (the stage by default). The page zooms around the pointer, one step per 100 px of wheel."""
+        from selenium.webdriver.common.action_chains import ActionChains
+        from selenium.webdriver.common.actions.wheel_input import ScrollOrigin
+        element = target if target is not None else self._map_stage()
+        self._driver().execute_script("arguments[0].scrollIntoView({block: 'center'});", element)
+        notch = -100 if zoom_in else 100
+        origin = ScrollOrigin.from_element(element, int(dx), int(dy))
+        ActionChains(self._driver()).scroll_from_origin(origin, 0, notch).perform()
+
+    @traced("ui.drag_map")
+    def drag_map(self, dx: float, dy: float, start=(0, 0), target=None) -> None:
+        """A drag over the map: the button is pressed `start` px from the centre of `target` (the stage by default), moved
+        by (`dx`, `dy`) px in two moves, and released. Without a move past the page's threshold it would be a click."""
+        from selenium.webdriver.common.action_chains import ActionChains
+        element = target if target is not None else self._map_stage()
+        self._driver().execute_script("arguments[0].scrollIntoView({block: 'center'});", element)
+        half_x, half_y = int(dx) // 2, int(dy) // 2
+        (ActionChains(self._driver()).move_to_element_with_offset(element, int(start[0]), int(start[1])).click_and_hold()
+         .move_by_offset(half_x, half_y).move_by_offset(int(dx) - half_x, int(dy) - half_y).release().perform())
+
     # ------------------------------------------------------------------ individuals (contract section 4) ---
     @traced("ui.listed")
     def listed(self, kind: str) -> list:

@@ -156,7 +156,7 @@ Elementos añadidos después del contrato (solo añaden; ninguno cambia un atrib
 | `canvas.gif-canvas[aria-hidden]` dentro de `div.map-stage` y `div.map-stage.water-stage` | dibujo de la GIF (densidad en escala log fija, mapa de agua o de humanos, individuos de 1 a 36 celdas, leyenda en el propio lienzo). Sin atributos semánticos: el `role=grid` encima es la capa accesible |
 | `[role="grid"]` fuera de `add` | caja transparente sobre el lienzo (`style` con `left/top/width/height` en px, la celda cuadrada del mapa ajustada por letterbox). Cada `[role=gridcell]` lleva `style` con `left/top/width/height` en % y no tiene fondo: `aria-label`, `data-*` y `title` no cambian. En modo añadir (`data-zoomed`) la rejilla sigue en el flujo, con la celda coloreada (como antes) |
 | `div[role="group"][aria-label="zoom layers"]` con `input[type=checkbox]` `aria-label="show mosquitoes\|show pools\|show swarm sites\|show people\|show flights and bites"` | capas de la vista con individuos (1 a 36 celdas): mostrar u ocultar. Solo visibles con esa vista. `div[aria-label="zoom legend"]` explica los símbolos; `div.zoom-tip[aria-hidden]` muestra los datos del individuo bajo el puntero, y shift+clic lo deja resaltado (Esc lo quita). Un clic sin shift sobre un sitio vacío es el de la celda (U1); sobre un individuo dibujado lo elige (U10) |
-| `[aria-label="zoom controls"]` (sr-only) y `button[aria-label="show whole map"]` | los campos y botones numéricos de zoom están en un bloque `details.precise-zoom` abierto (siempre visibles e interactuables); el mapa se amplía arrastrando (`div.drag-box` muestra el recuento "r×c cells") y se vuelve con doble clic, Escape o `show whole map`. Shift+Intro sobre dos celdas define el rango por teclado. `p.drag-hint` lo explica |
+| `[aria-label="zoom controls"]` (sr-only) y `button[aria-label="show whole map"]` | los campos y botones numéricos de zoom están en un bloque `details.precise-zoom` abierto (siempre visibles e interactuables); el mapa se acerca y aleja con la rueda y se desplaza arrastrando (sección «Zoom por rueda y arrastre», 2026-12-20; ya no hay `div.drag-box`), y se vuelve con doble clic, Escape o `show whole map`. Shift+Intro sobre dos celdas define el rango por teclado. `p.drag-hint` lo explica |
 | `p.zoom-sample` | aviso "Showing … of …" cuando la vista muestra una muestra de sus individuos (límite por tipo) |
 | `button.panel-toggle[aria-controls][aria-expanded]` (`aria-label` "toggle launch panel" / "toggle side panel") | pliega y despliega el panel de lanzamiento (`#launch-body`) y el lateral (`#side-body`) por decisión del usuario, solo en memoria (sin almacenamiento). Ningún panel se pliega solo: el formulario queda interactuable |
 | `div.panel-tip[aria-hidden]` y `div.water-key[aria-hidden]` | tooltip de la fecha y los valores exactos bajo el puntero en las gráficas; clave del mapa de agua (azul 0 a 100 % de charcas húmedas, gris sin charcas) |
@@ -410,12 +410,33 @@ Selectores nuevos; ninguno de los anteriores cambia. La geometría está en `fro
 |---|---|
 | `div[aria-label="scale bar"][data-m][data-px]` (`hidden` sin mapa) | barra de escala de la vista: `data-m` son los metros de la barra y `data-px` su longitud en px; el texto (`span.scale-text`) es la etiqueta (`10 m`, `2 km`…). Redondeada a 1, 2 o 5 × 10ⁿ m |
 | `p[aria-label="cell size"][data-width-m][data-height-m]` | tamaño de la celda en metros, ancho y alto (`Cell size: 1 km × 1 km (square)`). Si el motor no envía `cell_m`, dice que se supone 1 km |
-| `div[role="group"][aria-label="metric zoom controls"]` (solo con una celda en vista) | controles del zoom métrico: `button[aria-label="metric zoom"]` (lo abre, a la celda entera), `metric zoom in`, `metric zoom out`, `metric pan north\|south\|west\|east`, `metric back to cell` (vuelve a la celda). Los de abrir y cerrar se alternan con `hidden` |
-| `p[aria-label="metric window"]` (`hidden` fuera del zoom métrico) | nota de la ventana: su lado y su posición en la celda, en metros |
+| ~~`div[role="group"][aria-label="metric zoom controls"]`~~ | **Retirado (enmienda de 2026-12-20).** El zoom métrico no tiene botones: no hay `button[aria-label^="metric "]`. Se cambia con la rueda, el arrastre y las teclas (sección «Zoom por rueda y arrastre») |
+| `p[aria-label="metric window"]` (`hidden` salvo con una celda en vista) | nota de la ventana: con una celda en vista la ventana es la celda entera al principio, y la nota lo dice. `data-side-m` es su lado en metros, `data-left-m` y `data-top-m` su esquina noroeste (metros desde la de la celda) |
 
-Teclado del zoom métrico (mientras está activo y el foco no está en un campo): `+` o `=` acerca, `-` aleja, `0` vuelve a la
-celda entera, las flechas desplazan una cuarta parte de la ventana, y `Escape` vuelve a la celda. La rueda sobre el mapa
-acerca o aleja. Un zoom a varias celdas sale del zoom métrico.
+## Zoom por rueda y arrastre (enmienda de 2026-12-20, plan `abm-en-directo.md` §8)
+
+Enmienda aprobada por el autor. Retira los botones del zoom métrico (`metric zoom`, `metric zoom in/out`, `metric pan …`,
+`metric back to cell`) y el rectángulo de arrastre (`div.drag-box`). No retira los campos numéricos de zoom ni `zoom out`
+(`details.precise-zoom`), que siguen siendo la vía exacta a un rango de celdas.
+
+- **Rueda** sobre el mapa: cada muesca (100 px de rueda; la rueda de un trackpad suma sus movimientos hasta 100) acerca
+  (hacia arriba) o aleja, centrada en el puntero. La cadena es: territorio entero → rangos de celdas → una celda → su
+  ventana métrica (la celda entera, y después la mitad del lado, hasta 10 m). Acercar divide por dos (redondeando hacia
+  arriba en los rangos, con un mínimo de una celda); alejar multiplica por dos (hasta el territorio o la celda entera). El
+  punto bajo el puntero se queda en su sitio. Fuera de añadir, la vista de una celda sale hacia los rangos; en añadir no
+  (la vista debe mantener la celda de la adición).
+- **Arrastre** sobre el mapa: desplaza, nunca amplía. Con un rango de celdas, mueve las celdas por celdas enteras (la vista
+  se mueve al revés; la rejilla queda dentro del territorio). Con una ventana métrica, mueve la ventana en metros, dentro de la
+  celda. Con la celda entera no hace nada. Un arrastre de menos de 6 px es un clic. Tras un arrastre, el clic que lo termina no
+  abre el menú de la celda ni elige un individuo.
+- **Clic sin arrastre**: el de la celda (U1) y el de individuo (U10), como antes.
+- **Teclado** (foco en el mapa o en la página, nunca en un campo): `+` o `=` acerca alrededor de la celda con el foco (o del
+  centro de la vista), `-` aleja, `0` vuelve a la celda entera (con una celda en vista), las flechas desplazan una cuarta
+  parte de la ventana métrica, `Shift`+flechas desplazan las celdas de la vista una celda, y `Escape` vuelve a la celda
+  entera y, desde ella, al territorio. Las flechas sin `Shift` sobre un rango de celdas mueven el foco entre las celdas (como
+  antes).
+- **Accesibilidad**: las celdas siguen siendo `[role="gridcell"]` con su nombre y su foco (U2), y el menú de celda sigue
+  abriéndose con Intro o Espacio. `p.drag-hint` explica los gestos.
 
 Escala del dibujo: los símbolos de mosquito, persona, enjambre, picadura y charca se dibujan con su mínimo de accesibilidad
 y se amplían cuando el tamaño real es menor; la leyenda lo dice una sola vez. Las charcas, las personas (en el zoom

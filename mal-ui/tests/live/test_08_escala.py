@@ -59,7 +59,7 @@ def test_L57_zoom_inside_the_cell_changes_the_scale(w):
     zoom_in_metric(w)
     assert bar_metres(w) < before
     press_escape(w)
-    assert metric_window_side_metres(w) is None
+    assert metric_window_side_metres(w) == 1000   # back to the whole cell: its window is the cell (the zoom has no buttons)
 
 
 @pytest.mark.ui

@@ -12,19 +12,22 @@ import {
 import { checkForm, FIELDS, formValuesFor, optionLabel, type Field, type FormError, type LaunchOptions } from "./options.ts";
 import { axisOf, cellColor, lineRuns, type AxisKind } from "./chart.ts";
 import { alpha, SCENE, seriesKey, SERIES_DASH } from "./palette.ts";
-import { View } from "./view.ts";
+import { View, rangePan, rangeZoom } from "./view.ts";
 import { adultsWord, cellLabel, describePosition, moveCell, placeBubble } from "./map-cells.ts";
 import { mountConstantsPanel } from "./constants-panel.ts";
 import { mosquitoEditors, personMoveEditor, poolEditors, type EntityHooks } from "./entity-editor.ts";
 import {
   cellSizeText, clampWindow, DEFAULT_CELL_M, lengthText, metresPerPx, METRIC_MIN_SIDE_M, scaleBar, SWARM_CAPTURE_M, SWARM_RADIUS_M,
-  wholeCell, windowFrame, windowPan, windowZoomIn, windowZoomOut, type Window as MetricWindow,
+  wholeCell, windowFrame, windowMoveTo, windowPan, windowZoomAt, type Window as MetricWindow,
 } from "./scale.ts";
 
 export { cellColor };
 
 /** The height of the panels strip under the maps, in CSS px. */
 const PANELS_HEIGHT = 210;
+
+/** The wheel's movement that is one zoom step (a notch of a mouse is 100 px; a trackpad's small moves add up to it). */
+const WHEEL_STEP_PX = 100;
 
 export interface Offered { readonly continue: boolean; readonly pause: boolean; readonly until: boolean; readonly edit: boolean }
 
@@ -250,14 +253,13 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const zoomColTo = el(doc, "input", { type: "number", "aria-label": "zoom columns to", min: 0, step: 1 });
   const zoomButton = el(doc, "button", { type: "button", "aria-label": "zoom" }, "Zoom");
   const zoomOutButton = el(doc, "button", { type: "button", "aria-label": "zoom out" }, "Zoom out");
-  // the numeric zoom stays in the page for keyboards and the scenarios (visually hidden: drag on the map zooms)
+  // the numeric zoom stays in the page for keyboards and the scenarios (the map itself zooms by the wheel and pans by drag)
   const zoomBox = el(doc, "div", { "aria-label": "zoom controls" });
   const preciseZoom = el(doc, "details", { class: "precise-zoom", open: true });
   preciseZoom.append(el(doc, "summary", {}, "Precise zoom"), zoomBox);
   const wholeMapBtn = el(doc, "button", { type: "button", "aria-label": "show whole map", class: "whole-map" }, "Show whole map");
   const dragHint = el(doc, "p", { class: "drag-hint" },
-    "Drag over the map to zoom to those cells. Double-click or Escape shows the whole map. Shift+Enter on two cells zooms to the range between them.");
-  const dragBox = el(doc, "div", { class: "drag-box", "aria-hidden": "true", hidden: true });
+    "Mouse wheel zooms in and out around the pointer; drag moves the map; click a cell for its menu. Double-click or Escape shows the whole map. Keys: + and - zoom, arrows move a zoomed cell (Shift+arrows move the cells). Shift+Enter on two cells zooms to the range between them.");
   // the scale (scale.ts): a bar of the view's true length, and the size of the cell in metres, under the maps (always
   // there with a map); the metric zoom of one cell is a window of it at its real size, with the controls below
   const scaleBarEl = el(doc, "div", { "aria-label": "scale bar", class: "scale-bar", hidden: true });
@@ -265,16 +267,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const scaleText = el(doc, "span", { class: "scale-text" });
   scaleBarEl.append(scaleLine, scaleText);
   const cellSizeEl = el(doc, "p", { "aria-label": "cell size", class: "cell-size", hidden: true });
-  const metricGroup = el(doc, "div", { role: "group", "aria-label": "metric zoom controls", class: "metric-zoom", hidden: true });
-  const metricStart = el(doc, "button", { type: "button", "aria-label": "metric zoom" }, "Metric zoom");
-  const metricIn = el(doc, "button", { type: "button", "aria-label": "metric zoom in" }, "Zoom in");
-  const metricOut = el(doc, "button", { type: "button", "aria-label": "metric zoom out" }, "Zoom out");
-  const metricNorth = el(doc, "button", { type: "button", "aria-label": "metric pan north" }, "North");
-  const metricSouth = el(doc, "button", { type: "button", "aria-label": "metric pan south" }, "South");
-  const metricWest = el(doc, "button", { type: "button", "aria-label": "metric pan west" }, "West");
-  const metricEast = el(doc, "button", { type: "button", "aria-label": "metric pan east" }, "East");
-  const metricBack = el(doc, "button", { type: "button", "aria-label": "metric back to cell" }, "Whole cell");
-  metricGroup.append(metricStart, metricIn, metricOut, metricWest, metricNorth, metricSouth, metricEast, metricBack);
+  // the metric zoom has no buttons: the wheel, the drag and the keys move it; its note says the window in words
   const metricNote = el(doc, "p", { "aria-label": "metric window", class: "metric-note", hidden: true });
   const labelled =(text: string, input: HTMLElement): HTMLElement => {
     const label = el(doc, "label", {}, `${text} `);
@@ -367,7 +360,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   // the elements the zoom draws, in metres of the cell (contract, "Geometria del dibujo"): read by the page's driver, hidden
   // from the eye and from the tab order (the canvas is the picture; this list says where its marks are)
   const drawnList = el(doc, "ol", { "aria-label": "drawn geometry", class: "visually-hidden" });
-  zoomPanel.append(layerGroup, metricGroup, metricNote, zoomLegend, zoomSample, zoomHint, drawnList);
+  zoomPanel.append(layerGroup, metricNote, zoomLegend, zoomSample, zoomHint, drawnList);
   // the tooltip of the individual under the pointer (aria-hidden: the same facts are in the lists below)
   const zoomTip = el(doc, "div", { class: "zoom-tip", "aria-hidden": "true", hidden: true });
   mapPanel.append(el(doc, "h3", {}, "Map"), viewToggle, wholeMapBtn, preciseZoom, zoomSlot, mapEmpty, mapsRow, scaleBarEl, cellSizeEl,
@@ -444,10 +437,13 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   let viewCellM = DEFAULT_CELL_M;
   let zoomGeom: { rect: { x: number; y: number; w: number; h: number; s: number }; b: ViewBounds; level: Level;
     d: Detail } | null = null;
-  // the density map's geometry (for the drag selection), the day under the pointer on the panels, and a drag in progress
+  // the density map's geometry (for the wheel and the drag), the day under the pointer on the panels, and a drag in progress:
+  // a pan of the cells or of the metric window (`mode`), from the place it had when the press began
   let densityGeom: { rect: { x: number; y: number; w: number; h: number; s: number }; b: ViewBounds } | null = null;
   let panelHover: number | null = null;
-  let drag: { start: [number, number]; end: [number, number]; moved: boolean; x0: number; y0: number } | null = null;
+  let drag: { mode: "cells" | "window"; x0: number; y0: number; moved: boolean; rows: readonly [number, number]; cols: readonly [number, number];
+    win: MetricWindow | null; cellPx: number; ppm: number } | null = null;
+  let wheelAcc = 0;                       // the wheel's movement not yet a step (a trackpad sends many small moves)
   let suppressClick = false;
   let keyAnchor: [number, number] | null = null;
   let modality: Modality = "base";   // the GIF's two views; the transmission one only with transmission enabled
@@ -714,20 +710,18 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     cellSizeEl.setAttribute("data-height-m", String(viewCellM));
   }
 
-  /** The metric zoom's controls and its note: the window in words (its side, and where it lies in the cell). */
+  /** The metric zoom's note: the window in words (its side, and where it lies in the cell). With the one cell in view the
+   * metric zoom is on: its window is the whole cell at first, and the note says so. */
   function paintMetric(level: Level): void {
     const inCell = level === "cell";
-    setHidden(metricGroup, !inCell);
-    setHidden(metricStart, metricWin !== null);
-    for (const e of [metricIn, metricOut, metricNorth, metricSouth, metricWest, metricEast, metricBack]) {
-      setHidden(e, metricWin === null);
-    }
-    setHidden(metricNote, metricWin === null || !inCell);
-    if (metricWin !== null && inCell) {
-      const w = metricWin;
+    setHidden(metricNote, !inCell);
+    if (inCell) {
+      const w = metricWin ?? wholeCell(viewCellM);
       metricNote.textContent = `Metric zoom: a window ${lengthText(w.side)} × ${lengthText(w.side)} of the cell, ` +
         `from its north-west corner ${lengthText(w.left)} east and ${lengthText(w.top)} south (minimum window ${lengthText(METRIC_MIN_SIDE_M)}).`;
       metricNote.setAttribute("data-side-m", String(w.side));
+      metricNote.setAttribute("data-left-m", String(w.left));
+      metricNote.setAttribute("data-top-m", String(w.top));
     }
   }
 
@@ -737,32 +731,99 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     paintMaps();
   }
 
-  /** The window of the one cell in view, or null when the view holds no single cell. */
-  function metricZoom(zoomIn: boolean): void {
-    if (metricWin === null) return;
-    metricSet(zoomIn ? windowZoomIn(metricWin, viewCellM) : windowZoomOut(metricWin, viewCellM));
+  /** The view holds exactly one cell (the cell view, where the metric zoom may be on). */
+  function oneCellHeld(): boolean {
+    if (view === null) return false;
+    const { rows, cols } = view.bounds();
+    return rows[0] === rows[1] && cols[0] === cols[1];
   }
 
-  function metricPan(dx: number, dy: number): void {
-    if (metricWin === null) return;
-    metricSet(windowPan(metricWin, viewCellM, dx, dy));
+  /**
+   * One zoom step (the wheel, + and -) around a cell of the grid and a point of the visible square (`u`, `v`: its fraction
+   * across and down, the whole cell or the metric window). The steps form one chain, by halves in and doubles out: the whole
+   * territory, the ranges of cells, one cell, and the metric window of that cell down to METRIC_MIN_SIDE_M. In the metric
+   * window the point under the pointer stays where it is. Outward from the whole cell leaves the cell, which add mode does
+   * not allow (its view holds the cell of the addition).
+   */
+  function zoomStep(zoomIn: boolean, pivot: [number, number], u: number, v: number): void {
+    if (view === null || lastMap === null) return;
+    if (oneCellHeld()) {
+      const w = metricWin ?? wholeCell(viewCellM);
+      if (zoomIn || w.side < viewCellM) {
+        const next = windowZoomAt(w, viewCellM, u, v, zoomIn);
+        metricSet(next.side >= viewCellM ? null : next);   // the whole cell is the window with no zoom: null
+        return;
+      }
+      if (addCell !== null) return;
+    }
+    const { rows, cols } = view.bounds();
+    const nr = rangeZoom(rows, view.rows, pivot[0], zoomIn), nc = rangeZoom(cols, view.cols, pivot[1], zoomIn);
+    if (sameRange(nr, rows) && sameRange(nc, cols)) return;
+    zoomTo(nr, nc);
+    zoomMessage(null);
   }
 
-  /** The keys of the metric zoom (while it is on, and not in a field): +/- zoom, 0 the whole cell, arrows pan. */
-  function handleMetricKey(ev: KeyboardEvent): boolean {
-    const target = ev.target as Element | null;
-    if (target !== null && typeof target.closest === "function" && target.closest("input, textarea, select") !== null) return false;
+  /** The view's cells moved by whole cells (Shift+arrows): the cells of the view, not the window of one cell. */
+  function panCells(dRow: number, dCol: number): void {
+    if (view === null || oneCellHeld()) return;
+    const { rows, cols } = view.bounds();
+    const nr = rangePan(rows, view.rows, dRow), nc = rangePan(cols, view.cols, dCol);
+    if (sameRange(nr, rows) && sameRange(nc, cols)) return;
+    zoomTo(nr, nc);
+    zoomMessage(null);
+  }
+
+  /** The cell a key zooms around: the cell of the grid with the focus, else the centre of the view. */
+  function keyPivot(): [number, number] {
+    const active = doc.activeElement as Element | null;
+    if (active?.getAttribute?.("role") === "gridcell") {
+      const r = Number(active.getAttribute("data-row")), c = Number(active.getAttribute("data-col"));
+      if (Number.isFinite(r) && Number.isFinite(c)) return [r, c];
+    }
+    if (view === null) return [0, 0];
+    const { rows, cols } = view.bounds();
+    return [Math.floor((rows[0] + rows[1]) / 2), Math.floor((cols[0] + cols[1]) / 2)];
+  }
+
+  /**
+   * The keys of the map, sent to the page when the focus is on the map or on the page itself (never in a field): + and -
+   * zoom around the focused cell (or the centre of the view), 0 shows the whole cell of the metric zoom, the arrows move
+   * the metric window, Shift+arrows move the cells of the view (a plain arrow moves the focus between the cells), and
+   * Escape leaves the metric window for the whole cell.
+   */
+  function handleZoomKey(ev: KeyboardEvent): boolean {
+    const target = ev.target as Node | null;
+    if (view === null || lastMap === null || target === null) return false;
+    const element = target as Element;
+    if (typeof element.closest === "function" && element.closest("input, textarea, select") !== null) return false;
+    if (target !== doc.body && !root.contains(target)) return false;
     switch (ev.key) {
-      case "+": case "=": metricZoom(true); break;
-      case "-": case "_": metricZoom(false); break;
-      case "0": metricSet(wholeCell(viewCellM)); break;
-      case "ArrowLeft": metricPan(-1, 0); break;
-      case "ArrowRight": metricPan(1, 0); break;
-      case "ArrowUp": metricPan(0, -1); break;
-      case "ArrowDown": metricPan(0, 1); break;
+      case "+": case "=": zoomStep(true, keyPivot(), 0.5, 0.5); break;
+      case "-": case "_": zoomStep(false, keyPivot(), 0.5, 0.5); break;
+      case "0":
+        if (!oneCellHeld()) return false;
+        metricSet(null);   // the whole cell
+        break;
+      case "Escape":
+        // out of the metric window to the whole cell: here too, so that it works with the focus on the page (not on a control)
+        if (metricWin === null) return false;
+        metricSet(null);
+        break;
+      case "ArrowLeft": case "ArrowRight": case "ArrowUp": case "ArrowDown": {
+        const dx = ev.key === "ArrowLeft" ? -1 : ev.key === "ArrowRight" ? 1 : 0;
+        const dy = ev.key === "ArrowUp" ? -1 : ev.key === "ArrowDown" ? 1 : 0;
+        if (metricWin !== null) metricSet(windowPan(metricWin, viewCellM, dx, dy));
+        else if (ev.shiftKey) panCells(dy, dx);
+        else return false;
+        break;
+      }
       default: return false;
     }
     return true;
+  }
+
+  function sameRange(a: readonly [number, number], b: readonly [number, number]): boolean {
+    return a[0] === b[0] && a[1] === b[1];
   }
 
   /** The swarm radii of the engine (mating.swarm_radius_m, mating.swarm_capture_radius_m) for the drawing, read once. */
@@ -1322,10 +1383,10 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     panelTipEl.hidden = true;
     paintPanels();
   });
-  stage.append(zoomTip, dragBox);
+  stage.append(zoomTip);
   wholeMapBtn.addEventListener("click", () => zoomOutButton.click());
-  // --- drag to zoom: press on a cell and move; the rectangle of cells is the new view on release. A plain click is still
-  // the cell's (U1): nothing is drawn below the threshold.
+  // --- the map's pointer: the wheel zooms around the pointer (zoomStep), and a drag pans the cells or the metric window.
+  // A press that does not move past the threshold is a click (the cell's, U1): nothing moves below it.
   const cellAtPoint = (px: number, py: number): [number, number] | null => {
     const g = densityGeom;
     if (g === null) return null;
@@ -1333,29 +1394,39 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     const r = g.b.r0 + Math.floor((py - g.rect.y) / g.rect.s);
     return [Math.min(g.b.r1, Math.max(g.b.r0, r)), Math.min(g.b.c1, Math.max(g.b.c0, c))];
   };
-  const stagePoint = (ev: PointerEvent): [number, number] => {
+  const stagePoint = (ev: { clientX: number; clientY: number }): [number, number] => {
     const box = stage.getBoundingClientRect();
     return [ev.clientX - box.left, ev.clientY - box.top];
   };
-  const showDragBox = (): void => {
-    const g = densityGeom;
-    if (drag === null || g === null) return;
-    const r0 = Math.min(drag.start[0], drag.end[0]), r1 = Math.max(drag.start[0], drag.end[0]);
-    const c0 = Math.min(drag.start[1], drag.end[1]), c1 = Math.max(drag.start[1], drag.end[1]);
-    const nr = r1 - r0 + 1, nc = c1 - c0 + 1;
-    dragBox.style.left = `${g.rect.x + (c0 - g.b.c0) * g.rect.s}px`;
-    dragBox.style.top = `${g.rect.y + (r0 - g.b.r0) * g.rect.s}px`;
-    dragBox.style.width = `${nc * g.rect.s}px`;
-    dragBox.style.height = `${nr * g.rect.s}px`;
-    dragBox.textContent = `${nr}×${nc} cells`;
-    dragBox.hidden = false;
+  /** The visible square of the one-cell frame (windowFrame): the stage's shorter side, centred. */
+  const squareOf = (): { x0: number; y0: number; box: number } => {
+    const sW = stage.clientWidth, sH = stage.clientHeight;
+    const box = Math.min(sW, sH);
+    return { x0: (sW - box) / 2, y0: (sH - box) / 2, box };
+  };
+  /** The cell under a point of the stage, and the point's place across and down the visible square (the whole cell, or
+   * the metric window), for the wheel. Without a square (no layout), the middle of it. */
+  const pointInView = (px: number, py: number): { cell: [number, number]; u: number; v: number } => {
+    const cell = cellAtPoint(px, py) ?? keyPivot();
+    const sq = squareOf();
+    const u = sq.box > 0 ? (px - sq.x0) / sq.box : 0.5;
+    const v = sq.box > 0 ? (py - sq.y0) / sq.box : 0.5;
+    return { cell, u, v };
   };
   stage.addEventListener("pointerdown", (ev) => {
-    if (ev.button !== 0 || ev.shiftKey || addCell !== null) return;
+    if (ev.button !== 0 || ev.shiftKey || view === null || lastMap === null || densityGeom === null) return;
+    suppressClick = false;   // a click after an earlier drag is this press's, not the drag's
+    // what a drag does: moves the metric window of the one cell, or the cells of a range (not in add mode, which holds one
+    // cell); a whole cell has nothing to move
+    const { rows, cols } = view.bounds();
+    const mode: "cells" | "window" | null = metricWin !== null ? "window"
+      : oneCellHeld() ? null
+      : addCell === null ? "cells" : null;
+    if (mode === null) return;
     const [px, py] = stagePoint(ev);
-    const cell = cellAtPoint(px, py);
-    if (cell === null) return;
-    drag = { start: cell, end: cell, moved: false, x0: px, y0: py };
+    const sq = squareOf();
+    drag = { mode, x0: px, y0: py, moved: false, rows, cols, win: metricWin, cellPx: densityGeom.rect.s,
+      ppm: metricWin !== null && sq.box > 0 ? sq.box / metricWin.side : 0 };
   });
   stage.addEventListener("pointermove", (ev) => {
     if (drag === null) return;
@@ -1366,44 +1437,59 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       stage.setPointerCapture?.(ev.pointerId);
       zoomTip.hidden = true;
     }
-    drag.end = cellAtPoint(px, py) ?? drag.end;
-    showDragBox();
+    const dx = px - drag.x0, dy = py - drag.y0;
+    if (drag.mode === "window") {
+      const w = drag.win;
+      if (w !== null && drag.ppm > 0) metricSet(windowMoveTo(w, viewCellM, w.left - dx / drag.ppm, w.top - dy / drag.ppm));
+      return;
+    }
+    if (view === null || drag.cellPx <= 0) return;
+    // the cells follow the pointer by whole cells: the view moves the other way, from the view the press began with
+    const nr = rangePan(drag.rows, view.rows, -Math.round(dy / drag.cellPx));
+    const nc = rangePan(drag.cols, view.cols, -Math.round(dx / drag.cellPx));
+    const { rows, cols } = view.bounds();
+    if (sameRange(nr, rows) && sameRange(nc, cols)) return;
+    zoomTo(nr, nc);
   });
-  const endDrag = (): void => {
-    if (drag === null) return;
-    const d = drag;
-    drag = null;
-    dragBox.hidden = true;
-    if (!d.moved) return;
-    suppressClick = true;   // the click that ends a drag is not a cell's click
-    const r0 = Math.min(d.start[0], d.end[0]), r1 = Math.max(d.start[0], d.end[0]);
-    const c0 = Math.min(d.start[1], d.end[1]), c1 = Math.max(d.start[1], d.end[1]);
-    zoomTo([r0, r1], [c0, c1]);
-    zoomMessage(zoomNote([r0, r1], [c0, c1]));
-  };
-  stage.addEventListener("pointerup", endDrag);
-  stage.addEventListener("pointercancel", () => { drag = null; dragBox.hidden = true; });
-  stage.addEventListener("click", (ev) => {
-    if (!suppressClick) return;
+  /** The click that ends a drag is not a click on the map: it is taken here once (on the stage, or on the grid's cells, whichever
+   * of the two sees it first), so that no cell menu opens and no individual is chosen. */
+  const dragClick = (ev: Event): boolean => {
+    if (!suppressClick) return false;
     suppressClick = false;
     ev.stopPropagation();
     ev.preventDefault();
-  }, { capture: true });
+    return true;
+  };
+  const endDrag = (): void => {
+    if (drag === null) return;
+    const moved = drag.moved;
+    drag = null;
+    if (moved) suppressClick = true;   // the click that ends a drag is not a cell's click (the next press clears it)
+  };
+  stage.addEventListener("pointerup", endDrag);
+  stage.addEventListener("pointercancel", () => { drag = null; });
+  stage.addEventListener("click", (ev) => { dragClick(ev); }, { capture: true });
   stage.addEventListener("dblclick", () => zoomOutButton.click());
-  // the metric zoom: its buttons, and the wheel over the cell (up zooms in, down out; the window stays in the cell)
-  metricStart.addEventListener("click", () => metricSet(wholeCell(viewCellM)));
-  metricIn.addEventListener("click", () => metricZoom(true));
-  metricOut.addEventListener("click", () => metricZoom(false));
-  metricWest.addEventListener("click", () => metricPan(-1, 0));
-  metricEast.addEventListener("click", () => metricPan(1, 0));
-  metricNorth.addEventListener("click", () => metricPan(0, -1));
-  metricSouth.addEventListener("click", () => metricPan(0, 1));
-  metricBack.addEventListener("click", () => metricSet(null));
+  // the wheel zooms around the pointer, one step per notch (a trackpad's small moves add up to a step)
   stage.addEventListener("wheel", (ev) => {
-    if (metricWin === null) return;
+    if (view === null || lastMap === null || ev.deltaY === 0) return;
     ev.preventDefault();
-    metricZoom(ev.deltaY < 0);
+    const dy = ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaMode === 2 ? ev.deltaY * 400 : ev.deltaY;
+    wheelAcc += dy;
+    if (Math.abs(wheelAcc) < WHEEL_STEP_PX) return;
+    const zoomIn = wheelAcc < 0;
+    wheelAcc = 0;
+    const [px, py] = stagePoint(ev);
+    const at = pointInView(px, py);
+    zoomStep(zoomIn, at.cell, at.u, at.v);
   }, { passive: false });
+  // the keys of the map: on the document, so that they reach it when the focus is on the page and not in the map
+  doc.addEventListener("keydown", (ev) => {
+    if (handleZoomKey(ev)) {
+      ev.preventDefault();
+      ev.stopPropagation();
+    }
+  }, true);
   // the individual under the pointer: a tooltip, and a click selects it (its interactions are then drawn strong)
   const hitAt = (ev: PointerEvent): Hit | null => {
     const g = zoomGeom;
@@ -1467,12 +1553,6 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   }
   root.addEventListener("keydown", (ev) => {
     const target = ev.target as HTMLElement | null;
-    // the metric zoom's keys (+ - 0 and the arrows) while it is on: the one cell has no other cell to move to
-    if (metricWin !== null && handleMetricKey(ev)) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      return;
-    }
     // Shift+Enter on two cells: the range between them is the new view (the cells keep their menu on a plain Enter)
     if (ev.key === "Enter" && ev.shiftKey && target?.getAttribute("role") === "gridcell") {
       ev.preventDefault();
@@ -1802,6 +1882,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     if (held === undefined || held[0] !== row || held[1] !== col) zoomTo([row, row], [col, col]);
   }
   grid.addEventListener("click", (ev) => {
+    if (dragClick(ev)) return;   // the click that ends a drag is not the cell's (the stage took it first in a browser)
     const target = (ev.target as Element | null)?.closest('[role="gridcell"]') as HTMLElement | null | undefined;
     if (!target) return;
     markRoving(Number(target.getAttribute("data-row")), Number(target.getAttribute("data-col")));

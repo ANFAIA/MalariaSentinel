@@ -627,6 +627,77 @@ Then the metric zoom is gone, and its controls are not offered
 
 ---
 
+### Grupo K: el mapa se mueve con la rueda, el arrastre y las teclas (enmienda de contrato aprobada por el autor, 2026-12-20)
+
+Extensión: añade escenarios nuevos (L62 en adelante). No modifica ni sustituye ninguno de L1–L61. Retira los botones del
+zoom métrico y el rectángulo de arrastre (`mal-ui/docs/ui-contract.md`, «Zoom por rueda y arrastre»): el zoom es la rueda,
+el arrastre desplaza y las teclas hacen lo mismo. Clic sin arrastre sigue siendo el de la celda.
+
+**L62: la rueda acerca y aleja la vista por mitades, centrada en el puntero** `[UI]`
+```gherkin
+Given a live simulation paused at day 10 with the whole territory in view
+When I turn the mouse wheel up one notch with the pointer over the cell (1, 1)
+Then the view holds half its rows and half its columns, rounded up, and the cell (1, 1) is among them
+When I turn the mouse wheel down one notch with the pointer over the cell (1, 1)
+Then the view holds the whole territory
+```
+
+**L63: la rueda sobre una celda abre su ventana a media escala, y el punto bajo el puntero queda bajo ella** `[UI]`
+```gherkin
+Given a live simulation paused at day 10 with one cell in view
+When I turn the mouse wheel up one notch with the pointer a quarter of the way across and down that cell
+Then the window is half the side of the cell
+And its north-west corner is an eighth of the cell's side east and south, so the point under the pointer stays under it
+```
+
+**L64: arrastrar el mapa mueve las celdas, y el arrastre no abre el menú de una celda** `[UI]`
+```gherkin
+Given a live simulation paused at day 10, zoomed on the cells from row 2 to 3 and column 5 to 6
+When I drag the map by one cell to the west
+Then the view holds the cells from row 2 to 3 and column 6 to 7
+And no cell menu is open
+```
+
+**L65: arrastrar la ventana métrica la mueve con el puntero, y el arrastre no abre el menú** `[UI]`
+```gherkin
+Given a live simulation paused at day 10 with one cell in view and its metric window at half the cell's side
+When I drag the window 100 m to the east
+Then the window's north-west corner is 100 m further east, at the same south
+And no cell menu is open
+```
+
+**L66: un clic sin arrastre sigue siendo el clic de la celda, y abre su menú** `[UI]`
+```gherkin
+Given a live simulation paused at day 10, zoomed on the cells from row 2 to 3 and column 5 to 6
+When I click on the cell (2, 5) without moving the pointer
+Then the menu of that cell is open
+And the view is unchanged
+```
+
+**L67: las teclas + y - acercan y alejan la ventana, las flechas la desplazan, y Escape vuelve a la celda entera** `[UI]`
+```gherkin
+Given a live simulation paused at day 10 with one cell in view and its metric window at half the cell's side
+When I press +
+Then the window is a quarter of the cell's side, centred where it was: its north-west corner is three eighths of the cell's side east and south
+When I press the right arrow
+Then the window has moved a quarter of its side to the east: its north-west corner is seven sixteenths of the cell's side east
+When I press Escape
+Then the window is the whole cell
+```
+
+**L68: el zoom métrico no tiene botones, y Shift con las flechas mueve las celdas de la vista** `[UI]`
+```gherkin
+Given a live simulation paused at day 10, zoomed on the cells from row 2 to 3 and column 5 to 6
+When I press Shift and the right arrow
+Then the view holds the cells from row 2 to 3 and column 6 to 7
+And the page offers no button of the metric zoom
+```
+
+Test: `mal-ui/tests/live/test_09_mapa_controles.py` (capa 3, en el contenedor). Los escenarios de zoom de L57 y L60 se
+ejecutan con la rueda, sin cambiar su texto (ver §8).
+
+---
+
 ## 3. Vocabulario DSL (capa 2)
 
 > **Fuente vigente:** `mal-ui/tests/live/dsl.py` (DSL) y `drivers.py` (operaciones de los drivers). La lista de abajo es la intención inicial y se queda corta: el DSL real añade lecturas (`read_*`), comprobaciones de contrato y el vocabulario de la vista.
@@ -778,3 +849,6 @@ Avance de un día; velocidad de reproducción; AOI grande (rendimiento del zoom)
 | 2026-12-15 | L43 | `Given … with transmission enabled`; `When I try to remove a person, which is rejected` | `Given … with transmission enabled and a population limit of 1`; `When I try to add 1 female mosquito in the cell (4, 6), which is rejected for the population limit` | Quitar una persona deja de rechazarse (L40), y el rechazo que probaba L43 desaparece. Se sustituye por un alta rechazada por el límite de población, que la interfaz sí produce y que pasa por el mismo camino del motor (`entities_edited` solo se marca si la orden se acepta). **Propuesta del agente; aprobada por el autor el 2026-12-15** |
 | 2026-12-15 | S46 de abm_state_api (plan completado, otra capa 1) | "No se permite quitar personas (D15)": `remove_entity` se rechaza con `REMOVE_NOT_SUPPORTED` y X sigue leyéndose | Quitar X se acepta; X deja de leerse; el resto conserva su id; una persona nueva no recibe el id de X | Mismo cambio de producto que L40. Se registra aquí por trazabilidad. Test: `mal-core/tests/abm_state_api/test_06_rejections_limits.py::test_S46_quitar_una_persona_la_quita_y_las_demas_conservan_su_id`. **Aprobado por el autor el 2026-12-15** |
 | 2026-12-19 | L56–L61 | (no existían) | Grupo J: escala y distancias (tamaño de la celda, barra de escala, zoom métrico, machos del enjambre, charcas por área, clic con zoom) | Adición aprobada por el autor, decisión de 2026-12-19. Ningún escenario anterior se modifica. Test: `mal-ui/tests/live/test_08_escala.py` |
+| 2026-12-20 | L62–L68 | (no existían) | Grupo K: el mapa se mueve con la rueda (por mitades, centrada en el puntero), el arrastre (desplaza celdas o la ventana métrica; no abre menú), el clic sin arrastre y las teclas (+ -, flechas, Shift+flechas). **Enmienda de contrato:** se retiran los botones del zoom métrico (`metric zoom controls`) y el rectángulo `div.drag-box`; con una celda en vista la nota de la ventana (`metric window`) siempre se muestra, con la celda entera al principio | Enmienda de contrato aprobada por el autor (2026-12-20); `mal-ui/docs/ui-contract.md`, «Zoom por rueda y arrastre». Ningún escenario anterior cambia su texto. Test: `mal-ui/tests/live/test_09_mapa_controles.py`; frontend: `ui.scale.test.ts`, `scale.test.ts`, `view.test.ts` |
+| 2026-12-20 | L57 y L60 (capa 3, sin cambio de Gherkin) | Capa 3: `open_metric_zoom` pulsaba `metric zoom`; tras Escape, la nota de la ventana quedaba oculta (`is None`) | Capa 3: abrir no pulsa nada, comprueba que la nota de la ventana de la celda entera se muestra; el zoom es una muesca de rueda; tras Escape la ventana es la celda entera (lado 1000 m) | Consecuencia de la enmienda de 2026-12-20: sin botones, el paso «When I open the metric zoom» se cumple porque la ventana ya está en la celda, y «Escape goes back to the whole cell» se comprueba con la celda entera. Test: `test_08_escala.py` (L57, L60) |
+| 2026-12-20 | L57, L60 y L61 (**propuesta, no aplicada**) | «When I open the metric zoom of that cell» y «its controls are not offered» | Propuesta: «Given … with one cell in view» en lugar de «When I open the metric zoom» (la ventana de la celda ya está ahí); «Then the metric zoom is gone, and the window is not shown» en lugar de «… its controls are not offered» | Ya no hay «controles» ni botón de abrir. Texto de capa 1 congelado: se propone al autor y no se aplica |

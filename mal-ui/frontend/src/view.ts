@@ -57,3 +57,23 @@ export class View {
     return cells;
   }
 }
+
+/**
+ * One zoom step of a range of cells along one axis (`size` cells in all): in, the range takes half its cells (rounded up,
+ * at least one); out, it takes twice as many (up to `size`). The range keeps the cell `pivot` where it was, as near as the
+ * grid allows, and never leaves 0..size-1 (it is moved inside, not clipped).
+ */
+export function rangeZoom(range: Range, size: number, pivot: number, zoomIn: boolean): [number, number] {
+  const len = range[1] - range[0] + 1;
+  const nlen = zoomIn ? Math.max(1, Math.ceil(len / 2)) : Math.min(size, len * 2);
+  const rel = len > 0 ? (pivot - range[0]) / len : 0;
+  const lo = Math.min(Math.max(Math.round(pivot - rel * nlen), 0), size - nlen);
+  return [lo, lo + nlen - 1];
+}
+
+/** A range of cells moved by `delta` cells along one axis, kept inside 0..size-1 (its length does not change). */
+export function rangePan(range: Range, size: number, delta: number): [number, number] {
+  const len = range[1] - range[0] + 1;
+  const lo = Math.min(Math.max(range[0] + delta, 0), size - len);
+  return [lo, lo + len - 1];
+}
