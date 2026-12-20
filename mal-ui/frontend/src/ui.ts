@@ -246,17 +246,8 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   panelsBox.append(panelsCanvas, panelTipEl);
   const legend = el(doc, "div", { "aria-label": "map scale", "data-log": "true" }, "adults per cell");
   const seriesBox = el(doc, "div", { class: "series" });
-  // Zoom: the cells of the view, inclusive and 0-based. The view is pure logic (view.ts); the backend gets its bounds.
-  const zoomRowFrom = el(doc, "input", { type: "number", "aria-label": "zoom rows from", min: 0, step: 1 });
-  const zoomRowTo = el(doc, "input", { type: "number", "aria-label": "zoom rows to", min: 0, step: 1 });
-  const zoomColFrom = el(doc, "input", { type: "number", "aria-label": "zoom columns from", min: 0, step: 1 });
-  const zoomColTo = el(doc, "input", { type: "number", "aria-label": "zoom columns to", min: 0, step: 1 });
-  const zoomButton = el(doc, "button", { type: "button", "aria-label": "zoom" }, "Zoom");
-  const zoomOutButton = el(doc, "button", { type: "button", "aria-label": "zoom out" }, "Zoom out");
-  // the numeric zoom stays in the page for keyboards and the scenarios (the map itself zooms by the wheel and pans by drag)
-  const zoomBox = el(doc, "div", { "aria-label": "zoom controls" });
-  const preciseZoom = el(doc, "details", { class: "precise-zoom", open: true });
-  preciseZoom.append(el(doc, "summary", {}, "Precise zoom"), zoomBox);
+  // Zoom: the cells of the view are inclusive ranges, 0-based (view.ts). The map zooms by the wheel, pans by drag, and its
+  // keys work on the map; there are no numeric fields (enmienda de 2026-12-20: the "Precise zoom" block is retired).
   const wholeMapBtn = el(doc, "button", { type: "button", "aria-label": "show whole map", class: "whole-map" }, "Show whole map");
   const dragHint = el(doc, "p", { class: "drag-hint" },
     "Mouse wheel zooms in and out around the pointer; drag moves the map; click a cell for its menu. Double-click or Escape shows the whole map. Keys: + and - zoom, arrows move a zoomed cell (Shift+arrows move the cells). Shift+Enter on two cells zooms to the range between them.");
@@ -269,15 +260,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   const cellSizeEl = el(doc, "p", { "aria-label": "cell size", class: "cell-size", hidden: true });
   // the metric zoom has no buttons: the wheel, the drag and the keys move it; its note says the window in words
   const metricNote = el(doc, "p", { "aria-label": "metric window", class: "metric-note", hidden: true });
-  const labelled =(text: string, input: HTMLElement): HTMLElement => {
-    const label = el(doc, "label", {}, `${text} `);
-    label.append(input);
-    return label;
-  };
-  zoomBox.append(labelled("rows from", zoomRowFrom), labelled("rows to", zoomRowTo),
-    labelled("columns from", zoomColFrom), labelled("columns to", zoomColTo), zoomButton, zoomOutButton);
-  const zoomFields = [zoomRowFrom, zoomRowTo, zoomColFrom, zoomColTo];
-  // under the zoom fields: the message of the last zoom (a note on the view, or an alert: a range that cannot be shown)
+  // under the map's controls: the note of the last zoom (a range clipped to the territory, an empty view)
   const zoomSlot = el(doc, "div", { class: "zoom-slot" });
   // Individuals of the one cell in view (replaced by each update; empty when the view holds more than one cell).
   const individualsSlot = el(doc, "div", { class: "individuals-slot" });
@@ -363,7 +346,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   zoomPanel.append(layerGroup, metricNote, zoomLegend, zoomSample, zoomHint, drawnList);
   // the tooltip of the individual under the pointer (aria-hidden: the same facts are in the lists below)
   const zoomTip = el(doc, "div", { class: "zoom-tip", "aria-hidden": "true", hidden: true });
-  mapPanel.append(el(doc, "h3", {}, "Map"), viewToggle, wholeMapBtn, preciseZoom, zoomSlot, mapEmpty, mapsRow, scaleBarEl, cellSizeEl,
+  mapPanel.append(el(doc, "h3", {}, "Map"), viewToggle, wholeMapBtn, zoomSlot, mapEmpty, mapsRow, scaleBarEl, cellSizeEl,
     dragHint, panelsBox, legendRow,
     zoomPanel, pendingList, individualsSlot);
   centre.append(bar, constantForm, addForm, mapPanel);
@@ -796,7 +779,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     if (view === null || lastMap === null || target === null) return false;
     const element = target as Element;
     if (typeof element.closest === "function" && element.closest("input, textarea, select") !== null) return false;
-    if (target !== doc.body && !root.contains(target)) return false;
+    // any place of the page but a field: the webview may send the arrows to the document element, not to the body
     switch (ev.key) {
       case "+": case "=": zoomStep(true, keyPivot(), 0.5, 0.5); break;
       case "-": case "_": zoomStep(false, keyPivot(), 0.5, 0.5); break;
@@ -1384,7 +1367,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     paintPanels();
   });
   stage.append(zoomTip);
-  wholeMapBtn.addEventListener("click", () => zoomOutButton.click());
+  wholeMapBtn.addEventListener("click", () => zoomWhole());
   // --- the map's pointer: the wheel zooms around the pointer (zoomStep), and a drag pans the cells or the metric window.
   // A press that does not move past the threshold is a click (the cell's, U1): nothing moves below it.
   const cellAtPoint = (px: number, py: number): [number, number] | null => {
@@ -1469,7 +1452,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   stage.addEventListener("pointerup", endDrag);
   stage.addEventListener("pointercancel", () => { drag = null; });
   stage.addEventListener("click", (ev) => { dragClick(ev); }, { capture: true });
-  stage.addEventListener("dblclick", () => zoomOutButton.click());
+  stage.addEventListener("dblclick", () => zoomWhole());
   // the wheel zooms around the pointer, one step per notch (a trackpad's small moves add up to a step)
   stage.addEventListener("wheel", (ev) => {
     if (view === null || lastMap === null || ev.deltaY === 0) return;
@@ -1580,7 +1563,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       paintMaps();
       return;
     }
-    if (menu === null) zoomOutButton.click();
+    if (menu === null) zoomWhole();
   }, { capture: true });
 
   function zoomTo(rows: [number, number], cols: [number, number]): void {
@@ -1655,17 +1638,11 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     }
   }
 
-  /** The message under the zoom fields: an alert (the fields it is about are marked) or a note; null clears it. */
-  function zoomMessage(text: string | null, error = false, marked: HTMLInputElement[] = []): void {
+  /** The note of the last zoom under the map's controls; null clears it. */
+  function zoomMessage(text: string | null): void {
     zoomSlot.replaceChildren();
-    for (const input of zoomFields) {
-      if (marked.includes(input)) input.setAttribute("aria-invalid", "true");
-      else input.removeAttribute("aria-invalid");
-    }
     if (text === null) return;
-    zoomSlot.append(error
-      ? el(doc, "div", { role: "alert", "data-reason": text, "data-option": "zoom" }, text)
-      : el(doc, "p", { class: "zoom-note" }, text));
+    zoomSlot.append(el(doc, "p", { class: "zoom-note" }, text));
   }
 
   /**
@@ -1691,7 +1668,6 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
   }
 
   function clearError(): void {
-    if (zoomSlot.querySelector('[role="alert"]') !== null) zoomMessage(null);
     alertSlot.replaceChildren();
     addAlertSlot.replaceChildren();
     for (const group of sideErrors) {
@@ -1979,13 +1955,9 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       kindSelect.focus();
       return;
     }
-    // "zoom" and "individuals" are the same shortcut to the zoom of one cell: it sets the zoom fields as well
-    zoomRowFrom.value = String(row);
-    zoomRowTo.value = String(row);
-    zoomColFrom.value = String(col);
-    zoomColTo.value = String(col);
+    // "zoom" and "individuals" are the same shortcut to the zoom of one cell
     zoomTo([row, row], [col, col]);
-    zoomOutButton.focus();
+    wholeMapBtn.focus();
   }
 
   // Escape closes the menu and gives the focus back to its cell
@@ -2049,48 +2021,8 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     ev.preventDefault();
     track(onLaunch());
   });
-  zoomButton.addEventListener("click", () => {
-    clearError();
-    const texts = zoomFields.map((input) => input.value.trim());
-    const values = texts.map((text) => (text !== "" && Number.isInteger(Number(text)) && Number(text) >= 0 ? Number(text) : null));
-    // Every refusal of the range is named, in the order rows, columns (U3, M2): a range with an empty field says
-    // "<range>: enter a number" and its empty fields are marked; a value that is not a whole number from 0 gets the
-    // generic message once; a range whose two numbers are whole but read backwards gets the order message. The order
-    // is only compared when both numbers are there, so a range is never reported twice.
-    const faults: string[] = [];
-    const marked: HTMLInputElement[] = [];
-    let invalidNamed = false;
-    for (const [name, at] of [["rows", 0], ["columns", 2]] as const) {
-      const pair = [zoomFields[at] as HTMLInputElement, zoomFields[at + 1] as HTMLInputElement];
-      const missing = pair.filter((_, i) => texts[at + i] === "");
-      const invalid = pair.filter((_, i) => texts[at + i] !== "" && values[at + i] === null);
-      if (missing.length > 0) {
-        faults.push(`${name}: enter a number`);
-        marked.push(...missing);
-      }
-      if (invalid.length > 0) {
-        if (!invalidNamed) faults.push("zoom needs whole cell numbers from 0");
-        invalidNamed = true;
-        marked.push(...invalid);
-      }
-      const from = values[at];
-      const to = values[at + 1];
-      if (typeof from === "number" && typeof to === "number" && from > to) {
-        faults.push(`${name}: the first number must be less than or equal to the second`);
-        marked.push(...pair);
-      }
-    }
-    // a range read backwards, or without its numbers, is refused, and the view stays as it was (U3)
-    if (faults.length > 0) {
-      zoomMessage(faults.join(". "), true, marked);
-      return;
-    }
-    const [r0, r1, c0, c1] = values as [number, number, number, number];
-    const note = zoomNote([r0, r1], [c0, c1]);
-    zoomTo([r0, r1], [c0, c1]);
-    zoomMessage(note);
-  });
-  zoomOutButton.addEventListener("click", () => {
+  /** The whole territory: the view with every cell (the Escape key, double-click, "Show whole map"). */
+  function zoomWhole(): void {
     clearError();
     if (view === null) return;
     zoomMessage(null);
@@ -2098,7 +2030,7 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     view.zoomOut();
     renderView();
     track(applyView());
-  });
+  }
   continueBtn.addEventListener("click", () => track(command(() => backend.continueRun())));
   pauseBtn.addEventListener("click", () => track(command(() => backend.pause())));
   untilBtn.addEventListener("click", () => {

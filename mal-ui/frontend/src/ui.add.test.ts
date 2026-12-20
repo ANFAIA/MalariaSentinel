@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { parseHTML } from "linkedom";
 import { MockBackend } from "./backend.ts";
 import { mount, type App } from "./ui.ts";
+import { zoomRange } from "./test-zoom.ts";
 
 // The addition (U5): the hint follows the state and names the row and column chosen; the positions read in words.
 
@@ -125,11 +126,7 @@ test("U11: with the view on the cell being added to, the placement frame is that
   p.q(label("launch form")).dispatchEvent(new (p.doc.defaultView as unknown as typeof globalThis).Event("submit", { cancelable: true }));
   await p.app.settled();
   // the view on one cell (the zoom fields), then the addition of that cell
-  (p.q(label("zoom rows from")) as HTMLInputElement).value = "0";
-  (p.q(label("zoom rows to")) as HTMLInputElement).value = "0";
-  (p.q(label("zoom columns from")) as HTMLInputElement).value = "3";
-  (p.q(label("zoom columns to")) as HTMLInputElement).value = "3";
-  p.q(label("zoom")).click();
+  zoomRange(p, ["0", "0"], ["3", "3"]);
   await p.app.settled();
   assert.equal(p.q('[aria-label="placement"]').hasAttribute("data-drawn"), false, "no addition yet");
   p.q('[aria-label="edit tools"] [aria-label="add"]').click();

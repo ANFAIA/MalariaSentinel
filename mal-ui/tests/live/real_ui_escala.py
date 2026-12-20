@@ -101,12 +101,22 @@ class EscalaDriver:
         return self._ui._grid_cell(cells[0])
 
     def zoom_in_metric(self) -> None:
-        """One notch of the wheel up over the one cell in view: the window is halved, the point under the pointer stays."""
-        self._ui.zoom_by_wheel(zoom_in=True, target=self._cell_in_view())
+        """One notch of the wheel up over the one cell in view: the window is halved, the point under the pointer stays.
+        Waits until the page shows the new window (its side changes), not for a time."""
+        self._zoom_metric_by_wheel(True)
 
     def zoom_out_metric(self) -> None:
         """One notch of the wheel down over the one cell in view: the window is doubled (up to the whole cell)."""
-        self._ui.zoom_by_wheel(zoom_in=False, target=self._cell_in_view())
+        self._zoom_metric_by_wheel(False)
+
+    def _zoom_metric_by_wheel(self, zoom_in: bool) -> None:
+        before = self.metric_window_side_metres()
+        self._ui.zoom_by_wheel(zoom_in=zoom_in, target=self._cell_in_view())
+        end = time.monotonic() + 30
+        while self.metric_window_side_metres() == before:
+            if time.monotonic() > end:
+                raise TimeoutError(f"the metric window stayed at {before} m after one notch of the wheel")
+            time.sleep(0.05)
 
     def metric_window_corner_metres(self) -> tuple:
         """The north-west corner of the window, in metres from the cell's corner: (east, south). ``data-left-m`` and

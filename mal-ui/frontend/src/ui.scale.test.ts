@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { parseHTML } from "linkedom";
 import { MockBackend } from "./backend.ts";
 import { mount, type App } from "./ui.ts";
+import { zoomRange } from "./test-zoom.ts";
 
 // The scale on the page (ui.ts, scale.ts): the bar of the view's true length, the size of the cell, and the zoom of the map
 // by the wheel, by the drag and by the keys (the metric zoom of one cell included). The map has no zoom buttons. The stage
@@ -45,14 +46,10 @@ function stubStage(p: Page, px = 600): void {
 }
 
 function zoom(p: Page, rows: [string, string], cols: [string, string]): void {
-  (p.q(label("zoom rows from")) as HTMLInputElement).value = rows[0];
-  (p.q(label("zoom rows to")) as HTMLInputElement).value = rows[1];
-  (p.q(label("zoom columns from")) as HTMLInputElement).value = cols[0];
-  (p.q(label("zoom columns to")) as HTMLInputElement).value = cols[1];
-  p.q(label("zoom")).click();
+  zoomRange(p, rows, cols);
 }
 
-/** A key pressed on `target` (the zoom fields' box by default, which is on the map panel). */
+/** A key pressed on `target` (the map's grid by default: the keys of the map are read on the page). */
 function keyOn(p: Page, target: Element, k: string, shiftKey = false): void {
   const ev = new (Ev(p))("keydown", { bubbles: true, cancelable: true });
   Object.defineProperty(ev, "key", { value: k });
@@ -61,7 +58,7 @@ function keyOn(p: Page, target: Element, k: string, shiftKey = false): void {
 }
 
 function key(p: Page, k: string, shiftKey = false): void {
-  keyOn(p, p.q(label("zoom controls")), k, shiftKey);
+  keyOn(p, p.q(label("map")), k, shiftKey);
 }
 
 /** One wheel movement over the stage, at the pointer (x, y) px of the stage. */

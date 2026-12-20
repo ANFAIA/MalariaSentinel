@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { parseHTML } from "linkedom";
 import { MockBackend } from "./backend.ts";
 import { mount, type App } from "./ui.ts";
+import { zoomRange } from "./test-zoom.ts";
 
 // The empty states (N3): a line of text where there is nothing yet. Each is hidden when its content is there.
 
@@ -61,11 +62,7 @@ test("N3: a cell with no pools says so, below its empty list of pools", async ()
   const p = page();
   await launch(p);
   // the view of one cell shows its individuals (the mock cell holds no pools)
-  (p.q(label("zoom rows from")) as HTMLInputElement).value = "1";
-  (p.q(label("zoom rows to")) as HTMLInputElement).value = "1";
-  (p.q(label("zoom columns from")) as HTMLInputElement).value = "2";
-  (p.q(label("zoom columns to")) as HTMLInputElement).value = "2";
-  p.q(label("zoom")).click();
+  zoomRange(p, ["1", "1"], ["2", "2"]);
   await p.app.settled();
   const section = p.q('section[aria-label="individuals"]');
   assert.equal(section.querySelector('ul[aria-label="pools"]')?.children.length, 0);

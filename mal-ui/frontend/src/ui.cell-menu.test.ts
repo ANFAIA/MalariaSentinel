@@ -59,17 +59,14 @@ test("U1: a click on a cell in view mode opens a menu with four actions, beside 
   assert.ok(box.hasAttribute("data-side"));
 });
 
-test("U1: the numeric zoom fields stay and the menu's zoom sets them and shows only that cell", async () => {
+test("U1: the menu's zoom shows only that cell, and the numeric zoom fields are gone", async () => {
   const p = page();
   await launch(p);
   cell(p, 1, 2).click();
   action(p, "zoom").click();
   await p.app.settled();
   assert.equal(menu(p), null, "the menu closes");
-  assert.equal((p.q(label("zoom rows from")) as HTMLInputElement).value, "1");
-  assert.equal((p.q(label("zoom rows to")) as HTMLInputElement).value, "1");
-  assert.equal((p.q(label("zoom columns from")) as HTMLInputElement).value, "2");
-  assert.equal((p.q(label("zoom columns to")) as HTMLInputElement).value, "2");
+  assert.equal(p.doc.querySelector(label("zoom rows from")), null, "no numeric zoom fields (retired 2026-12-20)");
   assert.equal(p.all('[role="gridcell"]').length, 1);
   assert.ok(p.doc.querySelector('[role="gridcell"][data-row="1"][data-col="2"]'));
 });

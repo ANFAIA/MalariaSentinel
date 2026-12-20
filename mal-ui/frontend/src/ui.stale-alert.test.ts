@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { parseHTML } from "linkedom";
 import { MockBackend } from "./backend.ts";
 import { mount, type App } from "./ui.ts";
+import { zoomRange } from "./test-zoom.ts";
 
 // M1: every action of the user takes the alert of the previous action away before it starts (contract section 4,
 // "Reglas de actualización"). The stale alert is "the day has passed", made by a continue-until to a past day.
@@ -50,11 +51,7 @@ async function staleAgain(p: Page): Promise<void> {
 test("M1: a zoom to a valid range takes the alert away", async () => {
   const p = page();
   await pausedWithStaleAlert(p);
-  (p.q(label("zoom rows from")) as HTMLInputElement).value = "0";
-  (p.q(label("zoom rows to")) as HTMLInputElement).value = "1";
-  (p.q(label("zoom columns from")) as HTMLInputElement).value = "0";
-  (p.q(label("zoom columns to")) as HTMLInputElement).value = "1";
-  p.q(label("zoom")).click();
+  zoomRange(p, ["0", "1"], ["0", "1"]);
   await p.app.settled();
   assert.equal(alertOf(p), null);
 });
@@ -62,22 +59,9 @@ test("M1: a zoom to a valid range takes the alert away", async () => {
 test("M1: zoom out takes the alert away", async () => {
   const p = page();
   await pausedWithStaleAlert(p);
-  p.q(label("zoom out")).click();
+  p.q(label("show whole map")).click();
   await p.app.settled();
   assert.equal(alertOf(p), null);
-});
-
-test("M1: a zoom refused for its own reason shows that reason, not the stale one", async () => {
-  const p = page();
-  await pausedWithStaleAlert(p);
-  (p.q(label("zoom rows from")) as HTMLInputElement).value = "3";
-  (p.q(label("zoom rows to")) as HTMLInputElement).value = "1";
-  (p.q(label("zoom columns from")) as HTMLInputElement).value = "0";
-  (p.q(label("zoom columns to")) as HTMLInputElement).value = "1";
-  p.q(label("zoom")).click();
-  await p.app.settled();
-  assert.equal(alertOf(p)?.getAttribute("data-option"), "zoom");
-  assert.equal(p.doc.querySelectorAll('[role="alert"]').length, 1, "only one alert");
 });
 
 test("M1: opening the addition takes the alert away", async () => {

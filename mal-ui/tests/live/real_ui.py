@@ -767,14 +767,36 @@ class UiDriver:
         return held == expected and bool(s["individuals"]) == one_cell
 
     def _zoom_to(self, rows, cols, timeout: float) -> None:
-        """Types the inclusive bounds in the zoom fields, presses zoom and waits until the page shows the view."""
-        for label, value in (("zoom rows from", rows[0]), ("zoom rows to", rows[1]),
-                             ("zoom columns from", cols[0]), ("zoom columns to", cols[1])):
-            box = self._by_label(label)
-            box.clear()
-            box.send_keys(str(value))
-        self._click(self._by_label("zoom"))
-        self._await_view(rows, cols, timeout)
+        """A range of cells, by the keyboard as a reader takes it (the numeric fields are retired, 2026-12-20): the whole
+        map first ("Show whole map"), then Shift+Enter on the two corner cells, and the driver waits for the view."""
+        self.zoom_out(timeout)   # the whole map is there before the corners are looked for
+        g = self._snap(cells=True)["grid"]
+        R, C = int(g["rows"]), int(g["cols"])
+        # the keyboard takes corners on the map only: a range that runs past its edge is clipped to it (L21's outcome)
+        r0, r1 = max(min(rows), 0), min(max(rows), R - 1)
+        c0, c1 = max(min(cols), 0), min(max(cols), C - 1)
+        if r0 > r1 or c0 > c1:
+            raise ValueError(f"the range rows {rows} x cols {cols} holds no cell of the {R} x {C} map")
+        self._shift_enter_cell((r0, c0))
+        self._shift_enter_cell((r1, c1))
+        self._await_view((r0, r1), (c0, c1), timeout)
+
+    def _shift_enter_cell(self, cell) -> None:
+        """Shift+Enter on the gridcell of `cell`: the keyboard's range gesture (the first corner, then the second)."""
+        from selenium.webdriver.common.action_chains import ActionChains
+        from selenium.webdriver.common.keys import Keys
+        from selenium.common.exceptions import StaleElementReferenceException
+        # the page rebuilds its cells when the backend answers: a cell found just before can be gone, so it is found again
+        for _ in range(50):
+            try:
+                el = self._grid_cell(cell)
+                self._driver().execute_script("arguments[0].scrollIntoView({block: 'center'});", el)
+                (ActionChains(self._driver()).key_down(Keys.SHIFT).send_keys_to_element(el, Keys.ENTER)
+                 .key_up(Keys.SHIFT).perform())
+                return
+            except StaleElementReferenceException:
+                time.sleep(0.1)
+        raise RuntimeError(f"the cell {cell} kept going stale: the view does not settle")
 
     @traced("ui.await_view")
     def _await_view(self, rows, cols, timeout: float) -> None:
@@ -803,7 +825,7 @@ class UiDriver:
     @traced("ui.zoom_out")
     def zoom_out(self, timeout: float = DEFAULT_TIMEOUT_S) -> None:
         """Back to the whole territory."""
-        self._click(self._by_label("zoom out"))
+        self._click(self._by_label("show whole map"))
         g = self._snap(cells=True)["grid"]
         self._await_view((0, int(g["rows"]) - 1), (0, int(g["cols"]) - 1), timeout)
 

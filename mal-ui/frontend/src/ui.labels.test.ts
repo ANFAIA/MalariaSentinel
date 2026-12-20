@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { parseHTML } from "linkedom";
 import { MockBackend } from "./backend.ts";
 import { mount, type App } from "./ui.ts";
+import { zoomRange } from "./test-zoom.ts";
 
 // The readable labels of the "Now" panel and of "Options shown" (N2): the technical names stay in the attributes the
 // contract fixes (data-metric, data-option, data-value), and the words the reader sees come from data-label and the
@@ -52,11 +53,7 @@ test("N7: a listed person shows its state once, in the state select; without the
   p.q('[aria-label="launch form"]').dispatchEvent(new (p.doc.defaultView as unknown as typeof globalThis).Event("submit", { cancelable: true }));
   await p.app.settled();
   // one cell in view: its individuals (the mock places one person, id 102, in cell 1,2)
-  (p.q('[aria-label="zoom rows from"]') as HTMLInputElement).value = "1";
-  (p.q('[aria-label="zoom rows to"]') as HTMLInputElement).value = "1";
-  (p.q('[aria-label="zoom columns from"]') as HTMLInputElement).value = "2";
-  (p.q('[aria-label="zoom columns to"]') as HTMLInputElement).value = "2";
-  p.q('[aria-label="zoom"]').click();
+  zoomRange(p, ["1", "1"], ["2", "2"]);
   await p.app.settled();
   const li = p.q('li[data-kind="person"][data-id="102"]');
   assert.equal(li.getAttribute("data-state"), "susceptible");

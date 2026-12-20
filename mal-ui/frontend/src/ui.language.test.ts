@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { parseHTML } from "linkedom";
 import { MockBackend } from "./backend.ts";
 import { mount, type App } from "./ui.ts";
+import { zoomRange } from "./test-zoom.ts";
 
 // The page is in English (the decision for the live app): no Spanish word may show as visible text. The check reads the
 // text of the page after the actions that show the most text (launch, the cell menu, the addition, the zoom notes).
@@ -55,19 +56,15 @@ test("the visible text of the page is in English after the main actions", async 
   snapshot();
   p.q('[aria-label="cancel add"]').click();
 
-  // zoom: a range read backwards, a range past the map, a range that starts past it
+  // zoom: a range given backwards (its corners in either order), a range of two rows, a single cell
   const zoom = (rows: [string, string], cols: [string, string]): void => {
-    (p.q(label("zoom rows from")) as HTMLInputElement).value = rows[0];
-    (p.q(label("zoom rows to")) as HTMLInputElement).value = rows[1];
-    (p.q(label("zoom columns from")) as HTMLInputElement).value = cols[0];
-    (p.q(label("zoom columns to")) as HTMLInputElement).value = cols[1];
-    p.q(label("zoom")).click();
+    zoomRange(p, [rows[0], rows[1]], [cols[0], cols[1]]);
   };
   zoom(["3", "1"], ["0", "4"]);
   snapshot();
-  zoom(["2", "9"], ["0", "1"]);
+  zoom(["2", "3"], ["0", "1"]);
   snapshot();
-  zoom(["6", "7"], ["0", "1"]);
+  zoom(["2", "2"], ["0", "0"]);
   snapshot();
 
   // the changes list, the options shown and the summary are text too
