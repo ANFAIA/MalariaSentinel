@@ -421,3 +421,53 @@ Escala del dibujo: los símbolos de mosquito, persona, enjambre, picadura y char
 y se amplían cuando el tamaño real es menor; la leyenda lo dice una sola vez. Las charcas, las personas (en el zoom
 métrico), el radio del enjambre (0,5 m) y su zona de captura (0,7 m) se dibujan a su tamaño real. Los machos de un enjambre
 se dibujan dentro de `swarm_radius_m` alrededor del sitio: su posición es ilustrativa.
+
+## Pestaña Scenarios (adición)
+
+Selectores nuevos; ninguno de los anteriores cambia. El código está en `frontend/src/scenarios-screen.ts`; el visor
+es `mount(doc, root, backend, { readOnly: true })` de `ui.ts`.
+
+Botón de la barra y página:
+
+| Selector | Qué es |
+|---|---|
+| `button[data-screen="scenarios"][aria-label="scenarios screen"]` | botón de la barra que muestra la pestaña (`aria-pressed` como los otros) |
+| `main#scenarios-app.scenarios-app` (`hidden` fuera de la pestaña) | la página de la pestaña |
+
+Lista (sin controles de simulación):
+
+| Selector | Qué es |
+|---|---|
+| `section[aria-label="scenario list"]` | la búsqueda y la lista; oculta mientras se ve un escenario |
+| `input[type="search"][aria-label="search scenarios"]` | búsqueda: filtra por id, título y descripción (sin distinguir mayúsculas; un id exacto lista solo ese; cada palabra debe aparecer) |
+| `p[role="status"]` (texto `No scenario matches`, `hidden` si hay coincidencias) | ningún escenario coincide |
+| `p[role="alert"]` (`hidden` si todo va bien) | el catálogo no se pudo cargar |
+| `article[aria-label="scenario"][data-id="<id>"]` | una entrada de la lista: `h3` con `button[data-open]` (el título, que abre el escenario), `p` con la descripción y `span.scenario-id` / `span.badge[data-status]` (`passed`, `failed`, `not run`) |
+
+Visor (`section[aria-label="scenario viewer"]`, oculto fuera del visor):
+
+| Selector | Qué es |
+|---|---|
+| `button[aria-label="back to list"]` | vuelve a la lista; la búsqueda se conserva |
+| `p.empty` (texto `This scenario has no recording`, `hidden` si hay grabación) | el escenario no tiene grabación; el visor no ofrece reproducción |
+| `div[role="group"][aria-label="replay controls"]` (`hidden` sin grabación) | controles de la reproducción |
+| `button[aria-label="play"]` / `[aria-label="pause playback"]` | reproducir y pausar; `disabled` cuando no se ofrecen (al final, o mientras reproduce) |
+| `button[aria-label="step back"]` / `[aria-label="step forward"]` | un paso atrás y adelante; `disabled` en el primer y el último paso |
+| `span.step-indicator` (texto `step N of M`) | el paso mostrado, de M |
+| `div.viewer-app` (dentro de la sección del visor) | el visor de solo lectura: el mapa, el resumen, las series y el zoom son los del ABM en directo; no hay `[aria-label="launch form"]`, `[aria-label="toggle launch panel"]`, `[aria-label="edit tools"]`, `[aria-label="continue"]`, `[aria-label="pause"]` ni edición de individuos |
+
+Barra derecha del visor (`aside[aria-label="test info"]`): solo la información del test.
+
+| Selector | Qué es |
+|---|---|
+| `aside[aria-label="test info"]` > `p.test-id` | el id |
+| `aside[aria-label="test info"]` > `h2` | el título |
+| `aside[aria-label="test info"]` > `pre.test-text` | el texto del escenario |
+| `aside[aria-label="test info"]` > `ol[aria-label="steps"]` > `li[data-kind]` | los pasos (`strong` con la palabra clave y el resto de la línea) |
+| `aside[aria-label="test info"]` > `p[aria-label="test result"][data-status]` | el resultado: `passed`, `failed` o `not run` |
+| `aside[aria-label="test info"]` > `p[aria-label="test reason"]` (`hidden` sin motivo) | el motivo del fallo |
+
+Modo de solo lectura de `mount` (`ui.ts`): con `{ readOnly: true }` no se añaden el formulario de lanzamiento, su
+botón de plegar, la barra de continuar, pausar y «hasta el día», las herramientas de edición, el panel de constantes
+(sus botones aplican valores) ni las ediciones de un individuo; un lanzamiento no ocurre. Sin la opción, la página es la
+de siempre.

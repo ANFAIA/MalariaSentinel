@@ -247,3 +247,22 @@ usuario (se regeneran sin recompilar).
 
 **D6. Descripción.** (a) Derivada de When/Then (propuesta). (b) Añadir una línea `Description:` a cada docstring (cambia 79
 tests de capa 1/2: sería una enmienda registrada, no se aplica sin aprobación). (c) Tomarla del encabezado de grupo del plan.
+
+## 10. Estado del harness (2026-12-20)
+
+Rojo/verde por escenario (`mal-ui/tests/live/status_scenarios.py`, `green_scenarios.txt`):
+
+- **Verde**: V1, V2, V3 (extractor `mal-ui/tools/scenario_catalogue.py`; 78 entradas reales: L48 no tiene test en el repo), V9–V13
+  (`frontend/src/replay.ts`: `Player` y `RecordingBackend`, sin DOM).
+- **Rojo por «empty SUT»**: V4–V8, V14–V16 (la pestaña existe y está probada con `linkedom` en
+  `frontend/src/scenarios-screen.test.ts`, pero el driver Python `screen` aún no se conecta a ella) y V17–V18 (el grabador
+  espera D1/D2).
+- Capa 3 aditiva: `drivers_scenarios.py`, `real_scenarios.py`, `frontend/tools/replay_rpc.ts`. `red_check_scenarios.py` queda
+  como foto del arnés rojo inicial (hoy informa 8 «inesperados»: es lo esperado); el control vigente es `status_scenarios.py`.
+- Los marcadores `catalog/replay/screen/record` no se registran (`--strict-markers` en `pyproject.toml`): se usa un decorador
+  `@level(...)`. Registrarlos exige editar un fichero compartido: pendiente de OK.
+- Nombre: la clase de reproducción es `RecordingBackend` (en `backend.ts` ya existía un `ReplayBackend` distinto; los
+  nombres de 4.2 se leen con ese cambio).
+- `ui.ts` gana `mount(..., { readOnly })` (aditivo). Solo verificado con DOM simulado, no en navegador ni en Docker.
+- La pestaña lee `scenarios/catalogue.json` y `scenarios/recordings/<id>.json` (`FetchScenarioSource`); generarlos y
+  empaquetarlos depende de D1/D5.

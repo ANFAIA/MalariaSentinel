@@ -8,7 +8,9 @@ Four drivers, one per execution level of the plan:
 * ``screen``: the Scenarios tab with its search, list, read-only viewer and right sidebar (``[screen]``).
 * ``record``: the runner and recorder of a scenario (``[record]``, runs in the container).
 
-Red harness: every driver is an ``EmptyScenarioDriver``. Any declared operation raises
+Wiring: the catalogue and the replay are real where ``real_scenarios.py`` implements them (``empty_world`` /
+``real_world``); the screen and the runner, and every operation not yet implemented, are the empty SUT. Any declared
+operation of the empty SUT raises
 ``NotImplementedError`` ("empty SUT"), so a scenario fails because the behaviour is missing and not
 because of a misconfiguration. An operation that is not declared in the driver's operation set is a
 typo in layer 2, and fails as ``AttributeError`` (not red).
@@ -23,7 +25,11 @@ Driver contract (all levels):
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import shutil
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+
+FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 
 CATALOG_OPS = (
     "use_test_files",   # (dirs) -> None: the test folders the catalogue reads (statically, never imported)
@@ -104,10 +110,48 @@ class ScenariosWorld:
     memo: dict = field(default_factory=dict)
 
 
-def empty_world() -> ScenariosWorld:
+class PartialDriver:
+    """The real driver's operations first, the empty SUT for every other operation of the level."""
+
+    def __init__(self, real, empty: EmptyScenarioDriver) -> None:
+        self._real, self._empty = real, empty
+
+    def __getattr__(self, op: str):
+        if not op.startswith("_") and op in type(self._real).__dict__:
+            return getattr(self._real, op)
+        return getattr(self._empty, op)
+
+
+def wire_real_catalog_replay(world: ScenariosWorld) -> ScenariosWorld:
+    """The same world with the real catalogue and replay drivers; screen and record stay as they are (empty)."""
+    import real_scenarios
+
+    return replace(
+        world,
+        catalog=PartialDriver(real_scenarios.CatalogDriver(), world.catalog),
+        replay=PartialDriver(real_scenarios.ReplayDriver(), world.replay),
+    )
+
+
+def _real_catalog_replay_available() -> bool:
+    """The catalogue and the replay need node (the replay bridge) and the frontend's sources."""
+    return shutil.which("node") is not None and (FRONTEND / "tools" / "replay_rpc.ts").is_file()
+
+
+def real_world() -> ScenariosWorld:
+    """A world whose catalogue and replay are real; the screen and the runner are still the empty SUT."""
+    return wire_real_catalog_replay(_empty())
+
+
+def _empty() -> ScenariosWorld:
     return ScenariosWorld(
         catalog=EmptyScenarioDriver("catalog", CATALOG_OPS),
         replay=EmptyScenarioDriver("replay", REPLAY_OPS),
         screen=EmptyScenarioDriver("screen", SCREEN_OPS),
         record=EmptyScenarioDriver("record", RECORD_OPS),
     )
+
+
+def empty_world() -> ScenariosWorld:
+    """The world of one scenario: the real catalogue and replay where they are available, the empty SUT elsewhere."""
+    return real_world() if _real_catalog_replay_available() else _empty()

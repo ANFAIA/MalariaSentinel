@@ -263,7 +263,7 @@ def test_real_tests_catalogue():
     on_disk = set()
     for path in REAL_TESTS.glob("test_*.py"):
         on_disk.update(re.findall(r"^(?:async )?def test_((?:L|DA)\d+)_", path.read_text(encoding="utf-8"), re.M))
-    assert set(ids) == on_disk
+    assert {i for i in ids if not i.startswith("V")} == on_disk   # V* are the viewer's own scenarios (test_09)
     for n in range(1, 62):
         if f"L{n}" in on_disk:
             assert ids.count(f"L{n}") == 1
