@@ -279,3 +279,43 @@ Rojo/verde por escenario (`mal-ui/tests/live/status_scenarios.py`, `green_scenar
 - `ui.ts` gana `mount(..., { readOnly })` (aditivo). Solo verificado con DOM simulado, no en navegador ni en Docker.
 - La pestaña lee `scenarios/catalogue.json` y `scenarios/recordings/<id>.json` (`FetchScenarioSource`); generarlos y
   empaquetarlos depende de D1/D5.
+
+### 10.1 Grabaciones, informe y cómo regenerarlos (grupo AR, 2026-12-20)
+
+**Estado.** `catalogue.json` tiene 85 entradas (L1–L68 sin L48, que no tiene test, y DA1–DA18; los `V` no entran). `report.json`
+sale de la pasada de grabación de ese día (62 ids con resultado medido en el contenedor: 40 `passed` y 22 `failed`); los ids
+sin entrada (L17, L19, L20, L21, L27 `[view]`) toman su resultado de `green.txt` (D4) y L48 no existe. Los `DA` no se
+ejecutan al grabar (D3): figuran «not run», sin resultado conocido. No se inventó ningún resultado.
+Fallos medidos (informe, no grabación): L13, L18, L22, L24, L33, L37, L40, L41, L42, L43, L46, L53, L54, L57–L61, L64, L66–L68. Quedan
+en el informe tal cual; varios son selenium `NoSuchElement` de los grupos de zoom/rueda (L57–L68) y de L18/L22. Estudiarlos no
+corresponde a este paso.
+
+**Qué se graba.** Son grabables los `L` `[UI]`/`[host]` que publican `sim-update` desde la app: 59 de los 62 ejecutados. No
+producen fotogramas y no se graban: L1 (compara motores sin la app), L5 (opciones inválidas, no lanza nada) y L47 (constantes del
+motor). Los `[view]` (L17, L19, L20, L21, L27) y los `DA` son solo información (D3).
+
+**Tamaño (decisión pendiente del autor).** Las 59 grabaciones pesan 181 MB (30 MB comprimidas con gzip); con D2 (mapa completo
+en cada fotograma, ~3400 celdas) la mediana ronda 2 MB y L34 sola 23 MB (147 fotogramas). Es mucho para el repositorio y para
+`dist/scenarios` (la build las empotra en el binario). Por eso **solo se versiona L3** (0,3 MB, como ejemplo y para el test
+real) y el resto está fuera del repo, en `~/.cache/malariasentinel-ui/AR-scenario-recordings/`. Opciones: git-lfs; menos
+fotogramas (tope, o uno de cada N días); mapa en columnas en lugar de una lista de objetos por celda; o grabar solo un
+conjunto elegido. Cualquiera cambia el formato o la política de D2/D5 y es del autor.
+
+**Regenerar** (el catálogo se regenera sin contenedor; las grabaciones lo necesitan):
+
+1. `mal-ui/docker/run.sh /work/mal-ui/docker/build-app.sh` (app construida; la caché del contenedor es por directorio).
+2. Grabar por lotes, un contenedor por lote, cada uno con su `--out` (así no compiten por `report.json`), con los datos
+   de la caché del host (sin `MAL_UI_DATA_HOST` el motor no encuentra `accra-coastal-test` y L1, L4 y L45 fallan):
+   `MAL_UI_DATA_HOST=$HOME/.cache/malariasentinel/data mal-ui/docker/run.sh /work/mal-ui/docker/record-scenarios.sh --ids L5,L6,… --out /work/mal-ui/.rec/g0`
+   (`record-scenarios.sh` es `run-scenarios.sh` más `tools/record_scenarios.py`; ~25 s por escenario, L34 ~220 s, L30 ~110 s).
+3. Fundir los lotes y regenerar el catálogo: `python3 mal-ui/tools/record_scenarios.py --merge mal-ui/.rec/g0 mal-ui/.rec/g1 …`
+   (copia las grabaciones, funde los informes —el último gana— y reescribe `catalogue.json`). Solo catálogo:
+   `python3 mal-ui/tools/record_scenarios.py --no-run`.
+4. Versionar `catalogue.json`, `report.json` y las grabaciones elegidas; borrar `mal-ui/.rec`.
+5. Build: `npm run build` en `mal-ui/frontend` copia `mal-ui/scenarios/` a `dist/scenarios` (`tools/build.ts`) y
+   `src-tauri/tauri.conf.json` (`frontendDist: ../frontend/dist`) lo empotra en el binario al compilar (`build-app.sh app`):
+   no hay recursos aparte ni `.app` (`bundle.active` es `false`). Verificado: el binario contiene `/scenarios/recordings/<id>.json`.
+
+**Verificado.** `frontend/src/scenarios-real.test.ts` (no es un `V`): cada grabación real de la carpeta se analiza y la
+pestaña abre una y llega al último fotograma (probado con L3, L12, L14, L34 y L62; en el repo solo queda L3, y sin grabaciones el
+test se omite). En Docker, `run-scenarios-parallel.sh -n 2 -k "V4…V8 or V17 or V18"`: 7 passed (80 s).

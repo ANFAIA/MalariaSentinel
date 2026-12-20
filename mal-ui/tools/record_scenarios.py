@@ -3,10 +3,13 @@
 Usage::
 
     record_scenarios.py [-k EXPR | --ids L56,DA1] [--out DIR] [--no-run] [--include-meta]
+    record_scenarios.py --merge DIR [DIR ...] [--out DIR]
 
 Runs pytest with the recorder plugin (``scenario_recorder.py``) on ``mal-ui/tests/live`` for the selected ids, then
 regenerates ``<out>/catalogue.json`` from the test files, ``<out>/report.json`` and ``<out>/recordings/``.
 ``--no-run`` only regenerates the catalogue; when ``report.json`` is missing it is first seeded from ``green.txt``.
+``--merge`` folds the report and the recordings of other output folders (the partial runs of parallel containers, each
+with its own ``--out``) into ``--out`` and regenerates the catalogue; the later folders win.
 The viewer's own ``V<n>`` scenarios are left out of the catalogue unless ``--include-meta`` is given.
 Live scenarios ``[UI]`` and ``[host]`` need the container (see ``mal-ui/docker/run-scenarios.sh``).
 """
@@ -61,6 +64,28 @@ def seed_report(green: Path, out: Path) -> None:
                                      encoding="utf-8")
 
 
+def merge_outputs(sources: list[Path], out: Path) -> int:
+    """Folds the ``report.json`` results and the ``recordings/`` of each source folder into ``out``; returns the count of recordings."""
+    out.mkdir(parents=True, exist_ok=True)
+    report_path = out / "report.json"
+    merged: dict = {}
+    if report_path.is_file():
+        merged = json.loads(report_path.read_text(encoding="utf-8")).get("results", {})
+    copied = 0
+    for src in sources:
+        src_report = src / "report.json"
+        if src_report.is_file():
+            merged.update(json.loads(src_report.read_text(encoding="utf-8")).get("results", {}))
+        for rec in sorted((src / "recordings").glob("*.json")):
+            (out / "recordings").mkdir(exist_ok=True)
+            shutil.copyfile(rec, out / "recordings" / rec.name)
+            copied += 1
+    payload = {"generated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+               "results": dict(sorted(merged.items()))}
+    report_path.write_text(json.dumps(payload, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return copied
+
+
 def run_pytest(expr: str | None, out: Path) -> int:
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(p for p in (str(LIVE), env.get("PYTHONPATH")) if p)
@@ -92,6 +117,8 @@ def main(argv: list[str] | None = None) -> int:
     group = parser.add_mutually_exclusive_group()
     group.add_argument("-k", dest="expr", metavar="EXPR", help="pytest -k expression selecting the tests")
     group.add_argument("--ids", metavar="L56,DA1", help="comma-separated scenario ids")
+    parser.add_argument("--merge", nargs="+", type=Path, metavar="DIR",
+                        help="fold the report and recordings of these output folders into --out (no tests run)")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="output folder (default: mal-ui/scenarios)")
     parser.add_argument("--no-run", action="store_true", help="only regenerate the catalogue")
     parser.add_argument("--include-meta", action="store_true",
@@ -99,6 +126,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     out = args.out.resolve()
+    if args.merge:
+        if args.expr or args.ids or args.no_run:
+            parser.error("--merge does not run tests: it takes no -k, --ids or --no-run")
+        copied = merge_outputs([m.resolve() for m in args.merge], out)
+        print(f"merged {copied} recordings into {out}", file=sys.stderr)
+        write_catalogue(out, include_meta=args.include_meta)
+        return 0
     if args.no_run:
         if args.expr or args.ids:
             parser.error("-k and --ids select tests to run; they do not apply with --no-run")

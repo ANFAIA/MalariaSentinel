@@ -302,3 +302,24 @@ def test_cli_no_run_seeds_report_from_green(tmp_path, monkeypatch):
 def test_cli_no_run_rejects_selection(capsys):
     with pytest.raises(SystemExit):
         record_scenarios.main(["--no-run", "--ids", "L1"])
+
+
+def test_merge_folds_reports_and_recordings_of_partial_runs(tmp_path):
+    for name, sid, status in (("a", "L1", "passed"), ("b", "L2", "failed")):
+        part = tmp_path / name
+        (part / "recordings").mkdir(parents=True)
+        (part / "recordings" / f"{sid}.json").write_text("{}", encoding="utf-8")
+        (part / "report.json").write_text(
+            json.dumps({"results": {sid: {"status": status, "reason": None}}}), encoding="utf-8")
+    out = tmp_path / "out"
+    assert record_scenarios.main(["--merge", str(tmp_path / "a"), str(tmp_path / "b"), "--out", str(out)]) == 0
+    results = json.loads((out / "report.json").read_text(encoding="utf-8"))["results"]
+    assert {k: v["status"] for k, v in results.items()} == {"L1": "passed", "L2": "failed"}
+    assert sorted(p.name for p in (out / "recordings").iterdir()) == ["L1.json", "L2.json"]
+    catalogue = {e["id"]: e for e in json.loads((out / "catalogue.json").read_text(encoding="utf-8"))}
+    assert catalogue["L1"]["has_recording"] is True and catalogue["L1"]["status"] == "passed"
+
+
+def test_merge_rejects_selection(capsys):
+    with pytest.raises(SystemExit):
+        record_scenarios.main(["--merge", "x", "--ids", "L1"])
