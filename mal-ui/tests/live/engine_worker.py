@@ -23,7 +23,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-DATA_ROOT = Path(os.environ.get("MAL_UI_DATA_ROOT", Path.home() / ".cache" / "malariasentinel" / "data"))
+# the engine reads the real data where the container mounts it (MAL_UI_DATA_SRC, read-only): the data root of the
+# application is NOT imposed on every scenario (a data scenario needs a writable root of its own)
+DATA_ROOT = Path(os.environ.get("MAL_UI_DATA_ROOT") or os.environ.get("MAL_UI_DATA_SRC")
+                 or Path.home() / ".cache" / "malariasentinel" / "data")
 ABM_DIR = Path(__file__).resolve().parents[3] / "mal-core" / "src" / "mal_core" / "abm"
 ROUTE_KEYS = ("region", "year", "month", "seed", "days", "threads", "population_limit")
 
