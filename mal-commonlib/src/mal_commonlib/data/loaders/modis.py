@@ -178,7 +178,12 @@ def _ndvi_band_from_hdf(hdf_path: pathlib.Path) -> xr.DataArray:
     the inverse sinusoidal projection; we store the result in ``EPSG:4326``
     so the downstream ``reproject_match`` to the AOI's grid is straightforward.
     """
-    from pyhdf.SD import SD, SDC  # imported lazily for a clear ModuleNotFoundError on import
+    try:  # lazy: pyhdf is not in the embedded Python of the app (mal-ui/release/python-requirements.in)
+        from pyhdf.SD import SD, SDC
+    except ImportError as exc:
+        raise ImportError(
+            "the MODIS reader needs pyhdf (HDF4); it is not part of the embedded Python of the app "
+            "(mal-ui/release/python-requirements.in), and MODIS is not downloaded any more") from exc
 
     sd = SD(str(hdf_path), SDC.READ)
     try:

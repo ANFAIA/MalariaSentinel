@@ -149,6 +149,14 @@ _SNAP_CELLS = _JS + "\nreturn snap(true);"
 _LOG = _JS + "\nreturn window.__malRec.log;"
 
 
+# The embedded Python of the application (the resource `python/`, plan mal-ui-datos DA14-DA16). Tauri's resource_dir
+# (tauri-utils, platform.rs, resource_dir_from) is the folder of the binary only when the binary sits in a cargo folder
+# named `target`; the container builds into /cache/cargo-target, so the binary's resource folder is /usr/lib/<name>, and
+# <name> is the productName of tauri.conf.json (tauri-codegen: PackageInfo.name = product_name when it is set).
+EMBEDDED_RESOURCE = Path("/usr/lib/MalariaSentinel/python")
+EMBEDDED_STAGE = Path(os.environ.get("MAL_UI_EMBEDDED_STAGE", "/cache/python-staging/py"))   # `build-app.sh embedded`
+
+
 def available() -> bool:
     """True when this driver can run: the app binary is configured, Selenium imports and tauri-driver exists."""
     if not os.environ.get("MAL_UI_APP_BIN") or shutil.which("tauri-driver") is None:
@@ -302,6 +310,7 @@ class UiDriver:
         if getattr(self, "_seeded", False):
             return
         self._seeded = True
+        self._place_embedded_python()
         setting = app_setting_file()
         if getattr(self, "_fixture_made", False):
             setting.unlink(missing_ok=True)
@@ -315,6 +324,29 @@ class UiDriver:
                 self._d.quit()
             finally:
                 self._d = None
+
+    def use_embedded_python(self, on: bool = True) -> None:
+        """Whether the application starts with its embedded Python (an installed application: DA14-DA16) or without it
+        (a build without bundle: the screen asks for a workspace, DA10). Chosen before the application starts: each
+        scenario's driver places the resource at its first start, so a scenario never inherits another one's choice."""
+        if getattr(self, "_d", None) is not None or getattr(self, "_seeded", False):
+            raise RuntimeError("the embedded Python is chosen before the application starts")
+        self._embedded = on
+
+    def _place_embedded_python(self) -> None:
+        """The resource `python/` of the binary: a copy of the staged Python (`build-app.sh embedded`) when the scenario
+        wants it, none otherwise. Copied from the staging, never linked: the staging is the build's own copy."""
+        dest = EMBEDDED_RESOURCE
+        if not getattr(self, "_embedded", False):
+            shutil.rmtree(dest, ignore_errors=True)
+            return
+        if (dest / "bin" / "python3.12").is_file():
+            return
+        if not (EMBEDDED_STAGE / "bin" / "python3.12").is_file():
+            raise RuntimeError(f"the embedded Python is not staged in {EMBEDDED_STAGE}: run docker/build-app.sh embedded")
+        shutil.rmtree(dest, ignore_errors=True)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(EMBEDDED_STAGE, dest, symlinks=True)
 
     @traced("ui.close")
     def close(self) -> None:
@@ -1106,6 +1138,7 @@ class UiDriver:
         """Removes the saved workspace setting of the application (before the window opens)."""
         self._quit_session()
         app_setting_file().unlink(missing_ok=True)
+        self._place_embedded_python()   # the first start of this scenario: the resource is placed here, as in _seed
         self._seeded = True  # a data scenario: the saved setting is not written again before the start
         self._driver()
 
@@ -1341,3 +1374,13 @@ class UiDriver:
     def simulation_text_mentions(self, word: str) -> bool:
         text = self._driver().execute_script('const a = document.getElementById("app"); return a ? a.innerText : "";')
         return word.lower() in text.lower()
+
+    # ------------------------------------------------ scale (plan abm-en-directo, Grupo J: L56-L61) ---
+    # Added by the extension of 2026-12-19; the operations above are unchanged. The scale elements are read by
+    # real_ui_escala.py (contract, section "Nota de escala").
+    def scale(self):
+        """The scale driver of the zoom: the scale bar, the cell size and the metric zoom (real_ui_escala.py)."""
+        if getattr(self, "_escala", None) is None:
+            from real_ui_escala import EscalaDriver  # lazy, like selenium: the host never imports it
+            self._escala = EscalaDriver(self)
+        return self._escala

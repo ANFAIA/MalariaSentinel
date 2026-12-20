@@ -610,3 +610,5 @@ ul[aria-label="mosquitoes"] input, ul[aria-label="people"] input, ul[aria-label=
 .data-app ol li { padding: 2px 8px; white-space: pre-wrap; }
 .data-app ol li[data-stream="err"] { color: #b42318; }
 .data-app [role="alert"] { color: #b42318; width: 100%; }
+/* the drawn geometry of the zoom (gif.ts, drawnGeometry): read by the page, not seen; accessible to a reader */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: -1px; padding: 0; border: 0; }

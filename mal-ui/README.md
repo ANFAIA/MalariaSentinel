@@ -304,8 +304,9 @@ The app runs `malariasim` with a Python of its own, staged by `mal-ui/release/st
 
 Known limits, not solved in this change:
 
-- `pyhdf` (modis loader) has no wheel for PyPI here: it is built from its source distribution, on this Mac against a
-  macOS 26.4 target. A bundle built that way does not load on older macOS, and CI needs the HDF4 headers to build it.
+- `pyhdf` (modis loader) is not in the embedded Python: it has no manylinux aarch64 wheel and builds from its source
+  distribution, which needs the HDF4 headers. MODIS is retired from the downloads, so the app does not import it; the
+  loader names the missing package when it is called (`mal_commonlib.data.loaders.modis`).
 - `earthengine-api` is not declared by mal-commonlib; it is listed in `python-requirements.in` until it is declared.
 - `download` of a dataset that needs Earth Engine without credentials ends as `failed` (exit 4), and the job fails in the
   step `download` with the cause named (rule of 2026-12-19, scenario DA17: an item the download does not obtain fails the

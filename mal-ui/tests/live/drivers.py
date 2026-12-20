@@ -61,6 +61,10 @@ UI_OPS = (
     "prepare_data", "download_data", "ingest_data", "stop_data_job", "wait_data_job_state",
     "commands_received", "data_alert", "log_lines_with_arrival", "job_processes_alive", "failed_step",
     "downloaded_files_kept", "actions_offered", "simulation_text_mentions",
+    # the embedded Python of the application (plan mal-ui-datos, DA14-DA16): chosen before the application starts
+    "use_embedded_python", "data_job_state",
+    # the scale givens (Grupo J, dsl_escala): the pool's area through its controls
+    "edit_pool_area",
 )
 
 VIEW_OPS = ("set_grid", "zoom_on", "move_view", "zoom_out", "cells_held", "mode")

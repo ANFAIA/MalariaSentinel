@@ -1,0 +1,301 @@
+# SPDX-License-Identifier: MIT
+"""Layer 3: the scale driver of Grupo J (plan abm-en-directo, L56-L61: scale and distances).
+
+It reads the scale elements of the view through the published contract (``mal-ui/docs/ui-contract.md``, sections "Nota
+de escala" and "Nota de geometria del dibujo"): the scale bar, the cell size, the metric zoom's controls and its window
+note, the cell menu, the chosen individual, and the drawn geometry of the one cell in view (``ol[aria-label="drawn
+geometry"]``: the swarm sites and males, the pools, the individuals, in metres from the cell's north-west corner).
+
+It is reached from ``real_ui.UiDriver.scale()`` and wired by ``dsl_escala.escala_driver``. Runs only in the Linux
+container, through the WebDriver session of ``UiDriver``.
+"""
+from __future__ import annotations
+
+import math
+import time
+from typing import Optional
+
+
+class ContractGap(NotImplementedError):
+    """The published contract does not say what the scenario reads: the missing piece is named in the message."""
+
+
+class EscalaDriver:
+    """The scale elements of the view, read through the ``UiDriver`` that owns the WebDriver session."""
+
+    def __init__(self, ui) -> None:
+        self._ui = ui
+
+    # ------------------------------------------------------------------ helpers ---
+    def _js(self, script: str, *args):
+        self._ui._snap()   # the page is ready and answering: the same wait every reading of the driver makes
+        return self._ui._driver().execute_script(script, *args)
+
+    def drawn(self) -> list[dict]:
+        """The elements the zoom draws in the cell in view (``ol[aria-label="drawn geometry"] > li``), as dicts with the
+        snake-case keys of their attributes and the numbers as floats. Empty when no cell is in view."""
+        raw = self._js(
+            "const ol = document.querySelector('[aria-label=\"drawn geometry\"]');"
+            "if (!ol) return [];"
+            "return Array.from(ol.querySelectorAll('li')).map((li) => Object.fromEntries("
+            "Array.from(li.attributes).filter((a) => a.name.startsWith('data-')).map((a) => [a.name.slice(5), a.value])));")
+        out = []
+        for entry in raw:
+            item = {}
+            for key, value in entry.items():
+                name = key.replace("-", "_")
+                if name in ("kind", "state", "illustrative"):
+                    item[name] = value
+                else:
+                    item[name] = float(value) if name not in ("id", "swarm_id", "occupancy") else int(float(value))
+            item["illustrative"] = item.get("illustrative") == "true"
+            out.append(item)
+        return out
+
+    def _ppm(self) -> float:
+        ppm = self._js("const e = document.querySelector('[aria-label=\"drawn geometry\"]');"
+                       "return e && e.hasAttribute('data-ppm') ? e.getAttribute('data-ppm') : null;")
+        if ppm is None:
+            raise LookupError("the page draws no cell in view: no drawn geometry (ol[aria-label=\"drawn geometry\"])")
+        return float(ppm)
+
+    # ------------------------------------------------------------------ scale (L56) ---
+    def cell_size_metres(self) -> tuple[int, int]:
+        """The size of the cell in view in metres (``p[aria-label="cell size"]``, ``data-width-m`` x ``data-height-m``)."""
+        size = self._js(
+            "const e = document.querySelector('[aria-label=\"cell size\"]');"
+            "return e && e.hasAttribute('data-width-m') ? [e.getAttribute('data-width-m'), e.getAttribute('data-height-m')] : null;")
+        if size is None:
+            raise LookupError('the page does not say the cell size (no p[aria-label="cell size"] with data-width-m)')
+        return int(float(size[0])), int(float(size[1]))
+
+    def bar_metres(self) -> int:
+        """The length in metres of the scale bar (``div[aria-label="scale bar"]``, ``data-m``)."""
+        metres = self._js(
+            "const e = document.querySelector('[aria-label=\"scale bar\"]');"
+            "return e && e.hasAttribute('data-m') ? e.getAttribute('data-m') : null;")
+        if metres is None:
+            raise LookupError('the page shows no scale bar (div[aria-label="scale bar"] without data-m)')
+        return int(float(metres))
+
+    # ------------------------------------------------------------------ metric zoom (L57, L61) ---
+    def metric_zoom_offered(self) -> bool:
+        """True when the metric zoom's controls are shown: they exist only with one cell in view (the group is hidden
+        for any other view)."""
+        return bool(self._js(
+            "const g = document.querySelector('[role=\"group\"][aria-label=\"metric zoom controls\"]');"
+            "return !!g && !g.hidden;"))
+
+    # The metric zoom has one place for every zoom action: this block asks the page for a zoom (through its buttons, the
+    # only way the driver knows) and awaits the repaint, which the window note shows (`data-side-m`). Reading the scale
+    # bar before that repaint read the previous window (L57). When the zoom controls change (the wheel and the drag of
+    # the map), only this block changes.
+    def _await_side(self, ready, what: str, timeout: float = 10.0):
+        end = time.monotonic() + timeout
+        while True:
+            side = self.metric_window_side_metres()
+            if ready(side):
+                return side
+            if time.monotonic() >= end:
+                raise TimeoutError(f"the metric window did not {what} within {timeout} s; now {side} m")
+            time.sleep(0.05)
+
+    def open_metric_zoom(self) -> None:
+        """Opens the metric zoom of the cell in view: the whole cell at first (``button[aria-label="metric zoom"]``)."""
+        self._ui._click(self._ui._by_label("metric zoom"))
+        self._await_side(lambda side: side is not None, "open")
+
+    def zoom_in_metric(self) -> None:
+        """One zoom in of the metric window (``button[aria-label="metric zoom in"]``): the window is halved, and the
+        page has painted the new window (its note shows the new side) when this returns."""
+        before = self.metric_window_side_metres()
+        self._ui._click(self._ui._by_label("metric zoom in"))
+        self._await_side(lambda side: side is not None and side != before, "change")
+
+    def zoom_in_metric_until(self, max_m: int, steps: int = 12) -> None:
+        """Zooms in until the metric window is `max_m` metres or less (the halving steps of the zoom: 1 km, 500, 250, 125,
+        62,5, 31,25, 15,6 m; the smallest window is 10 m). Fails when the window cannot get that small."""
+        for _ in range(steps):
+            side = self.metric_window_side_metres()
+            if side is not None and side <= max_m:
+                return
+            self.zoom_in_metric()
+        raise AssertionError(f"the metric window is still {self.metric_window_side_metres()} m after {steps} zoom-ins; "
+                             f"the scenario needs {max_m} m or less")
+
+    def metric_window_side_metres(self) -> Optional[int]:
+        """The side in metres of the metric window (``p[aria-label="metric window"]``, ``data-side-m``); None when the
+        metric zoom is not open (the note is hidden)."""
+        side = self._js(
+            "const e = document.querySelector('[aria-label=\"metric window\"]');"
+            "return e && !e.hidden && e.hasAttribute('data-side-m') ? e.getAttribute('data-side-m') : null;")
+        return None if side is None else int(float(side))
+
+    def press(self, key: str) -> None:
+        """A key on the page (the metric zoom's keys: Escape, +, -, 0 and the arrows), sent to the document body."""
+        from selenium.webdriver.common.by import By
+        from selenium.webdriver.common.keys import Keys
+        names = {"Escape": Keys.ESCAPE, "ArrowLeft": Keys.ARROW_LEFT, "ArrowRight": Keys.ARROW_RIGHT,
+                 "ArrowUp": Keys.ARROW_UP, "ArrowDown": Keys.ARROW_DOWN}
+        # the page's key handler listens on the app's root (#app): a key sent to the body never reaches it. The key goes to
+        # the focused element inside the app, or to the app's root when none has the focus.
+        driver = self._ui._driver()
+        inside = driver.execute_script(
+            "const a = document.activeElement; const r = document.getElementById('app');"
+            "return !!a && !!r && a !== document.body && r.contains(a);")
+        target = driver.switch_to.active_element if inside else driver.find_element(By.ID, "app")
+        target.send_keys(names.get(key, key))
+        if key == "Escape":   # Escape leaves the metric zoom: the page has returned to the cell when the note is hidden
+            self._await_side(lambda side: side is None, "close")
+
+    def zoom_to_range(self, rows: tuple[int, int], cols: tuple[int, int]) -> None:
+        """A zoom to the inclusive range of cells (the zoom fields and the zoom button), as ``UiDriver.zoom_on``."""
+        self._ui.zoom_on(rows, cols)
+
+    # ------------------------------------------------------------------ cell menu and selection (L60) ---
+    def cell_menu_open(self) -> bool:
+        """True when the cell menu (``div[role="dialog"][aria-label="cell menu"]``) is on the page."""
+        return bool(self._js("return document.querySelector('[role=\"dialog\"][aria-label=\"cell menu\"]') !== null;"))
+
+    def chosen_individual(self) -> Optional[tuple[str, int]]:
+        """The individual chosen in the list (``li[data-selected="true"]`` of the individuals section), as (kind, id)."""
+        found = self._js(
+            "const li = document.querySelector('section[aria-label=\"individuals\"] li[data-selected=\"true\"]');"
+            "return li ? [li.getAttribute('data-kind'), li.getAttribute('data-id')] : null;")
+        return None if found is None else (found[0], int(found[1]))
+
+    def _click_cell_metres(self, x_m: float, y_m: float) -> None:
+        """One click at (x_m, y_m) metres from the cell's north-west corner: the map's grid box is the cell (its style is
+        the cell's rect), so the point is the box's corner plus the metres in px (the drawn geometry's px per metre)."""
+        from selenium.webdriver.common.action_chains import ActionChains
+        from selenium.webdriver.common.by import By
+        ppm = self._ppm()
+        grid = self._ui._driver().find_element(By.CSS_SELECTOR, '[role="grid"][aria-label="map"]')
+        self._js("arguments[0].scrollIntoView({block: 'center'});", grid)
+        box = self._ui._driver().execute_script(
+            "const r = arguments[0].getBoundingClientRect(); return [r.left, r.top, r.width, r.height];", grid)
+        dx = box[0] + x_m * ppm - (box[0] + box[2] / 2)
+        dy = box[1] + y_m * ppm - (box[1] + box[3] / 2)
+        ActionChains(self._ui._driver()).move_to_element_with_offset(grid, dx, dy).click().perform()
+
+    def click_individual(self, kind: str, id_: int) -> None:
+        """A plain click on the drawn element of that kind and id (its place in the drawn geometry), in the zoom view."""
+        hit = [d for d in self.drawn() if d["kind"] == kind and d["id"] == id_]
+        if not hit:
+            raise LookupError(f"{kind} {id_} is not drawn in the cell in view")
+        self._click_cell_metres(hit[0]["x_m"], hit[0]["y_m"])
+
+    def metres_per_pixel(self) -> float:
+        """The scale of the view: the metric window's side over the stage's shorter side (what the page draws with)."""
+        side = self.metric_window_side_metres()
+        if side is None:
+            raise LookupError("no metric window: the scale is the cell's")
+        stage_w, stage_h = self.view_stage_px()
+        return side / min(stage_w, stage_h)
+
+    def bar_matches_window(self) -> bool:
+        """True when the bar's length in px times the metres per px of the window is the length the bar shows (within the
+        rounding of the bar): the bar measures what it says on the screen. The px of the window are the stage's shorter side."""
+        bar = self._js("const e = document.querySelector('[aria-label=\\\"scale bar\\\"]'); "
+                       "return e && e.hasAttribute('data-px') ? [e.getAttribute('data-m'), e.getAttribute('data-px')] : null;")
+        side = self.metric_window_side_metres()
+        if bar is None or side is None:
+            raise LookupError("no scale bar, or no metric window, to compare")
+        stage_w, stage_h = self.view_stage_px()
+        metres_per_px = side / min(stage_w, stage_h)
+        metres, px = float(bar[0]), float(bar[1])
+        return abs(px * metres_per_px - metres) <= 0.01 * metres
+
+    def view_stage_px(self) -> tuple[int, int]:
+        """The size in px of the map's stage (`div.map-stage`): the box the window of the cell is drawn in."""
+        box = self._js("const e = document.querySelector('div.map-stage'); return e ? [e.clientWidth, e.clientHeight] : null;")
+        if box is None:
+            raise LookupError("the page has no map stage (div.map-stage)")
+        return int(box[0]), int(box[1])
+
+    def click_empty_spot_of_cell(self) -> None:
+        """A click on a point of the cell IN VIEW (inside the stage: the metric window is only part of the cell) that no
+        drawn element covers (at least 3 m from each of them): the cell's click."""
+        from selenium.webdriver.common.by import By
+        items = self.drawn()
+        ppm = self._ppm()
+        cell_m = self.cell_size_metres()[0]
+        grid = self._ui._driver().find_element(By.CSS_SELECTOR, '[role="grid"][aria-label="map"]')
+        self._js("arguments[0].scrollIntoView({block: 'center'});", grid)
+        g = self._js(
+            "const r = arguments[0].getBoundingClientRect(); const s = document.querySelector('div.map-stage').getBoundingClientRect();"
+            "return [r.left, r.top, s.left, s.top, s.right, s.bottom];", grid)
+        x_lo = max(0.0, (g[2] - g[0]) / ppm + 3.0)
+        x_hi = min(cell_m, (g[4] - g[0]) / ppm - 3.0)
+        y_lo = max(0.0, (g[3] - g[1]) / ppm + 3.0)
+        y_hi = min(cell_m, (g[5] - g[1]) / ppm - 3.0)
+        best = None
+        for i in range(1, 20):
+            for j in range(1, 20):
+                x = x_lo + (x_hi - x_lo) * i / 20
+                y = y_lo + (y_hi - y_lo) * j / 20
+                if not (0 <= x <= cell_m and 0 <= y <= cell_m):
+                    continue
+                clear = min((math.hypot(x - d["x_m"], y - d["y_m"]) - d.get("r_m", 0.0) for d in items), default=1e9)
+                if best is None or clear > best[0]:
+                    best = (clear, x, y)
+        if best is None or best[0] < 3.0:
+            raise LookupError("no empty spot of the cell in view is at least 3 m from the drawn elements")
+        self._click_cell_metres(best[1], best[2])
+
+    # ------------------------------------------------------------------ drawing and legend (L58, L59) ---
+    def swarm_drawn_radius_metres(self) -> float:
+        """The radius of the swarm's ring as drawn (metres), from the swarm site of the cell in view. A ring is drawn only
+        where it is 2 px or more (contract): a missing radius is a missing ring, and the scenario says so."""
+        sites = [d for d in self.drawn() if d["kind"] == "swarm"]
+        if not sites:
+            raise LookupError("no swarm site is drawn in the cell in view")
+        if "r_m" not in sites[0]:
+            raise LookupError("the swarm ring is not drawn at this scale (its radius is under 2 px)")
+        return sites[0]["r_m"]
+
+    def swarm_males_radii_metres(self) -> list[float]:
+        """The distance in metres of each male drawn in a swarm from its site (the males are illustrative, inside the radius)."""
+        sites = {d["id"]: d for d in self.drawn() if d["kind"] == "swarm"}
+        radii = []
+        for d in self.drawn():
+            if d["kind"] != "swarm-male":
+                continue
+            site = sites.get(d.get("swarm_id"))
+            if site is None:
+                raise LookupError(f"swarm male {d['id']} has no drawn swarm site")
+            radii.append(math.hypot(d["x_m"] - site["x_m"], d["y_m"] - site["y_m"]))
+        return radii
+
+    def pool_drawn_area_m2(self, pool_id: int) -> float:
+        """The area of the pool's circle as drawn: pi r^2, r the radius published for it (real metres)."""
+        hit = [d for d in self.drawn() if d["kind"] == "pool" and d["id"] == pool_id]
+        if not hit:
+            raise LookupError(f"pool {pool_id} is not drawn in the cell in view")
+        return math.pi * hit[0]["r_m"] ** 2
+
+    def _hint(self) -> str:
+        text = self._js("const e = document.querySelector('[aria-label=\"zoom hint\"]'); return e ? e.textContent : null;")
+        if text is None:
+            raise LookupError('the zoom legend has no note (p[aria-label="zoom hint"])')
+        return text.lower()
+
+    def legend_says_symbols_enlarged(self) -> bool:
+        text = self._hint()
+        return "enlarged" in text and "the bar's" in text
+
+    def legend_says_males_illustrative(self) -> bool:
+        return "illustrative" in self._hint()
+
+    # ------------------------------------------------------------------ givens (the world the scenarios start from) ---
+    def find_cell_with_swarm_males(self, limit: int = 40) -> Optional[tuple[int, int]]:
+        """A cell whose zoom draws a swarm site with males in it (the most populated cells first), or None."""
+        ui = self._ui
+        ui.zoom_out()
+        grid = ui._grid(cells=True)
+        cands = sorted(((int(r), int(c), int(a)) for r, c, a in grid["cells"]), key=lambda t: (-t[2], t[0], t[1]))
+        for r, c, _ in cands[:limit]:
+            ui.zoom_on((r, r), (c, c))
+            if any(d["kind"] == "swarm" and d.get("occupancy", 0) > 0 for d in self.drawn()):
+                return (r, c)
+        return None

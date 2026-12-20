@@ -11,10 +11,14 @@ import pytest
 from dsl import *  # noqa: F401,F403
 from dsl_escala import (
     bar_metres, cell_menu_open, cell_size_metres, chosen_individual, click_empty_spot_of_cell, click_individual,
+    given_mosquito_in, given_pool_of_area, given_swarm_with_males,
     legend_says_males_illustrative, legend_says_symbols_enlarged, metric_window_side_metres, metric_zoom_offered,
-    open_metric_zoom, pool_drawn_area_m2, press_escape, swarm_drawn_radius_metres, swarm_males_radii_metres, zoom_in_metric,
-    zoom_to_range,
+    open_metric_zoom, pool_drawn_area_m2, press_escape, zoom_in_metric_until, swarm_drawn_radius_metres, swarm_males_radii_metres, zoom_in_metric,
+    bar_matches_window, metres_per_pixel, view_stage_px, zoom_to_range,
 )
+
+# the scale bar's lengths of the page: 1, 2 or 5 times a power of ten metres (contract, "Nota de escala": 1, 2 o 5 x 10^n m)
+NICE_BAR_METRES = {k * 10 ** n for n in range(0, 6) for k in (1, 2, 5)}
 
 SWARM_RADIUS_M = 0.5    # mating.swarm_radius_m (the engine's constant)
 SWARM_CAPTURE_M = 0.7   # mating.swarm_capture_radius_m
@@ -31,7 +35,7 @@ def test_L56_view_shows_the_cell_size_and_a_scale_bar(w):
     """
     given_live_simulation(w, at_day=10, state="paused")
     assert cell_size_metres(w) == (1000, 1000)
-    assert bar_metres(w) in (1, 2, 5, 10, 20, 50, 100, 200, 500, 1000)
+    assert bar_metres(w) in NICE_BAR_METRES
 
 
 @pytest.mark.ui
@@ -40,37 +44,39 @@ def test_L57_zoom_inside_the_cell_changes_the_scale(w):
     Given a live simulation paused at day 10 with one cell in view
     When I open the metric zoom of that cell
     Then the page shows a window of the cell, with its side in metres
-    And the scale bar is 200 m or less for the whole cell and 100 m or less after one zoom in
-    And when I zoom in again the scale bar is shorter
+    And tras ampliar, los metros por píxel de la escala son menores (la mitad con un zoom de rueda) y la longitud en pantalla de la barra corresponde a esa escala (con el redondeo de la barra)
+    And when I zoom in again the metres per pixel are smaller again, with the same correspondence
     And Escape goes back to the whole cell
     """
     given_live_simulation(w, at_day=10, state="paused")
     zoom_to_range(w, (5, 5), (5, 5))
     open_metric_zoom(w)
     assert metric_window_side_metres(w) == 1000
-    assert bar_metres(w) <= 200
+    whole = metres_per_pixel(w)
     zoom_in_metric(w)
-    assert bar_metres(w) <= 100
-    before = bar_metres(w)
+    assert metres_per_pixel(w) == pytest.approx(whole / 2), "one zoom in halves the metres per pixel"
+    assert bar_matches_window(w), f"the bar: {bar_metres(w)} m; window {metric_window_side_metres(w)} m; stage {view_stage_px(w)} px"
+    before = metres_per_pixel(w)
     zoom_in_metric(w)
-    assert bar_metres(w) < before
+    assert metres_per_pixel(w) == pytest.approx(before / 2)
+    assert bar_matches_window(w)
     press_escape(w)
     assert metric_window_side_metres(w) is None
-
 
 @pytest.mark.ui
 def test_L58_swarm_males_inside_the_configured_radius(w):
     """L58: los machos de un enjambre aparecen dentro de su radio configurado, y el dibujo lo dice
     Given a live simulation paused at day 10 with a swarm site in one cell and males in it
-    When I open the metric zoom of that cell
+    When I open the metric zoom of that cell at a window of 16 m or less
     Then the swarm's radius and its capture zone are drawn to scale
     And every male of the swarm is drawn inside the radius of the swarm of the configuration
     And the legend says that the spread of the males is illustrative
     """
     given_live_simulation(w, at_day=10, state="paused")
-    zoom_to_range(w, (5, 5), (5, 5))
+    given_swarm_with_males(w)
+    zoom_to_range(w, (w.cell[0], w.cell[0]), (w.cell[1], w.cell[1]))
     open_metric_zoom(w)
-    zoom_in_metric(w)
+    zoom_in_metric_until(w, 16)
     assert math.isclose(swarm_drawn_radius_metres(w), SWARM_RADIUS_M, rel_tol=1e-3)
     radii = swarm_males_radii_metres(w)
     assert radii, "the swarm has males in the view"
@@ -82,14 +88,15 @@ def test_L58_swarm_males_inside_the_configured_radius(w):
 def test_L59_pool_size_is_its_area(w):
     """L59: el tamaño de una charca corresponde a su área, y los símbolos ampliados lo dicen
     Given a live simulation paused at day 10 with a pool of 25 m2 in one cell
-    When I open the metric zoom of that cell at a window of 12 m
+    When I open the metric zoom of that cell at a window of 16 m or less
     Then the pool is drawn as a circle whose area is 25 m2 at the scale of the bar
     And the legend says once that the symbols are enlarged and that the scale is the bar's
     """
     given_live_simulation(w, at_day=10, state="paused")
+    given_pool_of_area(w, (5, 5), 25.0)
     zoom_to_range(w, (5, 5), (5, 5))
     open_metric_zoom(w)
-    zoom_in_metric(w)
+    zoom_in_metric_until(w, 16)
     area = pool_drawn_area_m2(w, pool_id=w.memo.get("pool_id", 1))
     assert math.isclose(area, 25.0, rel_tol=0.02)
     assert legend_says_symbols_enlarged(w)
@@ -105,6 +112,7 @@ def test_L60_click_and_selection_work_with_the_metric_zoom(w):
     And a click on an empty spot of the cell is the cell's click, with its menu
     """
     given_live_simulation(w, at_day=10, state="paused")
+    given_mosquito_in(w, (5, 5))
     zoom_to_range(w, (5, 5), (5, 5))
     open_metric_zoom(w)
     zoom_in_metric(w)

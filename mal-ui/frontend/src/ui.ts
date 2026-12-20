@@ -6,7 +6,7 @@ import type {
 } from "./backend.ts";
 import {
   ALL_LAYERS, boundsOf, countOf, decadeLabel, densityRamp, densityT, drawDensity, drawDetail, drawHumans,
-  drawPanels, drawWater, fitRect, hitDetail, panelTip, sampleNote, type DetailView, type Layer, type Level, type Modality,
+  drawPanels, drawnGeometry, drawWater, fitRect, hitDetail, panelTip, sampleNote, type DetailView, type DrawnItem, type Layer, type Level, type Modality,
   shortCount, STATE_LETTER, type ViewBounds, zoomLevel, type Hit,
 } from "./gif.ts";
 import { checkForm, FIELDS, formValuesFor, optionLabel, type Field, type FormError, type LaunchOptions } from "./options.ts";
@@ -359,12 +359,15 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     legendItem("bite", "bite: cross"), legendItem("flight", "flight: dashed line"), legendItem("focus", "focus: dashed white ring"));
     const zoomSample = el(doc, "p", { class: "zoom-sample", hidden: true });
   // the one note on the symbols' size (the legend says it once): the symbols are enlarged, the bar is the true scale
-  const zoomHint = el(doc, "p", { class: "zoom-hint" },
+  const zoomHint = el(doc, "p", { class: "zoom-hint", "aria-label": "zoom hint" },
     "Symbols are enlarged where they are larger than their real size; the scale is the bar's. " +
     "A pool is a circle of its real area (π r² = area), drawn at least at its mark. A striped circle = urban (closed) container. " +
     "A swarm's males are spread inside its ring (illustrative: the engine keeps the site, not each male); the solid ring is the swarm's radius, the dashed one its capture zone. " +
     "Hover an individual for its data; click one to choose it in the list below (its controls are there, in idle or paused); shift+click keeps it highlighted (Esc clears).");
-  zoomPanel.append(layerGroup, metricGroup, metricNote, zoomLegend, zoomSample, zoomHint);
+  // the elements the zoom draws, in metres of the cell (contract, "Geometria del dibujo"): read by the page's driver, hidden
+  // from the eye and from the tab order (the canvas is the picture; this list says where its marks are)
+  const drawnList = el(doc, "ol", { "aria-label": "drawn geometry", class: "visually-hidden" });
+  zoomPanel.append(layerGroup, metricGroup, metricNote, zoomLegend, zoomSample, zoomHint, drawnList);
   // the tooltip of the individual under the pointer (aria-hidden: the same facts are in the lists below)
   const zoomTip = el(doc, "div", { class: "zoom-tip", "aria-hidden": "true", hidden: true });
   mapPanel.append(el(doc, "h3", {}, "Map"), viewToggle, wholeMapBtn, preciseZoom, zoomSlot, mapEmpty, mapsRow, scaleBarEl, cellSizeEl,
@@ -842,6 +845,9 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
       zoomSample.hidden = note === null;
       if (zoomGeom !== null && d !== null) {
         drawDetail(ctx, rect, rect.s, b, d, modality, level, detailView(zoomSelected ?? zoomHover));
+        renderDrawn(drawnGeometry(rect, rect.s, b, d, detailView(zoomSelected ?? zoomHover), level), rect.s / viewCellM);
+      } else {
+        renderDrawn([], rect.s / viewCellM);
       }
       if (framed) {
         // the positions clicked so far, as marks on the cell (a click inside the cell is the position of the mark)
@@ -864,6 +870,31 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend): App {
     setHidden(zoomPanel, zoomGeom === null);
     if (zoomGeom === null) zoomTip.hidden = true;
     paintPanels();
+  }
+
+  /** The drawn geometry as a list (contract, "Geometria del dibujo"): one li per element, at most DRAWN_LIST_MAX of the
+   * mosquitoes and the people (the pools and the swarm sites are all listed). `ppm` is the px per metre of the view. */
+  const DRAWN_LIST_MAX = 400;
+  function renderDrawn(items: readonly DrawnItem[], ppm: number): void {
+    const fmt = (v: number): string => v.toFixed(3);
+    const listed: Element[] = [];
+    let crowd = 0;
+    for (const it of items) {
+      if ((it.kind === "mosquito" || it.kind === "person") && crowd++ >= DRAWN_LIST_MAX) continue;
+      const attrs: Record<string, string> = { "data-kind": it.kind, "data-id": String(it.id), "data-x-m": fmt(it.xM), "data-y-m": fmt(it.yM) };
+      if (it.rM !== undefined) attrs["data-r-m"] = fmt(it.rM);
+      if (it.captureM !== undefined) attrs["data-capture-m"] = fmt(it.captureM);
+      if (it.areaM2 !== undefined) attrs["data-area-m2"] = String(it.areaM2);
+      if (it.swarm !== undefined) attrs["data-swarm-id"] = String(it.swarm);
+      if (it.illustrative) attrs["data-illustrative"] = "true";
+      if (it.state !== undefined) attrs["data-state"] = it.state;
+      if (it.occupancy !== undefined) attrs["data-occupancy"] = String(it.occupancy);
+      listed.push(el(doc, "li", attrs));
+    }
+    drawnList.replaceChildren(...listed);
+    drawnList.setAttribute("data-ppm", ppm.toFixed(3));
+    drawnList.setAttribute("data-total", String(items.length));
+    drawnList.toggleAttribute("data-truncated", crowd > DRAWN_LIST_MAX);
   }
 
   /** The panels strip (the series of the run, and the day under the pointer). */
