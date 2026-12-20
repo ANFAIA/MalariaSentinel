@@ -1,0 +1,2422 @@
+[
+ {
+  "cases": 1,
+  "description": "When I run it to the end with the engine as used before this change, then the daily adults, eggs, larvae and pupae are equal on all 30 days",
+  "file": "test_01_engine_launch_control.py",
+  "has_recording": false,
+  "id": "L1",
+  "level": "host",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "the region accra-coastal-test, seed 20261117, 30 days, 1 thread"
+   },
+   {
+    "kind": "When",
+    "text": "I run it to the end with the engine as used before this change"
+   },
+   {
+    "kind": "And",
+    "text": "I run it to the end with the engine embedded in the application"
+   },
+   {
+    "kind": "Then",
+    "text": "the daily adults, eggs, larvae and pupae are equal on all 30 days"
+   },
+   {
+    "kind": "And",
+    "text": "the final people by state are equal"
+   }
+  ],
+  "text": "L1: the embedded engine gives the same answers as the previous route\nGiven the region accra-coastal-test, seed 20261117, 30 days, 1 thread\nWhen I run it to the end with the engine as used before this change\nAnd I run it to the end with the engine embedded in the application\nThen the daily adults, eggs, larvae and pupae are equal on all 30 days\nAnd the final people by state are equal",
+  "title": "the embedded engine gives the same answers as the previous route"
+ },
+ {
+  "cases": 3,
+  "description": "When the application is asked to close, then it ends within 10 seconds",
+  "file": "test_01_engine_launch_control.py",
+  "has_recording": false,
+  "id": "L2",
+  "level": "host",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a simulation that is <situation> (running between day 3 and 4 | at day 0, idle | paused at day 10)"
+   },
+   {
+    "kind": "When",
+    "text": "the application is asked to close"
+   },
+   {
+    "kind": "Then",
+    "text": "it ends within 10 seconds"
+   },
+   {
+    "kind": "And",
+    "text": "no process of the application is left alive"
+   }
+  ],
+  "text": "L2: closing with the simulation running, idle or paused ends it cleanly\nGiven a simulation that is <situation> (running between day 3 and 4 | at day 0, idle | paused at day 10)\nWhen the application is asked to close\nThen it ends within 10 seconds\nAnd no process of the application is left alive",
+  "title": "closing with the simulation running, idle or paused ends it cleanly"
+ },
+ {
+  "cases": 1,
+  "description": "When I launch the live simulation, then it is at day 0 of 30",
+  "file": "test_01_engine_launch_control.py",
+  "has_recording": false,
+  "id": "L3",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "the options: region, seed 20261117, 30 days, transmission enabled"
+   },
+   {
+    "kind": "When",
+    "text": "I launch the live simulation"
+   },
+   {
+    "kind": "Then",
+    "text": "it is at day 0 of 30"
+   },
+   {
+    "kind": "And",
+    "text": "it is not running"
+   },
+   {
+    "kind": "And",
+    "text": "the options shown are the ones I gave"
+   },
+   {
+    "kind": "And",
+    "text": "I can read and edit the state"
+   }
+  ],
+  "text": "L3: launching with valid options leaves the simulation ready at day 0\nGiven the options: region, seed 20261117, 30 days, transmission enabled\nWhen I launch the live simulation\nThen it is at day 0 of 30\nAnd it is not running\nAnd the options shown are the ones I gave\nAnd I can read and edit the state",
+  "title": "launching with valid options leaves the simulation ready at day 0"
+ },
+ {
+  "cases": 1,
+  "description": "When I run the batch simulation with these options, then the adults per day of the live run equal those of the batch run on all 30 days",
+  "file": "test_01_engine_launch_control.py",
+  "has_recording": false,
+  "id": "L4",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "the options: region, seed 20261117, 30 days, 1 thread, transmission enabled"
+   },
+   {
+    "kind": "When",
+    "text": "I run the batch simulation with these options"
+   },
+   {
+    "kind": "And",
+    "text": "I launch the live simulation with these options and continue it until day 30"
+   },
+   {
+    "kind": "Then",
+    "text": "the adults per day of the live run equal those of the batch run on all 30 days"
+   }
+  ],
+  "text": "L4: live with the same options and seed gives the same as the batch run\nGiven the options: region, seed 20261117, 30 days, 1 thread, transmission enabled\nWhen I run the batch simulation with these options\nAnd I launch the live simulation with these options and continue it until day 30\nThen the adults per day of the live run equal those of the batch run on all 30 days",
+  "title": "live with the same options and seed gives the same as the batch run"
+ },
+ {
+  "cases": 5,
+  "description": "When I launch the live simulation, then no simulation is created",
+  "file": "test_01_engine_launch_control.py",
+  "has_recording": false,
+  "id": "L5",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "the options with <fault>"
+   },
+   {
+    "kind": "When",
+    "text": "I launch the live simulation"
+   },
+   {
+    "kind": "Then",
+    "text": "no simulation is created"
+   },
+   {
+    "kind": "And",
+    "text": "the message names <option>"
+   }
+  ],
+  "text": "L5: an invalid or unavailable option launches nothing and says which\nGiven the options with <fault>\nWhen I launch the live simulation\nThen no simulation is created\nAnd the message names <option>",
+  "title": "an invalid or unavailable option launches nothing and says which"
+ },
+ {
+  "cases": 1,
+  "description": "When I try to launch a second live simulation, then I am told one is already active",
+  "file": "test_01_engine_launch_control.py",
+  "has_recording": false,
+  "id": "L6",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation at day 5, paused"
+   },
+   {
+    "kind": "When",
+    "text": "I try to launch a second live simulation"
+   },
+   {
+    "kind": "Then",
+    "text": "I am told one is already active"
+   },
+   {
+    "kind": "And",
+    "text": "the first one is still at day 5"
+   }
+  ],
+  "text": "L6: with an active simulation no other is launched\nGiven a live simulation at day 5, paused\nWhen I try to launch a second live simulation\nThen I am told one is already active\nAnd the first one is still at day 5",
+  "title": "with an active simulation no other is launched"
+ },
+ {
+  "cases": 1,
+  "description": "When I continue it, then the simulation is running",
+  "file": "test_01_engine_launch_control.py",
+  "has_recording": false,
+  "id": "L7",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation at day 0"
+   },
+   {
+    "kind": "When",
+    "text": "I continue it"
+   },
+   {
+    "kind": "And",
+    "text": "the day shown has gone past 2"
+   },
+   {
+    "kind": "Then",
+    "text": "the simulation is running"
+   },
+   {
+    "kind": "And",
+    "text": "when I pause it, the daily series has one point per completed day"
+   }
+  ],
+  "text": "L7: continuing advances the days and the series keeps pace\nGiven a live simulation at day 0\nWhen I continue it\nAnd the day shown has gone past 2\nThen the simulation is running\nAnd when I pause it, the daily series has one point per completed day",
+  "title": "continuing advances the days and the series keeps pace"
+ },
+ {
+  "cases": 1,
+  "description": "When I pause it, then it ends up paused at a whole day D",
+  "file": "test_01_engine_launch_control.py",
+  "has_recording": false,
+  "id": "L8",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation that is running"
+   },
+   {
+    "kind": "When",
+    "text": "I pause it"
+   },
+   {
+    "kind": "Then",
+    "text": "it ends up paused at a whole day D"
+   },
+   {
+    "kind": "And",
+    "text": "while paused the day stays D, checked until 3 seconds after pausing"
+   },
+   {
+    "kind": "And",
+    "text": "the state at day D can be read"
+   }
+  ],
+  "text": "L8: pausing stops the simulation at a day boundary\nGiven a live simulation that is running\nWhen I pause it\nThen it ends up paused at a whole day D\nAnd while paused the day stays D, checked until 3 seconds after pausing\nAnd the state at day D can be read",
+  "title": "pausing stops the simulation at a day boundary"
+ },
+ {
+  "cases": 1,
+  "description": "When I continue it until day D+5, then the daily series has exactly one point for each day from 1 to D+5",
+  "file": "test_01_engine_launch_control.py",
+  "has_recording": false,
+  "id": "L9",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day D"
+   },
+   {
+    "kind": "When",
+    "text": "I continue it until day D+5"
+   },
+   {
+    "kind": "Then",
+    "text": "the daily series has exactly one point for each day from 1 to D+5"
+   }
+  ],
+  "text": "L9: continuing after pausing goes on from the same day, without repeating or skipping\nGiven a live simulation paused at day D\nWhen I continue it until day D+5\nThen the daily series has exactly one point for each day from 1 to D+5",
+  "title": "continuing after pausing goes on from the same day, without repeating or skipping"
+ },
+ {
+  "cases": 1,
+  "description": "When I run live to day 30 without pausing, then the adults per day of both runs are equal on all 30 days",
+  "file": "test_01_engine_launch_control.py",
+  "has_recording": false,
+  "id": "L10",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "the options: region, seed 20261117, 30 days, 1 thread"
+   },
+   {
+    "kind": "When",
+    "text": "I run live to day 30 without pausing"
+   },
+   {
+    "kind": "And",
+    "text": "in another live run I go to day 10, then day 20, then day 30, pausing at each"
+   },
+   {
+    "kind": "Then",
+    "text": "the adults per day of both runs are equal on all 30 days"
+   }
+  ],
+  "text": "L10: pausing and continuing does not change the result\nGiven the options: region, seed 20261117, 30 days, 1 thread\nWhen I run live to day 30 without pausing\nAnd in another live run I go to day 10, then day 20, then day 30, pausing at each\nThen the adults per day of both runs are equal on all 30 days",
+  "title": "pausing and continuing does not change the result"
+ },
+ {
+  "cases": 1,
+  "description": "When I continue it until day 30, then it reports it is finished",
+  "file": "test_01_engine_launch_control.py",
+  "has_recording": false,
+  "id": "L11",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation of 30 days"
+   },
+   {
+    "kind": "When",
+    "text": "I continue it until day 30"
+   },
+   {
+    "kind": "Then",
+    "text": "it reports it is finished"
+   },
+   {
+    "kind": "And",
+    "text": "continuing is not offered"
+   },
+   {
+    "kind": "And",
+    "text": "the state at day 30 can still be read"
+   }
+  ],
+  "text": "L11: reaching the last day leaves it finished\nGiven a live simulation of 30 days\nWhen I continue it until day 30\nThen it reports it is finished\nAnd continuing is not offered\nAnd the state at day 30 can still be read",
+  "title": "reaching the last day leaves it finished"
+ },
+ {
+  "cases": 2,
+  "description": "When I ask to continue until day <n>  (10 | 4), then it is rejected saying the day has passed",
+  "file": "test_01_engine_launch_control.py",
+  "has_recording": false,
+  "id": "L12",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10"
+   },
+   {
+    "kind": "When",
+    "text": "I ask to continue until day <n>  (10 | 4)"
+   },
+   {
+    "kind": "Then",
+    "text": "it is rejected saying the day has passed"
+   },
+   {
+    "kind": "And",
+    "text": "it is still paused at day 10"
+   }
+  ],
+  "text": "L12: continuing until a day that has passed is rejected\nGiven a live simulation paused at day 10\nWhen I ask to continue until day <n>  (10 | 4)\nThen it is rejected saying the day has passed\nAnd it is still paused at day 10",
+  "title": "continuing until a day that has passed is rejected"
+ },
+ {
+  "cases": 2,
+  "description": "When I pause it, then it stays <state> with no error shown",
+  "file": "test_01_engine_launch_control.py",
+  "has_recording": false,
+  "id": "L13",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation <state> (paused at day 10 | finished at day 30)"
+   },
+   {
+    "kind": "When",
+    "text": "I pause it"
+   },
+   {
+    "kind": "Then",
+    "text": "it stays <state> with no error shown"
+   }
+  ],
+  "text": "L13: pausing when already paused or finished does no harm\nGiven a live simulation <state> (paused at day 10 | finished at day 30)\nWhen I pause it\nThen it stays <state> with no error shown",
+  "title": "pausing when already paused or finished does no harm"
+ },
+ {
+  "cases": 1,
+  "description": "When I look at the whole territory, then the map has all the cells of the region",
+  "file": "test_02_map_zoom_cell_metrics.py",
+  "has_recording": false,
+  "id": "L14",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10"
+   },
+   {
+    "kind": "When",
+    "text": "I look at the whole territory"
+   },
+   {
+    "kind": "Then",
+    "text": "the map has all the cells of the region"
+   },
+   {
+    "kind": "And",
+    "text": "the sum of the adults of the cells equals females plus males of the \"Now\" summary"
+   },
+   {
+    "kind": "And",
+    "text": "the scale is labelled as adults per cell, logarithmic"
+   }
+  ],
+  "text": "L14: the map has a value per cell and its sum is the adults total\nGiven a live simulation paused at day 10\nWhen I look at the whole territory\nThen the map has all the cells of the region\nAnd the sum of the adults of the cells equals females plus males of the \"Now\" summary\nAnd the scale is labelled as adults per cell, logarithmic",
+  "title": "the map has a value per cell and its sum is the adults total"
+ },
+ {
+  "cases": 1,
+  "description": "When I continue it until day 20, then the map is labelled day 20",
+  "file": "test_02_map_zoom_cell_metrics.py",
+  "has_recording": false,
+  "id": "L15",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10"
+   },
+   {
+    "kind": "When",
+    "text": "I continue it until day 20"
+   },
+   {
+    "kind": "Then",
+    "text": "the map is labelled day 20"
+   },
+   {
+    "kind": "And",
+    "text": "at least one cell shows a different number of adults than at day 10"
+   }
+  ],
+  "text": "L15: the map changes with the days\nGiven a live simulation paused at day 10\nWhen I continue it until day 20\nThen the map is labelled day 20\nAnd at least one cell shows a different number of adults than at day 10",
+  "title": "the map changes with the days"
+ },
+ {
+  "cases": 1,
+  "description": "When I observe the map on three consecutive updates, then the day it is labelled with grows each time",
+  "file": "test_02_map_zoom_cell_metrics.py",
+  "has_recording": false,
+  "id": "L16",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation that is running"
+   },
+   {
+    "kind": "When",
+    "text": "I observe the map on three consecutive updates"
+   },
+   {
+    "kind": "Then",
+    "text": "the day it is labelled with grows each time"
+   },
+   {
+    "kind": "And",
+    "text": "on each update the sum of the adults of the cells equals the adults of the summary of that same day"
+   }
+  ],
+  "text": "L16: the map updates while the simulation runs\nGiven a live simulation that is running\nWhen I observe the map on three consecutive updates\nThen the day it is labelled with grows each time\nAnd on each update the sum of the adults of the cells equals the adults of the summary of that same day",
+  "title": "the map updates while the simulation runs"
+ },
+ {
+  "cases": 1,
+  "description": "When I zoom on the cells from row 2 to 4 and column 5 to 7, then the view holds exactly those 9 cells",
+  "file": "test_02_map_zoom_cell_metrics.py",
+  "has_recording": false,
+  "id": "L17",
+  "level": "view",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10"
+   },
+   {
+    "kind": "When",
+    "text": "I zoom on the cells from row 2 to 4 and column 5 to 7"
+   },
+   {
+    "kind": "Then",
+    "text": "the view holds exactly those 9 cells"
+   }
+  ],
+  "text": "L17: zooming on 3x3 cells, the view holds only those 9\nGiven a live simulation paused at day 10\nWhen I zoom on the cells from row 2 to 4 and column 5 to 7\nThen the view holds exactly those 9 cells",
+  "title": "zooming on 3x3 cells, the view holds only those 9"
+ },
+ {
+  "cases": 1,
+  "description": "When I continue it until day 20, then the \"Now\" summary counts the whole territory",
+  "file": "test_02_map_zoom_cell_metrics.py",
+  "has_recording": false,
+  "id": "L18",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10, and the adults of every cell at day 20 known from a reference run with the same options"
+   },
+   {
+    "kind": "And",
+    "text": "I have zoomed on the cells from row 2 to 4 and column 5 to 7"
+   },
+   {
+    "kind": "When",
+    "text": "I continue it until day 20"
+   },
+   {
+    "kind": "Then",
+    "text": "the \"Now\" summary counts the whole territory"
+   },
+   {
+    "kind": "And",
+    "text": "after zooming out, every cell shows its adults of day 20"
+   }
+  ],
+  "text": "L18: with zoom the simulation goes on over the whole territory\nGiven a live simulation paused at day 10, and the adults of every cell at day 20 known from a\n      reference run with the same options\nAnd I have zoomed on the cells from row 2 to 4 and column 5 to 7\nWhen I continue it until day 20\nThen the \"Now\" summary counts the whole territory\nAnd after zooming out, every cell shows its adults of day 20",
+  "title": "with zoom the simulation goes on over the whole territory"
+ },
+ {
+  "cases": 1,
+  "description": "When I move the view one column to the right, then the view holds the cells from row 2 to 4 and column 6 to 8",
+  "file": "test_02_map_zoom_cell_metrics.py",
+  "has_recording": false,
+  "id": "L19",
+  "level": "view",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "I have zoomed on the cells from row 2 to 4 and column 5 to 7"
+   },
+   {
+    "kind": "When",
+    "text": "I move the view one column to the right"
+   },
+   {
+    "kind": "Then",
+    "text": "the view holds the cells from row 2 to 4 and column 6 to 8"
+   },
+   {
+    "kind": "And",
+    "text": "no cell of column 5 is held"
+   }
+  ],
+  "text": "L19: moving the view replaces the loaded cells\nGiven I have zoomed on the cells from row 2 to 4 and column 5 to 7\nWhen I move the view one column to the right\nThen the view holds the cells from row 2 to 4 and column 6 to 8\nAnd no cell of column 5 is held",
+  "title": "moving the view replaces the loaded cells"
+ },
+ {
+  "cases": 1,
+  "description": "When I zoom out fully, then the view holds all the cells of the region",
+  "file": "test_02_map_zoom_cell_metrics.py",
+  "has_recording": false,
+  "id": "L20",
+  "level": "view",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "I have zoomed on the cells from row 2 to 4 and column 5 to 7"
+   },
+   {
+    "kind": "When",
+    "text": "I zoom out fully"
+   },
+   {
+    "kind": "Then",
+    "text": "the view holds all the cells of the region"
+   }
+  ],
+  "text": "L20: zooming out returns to the whole territory\nGiven I have zoomed on the cells from row 2 to 4 and column 5 to 7\nWhen I zoom out fully\nThen the view holds all the cells of the region",
+  "title": "zooming out returns to the whole territory"
+ },
+ {
+  "cases": 1,
+  "description": "When I zoom on rows R-2 to R+1 and columns C-2 to C+1, then the view holds the 4 cells of rows R-2 to R-1 and columns C-2 to C-1",
+  "file": "test_02_map_zoom_cell_metrics.py",
+  "has_recording": false,
+  "id": "L21",
+  "level": "view",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10 on a map of R rows and C columns"
+   },
+   {
+    "kind": "When",
+    "text": "I zoom on rows R-2 to R+1 and columns C-2 to C+1"
+   },
+   {
+    "kind": "Then",
+    "text": "the view holds the 4 cells of rows R-2 to R-1 and columns C-2 to C-1"
+   },
+   {
+    "kind": "And",
+    "text": "no error is shown"
+   }
+  ],
+  "text": "L21: a zoom that leaves the map is clipped, it does not fail\nGiven a live simulation paused at day 10 on a map of R rows and C columns\nWhen I zoom on rows R-2 to R+1 and columns C-2 to C+1\nThen the view holds the 4 cells of rows R-2 to R-1 and columns C-2 to C-1\nAnd no error is shown",
+  "title": "a zoom that leaves the map is clipped, it does not fail"
+ },
+ {
+  "cases": 1,
+  "description": "When I observe the view on three consecutive updates, then it holds exactly those 9 cells each time",
+  "file": "test_02_map_zoom_cell_metrics.py",
+  "has_recording": false,
+  "id": "L22",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation that is running, zoomed on the cells from row 2 to 4 and column 5 to 7"
+   },
+   {
+    "kind": "When",
+    "text": "I observe the view on three consecutive updates"
+   },
+   {
+    "kind": "Then",
+    "text": "it holds exactly those 9 cells each time"
+   },
+   {
+    "kind": "And",
+    "text": "the day it is labelled with grows each time"
+   }
+  ],
+  "text": "L22: with zoom and the simulation running, the view keeps updating\nGiven a live simulation that is running, zoomed on the cells from row 2 to 4 and column 5 to 7\nWhen I observe the view on three consecutive updates\nThen it holds exactly those 9 cells each time\nAnd the day it is labelled with grows each time",
+  "title": "with zoom and the simulation running, the view keeps updating"
+ },
+ {
+  "cases": 1,
+  "description": "When I zoom on only the cell (4, 6), then the view lists N mosquitoes, one entry each",
+  "file": "test_02_map_zoom_cell_metrics.py",
+  "has_recording": false,
+  "id": "L23",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10"
+   },
+   {
+    "kind": "And",
+    "text": "the map shows N adult mosquitoes in the cell (4, 6), with N greater than 0"
+   },
+   {
+    "kind": "When",
+    "text": "I zoom on only the cell (4, 6)"
+   },
+   {
+    "kind": "Then",
+    "text": "the view lists N mosquitoes, one entry each"
+   },
+   {
+    "kind": "And",
+    "text": "each entry shows its sex, age, gonotrophic state and infection state"
+   },
+   {
+    "kind": "And",
+    "text": "the people and the breeding pools of the cell are listed one entry each"
+   },
+   {
+    "kind": "And",
+    "text": "no aggregated count replaces them"
+   }
+  ],
+  "text": "L23: with one cell in view, individuals are shown, not aggregates\nGiven a live simulation paused at day 10\nAnd the map shows N adult mosquitoes in the cell (4, 6), with N greater than 0\nWhen I zoom on only the cell (4, 6)\nThen the view lists N mosquitoes, one entry each\nAnd each entry shows its sex, age, gonotrophic state and infection state\nAnd the people and the breeding pools of the cell are listed one entry each\nAnd no aggregated count replaces them",
+  "title": "with one cell in view, individuals are shown, not aggregates"
+ },
+ {
+  "cases": 1,
+  "description": "When I zoom on only that cell, then the view says there are no mosquitoes",
+  "file": "test_02_map_zoom_cell_metrics.py",
+  "has_recording": false,
+  "id": "L24",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation at day 0 and a cell with no mosquitoes"
+   },
+   {
+    "kind": "When",
+    "text": "I zoom on only that cell"
+   },
+   {
+    "kind": "Then",
+    "text": "the view says there are no mosquitoes"
+   },
+   {
+    "kind": "And",
+    "text": "the people and pools of the cell are still listed"
+   },
+   {
+    "kind": "And",
+    "text": "no error is shown"
+   }
+  ],
+  "text": "L24: a cell without mosquitoes says so, without error\nGiven a live simulation at day 0 and a cell with no mosquitoes\nWhen I zoom on only that cell\nThen the view says there are no mosquitoes\nAnd the people and pools of the cell are still listed\nAnd no error is shown",
+  "title": "a cell without mosquitoes says so, without error"
+ },
+ {
+  "cases": 1,
+  "description": "When I continue until day 12, then at least one mosquito listed on day 10 is still listed",
+  "file": "test_02_map_zoom_cell_metrics.py",
+  "has_recording": false,
+  "id": "L25",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "only the cell (4, 6) in view at day 10"
+   },
+   {
+    "kind": "When",
+    "text": "I continue until day 12"
+   },
+   {
+    "kind": "Then",
+    "text": "at least one mosquito listed on day 10 is still listed"
+   },
+   {
+    "kind": "And",
+    "text": "each mosquito listed on both days is 2 days older on day 12"
+   }
+  ],
+  "text": "L25: individuals update with the days\nGiven only the cell (4, 6) in view at day 10\nWhen I continue until day 12\nThen at least one mosquito listed on day 10 is still listed\nAnd each mosquito listed on both days is 2 days older on day 12",
+  "title": "individuals update with the days"
+ },
+ {
+  "cases": 1,
+  "description": "When I open M, then I see its identifier, sex, age, gonotrophic state, infection state, position and cell",
+  "file": "test_02_map_zoom_cell_metrics.py",
+  "has_recording": false,
+  "id": "L26",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "only the cell (4, 6) in view at day 10, listing a mosquito M"
+   },
+   {
+    "kind": "When",
+    "text": "I open M"
+   },
+   {
+    "kind": "Then",
+    "text": "I see its identifier, sex, age, gonotrophic state, infection state, position and cell"
+   }
+  ],
+  "text": "L26: the detail of an individual can be opened\nGiven only the cell (4, 6) in view at day 10, listing a mosquito M\nWhen I open M\nThen I see its identifier, sex, age, gonotrophic state, infection state, position and cell",
+  "title": "the detail of an individual can be opened"
+ },
+ {
+  "cases": 1,
+  "description": "When I zoom on rows 3 to 5 and columns 5 to 7, then the view shows the aggregated adults per cell, not individuals",
+  "file": "test_02_map_zoom_cell_metrics.py",
+  "has_recording": false,
+  "id": "L27",
+  "level": "view",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "only the cell (4, 6) is in view"
+   },
+   {
+    "kind": "When",
+    "text": "I zoom on rows 3 to 5 and columns 5 to 7"
+   },
+   {
+    "kind": "Then",
+    "text": "the view shows the aggregated adults per cell, not individuals"
+   }
+  ],
+  "text": "L27: leaving the cell returns to aggregates\nGiven only the cell (4, 6) is in view\nWhen I zoom on rows 3 to 5 and columns 5 to 7\nThen the view shows the aggregated adults per cell, not individuals",
+  "title": "leaving the cell returns to aggregates"
+ },
+ {
+  "cases": 1,
+  "description": "a live simulation paused at day 10",
+  "file": "test_02_map_zoom_cell_metrics.py",
+  "has_recording": false,
+  "id": "L28",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10"
+   },
+   {
+    "kind": "Then",
+    "text": "the \"Now\" summary shows females, males, infectious adults, eggs, larvae, pupae, wet pools, pools and pools with immatures"
+   },
+   {
+    "kind": "And",
+    "text": "females plus males equal the sum of the adults of the map"
+   },
+   {
+    "kind": "And",
+    "text": "infectious adults are not more than females plus males"
+   },
+   {
+    "kind": "And",
+    "text": "wet pools and pools with immatures are not more than pools"
+   }
+  ],
+  "text": "L28: the \"Now\" summary is coherent with the map\nGiven a live simulation paused at day 10\nThen the \"Now\" summary shows females, males, infectious adults, eggs, larvae, pupae, wet pools, pools and pools with immatures\nAnd females plus males equal the sum of the adults of the map\nAnd infectious adults are not more than females plus males\nAnd wet pools and pools with immatures are not more than pools",
+  "title": "the \"Now\" summary is coherent with the map"
+ },
+ {
+  "cases": 1,
+  "description": "a live simulation paused at day 10",
+  "file": "test_02_map_zoom_cell_metrics.py",
+  "has_recording": false,
+  "id": "L29",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10"
+   },
+   {
+    "kind": "Then",
+    "text": "the population series has 10 points, on a logarithmic scale"
+   },
+   {
+    "kind": "And",
+    "text": "each point has adults, eggs, larvae and pupae"
+   }
+  ],
+  "text": "L29: the population series has a point per day\nGiven a live simulation paused at day 10\nThen the population series has 10 points, on a logarithmic scale\nAnd each point has adults, eggs, larvae and pupae",
+  "title": "the population series has a point per day"
+ },
+ {
+  "cases": 1,
+  "description": "a live simulation of 91 days, finished at day 91",
+  "file": "test_02_map_zoom_cell_metrics.py",
+  "has_recording": false,
+  "id": "L30",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation of 91 days, finished at day 91"
+   },
+   {
+    "kind": "Then",
+    "text": "the weather series holds the days 2 to 91, 90 days"
+   },
+   {
+    "kind": "And",
+    "text": "each day has rain, temperature and moisture"
+   }
+  ],
+  "text": "L30: the weather shows at most the last 90 days\nGiven a live simulation of 91 days, finished at day 91\nThen the weather series holds the days 2 to 91, 90 days\nAnd each day has rain, temperature and moisture",
+  "title": "the weather shows at most the last 90 days"
+ },
+ {
+  "cases": 1,
+  "description": "a live simulation launched with transmission enabled, paused at day 10",
+  "file": "test_02_map_zoom_cell_metrics.py",
+  "has_recording": false,
+  "id": "L31",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation launched with transmission enabled, paused at day 10"
+   },
+   {
+    "kind": "Then",
+    "text": "I see the SEIR series, the bites per day and the total infectious vectors"
+   }
+  ],
+  "text": "L31: with transmission enabled the transmission metrics are shown\nGiven a live simulation launched with transmission enabled, paused at day 10\nThen I see the SEIR series, the bites per day and the total infectious vectors",
+  "title": "with transmission enabled the transmission metrics are shown"
+ },
+ {
+  "cases": 1,
+  "description": "a live simulation launched without transmission, paused at day 10",
+  "file": "test_02_map_zoom_cell_metrics.py",
+  "has_recording": false,
+  "id": "L32",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation launched without transmission, paused at day 10"
+   },
+   {
+    "kind": "Then",
+    "text": "the SEIR series, the bites per day and the infectious vectors are not shown"
+   }
+  ],
+  "text": "L32: without transmission they are not shown\nGiven a live simulation launched without transmission, paused at day 10\nThen the SEIR series, the bites per day and the infectious vectors are not shown",
+  "title": "without transmission they are not shown"
+ },
+ {
+  "cases": 1,
+  "description": "a live simulation at day 0",
+  "file": "test_02_map_zoom_cell_metrics.py",
+  "has_recording": false,
+  "id": "L33",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation at day 0"
+   },
+   {
+    "kind": "Then",
+    "text": "each series says it has no days yet"
+   },
+   {
+    "kind": "And",
+    "text": "no error is shown"
+   }
+  ],
+  "text": "L33: at day 0 the series are empty and there is no error\nGiven a live simulation at day 0\nThen each series says it has no days yet\nAnd no error is shown",
+  "title": "at day 0 the series are empty and there is no error"
+ },
+ {
+  "cases": 1,
+  "description": "When for each seed I run live to day 10 and then to day 20 with the male daily survival unchanged, then for each seed the days up to day 10 are equal in both runs",
+  "file": "test_03_edits.py",
+  "has_recording": false,
+  "id": "L34",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "the seeds 20261117, 20261118 and 20261119"
+   },
+   {
+    "kind": "When",
+    "text": "for each seed I run live to day 10 and then to day 20 with the male daily survival unchanged"
+   },
+   {
+    "kind": "And",
+    "text": "for each seed I run live to day 10, set the male daily survival to 0.30, and go to day 20"
+   },
+   {
+    "kind": "Then",
+    "text": "for each seed the days up to day 10 are equal in both runs"
+   },
+   {
+    "kind": "And",
+    "text": "the mean of the males at day 20 with 0.30 is lower than the mean with the default"
+   }
+  ],
+  "text": "L34: lowering the male daily survival reduces the males (statistical, sequential)\nGiven the seeds 20261117, 20261118 and 20261119\nWhen for each seed I run live to day 10 and then to day 20 with the male daily survival unchanged\nAnd for each seed I run live to day 10, set the male daily survival to 0.30, and go to day 20\nThen for each seed the days up to day 10 are equal in both runs\nAnd the mean of the males at day 20 with 0.30 is lower than the mean with the default",
+  "title": "lowering the male daily survival reduces the males (statistical, sequential)"
+ },
+ {
+  "cases": 2,
+  "description": "a live simulation that is <state> (running | pausing, with the pause not yet taken)",
+  "file": "test_03_edits.py",
+  "has_recording": false,
+  "id": "L35",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation that is <state> (running | pausing, with the pause not yet taken)"
+   },
+   {
+    "kind": "Then",
+    "text": "the tools to change constants and to add, edit and remove individuals are not offered"
+   },
+   {
+    "kind": "And",
+    "text": "once it is paused they are offered"
+   }
+  ],
+  "text": "L35: while running or pausing the edit tools are not offered\nGiven a live simulation that is <state> (running | pausing, with the pause not yet taken)\nThen the tools to change constants and to add, edit and remove individuals are not offered\nAnd once it is paused they are offered",
+  "title": "while running or pausing the edit tools are not offered"
+ },
+ {
+  "cases": 1,
+  "description": "When I set the male daily survival to 1.7, then the change is rejected with the reason",
+  "file": "test_03_edits.py",
+  "has_recording": false,
+  "id": "L36",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10"
+   },
+   {
+    "kind": "When",
+    "text": "I set the male daily survival to 1.7"
+   },
+   {
+    "kind": "Then",
+    "text": "the change is rejected with the reason"
+   },
+   {
+    "kind": "And",
+    "text": "the males, females, people and pools are equal to what they were"
+   },
+   {
+    "kind": "And",
+    "text": "the change is not in the list of changes"
+   }
+  ],
+  "text": "L36: an invalid value is rejected and the state does not change\nGiven a live simulation paused at day 10\nWhen I set the male daily survival to 1.7\nThen the change is rejected with the reason\nAnd the males, females, people and pools are equal to what they were\nAnd the change is not in the list of changes",
+  "title": "an invalid value is rejected and the state does not change"
+ },
+ {
+  "cases": 1,
+  "description": "When I add 5 female mosquitoes in one action in the cell (4, 6), choosing for each a position inside the cell, then the cell holds N+5 adult mosquitoes",
+  "file": "test_03_edits.py",
+  "has_recording": false,
+  "id": "L37",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10 and the cell (4, 6) holding N adult mosquitoes"
+   },
+   {
+    "kind": "When",
+    "text": "I add 5 female mosquitoes in one action in the cell (4, 6), choosing for each a position inside the cell"
+   },
+   {
+    "kind": "Then",
+    "text": "the cell holds N+5 adult mosquitoes"
+   },
+   {
+    "kind": "And",
+    "text": "the total adults grow by 5"
+   }
+  ],
+  "text": "L37: adding mosquitoes to a cell adds them\nGiven a live simulation paused at day 10 and the cell (4, 6) holding N adult mosquitoes\nWhen I add 5 female mosquitoes in one action in the cell (4, 6), choosing for each a position inside the cell\nThen the cell holds N+5 adult mosquitoes\nAnd the total adults grow by 5",
+  "title": "adding mosquitoes to a cell adds them"
+ },
+ {
+  "cases": 1,
+  "description": "When I remove M, then M is not listed",
+  "file": "test_03_edits.py",
+  "has_recording": false,
+  "id": "L38",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "only the cell (4, 6) in view at day 10, listing a mosquito M"
+   },
+   {
+    "kind": "When",
+    "text": "I remove M"
+   },
+   {
+    "kind": "Then",
+    "text": "M is not listed"
+   },
+   {
+    "kind": "And",
+    "text": "after continuing until day 12, M is not listed"
+   }
+  ],
+  "text": "L38: removing a mosquito removes it and it does not come back\nGiven only the cell (4, 6) in view at day 10, listing a mosquito M\nWhen I remove M\nThen M is not listed\nAnd after continuing until day 12, M is not listed",
+  "title": "removing a mosquito removes it and it does not come back"
+ },
+ {
+  "cases": 1,
+  "description": "When I set P to infectious, then P is listed as infectious",
+  "file": "test_03_edits.py",
+  "has_recording": false,
+  "id": "L39",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "only the cell (4, 6) in view, listing a susceptible person P"
+   },
+   {
+    "kind": "When",
+    "text": "I set P to infectious"
+   },
+   {
+    "kind": "Then",
+    "text": "P is listed as infectious"
+   }
+  ],
+  "text": "L39: editing a person changes the state\nGiven only the cell (4, 6) in view, listing a susceptible person P\nWhen I set P to infectious\nThen P is listed as infectious",
+  "title": "editing a person changes the state"
+ },
+ {
+  "cases": 1,
+  "description": "When I remove P, then P is not listed",
+  "file": "test_03_edits.py",
+  "has_recording": false,
+  "id": "L40",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "only the cell (4, 6) in view at day 10, listing a person P"
+   },
+   {
+    "kind": "When",
+    "text": "I remove P"
+   },
+   {
+    "kind": "Then",
+    "text": "P is not listed"
+   },
+   {
+    "kind": "And",
+    "text": "the other people of the cell are listed with the same identifiers as before"
+   },
+   {
+    "kind": "And",
+    "text": "after continuing until day 12, P is not listed"
+   }
+  ],
+  "text": "L40: removing a person removes it for good\nGiven only the cell (4, 6) in view at day 10, listing a person P\nWhen I remove P\nThen P is not listed\nAnd the other people of the cell are listed with the same identifiers as before\nAnd after continuing until day 12, P is not listed",
+  "title": "removing a person removes it for good"
+ },
+ {
+  "cases": 1,
+  "description": "When I add a breeding pool in the cell (4, 6), choosing its position inside the cell, then the cell lists K+1 breeding pools",
+  "file": "test_03_edits.py",
+  "has_recording": false,
+  "id": "L41",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10 and the cell (4, 6) with K breeding pools"
+   },
+   {
+    "kind": "When",
+    "text": "I add a breeding pool in the cell (4, 6), choosing its position inside the cell"
+   },
+   {
+    "kind": "Then",
+    "text": "the cell lists K+1 breeding pools"
+   }
+  ],
+  "text": "L41: a breeding pool can be added\nGiven a live simulation paused at day 10 and the cell (4, 6) with K breeding pools\nWhen I add a breeding pool in the cell (4, 6), choosing its position inside the cell\nThen the cell lists K+1 breeding pools",
+  "title": "a breeding pool can be added"
+ },
+ {
+  "cases": 1,
+  "description": "When I add 5 mosquitoes in one action, continue until day 12, set the male daily survival to 0.50, then the list of changes has 2 entries (the addition of the 5 mosquitoes is one entry), in that order, each with its day, kind and value",
+  "file": "test_03_edits.py",
+  "has_recording": false,
+  "id": "L42",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10"
+   },
+   {
+    "kind": "When",
+    "text": "I add 5 mosquitoes in one action, continue until day 12, set the male daily survival to 0.50"
+   },
+   {
+    "kind": "And",
+    "text": "I try to set the male daily survival to 1.7"
+   },
+   {
+    "kind": "Then",
+    "text": "the list of changes has 2 entries (the addition of the 5 mosquitoes is one entry), in that order, each with its day, kind and value"
+   },
+   {
+    "kind": "And",
+    "text": "the rejected change is not in it"
+   }
+  ],
+  "text": "L42: the change list holds the accepted changes, in order, with their day\nGiven a live simulation paused at day 10\nWhen I add 5 mosquitoes in one action, continue until day 12, set the male daily survival to 0.50\nAnd I try to set the male daily survival to 1.7\nThen the list of changes has 2 entries (the addition of the 5 mosquitoes is one entry), in that order, each with its day, kind and value\nAnd the rejected change is not in it",
+  "title": "the change list holds the accepted changes, in order, with their day"
+ },
+ {
+  "cases": 1,
+  "description": "When I try to add 1 female mosquito in the cell (4, 6), which is rejected for the population limit, then that change is accepted",
+  "file": "test_03_edits.py",
+  "has_recording": false,
+  "id": "L43",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation at day 0 with transmission enabled and a population limit of 1"
+   },
+   {
+    "kind": "When",
+    "text": "I try to add 1 female mosquito in the cell (4, 6), which is rejected for the population limit"
+   },
+   {
+    "kind": "And",
+    "text": "I then set the initial infectious fraction of the mosquitoes to 0.05"
+   },
+   {
+    "kind": "Then",
+    "text": "that change is accepted"
+   }
+  ],
+  "text": "L43: a rejection does not stop later valid edits of the initial state\nGiven a live simulation at day 0 with transmission enabled and a population limit of 1\nWhen I try to add 1 female mosquito in the cell (4, 6), which is rejected for the population limit\nAnd I then set the initial infectious fraction of the mosquitoes to 0.05\nThen that change is accepted",
+  "title": "a rejection does not stop later valid edits of the initial state"
+ },
+ {
+  "cases": 1,
+  "description": "When I start adding a mosquito to the cell (4, 6), then the view holds only the cell (4, 6)",
+  "file": "test_03_edits.py",
+  "has_recording": false,
+  "id": "L44",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10 with the whole territory in view"
+   },
+   {
+    "kind": "When",
+    "text": "I start adding a mosquito to the cell (4, 6)"
+   },
+   {
+    "kind": "Then",
+    "text": "the view holds only the cell (4, 6)"
+   },
+   {
+    "kind": "And",
+    "text": "I can place the mosquito only inside that cell"
+   },
+   {
+    "kind": "And",
+    "text": "a position outside the cell is not accepted"
+   }
+  ],
+  "text": "L44: adding an individual centres the view on the cell and the position is chosen inside it\nGiven a live simulation paused at day 10 with the whole territory in view\nWhen I start adding a mosquito to the cell (4, 6)\nThen the view holds only the cell (4, 6)\nAnd I can place the mosquito only inside that cell\nAnd a position outside the cell is not accepted",
+  "title": "adding an individual centres the view on the cell and the position is chosen inside it"
+ },
+ {
+  "cases": 1,
+  "description": "When I launch the live simulation and continue it until day 10, then it shows it failed during day 4, with the reason \"population limit exceeded\"",
+  "file": "test_01_engine_launch_control.py",
+  "has_recording": false,
+  "id": "L45",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "options with uniform seeding whose population limit equals the largest mosquito population of days 1 to 3 in a reference run with the same seed, and that run has more mosquitoes after day 4"
+   },
+   {
+    "kind": "When",
+    "text": "I launch the live simulation and continue it until day 10"
+   },
+   {
+    "kind": "Then",
+    "text": "it shows it failed during day 4, with the reason \"population limit exceeded\""
+   },
+   {
+    "kind": "And",
+    "text": "3 days are shown as completed"
+   },
+   {
+    "kind": "And",
+    "text": "continuing is not offered, and launching a new simulation is"
+   },
+   {
+    "kind": "And",
+    "text": "the daily series of days 1 to 3 can still be read, equal to the reference run"
+   }
+  ],
+  "text": "L45: if the engine fails by the population limit, the interface says so and keeps what was simulated\nGiven options with uniform seeding whose population limit equals the largest mosquito population of days 1 to 3\n      in a reference run with the same seed, and that run has more mosquitoes after day 4\nWhen I launch the live simulation and continue it until day 10\nThen it shows it failed during day 4, with the reason \"population limit exceeded\"\nAnd 3 days are shown as completed\nAnd continuing is not offered, and launching a new simulation is\nAnd the daily series of days 1 to 3 can still be read, equal to the reference run",
+  "title": "if the engine fails by the population limit, the interface says so and keeps what was simulated"
+ },
+ {
+  "cases": 1,
+  "description": "When I add 1 female mosquito in the cell (4, 6), then the change is rejected with the reason \"population limit exceeded\"",
+  "file": "test_03_edits.py",
+  "has_recording": false,
+  "id": "L46",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation with uniform seeding paused at day 4 with a population limit equal to the current mosquito population"
+   },
+   {
+    "kind": "When",
+    "text": "I add 1 female mosquito in the cell (4, 6)"
+   },
+   {
+    "kind": "Then",
+    "text": "the change is rejected with the reason \"population limit exceeded\""
+   },
+   {
+    "kind": "And",
+    "text": "the mosquito population is equal to what it was"
+   }
+  ],
+  "text": "L46: adding above the population limit is rejected\nGiven a live simulation with uniform seeding paused at day 4 with a population limit equal to the current mosquito population\nWhen I add 1 female mosquito in the cell (4, 6)\nThen the change is rejected with the reason \"population limit exceeded\"\nAnd the mosquito population is equal to what it was",
+  "title": "adding above the population limit is rejected"
+ },
+ {
+  "cases": 1,
+  "description": "When I read every constant of the engine, then every value of model_constants.yaml is listed, as itself or as the table it belongs to (the weights and the preferences of a species), except the aliases species.active.* and the values that do not reach the engine (habitat_types.types, wildlife.class_suitability.*, wildlife.weights.*)",
+  "file": "test_04_completeness.py",
+  "has_recording": false,
+  "id": "L47",
+  "level": "host",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "the region accra-coastal-test, seed 20261117, 30 days, 1 thread, and an engine at day 0"
+   },
+   {
+    "kind": "When",
+    "text": "I read every constant of the engine"
+   },
+   {
+    "kind": "Then",
+    "text": "every value of model_constants.yaml is listed, as itself or as the table it belongs to (the weights and the preferences of a species), except the aliases species.active.* and the values that do not reach the engine (habitat_types.types, wildlife.class_suitability.*, wildlife.weights.*)"
+   },
+   {
+    "kind": "And",
+    "text": "each constant with no refusal reason accepts its own current value as a change"
+   },
+   {
+    "kind": "And",
+    "text": "each constant with a refusal reason refuses that change with that same reason"
+   }
+  ],
+  "text": "L47: the engine exposes every constant, and the reason of not editing it is the one a change gives\nGiven the region accra-coastal-test, seed 20261117, 30 days, 1 thread, and an engine at day 0\nWhen I read every constant of the engine\nThen every value of model_constants.yaml is listed, as itself or as the table it belongs to (the weights and the preferences of a species),\n   except the aliases species.active.* and the values that do not reach the engine (habitat_types.types, wildlife.class_suitability.*, wildlife.weights.*)\nAnd each constant with no refusal reason accepts its own current value as a change\nAnd each constant with a refusal reason refuses that change with that same reason",
+  "title": "the engine exposes every constant, and the reason of not editing it is the one a change gives"
+ },
+ {
+  "cases": 1,
+  "description": "When I set species.coluzzii.male_daily_survival to 0.65 in the constants panel, then the panel shows 0.65 for species.coluzzii.male_daily_survival",
+  "file": "test_04_completeness.py",
+  "has_recording": false,
+  "id": "L49",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10"
+   },
+   {
+    "kind": "When",
+    "text": "I set species.coluzzii.male_daily_survival to 0.65 in the constants panel"
+   },
+   {
+    "kind": "Then",
+    "text": "the panel shows 0.65 for species.coluzzii.male_daily_survival"
+   },
+   {
+    "kind": "And",
+    "text": "the list of changes has one constant entry for it, at day 10, with value 0.65"
+   }
+  ],
+  "text": "L49: editing a constant of the panel applies it in pause and it is in the list of changes\nGiven a live simulation paused at day 10\nWhen I set species.coluzzii.male_daily_survival to 0.65 in the constants panel\nThen the panel shows 0.65 for species.coluzzii.male_daily_survival\nAnd the list of changes has one constant entry for it, at day 10, with value 0.65",
+  "title": "editing a constant of the panel applies it in pause and it is in the list of changes"
+ },
+ {
+  "cases": 1,
+  "description": "When I set species.coluzzii.male_daily_survival to 1.7 in the constants panel, then an alert says the value is not valid and that a daily survival is a probability between 0 and 1",
+  "file": "test_04_completeness.py",
+  "has_recording": false,
+  "id": "L50",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10 whose panel shows species.coluzzii.male_daily_survival as 0.773"
+   },
+   {
+    "kind": "When",
+    "text": "I set species.coluzzii.male_daily_survival to 1.7 in the constants panel"
+   },
+   {
+    "kind": "Then",
+    "text": "an alert says the value is not valid and that a daily survival is a probability between 0 and 1"
+   },
+   {
+    "kind": "And",
+    "text": "the panel still shows 0.773"
+   },
+   {
+    "kind": "And",
+    "text": "the list of changes has no entry for species.coluzzii.male_daily_survival"
+   }
+  ],
+  "text": "L50: a value the engine refuses is explained in domain words, and the panel keeps the value\nGiven a live simulation paused at day 10 whose panel shows species.coluzzii.male_daily_survival as 0.773\nWhen I set species.coluzzii.male_daily_survival to 1.7 in the constants panel\nThen an alert says the value is not valid and that a daily survival is a probability between 0 and 1\nAnd the panel still shows 0.773\nAnd the list of changes has no entry for species.coluzzii.male_daily_survival",
+  "title": "a value the engine refuses is explained in domain words, and the panel keeps the value"
+ },
+ {
+  "cases": 1,
+  "description": "When I look at geodesy.metres_per_deg_lat in the constants panel, then it has no field to type a value in and no apply button",
+  "file": "test_04_completeness.py",
+  "has_recording": false,
+  "id": "L51",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation at day 0"
+   },
+   {
+    "kind": "When",
+    "text": "I look at geodesy.metres_per_deg_lat in the constants panel"
+   },
+   {
+    "kind": "Then",
+    "text": "it has no field to type a value in and no apply button"
+   },
+   {
+    "kind": "And",
+    "text": "it shows the reason \"no reader of it reaches the state or an output\""
+   }
+  ],
+  "text": "L51: a constant that no reader uses is shown read-only, with its reason\nGiven a live simulation at day 0\nWhen I look at geodesy.metres_per_deg_lat in the constants panel\nThen it has no field to type a value in and no apply button\nAnd it shows the reason \"no reader of it reaches the state or an output\"",
+  "title": "a constant that no reader uses is shown read-only, with its reason"
+ },
+ {
+  "cases": 1,
+  "description": "When I set the gonotrophic state of M to gravid, then M is listed with the gonotrophic state gravid",
+  "file": "test_04_completeness.py",
+  "has_recording": false,
+  "id": "L52",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "only the cell (4, 6) in view at day 10, listing a mosquito M"
+   },
+   {
+    "kind": "When",
+    "text": "I set the gonotrophic state of M to gravid"
+   },
+   {
+    "kind": "Then",
+    "text": "M is listed with the gonotrophic state gravid"
+   },
+   {
+    "kind": "And",
+    "text": "the list of changes has a mosquito entry with target gonotrophic_state=gravid and value M"
+   }
+  ],
+  "text": "L52: a mosquito changes its gonotrophic state from its detail\nGiven only the cell (4, 6) in view at day 10, listing a mosquito M\nWhen I set the gonotrophic state of M to gravid\nThen M is listed with the gonotrophic state gravid\nAnd the list of changes has a mosquito entry with target gonotrophic_state=gravid and value M",
+  "title": "a mosquito changes its gonotrophic state from its detail"
+ },
+ {
+  "cases": 1,
+  "description": "When I set the area of P to 40 square metres, then no error is shown",
+  "file": "test_04_completeness.py",
+  "has_recording": false,
+  "id": "L53",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "only the cell (4, 6) in view at day 10, listing a breeding pool P"
+   },
+   {
+    "kind": "When",
+    "text": "I set the area of P to 40 square metres"
+   },
+   {
+    "kind": "Then",
+    "text": "no error is shown"
+   },
+   {
+    "kind": "And",
+    "text": "the list of changes has a pool entry with target area_m2=40 and value P"
+   }
+  ],
+  "text": "L53: a breeding pool changes its area, and the list of changes records it\nGiven only the cell (4, 6) in view at day 10, listing a breeding pool P\nWhen I set the area of P to 40 square metres\nThen no error is shown\nAnd the list of changes has a pool entry with target area_m2=40 and value P",
+  "title": "a breeding pool changes its area, and the list of changes records it"
+ },
+ {
+  "cases": 1,
+  "description": "When I move P to the cell (4, 7)   # the cell next to the one in view (see the conventions of section 2), then no error is shown",
+  "file": "test_04_completeness.py",
+  "has_recording": false,
+  "id": "L54",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "only the cell (4, 6) in view at day 10, listing a person P"
+   },
+   {
+    "kind": "When",
+    "text": "I move P to the cell (4, 7)   # the cell next to the one in view (see the conventions of section 2)"
+   },
+   {
+    "kind": "Then",
+    "text": "no error is shown"
+   },
+   {
+    "kind": "And",
+    "text": "P is no longer listed in the cell (4, 6)"
+   },
+   {
+    "kind": "And",
+    "text": "the list of changes has a person entry with target home_cell=4,7 and value P"
+   }
+  ],
+  "text": "L54: a person moves to another cell; the cell it leaves no longer lists it\nGiven only the cell (4, 6) in view at day 10, listing a person P\nWhen I move P to the cell (4, 7)   # the cell next to the one in view (see the conventions of section 2)\nThen no error is shown\nAnd P is no longer listed in the cell (4, 6)\nAnd the list of changes has a person entry with target home_cell=4,7 and value P",
+  "title": "a person moves to another cell; the cell it leaves no longer lists it"
+ },
+ {
+  "cases": 1,
+  "description": "a live simulation that is running",
+  "file": "test_04_completeness.py",
+  "has_recording": false,
+  "id": "L55",
+  "level": "ui",
+  "reason": null,
+  "status": "passed",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation that is running"
+   },
+   {
+    "kind": "Then",
+    "text": "the constants panel shows, for each constant, the reason \"the simulation is running\" and no apply button"
+   },
+   {
+    "kind": "And",
+    "text": "once the simulation is paused, the apply buttons are offered"
+   }
+  ],
+  "text": "L55: with the simulation running, the panel offers no edit and says why\nGiven a live simulation that is running\nThen the constants panel shows, for each constant, the reason \"the simulation is running\" and no apply button\nAnd once the simulation is paused, the apply buttons are offered",
+  "title": "with the simulation running, the panel offers no edit and says why"
+ },
+ {
+  "cases": 1,
+  "description": "When I look at the whole territory, then the page says the cell is 1 km by 1 km",
+  "file": "test_08_escala.py",
+  "has_recording": false,
+  "id": "L56",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10 whose cells are 1 km on a side"
+   },
+   {
+    "kind": "When",
+    "text": "I look at the whole territory"
+   },
+   {
+    "kind": "Then",
+    "text": "the page says the cell is 1 km by 1 km"
+   },
+   {
+    "kind": "And",
+    "text": "a scale bar is shown, labelled with a length in metres or kilometres"
+   },
+   {
+    "kind": "And",
+    "text": "the scale bar is no longer than its share of the view, and its length is the true length of its pixels"
+   }
+  ],
+  "text": "L56: la vista indica el tamaño real de la celda y una barra de escala\nGiven a live simulation paused at day 10 whose cells are 1 km on a side\nWhen I look at the whole territory\nThen the page says the cell is 1 km by 1 km\nAnd a scale bar is shown, labelled with a length in metres or kilometres\nAnd the scale bar is no longer than its share of the view, and its length is the true length of its pixels",
+  "title": "la vista indica el tamaño real de la celda y una barra de escala"
+ },
+ {
+  "cases": 1,
+  "description": "When I open the metric zoom of that cell, then the page shows a window of the cell, with its side in metres",
+  "file": "test_08_escala.py",
+  "has_recording": false,
+  "id": "L57",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10 with one cell in view"
+   },
+   {
+    "kind": "When",
+    "text": "I open the metric zoom of that cell"
+   },
+   {
+    "kind": "Then",
+    "text": "the page shows a window of the cell, with its side in metres"
+   },
+   {
+    "kind": "And",
+    "text": "the scale bar is 200 m or less for the whole cell and 100 m or less after one zoom in"
+   },
+   {
+    "kind": "And",
+    "text": "when I zoom in again the scale bar is shorter"
+   },
+   {
+    "kind": "And",
+    "text": "Escape goes back to the whole cell"
+   }
+  ],
+  "text": "L57: al ampliar dentro de la celda la escala cambia, y el zoom métrico muestra la celda a su tamaño real\nGiven a live simulation paused at day 10 with one cell in view\nWhen I open the metric zoom of that cell\nThen the page shows a window of the cell, with its side in metres\nAnd the scale bar is 200 m or less for the whole cell and 100 m or less after one zoom in\nAnd when I zoom in again the scale bar is shorter\nAnd Escape goes back to the whole cell",
+  "title": "al ampliar dentro de la celda la escala cambia, y el zoom métrico muestra la celda a su tamaño real"
+ },
+ {
+  "cases": 1,
+  "description": "When I open the metric zoom of that cell, then the swarm's radius and its capture zone are drawn to scale",
+  "file": "test_08_escala.py",
+  "has_recording": false,
+  "id": "L58",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10 with a swarm site in one cell and males in it"
+   },
+   {
+    "kind": "When",
+    "text": "I open the metric zoom of that cell"
+   },
+   {
+    "kind": "Then",
+    "text": "the swarm's radius and its capture zone are drawn to scale"
+   },
+   {
+    "kind": "And",
+    "text": "every male of the swarm is drawn inside the radius of the swarm of the configuration"
+   },
+   {
+    "kind": "And",
+    "text": "the legend says that the spread of the males is illustrative"
+   }
+  ],
+  "text": "L58: los machos de un enjambre aparecen dentro de su radio configurado, y el dibujo lo dice\nGiven a live simulation paused at day 10 with a swarm site in one cell and males in it\nWhen I open the metric zoom of that cell\nThen the swarm's radius and its capture zone are drawn to scale\nAnd every male of the swarm is drawn inside the radius of the swarm of the configuration\nAnd the legend says that the spread of the males is illustrative",
+  "title": "los machos de un enjambre aparecen dentro de su radio configurado, y el dibujo lo dice"
+ },
+ {
+  "cases": 1,
+  "description": "When I open the metric zoom of that cell at a window of 12 m, then the pool is drawn as a circle whose area is 25 m2 at the scale of the bar",
+  "file": "test_08_escala.py",
+  "has_recording": false,
+  "id": "L59",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10 with a pool of 25 m2 in one cell"
+   },
+   {
+    "kind": "When",
+    "text": "I open the metric zoom of that cell at a window of 12 m"
+   },
+   {
+    "kind": "Then",
+    "text": "the pool is drawn as a circle whose area is 25 m2 at the scale of the bar"
+   },
+   {
+    "kind": "And",
+    "text": "the legend says once that the symbols are enlarged and that the scale is the bar's"
+   }
+  ],
+  "text": "L59: el tamaño de una charca corresponde a su área, y los símbolos ampliados lo dicen\nGiven a live simulation paused at day 10 with a pool of 25 m2 in one cell\nWhen I open the metric zoom of that cell at a window of 12 m\nThen the pool is drawn as a circle whose area is 25 m2 at the scale of the bar\nAnd the legend says once that the symbols are enlarged and that the scale is the bar's",
+  "title": "el tamaño de una charca corresponde a su área, y los símbolos ampliados lo dicen"
+ },
+ {
+  "cases": 1,
+  "description": "When I open the metric zoom of that cell and zoom in, then the mosquito is chosen, and its detail opens",
+  "file": "test_08_escala.py",
+  "has_recording": false,
+  "id": "L60",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10 with one cell in view and a mosquito drawn in it"
+   },
+   {
+    "kind": "When",
+    "text": "I open the metric zoom of that cell and zoom in"
+   },
+   {
+    "kind": "And",
+    "text": "I click on that mosquito"
+   },
+   {
+    "kind": "Then",
+    "text": "the mosquito is chosen, and its detail opens"
+   },
+   {
+    "kind": "And",
+    "text": "a click on an empty spot of the cell is the cell's click, with its menu"
+   }
+  ],
+  "text": "L60: el clic y la selección siguen funcionando con el zoom métrico\nGiven a live simulation paused at day 10 with one cell in view and a mosquito drawn in it\nWhen I open the metric zoom of that cell and zoom in\nAnd I click on that mosquito\nThen the mosquito is chosen, and its detail opens\nAnd a click on an empty spot of the cell is the cell's click, with its menu",
+  "title": "el clic y la selección siguen funcionando con el zoom métrico"
+ },
+ {
+  "cases": 1,
+  "description": "When I zoom to a range of two or more cells, then the metric zoom is gone, and its controls are not offered",
+  "file": "test_08_escala.py",
+  "has_recording": false,
+  "id": "L61",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a live simulation paused at day 10 with one cell in view and the metric zoom on"
+   },
+   {
+    "kind": "When",
+    "text": "I zoom to a range of two or more cells"
+   },
+   {
+    "kind": "Then",
+    "text": "the metric zoom is gone, and its controls are not offered"
+   }
+  ],
+  "text": "L61: el zoom métrico solo existe con una celda, y se sale con cualquier otro zoom\nGiven a live simulation paused at day 10 with one cell in view and the metric zoom on\nWhen I zoom to a range of two or more cells\nThen the metric zoom is gone, and its controls are not offered",
+  "title": "el zoom métrico solo existe con una celda, y se sale con cualquier otro zoom"
+ },
+ {
+  "cases": 1,
+  "description": "When I press \"Prepare data\" without touching any option, then the download runs first and the ingest runs after it",
+  "file": "test_06_data_preparation.py",
+  "has_recording": false,
+  "id": "DA1",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a valid workspace and the region accra-coastal-test"
+   },
+   {
+    "kind": "When",
+    "text": "I press \"Prepare data\" without touching any option"
+   },
+   {
+    "kind": "Then",
+    "text": "the download runs first and the ingest runs after it"
+   },
+   {
+    "kind": "And",
+    "text": "the job ends as finished"
+   },
+   {
+    "kind": "And",
+    "text": "the region is ready for a simulation"
+   }
+  ],
+  "text": "DA1: preparing the data runs the download and then the ingest\nGiven a valid workspace and the region accra-coastal-test\nWhen I press \"Prepare data\" without touching any option\nThen the download runs first and the ingest runs after it\nAnd the job ends as finished\nAnd the region is ready for a simulation",
+  "title": "preparing the data runs the download and then the ingest"
+ },
+ {
+  "cases": 1,
+  "description": "When I prepare the data without touching any option, then the download asks for all datasets, all outputs and the data root of the workspace",
+  "file": "test_06_data_preparation.py",
+  "has_recording": false,
+  "id": "DA2",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a valid workspace and the region accra-coastal-test"
+   },
+   {
+    "kind": "When",
+    "text": "I prepare the data without touching any option"
+   },
+   {
+    "kind": "Then",
+    "text": "the download asks for all datasets, all outputs and the data root of the workspace"
+   },
+   {
+    "kind": "And",
+    "text": "the ingest covers every year that was downloaded"
+   }
+  ],
+  "text": "DA2: without options the defaults of the command line are used\nGiven a valid workspace and the region accra-coastal-test\nWhen I prepare the data without touching any option\nThen the download asks for all datasets, all outputs and the data root of the workspace\nAnd the ingest covers every year that was downloaded",
+  "title": "without options the defaults of the command line are used"
+ },
+ {
+  "cases": 1,
+  "description": "When I fill datasets \"era5\", outputs \"wind_6hourly\", years \"2024,2025\", months \"1,2\", a data root, an ingest year 2024 and an ingest scope \"env\", then the download receives exactly those datasets, outputs, years, months and data root",
+  "file": "test_06_data_preparation.py",
+  "has_recording": false,
+  "id": "DA3",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a valid workspace"
+   },
+   {
+    "kind": "When",
+    "text": "I fill datasets \"era5\", outputs \"wind_6hourly\", years \"2024,2025\", months \"1,2\", a data root, an ingest year 2024 and an ingest scope \"env\""
+   },
+   {
+    "kind": "And",
+    "text": "I prepare the data"
+   },
+   {
+    "kind": "Then",
+    "text": "the download receives exactly those datasets, outputs, years, months and data root"
+   },
+   {
+    "kind": "And",
+    "text": "the ingest receives exactly that year, that data root and that scope"
+   }
+  ],
+  "text": "DA3: every advanced option reaches the command\nGiven a valid workspace\nWhen I fill datasets \"era5\", outputs \"wind_6hourly\", years \"2024,2025\", months \"1,2\", a data root,\n     an ingest year 2024 and an ingest scope \"env\"\nAnd I prepare the data\nThen the download receives exactly those datasets, outputs, years, months and data root\nAnd the ingest receives exactly that year, that data root and that scope",
+  "title": "every advanced option reaches the command"
+ },
+ {
+  "cases": 3,
+  "description": "When I give <fault>  (years \"twenty\" | region \"atlantis\" | ingest scope \"everything\"), then no job is started",
+  "file": "test_06_data_preparation.py",
+  "has_recording": false,
+  "id": "DA4",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a valid workspace"
+   },
+   {
+    "kind": "When",
+    "text": "I give <fault>  (years \"twenty\" | region \"atlantis\" | ingest scope \"everything\")"
+   },
+   {
+    "kind": "And",
+    "text": "I prepare the data"
+   },
+   {
+    "kind": "Then",
+    "text": "no job is started"
+   },
+   {
+    "kind": "And",
+    "text": "the message names <option>"
+   }
+  ],
+  "text": "DA4: an invalid option runs nothing and names the option\nGiven a valid workspace\nWhen I give <fault>  (years \"twenty\" | region \"atlantis\" | ingest scope \"everything\")\nAnd I prepare the data\nThen no job is started\nAnd the message names <option>",
+  "title": "an invalid option runs nothing and names the option"
+ },
+ {
+  "cases": 1,
+  "description": "When the job is running, then each line shows in the log within 3 seconds of being printed",
+  "file": "test_06_data_preparation.py",
+  "has_recording": false,
+  "id": "DA5",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a job whose process prints a line every second"
+   },
+   {
+    "kind": "When",
+    "text": "the job is running"
+   },
+   {
+    "kind": "Then",
+    "text": "each line shows in the log within 3 seconds of being printed"
+   },
+   {
+    "kind": "And",
+    "text": "the lines keep their order"
+   }
+  ],
+  "text": "DA5: the log shows the output of the process as it is produced\nGiven a job whose process prints a line every second\nWhen the job is running\nThen each line shows in the log within 3 seconds of being printed\nAnd the lines keep their order",
+  "title": "the log shows the output of the process as it is produced"
+ },
+ {
+  "cases": 1,
+  "description": "When I stop it, then it ends within 10 seconds as stopped",
+  "file": "test_06_data_preparation.py",
+  "has_recording": false,
+  "id": "DA6",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a job that is running"
+   },
+   {
+    "kind": "When",
+    "text": "I stop it"
+   },
+   {
+    "kind": "Then",
+    "text": "it ends within 10 seconds as stopped"
+   },
+   {
+    "kind": "And",
+    "text": "no process of the job is left alive"
+   }
+  ],
+  "text": "DA6: stopping a job ends it cleanly\nGiven a job that is running\nWhen I stop it\nThen it ends within 10 seconds as stopped\nAnd no process of the job is left alive",
+  "title": "stopping a job ends it cleanly"
+ },
+ {
+  "cases": 1,
+  "description": "When I prepare the data of a region that needs them, then the job ends as failed within 60 seconds",
+  "file": "test_06_data_preparation.py",
+  "has_recording": false,
+  "id": "DA7",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a workspace without Earth Engine credentials"
+   },
+   {
+    "kind": "When",
+    "text": "I prepare the data of a region that needs them"
+   },
+   {
+    "kind": "Then",
+    "text": "the job ends as failed within 60 seconds"
+   },
+   {
+    "kind": "And",
+    "text": "the message says the credentials are missing"
+   }
+  ],
+  "text": "DA7: missing Earth Engine credentials fail with a message, not a hang\n(the layer-1 text, not amended: plan section 8; the rule \"always fails in the download\" is DA17)\nGiven a workspace without Earth Engine credentials\nWhen I prepare the data of a region that needs them\nThen the job ends as failed within 60 seconds\nAnd the message says the credentials are missing",
+  "title": "missing Earth Engine credentials fail with a message, not a hang"
+ },
+ {
+  "cases": 1,
+  "description": "When I try to start a second data job, then I am told a data job is already active",
+  "file": "test_06_data_preparation.py",
+  "has_recording": false,
+  "id": "DA8",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a data job that is running"
+   },
+   {
+    "kind": "When",
+    "text": "I try to start a second data job"
+   },
+   {
+    "kind": "Then",
+    "text": "I am told a data job is already active"
+   },
+   {
+    "kind": "And",
+    "text": "the first one keeps running"
+   }
+  ],
+  "text": "DA8: only one data job runs at a time\nGiven a data job that is running\nWhen I try to start a second data job\nThen I am told a data job is already active\nAnd the first one keeps running",
+  "title": "only one data job runs at a time"
+ },
+ {
+  "cases": 1,
+  "description": "When I prepare the data, then the job ends as failed in the step \"ingest\"",
+  "file": "test_06_data_preparation.py",
+  "has_recording": false,
+  "id": "DA9",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a download that finishes and an ingest that fails"
+   },
+   {
+    "kind": "When",
+    "text": "I prepare the data"
+   },
+   {
+    "kind": "Then",
+    "text": "the job ends as failed in the step \"ingest\""
+   },
+   {
+    "kind": "And",
+    "text": "the downloaded files are still there"
+   },
+   {
+    "kind": "And",
+    "text": "running only the ingest is offered"
+   }
+  ],
+  "text": "DA9: a failed ingest says in which step it failed and keeps the download\nGiven a download that finishes and an ingest that fails\nWhen I prepare the data\nThen the job ends as failed in the step \"ingest\"\nAnd the downloaded files are still there\nAnd running only the ingest is offered",
+  "title": "a failed ingest says in which step it failed and keeps the download"
+ },
+ {
+  "cases": 1,
+  "description": "When I open the data screen, then it says a workspace is needed and asks for its path",
+  "file": "test_06_data_preparation.py",
+  "has_recording": false,
+  "id": "DA10",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "no saved workspace and no candidate found"
+   },
+   {
+    "kind": "When",
+    "text": "I open the data screen"
+   },
+   {
+    "kind": "Then",
+    "text": "it says a workspace is needed and asks for its path"
+   },
+   {
+    "kind": "And",
+    "text": "giving a path that has no malariasim is rejected, saying what is missing"
+   },
+   {
+    "kind": "And",
+    "text": "giving a valid path is accepted"
+   }
+  ],
+  "text": "DA10: without a valid workspace the screen asks for one\nGiven no saved workspace and no candidate found\nWhen I open the data screen\nThen it says a workspace is needed and asks for its path\nAnd giving a path that has no malariasim is rejected, saying what is missing\nAnd giving a valid path is accepted",
+  "title": "without a valid workspace the screen asks for one"
+ },
+ {
+  "cases": 1,
+  "description": "When I close the application and open it again, then the workspace is still the one I gave",
+  "file": "test_06_data_preparation.py",
+  "has_recording": false,
+  "id": "DA11",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "I gave a valid workspace"
+   },
+   {
+    "kind": "When",
+    "text": "I close the application and open it again"
+   },
+   {
+    "kind": "Then",
+    "text": "the workspace is still the one I gave"
+   }
+  ],
+  "text": "DA11: the chosen workspace is kept\nGiven I gave a valid workspace\nWhen I close the application and open it again\nThen the workspace is still the one I gave",
+  "title": "the chosen workspace is kept"
+ },
+ {
+  "cases": 1,
+  "description": "When I launch the live simulation of that region, then the simulation is created at day 0",
+  "file": "test_06_data_preparation.py",
+  "has_recording": false,
+  "id": "DA12",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a region whose data were prepared from the data screen"
+   },
+   {
+    "kind": "When",
+    "text": "I launch the live simulation of that region"
+   },
+   {
+    "kind": "Then",
+    "text": "the simulation is created at day 0"
+   },
+   {
+    "kind": "And",
+    "text": "it does not say that the download has to be run first"
+   }
+  ],
+  "text": "DA12: after preparing the data the simulation can be launched\nGiven a region whose data were prepared from the data screen\nWhen I launch the live simulation of that region\nThen the simulation is created at day 0\nAnd it does not say that the download has to be run first",
+  "title": "after preparing the data the simulation can be launched"
+ },
+ {
+  "cases": 1,
+  "description": "When I press \"Prepare data\" without touching any option, then the download runs first, downloads nothing, and the ingest runs after it",
+  "file": "test_06_data_preparation.py",
+  "has_recording": false,
+  "id": "DA13",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a valid workspace and the region accra-coastal-test whose data are present and valid"
+   },
+   {
+    "kind": "When",
+    "text": "I press \"Prepare data\" without touching any option"
+   },
+   {
+    "kind": "Then",
+    "text": "the download runs first, downloads nothing, and the ingest runs after it"
+   },
+   {
+    "kind": "And",
+    "text": "the job ends as finished"
+   }
+  ],
+  "text": "DA13: with the data already present and valid, preparing them skips the download\n(added 2026-12-16 at the author's request: a new scenario of plan section 2)\nGiven a valid workspace and the region accra-coastal-test whose data are present and valid\nWhen I press \"Prepare data\" without touching any option\nThen the download runs first, downloads nothing, and the ingest runs after it\nAnd the job ends as finished",
+  "title": "with the data already present and valid, preparing them skips the download"
+ },
+ {
+  "cases": 1,
+  "description": "When I press \"Prepare data\" without touching any option, then the data screen does not ask for any folder",
+  "file": "test_07_embedded_python.py",
+  "has_recording": false,
+  "id": "DA14",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "the application as installed, with no saved workspace"
+   },
+   {
+    "kind": "And",
+    "text": "the region accra-coastal-test whose data are present and valid in the data folder of the user"
+   },
+   {
+    "kind": "When",
+    "text": "I press \"Prepare data\" without touching any option"
+   },
+   {
+    "kind": "Then",
+    "text": "the data screen does not ask for any folder"
+   },
+   {
+    "kind": "And",
+    "text": "the download runs first and the ingest runs after it"
+   },
+   {
+    "kind": "And",
+    "text": "the job ends as finished"
+   },
+   {
+    "kind": "And",
+    "text": "the region is ready in the data folder of the user"
+   }
+  ],
+  "text": "DA14: with the application freshly installed and no workspace, preparing the data works\nGiven the application as installed, with no saved workspace\nAnd the region accra-coastal-test whose data are present and valid in the data folder of the user\nWhen I press \"Prepare data\" without touching any option\nThen the data screen does not ask for any folder\nAnd the download runs first and the ingest runs after it\nAnd the job ends as finished\nAnd the region is ready in the data folder of the user",
+  "title": "with the application freshly installed and no workspace, preparing the data works"
+ },
+ {
+  "cases": 1,
+  "description": "When I open the simulation of the region accra-coastal-test, then the simulation is created at day 0",
+  "file": "test_07_embedded_python.py",
+  "has_recording": false,
+  "id": "DA15",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "the application as installed, with no saved workspace"
+   },
+   {
+    "kind": "When",
+    "text": "I open the simulation of the region accra-coastal-test"
+   },
+   {
+    "kind": "Then",
+    "text": "the simulation is created at day 0"
+   },
+   {
+    "kind": "And",
+    "text": "no message says that malariasim or a workspace is missing"
+   }
+  ],
+  "text": "DA15: the application shows the configuration of the simulation without any workspace\nGiven the application as installed, with no saved workspace\nWhen I open the simulation of the region accra-coastal-test\nThen the simulation is created at day 0\nAnd no message says that malariasim or a workspace is missing",
+  "title": "the application shows the configuration of the simulation without any workspace"
+ },
+ {
+  "cases": 1,
+  "description": "When I prepare the data of the region accra-coastal-test with that data root, its data present and valid, then the region is ready in that data root",
+  "file": "test_07_embedded_python.py",
+  "has_recording": false,
+  "id": "DA16",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "the application as installed, with no saved workspace"
+   },
+   {
+    "kind": "And",
+    "text": "a data root of the user"
+   },
+   {
+    "kind": "When",
+    "text": "I prepare the data of the region accra-coastal-test with that data root, its data present and valid"
+   },
+   {
+    "kind": "Then",
+    "text": "the region is ready in that data root"
+   },
+   {
+    "kind": "When",
+    "text": "I launch the live simulation of that region"
+   },
+   {
+    "kind": "Then",
+    "text": "the simulation is created at day 0"
+   },
+   {
+    "kind": "And",
+    "text": "it does not say that the download has to be run first"
+   }
+  ],
+  "text": "DA16: with a user data root, what is downloaded stays there and the simulation finds it\nGiven the application as installed, with no saved workspace\nAnd a data root of the user\nWhen I prepare the data of the region accra-coastal-test with that data root, its data present and valid\nThen the region is ready in that data root\nWhen I launch the live simulation of that region\nThen the simulation is created at day 0\nAnd it does not say that the download has to be run first",
+  "title": "with a user data root, what is downloaded stays there and the simulation finds it"
+ },
+ {
+  "cases": 1,
+  "description": "When I prepare the data, then the job ends as failed in the step download, naming lc_class_fractions_100m and saying the credentials are missing",
+  "file": "test_06_data_preparation.py",
+  "has_recording": false,
+  "id": "DA17",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a region whose data need Earth Engine credentials that the workspace does not have"
+   },
+   {
+    "kind": "When",
+    "text": "I prepare the data"
+   },
+   {
+    "kind": "Then",
+    "text": "the job ends as failed in the step download, naming lc_class_fractions_100m and saying the credentials are missing"
+   },
+   {
+    "kind": "And",
+    "text": "the ingest did not run"
+   }
+  ],
+  "text": "DA17: a download that cannot obtain an item fails in the download; the ingest does not run\n(added 2026-12-19 at the author's request, plan section 2)\nGiven a region whose data need Earth Engine credentials that the workspace does not have\nWhen I prepare the data\nThen the job ends as failed in the step download, naming lc_class_fractions_100m and saying the credentials are missing\nAnd the ingest did not run",
+  "title": "a download that cannot obtain an item fails in the download; the ingest does not run"
+ },
+ {
+  "cases": 1,
+  "description": "When I prepare the data of a region with the years field emptied, then no job is started",
+  "file": "test_06_data_preparation.py",
+  "has_recording": false,
+  "id": "DA18",
+  "level": "ui",
+  "reason": null,
+  "status": "not run",
+  "steps": [
+   {
+    "kind": "Given",
+    "text": "a valid workspace and the region accra-coastal-test"
+   },
+   {
+    "kind": "When",
+    "text": "I prepare the data of a region with the years field emptied"
+   },
+   {
+    "kind": "Then",
+    "text": "no job is started"
+   },
+   {
+    "kind": "And",
+    "text": "the message names years"
+   }
+  ],
+  "text": "DA18: with the years field emptied, preparing the data starts no job and the message names years\n(added 2026-12-19 at the author's request, plan section 2)\nGiven a valid workspace and the region accra-coastal-test\nWhen I prepare the data of a region with the years field emptied\nThen no job is started\nAnd the message names years",
+  "title": "with the years field emptied, preparing the data starts no job and the message names years"
+ }
+]

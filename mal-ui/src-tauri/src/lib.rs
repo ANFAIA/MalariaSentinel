@@ -8,4 +8,5 @@ pub mod backend;
 pub mod config;
 pub mod data_jobs;
 pub mod launch_args;
+pub mod scenario_jobs;
 pub mod workspace;

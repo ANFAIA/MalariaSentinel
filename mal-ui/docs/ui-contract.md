@@ -471,3 +471,61 @@ Modo de solo lectura de `mount` (`ui.ts`): con `{ readOnly: true }` no se añade
 botón de plegar, la barra de continuar, pausar y «hasta el día», las herramientas de edición, el panel de constantes
 (sus botones aplican valores) ni las ediciones de un individuo; un lanzamiento no ocurre. Sin la opción, la página es la
 de siempre.
+
+## Pestaña Scenarios: ejecutar (adición)
+
+La aplicación lanza el grabador del espacio de trabajo guardado (`<workspace>/mal-ui/tools/record_scenarios.py`) como
+subproceso, de a uno. El código está en `src-tauri/src/scenario_jobs.rs`; los comandos en `src-tauri/src/app.rs`. Los
+comandos responden como los de datos: `{ok:true, ...}` o `{ok:false, reason}`. El grabador escribe en la carpeta
+superpuesta `<app data>/scenarios` (`report.json` y `recordings/<id>.json`).
+
+| Comando (`invoke`) | Argumentos | Respuesta |
+|---|---|---|
+| `scenario_run_available` | ninguno | `{ok:true, available:bool, reason?}`: `available` solo con un espacio de trabajo válido guardado, el grabador en él y un python (`.venv/bin/python`, o `python3` en el `PATH`); `reason` dice qué falta |
+| `scenario_run` | `{id}` | `{ok:true}` arranca la ejecución; `{ok:false, reason}` si el id no es `^(L\|DA)\d+$` (`the scenario id is not valid`), si ya hay una ejecución (`a scenario run is already active`) o si no se puede ejecutar (el motivo de `scenario_run_available`) |
+| `scenario_overlay` | ninguno | `{ok:true, report, recordings}`: `report` es el contenido de `report.json` de la carpeta superpuesta, o `null` si no hay; `recordings` son los ids con un archivo en `recordings/` |
+| `scenario_overlay_recording` | `{id}` | `{ok:true, recording}`: el JSON de `recordings/<id>.json`, o `null` si no hay; un id no válido es `{ok:false, reason}` |
+
+Evento `scenario-run`, con `{id, state, message?}`:
+
+| `state` | Cuándo | `message` |
+|---|---|---|
+| `running` | al arrancar la ejecución | no |
+| `finished` | el grabador acaba con código 0, o con código 1 y escribió un resultado del id durante esta ejecución | no |
+| `failed` | el grabador no arranca, acaba con otro código o por señal | la última línea de su salida de error (o `the recorder ended with code N`) |
+
+Un escenario que falla su prueba no es un fallo de la ejecución: el grabador devuelve el código de `pytest` (0 si todo
+pasa, 1 si una prueba falla, 5 si no se selecciona ninguna, 2 si los argumentos no valen), así que un escenario fallido
+sale con 1 y el resultado `failed` está en `report.json`. Mientras una ejecución está activa, la siguiente se rechaza.
+
+### Pestaña Scenarios: lanzar desde el visor (adición, frontend)
+
+Selectores nuevos; ninguno de los anteriores cambia. Código: `frontend/src/scenarios-screen.ts` (la pantalla) y
+`frontend/src/scenarios-backend.ts` (la fuente de la ventana, `createScenarioSource(hasTauri)`: lee el catálogo empaquetado
+y lo cubre con el informe de la superposición, y pide los comandos y el evento de arriba). En el navegador la fuente es
+`FetchScenarioSource`, sin lanzamiento: no aparece ningún control de lanzamiento.
+
+Visor (`section[aria-label="scenario viewer"]`):
+
+| Selector | Qué es |
+|---|---|
+| `button[aria-label="run scenario"]` | lanza el escenario abierto; oculto si la fuente no lanza o `scenario_run_available` dice `available:false`; `disabled` mientras corre |
+| `p[aria-label="run status"]` (texto `Running…`, `hidden` si no corre) | el escenario abierto está corriendo |
+| `p[aria-label="run unavailable"]` (texto `Scenario runs are not available: <motivo>`, `hidden` salvo si no está disponible) | nota con el motivo por el que no se puede lanzar |
+
+Entre la lista y el visor (visible en las dos vistas):
+
+| Selector | Qué es |
+|---|---|
+| `p[role="alert"][aria-label="run failed"]` (`hidden` sin error) | el motivo de un lanzamiento rechazado, o el `message` de un evento `failed`; el botón vuelve a estar activo |
+
+Lista:
+
+| Selector | Qué es |
+|---|---|
+| `article[aria-label="scenario"][data-id="<id>"] span.running-mark[data-running]` (texto `running`, `hidden` si no corre) | la entrada corre ahora |
+
+Al terminar un run (evento `finished`), la pantalla vuelve a leer el escenario: el resultado nuevo sustituye al empaquetado
+en la barra lateral (`aside[aria-label="test info"]`) y en el `span.badge[data-status]` de la lista. Si el visor muestra
+ese escenario, se reabre con la grabación nueva en el paso 1 (`step 1 of N`). Si no, la lista se actualiza y el visor
+queda como estaba.

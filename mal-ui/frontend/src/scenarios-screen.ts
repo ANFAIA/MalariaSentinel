@@ -21,10 +21,30 @@ export interface ScenarioEntry {
   has_recording?: boolean;
 }
 
-/** Where the screen gets its scenarios: the catalogue, and the recording of one scenario (null when it has none). */
+/** Whether the application can launch a scenario now, and why not when it cannot. */
+export interface RunAvailability { available: boolean; reason?: string }
+
+/** The reply of a launch: started, or refused with the reason. */
+export type RunReply = { ok: true } | { ok: false; reason: string };
+
+/** One event of a launch (the event `scenario-run`): its state, and the message of a failure. */
+export interface RunEvent { id: string; state: "running" | "finished" | "failed"; message?: string }
+
+/** A scenario read again after its run: the entry (its new result) and the recording the run wrote (null when none). */
+export interface ScenarioRefresh { entry: ScenarioEntry; recording: Recording | null }
+
+/**
+ * Where the screen gets its scenarios: the catalogue, and the recording of one scenario (null when it has none).
+ * The members after them are optional: a source that cannot launch a scenario (a browser page) has none of them, and
+ * the screen then offers no run button.
+ */
 export interface ScenarioSource {
   catalogue(): Promise<ScenarioEntry[]>;
   recording(id: string): Promise<Recording | null>;
+  runAvailability?(): Promise<RunAvailability>;
+  run?(id: string): Promise<RunReply>;
+  onRunEvent?(listener: (e: RunEvent) => void): () => void;
+  refresh?(id: string): Promise<ScenarioRefresh | null>;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -169,6 +189,9 @@ export function mountScenariosScreen(
   // --- the viewer: the back button, the replay controls, the page, and the test's information -------
   const viewPane = el(doc, "section", { "aria-label": "scenario viewer", hidden: "" });
   const back = el(doc, "button", { type: "button", "aria-label": "back to list" }, "Back to list");
+  const runButton = el(doc, "button", { type: "button", "aria-label": "run scenario", hidden: "" }, "Run scenario");
+  const runStatus = el(doc, "p", { class: "run-status", "aria-label": "run status", "aria-live": "polite", hidden: "" }, "Running…");
+  const runNote = el(doc, "p", { class: "run-note", "aria-label": "run unavailable", hidden: "" });
   const noRecording = el(doc, "p", { class: "empty", hidden: "" }, "This scenario has no recording");
   const playButton = el(doc, "button", { type: "button", "aria-label": "play" }, "Play");
   const pauseButton = el(doc, "button", { type: "button", "aria-label": "pause playback" }, "Pause");
@@ -179,7 +202,7 @@ export function mountScenariosScreen(
   replay.append(backStep, playButton, pauseButton, forwardStep, stepIndicator);
   const viewerRoot = el(doc, "div", { class: "viewer-app" });
   const viewerMain = el(doc, "div", { class: "viewer-main" });
-  viewerMain.append(back, noRecording, replay, viewerRoot);
+  viewerMain.append(back, runButton, runStatus, runNote, noRecording, replay, viewerRoot);
 
   const info = el(doc, "aside", { "aria-label": "test info", class: "test-info" });
   const infoId = el(doc, "p", { class: "test-id" });
@@ -193,7 +216,27 @@ export function mountScenariosScreen(
   viewerLayout.append(viewerMain, info);
   viewPane.append(viewerLayout);
 
-  root.replaceChildren(listPane, viewPane);
+  // A failed launch or run: the message, above the list and the viewer (both panes show it).
+  const runAlert = el(doc, "p", { role: "alert", "aria-label": "run failed", hidden: "" });
+
+  root.replaceChildren(listPane, runAlert, viewPane);
+
+  // --- the runs: the scenarios launched or running now, the launch availability ------------------------
+  /** The scenarios a run is in progress for (launched by this screen, or announced by the source). */
+  const running = new Set<string>();
+  /** The scenario the viewer shows, or null when the list is shown. */
+  let viewing: string | null = null;
+  /** What the source says about launching; null until it has answered. */
+  let availability: RunAvailability | null = null;
+
+  const showRunAlert = (message: string): void => {
+    runAlert.textContent = message;
+    setHidden(runAlert, false);
+  };
+  const hideRunAlert = (): void => {
+    runAlert.textContent = "";
+    setHidden(runAlert, true);
+  };
 
   // --- the list --------------------------------------------------------------------------------------
   const entryNode = (entry: ScenarioEntry): HTMLElement => {
@@ -203,7 +246,9 @@ export function mountScenariosScreen(
     open.addEventListener("click", () => track(openScenario(entry)));
     heading.append(open);
     const meta = el(doc, "p", { class: "scenario-meta" });
-    meta.append(el(doc, "span", { class: "scenario-id" }, entry.id), el(doc, "span", { class: "badge", "data-status": entry.status }, entry.status));
+    const runningMark = el(doc, "span", { class: "running-mark", "data-running": "" }, "running");
+    setHidden(runningMark, !running.has(entry.id));
+    meta.append(el(doc, "span", { class: "scenario-id" }, entry.id), el(doc, "span", { class: "badge", "data-status": entry.status }, entry.status), runningMark);
     article.append(heading, el(doc, "p", { class: "scenario-description" }, entry.description), meta);
     return article;
   };
@@ -216,6 +261,21 @@ export function mountScenariosScreen(
   search.addEventListener("input", renderList);
 
   // --- the viewer -----------------------------------------------------------------------------------
+  /** The run button and its note, for the scenario the viewer shows. */
+  const renderRun = (): void => {
+    const canRun = source.run !== undefined;
+    const isRunning = viewing !== null && running.has(viewing);
+    const offered = canRun && availability?.available === true;
+    setHidden(runButton, !offered);
+    setDisabled(runButton, isRunning);
+    setHidden(runStatus, !isRunning);
+    const unavailable = canRun && availability !== null && !availability.available;
+    setHidden(runNote, !unavailable);
+    runNote.textContent = unavailable
+      ? `Scenario runs are not available${availability?.reason ? `: ${availability.reason}` : ""}`
+      : "";
+  };
+
   const renderReplay = (): void => {
     if (run === null) return;
     const p = run.backend.player;
@@ -252,17 +312,21 @@ export function mountScenariosScreen(
     viewerRoot.replaceChildren();
   };
 
-  const openScenario = async (entry: ScenarioEntry): Promise<void> => {
+  /** Opens the viewer on a scenario, at its first step. `known` is the recording already read (after a run). */
+  const openScenario = async (entry: ScenarioEntry, known?: { recording: Recording | null }): Promise<void> => {
     const opening = ++openings;
     closeRun();
+    viewing = entry.id;
     fillInfo(entry);
+    renderRun();
     setHidden(listPane, true);
     setHidden(viewPane, false);
     setHidden(noRecording, true);
     setHidden(replay, true);
     let recording: Recording | null;
     try {
-      recording = entry.has_recording === false ? null : await source.recording(entry.id);
+      if (known) recording = known.recording;
+      else recording = entry.has_recording === false ? null : await source.recording(entry.id);
     } catch (e) {
       if (opening !== openings) return;
       noRecording.textContent = `The recording could not be loaded: ${(e as Error).message}`;
@@ -287,6 +351,8 @@ export function mountScenariosScreen(
   const showList = (): void => {
     openings++;
     closeRun();
+    viewing = null;
+    renderRun();
     setHidden(viewPane, true);
     setHidden(listPane, false);
     renderList();
@@ -298,6 +364,75 @@ export function mountScenariosScreen(
   backStep.addEventListener("click", () => run?.backend.stepBack());
   forwardStep.addEventListener("click", () => run?.backend.stepForward());
 
+  // --- the runs ----------------------------------------------------------------------------------------
+  const refreshViews = (): void => {
+    renderList();
+    renderRun();
+  };
+
+  /** Reads the scenario again after its run: the list and, when the viewer shows it, the viewer at its first step. */
+  const adoptResult = async (id: string): Promise<void> => {
+    if (source.refresh === undefined) return;
+    let next: ScenarioRefresh | null;
+    try {
+      next = await source.refresh(id);
+    } catch (e) {
+      showRunAlert(`The result could not be read: ${(e as Error).message}`);
+      return;
+    }
+    if (next === null) {
+      showRunAlert("The result could not be read");
+      return;
+    }
+    const fresh = next;
+    entries = entries.some((e) => e.id === id)
+      ? entries.map((e) => (e.id === id ? fresh.entry : e))
+      : [...entries, fresh.entry];
+    if (viewing === id) await openScenario(fresh.entry, { recording: fresh.recording });
+  };
+
+  const onRunEvent = async (e: RunEvent): Promise<void> => {
+    if (e.state === "running") {
+      running.add(e.id);
+      refreshViews();
+      return;
+    }
+    if (e.state === "failed") {
+      running.delete(e.id);
+      showRunAlert(e.message ?? "The run failed");
+      refreshViews();
+      return;
+    }
+    // finished: the run's result replaces the bundled one; the mark goes once the new result is on the page
+    try {
+      await adoptResult(e.id);
+    } finally {
+      running.delete(e.id);
+      refreshViews();
+    }
+  };
+
+  runButton.addEventListener("click", () => {
+    const id = viewing;
+    if (id === null || source.run === undefined || running.has(id)) return;
+    running.add(id);
+    hideRunAlert();
+    refreshViews();
+    track((async () => {
+      let reply: RunReply;
+      try {
+        reply = (await source.run?.(id)) ?? { ok: false, reason: "the scenario could not be launched" };
+      } catch (e) {
+        reply = { ok: false, reason: (e as Error).message };
+      }
+      if (!reply.ok) {
+        running.delete(id);
+        showRunAlert(reply.reason);
+        refreshViews();
+      }
+    })());
+  });
+
   // --- the catalogue -----------------------------------------------------------------------------------
   track((async () => {
     try {
@@ -308,6 +443,20 @@ export function mountScenariosScreen(
       setHidden(loadError, false);
     }
   })());
+
+  // --- the launch availability (only a source that can run scenarios is asked) ----------------------------
+  if (source.runAvailability !== undefined) {
+    track((async () => {
+      try {
+        availability = (await source.runAvailability?.()) ?? null;
+      } catch (e) {
+        availability = { available: false, reason: (e as Error).message };
+      }
+      renderRun();
+    })());
+  }
+
+  const stopListening = source.onRunEvent?.((e) => track(onRunEvent(e)));
 
   return {
     settled: async () => {
@@ -321,7 +470,9 @@ export function mountScenariosScreen(
     player: () => run?.backend.player ?? null,
     destroy: () => {
       openings++;
+      stopListening?.();
       closeRun();
+      viewing = null;
       root.replaceChildren();
     },
   };

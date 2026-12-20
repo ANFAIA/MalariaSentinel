@@ -4,9 +4,10 @@
 //
 // Steps are 1-based on the Python side: step n is the frame at index n-1, and its day is n (the synthetic recording
 // shows day n at step n). The playback runs on manual ticks only (intervalMs 0): nothing here reads a clock.
+import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import type { MapCell, SimUpdate, Summary } from "../src/backend.ts";
-import { RecordingBackend, type Recording } from "../src/replay.ts";
+import { RecordingBackend, parseRecording, type Recording } from "../src/replay.ts";
 
 let backend: RecordingBackend | null = null;
 /** The days the viewer showed since the last play, in order (1-based steps). */
@@ -64,9 +65,17 @@ function controlsOffered(): string[] {
 }
 
 function loadRecording(steps: number): null {
-  const recording: Recording = {
-    id: "synthetic", version: 1, frames: Array.from({ length: steps }, (_, i) => frame(i + 1, steps)),
-  };
+  install({ id: "synthetic", version: 1, frames: Array.from({ length: steps }, (_, i) => frame(i + 1, steps)) });
+  return null;
+}
+
+/** A recording written by the scenario recorder (compact or full form), read from a file. */
+function loadFile(path: string): null {
+  install(parseRecording(JSON.parse(readFileSync(path, "utf8")) as unknown));
+  return null;
+}
+
+function install(recording: Recording): void {
   const fresh = new RecordingBackend(recording, { intervalMs: 0 });
   backend = fresh;
   log = [];
@@ -75,7 +84,6 @@ function loadRecording(steps: number): null {
     if (log.length === 0 || log[log.length - 1] !== u.day) log.push(u.day);
   });
   log = [];
-  return null;
 }
 
 function handle(op: string, args: unknown[]): unknown {
@@ -83,6 +91,8 @@ function handle(op: string, args: unknown[]): unknown {
   switch (op) {
     case "load_recording":
       return loadRecording(args[0] as number);
+    case "load_file":
+      return loadFile(args[0] as string);
     case "recording_length":
       return player().length;
     case "seek":

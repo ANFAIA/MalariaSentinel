@@ -2,9 +2,10 @@
 """Status of the Scenarios tab scenarios V1-V18 (plan mal-ui-escenarios): runs test_09_scenarios.py and prints
 each scenario as green or red.
 
-Expected state while the screen and the runner are not wired: the catalogue (V1-V3) and the replay (V9-V13) pass,
-and every other V is red with "empty SUT". The exit code is 0 only when exactly that holds. The ids that pass are
-written to green_scenarios.txt (space-separated), next to this file.
+Expected state on the host: the catalogue (V1-V3), the replay (V9-V13) and the screen (V4-V8, V14-V16) pass, and
+V17-V18 are red with "empty SUT" (the runner is wired only in the container, or with MAL_UI_RECORD_SCENARIOS=1; see
+real_scenarios.record_available). The exit code is 0 only when exactly that holds. The ids that pass are written to
+green_scenarios.txt (space-separated), next to this file.
 
 Run from the repository root:  uv run --no-project --with pytest python mal-ui/tests/live/status_scenarios.py
 """
@@ -17,7 +18,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 TEST_FILE = HERE / "test_09_scenarios.py"
 GREEN_FILE = HERE / "green_scenarios.txt"
-EXPECTED_GREEN = {"V1", "V2", "V3", "V9", "V10", "V11", "V12", "V13"}
+EXPECTED_GREEN = {f"V{n}" for n in range(1, 17)}
 ALL = [f"V{n}" for n in range(1, 19)]
 
 

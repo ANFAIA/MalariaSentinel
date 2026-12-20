@@ -2,13 +2,13 @@
 
 Reads ``test_*.py`` files with :mod:`ast` only: the test modules are never
 imported or executed. Each scenario is a test function named ``test_<ID>_...``
-where ``<ID>`` is ``L<n>``, ``DA<n>`` (or ``V<n>``). Scenarios that are
+where ``<ID>`` is ``L<n>``, ``DA<n>`` (or ``V<n>``, left out unless ``--include-meta``). Scenarios that are
 parametrised become one entry; the number of cases is recorded in ``cases``.
 
 Usage::
 
     python scenario_catalogue.py --tests mal-ui/tests/live \
-        [--junit report.xml] [--green green.txt] --out catalogue.json
+        [--junit report.xml] [--green green.txt] [--include-meta] --out catalogue.json
 """
 
 from __future__ import annotations
@@ -202,7 +202,16 @@ def _statuses_from_junit(junit: Path, ids: list[str]) -> dict[str, tuple[str, st
     return result
 
 
-def _apply_status(entries: dict[str, dict], junit: Path | None, green: Path | None) -> None:
+def read_report(report: Path | None) -> dict[str, dict]:
+    """The ``results`` of a ``report.json`` written by the recorder plugin; empty when absent."""
+    if report is None or not report.is_file():
+        return {}
+    results = json.loads(report.read_text(encoding="utf-8")).get("results", {})
+    return results if isinstance(results, dict) else {}
+
+
+def _apply_status(entries: dict[str, dict], junit: Path | None, green: Path | None,
+                  report: dict[str, dict] | None = None) -> None:
     if junit is not None:
         statuses = _statuses_from_junit(junit, list(entries))
     elif green is not None:
@@ -212,6 +221,9 @@ def _apply_status(entries: dict[str, dict], junit: Path | None, green: Path | No
         statuses = {}
     for sid, entry in entries.items():
         entry["status"], entry["reason"] = statuses.get(sid, ("not run", None))
+        if report and sid in report:  # the report wins; ids it does not hold keep the junit/green status
+            entry["status"] = report[sid].get("status", "not run")
+            entry["reason"] = report[sid].get("reason")
 
 
 # --------------------------------------------------------------------------
@@ -225,14 +237,30 @@ def _sort_key(entry: dict) -> tuple:
     return (rank, prefix if rank == 2 else "", number)
 
 
-def build_catalogue(test_dirs: list[Path], junit: Path | None = None, green: Path | None = None) -> list[dict]:
-    """Build the scenario catalogue from every ``test_*.py`` under ``test_dirs``."""
+def is_meta(scenario_id: str) -> bool:
+    """True for the viewer's own scenarios (``V<n>``, test_09_scenarios.py): they are not acceptance scenarios."""
+    return scenario_id.startswith("V")
+
+
+def build_catalogue(test_dirs: list[Path], junit: Path | None = None, green: Path | None = None,
+                    report: Path | None = None, recordings: Path | None = None,
+                    include_meta: bool = False) -> list[dict]:
+    """Build the scenario catalogue from every ``test_*.py`` under ``test_dirs``.
+
+    ``report`` is the ``report.json`` of the recorder plugin: its ids take their status and reason from it; the others
+    fall back to ``junit`` or ``green``. ``has_recording`` tells whether ``<recordings>/<ID>.json`` exists.
+    The ``V`` ids are left out unless ``include_meta`` is true.
+    """
     entries: list[dict] = []
     for directory in test_dirs:
         for path in sorted(Path(directory).glob("test_*.py")):
             entries.extend(_entries_from_file(path))
     merged = _merge(entries)
-    _apply_status(merged, junit, green)
+    if not include_meta:
+        merged = {sid: e for sid, e in merged.items() if not is_meta(sid)}
+    _apply_status(merged, junit, green, read_report(report))
+    for sid, entry in merged.items():
+        entry["has_recording"] = bool(recordings and (Path(recordings) / f"{sid}.json").is_file())
     return sorted(merged.values(), key=_sort_key)
 
 
@@ -242,10 +270,16 @@ def main(argv: list[str] | None = None) -> int:
                         help="directory with test_*.py files (repeatable)")
     parser.add_argument("--junit", type=Path, help="pytest junit xml report")
     parser.add_argument("--green", type=Path, help="whitespace-separated ids that passed")
+    parser.add_argument("--report", type=Path, help="report.json written by the scenario recorder")
+    parser.add_argument("--recordings", type=Path, help="directory with <ID>.json recordings")
+    parser.add_argument("--include-meta", action="store_true",
+                        help="also list the viewer's own V<n> scenarios (left out by default)")
     parser.add_argument("--out", type=Path, help="output json file (stdout when omitted)")
     args = parser.parse_args(argv)
 
-    catalogue = build_catalogue(args.tests, junit=args.junit, green=args.green)
+    catalogue = build_catalogue(args.tests, junit=args.junit, green=args.green,
+                                report=args.report, recordings=args.recordings,
+                                include_meta=args.include_meta)
     payload = json.dumps(catalogue, ensure_ascii=False, indent=2) + "\n"
     if args.out:
         args.out.write_text(payload, encoding="utf-8")

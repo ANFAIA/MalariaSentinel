@@ -4,8 +4,8 @@ import { parseHTML } from "linkedom";
 import type { MapCell, SimUpdate, Summary } from "./backend.ts";
 import type { Recording } from "./replay.ts";
 import {
-  FetchScenarioSource, filterScenarios, mountScenariosScreen, StaticScenarioSource, type ScenarioEntry, type ScenarioScreen,
-  type ScenarioSource,
+  FetchScenarioSource, filterScenarios, mountScenariosScreen, StaticScenarioSource, type RunAvailability, type RunEvent,
+  type RunReply, type ScenarioEntry, type ScenarioRefresh, type ScenarioScreen, type ScenarioSource,
 } from "./scenarios-screen.ts";
 
 // The Scenarios screen (mal-ui-escenarios, V4 to V16): the search, the blog list, the read-only viewer and its sidebar.
@@ -407,4 +407,174 @@ test("FetchScenarioSource reads the catalogue and the recordings, and a missing 
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+// --- the runs (launch from the viewer; the result after a run replaces the bundled one) --------------
+
+/** A source that can launch: the test drives its run events, and says what the refresh reads back. */
+class FakeRunSource implements ScenarioSource {
+  entries: ScenarioEntry[];
+  readonly recordings: Map<string, Recording>;
+  availability: RunAvailability = { available: true };
+  runReply: RunReply = { ok: true };
+  refreshReply: ScenarioRefresh | null = null;
+  readonly runs: string[] = [];
+  readonly #listeners = new Set<(e: RunEvent) => void>();
+
+  constructor(entries: ScenarioEntry[], recordings: Recording[]) {
+    this.entries = entries;
+    this.recordings = new Map(recordings.map((r) => [r.id, r]));
+  }
+
+  async catalogue(): Promise<ScenarioEntry[]> {
+    return this.entries.map((e) => ({ ...e }));
+  }
+
+  async recording(id: string): Promise<Recording | null> {
+    return this.recordings.get(id) ?? null;
+  }
+
+  async runAvailability(): Promise<RunAvailability> {
+    return this.availability;
+  }
+
+  async run(id: string): Promise<RunReply> {
+    this.runs.push(id);
+    return this.runReply;
+  }
+
+  onRunEvent(listener: (e: RunEvent) => void): () => void {
+    this.#listeners.add(listener);
+    return () => void this.#listeners.delete(listener);
+  }
+
+  async refresh(): Promise<ScenarioRefresh | null> {
+    return this.refreshReply;
+  }
+
+  /** The source announces a run event to the screen. */
+  emit(e: RunEvent): void {
+    for (const l of [...this.#listeners]) l(e);
+  }
+
+  get listening(): number {
+    return this.#listeners.size;
+  }
+}
+
+const runButton = (p: Page): HTMLElement => p.q('[aria-label="run scenario"]');
+
+test("runs: without run support there is no run button and no note", async () => {
+  const p = page(fixtureSource());
+  await p.settle();
+  await open(p, "L12");
+  assert.equal(isHidden(runButton(p)), true, "no run button");
+  assert.equal(isHidden(p.q('[aria-label="run unavailable"]')), true, "no note");
+  assert.equal(isHidden(p.q('[aria-label="run status"]')), true);
+  assert.equal(p.all('[data-running]').every(isHidden), true, "no running mark");
+});
+
+test("runs: an unavailable launch shows the reason in a note, and no run button", async () => {
+  const source = new FakeRunSource([L12], [recording("L12", 12)]);
+  source.availability = { available: false, reason: "the scenario runner is not installed" };
+  const p = page(source);
+  await p.settle();
+  await open(p, "L12");
+  assert.equal(isHidden(runButton(p)), true);
+  const note = p.q('[aria-label="run unavailable"]');
+  assert.equal(isHidden(note), false);
+  assert.match(note.textContent ?? "", /the scenario runner is not installed$/);
+});
+
+test("runs: a run is disabled while it runs; its finished result replaces the old one in the sidebar, the list and the viewer", async () => {
+  const source = new FakeRunSource([L12], [recording("L12", 12)]);
+  source.refreshReply = { entry: { ...L12, status: "passed", reason: null }, recording: recording("L12", 7) };
+  const p = page(source);
+  await p.settle();
+  assert.equal(source.listening, 1, "the screen listens to the run events");
+  await open(p, "L12");
+  const button = runButton(p);
+  assert.equal(isHidden(button), false, "the run button is shown");
+  assert.equal(button.hasAttribute("disabled"), false);
+  assert.equal(p.q('aside[aria-label="test info"] [aria-label="test result"]').textContent, "failed");
+  assert.equal(p.q(".step-indicator").textContent, "step 1 of 12");
+
+  button.click();
+  await p.settle();
+  assert.deepEqual(source.runs, ["L12"]);
+  assert.equal(button.hasAttribute("disabled"), true, "disabled while running");
+  assert.equal(isHidden(p.q('[aria-label="run status"]')), false);
+  assert.equal(p.q('[aria-label="run status"]').textContent, "Running…");
+
+  source.emit({ id: "L12", state: "running" });
+  await p.settle();
+  p.q('[aria-label="back to list"]').click();
+  await p.settle();
+  assert.equal(isHidden(p.q('[aria-label="scenario"][data-id="L12"] [data-running]')), false, "the list shows running");
+  await open(p, "L12");
+  assert.equal(button.hasAttribute("disabled"), true, "still disabled when the scenario is opened again");
+
+  source.emit({ id: "L12", state: "finished" });
+  await p.settle();
+  assert.equal(p.q('aside[aria-label="test info"] [aria-label="test result"]').textContent, "passed", "the new result in the sidebar");
+  assert.equal(p.q('aside[aria-label="test info"] [aria-label="test result"]').getAttribute("data-status"), "passed");
+  assert.equal(isHidden(p.q('aside[aria-label="test info"] [aria-label="test reason"]')), true, "the old reason is gone");
+  assert.equal(p.q(".step-indicator").textContent, "step 1 of 7", "the viewer shows the new recording at step 1");
+  assert.equal(p.q('[role="status"][data-day]').getAttribute("data-day"), "0");
+  assert.equal(button.hasAttribute("disabled"), false, "enabled again");
+  assert.equal(isHidden(p.q('[aria-label="run status"]')), true);
+
+  p.q('[aria-label="back to list"]').click();
+  await p.settle();
+  const article = p.q('[aria-label="scenario"][data-id="L12"]');
+  assert.equal(article.querySelector(".badge")?.textContent, "passed", "the list badge is the new result");
+  assert.equal(isHidden(article.querySelector("[data-running]") as HTMLElement), true, "the running mark is gone");
+  assert.equal(isHidden(p.q('[aria-label="run failed"]')), true, "no alert");
+});
+
+test("runs: a finished run of another scenario updates the list only, the viewer stays", async () => {
+  const source = new FakeRunSource([L56, L12], [recording("L56", 5), recording("L12", 12)]);
+  source.refreshReply = { entry: { ...L12, status: "passed", reason: null }, recording: recording("L12", 3) };
+  const p = page(source);
+  await p.settle();
+  await open(p, "L56");
+  source.emit({ id: "L12", state: "running" });
+  source.emit({ id: "L12", state: "finished" });
+  await p.settle();
+  assert.equal(p.q(".step-indicator").textContent, "step 1 of 5", "the open scenario is unchanged");
+  assert.equal(p.q('aside[aria-label="test info"] h2').textContent, "Males find a swarm by flight");
+  p.q('[aria-label="back to list"]').click();
+  await p.settle();
+  assert.equal(p.q('[aria-label="scenario"][data-id="L12"] .badge').textContent, "passed");
+});
+
+test("runs: a failed run shows its message in an alert, and the run is no longer running", async () => {
+  const source = new FakeRunSource([L12], [recording("L12", 12)]);
+  const p = page(source);
+  await p.settle();
+  await open(p, "L12");
+  runButton(p).click();
+  await p.settle();
+  source.emit({ id: "L12", state: "failed", message: "the engine exited with code 1" });
+  await p.settle();
+  const alert = p.q('[aria-label="run failed"]');
+  assert.equal(alert.getAttribute("role"), "alert");
+  assert.equal(isHidden(alert), false);
+  assert.equal(alert.textContent, "the engine exited with code 1");
+  assert.equal(runButton(p).hasAttribute("disabled"), false, "the button is enabled again");
+  assert.equal(p.q('aside[aria-label="test info"] [aria-label="test result"]').textContent, "failed", "the result is unchanged");
+});
+
+test("runs: a launch that is refused shows the reason in the alert", async () => {
+  const source = new FakeRunSource([L12], [recording("L12", 12)]);
+  source.runReply = { ok: false, reason: "a run is already active" };
+  const p = page(source);
+  await p.settle();
+  await open(p, "L12");
+  runButton(p).click();
+  await p.settle();
+  const alert = p.q('[aria-label="run failed"]');
+  assert.equal(isHidden(alert), false);
+  assert.equal(alert.textContent, "a run is already active");
+  assert.equal(runButton(p).hasAttribute("disabled"), false);
 });
