@@ -41,6 +41,7 @@ def then_region_is_ready_in(w, root, region):
 
 def when_open_simulation_of(w, region):
     """The live simulation of the region is launched with the defaults of the form (the scenario checks its day 0)."""
+    embedded.ensure_region_for_default_root(region)   # the region's data, where the application looks by default
     w.ui.open_simulation_screen()   # the launch form is on the simulation screen (the application starts on the data one)
     when_launch(w, given_options(w, region=region))
 

@@ -178,18 +178,41 @@ class EscalaDriver:
             raise LookupError(f"{kind} {id_} is not drawn in the cell in view")
         self._click_cell_metres(hit[0]["x_m"], hit[0]["y_m"])
 
+    def view_stage_px(self) -> tuple[int, int]:
+        """The size in px of the map's stage (`div.map-stage`): the box the window of the cell is drawn in."""
+        box = self._js("const e = document.querySelector('div.map-stage'); return e ? [e.clientWidth, e.clientHeight] : null;")
+        if box is None:
+            raise LookupError("the page has no map stage (div.map-stage)")
+        return int(box[0]), int(box[1])
+
     def click_empty_spot_of_cell(self) -> None:
-        """A click on a point of the cell that no drawn element covers (at least 3 m from each of them): the cell's click."""
+        """A click on a point of the cell IN VIEW (inside the stage: the metric window is only part of the cell) that no
+        drawn element covers (at least 3 m from each of them): the cell's click."""
+        from selenium.webdriver.common.by import By
         items = self.drawn()
+        ppm = self._ppm()
+        cell_m = self.cell_size_metres()[0]
+        grid = self._ui._driver().find_element(By.CSS_SELECTOR, '[role="grid"][aria-label="map"]')
+        self._js("arguments[0].scrollIntoView({block: 'center'});", grid)
+        g = self._js(
+            "const r = arguments[0].getBoundingClientRect(); const s = document.querySelector('div.map-stage').getBoundingClientRect();"
+            "return [r.left, r.top, s.left, s.top, s.right, s.bottom];", grid)
+        x_lo = max(0.0, (g[2] - g[0]) / ppm + 3.0)
+        x_hi = min(cell_m, (g[4] - g[0]) / ppm - 3.0)
+        y_lo = max(0.0, (g[3] - g[1]) / ppm + 3.0)
+        y_hi = min(cell_m, (g[5] - g[1]) / ppm - 3.0)
         best = None
         for i in range(1, 20):
             for j in range(1, 20):
-                x, y = i * 50.0, j * 50.0
+                x = x_lo + (x_hi - x_lo) * i / 20
+                y = y_lo + (y_hi - y_lo) * j / 20
+                if not (0 <= x <= cell_m and 0 <= y <= cell_m):
+                    continue
                 clear = min((math.hypot(x - d["x_m"], y - d["y_m"]) - d.get("r_m", 0.0) for d in items), default=1e9)
                 if best is None or clear > best[0]:
                     best = (clear, x, y)
         if best is None or best[0] < 3.0:
-            raise LookupError("no empty spot of the cell is at least 3 m from the drawn elements")
+            raise LookupError("no empty spot of the cell in view is at least 3 m from the drawn elements")
         self._click_cell_metres(best[1], best[2])
 
     # ------------------------------------------------------------------ drawing and legend (L58, L59) ---

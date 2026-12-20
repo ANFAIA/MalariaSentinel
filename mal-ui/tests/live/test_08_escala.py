@@ -14,7 +14,7 @@ from dsl_escala import (
     given_mosquito_in, given_pool_of_area, given_swarm_with_males,
     legend_says_males_illustrative, legend_says_symbols_enlarged, metric_window_side_metres, metric_zoom_offered,
     open_metric_zoom, pool_drawn_area_m2, press_escape, zoom_in_metric_until, swarm_drawn_radius_metres, swarm_males_radii_metres, zoom_in_metric,
-    zoom_to_range,
+    view_stage_px, zoom_to_range,
 )
 
 # the scale bar's lengths of the page: 1, 2 or 5 times a power of ten metres (contract, "Nota de escala": 1, 2 o 5 x 10^n m)
@@ -54,7 +54,7 @@ def test_L57_zoom_inside_the_cell_changes_the_scale(w):
     assert metric_window_side_metres(w) == 1000
     assert bar_metres(w) <= 200
     zoom_in_metric(w)
-    assert bar_metres(w) <= 100
+    assert bar_metres(w) <= 100, f"bar {bar_metres(w)} m; window {metric_window_side_metres(w)} m; stage {view_stage_px(w)} px"
     before = bar_metres(w)
     zoom_in_metric(w)
     assert bar_metres(w) < before

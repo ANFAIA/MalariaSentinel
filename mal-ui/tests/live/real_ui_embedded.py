@@ -41,3 +41,24 @@ def region_ready_in(root: str, region: str) -> bool:
     for entry in json.loads(manifest.read_text()).get("datasets", {}).values():
         files.extend((entry.get("files") or {}).values())
     return bool(files) and all((folder / name).is_file() for name in files)
+
+
+def app_default_data_root(region: str) -> Path:
+    """The default data root of the installed application (`<app data>/data`, Linux: $XDG_DATA_HOME/org.anfaia.malui)."""
+    base = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share"))
+    return base / "org.anfaia.malui" / "data"
+
+
+def ensure_region_for_default_root(region: str) -> None:
+    """The region's data in the application's default data root, copied once from the persistent cache of the real data
+    (MAL_UI_DATA_SRC, the host's ~/.cache/malariasentinel/data mounted read-only at /data). The cache is filled on the host
+    (`malariasim download --aoi <region> --years 2024,2025 --output-dir <cache>`), where the credentials are: the container
+    does not download. Scenarios whose Given names no data (DA15) get the region this way."""
+    src = Path(os.environ.get("MAL_UI_DATA_SRC", "/data")) / region
+    if not (src / "manifest.json").is_file():
+        raise FileNotFoundError(
+            f"the region {region} is not in the persistent cache ({src}): fill it on the host with "
+            f"`malariasim download --aoi {region} --years 2024,2025 --output-dir <cache>`")
+    dest = app_default_data_root(region) / region
+    if not (dest / "manifest.json").is_file():
+        shutil.copytree(src, dest, symlinks=False, dirs_exist_ok=True)

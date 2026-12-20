@@ -140,3 +140,8 @@ def given_mosquito_in(w, cell) -> int:
     assert added, "the page did not list the mosquito added"
     w.memo["mosquito_id"] = added[0]
     return added[0]
+
+
+def view_stage_px(w) -> tuple[int, int]:
+    """The size in px of the map's stage (diagnostic of the scale's scenarios: the bar's length depends on it)."""
+    return escala_driver(w).view_stage_px()
