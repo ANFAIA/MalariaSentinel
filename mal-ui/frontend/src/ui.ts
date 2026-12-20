@@ -1711,7 +1711,9 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend, option
   }
 
   // subscribed at the end of the setup (below): a backend may call the listener at once, the page must be built by then
+  let updatesApplied = 0; // how many `sim-update` the page has applied: a reading of the state is checked against it
   const applyUpdate = (u: SimUpdate): void => {
+    updatesApplied += 1;
     current = { ...current, state: u.state, day: u.day, days_total: u.days_total, summary: u.summary, history: u.history };
     lastMap = u.map;
     lastIndividuals = u.individuals;
@@ -1739,9 +1741,27 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend, option
     if (u.state === "failed") track(refresh()); // the failed day and reason come with get_state
   };
 
+  /** Reads the state and shows it. A reading is a photograph taken when the backend answered it, and a `sim-update`
+   * that arrives while the photograph is on its way is newer than it: putting the photograph over the update would
+   * leave the page on an old state for good (a pause shown as "pausing" after the engine published "paused", with
+   * nothing published again). So a reading that an update overtook is asked again; if updates keep overtaking it,
+   * the update's own fields (state, day, summary, history) stay and only the rest of the reading is taken. */
   async function refresh(): Promise<void> {
-    const s = await backend.getState();
-    current = { ...s, changes: s.changes ?? [] };
+    for (let attempt = 0; ; attempt++) {
+      const seen = updatesApplied;
+      const s = await backend.getState();
+      if (seen === updatesApplied) {
+        current = { ...s, changes: s.changes ?? [] };
+        break;
+      }
+      if (attempt >= 2) {
+        current = {
+          ...s, changes: s.changes ?? [],
+          state: current.state, day: current.day, days_total: current.days_total, summary: current.summary, history: current.history,
+        };
+        break;
+      }
+    }
     renderAll();
   }
 
