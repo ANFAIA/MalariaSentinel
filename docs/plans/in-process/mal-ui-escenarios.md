@@ -254,9 +254,18 @@ Rojo/verde por escenario (`mal-ui/tests/live/status_scenarios.py`, `green_scenar
 
 - **Verde**: V1, V2, V3 (extractor `mal-ui/tools/scenario_catalogue.py`; 78 entradas reales: L48 no tiene test en el repo), V9–V13
   (`frontend/src/replay.ts`: `Player` y `RecordingBackend`, sin DOM).
-- **Rojo por «empty SUT»**: V4–V8, V14–V16 (la pestaña existe y está probada con `linkedom` en
-  `frontend/src/scenarios-screen.test.ts`, pero el driver Python `screen` aún no se conecta a ella) y V17–V18 (el grabador
-  espera D1/D2).
+- **Verde también**: V4–V8 y V14–V16 (driver `screen` sobre `frontend/tools/screen_rpc.ts`, linkedom). V17–V18 son verdes
+  **solo en el contenedor** (driver `RecordDriver`; en el host siguen rojos por «empty SUT»). Pasada dirigida de Docker
+  (2026-12-20): `run-scenarios-parallel.sh -n 2 -k "test_V17_ or test_V18_"` → 2 passed (31 s y 55 s).
+- **Decisiones del autor (2026-12-20)**: D1 = (a) con lanzamiento desde la app (la app arranca el grabador como subproceso:
+  comandos `scenario_run*` de `src-tauri/src/scenario_jobs.rs`, disponible solo con workspace válido; los `[UI]` además
+  necesitan el contenedor); D2 = mapa completo; D3 = solo información; D4 = último informe salvo que se lance (el resultado
+  nuevo reemplaza al del informe: `mal-ui/scenarios/report.json` en el repo, `<datos de la app>/scenarios` en la app);
+  D5 = catálogo, informe y grabaciones versionados en `mal-ui/scenarios/` y copiados a `dist/scenarios` por la build;
+  D6 = descripción derivada.
+- V17/V18 usan L56 (fijado en `test_09`); su test interno falla por `ScaleDriverPending` y no importa: V17 solo comprueba los
+  fotogramas. `mal-ui/scenarios/recordings/` está vacío: las grabaciones se generan con
+  `python mal-ui/tools/record_scenarios.py --ids <ID>` (en el contenedor para los `[UI]`) y se versionan.
 - Capa 3 aditiva: `drivers_scenarios.py`, `real_scenarios.py`, `frontend/tools/replay_rpc.ts`. `red_check_scenarios.py` queda
   como foto del arnés rojo inicial (hoy informa 8 «inesperados»: es lo esperado); el control vigente es `status_scenarios.py`.
 - Los marcadores `catalog/replay/screen/record` no se registran (`--strict-markers` en `pyproject.toml`): se usa un decorador
