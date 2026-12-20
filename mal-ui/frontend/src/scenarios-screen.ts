@@ -143,6 +143,14 @@ function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, attrs:
   return node;
 }
 
+/** An alert carries role="alert" only while it is shown: this screen is always mounted (its tab hidden), and a hidden
+ * role="alert" would be read as the page's alert by whoever looks for the first one (the driver, a screen reader). */
+function setAlertShown(node: Element, shown: boolean): void {
+  setHidden(node, !shown);
+  if (shown) node.setAttribute("role", "alert");
+  else node.removeAttribute("role");
+}
+
 /** Shows or hides an element with the `hidden` attribute. */
 function setHidden(node: Element, hidden: boolean): void {
   if (hidden) node.setAttribute("hidden", "");
@@ -182,7 +190,7 @@ export function mountScenariosScreen(
   const listPane = el(doc, "section", { "aria-label": "scenario list" });
   const search = el(doc, "input", { type: "search", "aria-label": "search scenarios", placeholder: "id, title or description" });
   const none = el(doc, "p", { role: "status", hidden: "" }, "No scenario matches");
-  const loadError = el(doc, "p", { role: "alert", hidden: "" });
+  const loadError = el(doc, "p", { hidden: "" });
   const list = el(doc, "div", { class: "scenario-list" });
   listPane.append(search, none, loadError, list);
 
@@ -217,7 +225,7 @@ export function mountScenariosScreen(
   viewPane.append(viewerLayout);
 
   // A failed launch or run: the message, above the list and the viewer (both panes show it).
-  const runAlert = el(doc, "p", { role: "alert", "aria-label": "run failed", hidden: "" });
+  const runAlert = el(doc, "p", { "aria-label": "run failed", hidden: "" });
 
   root.replaceChildren(listPane, runAlert, viewPane);
 
@@ -231,11 +239,11 @@ export function mountScenariosScreen(
 
   const showRunAlert = (message: string): void => {
     runAlert.textContent = message;
-    setHidden(runAlert, false);
+    setAlertShown(runAlert, true);
   };
   const hideRunAlert = (): void => {
     runAlert.textContent = "";
-    setHidden(runAlert, true);
+    setAlertShown(runAlert, false);
   };
 
   // --- the list --------------------------------------------------------------------------------------
@@ -440,7 +448,7 @@ export function mountScenariosScreen(
       renderList();
     } catch (e) {
       loadError.textContent = `The scenarios could not be loaded: ${(e as Error).message}`;
-      setHidden(loadError, false);
+      setAlertShown(loadError, true);
     }
   })());
 

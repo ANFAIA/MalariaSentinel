@@ -385,6 +385,24 @@ test("the list shows an error when the catalogue cannot be loaded", async () => 
   assert.match(alert.textContent ?? "", /could not be loaded: scenarios\/catalogue.json: HTTP 404/);
 });
 
+test("a hidden alert is not an alert: without an error the screen holds no role=alert, and hiding it again removes it", async () => {
+  // The screen is always mounted (its tab hidden): a hidden role="alert" would be the first one of the page
+  // and the driver (and a screen reader) would read it as the page's alert, with an empty reason (AT).
+  const source = new FakeRunSource([L12], [recording("L12", 12)]);
+  const p = page(source);
+  await p.settle();
+  assert.equal(p.all('[role="alert"]').length, 0, "no alert at rest");
+  await open(p, "L12");
+  runButton(p).click();
+  await p.settle();
+  source.emit({ id: "L12", state: "failed", message: "the engine exited with code 1" });
+  await p.settle();
+  assert.equal(p.all('[role="alert"]').length, 1, "one alert while the failure is shown");
+  runButton(p).click();
+  await p.settle();
+  assert.equal(p.all('[role="alert"]').length, 0, "no alert once it is hidden again");
+});
+
 test("FetchScenarioSource reads the catalogue and the recordings, and a missing recording is null", async () => {
   const realFetch = globalThis.fetch;
   const asked: string[] = [];
