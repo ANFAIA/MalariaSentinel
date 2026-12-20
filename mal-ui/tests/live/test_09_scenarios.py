@@ -27,7 +27,7 @@ from drivers_scenarios import empty_world
 LIVE_TESTS = "mal-ui/tests/live"
 
 # every L scenario that has a test (L48 has none in the repository) and every DA scenario
-ALL_SCENARIO_IDS = [f"L{n}" for n in range(1, 62) if n != 48] + [f"DA{n}" for n in range(1, 19)]
+ALL_SCENARIO_IDS = [f"L{n}" for n in range(1, 69) if n != 48] + [f"DA{n}" for n in range(1, 19)]
 
 REASON_L57 = "the zoom window was 500 m, not the whole cell"
 
@@ -60,7 +60,7 @@ def test_V1_catalogue_lists_every_acceptance_scenario(sv):
     """V1: the catalogue lists every acceptance scenario of both plans
     Given the tests of the live-simulation plan and of the data plan
     When the catalogue is built
-    Then it holds one entry for each scenario id from L1 to L61 and from DA1 to DA18 that has a test
+    Then it holds one entry for each scenario id from L1 to L68 and from DA1 to DA18 that has a test
     And no id appears twice
     And a scenario that is run with several cases is one entry, not several
     """

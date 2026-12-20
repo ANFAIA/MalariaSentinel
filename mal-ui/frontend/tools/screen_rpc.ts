@@ -167,7 +167,7 @@ async function handle(op: string, args: unknown[]): Promise<unknown> {
       if (viewer.querySelector('[aria-label="now summary"]')) parts.push("summary");
       if (viewer.querySelector('[aria-label$="series"]')) parts.push("series");
       // the zoom: its numeric fields (the zoom buttons are not used to tell the zoom apart)
-      if (viewer.querySelector('[aria-label="zoom rows from"]')) parts.push("zoom");
+      if (viewer.querySelector('[aria-label="zoom hint"]')) parts.push("zoom");
       return parts;
     }
     case "viewer_read_only_report": {

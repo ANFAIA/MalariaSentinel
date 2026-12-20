@@ -71,7 +71,7 @@ test("a read-only mount renders the map and the summary of the recording's first
   assert.equal(cells.length, 9, "the nine cells of the 3 by 3 map");
   assert.ok((doc.querySelector(label("now summary"))?.children.length ?? 0) > 0, "the summary is filled");
   assert.equal(doc.querySelector('[role="status"]')?.getAttribute("data-day"), "0", "the first frame, day 0");
-  assert.ok(doc.querySelector(label("zoom")), "the zoom stays");
+  assert.ok(doc.querySelector(label("zoom hint")), "the zoom stays (the wheel and the drag; the hint is shown)");
   app.destroy();
   await backend.close();
 });

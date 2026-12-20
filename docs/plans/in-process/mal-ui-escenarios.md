@@ -45,7 +45,7 @@ Sin azar propio: toda ejecución usa la semilla fija del escenario; se afirman p
 Scenario V1: the catalogue lists every acceptance scenario of both plans
   Given the tests of the live-simulation plan and of the data plan
   When the catalogue is built
-  Then it holds one entry for each scenario id from L1 to L61 and from DA1 to DA18 that has a test
+  Then it holds one entry for each scenario id from L1 to L68 and from DA1 to DA18 that has a test
   And no id appears twice
   And a scenario that is run with several cases is one entry, not several
 
@@ -221,7 +221,11 @@ reproduce su grabación de 5 pasos hasta el final. Cruza extractor, modelo de re
 
 ## 8. Registro de cambios de la especificación
 
-Vacío. Cualquier cambio de capa 1 de L/DA se propondrá aquí como enmienda y esperará al autor.
+| Fecha | Escenario | Antes | Después | Motivo |
+|---|---|---|---|---|
+| 2026-12-20 | V1 | «desde L1 hasta L61» | «desde L1 hasta L68» | Tras fusionar el grupo K (L62–L68, rueda/arrastre) el catálogo los lista; ajuste de rango, no de comportamiento. |
+
+Cualquier cambio de capa 1 de L/DA se propondrá aquí como enmienda y esperará al autor.
 Propuestas de enmienda a L/DA: **ninguna por ahora**. Cambios aditivos de capa 3 a anotar cuando existan (el plugin de
 grabación se carga con `-p`, sin tocar `conftest.py`).
 
