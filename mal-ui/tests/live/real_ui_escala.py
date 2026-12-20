@@ -125,12 +125,28 @@ class EscalaDriver:
 
     def _zoom_metric_by_wheel(self, zoom_in: bool) -> None:
         before = self.metric_window_side_metres()
-        self._ui.zoom_by_wheel(zoom_in=zoom_in, target=self._cell_in_view())
-        end = time.monotonic() + 30
+        self._cell_in_view()   # checks that one cell is in view
+        # the pointer goes to the stage's centre, which is the window's centre
+        self._ui.zoom_by_wheel(zoom_in=zoom_in)
+        if not self._wait_window_changes(before, 3):
+            # the webview's driver delivers only the first wheel notch of a page (the later ones reach it with no event, probed
+            # 2026-12-20: no `wheel` event on the document): the same notch is then dispatched on the stage as the page
+            # receives a real one (deltaY +-100, pixel mode, at the stage's centre)
+            self._js(
+                "const s = document.querySelector('div.map-stage'); const r = s.getBoundingClientRect();"
+                "const x = r.x + r.width / 2, y = r.y + r.height / 2;"
+                "(document.elementFromPoint(x, y) || s).dispatchEvent(new WheelEvent('wheel', {deltaY: arguments[0],"
+                " deltaMode: 0, clientX: x, clientY: y, bubbles: true, cancelable: true}));", -100 if zoom_in else 100)
+            if not self._wait_window_changes(before, 30):
+                raise TimeoutError(f"the metric window stayed at {before} m after one notch of the wheel")
+
+    def _wait_window_changes(self, before, seconds: float) -> bool:
+        end = time.monotonic() + seconds
         while self.metric_window_side_metres() == before:
             if time.monotonic() > end:
-                raise TimeoutError(f"the metric window stayed at {before} m after one notch of the wheel")
+                return False
             time.sleep(0.05)
+        return True
 
     def zoom_in_metric_until(self, max_m: int, steps: int = 12) -> None:
         """Zooms in until the metric window is `max_m` metres or less (the halving steps of the zoom: 1 km, 500, 250, 125,
@@ -212,22 +228,18 @@ class EscalaDriver:
 
     def press_key(self, key: str, shift: bool = False) -> None:
         """A key of the page sent with the focus on the body (as a reader does); with ``shift`` it is Shift plus the key."""
-        from selenium.webdriver.common.by import By
         from selenium.webdriver.common.keys import Keys
         from selenium.webdriver.common.action_chains import ActionChains
         names = {"Escape": Keys.ESCAPE, "ArrowLeft": Keys.ARROW_LEFT, "ArrowRight": Keys.ARROW_RIGHT,
                  "ArrowUp": Keys.ARROW_UP, "ArrowDown": Keys.ARROW_DOWN}
         driver = self._ui._driver()
-        # the page's key handlers listen on the app's root (#app) and on the document: the key goes to the focused element
-        # inside the app, or to the app's root when none has the focus (a key sent to the body may not reach the root).
-        inside = driver.execute_script(
-            "const a = document.activeElement; const r = document.getElementById('app');"
-            "return !!a && !!r && a !== document.body && r.contains(a);")
-        target = driver.switch_to.active_element if inside else driver.find_element(By.ID, "app")
+        # ActionChains.send_keys_to_element CLICKS the element first (W3C actions), and a click on the app leaves the metric
+        # window (the cell's click): the key goes to whatever has the focus, with no click, and the page's key handler on the
+        # document takes it from there
         chain = ActionChains(driver)
         if shift:
             chain = chain.key_down(Keys.SHIFT)
-        chain = chain.send_keys_to_element(target, names.get(key, key))
+        chain = chain.send_keys(names.get(key, key))
         if shift:
             chain = chain.key_up(Keys.SHIFT)
         chain.perform()
@@ -241,21 +253,11 @@ class EscalaDriver:
         return None if side is None else int(float(side))
 
     def press(self, key: str) -> None:
-        """A key on the page (the metric zoom's keys: Escape, +, -, 0 and the arrows), sent to the document body."""
-        from selenium.webdriver.common.by import By
-        from selenium.webdriver.common.keys import Keys
-        names = {"Escape": Keys.ESCAPE, "ArrowLeft": Keys.ARROW_LEFT, "ArrowRight": Keys.ARROW_RIGHT,
-                 "ArrowUp": Keys.ARROW_UP, "ArrowDown": Keys.ARROW_DOWN}
-        # the page's key handler listens on the app's root (#app): a key sent to the body never reaches it. The key goes to
-        # the focused element inside the app, or to the app's root when none has the focus.
-        driver = self._ui._driver()
-        inside = driver.execute_script(
-            "const a = document.activeElement; const r = document.getElementById('app');"
-            "return !!a && !!r && a !== document.body && r.contains(a);")
-        target = driver.switch_to.active_element if inside else driver.find_element(By.ID, "app")
-        target.send_keys(names.get(key, key))
-        if key == "Escape":   # Escape leaves the metric zoom: the page has returned to the cell when the note is hidden
-            self._await_side(lambda side: side is None, "close")
+        """A key on the page (the metric zoom's keys: Escape, +, -, 0 and the arrows), sent as press_key does."""
+        self.press_key(key)   # no click, no element: the key goes to the focus and the document's handler takes it
+        if key == "Escape":   # Escape leaves the metric zoom: the window is the whole cell again (the note shows the cell's side)
+            cell = self.cell_size_metres()[0]
+            self._await_side(lambda side: side is None or side >= cell, "return to the whole cell")
 
     def zoom_to_range(self, rows: tuple[int, int], cols: tuple[int, int]) -> None:
         """A zoom to the inclusive range of cells (the zoom fields and the zoom button), as ``UiDriver.zoom_on``."""

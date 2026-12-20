@@ -799,9 +799,10 @@ class UiDriver:
         for _ in range(50):
             try:
                 el = self._grid_cell(cell)
-                self._driver().execute_script("arguments[0].scrollIntoView({block: 'center'});", el)
-                (ActionChains(self._driver()).key_down(Keys.SHIFT).send_keys_to_element(el, Keys.ENTER)
-                 .key_up(Keys.SHIFT).perform())
+                # the focus goes to the cell by script: send_keys_to_element would CLICK it first (W3C actions), and a click
+                # opens the cell's menu instead of being the keyboard's gesture
+                self._driver().execute_script("arguments[0].scrollIntoView({block: 'center'}); arguments[0].focus();", el)
+                (ActionChains(self._driver()).key_down(Keys.SHIFT).send_keys(Keys.ENTER).key_up(Keys.SHIFT).perform())
                 return
             except StaleElementReferenceException:
                 time.sleep(0.1)
