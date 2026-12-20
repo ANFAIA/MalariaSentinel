@@ -178,23 +178,18 @@ class EscalaDriver:
             raise LookupError(f"{kind} {id_} is not drawn in the cell in view")
         self._click_cell_metres(hit[0]["x_m"], hit[0]["y_m"])
 
-    def reference_view(self, side_px: int = 600, width: int = 1600, height: int = 1200, timeout: float = 10.0) -> tuple[int, int]:
-        """The reference size of the view for the scale scenarios: the stage's shorter side is `side_px` px or more.
-        The window of the app is 1200x800 and its layout gives the stage 279 px there; the window is resized (WebDriver)
-        until the stage has the reference size. Used by L57 only (its bar bound is the stage's, not the page's)."""
-        driver = self._ui._driver()
-        driver.set_window_size(width, height)
-        end = time.monotonic() + timeout
-        while True:
-            w_px, h_px = self.view_stage_px()
-            if min(w_px, h_px) >= side_px:
-                return w_px, h_px
-            if time.monotonic() >= end:
-                real = driver.get_window_size()
-                raise AssertionError(f"the stage is {w_px}x{h_px} px; the window asked {width}x{height}, it is "
-                                     f"{real['width']}x{real['height']}; the reference view needs {side_px} px on its "
-                                     f"shorter side (the stage is 16:11 when a cell is in view)")
-            time.sleep(0.1)
+    def bar_matches_window(self) -> bool:
+        """True when the bar's length in px times the metres per px of the window is the length the bar shows (within the
+        rounding of the bar): the bar measures what it says on the screen. The px of the window are the stage's shorter side."""
+        bar = self._js("const e = document.querySelector('[aria-label=\\\"scale bar\\\"]'); "
+                       "return e && e.hasAttribute('data-px') ? [e.getAttribute('data-m'), e.getAttribute('data-px')] : null;")
+        side = self.metric_window_side_metres()
+        if bar is None or side is None:
+            raise LookupError("no scale bar, or no metric window, to compare")
+        stage_w, stage_h = self.view_stage_px()
+        metres_per_px = side / min(stage_w, stage_h)
+        metres, px = float(bar[0]), float(bar[1])
+        return abs(px * metres_per_px - metres) <= 0.01 * metres
 
     def view_stage_px(self) -> tuple[int, int]:
         """The size in px of the map's stage (`div.map-stage`): the box the window of the cell is drawn in."""
