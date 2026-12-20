@@ -150,5 +150,5 @@ def view_stage_px(w) -> tuple[int, int]:
 def use_reference_view(w):
     """The reference size of the view (the stage's shorter side at least 600 px) for the scenario that measures the bar
     against the stage (L57). Only that scenario uses it: the other scenarios keep the window of the application."""
-    return escala_driver(w).reference_view()
+    return escala_driver(w).reference_view(width=2400, height=1800)
 

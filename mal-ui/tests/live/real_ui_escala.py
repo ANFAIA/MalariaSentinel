@@ -182,15 +182,18 @@ class EscalaDriver:
         """The reference size of the view for the scale scenarios: the stage's shorter side is `side_px` px or more.
         The window of the app is 1200x800 and its layout gives the stage 279 px there; the window is resized (WebDriver)
         until the stage has the reference size. Used by L57 only (its bar bound is the stage's, not the page's)."""
-        self._ui._driver().set_window_size(width, height)
+        driver = self._ui._driver()
+        driver.set_window_size(width, height)
         end = time.monotonic() + timeout
         while True:
             w_px, h_px = self.view_stage_px()
             if min(w_px, h_px) >= side_px:
                 return w_px, h_px
             if time.monotonic() >= end:
-                raise AssertionError(f"the stage is {w_px}x{h_px} px at window {width}x{height}: "
-                                     f"the reference view needs {side_px} px on its shorter side")
+                real = driver.get_window_size()
+                raise AssertionError(f"the stage is {w_px}x{h_px} px; the window asked {width}x{height}, it is "
+                                     f"{real['width']}x{real['height']}; the reference view needs {side_px} px on its "
+                                     f"shorter side (the stage is 16:11 when a cell is in view)")
             time.sleep(0.1)
 
     def view_stage_px(self) -> tuple[int, int]:
