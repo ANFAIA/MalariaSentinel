@@ -12,6 +12,7 @@ container, through the WebDriver session of ``UiDriver``.
 from __future__ import annotations
 
 import math
+import time
 from typing import Optional
 
 
@@ -85,13 +86,42 @@ class EscalaDriver:
             "const g = document.querySelector('[role=\"group\"][aria-label=\"metric zoom controls\"]');"
             "return !!g && !g.hidden;"))
 
+    # The metric zoom has one place for every zoom action: this block asks the page for a zoom (through its buttons, the
+    # only way the driver knows) and awaits the repaint, which the window note shows (`data-side-m`). Reading the scale
+    # bar before that repaint read the previous window (L57). When the zoom controls change (the wheel and the drag of
+    # the map), only this block changes.
+    def _await_side(self, ready, what: str, timeout: float = 10.0):
+        end = time.monotonic() + timeout
+        while True:
+            side = self.metric_window_side_metres()
+            if ready(side):
+                return side
+            if time.monotonic() >= end:
+                raise TimeoutError(f"the metric window did not {what} within {timeout} s; now {side} m")
+            time.sleep(0.05)
+
     def open_metric_zoom(self) -> None:
         """Opens the metric zoom of the cell in view: the whole cell at first (``button[aria-label="metric zoom"]``)."""
         self._ui._click(self._ui._by_label("metric zoom"))
+        self._await_side(lambda side: side is not None, "open")
 
     def zoom_in_metric(self) -> None:
-        """One zoom in of the metric window (``button[aria-label="metric zoom in"]``): the window is halved."""
+        """One zoom in of the metric window (``button[aria-label="metric zoom in"]``): the window is halved, and the
+        page has painted the new window (its note shows the new side) when this returns."""
+        before = self.metric_window_side_metres()
         self._ui._click(self._ui._by_label("metric zoom in"))
+        self._await_side(lambda side: side is not None and side != before, "change")
+
+    def zoom_in_metric_until(self, max_m: int, steps: int = 12) -> None:
+        """Zooms in until the metric window is `max_m` metres or less (the halving steps of the zoom: 1 km, 500, 250, 125,
+        62,5, 31,25, 15,6 m; the smallest window is 10 m). Fails when the window cannot get that small."""
+        for _ in range(steps):
+            side = self.metric_window_side_metres()
+            if side is not None and side <= max_m:
+                return
+            self.zoom_in_metric()
+        raise AssertionError(f"the metric window is still {self.metric_window_side_metres()} m after {steps} zoom-ins; "
+                             f"the scenario needs {max_m} m or less")
 
     def metric_window_side_metres(self) -> Optional[int]:
         """The side in metres of the metric window (``p[aria-label="metric window"]``, ``data-side-m``); None when the
@@ -108,6 +138,8 @@ class EscalaDriver:
         names = {"Escape": Keys.ESCAPE, "ArrowLeft": Keys.ARROW_LEFT, "ArrowRight": Keys.ARROW_RIGHT,
                  "ArrowUp": Keys.ARROW_UP, "ArrowDown": Keys.ARROW_DOWN}
         self._ui._driver().find_element(By.TAG_NAME, "body").send_keys(names.get(key, key))
+        if key == "Escape":   # Escape leaves the metric zoom: the page has returned to the cell when the note is hidden
+            self._await_side(lambda side: side is None, "close")
 
     def zoom_to_range(self, rows: tuple[int, int], cols: tuple[int, int]) -> None:
         """A zoom to the inclusive range of cells (the zoom fields and the zoom button), as ``UiDriver.zoom_on``."""

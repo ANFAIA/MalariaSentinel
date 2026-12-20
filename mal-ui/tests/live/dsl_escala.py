@@ -41,6 +41,11 @@ def zoom_in_metric(w) -> None:
     escala_driver(w).zoom_in_metric()
 
 
+def zoom_in_metric_until(w, max_m: int) -> None:
+    """Zooms in until the metric window is `max_m` metres or less (the scenarios L58-L59: 16 m, amendment of 2026-12-20)."""
+    escala_driver(w).zoom_in_metric_until(max_m)
+
+
 def press_escape(w) -> None:
     escala_driver(w).press("Escape")
 

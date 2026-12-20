@@ -595,7 +595,7 @@ And Escape goes back to the whole cell
 **L58: los machos de un enjambre aparecen dentro de su radio configurado, y el dibujo lo dice** `[UI]`
 ```gherkin
 Given a live simulation paused at day 10 with a swarm site in one cell and males in it
-When I open the metric zoom of that cell
+When I open the metric zoom of that cell at a window of 16 m or less
 Then the swarm's radius and its capture zone are drawn to scale
 And every male of the swarm is drawn inside the radius of the swarm of the configuration
 And the legend says that the spread of the males is illustrative
@@ -604,7 +604,7 @@ And the legend says that the spread of the males is illustrative
 **L59: el tamaño de una charca corresponde a su área, y los símbolos ampliados lo dicen** `[UI]`
 ```gherkin
 Given a live simulation paused at day 10 with a pool of 25 m2 in one cell
-When I open the metric zoom of that cell at a window of 12 m
+When I open the metric zoom of that cell at a window of 16 m or less
 Then the pool is drawn as a circle whose area is 25 m2 at the scale of the bar
 And the legend says once that the symbols are enlarged and that the scale is the bar's
 ```
@@ -778,3 +778,4 @@ Avance de un día; velocidad de reproducción; AOI grande (rendimiento del zoom)
 | 2026-12-15 | L43 | `Given … with transmission enabled`; `When I try to remove a person, which is rejected` | `Given … with transmission enabled and a population limit of 1`; `When I try to add 1 female mosquito in the cell (4, 6), which is rejected for the population limit` | Quitar una persona deja de rechazarse (L40), y el rechazo que probaba L43 desaparece. Se sustituye por un alta rechazada por el límite de población, que la interfaz sí produce y que pasa por el mismo camino del motor (`entities_edited` solo se marca si la orden se acepta). **Propuesta del agente; aprobada por el autor el 2026-12-15** |
 | 2026-12-15 | S46 de abm_state_api (plan completado, otra capa 1) | "No se permite quitar personas (D15)": `remove_entity` se rechaza con `REMOVE_NOT_SUPPORTED` y X sigue leyéndose | Quitar X se acepta; X deja de leerse; el resto conserva su id; una persona nueva no recibe el id de X | Mismo cambio de producto que L40. Se registra aquí por trazabilidad. Test: `mal-core/tests/abm_state_api/test_06_rejections_limits.py::test_S46_quitar_una_persona_la_quita_y_las_demas_conservan_su_id`. **Aprobado por el autor el 2026-12-15** |
 | 2026-12-19 | L56–L61 | (no existían) | Grupo J: escala y distancias (tamaño de la celda, barra de escala, zoom métrico, machos del enjambre, charcas por área, clic con zoom) | Adición aprobada por el autor, decisión de 2026-12-19. Ningún escenario anterior se modifica. Test: `mal-ui/tests/live/test_08_escala.py` |
+| 2026-12-20 | L58, L59 | `When I open the metric zoom of that cell` (L58); `… at a window of 12 m` (L59) | `When I open the metric zoom of that cell at a window of 16 m or less` (L58 y L59) | Con una sola ampliación la ventana queda en 500 m: el radio del enjambre (0,5 m) mide 0,6 px y no se dibuja a escala (regla de 2 px), y una charca de 25 m² se dibuja con su marca mínima (área medida 494 m², no 25 m²). La ampliación métrica va por mitades desde 1 km (500, 250, 125, 62,5, 31,25, 15,6 m) y el mínimo es 10 m, así que «12 m» no se alcanza; 16 m o menos sí. Enmienda aprobada por el autor, que la comprobó a mano. |

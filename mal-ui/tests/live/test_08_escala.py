@@ -13,7 +13,7 @@ from dsl_escala import (
     bar_metres, cell_menu_open, cell_size_metres, chosen_individual, click_empty_spot_of_cell, click_individual,
     given_mosquito_in, given_pool_of_area, given_swarm_with_males,
     legend_says_males_illustrative, legend_says_symbols_enlarged, metric_window_side_metres, metric_zoom_offered,
-    open_metric_zoom, pool_drawn_area_m2, press_escape, swarm_drawn_radius_metres, swarm_males_radii_metres, zoom_in_metric,
+    open_metric_zoom, pool_drawn_area_m2, press_escape, zoom_in_metric_until, swarm_drawn_radius_metres, swarm_males_radii_metres, zoom_in_metric,
     zoom_to_range,
 )
 
@@ -66,7 +66,7 @@ def test_L57_zoom_inside_the_cell_changes_the_scale(w):
 def test_L58_swarm_males_inside_the_configured_radius(w):
     """L58: los machos de un enjambre aparecen dentro de su radio configurado, y el dibujo lo dice
     Given a live simulation paused at day 10 with a swarm site in one cell and males in it
-    When I open the metric zoom of that cell
+    When I open the metric zoom of that cell at a window of 16 m or less
     Then the swarm's radius and its capture zone are drawn to scale
     And every male of the swarm is drawn inside the radius of the swarm of the configuration
     And the legend says that the spread of the males is illustrative
@@ -75,7 +75,7 @@ def test_L58_swarm_males_inside_the_configured_radius(w):
     given_swarm_with_males(w)
     zoom_to_range(w, (w.cell[0], w.cell[0]), (w.cell[1], w.cell[1]))
     open_metric_zoom(w)
-    zoom_in_metric(w)
+    zoom_in_metric_until(w, 16)
     assert math.isclose(swarm_drawn_radius_metres(w), SWARM_RADIUS_M, rel_tol=1e-3)
     radii = swarm_males_radii_metres(w)
     assert radii, "the swarm has males in the view"
@@ -87,7 +87,7 @@ def test_L58_swarm_males_inside_the_configured_radius(w):
 def test_L59_pool_size_is_its_area(w):
     """L59: el tamaño de una charca corresponde a su área, y los símbolos ampliados lo dicen
     Given a live simulation paused at day 10 with a pool of 25 m2 in one cell
-    When I open the metric zoom of that cell at a window of 12 m
+    When I open the metric zoom of that cell at a window of 16 m or less
     Then the pool is drawn as a circle whose area is 25 m2 at the scale of the bar
     And the legend says once that the symbols are enlarged and that the scale is the bar's
     """
@@ -95,7 +95,7 @@ def test_L59_pool_size_is_its_area(w):
     given_pool_of_area(w, (5, 5), 25.0)
     zoom_to_range(w, (5, 5), (5, 5))
     open_metric_zoom(w)
-    zoom_in_metric(w)
+    zoom_in_metric_until(w, 16)
     area = pool_drawn_area_m2(w, pool_id=w.memo.get("pool_id", 1))
     assert math.isclose(area, 25.0, rel_tol=0.02)
     assert legend_says_symbols_enlarged(w)
