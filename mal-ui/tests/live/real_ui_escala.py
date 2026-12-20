@@ -137,7 +137,14 @@ class EscalaDriver:
         from selenium.webdriver.common.keys import Keys
         names = {"Escape": Keys.ESCAPE, "ArrowLeft": Keys.ARROW_LEFT, "ArrowRight": Keys.ARROW_RIGHT,
                  "ArrowUp": Keys.ARROW_UP, "ArrowDown": Keys.ARROW_DOWN}
-        self._ui._driver().find_element(By.TAG_NAME, "body").send_keys(names.get(key, key))
+        # the page's key handler listens on the app's root (#app): a key sent to the body never reaches it. The key goes to
+        # the focused element inside the app, or to the app's root when none has the focus.
+        driver = self._ui._driver()
+        inside = driver.execute_script(
+            "const a = document.activeElement; const r = document.getElementById('app');"
+            "return !!a && !!r && a !== document.body && r.contains(a);")
+        target = driver.switch_to.active_element if inside else driver.find_element(By.ID, "app")
+        target.send_keys(names.get(key, key))
         if key == "Escape":   # Escape leaves the metric zoom: the page has returned to the cell when the note is hidden
             self._await_side(lambda side: side is None, "close")
 
