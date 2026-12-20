@@ -312,11 +312,20 @@ class UiDriver:
         self._seeded = True
         self._place_embedded_python()
         setting = app_setting_file()
+        if getattr(self, "_fixture_made", False) or getattr(self, "_embedded", False):
+            self._reset_app_data_folder()
         if getattr(self, "_fixture_made", False):
             setting.unlink(missing_ok=True)
         else:
             setting.parent.mkdir(parents=True, exist_ok=True)
             setting.write_text(json.dumps({"workspace": str(real_workspace())}) + "\n")
+
+    def _reset_app_data_folder(self) -> None:
+        """Empties the data folder of the application (`<app data>/data`, the default data root). It is shared by a worker's
+        scenarios like the configuration folder: what DA15 puts there would change the default of the years field of
+        DA16 (the years its manifest registers) and make the download of DA16 fetch what that manifest does not register."""
+        data_home = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share"))
+        shutil.rmtree(data_home / "org.anfaia.malui" / "data", ignore_errors=True)
 
     def _quit_session(self) -> None:
         if self._d is not None:
@@ -1192,6 +1201,7 @@ class UiDriver:
         """Removes the saved workspace setting of the application (before the window opens)."""
         self._quit_session()
         app_setting_file().unlink(missing_ok=True)
+        self._reset_app_data_folder()
         self._place_embedded_python()   # the first start of this scenario: the resource is placed here, as in _seed
         self._seeded = True  # a data scenario: the saved setting is not written again before the start
         self._driver()
