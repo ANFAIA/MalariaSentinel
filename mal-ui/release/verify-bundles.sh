@@ -78,6 +78,19 @@ check() { # <bundle name> <folder>: the engine loads from the unpacked bundle an
     return 1
   fi
   echo "OK   $name: embedded Python ${py#"$dir"/} answers malariasim abm --print-engine-config with an empty environment"
+  # The models q of the calibration package: the default heuristic mode (approx) refuses to run without them, so the
+  # embedded Python must find, with an empty environment, one model per species row inside the bundle.
+  local models
+  models=$(env -i PYTHONDONTWRITEBYTECODE=1 "$py" -c \
+    'from mal_core.abm.wrapper import DEFAULT_ROUND_MODEL_DIR as d; print(d if len(list(d.glob("*.json"))) >= 6 else "too few models in " + str(d))' \
+    2>"$WORK/py.err" | tail -n 1) || true
+  case "$models" in
+    "$dir"/*/round_models) ;;
+    *) echo "FAIL $name: the embedded Python does not find its models q inside the bundle (found: ${models:-nothing}):"
+       cat "$WORK/py.err"
+       return 1 ;;
+  esac
+  echo "OK   $name: embedded Python finds its models q in ${models#"$dir"/}"
   if [ "$(uname -s)" = Darwin ]; then
     # The signature of the whole bundle (resources included) must hold: an unsealed .app is reported as damaged.
     local macapp

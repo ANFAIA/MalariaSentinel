@@ -7,6 +7,7 @@ There is no compiled binary and no subprocess on the single-run path.
 from __future__ import annotations
 import json
 import logging
+import os
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -21,8 +22,24 @@ from .state_module import create_engine_cli_with_cause
 
 log = logging.getLogger(__name__)
 
-# The trained models q of the calibration package, one `<species row>.json` each (stage C2).
-DEFAULT_ROUND_MODEL_DIR = Path(__file__).resolve().parents[3] / "config" / "round_models"
+def _default_round_model_dir() -> Path:
+    """The folder of the trained models q of the calibration package, one `<species row>.json` each (stage C2).
+
+    In order: ``MAL_ROUND_MODEL_DIR`` (the environment names it), ``mal-core/config/round_models`` (a checkout of the
+    repository), ``mal_core/round_models`` (the installed package: the app's embedded Python, where
+    ``mal-ui/release/stage-python.sh`` copies the models). The first that is a folder wins; none is a folder: the
+    checkout's path (the caller then passes no model and the engine refuses ``approx`` by name).
+    """
+    env = os.environ.get("MAL_ROUND_MODEL_DIR")
+    checkout = Path(__file__).resolve().parents[3] / "config" / "round_models"
+    installed = Path(__file__).resolve().parents[1] / "round_models"
+    for candidate in ((Path(env),) if env else ()) + (checkout, installed):
+        if candidate.is_dir():
+            return candidate
+    return checkout
+
+
+DEFAULT_ROUND_MODEL_DIR = _default_round_model_dir()
 
 
 def _bbox_array(value: Any) -> Any:
