@@ -14,7 +14,7 @@ from dsl_escala import (
     given_mosquito_in, given_pool_of_area, given_swarm_with_males,
     legend_says_males_illustrative, legend_says_symbols_enlarged, metric_window_side_metres, metric_zoom_offered,
     open_metric_zoom, pool_drawn_area_m2, press_escape, zoom_in_metric_until, swarm_drawn_radius_metres, swarm_males_radii_metres, zoom_in_metric,
-    bar_matches_window, view_stage_px, zoom_to_range,
+    bar_matches_window, metres_per_pixel, view_stage_px, zoom_to_range,
 )
 
 # the scale bar's lengths of the page: 1, 2 or 5 times a power of ten metres (contract, "Nota de escala": 1, 2 o 5 x 10^n m)
@@ -44,21 +44,21 @@ def test_L57_zoom_inside_the_cell_changes_the_scale(w):
     Given a live simulation paused at day 10 with one cell in view
     When I open the metric zoom of that cell
     Then the page shows a window of the cell, with its side in metres
-    And the scale bar is shorter after one zoom in than for the whole cell, and its length on the screen is the scale of the window (its length in px times the metres per px is the value shown, within the rounding of the bar)
-    And when I zoom in again the scale bar is shorter, with the same correspondence
+    And tras ampliar, los metros por píxel de la escala son menores (la mitad con un zoom de rueda) y la longitud en pantalla de la barra corresponde a esa escala (con el redondeo de la barra)
+    And when I zoom in again the metres per pixel are smaller again, with the same correspondence
     And Escape goes back to the whole cell
     """
     given_live_simulation(w, at_day=10, state="paused")
     zoom_to_range(w, (5, 5), (5, 5))
     open_metric_zoom(w)
     assert metric_window_side_metres(w) == 1000
-    whole = bar_metres(w)
+    whole = metres_per_pixel(w)
     zoom_in_metric(w)
-    assert bar_metres(w) < whole, f"the bar after one zoom in is {bar_metres(w)} m, the whole cell's {whole} m"
+    assert metres_per_pixel(w) == pytest.approx(whole / 2), "one zoom in halves the metres per pixel"
     assert bar_matches_window(w), f"the bar: {bar_metres(w)} m; window {metric_window_side_metres(w)} m; stage {view_stage_px(w)} px"
-    before = bar_metres(w)
+    before = metres_per_pixel(w)
     zoom_in_metric(w)
-    assert bar_metres(w) < before
+    assert metres_per_pixel(w) == pytest.approx(before / 2)
     assert bar_matches_window(w)
     press_escape(w)
     assert metric_window_side_metres(w) is None

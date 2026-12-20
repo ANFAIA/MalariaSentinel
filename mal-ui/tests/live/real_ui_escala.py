@@ -178,6 +178,14 @@ class EscalaDriver:
             raise LookupError(f"{kind} {id_} is not drawn in the cell in view")
         self._click_cell_metres(hit[0]["x_m"], hit[0]["y_m"])
 
+    def metres_per_pixel(self) -> float:
+        """The scale of the view: the metric window's side over the stage's shorter side (what the page draws with)."""
+        side = self.metric_window_side_metres()
+        if side is None:
+            raise LookupError("no metric window: the scale is the cell's")
+        stage_w, stage_h = self.view_stage_px()
+        return side / min(stage_w, stage_h)
+
     def bar_matches_window(self) -> bool:
         """True when the bar's length in px times the metres per px of the window is the length the bar shows (within the
         rounding of the bar): the bar measures what it says on the screen. The px of the window are the stage's shorter side."""

@@ -150,3 +150,9 @@ def view_stage_px(w) -> tuple[int, int]:
 def bar_matches_window(w) -> bool:
     """The scale bar measures what it shows on the screen: its px times the window's metres per px (L57)."""
     return escala_driver(w).bar_matches_window()
+
+
+def metres_per_pixel(w) -> float:
+    """The scale of the view in metres per pixel (L57: it halves with each zoom in)."""
+    return escala_driver(w).metres_per_pixel()
+
