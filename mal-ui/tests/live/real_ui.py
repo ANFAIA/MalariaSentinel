@@ -60,7 +60,7 @@ _JS = r"""
 function snap(withCells) {
   const num = (s) => { const t = String(s == null ? "" : s).replace(/[^0-9.\-]/g, ""); return t === "" ? null : Number(t); };
   const st = document.querySelector('[role="status"][data-state]');
-  const al = document.querySelector('[role="alert"]');
+  const al = document.querySelector('[role="alert"]:not([hidden])');   // a hidden one (the scenario list has its own) is not the page's alert
   const dl = document.querySelector('dl[aria-label="now summary"]');
   const od = document.querySelector('dl[aria-label="options shown"]');
   const grid = document.querySelector('[role="grid"][aria-label="map"]');
@@ -1294,6 +1294,13 @@ class UiDriver:
                 continue
             value = options[key]
             el = self._data_field(label)
+            if str(value) == "":
+                # an emptied field: the screen is told first that the user touched it (an `input` event: clear() fires none),
+                # or the default of the region, which arrives asynchronously after the region field loses the focus, would
+                # fill it again; and send_keys("") is refused by the driver ("Missing text parameter")
+                self._driver().execute_script("arguments[0].dispatchEvent(new Event('input', {bubbles: true}));", el)
+                el.clear()
+                continue
             el.clear()
             el.send_keys(str(value))
 

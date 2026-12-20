@@ -30,7 +30,10 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 TIMEOUT_S = 1800
 REGION = "accra-coastal-test"
-DATA_ROOT = Path(os.environ.get("MAL_UI_DATA_ROOT", Path.home() / ".cache" / "malariasentinel" / "data"))
+# the engine reads the real data where the container mounts it (MAL_UI_DATA_SRC, read-only): the data root of the
+# application is NOT imposed on every scenario (a data scenario needs a writable root of its own)
+DATA_ROOT = Path(os.environ.get("MAL_UI_DATA_ROOT") or os.environ.get("MAL_UI_DATA_SRC")
+                 or Path.home() / ".cache" / "malariasentinel" / "data")
 CARGO_DIR = Path(os.environ.get("CARGO_TARGET_DIR", Path.home() / ".cache" / "malariasentinel-ui" / REPO.name / "cargo-target"))
 _BUILT = False
 
