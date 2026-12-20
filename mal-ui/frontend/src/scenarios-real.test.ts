@@ -25,14 +25,14 @@ test("every real recording parses: ids match, days inside the run, the map is wh
       assert.ok(f.day >= 0 && f.day <= f.days_total, `${file}: the day is inside the run`);
       assert.ok(f.map !== null && f.map.cells.length === f.map.rows * f.map.cols, `${file}: the map is whole (D2)`);
     }
-    const final = rec.frames[rec.frames.length - 1];
+    const final = rec.frames[rec.frames.length - 1]!;
     assert.ok(Array.isArray(final.history), `${file}: the last frame carries the history`);
   }
 });
 
 test("the Scenarios screen opens a real recording and steps through it to the last frame", { skip }, async () => {
   const catalogue = JSON.parse(readFileSync(`${folder}/catalogue.json`, "utf8")) as ScenarioEntry[];
-  const id = files[0].replace(/\.json$/, "");
+  const id = files[0]!.replace(/\.json$/, "");
   const entry = catalogue.find((e) => e.id === id);
   assert.ok(entry, `${id} is in the catalogue`);
   assert.equal(entry.has_recording, true, `${id}: the catalogue says it has a recording`);
