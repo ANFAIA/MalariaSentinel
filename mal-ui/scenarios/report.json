@@ -1,223 +1,313 @@
 {
- "generated": "2026-12-20T09:35:56+00:00",
+ "generated": "2026-12-20T16:45:56+00:00",
  "results": {
   "L1": {
+   "duration_s": 249.822,
    "reason": null,
    "status": "passed"
   },
   "L10": {
+   "duration_s": 91.343,
    "reason": null,
    "status": "passed"
   },
   "L11": {
+   "duration_s": 46.536,
    "reason": null,
    "status": "passed"
   },
   "L12": {
+   "duration_s": 51.106,
    "reason": null,
    "status": "passed"
   },
   "L13": {
-   "reason": null,
-   "status": "passed"
+   "duration_s": 69.733,
+   "reason": "AssertionError",
+   "status": "failed"
   },
   "L14": {
+   "duration_s": 25.074,
    "reason": null,
    "status": "passed"
   },
   "L15": {
+   "duration_s": 36.141,
    "reason": null,
    "status": "passed"
   },
   "L16": {
-   "reason": null,
-   "status": "passed"
-  },
-  "L17": {
+   "duration_s": 20.023,
    "reason": null,
    "status": "passed"
   },
   "L18": {
-   "reason": null,
-   "status": "passed"
-  },
-  "L19": {
-   "reason": null,
-   "status": "passed"
+   "duration_s": 55.4,
+   "reason": "selenium.common.exceptions.NoSuchElementException: Message: ; For documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#no-such-element-exception",
+   "status": "failed"
   },
   "L2": {
-   "reason": null,
-   "status": "passed"
-  },
-  "L20": {
-   "reason": null,
-   "status": "passed"
-  },
-  "L21": {
+   "duration_s": 61.412,
    "reason": null,
    "status": "passed"
   },
   "L22": {
-   "reason": null,
-   "status": "passed"
+   "duration_s": 20.152,
+   "reason": "selenium.common.exceptions.NoSuchElementException: Message: ; For documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#no-such-element-exception",
+   "status": "failed"
   },
   "L23": {
+   "duration_s": 33.001,
    "reason": null,
    "status": "passed"
   },
   "L24": {
-   "reason": null,
-   "status": "passed"
+   "duration_s": 20.93,
+   "reason": "AssertionError",
+   "status": "failed"
   },
   "L25": {
+   "duration_s": 36.962,
    "reason": null,
    "status": "passed"
   },
   "L26": {
-   "reason": null,
-   "status": "passed"
-  },
-  "L27": {
+   "duration_s": 32.887,
    "reason": null,
    "status": "passed"
   },
   "L28": {
+   "duration_s": 25.231,
    "reason": null,
    "status": "passed"
   },
   "L29": {
+   "duration_s": 25.465,
    "reason": null,
    "status": "passed"
   },
   "L3": {
+   "duration_s": 15.633,
    "reason": null,
    "status": "passed"
   },
   "L30": {
+   "duration_s": 107.519,
    "reason": null,
    "status": "passed"
   },
   "L31": {
+   "duration_s": 25.872,
    "reason": null,
    "status": "passed"
   },
   "L32": {
+   "duration_s": 25.513,
    "reason": null,
    "status": "passed"
   },
   "L33": {
-   "reason": null,
-   "status": "passed"
+   "duration_s": 14.434,
+   "reason": "AssertionError",
+   "status": "failed"
   },
   "L34": {
+   "duration_s": 218.605,
    "reason": null,
    "status": "passed"
   },
   "L35": {
+   "duration_s": 36.74,
    "reason": null,
    "status": "passed"
   },
   "L36": {
+   "duration_s": 26.026,
    "reason": null,
    "status": "passed"
   },
   "L37": {
-   "reason": null,
-   "status": "passed"
+   "duration_s": 37.429,
+   "reason": "AssertionError",
+   "status": "failed"
   },
   "L38": {
+   "duration_s": 34.154,
    "reason": null,
    "status": "passed"
   },
   "L39": {
+   "duration_s": 35.224,
    "reason": null,
    "status": "passed"
   },
   "L4": {
+   "duration_s": 84.817,
    "reason": null,
    "status": "passed"
   },
   "L40": {
-   "reason": null,
-   "status": "passed"
+   "duration_s": 33.375,
+   "reason": "AssertionError",
+   "status": "failed"
   },
   "L41": {
-   "reason": null,
-   "status": "passed"
+   "duration_s": 32.609,
+   "reason": "AssertionError: pool: 241 listed, expected 242",
+   "status": "failed"
   },
   "L42": {
-   "reason": null,
-   "status": "passed"
+   "duration_s": 54.054,
+   "reason": "AssertionError: assert 1 == 2\n +  where 1 = len([{'day': 12, 'kind': 'constant', 'target': 'species.active.male_daily_survival', 'value': 0.5}])",
+   "status": "failed"
   },
   "L43": {
-   "reason": null,
-   "status": "passed"
+   "duration_s": 16.117,
+   "reason": "AssertionError: reason '', expected 'population limit exceeded'",
+   "status": "failed"
   },
   "L44": {
+   "duration_s": 43.31,
    "reason": null,
    "status": "passed"
   },
   "L45": {
+   "duration_s": 110.009,
    "reason": null,
    "status": "passed"
   },
   "L46": {
-   "reason": null,
-   "status": "passed"
+   "duration_s": 55.649,
+   "reason": "AssertionError: reason '', expected 'population limit exceeded'",
+   "status": "failed"
   },
   "L47": {
-   "reason": null,
-   "status": "passed"
-  },
-  "L48": {
+   "duration_s": 22.815,
    "reason": null,
    "status": "passed"
   },
   "L49": {
+   "duration_s": 37.097,
    "reason": null,
    "status": "passed"
   },
   "L5": {
+   "duration_s": 11.447,
    "reason": null,
    "status": "passed"
   },
   "L50": {
+   "duration_s": 38.021,
    "reason": null,
    "status": "passed"
   },
   "L51": {
+   "duration_s": 27.088,
    "reason": null,
    "status": "passed"
   },
   "L52": {
+   "duration_s": 29.314,
    "reason": null,
    "status": "passed"
   },
   "L53": {
-   "reason": null,
-   "status": "passed"
+   "duration_s": 29.089,
+   "reason": "AssertionError",
+   "status": "failed"
   },
   "L54": {
-   "reason": null,
-   "status": "passed"
+   "duration_s": 44.246,
+   "reason": "AssertionError",
+   "status": "failed"
   },
   "L55": {
+   "duration_s": 18.274,
    "reason": null,
    "status": "passed"
+  },
+  "L56": {
+   "duration_s": 24.365,
+   "reason": null,
+   "status": "passed"
+  },
+  "L57": {
+   "duration_s": 56.909,
+   "reason": "TimeoutError: the metric window stayed at 500 m after one notch of the wheel",
+   "status": "failed"
+  },
+  "L58": {
+   "duration_s": 60.101,
+   "reason": "TimeoutError: the metric window stayed at 500 m after one notch of the wheel",
+   "status": "failed"
+  },
+  "L59": {
+   "duration_s": 28.181,
+   "reason": "AssertionError: the page did not list the pool added",
+   "status": "failed"
   },
   "L6": {
+   "duration_s": 29.318,
    "reason": null,
    "status": "passed"
   },
+  "L60": {
+   "duration_s": 41.84,
+   "reason": "AssertionError: the page did not list the mosquito added",
+   "status": "failed"
+  },
+  "L61": {
+   "duration_s": 38.02,
+   "reason": "selenium.common.exceptions.NoSuchElementException: Message: ; For documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#no-such-element-exception",
+   "status": "failed"
+  },
+  "L62": {
+   "duration_s": 25.465,
+   "reason": null,
+   "status": "passed"
+  },
+  "L63": {
+   "duration_s": 26.346,
+   "reason": null,
+   "status": "passed"
+  },
+  "L64": {
+   "duration_s": 26.743,
+   "reason": "selenium.common.exceptions.NoSuchElementException: Message: ; For documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#no-such-element-exception",
+   "status": "failed"
+  },
+  "L65": {
+   "duration_s": 28.177,
+   "reason": null,
+   "status": "passed"
+  },
+  "L66": {
+   "duration_s": 340.785,
+   "reason": "TimeoutError: timed out after 300 s waiting for the view (2, 3) x (5, 6)",
+   "status": "failed"
+  },
+  "L67": {
+   "duration_s": 37.778,
+   "reason": "selenium.common.exceptions.MoveTargetOutOfBoundsException: Message:",
+   "status": "failed"
+  },
+  "L68": {
+   "duration_s": 26.469,
+   "reason": "selenium.common.exceptions.NoSuchElementException: Message: ; For documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#no-such-element-exception",
+   "status": "failed"
+  },
   "L7": {
+   "duration_s": 19.364,
    "reason": null,
    "status": "passed"
   },
   "L8": {
+   "duration_s": 22.109,
    "reason": null,
    "status": "passed"
   },
   "L9": {
+   "duration_s": 35.654,
    "reason": null,
    "status": "passed"
   }
