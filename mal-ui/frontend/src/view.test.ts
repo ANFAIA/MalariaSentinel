@@ -1,6 +1,35 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { View } from "./view.ts";
+import { View, rangePan, rangeZoom } from "./view.ts";
+
+test("the zoom by halves: a range takes half its cells in (rounded up), and twice as many out, around the pivot", () => {
+  // 4 rows, the range of all of them: in, the two rows that hold the pivot 1 (the round half up at the edge)
+  assert.deepEqual(rangeZoom([0, 3], 4, 1, true), [1, 2]);
+  // 5 columns, the range of all: in, 3 columns; the pivot 1 stays inside
+  assert.deepEqual(rangeZoom([0, 4], 5, 1, true), [0, 2]);
+  // out from one cell at 2: two cells, the pivot still in it
+  assert.deepEqual(rangeZoom([2, 2], 10, 2, false), [2, 3]);
+  // out never passes the grid; in never goes below one cell
+  assert.deepEqual(rangeZoom([0, 2], 4, 0, false), [0, 3]);
+  assert.deepEqual(rangeZoom([1, 1], 4, 1, true), [1, 1]);
+});
+
+test("the zoom by halves keeps the range inside the grid, whatever the pivot", () => {
+  for (const pivot of [0, 1, 5, 9]) {
+    const r = rangeZoom([0, 9], 10, pivot, true);
+    assert.ok(r[0] >= 0 && r[1] <= 9, `${r}`);
+    assert.equal(r[1] - r[0] + 1, 5);
+  }
+  assert.deepEqual(rangeZoom([0, 9], 10, 9, true), [5, 9]);
+  assert.deepEqual(rangeZoom([0, 9], 10, 0, true), [0, 4]);
+});
+
+test("a pan moves the range by whole cells, kept inside the grid, and its length does not change", () => {
+  assert.deepEqual(rangePan([2, 4], 10, 1), [3, 5]);
+  assert.deepEqual(rangePan([2, 4], 10, -5), [0, 2]);
+  assert.deepEqual(rangePan([8, 9], 10, 3), [8, 9]);
+  assert.deepEqual(rangePan([0, 9], 10, 1), [0, 9]);
+});
 
 const key = (cells: ReadonlyArray<readonly [number, number]>): string[] => cells.map(([r, c]) => `${r},${c}`).sort();
 

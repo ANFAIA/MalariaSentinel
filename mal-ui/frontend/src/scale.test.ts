@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   cellSizeText, clampWindow, lengthText, metresPerPx, METRIC_MIN_SIDE_M, metresToFrac, fracToMetres, niceLength, scaleBar,
-  SWARM_RADIUS_M, swarmOffset, swarmSigma, wholeCell, windowFrame, windowPan, windowZoomIn, windowZoomOut,
+  SWARM_RADIUS_M, swarmOffset, swarmSigma, wholeCell, windowFrame, windowMoveTo, windowPan, windowZoomAt, windowZoomIn,
+  windowZoomOut,
 } from "./scale.ts";
 import { fitRect } from "./gif.ts";
 
@@ -145,4 +146,31 @@ test("the place of a male is deterministic: the same ids, the same place; other 
 
 test("a swarm without radius puts its males on the site", () => {
   assert.deepEqual(swarmOffset(1, 1, 0), [0, 0]);
+});
+
+test("the wheel's zoom keeps the metre under the pointer where it is, in and out (halves and doubles)", () => {
+  // a 500 m window at (250, 250): the pointer at a quarter of the square, which is the metre 375 m east and 375 m south
+  const w = { side: 500, left: 250, top: 250 };
+  const inside = windowZoomAt(w, 1000, 0.25, 0.25, true);
+  assert.deepEqual(inside, { side: 250, left: 312.5, top: 312.5 });
+  // the metre at the pointer (250 + 0,25 × 500 = 375 m) is at the same quarter of the new window: 312,5 + 0,25 × 250
+  assert.equal(inside.left + 0.25 * inside.side, 375);
+  // zoomed out again from the same quarter: the window is back where it was
+  assert.deepEqual(windowZoomAt(inside, 1000, 0.25, 0.25, false), w);
+});
+
+test("the wheel's zoom at the edge of the cell stays inside it, and the minimum side is not passed", () => {
+  const corner = windowZoomAt(wholeCell(1000), 1000, 0, 0, true);
+  assert.deepEqual(corner, { side: 500, left: 0, top: 0 });
+  let w = wholeCell(1000);
+  for (let k = 0; k < 20; k++) w = windowZoomAt(w, 1000, 1, 1, true);
+  assert.equal(w.side, METRIC_MIN_SIDE_M);
+  assert.ok(w.left + w.side <= 1000 && w.top + w.side <= 1000);
+  // a pointer outside the square counts as its edge
+  assert.deepEqual(windowZoomAt(wholeCell(1000), 1000, -3, 9, false), wholeCell(1000));
+});
+
+test("a drag moves the window to the place given, kept inside the cell", () => {
+  assert.deepEqual(windowMoveTo({ side: 500, left: 250, top: 250 }, 1000, 350, 250), { side: 500, left: 350, top: 250 });
+  assert.deepEqual(windowMoveTo({ side: 500, left: 250, top: 250 }, 1000, -40, 900), { side: 500, left: 0, top: 500 });
 });

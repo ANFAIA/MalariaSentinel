@@ -767,14 +767,36 @@ class UiDriver:
         return held == expected and bool(s["individuals"]) == one_cell
 
     def _zoom_to(self, rows, cols, timeout: float) -> None:
-        """Types the inclusive bounds in the zoom fields, presses zoom and waits until the page shows the view."""
-        for label, value in (("zoom rows from", rows[0]), ("zoom rows to", rows[1]),
-                             ("zoom columns from", cols[0]), ("zoom columns to", cols[1])):
-            box = self._by_label(label)
-            box.clear()
-            box.send_keys(str(value))
-        self._click(self._by_label("zoom"))
-        self._await_view(rows, cols, timeout)
+        """A range of cells, by the keyboard as a reader takes it (the numeric fields are retired, 2026-12-20): the whole
+        map first ("Show whole map"), then Shift+Enter on the two corner cells, and the driver waits for the view."""
+        self.zoom_out(timeout)   # the whole map is there before the corners are looked for
+        g = self._snap(cells=True)["grid"]
+        R, C = int(g["rows"]), int(g["cols"])
+        # the keyboard takes corners on the map only: a range that runs past its edge is clipped to it (L21's outcome)
+        r0, r1 = max(min(rows), 0), min(max(rows), R - 1)
+        c0, c1 = max(min(cols), 0), min(max(cols), C - 1)
+        if r0 > r1 or c0 > c1:
+            raise ValueError(f"the range rows {rows} x cols {cols} holds no cell of the {R} x {C} map")
+        self._shift_enter_cell((r0, c0))
+        self._shift_enter_cell((r1, c1))
+        self._await_view((r0, r1), (c0, c1), timeout)
+
+    def _shift_enter_cell(self, cell) -> None:
+        """Shift+Enter on the gridcell of `cell`: the keyboard's range gesture (the first corner, then the second)."""
+        from selenium.webdriver.common.action_chains import ActionChains
+        from selenium.webdriver.common.keys import Keys
+        from selenium.common.exceptions import StaleElementReferenceException
+        # the page rebuilds its cells when the backend answers: a cell found just before can be gone, so it is found again
+        for _ in range(50):
+            try:
+                el = self._grid_cell(cell)
+                self._driver().execute_script("arguments[0].scrollIntoView({block: 'center'});", el)
+                (ActionChains(self._driver()).key_down(Keys.SHIFT).send_keys_to_element(el, Keys.ENTER)
+                 .key_up(Keys.SHIFT).perform())
+                return
+            except StaleElementReferenceException:
+                time.sleep(0.1)
+        raise RuntimeError(f"the cell {cell} kept going stale: the view does not settle")
 
     @traced("ui.await_view")
     def _await_view(self, rows, cols, timeout: float) -> None:
@@ -803,9 +825,41 @@ class UiDriver:
     @traced("ui.zoom_out")
     def zoom_out(self, timeout: float = DEFAULT_TIMEOUT_S) -> None:
         """Back to the whole territory."""
-        self._click(self._by_label("zoom out"))
+        self._click(self._by_label("show whole map"))
         g = self._snap(cells=True)["grid"]
         self._await_view((0, int(g["rows"]) - 1), (0, int(g["cols"]) - 1), timeout)
+
+    # ------------------------------------------------------------------ zoom gestures (the wheel and the drag) ---
+    # The map zooms by the mouse wheel and pans by a drag: no buttons (contract section 4, "Nota de zoom por rueda y
+    # arrastre"). These two methods are the driver's only gestures on the map; every scenario that zooms or moves the map
+    # by the pointer goes through them. The numeric fields (zoom_on) stay the way to an exact range of cells.
+    def _map_stage(self):
+        """The map's stage: the parent of the grid (``[role="grid"][aria-label="map"]``), the box the pointer acts on."""
+        from selenium.webdriver.common.by import By
+        return self._by_label("map").find_element(By.XPATH, "./..")
+
+    @traced("ui.zoom_by_wheel")
+    def zoom_by_wheel(self, zoom_in: bool, target=None, dx: float = 0, dy: float = 0) -> None:
+        """One notch of the mouse wheel over the map: up (``zoom_in``) zooms in, down zooms out. The pointer is `dx`, `dy` px
+        from the centre of `target` (the stage by default). The page zooms around the pointer, one step per 100 px of wheel."""
+        from selenium.webdriver.common.action_chains import ActionChains
+        from selenium.webdriver.common.actions.wheel_input import ScrollOrigin
+        element = target if target is not None else self._map_stage()
+        self._driver().execute_script("arguments[0].scrollIntoView({block: 'center'});", element)
+        notch = -100 if zoom_in else 100
+        origin = ScrollOrigin.from_element(element, int(dx), int(dy))
+        ActionChains(self._driver()).scroll_from_origin(origin, 0, notch).perform()
+
+    @traced("ui.drag_map")
+    def drag_map(self, dx: float, dy: float, start=(0, 0), target=None) -> None:
+        """A drag over the map: the button is pressed `start` px from the centre of `target` (the stage by default), moved
+        by (`dx`, `dy`) px in two moves, and released. Without a move past the page's threshold it would be a click."""
+        from selenium.webdriver.common.action_chains import ActionChains
+        element = target if target is not None else self._map_stage()
+        self._driver().execute_script("arguments[0].scrollIntoView({block: 'center'});", element)
+        half_x, half_y = int(dx) // 2, int(dy) // 2
+        (ActionChains(self._driver()).move_to_element_with_offset(element, int(start[0]), int(start[1])).click_and_hold()
+         .move_by_offset(half_x, half_y).move_by_offset(int(dx) - half_x, int(dy) - half_y).release().perform())
 
     # ------------------------------------------------------------------ individuals (contract section 4) ---
     @traced("ui.listed")

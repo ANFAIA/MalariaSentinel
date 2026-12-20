@@ -530,8 +530,6 @@ ul[aria-label="mosquitoes"] > li > div, ul[aria-label="people"] > li > div, ul[a
 ul[aria-label="mosquitoes"] input, ul[aria-label="people"] input, ul[aria-label="pools"] input { width: 8.5rem; font-size: 0.8125rem; min-height: 28px; padding: 3px 6px; }
 
 /* --- the precise zoom and the map's own hints -------------------------------------------------------------- */
-.precise-zoom { margin: 4px 0 8px; font-size: 0.8125rem; color: var(--ink-2); }
-.precise-zoom > summary { cursor: pointer; margin-bottom: 6px; color: var(--ink-2); font-size: 0.8125rem; }
 .whole-map { margin: 4px 0 12px; }
 .drag-hint { margin: 8px 0 0; font-size: 0.75rem; color: var(--muted); }
 .maps-row[data-focus] > .map-stage { flex: 1 1 100%; max-width: none; }

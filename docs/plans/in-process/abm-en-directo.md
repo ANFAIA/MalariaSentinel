@@ -585,7 +585,6 @@ And the scale bar is no longer than its share of the view, and its length is the
 **L57: al ampliar dentro de la celda la escala cambia, y el zoom métrico muestra la celda a su tamaño real** `[UI]`
 ```gherkin
 Given a live simulation paused at day 10 with one cell in view
-When I open the metric zoom of that cell
 Then the page shows a window of the cell, with its side in metres
 And tras ampliar, los metros por píxel de la escala son menores (la mitad con un zoom de rueda) y la longitud en pantalla de la barra corresponde a esa escala (con el redondeo de la barra)
 And when I zoom in again the metres per pixel are smaller again, with the same correspondence
@@ -612,7 +611,7 @@ And the legend says once that the symbols are enlarged and that the scale is the
 **L60: el clic y la selección siguen funcionando con el zoom métrico** `[UI]`
 ```gherkin
 Given a live simulation paused at day 10 with one cell in view and a mosquito drawn in it
-When I open the metric zoom of that cell and zoom in
+When I zoom in on that cell
 And I click on that mosquito
 Then the mosquito is chosen, and its detail opens
 And a click on an empty spot of the cell is the cell's click, with its menu
@@ -622,8 +621,79 @@ And a click on an empty spot of the cell is the cell's click, with its menu
 ```gherkin
 Given a live simulation paused at day 10 with one cell in view and the metric zoom on
 When I zoom to a range of two or more cells
-Then the metric zoom is gone, and its controls are not offered
+Then the metric zoom is gone, and the window is not shown
 ```
+
+---
+
+### Grupo K: el mapa se mueve con la rueda, el arrastre y las teclas (enmienda de contrato aprobada por el autor, 2026-12-20)
+
+Extensión: añade escenarios nuevos (L62 en adelante). No modifica ni sustituye ninguno de L1–L61. Retira los botones del
+zoom métrico y el rectángulo de arrastre (`mal-ui/docs/ui-contract.md`, «Zoom por rueda y arrastre»): el zoom es la rueda,
+el arrastre desplaza y las teclas hacen lo mismo. Clic sin arrastre sigue siendo el de la celda.
+
+**L62: la rueda acerca y aleja la vista por mitades, centrada en el puntero** `[UI]`
+```gherkin
+Given a live simulation paused at day 10 with the whole territory in view
+When I turn the mouse wheel up one notch with the pointer over the cell (1, 1)
+Then the view holds half its rows and half its columns, rounded up, and the cell (1, 1) is among them
+When I turn the mouse wheel down one notch with the pointer over the cell (1, 1)
+Then the view holds the whole territory
+```
+
+**L63: la rueda sobre una celda abre su ventana a media escala, y el punto bajo el puntero queda bajo ella** `[UI]`
+```gherkin
+Given a live simulation paused at day 10 with one cell in view
+When I turn the mouse wheel up one notch with the pointer a quarter of the way across and down that cell
+Then the window is half the side of the cell
+And its north-west corner is an eighth of the cell's side east and south, so the point under the pointer stays under it
+```
+
+**L64: arrastrar el mapa mueve las celdas, y el arrastre no abre el menú de una celda** `[UI]`
+```gherkin
+Given a live simulation paused at day 10, zoomed on the cells from row 2 to 3 and column 5 to 6
+When I drag the map by one cell to the west
+Then the view holds the cells from row 2 to 3 and column 6 to 7
+And no cell menu is open
+```
+
+**L65: arrastrar la ventana métrica la mueve con el puntero, y el arrastre no abre el menú** `[UI]`
+```gherkin
+Given a live simulation paused at day 10 with one cell in view and its metric window at half the cell's side
+When I drag the window 100 m to the east
+Then the window's north-west corner is 100 m further east, at the same south
+And no cell menu is open
+```
+
+**L66: un clic sin arrastre sigue siendo el clic de la celda, y abre su menú** `[UI]`
+```gherkin
+Given a live simulation paused at day 10, zoomed on the cells from row 2 to 3 and column 5 to 6
+When I click on the cell (2, 5) without moving the pointer
+Then the menu of that cell is open
+And the view is unchanged
+```
+
+**L67: las teclas + y - acercan y alejan la ventana, las flechas la desplazan, y Escape vuelve a la celda entera** `[UI]`
+```gherkin
+Given a live simulation paused at day 10 with one cell in view and its metric window at half the cell's side
+When I press +
+Then the window is a quarter of the cell's side, centred where it was: its north-west corner is three eighths of the cell's side east and south
+When I press the right arrow
+Then the window has moved a quarter of its side to the east: its north-west corner is seven sixteenths of the cell's side east
+When I press Escape
+Then the window is the whole cell
+```
+
+**L68: el zoom métrico no tiene botones, y Shift con las flechas mueve las celdas de la vista** `[UI]`
+```gherkin
+Given a live simulation paused at day 10, zoomed on the cells from row 2 to 3 and column 5 to 6
+When I press Shift and the right arrow
+Then the view holds the cells from row 2 to 3 and column 6 to 7
+And the page offers no button of the metric zoom
+```
+
+Test: `mal-ui/tests/live/test_09_mapa_controles.py` (capa 3, en el contenedor). Los escenarios de zoom de L57 y L60 se
+ejecutan con la rueda, sin cambiar su texto (ver §8).
 
 ---
 
@@ -781,3 +851,8 @@ Avance de un día; velocidad de reproducción; AOI grande (rendimiento del zoom)
 | 2026-12-20 | L58, L59 | `When I open the metric zoom of that cell` (L58); `… at a window of 12 m` (L59) | `When I open the metric zoom of that cell at a window of 16 m or less` (L58 y L59) | Con una sola ampliación la ventana queda en 500 m: el radio del enjambre (0,5 m) mide 0,6 px y no se dibuja a escala (regla de 2 px), y una charca de 25 m² se dibuja con su marca mínima (área medida 494 m², no 25 m²). La ampliación métrica va por mitades desde 1 km (500, 250, 125, 62,5, 31,25, 15,6 m) y el mínimo es 10 m, así que «12 m» no se alcanza; 16 m o menos sí. Enmienda aprobada por el autor, que la comprobó a mano. |
 | 2026-12-20 | L57 | `And the scale bar is 200 m or less for the whole cell and 100 m or less after one zoom in` / `And when I zoom in again the scale bar is shorter` | `And the scale bar is shorter after one zoom in than for the whole cell, and its length on the screen is the scale of the window (its length in px times the metres per px is the value shown, within the rounding of the bar)` / `… with the same correspondence` | La cota de 200 m y 100 m dependía del tamaño del lienzo: con la barra limitada a 120 px, 100 m exige un lienzo de unos 600 px de lado corto, y el lienzo de la aplicación mide 279 px de alto y 406 px de ancho en la vista de una celda (16:11 fijado por la vista). El lienzo lo limita el layout del producto, no la ventana. Lo que el escenario quiere comprobar (la escala cambia al ampliar, y la barra mide lo que dice en la escala de la ventana) se comprueba sin cota absoluta. Enmienda aprobada por el autor. |
 | 2026-12-20 | L57 | (corrección del mismo día) `And the scale bar is shorter after one zoom in than for the whole cell …` / `And when I zoom in again the scale bar is shorter …` | `And tras ampliar, los metros por píxel de la escala son menores (la mitad con un zoom de rueda) y la longitud en pantalla de la barra corresponde a esa escala (con el redondeo de la barra)` / `And when I zoom in again the metres per pixel are smaller again, with the same correspondence` | El primer texto de la enmienda de esta misma fecha falló por el redondeo 1/2/5: con el lienzo de 279 px de alto la barra es de 200 m antes y después de ampliar, aunque la escala sí cambia. Se mide la escala (metros por píxel), que no depende del redondeo de la barra. Aprobado por el autor (coordinación). |
+| 2026-12-20 | L62–L68 | (no existían) | Grupo K: el mapa se mueve con la rueda (por mitades, centrada en el puntero), el arrastre (desplaza celdas o la ventana métrica; no abre menú), el clic sin arrastre y las teclas (+ -, flechas, Shift+flechas). **Enmienda de contrato:** se retiran los botones del zoom métrico (`metric zoom controls`) y el rectángulo `div.drag-box`; con una celda en vista la nota de la ventana (`metric window`) siempre se muestra, con la celda entera al principio | Enmienda de contrato aprobada por el autor (2026-12-20); `mal-ui/docs/ui-contract.md`, «Zoom por rueda y arrastre». Ningún escenario anterior cambia su texto. Test: `mal-ui/tests/live/test_09_mapa_controles.py`; frontend: `ui.scale.test.ts`, `scale.test.ts`, `view.test.ts` |
+| 2026-12-20 | L57 y L60 (capa 3, sin cambio de Gherkin) | Capa 3: `open_metric_zoom` pulsaba `metric zoom`; tras Escape, la nota de la ventana quedaba oculta (`is None`) | Capa 3: abrir no pulsa nada, comprueba que la nota de la ventana de la celda entera se muestra; el zoom es una muesca de rueda; tras Escape la ventana es la celda entera (lado 1000 m) | Consecuencia de la enmienda de 2026-12-20: sin botones, el paso «When I open the metric zoom» se cumple porque la ventana ya está en la celda, y «Escape goes back to the whole cell» se comprueba con la celda entera. Test: `test_08_escala.py` (L57, L60) |
+| 2026-12-20 | L57, L60 y L61 (**aplicada**; aprobada por el autor el 2026-12-20) | L57: «Given … with one cell in view» y «When I open the metric zoom of that cell»; L60: «When I open the metric zoom of that cell and zoom in»; L61: «Then the metric zoom is gone, and its controls are not offered» | L57: se quita el «When» (la celda en vista ya es el estado inicial); L60: «When I zoom in on that cell»; L61: «Then the metric zoom is gone, and the window is not shown» | Ya no hay botones ni «controles» del zoom métrico: el zoom se hace con la rueda y las teclas (enmienda de 2026-12-20, grupo K). Solo se cambian estas tres frases; L58 y L59 no cambian. Aprobada por el autor |
+| 2026-12-20 | Mapa: bloque «Precise zoom» (segunda parte de la enmienda, aprobada por el autor) | Campos numéricos de zoom (`zoom rows from…`, `zoom columns from…`), botones «Zoom» y «Zoom out», y el mensaje de rango no válido (`role=alert`) | Retirados. El rango de celdas se toma con Shift+Intro sobre dos celdas; el territorio entero con «Show whole map», Escape o doble clic | Todo el zoom queda en la rueda, el arrastre y el teclado. Capa 1 no cambia: sus pasos de zoom son de dominio («When I zoom on the cells…»); no nombran los campos. Capa 3: `real_ui.py` (`_zoom_to` por teclado, recorta el rango al mapa) y `tests/ui.zoom.test.ts`, `test-zoom.ts` |
+| 2026-12-20 | L21 (**pendiente, no aplicada**) | «When I zoom on rows R-2 to R+1 and columns C-2 to C+1» (un rango que sale del mapa se recorta) | Sin cambio de texto. Capa 3 recorta el rango a las celdas del mapa (el resultado de L21 es el mismo). Si el autor quiere el texto de capa 1 alineado con el teclado, propuesta: «When I zoom on the last two rows and the last two columns» | Ningún control de la capa 1 se nombra; L21 describe un recorte que el teclado no puede pedir. Pendiente de decisión del autor |

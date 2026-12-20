@@ -99,6 +99,59 @@ def metric_zoom_offered(w) -> bool:
     return escala_driver(w).metric_zoom_offered()
 
 
+# ---------------------------------------------------------------- Grupo K (L62-L68): the wheel, the drag and the keys of the map ---
+def wheel_up_over_cell(w, cell, fx: float = 0.5, fy: float = 0.5) -> None:
+    """One notch of the mouse wheel up with the pointer over `cell`, at the fraction (fx, fy) of its side."""
+    escala_driver(w).wheel_over_cell(cell, True, fx, fy)
+
+
+def wheel_down_over_cell(w, cell, fx: float = 0.5, fy: float = 0.5) -> None:
+    """One notch of the mouse wheel down with the pointer over `cell`, at the fraction (fx, fy) of its side."""
+    escala_driver(w).wheel_over_cell(cell, False, fx, fy)
+
+
+def drag_cells(w, d_cols: int, d_rows: int = 0) -> None:
+    """A drag of the map by whole cells: the pointer moves `d_cols` cells east and `d_rows` south (negative: west, north)."""
+    escala_driver(w).drag_cells(d_cols, d_rows)
+
+
+def drag_window_metres(w, east_m: float) -> None:
+    """A drag of the metric window: the window moves `east_m` metres east (negative: west)."""
+    escala_driver(w).drag_window_metres(east_m)
+
+
+def click_cell(w, cell) -> None:
+    """A plain click on `cell`, without a drag."""
+    escala_driver(w).click_cell(cell)
+
+
+def press_key(w, key: str, shift: bool = False) -> None:
+    """A key of the map (+, -, 0, the arrows, Escape), with Shift when `shift`."""
+    escala_driver(w).press_key(key, shift)
+
+
+def window_corner_metres(w) -> tuple:
+    """The north-west corner of the metric window in metres from the cell's corner: (east, south)."""
+    corner = escala_driver(w).metric_window_corner_metres()
+    assert corner is not None, "the metric window is not shown"
+    return corner
+
+
+def wait_view_holds(w, rows, cols) -> None:
+    """Waits until the view holds exactly the inclusive ranges (rows, cols): a gesture moves it through the backend."""
+    escala_driver(w).await_view(rows, cols)
+
+
+def wait_view_shape(w, n_rows: int, n_cols: int, holds) -> None:
+    """Waits until the view is a block of n_rows by n_cols cells that holds the cell `holds`."""
+    escala_driver(w).await_view_shape(n_rows, n_cols, holds)
+
+
+def metric_buttons_offered(w) -> bool:
+    """True when the page offers a button of the metric zoom: none does."""
+    return escala_driver(w).metric_buttons_offered()
+
+
 # ---------------------------------------------------------------- givens of L58-L60 (the world, through the UI and the engine) ---
 MAX_DAY_FOR_SWARM = 30   # the swarm of a cell may take days to be occupied: the simulation advances up to this day
 

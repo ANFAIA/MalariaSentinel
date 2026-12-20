@@ -42,7 +42,6 @@ def test_L56_view_shows_the_cell_size_and_a_scale_bar(w):
 def test_L57_zoom_inside_the_cell_changes_the_scale(w):
     """L57: al ampliar dentro de la celda la escala cambia, y el zoom métrico muestra la celda a su tamaño real
     Given a live simulation paused at day 10 with one cell in view
-    When I open the metric zoom of that cell
     Then the page shows a window of the cell, with its side in metres
     And tras ampliar, los metros por píxel de la escala son menores (la mitad con un zoom de rueda) y la longitud en pantalla de la barra corresponde a esa escala (con el redondeo de la barra)
     And when I zoom in again the metres per pixel are smaller again, with the same correspondence
@@ -61,7 +60,7 @@ def test_L57_zoom_inside_the_cell_changes_the_scale(w):
     assert metres_per_pixel(w) == pytest.approx(before / 2)
     assert bar_matches_window(w)
     press_escape(w)
-    assert metric_window_side_metres(w) is None
+    assert metric_window_side_metres(w) == 1000   # back to the whole cell: its window is the cell (the zoom has no buttons)
 
 @pytest.mark.ui
 def test_L58_swarm_males_inside_the_configured_radius(w):
@@ -106,7 +105,7 @@ def test_L59_pool_size_is_its_area(w):
 def test_L60_click_and_selection_work_with_the_metric_zoom(w):
     """L60: el clic y la selección siguen funcionando con el zoom métrico
     Given a live simulation paused at day 10 with one cell in view and a mosquito drawn in it
-    When I open the metric zoom of that cell and zoom in
+    When I zoom in on that cell
     And I click on that mosquito
     Then the mosquito is chosen, and its detail opens
     And a click on an empty spot of the cell is the cell's click, with its menu
@@ -127,7 +126,7 @@ def test_L61_metric_zoom_only_with_one_cell(w):
     """L61: el zoom métrico solo existe con una celda, y se sale con cualquier otro zoom
     Given a live simulation paused at day 10 with one cell in view and the metric zoom on
     When I zoom to a range of two or more cells
-    Then the metric zoom is gone, and its controls are not offered
+    Then the metric zoom is gone, and the window is not shown
     """
     given_live_simulation(w, at_day=10, state="paused")
     zoom_to_range(w, (5, 5), (5, 5))

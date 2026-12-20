@@ -91,21 +91,38 @@ export function clampWindow(w: Window, cellM: number): Window {
   };
 }
 
+/**
+ * One zoom step of the window by halves (in, down to METRIC_MIN_SIDE_M) or doubles (out, up to the whole cell), keeping
+ * the point (u, v) of the visible square under the pointer where it is. `u` and `v` are the fraction of the window across
+ * and down (clamped to [0, 1]): the metre under them does not move on the page.
+ */
+export function windowZoomAt(w: Window, cellM: number, u: number, v: number, zoomIn: boolean): Window {
+  const side = zoomIn
+    ? Math.max(Math.min(METRIC_MIN_SIDE_M, cellM), w.side / 2)
+    : Math.min(cellM, w.side * 2);
+  const fu = Math.min(1, Math.max(0, u)), fv = Math.min(1, Math.max(0, v));
+  const east = w.left + fu * w.side, south = w.top + fv * w.side;
+  return clampWindow({ side, left: east - fu * side, top: south - fv * side }, cellM);
+}
+
 /** The window zoomed in by a half around its centre (down to METRIC_MIN_SIDE_M). */
 export function windowZoomIn(w: Window, cellM: number): Window {
-  const side = Math.max(Math.min(METRIC_MIN_SIDE_M, cellM), w.side / 2);
-  return clampWindow({ side, left: w.left + (w.side - side) / 2, top: w.top + (w.side - side) / 2 }, cellM);
+  return windowZoomAt(w, cellM, 0.5, 0.5, true);
 }
 
 /** The window zoomed out by twice around its centre (up to the whole cell). */
 export function windowZoomOut(w: Window, cellM: number): Window {
-  const side = Math.min(cellM, w.side * 2);
-  return clampWindow({ side, left: w.left - (side - w.side) / 2, top: w.top - (side - w.side) / 2 }, cellM);
+  return windowZoomAt(w, cellM, 0.5, 0.5, false);
 }
 
 /** The window moved by a quarter of its side: `dx` to the east, `dy` to the south (each -1, 0 or 1). */
 export function windowPan(w: Window, cellM: number, dx: number, dy: number): Window {
   return clampWindow({ side: w.side, left: w.left + dx * w.side / 4, top: w.top + dy * w.side / 4 }, cellM);
+}
+
+/** The window placed at `left`, `top` metres from the cell's north-west corner, kept inside the cell (a drag's place). */
+export function windowMoveTo(w: Window, cellM: number, left: number, top: number): Window {
+  return clampWindow({ side: w.side, left, top }, cellM);
 }
 
 /**

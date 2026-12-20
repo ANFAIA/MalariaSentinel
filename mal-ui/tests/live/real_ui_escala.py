@@ -80,11 +80,11 @@ class EscalaDriver:
 
     # ------------------------------------------------------------------ metric zoom (L57, L61) ---
     def metric_zoom_offered(self) -> bool:
-        """True when the metric zoom's controls are shown: they exist only with one cell in view (the group is hidden
-        for any other view)."""
+        """True when the metric zoom can be used: it belongs to the one cell in view (the map holds one gridcell). The page has
+        no metric controls any more (contract, "Nota de zoom por rueda y arrastre"): the wheel, the drag and the keys act on
+        the one cell, and with several cells the metric zoom is gone."""
         return bool(self._js(
-            "const g = document.querySelector('[role=\"group\"][aria-label=\"metric zoom controls\"]');"
-            "return !!g && !g.hidden;"))
+            "return document.querySelectorAll('[role=\"grid\"][aria-label=\"map\"] [role=\"gridcell\"]').length === 1;"))
 
     # The metric zoom has one place for every zoom action: this block asks the page for a zoom (through its buttons, the
     # only way the driver knows) and awaits the repaint, which the window note shows (`data-side-m`). Reading the scale
@@ -101,16 +101,36 @@ class EscalaDriver:
             time.sleep(0.05)
 
     def open_metric_zoom(self) -> None:
-        """Opens the metric zoom of the cell in view: the whole cell at first (``button[aria-label="metric zoom"]``)."""
-        self._ui._click(self._ui._by_label("metric zoom"))
-        self._await_side(lambda side: side is not None, "open")
+        """The metric zoom of the one cell in view is on from the cell view: its window is the whole cell at first, and
+        the page's note shows it. Nothing is clicked (the page has no button for it); this checks that the note is shown."""
+        if self.metric_window_side_metres() is None:
+            raise LookupError('the metric zoom is not on: the note of the window (p[aria-label="metric window"]) is hidden')
+
+    def _cell_in_view(self):
+        """The gridcell of the one cell in view: the wheel points at it (its frame is the metric window's, so its centre is
+        the window's centre when the window is the whole cell)."""
+        cells = self._ui.view_cells()
+        if len(cells) != 1:
+            raise LookupError(f"the view holds {len(cells)} cells: the metric zoom is for one cell")
+        return self._ui._grid_cell(cells[0])
 
     def zoom_in_metric(self) -> None:
-        """One zoom in of the metric window (``button[aria-label="metric zoom in"]``): the window is halved, and the
-        page has painted the new window (its note shows the new side) when this returns."""
+        """One notch of the wheel up over the one cell in view: the window is halved, the point under the pointer stays.
+        Waits until the page shows the new window (its side changes), not for a time."""
+        self._zoom_metric_by_wheel(True)
+
+    def zoom_out_metric(self) -> None:
+        """One notch of the wheel down over the one cell in view: the window is doubled (up to the whole cell)."""
+        self._zoom_metric_by_wheel(False)
+
+    def _zoom_metric_by_wheel(self, zoom_in: bool) -> None:
         before = self.metric_window_side_metres()
-        self._ui._click(self._ui._by_label("metric zoom in"))
-        self._await_side(lambda side: side is not None and side != before, "change")
+        self._ui.zoom_by_wheel(zoom_in=zoom_in, target=self._cell_in_view())
+        end = time.monotonic() + 30
+        while self.metric_window_side_metres() == before:
+            if time.monotonic() > end:
+                raise TimeoutError(f"the metric window stayed at {before} m after one notch of the wheel")
+            time.sleep(0.05)
 
     def zoom_in_metric_until(self, max_m: int, steps: int = 12) -> None:
         """Zooms in until the metric window is `max_m` metres or less (the halving steps of the zoom: 1 km, 500, 250, 125,
@@ -122,6 +142,95 @@ class EscalaDriver:
             self.zoom_in_metric()
         raise AssertionError(f"the metric window is still {self.metric_window_side_metres()} m after {steps} zoom-ins; "
                              f"the scenario needs {max_m} m or less")
+
+    def metric_window_corner_metres(self) -> tuple:
+        """The north-west corner of the window, in metres from the cell's corner: (east, south). ``data-left-m`` and
+        ``data-top-m`` of the note; None when the note is hidden."""
+        raw = self._js(
+            "const e = document.querySelector('[aria-label=\"metric window\"]');"
+            "return e && !e.hidden && e.hasAttribute('data-left-m') ? [e.getAttribute('data-left-m'), e.getAttribute('data-top-m')] : null;")
+        return None if raw is None else (float(raw[0]), float(raw[1]))
+
+    # ------------------------------------------------------------------ the wheel, the drag and the keys (L62-L68) ---
+    def _gridcell_box(self, cell) -> dict:
+        """The size of the gridcell of `cell` in px (its width and height on the page)."""
+        el = self._ui._grid_cell(cell)
+        return self._js("const r = arguments[0].getBoundingClientRect(); return {w: r.width, h: r.height};", el)
+
+    def wheel_over_cell(self, cell, zoom_in: bool, fx: float = 0.5, fy: float = 0.5) -> None:
+        """One notch of the wheel with the pointer over `cell`, at the fraction (fx, fy) of the cell (0.5 is its centre)."""
+        box = self._gridcell_box(cell)
+        dx = (fx - 0.5) * box["w"]
+        dy = (fy - 0.5) * box["h"]
+        self._ui.zoom_by_wheel(zoom_in=zoom_in, target=self._ui._grid_cell(cell), dx=dx, dy=dy)
+
+    def drag_cells(self, d_cols: int, d_rows: int = 0) -> None:
+        """A drag over the map with the pointer moved `d_cols` cells to the east and `d_rows` to the south: the cells follow
+        the pointer, so the view moves the other way (a drag of one cell to the west moves the view one column east). The
+        drag starts at the stage's centre."""
+        cell_px = self._cell_px()
+        self._ui.drag_map(d_cols * cell_px, d_rows * cell_px)
+
+    def drag_window_metres(self, east_m: float) -> None:
+        """A drag over the metric window that moves it `east_m` metres east (a negative value, west): the window moves with
+        the pointer, at the scale of the view (``data-ppm`` of the drawn geometry)."""
+        self._ui.drag_map(-east_m * self._ppm(), 0)
+
+    def click_cell(self, cell) -> None:
+        """A plain click on the cell (no drag): the cell's click, which opens its menu."""
+        self._ui._click(self._ui._grid_cell(cell))
+
+    def metric_buttons_offered(self) -> bool:
+        """True when the page offers a button of the metric zoom (``button[aria-label^="metric "]``): none does (L68)."""
+        return bool(self._js("return document.querySelectorAll('button[aria-label^=\"metric \"]').length > 0;"))
+
+    def await_view(self, rows: tuple, cols: tuple) -> None:
+        """Waits until the map holds exactly the inclusive ranges (a gesture moves the view through the backend)."""
+        self._ui._await_view(rows, cols, 60)
+
+    def await_view_shape(self, n_rows: int, n_cols: int, holds: tuple) -> None:
+        """Waits until the map holds a block of `n_rows` by `n_cols` cells that contains the cell `holds`: for a zoom whose
+        exact range the scenario does not fix (the halving keeps the cell under the pointer)."""
+        end = time.monotonic() + 60
+        while True:
+            cells = set(self._ui.view_cells())
+            rows = {r for r, _ in cells}
+            cols = {c for _, c in cells}
+            if len(rows) == n_rows and len(cols) == n_cols and len(cells) == n_rows * n_cols and tuple(holds) in cells:
+                return
+            if time.monotonic() > end:
+                raise TimeoutError(f"the view did not become {n_rows} rows by {n_cols} columns holding {holds}")
+            time.sleep(0.05)
+
+    def _cell_px(self) -> float:
+        """The width in px of a cell of the view (the cells of a view are squares of one size)."""
+        first = self._js("const c = document.querySelector('[role=\"grid\"][aria-label=\"map\"] [role=\"gridcell\"]');"
+                         "return c ? c.getBoundingClientRect().width : 0;")
+        if not first:
+            raise LookupError("the view holds no cell: no cell size in px")
+        return float(first)
+
+    def press_key(self, key: str, shift: bool = False) -> None:
+        """A key of the page sent with the focus on the body (as a reader does); with ``shift`` it is Shift plus the key."""
+        from selenium.webdriver.common.by import By
+        from selenium.webdriver.common.keys import Keys
+        from selenium.webdriver.common.action_chains import ActionChains
+        names = {"Escape": Keys.ESCAPE, "ArrowLeft": Keys.ARROW_LEFT, "ArrowRight": Keys.ARROW_RIGHT,
+                 "ArrowUp": Keys.ARROW_UP, "ArrowDown": Keys.ARROW_DOWN}
+        driver = self._ui._driver()
+        # the page's key handlers listen on the app's root (#app) and on the document: the key goes to the focused element
+        # inside the app, or to the app's root when none has the focus (a key sent to the body may not reach the root).
+        inside = driver.execute_script(
+            "const a = document.activeElement; const r = document.getElementById('app');"
+            "return !!a && !!r && a !== document.body && r.contains(a);")
+        target = driver.switch_to.active_element if inside else driver.find_element(By.ID, "app")
+        chain = ActionChains(driver)
+        if shift:
+            chain = chain.key_down(Keys.SHIFT)
+        chain = chain.send_keys_to_element(target, names.get(key, key))
+        if shift:
+            chain = chain.key_up(Keys.SHIFT)
+        chain.perform()
 
     def metric_window_side_metres(self) -> Optional[int]:
         """The side in metres of the metric window (``p[aria-label="metric window"]``, ``data-side-m``); None when the
