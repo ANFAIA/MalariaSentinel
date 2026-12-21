@@ -86,6 +86,17 @@ HARNESS_KEYS = frozenset({
 })
 
 
+def engine_available() -> bool:
+    """True when the compiled engine module ``mal_abm_state`` can be imported on this platform (any platform: the tests
+    of the scenarios need the engine, not a given operating system)."""
+    try:
+        from mal_core.abm.state_module import import_state_module
+        import_state_module()
+    except Exception:
+        return False
+    return True
+
+
 @dataclass
 class ScenarioRun:
     scenario_id: str

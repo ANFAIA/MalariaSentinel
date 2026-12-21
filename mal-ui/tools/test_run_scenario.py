@@ -383,3 +383,9 @@ def test_crash_is_exit_three_with_the_cause_on_the_last_stderr_line(env, monkeyp
 
 def test_argparse_error_is_exit_two():
     assert rs.main(["--out", "x"]) == 2
+
+
+def test_a_classname_with_the_package_path_still_matches_the_catalogue():
+    cat = [{"node_id": "test_scenarios.py::test_x[E05]", "name": "test_x"}]
+    assert rs._match_catalogue(cat, "test_x[E05]", "mal_core.abm.tests.test_scenarios") is cat[0]
+    assert rs._match_catalogue(cat, "test_x[E05]", "mal_core.abm.tests.test_other") is None

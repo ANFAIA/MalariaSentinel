@@ -199,7 +199,9 @@ def _match_catalogue(cat_tests: list[dict[str, Any]], name: str, classname: str)
         file_part, _, rest = check["node_id"].partition("::")
         leaf = rest.split("::")[-1]
         module = (file_part[:-3] if file_part.endswith(".py") else file_part).replace("/", ".")
-        if leaf == name and (classname == module or classname.startswith(module + ".")):
+        # pytest names the class after the module's path from its rootdir: "test_scenarios" or "mal_core.abm.tests.test_scenarios"
+        if leaf == name and (classname == module or classname.startswith(module + ".")
+                             or classname.endswith("." + module)):
             return check
     return None
 
