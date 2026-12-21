@@ -9,16 +9,28 @@ them in the compact form of ``CompactRecording`` version 1 (``mal-ui/frontend/sr
 
 A listener never breaks the engine run: an exception raised inside one of its methods is caught, the first
 one is kept in ``RecordingListener.error``, and nothing more is recorded or written.
+
+Test hooks (environment variables read by the listener when it is built; unset in production, where they change
+nothing; the acceptance tests V17 and V22 of the Scenarios tab use them, ``mal-ui/docs/ui-contract.md``):
+
+* ``MAL_RECORDING_PUBLISH_LOG=<file>``: every frame the listener builds is also appended to the file, one JSON line with
+  ``day``, ``summary`` and ``map`` (what the engine published, written before the recording compacts the frames).
+* ``MAL_RECORDING_FAIL_ON_DAY=<n>``: the listener raises ``RuntimeError("injected failure on day n")`` from the engine's
+  own loop on day ``n`` (before it captures that day), so the run ends as an engine failure naming the day. With ``n``
+  at most 1 it raises before the first frame, so a run that failed at its start records no frame and writes no file.
 """
 
 from __future__ import annotations
 
 import json
 import math
+import os
 from pathlib import Path
 from typing import Any
 
 RECORDING_VERSION = 1
+PUBLISH_LOG_ENV = "MAL_RECORDING_PUBLISH_LOG"
+FAIL_ON_DAY_ENV = "MAL_RECORDING_FAIL_ON_DAY"
 
 
 def build_map(shape: Any, density_grid: Any, cell_m: float) -> dict[str, Any]:
@@ -80,6 +92,11 @@ def _finite(value: Any) -> Any:
     return value
 
 
+def _env_int(name: str) -> int | None:
+    raw = os.environ.get(name)
+    return int(raw) if raw and raw.strip().lstrip("-").isdigit() else None
+
+
 class RecordingListener:
     """Records the frames of one run of a scenario and writes them to ``out_path`` (see the module docstring).
 
@@ -95,6 +112,8 @@ class RecordingListener:
         self.days_total = int(days_total)
         self.humans = bool(humans)
         self.error: str | None = None
+        self._publish_log = os.environ.get(PUBLISH_LOG_ENV) or None
+        self._fail_on_day = _env_int(FAIL_ON_DAY_ENV)
         self._claimed = False
         self._frames: list[dict[str, Any]] = []
         self._history: list[Any] = []
@@ -112,10 +131,12 @@ class RecordingListener:
 
     def on_start(self, engine: Any) -> None:
         """Frame of day 0: state ``idle``, no history."""
+        self._inject_failure(0)
         self._call("on_start", self._start, engine)
 
     def on_day(self, engine: Any, day: int) -> None:
         """Frame after ``run_until(day)``: ``paused``, or ``finished`` on the last day."""
+        self._inject_failure(day)
         self._call("on_day", self._day_done, engine, day)
 
     def on_failure(self, engine: Any, day: int, reason: str) -> None:
@@ -138,16 +159,28 @@ class RecordingListener:
             self.error = f"{action}: {type(exc).__name__}: {exc}"
             return None
 
+    def _inject_failure(self, day: int) -> None:
+        """The test hook ``MAL_RECORDING_FAIL_ON_DAY=n``: an error from the engine's loop on day ``n``. A hook of day 1 or
+        less fires at the start (day 0), before any frame, so the run records none."""
+        n = self._fail_on_day
+        if n is not None and day == (0 if n <= 1 else n):
+            raise RuntimeError(f"injected failure on day {max(n, 1)}")
+
     def _capture(self, engine: Any) -> None:
         self._summary = engine.read_summary()
         self._map = build_map(engine.grid_shape(), engine.read_density_grid(), self.cell_m)
         self._layers = engine.read_cell_layers(humans=self.humans)
 
     def _append(self, state: str, day: int, failed_day: int | None = None, reason: str | None = None) -> None:
-        self._frames.append(build_frame(
+        frame = build_frame(
             state=state, day=day, days_total=self.days_total, summary=self._summary,
             history=list(self._history), map=self._map, layers=self._layers,
-            failed_day=failed_day, reason=reason))
+            failed_day=failed_day, reason=reason)
+        self._frames.append(frame)
+        if self._publish_log is not None and failed_day is None:
+            line = json.dumps(_finite({"day": day, "summary": self._summary, "map": self._map}), separators=(",", ":"))
+            with open(self._publish_log, "a", encoding="utf-8") as log:
+                log.write(line + "\n")
 
     def _start(self, engine: Any) -> None:
         self._capture(engine)
@@ -162,6 +195,8 @@ class RecordingListener:
         self._append("finished" if day >= self.days_total else "paused", day)
 
     def _failed(self, day: int, reason: str) -> None:
+        if self._map is None:   # nothing was captured: there is no state to show, so no frame and no file
+            return
         # the state of the last completed day, as the page keeps it (the failed day is only named)
         self._append("failed", self._day, failed_day=day, reason=str(reason))
         self._write()

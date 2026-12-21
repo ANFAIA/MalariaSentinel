@@ -154,6 +154,53 @@ def test_a_listener_error_does_not_stop_the_run(patched, tmp_path):
     assert not (tmp_path / "out" / "rec.json").exists()     # nothing written once the error is set
 
 
+def test_hook_fail_on_day_stops_the_run_with_the_frames_before_it(patched, tmp_path, monkeypatch):
+    monkeypatch.setenv(rec.FAIL_ON_DAY_ENV, "3")
+    patched(FakeEngine(days=5))
+    listener = _listener(tmp_path, days_total=5)
+    with pytest.raises(RuntimeError, match="injected failure on day 3"):
+        h._run_handle({"days": 5}, None, listener=listener)
+
+    frames = json.loads((tmp_path / "out" / "rec.json").read_text())["frames"]
+    assert [f["day"] for f in frames] == [0, 1, 2, 2]
+    assert frames[-1]["state"] == "failed" and frames[-1]["failed_day"] == 3
+    assert "injected failure on day 3" in frames[-1]["reason"]
+
+
+def test_hook_fail_on_day_one_records_no_frame_and_writes_no_file(patched, tmp_path, monkeypatch):
+    monkeypatch.setenv(rec.FAIL_ON_DAY_ENV, "1")
+    patched(FakeEngine(days=5))
+    listener = _listener(tmp_path, days_total=5)
+    with pytest.raises(RuntimeError, match="injected failure on day 1"):
+        h._run_handle({"days": 5}, None, listener=listener)
+
+    assert not (tmp_path / "out" / "rec.json").exists()
+
+
+def test_hook_publish_log_holds_the_frames_the_listener_built(patched, tmp_path, monkeypatch):
+    log = tmp_path / "published.jsonl"
+    monkeypatch.setenv(rec.PUBLISH_LOG_ENV, str(log))
+    patched(FakeEngine(days=3))
+    listener = _listener(tmp_path)
+    h._run_handle({"days": 3}, None, listener=listener)
+
+    published = [json.loads(line) for line in log.read_text().splitlines()]
+    assert [f["day"] for f in published] == [0, 1, 2, 3]
+    assert set(published[0]) == {"day", "summary", "map"}
+    recorded = json.loads((tmp_path / "out" / "rec.json").read_text())["frames"]
+    assert [(f["day"], f["summary"], f["map"]) for f in recorded] == [(f["day"], f["summary"], f["map"]) for f in published]
+
+
+def test_without_the_hooks_nothing_changes(patched, tmp_path, monkeypatch):
+    monkeypatch.delenv(rec.FAIL_ON_DAY_ENV, raising=False)
+    monkeypatch.delenv(rec.PUBLISH_LOG_ENV, raising=False)
+    patched(FakeEngine(days=3))
+    listener = _listener(tmp_path)
+    h._run_handle({"days": 3}, None, listener=listener)
+    assert listener.error is None
+    assert (tmp_path / "out" / "rec.json").exists()
+
+
 def test_claim_is_one_shot(tmp_path):
     listener = _listener(tmp_path)
     assert listener.claim() is True
