@@ -30,7 +30,7 @@ from dsl_scenarios import (
     when_catalogue_is_built, when_choose, when_choose_first_listed, when_pause, when_play, when_press_run,
     when_run_ends, when_run_scenario, when_search, when_step_back, when_step_forward,
 )
-from drivers_scenarios import empty_world
+from drivers_scenarios import close_apps, empty_world
 
 # the 32 ABM scenarios: E00 to E22, E24 to E28, E-DF and E40 to E42 (E23 is retired)
 ABM_IDS = [f"E{n:02d}" for n in list(range(0, 23)) + list(range(24, 29)) + list(range(40, 43))] + ["E-DF"]
@@ -60,6 +60,7 @@ def level(name):
 def sv():
     """The world of one acceptance test: the real drivers that can run here, the empty SUT elsewhere."""
     yield empty_world()
+    close_apps()          # the window of this test's world must be gone before the next test opens its own (one driver port)
 
 
 # --- catalog ---------------------------------------------------------------------------------------------------------
