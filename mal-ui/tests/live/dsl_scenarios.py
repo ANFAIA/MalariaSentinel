@@ -261,16 +261,24 @@ def then_viewer_shows_frame(sv, n) -> None:
     assert shown == n, f"the viewer shows frame {shown}, expected {n}"
 
 
+# the sidebar's sections, by their aria-label, when the scenario has them: the information (purpose = the description),
+# the seeded counts, the declared checks and the result (paper references only when there are some, failed checks only
+# when a check failed)
+SIDEBAR_SECTIONS = ("id", "title", "purpose", "setup", "implies", "expected", "today", "closes", "seeded", "checks", "result")
+
+
 def then_sidebar_shows_only_scenario_info(sv, id_) -> None:
-    """The right sidebar shows the id, title, description, setup, implies, expected, closes and today of the scenario,
-    its result, and the failed checks when there are any. Nothing else."""
+    """The right sidebar shows the id, title, description, setup, implies, expected, today and closes of the scenario,
+    its paper references, seeded counts and declared checks, its result, and the failed checks when there are any."""
     e = sv.catalog.entry(id_)
     info = sv.screen.sidebar_info()
     for field in SIDEBAR_INFO:
         assert info.get(field) == e.get(field), f"the sidebar shows {field} {info.get(field)!r}, expected {e.get(field)!r}"
     assert info.get("status") == e["status"], f"the sidebar shows status {info.get('status')!r}"
     sections = sorted(sv.screen.sidebar_sections())
-    expected = sorted(["result", *SIDEBAR_INFO] + (["failed checks"] if e["failures"] else []))
+    expected = sorted(list(SIDEBAR_SECTIONS)
+                      + (["paper references"] if e.get("paper_refs") else [])
+                      + (["failed checks"] if e["failures"] else []))
     assert sections == expected, f"the sidebar shows sections {sections}, expected {expected}"
 
 
@@ -291,6 +299,13 @@ def then_failed_checks_shown(sv, id_, checks) -> None:
 def then_run_control_offered(sv) -> None:
     state = sv.screen.run_state()
     assert state["offered"], "the viewer does not offer Run scenario"
+
+
+def then_run_control_in_viewer(sv) -> None:
+    """The Run scenario control is offered in the viewer column, and it is not in the right sidebar."""
+    state = sv.screen.run_state()
+    assert state["offered"], "the viewer does not offer Run scenario"
+    assert not state["in_sidebar"], "the Run scenario control is in the right sidebar"
 
 
 def then_not_run_notice(sv) -> None:
@@ -512,24 +527,17 @@ def then_run_in_progress(sv, id_) -> None:
     assert progress is not None, f"{id_}: no progress is shown"
 
 
-def then_run_controls_disabled(sv) -> None:
-    """The Run scenario control of every scenario is disabled while a run is in progress."""
-    controls = sv.app.run_controls()
-    ids = sv.catalog.ids()
-    assert set(controls) == set(ids), f"the list has run controls for {sorted(controls)}, expected every scenario"
-    enabled = sorted(k for k, disabled in controls.items() if not disabled)
-    assert not enabled, f"run controls enabled during a run: {enabled}"
-
-
-def then_run_controls_enabled(sv) -> None:
-    controls = sv.app.run_controls()
-    disabled = sorted(k for k, d in controls.items() if d)
-    assert not disabled, f"run controls still disabled after the run: {disabled}"
-
-
 def then_run_control_disabled(sv) -> None:
+    """The Run scenario control of the viewer is shown and disabled (disabled, not hidden)."""
     control = sv.app.run_control()
+    assert control["shown"], "the Run scenario control is hidden, expected shown and disabled"
     assert control["disabled"], "the Run scenario control is not disabled"
+
+
+def then_run_control_enabled(sv) -> None:
+    control = sv.app.run_control()
+    assert control["shown"], "the Run scenario control is hidden"
+    assert not control["disabled"], "the Run scenario control is still disabled after the run"
 
 
 def then_page_says_workspace_needed(sv) -> None:

@@ -23,7 +23,7 @@ from dsl_scenarios import (
     then_not_run_notice, then_other_results_unchanged, then_only_matching_listed, then_page_says_no_match,
     then_page_says_workspace_needed, then_playback_stopped_at_end, then_recorded_frames_playable,
     then_recording_matches_published_frames, then_recordings_same, then_result_replaced, then_run_control_disabled,
-    then_run_control_offered, then_run_controls_disabled, then_run_controls_enabled, then_run_failed_with,
+    then_run_control_enabled, then_run_control_in_viewer, then_run_failed_with,
     then_run_in_progress, then_sidebar_result, then_sidebar_shows_only_scenario_info,
     then_stored_recording_playable, then_tab_lists_no_test, then_view_equals_first_time, then_viewer_is_read_only,
     then_viewer_shows_frame, then_viewer_shows_live_parts, then_zoom_is_wheel_and_drag, when_back_to_list,
@@ -201,19 +201,19 @@ def test_V7_choosing_a_scenario_opens_the_viewer_at_its_first_frame_read_only(sv
 
 
 @level("screen")
-def test_V8_the_right_sidebar_shows_only_the_information_of_the_scenario(sv):
-    """V8: the right sidebar shows only the information of the scenario and its result
+def test_V8_the_right_sidebar_shows_the_information_of_the_scenario_and_its_result(sv):
+    """V8: the right sidebar shows the information of the scenario and its result
     Given the viewer open on E05
     When I look at the right sidebar
-    Then it shows the id, title, description, setup, implies, expected, closes and today of E05
-    And it shows the result of its last run, and the failed checks when there are any, as in V15
-    And it shows the Run scenario control and nothing else
+    Then it shows the id, title, description, setup, implies, expected, today, closes, paper references, seeded counts,
+    declared checks, the result of its last run and the failed checks when there are any, as in V15
+    And the Run scenario control is in the viewer column, not in the sidebar
     """
     given_catalogue(sv)
     given_scenarios_tab(sv)
     when_choose(sv, "E05")
     then_sidebar_shows_only_scenario_info(sv, "E05")
-    then_run_control_offered(sv)
+    then_run_control_in_viewer(sv)
 
 
 @level("screen")
@@ -222,7 +222,7 @@ def test_V14_scenario_that_has_not_run_shows_its_information_and_no_playback(sv)
     Given a scenario that has no recorded run yet
     When I choose it
     Then the sidebar shows its information and the result not run
-    And the viewer says that the scenario has not been run and offers Run scenario
+    And the viewer says This scenario has no recording yet and Press Run scenario to run it
     And no playback control is offered
     """
     given_catalogue(sv)
@@ -416,17 +416,21 @@ def test_V21_only_one_run_at_a_time(sv):
     """V21: only one run at a time
     Given a run of E05 in progress
     When I look at the list
-    Then the progress of E05 is shown
-    And the Run scenario control of every scenario is disabled
-    And when the run ends the controls are enabled again
+    Then the progress of E05 is shown in its entry
+    And the list holds no Run scenario control
+    When I open E05
+    Then its progress is shown and the Run scenario control of the viewer is disabled, whatever scenario it shows
+    And when the run ends the Run scenario control is enabled again
     """
     given_app_with_workspace(sv)
     given_catalogue(sv)
     given_run_in_progress(sv, "E05")
     then_run_in_progress(sv, "E05")
-    then_run_controls_disabled(sv)
+    then_list_holds_no_simulation_control(sv)
+    when_choose(sv, "E05")
+    then_run_control_disabled(sv)
     when_run_ends(sv)
-    then_run_controls_enabled(sv)
+    then_run_control_enabled(sv)
 
 
 @level("app")
@@ -434,8 +438,8 @@ def test_V23_running_a_scenario_needs_the_development_workspace(sv):
     """V23: running a scenario needs the development workspace
     Given the application opened without a development workspace
     When I look at the Run scenario control
-    Then the control is disabled
-    And the page says that running a scenario needs the workspace
+    Then the control is shown but disabled
+    And the page says that running a scenario needs the development workspace
     And the recordings already stored can still be played
     """
     given_app_without_workspace(sv)

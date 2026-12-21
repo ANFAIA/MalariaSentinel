@@ -59,6 +59,7 @@ const E00 = scenario("E00", {
   setup: "One host-seeking female adult of age zero, seeded at a known position.",
   implies: "If the seeded female is not where it was seeded, the harness is not reproducing its inputs.",
   expected: "Position, sex and state after one day match the seeded values.",
+  today: "The harness places the seeded female and the one-day step keeps her where she was.",
   closes: "Step 0",
   paper_refs: ["Kelly et al. (2012)"],
   mode: "gate", seed: 20261117, days: 1,
@@ -290,6 +291,9 @@ test("viewer: the right sidebar shows the scenario's information and nothing els
   assert.equal(section("implies").querySelector("h3")?.textContent, "What a pass or a fail implies");
   assert.equal(section("implies").querySelector("p")?.textContent, E00.implies, "What a pass or a fail implies");
   assert.equal(section("expected").querySelector("p")?.textContent, E00.expected, "Expected");
+  assert.equal(section("today").querySelector("h3")?.textContent, "What the system does today");
+  assert.equal(section("today").querySelector("p")?.textContent, E00.today, "What the system does today");
+  assert.equal(aside.querySelector('[aria-label="run scenario"]'), null, "the Run scenario control is in the viewer column, not the sidebar");
   assert.equal(section("closes").querySelector("p")?.textContent, "Step 0", "Closes");
   assert.equal(isHidden(section("paper references")), false, "the paper references are shown");
   assert.deepEqual([...section("paper references").querySelectorAll("li")].map((li) => li.textContent), ["Kelly et al. (2012)"]);
@@ -613,16 +617,44 @@ test("run: without run support there is no run button and no note", async () => 
   assert.equal(p.all('[data-running]').every(isHidden), true, "no running mark");
 });
 
-test("run: an unavailable launch shows the reason in a note, and no run button", async () => {
+test("run: without a development workspace the run button is shown but disabled, the page says it needs the workspace, and the recording still plays", async () => {
   const source = new FakeRunSource([E12], [recording("E12", 12)]);
-  source.availability = { available: false, reason: "the scenario runner is not installed" };
+  source.availability = { available: false, reason: "no workspace is saved: choose the folder of the repository" };
   const p = page(source);
   await p.settle();
   await open(p, "E12");
-  assert.equal(isHidden(runButton(p)), true);
+  assert.equal(isHidden(runButton(p)), false, "the run button is shown, not hidden");
+  assert.equal(runButton(p).hasAttribute("disabled"), true, "and disabled");
   const note = p.q('[aria-label="run unavailable"]');
   assert.equal(isHidden(note), false);
-  assert.match(note.textContent ?? "", /the scenario runner is not installed$/);
+  assert.match(note.textContent ?? "", /^Running a scenario needs the development workspace \(no workspace is saved/);
+  runButton(p).click();
+  await p.settle();
+  assert.deepEqual(source.runs, [], "a disabled control launches nothing");
+  assert.equal(p.q(".step-indicator").textContent, "step 1 of 12", "the stored recording still plays");
+  p.q('[aria-label="play"]').click();
+  assert.equal(p.screen.player()?.playing, true);
+});
+
+test("run: while a run is in progress the Run scenario control of the viewer is disabled for every scenario, and the list has none", async () => {
+  const source = new FakeRunSource(CATALOGUE, [recording("E00", 5), recording("E12", 12)]);
+  const p = page(source);
+  await p.settle();
+  await open(p, "E00");
+  source.emit({ id: "E12", state: "running" });
+  await p.settle();
+  assert.equal(runButton(p).hasAttribute("disabled"), true, "E00 is open: disabled while E12 runs");
+  assert.equal(isHidden(p.q('[aria-label="run status"]')), true, "the progress is E12's, not E00's");
+  p.q('[aria-label="back to list"]').click();
+  await p.settle();
+  assert.equal(p.all('[aria-label="scenario list"] [aria-label="run scenario"]').length, 0, "no run control in the list");
+  assert.equal(isHidden(p.q('[aria-label="scenario"][data-id="E12"] [data-running]')), false, "the list shows E12 running");
+  await open(p, "E12");
+  assert.equal(isHidden(p.q('[aria-label="run status"]')), false, "the progress of E12 is shown in its viewer");
+  assert.equal(runButton(p).hasAttribute("disabled"), true);
+  source.emit({ id: "E12", state: "finished" });
+  await p.settle();
+  assert.equal(runButton(p).hasAttribute("disabled"), false, "enabled again when the run ends");
 });
 
 test("run: with no recording and runs available the viewer says how to run it", async () => {

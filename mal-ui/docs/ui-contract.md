@@ -531,6 +531,7 @@ Barra derecha del visor (`aside[aria-label="scenario info"]`, clase `scenario-in
 | `section[aria-label="setup"]` (`h3` «Setup», `p`) | la preparación |
 | `section[aria-label="implies"]` (`h3` «What a pass or a fail implies», `p`) | lo que implica un paso o un fallo |
 | `section[aria-label="expected"]` (`h3` «Expected», `p`) | lo esperado |
+| `section[aria-label="today"]` (`h3` «What the system does today», `p`) | lo que hace hoy el sistema (el campo `today` del catálogo); va después de «Expected» |
 | `section[aria-label="closes"]` (`h3` «Closes», `p`) | lo que cierra el escenario |
 | `section[aria-label="paper references"]` (`hidden` sin referencias) > `ul > li` | las referencias de papers |
 | `section[aria-label="seeded"]` > `dl > dd[data-field]` | `data-field` = `mosquitoes`, `people`, `livestock`, `aquatic` (recuentos), `mode`, `seed`, `days`; y `p[data-variant]` con «Variant shown: X» (`hidden` si la variante es `null`) |
@@ -583,9 +584,9 @@ Visor (`section[aria-label="scenario viewer"]`):
 
 | Selector | Qué es |
 |---|---|
-| `button[aria-label="run scenario"]` | lanza el escenario abierto; oculto si la fuente no lanza o `scenario_run_available` dice `available:false`; `disabled` mientras corre |
+| `button[aria-label="run scenario"]` | lanza el escenario abierto, en la columna del visor (nunca en la barra derecha). Oculto solo si la fuente no lanza (una página del navegador). Visible y `disabled` si `scenario_run_available` dice `available:false` (sin espacio de trabajo de desarrollo) o hasta que se sabe, y `disabled` mientras corre cualquier escenario (una ejecución a la vez) |
 | `p[aria-label="run status"]` (texto `Running…`, `hidden` si no corre) | el escenario abierto está corriendo |
-| `p[aria-label="run unavailable"]` (texto `Scenario runs are not available: <motivo>`, `hidden` salvo si no está disponible) | nota con el motivo por el que no se puede lanzar |
+| `p[aria-label="run unavailable"]` (texto `Running a scenario needs the development workspace (<motivo>)`, `hidden` salvo si no está disponible) | la nota que dice que ejecutar un escenario necesita el espacio de trabajo, con el motivo entre paréntesis |
 
 Entre la lista y el visor (visible en las dos vistas):
 
@@ -597,7 +598,9 @@ Lista:
 
 | Selector | Qué es |
 |---|---|
-| `article[aria-label="scenario"][data-id="<id>"] span.running-mark[data-running]` (texto `running`, `hidden` si no corre) | la entrada corre ahora |
+| `article[aria-label="scenario"][data-id="<id>"] span.running-mark[data-running]` (texto `running`, `hidden` si no corre) | la entrada corre ahora (es el progreso que se muestra en la lista) |
+
+La lista no tiene ningún control de lanzamiento: ni un botón «Run scenario» por entrada.
 
 Al terminar un run (evento `finished`), la pantalla vuelve a leer el escenario: el resultado nuevo sustituye al empaquetado
 en la barra lateral (`aside[aria-label="scenario info"]`) y en el `span.badge[data-status]` de la lista. Si el visor muestra

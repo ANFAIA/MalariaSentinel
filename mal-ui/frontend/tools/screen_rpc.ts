@@ -92,6 +92,7 @@ const LIST = '[aria-label="scenario list"]';
 const VIEWER = '[aria-label="scenario viewer"]';
 const SIDEBAR = 'aside[aria-label="scenario info"]';
 const NO_RECORDING = "This scenario has no recording yet";
+const RUN_HINT = "Press Run scenario to run it";
 
 /** The entries of the list pane, in list order. */
 function listedArticles(doc: Document): HTMLElement[] {
@@ -145,11 +146,11 @@ async function handle(op: string, args: unknown[]): Promise<unknown> {
     case "notice": {
       const { doc } = currentPage();
       if (!hidden(doc.querySelector(`${LIST} p[role="status"]`))) return "no_match";
-      // the viewer's "no recording yet" notice of a scenario that has never run is the not-run notice
-      const shown = [...doc.querySelectorAll(`${VIEWER} p.empty`)].some(
-        (p) => !hidden(p) && p.textContent === NO_RECORDING);
+      // the viewer's "no recording yet" notice and its run hint, of a scenario that has never run, are the not-run notice
+      const shownText = (text: string): boolean =>
+        [...doc.querySelectorAll(`${VIEWER} p.empty`)].some((p) => !hidden(p) && p.textContent === text);
       const result = doc.querySelector(`${SIDEBAR} [aria-label="scenario result"]`)?.textContent;
-      if (shown && result === "not run") return "not_run";
+      if (shownText(NO_RECORDING) && shownText(RUN_HINT) && result === "not run") return "not_run";
       return null;
     }
     case "entry_fields": {
@@ -264,6 +265,8 @@ async function handle(op: string, args: unknown[]): Promise<unknown> {
         offered: button !== null && !hidden(button),
         disabled: button?.hasAttribute("disabled") ?? false,
         running: status !== null && !hidden(status),
+        // the control sits in the viewer column, never in the right sidebar
+        in_sidebar: doc.querySelector(`${SIDEBAR} button[aria-label="run scenario"]`) !== null,
       };
     }
     case "tab_text":

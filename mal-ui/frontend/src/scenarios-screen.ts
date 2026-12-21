@@ -272,6 +272,7 @@ export function mountScenariosScreen(
   const setup = textSection("Setup", "setup");
   const implies = textSection("What a pass or a fail implies", "implies");
   const expected = textSection("Expected", "expected");
+  const today = textSection("What the system does today", "today");
   const closes = textSection("Closes", "closes");
 
   const papersSection = el(doc, "section", { "aria-label": "paper references", hidden: "" });
@@ -306,7 +307,7 @@ export function mountScenariosScreen(
   failuresSection.append(el(doc, "h3", {}, "Failed checks"), failuresList);
 
   info.append(
-    infoId, infoTitle, purpose.section, setup.section, implies.section, expected.section, closes.section,
+    infoId, infoTitle, purpose.section, setup.section, implies.section, expected.section, today.section, closes.section,
     papersSection, seededSection, checksSection, resultSection, failuresSection,
   );
   const viewerLayout = el(doc, "div", { class: "viewer-layout" });
@@ -368,20 +369,25 @@ export function mountScenariosScreen(
   search.addEventListener("input", renderList);
 
   // --- the viewer -----------------------------------------------------------------------------------
-  /** The run button and its notes, for the scenario the viewer shows. */
+  /**
+   * The run button and its notes, for the scenario the viewer shows. The button is shown whenever the source can run
+   * scenarios; it is disabled when the application cannot run one (no development workspace, or not yet known) and
+   * while any run is in progress (only one run at a time). The progress shows when the viewed scenario is the one running.
+   */
   const renderRun = (): void => {
     const canRun = source.run !== undefined;
-    const isRunning = viewing !== null && running.has(viewing);
-    const offered = canRun && availability?.available === true;
-    setHidden(runButton, !offered);
-    setDisabled(runButton, isRunning);
-    setHidden(runStatus, !isRunning);
+    const available = availability?.available === true;
+    const anyRunning = running.size > 0;
+    const viewedRunning = viewing !== null && running.has(viewing);
+    setHidden(runButton, !canRun);
+    setDisabled(runButton, !available || anyRunning);
+    setHidden(runStatus, !viewedRunning);
     const unavailable = canRun && availability !== null && !availability.available;
     setHidden(runNote, !unavailable);
     runNote.textContent = unavailable
-      ? `Scenario runs are not available${availability?.reason ? `: ${availability.reason}` : ""}`
+      ? `Running a scenario needs the development workspace${availability?.reason ? ` (${availability.reason})` : ""}`
       : "";
-    setHidden(runHint, !(viewingWithoutRecording && offered));
+    setHidden(runHint, !(viewingWithoutRecording && canRun && available));
   };
 
   const renderReplay = (): void => {
@@ -425,6 +431,7 @@ export function mountScenariosScreen(
     setup.body.textContent = entry.setup;
     implies.body.textContent = entry.implies;
     expected.body.textContent = entry.expected;
+    today.body.textContent = entry.today;
     closes.body.textContent = entry.closes;
     papersList.replaceChildren(...entry.paper_refs.map((ref) => el(doc, "li", {}, ref)));
     setHidden(papersSection, entry.paper_refs.length === 0);
@@ -568,7 +575,7 @@ export function mountScenariosScreen(
 
   runButton.addEventListener("click", () => {
     const id = viewing;
-    if (id === null || source.run === undefined || running.has(id)) return;
+    if (id === null || source.run === undefined || availability?.available !== true || running.size > 0) return;
     running.add(id);
     hideRunAlert();
     refreshViews();

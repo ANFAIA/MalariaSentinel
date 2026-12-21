@@ -106,9 +106,9 @@ Scenario V7: choosing a scenario opens the viewer at its first frame, read only
 Scenario V8: the right sidebar shows the information of the scenario and its result
   Given the viewer open on E05
   When I look at the right sidebar
-  Then it shows the id, title, description, setup, implies, expected, closes and today of E05
+  Then it shows the id, title, description, setup, implies, expected, today, closes, paper references, seeded counts and declared checks of E05
   And it shows the result of its last run, and the failed checks when there are any, as in V15
-  And it shows the Run scenario control and nothing else
+  And the Run scenario control is in the viewer column, not in the sidebar
 
 Scenario V9: play advances through the recorded frames
   Given the viewer open on a recording of 30 frames at its first frame
@@ -143,7 +143,7 @@ Scenario V14: a scenario that has not run yet shows its information and no playb
   Given a scenario that has no recorded run yet
   When I choose it
   Then the sidebar shows its information and the result not run
-  And the viewer says that the scenario has not been run and offers Run scenario
+  And the viewer says This scenario has no recording yet and Press Run scenario to run it
   And no playback control is offered
 
 Scenario V15: a failed scenario shows the exact check that failed
@@ -187,9 +187,11 @@ Scenario V20: a new run replaces the latest result
 Scenario V21: only one run at a time
   Given a run of E05 in progress
   When I look at the list
-  Then the progress of E05 is shown
-  And the Run scenario control of every scenario is disabled
-  And when the run ends the controls are enabled again
+  Then the progress of E05 is shown in its entry
+  And the list holds no Run scenario control
+  When I open E05
+  Then its progress is shown and the Run scenario control of the viewer is disabled, whatever scenario it shows
+  And when the run ends the Run scenario control is enabled again
 
 Scenario V22: a run that ends with an error still gives a result
   Given a scenario whose run stops with an error on day 3, before the end of its checks
@@ -201,8 +203,8 @@ Scenario V22: a run that ends with an error still gives a result
 Scenario V23: running needs the development workspace
   Given the application opened without a development workspace
   When I look at the Run scenario control
-  Then the control is disabled
-  And the page says that running a scenario needs the workspace
+  Then the control is shown but disabled
+  And the page says that running a scenario needs the development workspace
   And the recordings already stored can still be played
 ```
 
@@ -314,6 +316,7 @@ hasta el último fotograma. Cruza el extractor, el modelo de reproducción, la p
 |---|---|---|---|---|
 | 2026-12-20 | V1 | «desde L1 hasta L61» | «desde L1 hasta L68» | Tras fusionar el grupo K (L62–L68, rueda/arrastre) el catálogo los lista; ajuste de rango, no de comportamiento. |
 | 2026-12-21 | V1, V2, V3, V4, V6, V7, V8, V14, V15, V17, V18 cambian; V19, V20, V21, V22, V23 se añaden; V5, V9–V13 y V16 sin cambio | La pestaña listaba y reproducía los tests de aceptación (`L`, `DA`, `V`) con sus pasos y su docstring, con grabaciones precalculadas y resultado de `junit.xml` o `green.txt`. | La pestaña lista, busca, ejecuta y reproduce los 32 escenarios ABM (`E00`–`E22`, `E24`–`E28`, `E-DF`, `E40`–`E42`) desde `catalog.yaml`, los JSON y los tres ficheros de tests de `mal-core` (como checks). Cada escenario se ejecuta en vivo con «Run scenario»; el resultado es el de la última ejecución, y el check que falla se muestra con su nombre, aserción, valor observado y valor esperado. Los tests de `mal-ui/tests/live` no se listan nunca. | «approved by the author 2026-12-21, in these words: the tests are one thing and the scenarios another; the tab loads the 32 ABM scenarios» |
+| 2026-12-21 | V8, V14, V21, V23 | V8: la barra debía mostrar el control Run scenario y nada más (sin «today»); V14: el texto decía «offers Run scenario» y no citaba los textos del visor; V21: el texto pedía que estuvieran deshabilitados los controles Run de todos los escenarios de la lista; V23: el texto pedía el control deshabilitado y la página lo ocultaba sin workspace. | V8: el control Run scenario está en la columna del visor, no en la barra; la barra muestra id, título, descripción, preparación, lo que implica, lo esperado, lo que hace hoy el sistema («today», después de «Expected»), lo que cierra, referencias de papers, recuentos sembrados, checks declarados, el resultado y los checks fallidos (se quita «and nothing else»). V14: la barra muestra su información y el resultado «not run»; el visor dice «This scenario has no recording yet» y «Press Run scenario to run it»; no se ofrece control de reproducción. V21: con una ejecución en curso se muestra su progreso en la entrada de la lista, la lista no tiene ningún control Run y el control Run del visor queda deshabilitado (cualquiera que sea el escenario que muestre); al terminar vuelve a estar activo. V23: sin espacio de trabajo el control Run se muestra deshabilitado (no oculto) y la página dice que ejecutar un escenario necesita el espacio de trabajo; las grabaciones guardadas se siguen reproduciendo. | «approved by the author 2026-12-21: adjust the plan text to the page; show today» |
 
 Cualquier cambio de capa 1 de L/DA se propondrá aquí como enmienda y esperará al autor.
 Propuestas de enmienda a L/DA: **ninguna por ahora**.

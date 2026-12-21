@@ -83,7 +83,8 @@ SCREEN_OPS = (
     "sidebar_info",                 # () -> dict with keys id, title, description, setup, implies, expected, closes,
                                     #     today, status, reason (None when hidden)
     "failed_checks",                # () -> list[dict] with keys name, assertion, observed, expected: the failed checks
-    "run_state",                    # () -> dict with keys offered, disabled, running: the viewer's Run scenario control
+    "run_state",                    # () -> dict with keys offered, disabled, running, in_sidebar: the viewer's Run scenario
+                                    #     control (in_sidebar True would be a control in the right sidebar)
     "tab_text",                     # () -> str: all the text the tab shows
 )
 
@@ -107,7 +108,6 @@ APP_OPS = (
     "results_snapshot",     # () -> dict: id -> stored result, for every scenario
     "run_progress",         # (id) -> str | None: the progress shown for a scenario, None when it does not run
     "run_control",          # () -> dict with keys shown, disabled: the Run scenario control of the viewer
-    "run_controls",         # () -> dict[str, bool]: id -> disabled, for the Run scenario control of every scenario
     "page_notice",          # () -> str | None: the text that says a run needs the workspace, or None
     "play_stored",          # (id) -> list[int]: plays the stored recording through; the frames shown, in order
 )
