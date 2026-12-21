@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Phase timing of the live-scenario drivers (off unless ``MAL_UI_TIMING=1``).
+"""Phase timing of the live-test drivers (off unless ``MAL_UI_TIMING=1``).
 
 ``with timed("name"):`` accumulates the wall time and the count of a phase; ``report()`` prints the totals at exit,
 per phase and per test (the test is read from ``PYTEST_CURRENT_TEST``). Changes no behaviour: it only measures.

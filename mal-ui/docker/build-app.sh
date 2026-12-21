@@ -5,7 +5,7 @@
 #   3) libreria C de la ABI (libmal_abm_state_capi.so)
 #   4) binario de la app (cargo build --release)
 #   5) Python embebido de la app (mal-ui/release/stage-python.sh) en /cache/python-staging/py (un subdirectorio del volumen: el script borra su destino). El
-#      driver de la UI lo coloca en la carpeta de recursos del binario solo en los escenarios que lo piden (real_ui.py,
+#      driver de la UI lo coloca en la carpeta de recursos del binario solo en las pruebas que lo piden (real_ui.py,
 #      use_embedded_python): DA10 prueba la app sin Python embebido, DA14-DA16 con él.
 # Uso: docker/run.sh /work/mal-ui/docker/build-app.sh [python|frontend|abi|app|embedded]   (sin argumento: todo)
 set -eu

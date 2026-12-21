@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MIT
 """Red check of the live-simulation harness (plan abm-en-directo, "Red harness").
 
-Runs every scenario against the empty SUT and requires that ALL of them fail, each with the
+Runs every test against the empty SUT and requires that ALL of them fail, each with the
 empty SUT's NotImplementedError (behaviour missing), not with any other error (misconfiguration,
-a typo in the DSL, a missing import). Scenarios that pass must be listed in green.txt.
+a typo in the DSL, a missing import). Tests that pass must be listed in green.txt.
 Exit 0 only if that holds. Run:  uv run --no-project --with pytest python mal-ui/tests/live/red_check.py
 """
 import subprocess

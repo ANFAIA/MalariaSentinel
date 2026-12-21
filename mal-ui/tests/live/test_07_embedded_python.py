@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
-"""Scenarios DA14-DA16 of the plan mal-ui-datos (docs/plans/completed/mal-ui-datos.md, section 2, addition of
+"""Acceptance tests DA14-DA16 of the plan mal-ui-datos (docs/plans/completed/mal-ui-datos.md, section 2, addition of
 2026-12-18): the application runs its embedded Python and keeps its data in a folder of the user.
 
-The scenario IDs are in the test names; the scenario texts (layer 1) are in the docstrings. All are [UI]: they run
+The test IDs are in the test names; the test texts (layer 1) are in the docstrings. All are [UI]: they run
 against the installed application in the Linux container (tauri-driver). NOT EXECUTED YET: the container needs the
 embedded Python staged for Linux arm64 (mal-ui/README.md, section Release) and Docker was closed when they were written.
 The region data are present and valid (as DA13), so no test needs the network.

@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MIT
-"""Scenarios L47 and L49-L55 of the plan abm-en-directo, Grupo I (extension approved by the author on 2026-12-14:
+"""Acceptance tests L47 and L49-L55 of the plan abm-en-directo, Grupo I (extension approved by the author on 2026-12-14:
 completeness of the editing). L48 (the filter of the panel) is a unit test of the frontend, in
 `frontend/src/constants-panel.test.ts`.
 
-The scenario ID is in the test name; the scenario text is in the docstring. Scenarios L1-L46 are in the other files,
+The test ID is in the test name; the test text is in the docstring. Tests L1-L46 are in the other files,
 and nothing in those files changed for this extension.
 """
 import pytest

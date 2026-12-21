@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""One run of the engine in its own process, by one of the two routes (plan abm-en-directo, scenario L1).
+"""One run of the engine in its own process, by one of the two routes (plan abm-en-directo, test L1).
 
 Run as ``python engine_worker.py previous|embedded|cells`` with the options of the DSL as JSON on stdin; prints one
 JSON line on stdout: the daily series ``[{day, adults, eggs, larvae, pupae, people_by_state}, ...]``, or for ``cells``
@@ -24,7 +24,7 @@ import tempfile
 from pathlib import Path
 
 # the engine reads the real data where the container mounts it (MAL_UI_DATA_SRC, read-only): the data root of the
-# application is NOT imposed on every scenario (a data scenario needs a writable root of its own)
+# application is NOT imposed on every test (a data test needs a writable root of its own)
 DATA_ROOT = Path(os.environ.get("MAL_UI_DATA_ROOT") or os.environ.get("MAL_UI_DATA_SRC")
                  or Path.home() / ".cache" / "malariasentinel" / "data")
 ABM_DIR = Path(__file__).resolve().parents[3] / "mal-core" / "src" / "mal_core" / "abm"
@@ -141,7 +141,7 @@ def embedded_route(config: dict, days: int) -> list[dict]:
 
 def cells_route(config: dict, days: int) -> list[list]:
     """The density grid of the engine after `days` (the adults of every cell, `read_density_grid`): the reference of
-    the per-cell scenarios (L18), run through the C ABI like the application."""
+    the per-cell tests (L18), run through the C ABI like the application."""
     abi = CAbi(capi_library())
     made = abi.create(config)
     if not made["ok"]:

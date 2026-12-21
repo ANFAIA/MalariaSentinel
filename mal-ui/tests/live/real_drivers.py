@@ -2,8 +2,8 @@
 """Layer 3: the real drivers, added one operation at a time by the green loop (plan abm-en-directo).
 
 ``composite_sut`` gives each driver the real operation when it exists and the ``EmptyDriver``
-(empty SUT) otherwise, so a scenario whose behaviour is still missing keeps failing with
-"empty SUT". Wiring only: no scenario behaviour lives here that the SUT does not have.
+(empty SUT) otherwise, so a test whose behaviour is still missing keeps failing with
+"empty SUT". Wiring only: no test behaviour lives here that the SUT does not have.
 
 * ``PartialHostDriver``: operations of the engine level that need no engine. ``region_size`` reads the
   catalogue (``mal_commonlib.aoi``: bbox and resolution) and returns the grid the engine builds
@@ -38,7 +38,7 @@ class PartialHostDriver:
 
 
 class ViewDriver:
-    """The view logic through a long-lived ``node`` process (one per driver, so one per scenario)."""
+    """The view logic through a long-lived ``node`` process (one per driver, so one per test)."""
 
     def __init__(self) -> None:
         self._proc = subprocess.Popen(

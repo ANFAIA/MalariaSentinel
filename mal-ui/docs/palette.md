@@ -156,7 +156,7 @@ oscura para que el macho y el anillo blanco se vean en tema claro y oscuro.
 
 - **GIF del CLI** (`malariasim abm --gif`): su paleta vive en `mal-core/src/mal_core/abm/src/viz.cpp` y `viz_tx.cpp`
   (viridis para la densidad, colores propios). No se cambió; si quieres unificarla, esta paleta es la referencia.
-- Los escenarios [UI] (L1–L55, DA1–DA13) y sus selectores no se han tocado ni ejecutado.
+- Las pruebas [UI] (L1–L55, DA1–DA13) y sus selectores no se han tocado ni ejecutado.
 
 ## 9. Imágenes de revisión
 

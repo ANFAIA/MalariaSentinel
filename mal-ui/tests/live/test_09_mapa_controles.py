@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Scenarios L62-L68 of the plan abm-en-directo (Grupo K: the map is moved by the wheel, the drag and the keys). The text is
+"""Acceptance tests L62-L68 of the plan abm-en-directo (Grupo K: the map is moved by the wheel, the drag and the keys). The text is
 in each docstring; the plan (section 2, Grupo K) holds the same text.
 
 Each test is [UI]: it needs the built app and its scale driver (dsl_escala.escala_driver), which runs in the container.

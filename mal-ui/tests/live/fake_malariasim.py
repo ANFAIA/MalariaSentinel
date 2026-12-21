@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""A test double of `malariasim` for the data scenarios DA2-DA11 (plan mal-ui-datos, section 4).
+"""A test double of `malariasim` for the data acceptance tests DA2-DA11 (plan mal-ui-datos, section 4).
 
 The application runs it as `<workspace>/.venv/bin/malariasim download|ingest ...` with the workspace as its current
 directory. It imitates the two commands the app runs, and the contract of `download` that the app reads (plan AC,

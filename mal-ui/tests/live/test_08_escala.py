@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Scenarios L56-L61 of the plan abm-en-directo (Grupo J: scale and distances). The text is in each docstring.
+"""Acceptance tests L56-L61 of the plan abm-en-directo (Grupo J: scale and distances). The text is in each docstring.
 
 Each test is [UI]: it needs the built app and its scale driver (dsl_escala.escala_driver), which runs in the container.
 On the host they are red for ScaleDriverPending, which names the missing driver.

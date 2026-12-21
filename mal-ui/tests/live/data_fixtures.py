@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Workspaces of the data scenarios (plan mal-ui-datos, section 4): a folder with `.venv/bin/malariasim`, which is the
+"""Workspaces of the data acceptance tests (plan mal-ui-datos, section 4): a folder with `.venv/bin/malariasim`, which is the
 fake of `fake_malariasim.py`, and the catalogue of regions the application checks the region against.
 
 Used by the `[UI]` driver inside the container (the application reads the folders there) and by the host checks. Pure

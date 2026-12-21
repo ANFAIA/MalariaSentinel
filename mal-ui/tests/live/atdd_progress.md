@@ -5,8 +5,8 @@ Plan: `docs/plans/completed/abm-en-directo.md` (layer 1 frozen, tag `atdd-layer1
 ## Red harness (2026-12-13)
 
 - Layer 2 (DSL): `dsl.py`. Layer 3 (drivers and empty SUT): `drivers.py`, wired in `conftest.py`.
-- 46 scenarios (L1-L46) mirrored in `test_01…03_*.py`: ID in the test name, Gherkin in the docstring.
-  Parametrised scenarios (L2, L5, L12, L13, L35) expand to 55 tests.
+- 46 acceptance tests (L1-L46) mirrored in `test_01…03_*.py`: ID in the test name, Gherkin in the docstring.
+  Parametrised tests (L2, L5, L12, L13, L35) expand to 55 tests.
 - `uv run --no-project --with pytest python mal-ui/tests/live/red_check.py` -> all 55 red, each with the
   empty SUT's `NotImplementedError`.
 
@@ -18,10 +18,10 @@ Resolved: amendment approved 2026-12-13 (one action = one change).
 
 ## Green loop
 
-Rules: one scenario at a time; add only what it needs; never edit layers 1-3 to make a test pass.
+Rules: one test at a time; add only what it needs; never edit layers 1-3 to make a test pass.
 Order per the phases of the plan (P0 data -> F-1 spike -> F0a/F0b -> F1 ...). Green so far: L1 (`[host]`, F0b); L2 (`[host]`, F1 backend); L17, L19, L20, L21, L27 (`[vista]`) (`green.txt`).
 
-### [vista] scenarios green (2026-12-13)
+### [vista] tests green (2026-12-13)
 
 - Logic: `mal-ui/frontend/src/view.ts` (pure TypeScript, no DOM) with `node:test` unit tests
   (`npm test`, `npm run typecheck` in `mal-ui/frontend`; Node runs `.ts` natively, `tsc` only type-checks).
@@ -35,7 +35,7 @@ Order per the phases of the plan (P0 data -> F-1 spike -> F0a/F0b -> F1 ...). Gr
 No blockers; 8 majors, all fixed in layers 2-3 (layer 1 untouched):
 domain reasons instead of engine codes; tests reach drivers only through the DSL; vacuous assertions
 (`then_listed`, `then_state_can_be_read`, `then_equal_series`, `then_equal_cells`, `then_not_listed`) made able to fail;
-L8 reads the day after the pause is taken; L35 observes "pausing"; `[vista]` scenarios run against their own driver;
+L8 reads the day after the pause is taken; L35 observes "pausing"; `[vista]` tests run against their own driver;
 `EmptyDriver` rejects undeclared operations; `red_check.py` also checks the contract statically.
 Three amendments to layer 1 (L1, L37, L42) were approved by the author and recorded in section 8 of the plan.
 
@@ -122,7 +122,7 @@ parametrised). Frontend `npm test`: 42 pass. `cargo test` in `mal-ui/src-tauri`:
   The page shows day 30, so `s["day"] == 3` can never hold: typo in layer 1/2 (`day=3` should be `day=30`).
 - L45: the Given cannot be established. In the reference run (accra-coastal-test, seed 20261117, no transmission, 1 thread)
   the adults are 125, 103, 79, 59, 47, 43, 37, 29, 29, 27, 24, 19 for days 1-12: they never grow on day 4, so no limit makes the
-  engine fail during day 4 (a limit below 125 fails on day 1). The scenario needs other options (seed, region or transmission)
+  engine fail during day 4 (a limit below 125 fails on day 1). The test needs other options (seed, region or transmission)
   in layer 1/2, or a different definition of the failing day.
 
 ## F5 edits (2026-12-14): L34, L35, L37, L44 green, level [UI]
@@ -140,8 +140,8 @@ parametrised). Frontend `npm test`: 42 pass. `cargo test` in `mal-ui/src-tauri`:
 ### Blocked (change control, not changed)
 
 - L36 and L42 (its rejection): the engine accepts `male_daily_survival = 1.7` (`change_constant` only refuses negative
-  values of some constants), so the scenario's rejection cannot happen. Needs a range rule in the engine or a change of the
-  scenario (plan section 8).
+  values of some constants), so the test's rejection cannot happen. Needs a range rule in the engine or a change of the
+  test (plan section 8).
 - L46: the population limit from the reference run after day 3 (79 adults) is below the population of day 1 (125 adults),
   so the engine fails on day 1 and the live simulation never reaches day 3. Needs other options or a limit rule (section 8).
 - L38, L39, L40, L41, L43: need the individuals list and zoom of F4 (merged into this branch), and the breeding pool add (L41).
@@ -158,7 +158,7 @@ parametrised). Frontend `npm test`: 42 pass. `cargo test` in `mal-ui/src-tauri`:
 - Full list, container, after the last change: 31 passed (`L1 ... L27` with L18, L22-L26), 15m53s. L1 and L4 need the
   pybind module `mal_abm_state`: `malariasim abm --compile` in the container (the cache of a new worktree lacks it).
 - `[vista]` L19-L21 and L27: `npm test` in `mal-ui/frontend` (40 tests).
-- Not done: moving the view (`move_view`) at UI level (no [UI] scenario uses it; L19 is [vista]).
+- Not done: moving the view (`move_view`) at UI level (no [UI] test uses it; L19 is [vista]).
 
 ## F5b edits (2026-12-14): L38, L39, L40, L41 green, level [UI]
 
@@ -183,7 +183,7 @@ parametrised). Frontend `npm test`: 42 pass. `cargo test` in `mal-ui/src-tauri`:
 
 - Engine rule (`state_constants.cpp`, `change_constant`): a value outside [0, 1] for a `*daily_survival` constant is
   refused with WRONG_VALUE and the configuration stays as it was. This is a rule of the state core, not a change of the
-  scenario. Prueba C++: `StateCapi.ADailySurvivalOutsideZeroAndOneIsRefusedAndTheConstantsStay` (passes; the ABI library
+  test. Prueba C++: `StateCapi.ADailySurvivalOutsideZeroAndOneIsRefusedAndTheConstantsStay` (passes; the ABI library
   rebuilt in the container).
 - Container: L36 and L42 pass (2 passed, 130 s).
 - Green list now: L1-L38-L42 except L43 (blocked, see the section above); L45 and L46 untouched (known blocked).
@@ -235,7 +235,7 @@ parametrised). Frontend `npm test`: 42 pass. `cargo test` in `mal-ui/src-tauri`:
 - Goldfish review of the amendment (egm-comprehension, diff of the amendment only): verdict "corregir". Not applied:
   it touches the approved Gherkin, which needs the author's decision. Proposal for the author:
   (a) L45 and L46 state seed 20261117, region accra-coastal-test and adult mosquitoes; "uniform seeding" and
-  "population limit" defined in section 1 or in the scenario's note;
+  "population limit" defined in section 1 or in the test's note;
   (b) "more mosquitoes after day 4" says more than what (than the day-3 maximum), made explicit in the Given;
   (c) "daily series" defined as the population series of the page (one point per completed day);
   (d) "cell (4, 6)" with coordinates (row, column, base 0, section 3 of the plan).
@@ -250,7 +250,7 @@ parametrised). Frontend `npm test`: 42 pass. `cargo test` in `mal-ui/src-tauri`:
   person (state, move). `plan_edit` unit tests: `cargo test` 23 + 9 + 2 pass in the container.
 - Frontend: `constants-panel.ts`, `entity-editor.ts`, `constants-meta.ts` generated by `mal-ui/tools/gen_constants_meta.py`.
   `npm test` 95 pass (L48 included).
-- Scenarios: L47 [host] and L49-L55 [UI]: `run-tests.sh -k "L47 or L49 or ... or L55"`, 8 passed (last run).
+- Tests: L47 [host] and L49-L55 [UI]: `run-tests.sh -k "L47 or L49 or ... or L55"`, 8 passed (last run).
   The amendments of L47 and L54 are proposals pending the author's confirmation (plan section 8).
 - Open from the Goldfish review (egm-comprehension, 2026-12-14): L55 checks one constant, not all; L51/L55 check input and
   button together; the cell helper `find_cell_with_mosquitoes` (existing, unchanged) filters by persons, so L52 may pick a

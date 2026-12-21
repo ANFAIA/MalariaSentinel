@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
-"""Scenarios L14-L33 of the plan abm-en-directo (docs/plans/completed/abm-en-directo.md).
+"""Acceptance tests L14-L33 of the plan abm-en-directo (docs/plans/completed/abm-en-directo.md).
 
-The scenario ID is in the test name; the scenario text (layer 1, frozen) is in the docstring.
-Level [vista] scenarios run against the view logic alone (``w.view``) in the green loop.
+The test ID is in the test name; the test text (layer 1, frozen) is in the docstring.
+Level [vista] tests run against the view logic alone (``w.view``) in the green loop.
 """
 import pytest
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Vocabulary of the scenarios DA14-DA16 (plan mal-ui-datos, section 2, addition of 2026-12-18). Built on the
+"""Vocabulary of the acceptance tests DA14-DA16 (plan mal-ui-datos, section 2, addition of 2026-12-18). Built on the
 vocabulary of dsl.py (the same world `w`); the driver helpers are in real_ui_embedded.py.
 """
 import time
@@ -23,7 +23,7 @@ def then_data_screen_asks_for_no_folder(w):
 
 
 def given_user_data_root(w):
-    """A data root of the user, empty; the data of the scenario go there."""
+    """A data root of the user, empty; the data of the test go there."""
     root = embedded.user_data_root(w.ui)
     w.memo["data_root"] = root
     return root
@@ -40,14 +40,14 @@ def then_region_is_ready_in(w, root, region):
 
 
 def when_open_simulation_of(w, region):
-    """The live simulation of the region is launched with the defaults of the form (the scenario checks its day 0)."""
+    """The live simulation of the region is launched with the defaults of the form (the test checks its day 0)."""
     embedded.ensure_region_for_default_root(region)   # the region's data, where the application looks by default
     w.ui.open_simulation_screen()   # the launch form is on the simulation screen (the application starts on the data one)
     when_launch(w, given_options(w, region=region))
 
 
 def then_steps_ran(w, order):
-    """The job's steps, in order. Overrides dsl.then_steps_ran for these scenarios: the job starts after the press, so
+    """The job's steps, in order. Overrides dsl.then_steps_ran for these tests: the job starts after the press, so
     the steps are read once it has started (not at once, while the screen is still idle)."""
     end = time.monotonic() + DATA_START_S
     while w.ui.data_job_state() is None or w.ui.data_job_state()["state"] == "idle":
@@ -68,5 +68,5 @@ def then_job_state_is(w, state, within=60):
 
 
 def then_no_error_shown(w):
-    """No error on the page; a shown error names its reason (for the report of the scenario)."""
+    """No error on the page; a shown error names its reason (for the report of the test)."""
     assert not w.ui.error_shown(), f"the page shows an error: {w.ui.reason()!r}"

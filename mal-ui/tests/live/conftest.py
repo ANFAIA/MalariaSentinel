@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Fixtures of the live-simulation scenarios. The red harness wires the empty SUT."""
+"""Fixtures of the live-simulation acceptance tests. The red harness wires the empty SUT."""
 import sys
 from pathlib import Path
 
@@ -12,7 +12,7 @@ from dsl import World  # noqa: E402
 from real_host import wire_real_host  # noqa: E402
 
 
-# driver_checks verify the real UI driver against a fixture page, in the container (see its README): not scenarios
+# driver_checks verify the real UI driver against a fixture page, in the container (see its README): not acceptance tests
 collect_ignore = ["driver_checks", "fixtures"]
 
 
@@ -23,7 +23,7 @@ def pytest_configure(config):
 
 @pytest.fixture
 def w():
-    """The world of one scenario. Real operations where they exist, the empty SUT for the rest."""
+    """The world of one acceptance test. Real operations where they exist, the empty SUT for the rest."""
     sut = wire_real_host(composite_sut())
     yield World(sut=sut)
     close_sut(sut)

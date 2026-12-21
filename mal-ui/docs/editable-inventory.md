@@ -39,10 +39,10 @@ muestra las 439 con su sección, su unidad, su tipo y su motivo.
 Columnas: la ruta del motor (la del YAML); el tipo que da `read_constants`; el valor del YAML; la unidad y la
 descripción (del comentario del YAML, generadas por `mal-ui/tools/gen_constants_meta.py` a `mal-ui/frontend/src/constants-meta.ts`);
 el rango declarado; si la ABI la devuelve; si se puede editar en directo y por qué no; si está en el panel; y los
-escenarios que la cubren. Las filas que son valores dentro de una tabla (`species.<fila>.weights.*`, `.pref.*`) dicen
+pruebas que la cubren. Las filas que son valores dentro de una tabla (`species.<fila>.weights.*`, `.pref.*`) dicen
 en qué tabla están.
 
-| constante | tipo | valor en el YAML | unidad | rango declarado | descripción (comentario del YAML) | ¿la ABI la devuelve? | ¿editable en directo? | motivo si no | ¿en el panel nuevo? | escenarios |
+| constante | tipo | valor en el YAML | unidad | rango declarado | descripción (comentario del YAML) | ¿la ABI la devuelve? | ¿editable en directo? | motivo si no | ¿en el panel nuevo? | pruebas |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `adults.daily_mort_basal` | number | 0.87 | prob/día | — | supervivencia basal diaria (nombre histórico `mort` | sí | sí | — | sí | L47 |
 | `adults.mort_cap` | number | 0.93 | fracción | 0 a 1 (fracción) | cota superior del clamp de p_d (supervivencia) | sí | sí | — | sí | L47 |
@@ -489,7 +489,7 @@ en qué tabla están.
 Lo que el motor admite (`mal-core/src/mal_core/abm/src/state_entities.cpp`: `add_entity`, `edit_entity`,
 `remove_entity`). "Antes" es la interfaz al empezar este trabajo; "Después" es lo que deja el Grupo I.
 
-| entidad | campo | ¿el motor lo edita? | antes en la interfaz | después en la interfaz | escenario / prueba |
+| entidad | campo | ¿el motor lo edita? | antes en la interfaz | después en la interfaz | prueba |
 |---|---|---|---|---|---|
 | mosquito | `id`, `sex` | no (inmutables; `sex` solo al añadir) | no | no | — |
 | mosquito | `pos_x_m`, `pos_y_m` (posición) | sí (edición y adición) | solo al añadir (con el ratón) | editar: fracción de la celda (`position`) | `entity-editor.test.ts` |
