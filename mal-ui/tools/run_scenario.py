@@ -93,9 +93,12 @@ def load_listener_class() -> Any:
 
 
 def resolve_src(arg: str | None) -> Path | None:
-    """--src, else ``$MAL_UI_DATA_SRC/accra-coastal-test``, else None (the generator's own default)."""
+    """--src, else ``$MAL_SYNTHETIC_SRC``, else ``$MAL_UI_DATA_SRC/accra-coastal-test``, else None (the generator's own default)."""
     if arg:
         return Path(arg).expanduser().resolve()
+    synthetic = os.environ.get("MAL_SYNTHETIC_SRC")
+    if synthetic:
+        return Path(synthetic).expanduser().resolve()
     env = os.environ.get("MAL_UI_DATA_SRC")
     if env:
         return (Path(env).expanduser() / "accra-coastal-test").resolve()

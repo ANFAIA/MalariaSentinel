@@ -19,6 +19,8 @@ exec docker run --rm --platform linux/arm64 \
   -v "$CACHE/venv":/cache/venv \
   -v "${MAL_UI_DATA_HOST:-$HOME/.cache/malariasentinel/data}":/data:ro \
   -e MAL_UI_DATA_SRC=/data \
+  -v "${MAL_UI_SCENARIO_SRC:-$HOME/.cache/malariasentinel/scenario-src}":/scenario-src:ro \
+  -e MAL_SYNTHETIC_SRC=/scenario-src/accra-coastal-test \
   -e UV_CACHE_DIR=/cache/uv-cache -e UV_PYTHON_INSTALL_DIR=/cache/uv-python -e UV_PROJECT_ENVIRONMENT=/cache/venv \
   -e MAL_UI_ENGINE_PYTHON=/cache/venv/bin/python \
   -e CARGO_TARGET_DIR=/cache/cargo-target -e CMAKE_BUILD_DIR=/cache/cmake-build \
