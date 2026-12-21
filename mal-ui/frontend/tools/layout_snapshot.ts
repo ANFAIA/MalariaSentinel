@@ -20,7 +20,16 @@ if (!existsSync(join(dist, "main.js"))) throw new Error("dist/ is missing: run n
 const chrome = process.env["CHROME"] ?? (existsSync("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
   ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "google-chrome");
 
-const recording = JSON.parse(readFileSync(recordingPath, "utf8")) as { id: string };
+interface Rec { id: string; frames: { census?: { cells: { cell: [number, number]; m?: unknown[] }[] } }[] }
+const recording = JSON.parse(readFileSync(recordingPath, "utf8")) as Rec;
+/** The cell of the last frame's census that holds the most mosquitoes (null when the recording holds no individuals). */
+function firstCensusCell(r: Rec): [number, number] | null {
+  const cells = r.frames[r.frames.length - 1]?.census?.cells ?? [];
+  let best: [number, number] | null = null;
+  let most = -1;
+  for (const c of cells) if ((c.m?.length ?? 0) > most) { most = c.m?.length ?? 0; best = c.cell; }
+  return best;
+}
 const site = mkdtempSync(join(tmpdir(), "mal-layout-"));
 cpSync(dist, site, { recursive: true });
 mkdirSync(join(site, "scenarios", "recordings"), { recursive: true });
@@ -106,6 +115,25 @@ for (const width of widths) {
   const ok = m.scrollWidth <= m.clientWidth && m.appHeaders === 0;
   failed ||= !ok;
   console.log(`${width}px ${ok ? "ok" : "FAIL"} ${JSON.stringify(m)}`);
+  // the zoom on one cell that holds individuals (a recording of format 2): the list and the sample note must be there
+  const cell = firstCensusCell(recording);
+  if (cell !== null) {
+    await evaluate(`(() => {
+      document.querySelector('#scenarios-app [aria-label="show whole map"]').click();
+      const key = () => { const e = new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true, cancelable: true });
+        document.querySelector('#scenarios-app [role="gridcell"][data-row="${cell[0]}"][data-col="${cell[1]}"]').dispatchEvent(e); };
+      key(); key(); })()`);
+    await sleep(800);
+    const z = await evaluate(`(() => { const s = document.querySelector('#scenarios-app section[aria-label="individuals"]');
+      const n = document.querySelector('#scenarios-app [aria-label="sample note"]');
+      return { individuals: s ? s.querySelectorAll('li[data-kind]').length : 0, note: n ? n.textContent : null,
+        scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth }; })()`);
+    const shotZ = await send("Page.captureScreenshot", { format: "png" });
+    writeFileSync(join(outDir, `scenarios-${width}-zoom.png`), Buffer.from(shotZ.result.data, "base64"));
+    const zok = z.individuals > 0 && z.scrollWidth <= z.clientWidth;
+    failed ||= !zok;
+    console.log(`${width}px zoom on cell ${cell} ${zok ? "ok" : "FAIL"} ${JSON.stringify(z)}`);
+  }
 }
 ws.close();
 proc.kill();

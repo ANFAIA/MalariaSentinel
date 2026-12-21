@@ -113,7 +113,7 @@ def write_stored_run(overlay: Path, id_: str, frames: int = STORED_FRAMES, statu
               "generated": "2026-01-01T00:00:00Z", "duration_s": 1.0, "checks": [], "failed": []}
     (folder / "result.json").write_text(json.dumps(result))
     (folder / f"{id_}.recording.json").write_text(json.dumps(
-        {"id": id_, "version": 1, "frames": [_frame(n, frames) for n in range(1, frames + 1)]}))
+        {"id": id_, "version": 2, "frames": [_frame(n, frames) for n in range(1, frames + 1)]}))
 
 
 def read_result(overlay: Path, id_: str) -> dict | None:

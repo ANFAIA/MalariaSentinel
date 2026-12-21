@@ -28,7 +28,7 @@ function frame(i: number, total: number, rows = 3, cols = 3): SimUpdate {
 }
 
 function recording(n: number): Recording {
-  return { id: "test-run", version: 1, frames: Array.from({ length: n }, (_, i) => frame(i, n)) };
+  return { id: "test-run", version: 2, frames: Array.from({ length: n }, (_, i) => frame(i, n)) };
 }
 
 /** A fake interval clock: `fire()` runs every active interval once. */
@@ -278,7 +278,8 @@ test("parseRecording: accepts the full and the compact form alike", () => {
 test("parseRecording: throws a clear message on each invalid shape", () => {
   const valid = JSON.parse(JSON.stringify(compactRecording(recording(3))));
   assert.throws(() => parseRecording(null), /must be a JSON object/);
-  assert.throws(() => parseRecording({ ...valid, version: 2 }), /unsupported recording version 2/);
+  assert.throws(() => parseRecording({ ...valid, version: 3 }), /unsupported recording version 3/);
+  assert.throws(() => parseRecording({ ...valid, version: 1 }), /older version of the recorder.*run the scenario again/);
   assert.throws(() => parseRecording({ ...valid, frames: {} }), /frames must be a non-empty array/);
   assert.throws(() => parseRecording({ ...valid, frames: [] }), /frames must be a non-empty array/);
   assert.throws(() => parseRecording({ ...valid, frames: [null] }), /frame 0 is not an object/);

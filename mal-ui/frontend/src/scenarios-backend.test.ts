@@ -16,7 +16,7 @@ const entry = (id: string, over: Partial<ScenarioEntry> = {}): ScenarioEntry => 
 
 /** A recording the parser accepts: `frames` frames (the screen does not read them here). */
 const recordingJson = (id: string, frames: number): unknown => ({
-  id, version: 1,
+  id, version: 2,
   frames: Array.from({ length: frames }, (_, day) => ({
     state: "running", day, days_total: frames, summary: {}, map: { rows: 0, cols: 0, cells: [] }, history: [],
   })),

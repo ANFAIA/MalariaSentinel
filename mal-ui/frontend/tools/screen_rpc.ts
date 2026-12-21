@@ -115,7 +115,7 @@ function viewerOf(doc: Document): Element {
 function load(entries: ScenarioEntry[], frames: Record<string, number>): Promise<null> {
   catalogue = entries;
   recordings = Object.entries(frames).map(([id, total]) => ({
-    id, version: 1, frames: Array.from({ length: total }, (_, i) => frame(i + 1, total)),
+    id, version: 2, frames: Array.from({ length: total }, (_, i) => frame(i + 1, total)),
   }));
   page = mountPage();
   return settle();

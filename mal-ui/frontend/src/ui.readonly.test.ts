@@ -30,7 +30,7 @@ function frame(i: number, total: number): SimUpdate {
 }
 
 function recording(n: number): Recording {
-  return { id: "R-readonly", version: 1, frames: Array.from({ length: n }, (_, i) => frame(i, n)) };
+  return { id: "R-readonly", version: 2, frames: Array.from({ length: n }, (_, i) => frame(i, n)) };
 }
 
 function pageDocument(): Document {

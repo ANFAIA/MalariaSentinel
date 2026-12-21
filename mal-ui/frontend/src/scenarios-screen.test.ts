@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseHTML } from "linkedom";
 import type { MapCell, SimUpdate, Summary } from "./backend.ts";
-import type { Recording } from "./replay.ts";
+import { parseRecording, type Recording } from "./replay.ts";
 import {
   FetchScenarioSource, filterScenarios, mountScenariosScreen, StaticScenarioSource, type RunAvailability, type RunEvent,
   type RunReply, type ScenarioCheck, type ScenarioEntry, type ScenarioRefresh, type ScenarioScreen, type ScenarioSource,
@@ -34,7 +34,7 @@ function frame(i: number, total: number): SimUpdate {
 }
 
 function recording(id: string, n: number): Recording {
-  return { id, version: 1, frames: Array.from({ length: n }, (_, i) => frame(i, n)) };
+  return { id, version: 2, frames: Array.from({ length: n }, (_, i) => frame(i, n)) };
 }
 
 /** A declared check of the catalogue (an expectation of the scenario's spec). */
@@ -400,7 +400,7 @@ test("viewer: at the first step stepping back is not offered; at the last step s
 });
 
 test("viewer: a recording with no frame says that the run recorded no frames; no replay control", async () => {
-  const p = page(new StaticScenarioSource(CATALOGUE, [{ id: "E12", version: 1, frames: [] }]));
+  const p = page(new StaticScenarioSource(CATALOGUE, [{ id: "E12", version: 2, frames: [] }]));
   await p.settle();
   await open(p, "E12");
   const note = p.q('[aria-label="scenario viewer"] p.empty');
@@ -791,6 +791,21 @@ test("run: a launch that is refused shows the reason in the alert", async () => 
   assert.equal(isHidden(alert), false);
   assert.equal(alert.textContent, "a run is already active");
   assert.equal(runButton(p).hasAttribute("disabled"), false);
+});
+
+test("viewer: a recording of an older format says so and asks to run the scenario again", async () => {
+  class OldRecordings extends StaticScenarioSource {
+    override async recording(): Promise<Recording | null> {
+      return parseRecording({ id: "E00", version: 1, frames: [] });
+    }
+  }
+  const p = page(new OldRecordings(CATALOGUE, []));
+  await p.settle();
+  await open(p, "E00");
+  const empty = p.all('section[aria-label="scenario viewer"] p.empty')[0];
+  assert.match(empty?.textContent ?? "", /could not be loaded.*older version of the recorder.*run the scenario again/);
+  assert.equal(isHidden(empty as HTMLElement), false);
+  assert.equal(p.doc.querySelector(".viewer-app")?.children.length, 0, "nothing is played");
 });
 
 // --- layout and the status of each check -----------------------------------------------------------------------

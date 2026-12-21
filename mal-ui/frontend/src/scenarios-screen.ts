@@ -514,6 +514,7 @@ export function mountScenariosScreen(
       if (opening !== openings) return;
       noRecording.textContent = `The recording could not be loaded: ${(e as Error).message}`;
       setHidden(noRecording, false);
+      viewingWithoutRecording = true;   // an old or unreadable recording is replaced by running the scenario again
       renderRun();
       return;
     }
