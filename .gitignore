@@ -105,3 +105,6 @@ mal-data-explorer/__marimo__/
 mal-ui/**/gen/schemas/
 mal-ui/**/target/
 mal-ui/frontend/dist/
+# mal-ui scenario recordings: produced on demand by the app, never versioned (the folder keeps its .gitkeep)
+mal-ui/scenarios/recordings/*
+!mal-ui/scenarios/recordings/.gitkeep
