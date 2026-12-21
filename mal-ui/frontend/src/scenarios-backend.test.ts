@@ -1,17 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { TauriScenarioSource, createScenarioSource } from "./scenarios-backend.ts";
-import { FetchScenarioSource, type RunEvent, type ScenarioEntry } from "./scenarios-screen.ts";
+import { FetchScenarioSource, type RunEvent, type ScenarioCheck, type ScenarioEntry } from "./scenarios-screen.ts";
 
 // The Tauri source of the Scenarios tab (scenarios-backend.ts): the bundled catalogue with the overlay of the runs over
 // it, the launch and its events. `invoke` and `listen` are stubbed; the bundled files are stubbed through fetch.
 
 const entry = (id: string, over: Partial<ScenarioEntry> = {}): ScenarioEntry => ({
-  id, title: `title ${id}`, description: `description ${id}`, text: `Scenario ${id}`, steps: [],
-  status: "passed", reason: null, level: "host", has_recording: false, ...over,
+  id, title: `title ${id}`, description: `description ${id}`, setup: "", implies: "", expected: "", closes: "",
+  today: "", executable_today: true, mode: "gate", seed: 1, days: 1, variant: null, variants: [],
+  seeded: { mosquitoes: 0, people: 0, livestock: 0, aquatic: 0 }, paper_refs: [],
+  checks: [{ source: "expectation", name: `check of ${id}`, asserts: "holds" }],
+  status: "passed", reason: null, has_recording: false, ...over,
 });
 
-/** A recording the parser accepts: one frame (the screen does not read it here). */
+/** A recording the parser accepts: `frames` frames (the screen does not read them here). */
 const recordingJson = (id: string, frames: number): unknown => ({
   id, version: 1,
   frames: Array.from({ length: frames }, (_, day) => ({
@@ -19,15 +22,25 @@ const recordingJson = (id: string, frames: number): unknown => ({
   })),
 });
 
-const BUNDLED = [entry("L1"), entry("L2", { status: "not run" }), entry("L3", { has_recording: true })];
+const failedCheck: ScenarioCheck = {
+  source: "test", name: "test_pools_dry_in_season", assertion: "wet pools are zero", observed: 2, expected: 0,
+  message: "2 pools still hold water", node_id: "test_scenarios.py::test_pools_dry_in_season[E2]",
+};
 
-/** Replaces `fetch` for the bundled files of the page: the catalogue, and the recordings L3 and L2 (none for L2). */
+/** The bundled catalogue of the tests: E1 passed, E2 failed (with its failed check), E3 not run and with a recording. */
+const BUNDLED: ScenarioEntry[] = [
+  entry("E1"),
+  entry("E2", { status: "passed", checks: [{ source: "test", name: "test_pools_dry_in_season", asserts: "wet pools fall to zero" }] }),
+  entry("E3", { status: "not run", has_recording: true }),
+];
+
+/** Replaces `fetch` for the bundled files of the page: the catalogue, and the recording of E3 (none for the others). */
 function stubFetch(): () => void {
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (input: string | URL | Request): Promise<Response> => {
     const url = String(input);
     if (url === "scenarios/catalogue.json") return new Response(JSON.stringify({ scenarios: BUNDLED }), { status: 200 });
-    if (url === "scenarios/recordings/L3.json") return new Response(JSON.stringify(recordingJson("L3", 2)), { status: 200 });
+    if (url === "scenarios/recordings/E3.recording.json") return new Response(JSON.stringify(recordingJson("E3", 2)), { status: 200 });
     return new Response("", { status: 404 });
   }) as typeof fetch;
   return () => {
@@ -55,24 +68,47 @@ const OVERLAY = {
   ok: true,
   report: {
     generated: "2026-12-20T10:00:00+00:00",
-    results: { L1: { status: "failed", reason: "assert 1 == 2" } },
+    results: {
+      E2: { status: "failed", reason: "assert 2 == 0: the pools were not dry", duration_s: 3.5, failed: [failedCheck] },
+    },
   },
-  recordings: ["L2"],
+  recordings: ["E3"],
 };
 
-test("the catalogue is the bundled one with the overlay report over each status and reason", async () => {
+test("the catalogue is the bundled one with the overlay's result (status, reason, duration and failed checks) merged in", async () => {
   const restore = stubFetch();
   try {
     const { invoke } = stubInvoke({ scenario_overlay: () => OVERLAY });
     const source = new TauriScenarioSource(invoke, async () => () => undefined);
     const list = await source.catalogue();
-    assert.deepEqual(list.map((e) => e.id), ["L1", "L2", "L3"]);
-    assert.equal(list[0]?.status, "failed", "the overlay's result wins");
-    assert.equal(list[0]?.reason, "assert 1 == 2");
-    assert.equal(list[0]?.title, "title L1", "the rest of the entry is the bundled one");
-    assert.equal(list[1]?.status, "not run", "no overlay result: the bundled status stays");
-    assert.equal(list[1]?.has_recording, true, "a recording in the overlay");
+    assert.deepEqual(list.map((e) => e.id), ["E1", "E2", "E3"]);
+    const failed = list[1];
+    assert.equal(failed?.status, "failed", "the overlay's result wins");
+    assert.equal(failed?.reason, "assert 2 == 0: the pools were not dry");
+    assert.equal(failed?.duration_s, 3.5);
+    assert.deepEqual(failed?.failures, [failedCheck], "the failed checks of the result");
+    assert.deepEqual(failed?.checks, BUNDLED[1]?.checks, "the declared checks of the catalogue are kept");
+    assert.equal(failed?.title, "title E2", "the rest of the entry is the bundled one");
+    assert.equal(list[0]?.status, "passed", "no overlay result: the bundled status stays");
+    assert.equal(list[0]?.failures, undefined, "and no failures");
+    assert.equal(list[0]?.has_recording, false, "no recording in the overlay: the bundled flag stays");
+    assert.equal(list[2]?.status, "not run");
     assert.equal(list[2]?.has_recording, true, "a bundled recording stays");
+  } finally {
+    restore();
+  }
+});
+
+test("a result without failed checks has no failures, and a recording in the overlay marks the entry", async () => {
+  const restore = stubFetch();
+  try {
+    const overlay = { ok: true, report: { results: { E1: { status: "passed", reason: null } } }, recordings: ["E1"] };
+    const { invoke } = stubInvoke({ scenario_overlay: () => overlay });
+    const list = await new TauriScenarioSource(invoke, async () => () => undefined).catalogue();
+    assert.deepEqual(list[0]?.failures, [], "no failed check");
+    assert.equal(list[0]?.reason, null);
+    assert.equal(list[0]?.duration_s, undefined, "no duration when the report has none");
+    assert.equal(list[0]?.has_recording, true, "a recording in the overlay");
   } finally {
     restore();
   }
@@ -83,7 +119,8 @@ test("the catalogue is the bundled one when the overlay cannot be read", async (
   try {
     const { invoke } = stubInvoke({ scenario_overlay: () => { throw new Error("no overlay command"); } });
     const list = await new TauriScenarioSource(invoke, async () => () => undefined).catalogue();
-    assert.deepEqual(list.map((e) => e.status), ["passed", "not run", "passed"]);
+    assert.deepEqual(list.map((e) => e.status), ["passed", "passed", "not run"]);
+    assert.deepEqual(list.map((e) => e.failures), [undefined, undefined, undefined]);
   } finally {
     restore();
   }
@@ -93,12 +130,12 @@ test("a recording is the overlay's when a run wrote one, else the bundled one", 
   const restore = stubFetch();
   try {
     const { invoke } = stubInvoke({
-      scenario_overlay_recording: (args) => ({ ok: true, recording: args?.["id"] === "L2" ? recordingJson("L2", 4) : null }),
+      scenario_overlay_recording: (args) => ({ ok: true, recording: args?.["id"] === "E2" ? recordingJson("E2", 4) : null }),
     });
     const source = new TauriScenarioSource(invoke, async () => () => undefined);
-    assert.equal((await source.recording("L2"))?.frames.length, 4, "the overlay's");
-    assert.equal((await source.recording("L3"))?.frames.length, 2, "the bundled one: the overlay has none");
-    assert.equal(await source.recording("L1"), null, "neither has one");
+    assert.equal((await source.recording("E2"))?.frames.length, 4, "the overlay's");
+    assert.equal((await source.recording("E3"))?.frames.length, 2, "the bundled one: the overlay has none");
+    assert.equal(await source.recording("E1"), null, "neither has one");
   } finally {
     restore();
   }
@@ -107,18 +144,18 @@ test("a recording is the overlay's when a run wrote one, else the bundled one", 
 test("the launch: availability, the reply of a run, and a refused or failed command as a reason", async () => {
   const { invoke } = stubInvoke({
     scenario_run_available: () => ({ ok: true, available: false, reason: "no runner" }),
-    scenario_run: (args) => (args?.["id"] === "L1" ? { ok: true } : { ok: false, reason: "a run is already active" }),
+    scenario_run: (args) => (args?.["id"] === "E1" ? { ok: true } : { ok: false, reason: "a run is already active" }),
   });
   const source = new TauriScenarioSource(invoke, async () => () => undefined);
   assert.deepEqual(await source.runAvailability(), { available: false, reason: "no runner" });
-  assert.deepEqual(await source.run("L1"), { ok: true });
-  assert.deepEqual(await source.run("L2"), { ok: false, reason: "a run is already active" });
+  assert.deepEqual(await source.run("E1"), { ok: true });
+  assert.deepEqual(await source.run("E2"), { ok: false, reason: "a run is already active" });
 
   const broken = new TauriScenarioSource(
     async () => { throw new Error("command scenario_run not found"); },
     async () => () => undefined,
   );
-  assert.deepEqual(await broken.run("L1"), { ok: false, reason: "command scenario_run not found" });
+  assert.deepEqual(await broken.run("E1"), { ok: false, reason: "command scenario_run not found" });
   assert.deepEqual(await broken.runAvailability(), { available: false, reason: "command scenario_run not found" });
 });
 
@@ -136,27 +173,31 @@ test("the run events are passed to the listener, and the stop function ends them
   const stop = source.onRunEvent((e) => seen.push(e));
   await new Promise((r) => setTimeout(r, 0));
   assert.ok(deliver);
-  (deliver as (e: RunEvent) => void)({ id: "L1", state: "running" });
-  (deliver as (e: RunEvent) => void)({ id: "L1", state: "failed", message: "boom" });
-  assert.deepEqual(seen, [{ id: "L1", state: "running" }, { id: "L1", state: "failed", message: "boom" }]);
+  (deliver as (e: RunEvent) => void)({ id: "E1", state: "running" });
+  (deliver as (e: RunEvent) => void)({ id: "E1", state: "failed", message: "boom" });
+  assert.deepEqual(seen, [{ id: "E1", state: "running" }, { id: "E1", state: "failed", message: "boom" }]);
   stop();
   assert.equal(unlistened, 1);
 });
 
-test("refresh reads the scenario again: its overlay result and its recording", async () => {
+test("refresh reads the scenario again: its overlay result, its failed checks and its recording", async () => {
   const restore = stubFetch();
   try {
-    const overlay = { ok: true, report: { results: { L1: { status: "passed", reason: null } } }, recordings: ["L1"] };
+    const overlay = {
+      ok: true,
+      report: { results: { E1: { status: "passed", reason: null } } },
+      recordings: ["E1"],
+    };
     const { invoke } = stubInvoke({
       scenario_overlay: () => overlay,
-      scenario_overlay_recording: (args) => ({ ok: true, recording: args?.["id"] === "L1" ? recordingJson("L1", 3) : null }),
+      scenario_overlay_recording: (args) => ({ ok: true, recording: args?.["id"] === "E1" ? recordingJson("E1", 3) : null }),
     });
     const source = new TauriScenarioSource(invoke, async () => () => undefined);
-    const fresh = await source.refresh("L1");
+    const fresh = await source.refresh("E1");
     assert.equal(fresh?.entry.status, "passed");
     assert.equal(fresh?.entry.has_recording, true);
     assert.equal(fresh?.recording?.frames.length, 3);
-    assert.equal(await source.refresh("NOPE"), null);
+    assert.equal(await source.refresh("E99"), null);
   } finally {
     restore();
   }

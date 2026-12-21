@@ -1,23 +1,57 @@
-// The Scenarios screen (plan docs/plans/in-process/mal-ui-escenarios.md, phase 3): a search, the scenarios as blog entries,
-// and a read-only viewer of a scenario's recorded run (the live page's visualiser, its replay controls, and the test's
-// information beside it). The page is in English. Selectors are in mal-ui/docs/ui-contract.md (the Scenarios section).
+// The Scenarios screen (plan docs/plans/in-process/mal-ui-escenarios.md, phase 3): a search, the scenarios as blog
+// entries, and a read-only viewer of a scenario's recorded run (the live page's visualiser, its replay controls, and the
+// scenario's information beside it). A SCENARIO is one of the 32 ABM behaviour cases; the tab lists scenarios, never the
+// tests of the application. The page is in English. Selectors are in mal-ui/docs/ui-contract.md (the Scenarios section).
 
 import { parseRecording, Player, RecordingBackend, type Recording } from "./replay.ts";
 import { mount, type App } from "./ui.ts";
 
-/** One step of a scenario's text: its keyword (Given, When, Then, And, But) and the rest of its line. */
-export interface ScenarioStep { kind: string; text: string }
+/** Where a check comes from: the expectation of the scenario's spec, or a test of the ABM suite that exercises it. */
+export type ScenarioCheckSource = "expectation" | "test";
 
-/** One scenario of the catalogue: what its test says about itself, and its last result. */
+/**
+ * One CHECK of a scenario. The declared checks of the catalogue carry `asserts` (what the check expects); the checks of
+ * a result carry `assertion`, `observed` and `expected` (what the run found), and `message` for a failure.
+ */
+export interface ScenarioCheck {
+  source: ScenarioCheckSource;
+  name: string;
+  asserts?: string;
+  assertion?: string;
+  status?: string;
+  observed?: unknown;
+  expected?: unknown;
+  message?: string | null;
+  node_id?: string | null;
+}
+
+/** How many individuals of each kind a scenario starts with. */
+export interface ScenarioSeeded { mosquitoes: number; people: number; livestock: number; aquatic: number }
+
+/** One scenario of the catalogue: what its spec says about it, its declared checks, and its last result. */
 export interface ScenarioEntry {
   id: string;
   title: string;
   description: string;
-  text: string;
-  steps: ScenarioStep[];
+  setup: string;
+  implies: string;
+  expected: string;
+  closes: string;
+  today: string;
+  executable_today: boolean;
+  mode: string;
+  seed: number;
+  days: number;
+  variant: string | null;
+  variants: string[];
+  seeded: ScenarioSeeded;
+  paper_refs: string[];
+  checks: ScenarioCheck[];
   status: "passed" | "failed" | "not run";
   reason: string | null;
-  level: string;
+  /** The checks that failed in the last run (empty or absent when none did). */
+  failures?: ScenarioCheck[];
+  duration_s?: number;
   has_recording?: boolean;
 }
 
@@ -95,7 +129,7 @@ function isRecord(v: unknown): v is Record<string, unknown> {
 
 /**
  * The scenarios of the built page: `scenarios/catalogue.json` (a list, or an object with a `scenarios` list) and
- * `scenarios/recordings/<id>.json`, both relative to the page. A recording that does not exist is null.
+ * `scenarios/recordings/<id>.recording.json`, both relative to the page. A recording that does not exist is null.
  */
 export class FetchScenarioSource implements ScenarioSource {
   async catalogue(): Promise<ScenarioEntry[]> {
@@ -111,7 +145,7 @@ export class FetchScenarioSource implements ScenarioSource {
   }
 
   async recording(id: string): Promise<Recording | null> {
-    const res = await fetch(`scenarios/recordings/${encodeURIComponent(id)}.json`);
+    const res = await fetch(`scenarios/recordings/${encodeURIComponent(id)}.recording.json`);
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`recording ${id}: HTTP ${res.status}`);
     return parseRecording(await res.json());
@@ -163,6 +197,16 @@ function setDisabled(node: Element, disabled: boolean): void {
   else node.removeAttribute("disabled");
 }
 
+/** A check's value as text: JSON (`"text"`, `2`, `null`, `[1,2]`). */
+function formatValue(v: unknown): string {
+  return JSON.stringify(v) ?? String(v);
+}
+
+/** "1 failed check", "2 failed checks". */
+function failedNote(n: number): string {
+  return `${n} failed ${n === 1 ? "check" : "checks"}`;
+}
+
 interface OpenRun {
   backend: RecordingBackend;
   app: App;
@@ -194,13 +238,14 @@ export function mountScenariosScreen(
   const list = el(doc, "div", { class: "scenario-list" });
   listPane.append(search, none, loadError, list);
 
-  // --- the viewer: the back button, the replay controls, the page, and the test's information -------
+  // --- the viewer: the back button, the run button, the replay controls, the page, and the scenario's information ----
   const viewPane = el(doc, "section", { "aria-label": "scenario viewer", hidden: "" });
   const back = el(doc, "button", { type: "button", "aria-label": "back to list" }, "Back to list");
   const runButton = el(doc, "button", { type: "button", "aria-label": "run scenario", hidden: "" }, "Run scenario");
   const runStatus = el(doc, "p", { class: "run-status", "aria-label": "run status", "aria-live": "polite", hidden: "" }, "Running…");
   const runNote = el(doc, "p", { class: "run-note", "aria-label": "run unavailable", hidden: "" });
-  const noRecording = el(doc, "p", { class: "empty", hidden: "" }, "This scenario has no recording");
+  const noRecording = el(doc, "p", { class: "empty", hidden: "" }, "This scenario has no recording yet");
+  const runHint = el(doc, "p", { class: "empty", hidden: "" }, "Press Run scenario to run it");
   const playButton = el(doc, "button", { type: "button", "aria-label": "play" }, "Play");
   const pauseButton = el(doc, "button", { type: "button", "aria-label": "pause playback" }, "Pause");
   const backStep = el(doc, "button", { type: "button", "aria-label": "step back" }, "Step back");
@@ -210,16 +255,60 @@ export function mountScenariosScreen(
   replay.append(backStep, playButton, pauseButton, forwardStep, stepIndicator);
   const viewerRoot = el(doc, "div", { class: "viewer-app" });
   const viewerMain = el(doc, "div", { class: "viewer-main" });
-  viewerMain.append(back, runButton, runStatus, runNote, noRecording, replay, viewerRoot);
+  viewerMain.append(back, runButton, runStatus, runNote, noRecording, runHint, replay, viewerRoot);
 
-  const info = el(doc, "aside", { "aria-label": "test info", class: "test-info" });
-  const infoId = el(doc, "p", { class: "test-id" });
+  /** A labelled section of the information: its heading and its text. */
+  const textSection = (heading: string, ariaLabel: string): { section: HTMLElement; body: HTMLElement } => {
+    const section = el(doc, "section", { "aria-label": ariaLabel });
+    const body = el(doc, "p", {});
+    section.append(el(doc, "h3", {}, heading), body);
+    return { section, body };
+  };
+
+  const info = el(doc, "aside", { "aria-label": "scenario info", class: "scenario-info" });
+  const infoId = el(doc, "p", { class: "scenario-id" });
   const infoTitle = el(doc, "h2", {});
-  const infoText = el(doc, "pre", { class: "test-text" });
-  const infoSteps = el(doc, "ol", { "aria-label": "steps" });
-  const infoResult = el(doc, "p", { "aria-label": "test result" });
-  const infoReason = el(doc, "p", { "aria-label": "test reason" });
-  info.append(infoId, infoTitle, infoText, infoSteps, infoResult, infoReason);
+  const purpose = textSection("Purpose", "purpose");
+  const setup = textSection("Setup", "setup");
+  const implies = textSection("What a pass or a fail implies", "implies");
+  const expected = textSection("Expected", "expected");
+  const closes = textSection("Closes", "closes");
+
+  const papersSection = el(doc, "section", { "aria-label": "paper references", hidden: "" });
+  const papersList = el(doc, "ul", { class: "paper-refs" });
+  papersSection.append(el(doc, "h3", {}, "Paper references"), papersList);
+
+  const seededSection = el(doc, "section", { "aria-label": "seeded" });
+  const seededFields = el(doc, "dl", { class: "seeded-fields" });
+  const seededValues = new Map<string, HTMLElement>();
+  for (const [key, label] of [
+    ["mosquitoes", "Mosquitoes"], ["people", "People"], ["livestock", "Livestock"], ["aquatic", "Aquatic"],
+    ["mode", "Mode"], ["seed", "Seed"], ["days", "Days"],
+  ] as const) {
+    const value = el(doc, "dd", { "data-field": key });
+    seededFields.append(el(doc, "dt", {}, label), value);
+    seededValues.set(key, value);
+  }
+  const variantNote = el(doc, "p", { "data-variant": "", hidden: "" });
+  seededSection.append(el(doc, "h3", {}, "Seeded"), seededFields, variantNote);
+
+  const checksSection = el(doc, "section", { "aria-label": "checks" });
+  const checksList = el(doc, "ul", { class: "checks" });
+  checksSection.append(el(doc, "h3", {}, "Checks"), checksList);
+
+  const resultSection = el(doc, "section", { "aria-label": "result" });
+  const infoResult = el(doc, "p", { "aria-label": "scenario result" });
+  const infoReason = el(doc, "p", { "aria-label": "scenario reason" });
+  resultSection.append(el(doc, "h3", {}, "Result"), infoResult, infoReason);
+
+  const failuresSection = el(doc, "section", { "aria-label": "failed checks", hidden: "" });
+  const failuresList = el(doc, "ul", { class: "checks failed" });
+  failuresSection.append(el(doc, "h3", {}, "Failed checks"), failuresList);
+
+  info.append(
+    infoId, infoTitle, purpose.section, setup.section, implies.section, expected.section, closes.section,
+    papersSection, seededSection, checksSection, resultSection, failuresSection,
+  );
   const viewerLayout = el(doc, "div", { class: "viewer-layout" });
   viewerLayout.append(viewerMain, info);
   viewPane.append(viewerLayout);
@@ -234,6 +323,8 @@ export function mountScenariosScreen(
   const running = new Set<string>();
   /** The scenario the viewer shows, or null when the list is shown. */
   let viewing: string | null = null;
+  /** True while the viewer shows a scenario that has no recording (the run hint is then offered with the run button). */
+  let viewingWithoutRecording = false;
   /** What the source says about launching; null until it has answered. */
   let availability: RunAvailability | null = null;
 
@@ -256,8 +347,16 @@ export function mountScenariosScreen(
     const meta = el(doc, "p", { class: "scenario-meta" });
     const runningMark = el(doc, "span", { class: "running-mark", "data-running": "" }, "running");
     setHidden(runningMark, !running.has(entry.id));
-    meta.append(el(doc, "span", { class: "scenario-id" }, entry.id), el(doc, "span", { class: "badge", "data-status": entry.status }, entry.status), runningMark);
+    meta.append(
+      el(doc, "span", { class: "scenario-id" }, entry.id),
+      el(doc, "span", { class: "badge", "data-status": entry.status }, entry.status),
+      runningMark,
+    );
     article.append(heading, el(doc, "p", { class: "scenario-description" }, entry.description), meta);
+    const failed = entry.failures?.length ?? 0;
+    if (entry.status === "failed" && failed > 0) {
+      article.append(el(doc, "p", { class: "scenario-failures" }, failedNote(failed)));
+    }
     return article;
   };
 
@@ -269,7 +368,7 @@ export function mountScenariosScreen(
   search.addEventListener("input", renderList);
 
   // --- the viewer -----------------------------------------------------------------------------------
-  /** The run button and its note, for the scenario the viewer shows. */
+  /** The run button and its notes, for the scenario the viewer shows. */
   const renderRun = (): void => {
     const canRun = source.run !== undefined;
     const isRunning = viewing !== null && running.has(viewing);
@@ -282,6 +381,7 @@ export function mountScenariosScreen(
     runNote.textContent = unavailable
       ? `Scenario runs are not available${availability?.reason ? `: ${availability.reason}` : ""}`
       : "";
+    setHidden(runHint, !(viewingWithoutRecording && offered));
   };
 
   const renderReplay = (): void => {
@@ -294,19 +394,60 @@ export function mountScenariosScreen(
     stepIndicator.textContent = `step ${p.index + 1} of ${p.length}`;
   };
 
+  /** The scenario's information in the sidebar: its description, spec, declared checks, result and failed checks. */
+  const checkItem = (c: ScenarioCheck): HTMLElement => {
+    const item = el(doc, "li", { "data-source": c.source });
+    item.append(el(doc, "span", { class: "source-badge", "data-source": c.source }, c.source), el(doc, "strong", { class: "check-name" }, c.name));
+    if (c.asserts) item.append(el(doc, "p", { class: "check-asserts" }, c.asserts));
+    return item;
+  };
+
+  const failureItem = (c: ScenarioCheck): HTMLElement => {
+    const item = el(doc, "li", { "data-source": c.source });
+    item.append(el(doc, "span", { class: "source-badge", "data-source": c.source }, c.source), el(doc, "strong", { class: "check-name" }, c.name));
+    if (c.assertion) item.append(el(doc, "p", { class: "check-assertion" }, c.assertion));
+    const values = el(doc, "dl", { class: "check-values" });
+    if (c.observed !== undefined) {
+      values.append(el(doc, "dt", {}, "observed"), el(doc, "dd", { "data-observed": "" }, formatValue(c.observed)));
+    }
+    if (c.expected !== undefined) {
+      values.append(el(doc, "dt", {}, "expected"), el(doc, "dd", { "data-expected": "" }, formatValue(c.expected)));
+    }
+    if (values.children.length > 0) item.append(values);
+    if (c.message) item.append(el(doc, "p", { class: "check-message" }, c.message));
+    return item;
+  };
+
   const fillInfo = (entry: ScenarioEntry): void => {
     infoId.textContent = entry.id;
     infoTitle.textContent = entry.title;
-    infoText.textContent = entry.text;
-    infoSteps.replaceChildren(...entry.steps.map((s) => {
-      const item = el(doc, "li", { "data-kind": s.kind });
-      item.append(el(doc, "strong", {}, s.kind), doc.createTextNode(` ${s.text}`));
-      return item;
-    }));
+    purpose.body.textContent = entry.description;
+    setup.body.textContent = entry.setup;
+    implies.body.textContent = entry.implies;
+    expected.body.textContent = entry.expected;
+    closes.body.textContent = entry.closes;
+    papersList.replaceChildren(...entry.paper_refs.map((ref) => el(doc, "li", {}, ref)));
+    setHidden(papersSection, entry.paper_refs.length === 0);
+
+    const seeded: Record<string, string> = {
+      mosquitoes: String(entry.seeded.mosquitoes), people: String(entry.seeded.people),
+      livestock: String(entry.seeded.livestock), aquatic: String(entry.seeded.aquatic),
+      mode: entry.mode, seed: String(entry.seed), days: String(entry.days),
+    };
+    for (const [key, text] of Object.entries(seeded)) seededValues.get(key)?.replaceChildren(text);
+    setHidden(variantNote, entry.variant === null);
+    variantNote.textContent = entry.variant === null ? "" : `Variant shown: ${entry.variant}`;
+
+    checksList.replaceChildren(...entry.checks.map(checkItem));
+
     infoResult.textContent = entry.status;
     infoResult.setAttribute("data-status", entry.status);
     infoReason.textContent = entry.reason ?? "";
     setHidden(infoReason, !entry.reason);
+
+    const failures = entry.failures ?? [];
+    failuresList.replaceChildren(...failures.map(failureItem));
+    setHidden(failuresSection, failures.length === 0);
   };
 
   /** Takes the open page and its backend down. */
@@ -325,6 +466,7 @@ export function mountScenariosScreen(
     const opening = ++openings;
     closeRun();
     viewing = entry.id;
+    viewingWithoutRecording = false;
     fillInfo(entry);
     renderRun();
     setHidden(listPane, true);
@@ -339,12 +481,15 @@ export function mountScenariosScreen(
       if (opening !== openings) return;
       noRecording.textContent = `The recording could not be loaded: ${(e as Error).message}`;
       setHidden(noRecording, false);
+      renderRun();
       return;
     }
     if (opening !== openings) return;
     if (recording === null) {
-      noRecording.textContent = "This scenario has no recording";
+      noRecording.textContent = "This scenario has no recording yet";
       setHidden(noRecording, false);
+      viewingWithoutRecording = true;
+      renderRun();
       return;
     }
     const backend = new RecordingBackend(recording, { intervalMs });
@@ -360,6 +505,7 @@ export function mountScenariosScreen(
     openings++;
     closeRun();
     viewing = null;
+    viewingWithoutRecording = false;
     renderRun();
     setHidden(viewPane, true);
     setHidden(listPane, false);

@@ -612,7 +612,7 @@ ul[aria-label="mosquitoes"] input, ul[aria-label="people"] input, ul[aria-label=
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: -1px; padding: 0; border: 0; }
 
 
-/* The Scenarios screen (mal-ui-escenarios): the blog list, and the read-only viewer with the test's sidebar */
+/* The Scenarios screen (mal-ui-escenarios): the blog list, and the read-only viewer with the scenario's information */
 .scenarios-app { padding: 16px; max-width: 1200px; margin: 0 auto; }
 .scenarios-app[hidden], .scenarios-app [hidden] { display: none; }
 .scenarios-app input[type="search"] { font: inherit; width: 100%; max-width: 560px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 12px; }
@@ -634,15 +634,25 @@ ul[aria-label="mosquitoes"] input, ul[aria-label="people"] input, ul[aria-label=
 .replay-controls button { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); color: var(--ink); cursor: pointer; }
 .replay-controls button[disabled] { opacity: 0.45; cursor: default; }
 .step-indicator { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); }
-.test-info { padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
-.test-info h2 { margin: 2px 0 8px; font-size: 1rem; }
-.test-info .test-id { margin: 0; font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); }
-.test-info .test-text { white-space: pre-wrap; font-size: 12px; background: var(--surface-2); padding: 8px; border-radius: 6px; overflow: auto; max-height: 40vh; }
-.test-info ol { padding-left: 1.2em; font-size: 13px; }
-.test-info ol li { margin-bottom: 4px; }
-.test-info p[data-status="passed"] { color: #067647; font-weight: 700; }
-.test-info p[data-status="failed"] { color: #b42318; font-weight: 700; }
-.test-info p[data-status="not run"] { color: var(--muted); font-weight: 700; }
+.scenario-info { padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 13px; }
+.scenario-info h2 { margin: 2px 0 8px; font-size: 1rem; }
+.scenario-info h3 { margin: 10px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.scenario-info p { margin: 0; }
+.scenario-info .scenario-id { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); }
+.scenario-info .paper-refs, .scenario-info .checks { padding-left: 1.2em; margin: 0; }
+.scenario-info .checks li { margin-bottom: 6px; }
+.scenario-info .checks li p { color: var(--muted); font-size: 12px; }
+.scenario-info .seeded-fields { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.scenario-info .seeded-fields dt { color: var(--muted); }
+.scenario-info .seeded-fields dd { margin: 0; }
+.scenario-info .source-badge { display: inline-block; padding: 0 6px; margin-right: 4px; border-radius: 999px; border: 1px solid var(--line); font-size: 11px; background: var(--surface-2); }
+.scenario-info .check-values { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 4px 0 0; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.scenario-info .check-values dd { margin: 0; word-break: break-all; }
+.scenario-info [aria-label="scenario result"] { font-weight: 700; }
+.scenario-info [aria-label="scenario result"][data-status="passed"] { color: #067647; }
+.scenario-info [aria-label="scenario result"][data-status="failed"] { color: #b42318; }
+.scenario-info [aria-label="scenario result"][data-status="not run"] { color: var(--muted); }
+.scenario-list .scenario-failures { margin: 4px 0 0; font-size: 12px; color: #b42318; }
 /* the read-only page has no launch panel: its grid is the map and the side panel */
 .viewer-app > .layout { grid-template-columns: minmax(0, 1fr) minmax(280px, 336px); }
 @media (max-width: 1100px) {
