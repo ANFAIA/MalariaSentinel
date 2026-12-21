@@ -83,12 +83,12 @@ Data screen's data root wins over all of them. One sub-directory per AOI:
   ...
 ```
 
-- `accra-coastal-test` is a small test AOI and the one the scenarios use. Start with it: it is fast.
+- `accra-coastal-test` is a small test AOI and the one the tests use. Start with it: it is fast.
 - `ghana` is the full region; it needs the full download (`malariasim download --aoi ghana --years 2024 ...`).
 - The download needs the years (`--years`): its default profile has time series (rainfall, air temperature, wind, land
   cover), which the command refuses without them, before it downloads anything (exit code 2). The Data screen fills the
   years field with the years the region's manifest already registers, else the previous year; an emptied field starts
-  no job and the message names `years` (scenario DA18). `malariasim download --aoi <region> --datasets worldpop --outputs
+  no job and the message names `years` (test DA18). `malariasim download --aoi <region> --datasets worldpop --outputs
   population` needs no years: it is static.
 
 To read the data from another place, set `MAL_UI_DATA_ROOT` before launching (or give the data root in the launch form):
@@ -150,18 +150,18 @@ The engine supplies these data through two readings added to the C ABI (`mal_abm
 (the pools and the people of each cell). The backend sends them with each update as `detail` and `layers`
 (`docs/ui-contract.md`, section 3). Per day, the cost is one pass over the adults, the pools and the people.
 
-## Scenarios (automated checks)
+## Tests (automated checks)
 
-The scenario suite is in `tests/live/` and follows `docs/ui-contract.md`. The layers are: `[host]` tests the engine
+The test suite is in `tests/live/` and follows `docs/ui-contract.md`. The layers are: `[host]` tests the engine
 through the Python bridge, `[vista]` tests the frontend logic with Node, `[UI]` drives the real window.
 
 | Layer | Where it runs | How |
 |---|---|---|
 | Frontend unit tests (`[vista]`, and the page) | macOS or container | `cd mal-ui/frontend && npm test` (72 tests) |
 | Headless backend | macOS | `sim_host`, see below |
-| `[UI]` scenarios through the real window | Linux container only | `mal-ui/docker/run.sh /work/mal-ui/docker/run-scenarios.sh` |
+| `[UI]` tests through the real window | Linux container only | `mal-ui/docker/run.sh /work/mal-ui/docker/run-tests.sh` |
 
-The `[UI]` driver uses `tauri-driver`, which does not support macOS. Those scenarios therefore run in the Linux
+The `[UI]` driver uses `tauri-driver`, which does not support macOS. Those tests therefore run in the Linux
 container (`mal-ui/docker/`, Xvfb). Build the container image first, as described in `mal-ui/docker/Dockerfile`.
 
 ### Closing the window (L2)
@@ -176,7 +176,7 @@ The application logs `mal-ui: window close requested` and `mal-ui: advance stopp
 Without a display, L2 uses the headless backend (`sim_host`).
 
 ```bash
-mal-ui/docker/run.sh /work/mal-ui/docker/run-scenarios.sh -s -k "L2_"
+mal-ui/docker/run.sh /work/mal-ui/docker/run-tests.sh -s -k "L2_"
 ```
 
 On close the backend asks the advance to stop (`stop_now`), waits for its thread at most `CLOSE_WAIT` (5 s), and then
@@ -309,8 +309,8 @@ Known limits, not solved in this change:
   loader names the missing package when it is called (`mal_commonlib.data.loaders.modis`).
 - `earthengine-api` is not declared by mal-commonlib; it is listed in `python-requirements.in` until it is declared.
 - `download` of a dataset that needs Earth Engine without credentials ends as `failed` (exit 4), and the job fails in the
-  step `download` with the cause named (rule of 2026-12-19, scenario DA17: an item the download does not obtain fails the
-  download, and the ingest does not run). Its `[UI]` scenarios are written and not yet run (no container here).
+  step `download` with the cause named (rule of 2026-12-19, test DA17: an item the download does not obtain fails the
+  download, and the ingest does not run). Its `[UI]` tests are written and not yet run (no container here).
   The loader's empty product, which the validation rejected without naming the cause, is covered by the runner: a product
   that is not valid after writing names the missing credential when one is missing.
 - The `ingest` of `accra-coastal-test` needs the artefact `lc_class_fractions_100m` registered by `download` with Earth

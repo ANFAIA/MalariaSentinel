@@ -207,7 +207,7 @@ class ReplayDriver:
 
 
 def in_container() -> bool:
-    """True inside the container of mal-ui/docker/run.sh: the worktree is mounted at /work and run-scenarios.sh has
+    """True inside the container of mal-ui/docker/run.sh: the worktree is mounted at /work and run-tests.sh has
     set MAL_UI_APP_BIN (the same signal real_ui.available() uses for the [UI] driver)."""
     return CONTAINER_LIVE_TESTS.is_dir() and bool(os.environ.get("MAL_UI_APP_BIN"))
 

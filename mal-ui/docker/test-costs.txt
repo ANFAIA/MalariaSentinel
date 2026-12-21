@@ -1,5 +1,5 @@
-# Coste medido por escenario (segundos de pared) en la pasada base de 63 escenarios, antes de la aceleracion.
-# Lo usa run-scenarios-parallel.sh para repartir los escenarios entre contenedores (LPT). Sin entrada: 5 s.
+# Coste medido por test (segundos de pared) en la pasada base de 63 tests, antes de la aceleracion.
+# Lo usa run-tests-parallel.sh para repartir los tests entre contenedores (LPT). Sin entrada: 5 s.
 # Regenerar: ver el informe de la pasada con MAL_UI_TIMING=1 y --durations (la columna de 'per test').
 test_L34_lower_male_survival_reduces_males 441.7
 test_L45_engine_failure_by_population_limit_is_reported 310.2

@@ -260,7 +260,7 @@ Rojo/verde por escenario (`mal-ui/tests/live/status_scenarios.py`, `green_scenar
   (`frontend/src/replay.ts`: `Player` y `RecordingBackend`, sin DOM).
 - **Verde también**: V4–V8 y V14–V16 (driver `screen` sobre `frontend/tools/screen_rpc.ts`, linkedom). V17–V18 son verdes
   **solo en el contenedor** (driver `RecordDriver`; en el host siguen rojos por «empty SUT»). Pasada dirigida de Docker
-  (2026-12-20): `run-scenarios-parallel.sh -n 2 -k "test_V17_ or test_V18_"` → 2 passed (31 s y 55 s).
+  (2026-12-20): `run-tests-parallel.sh -n 2 -k "test_V17_ or test_V18_"` → 2 passed (31 s y 55 s).
 - **Decisiones del autor (2026-12-20)**: D1 = (a) con lanzamiento desde la app (la app arranca el grabador como subproceso:
   comandos `scenario_run*` de `src-tauri/src/scenario_jobs.rs`, disponible solo con workspace válido; los `[UI]` además
   necesitan el contenedor); D2 = mapa completo; D3 = solo información; D4 = último informe salvo que se lance (el resultado
@@ -307,7 +307,7 @@ conjunto elegido. Cualquiera cambia el formato o la política de D2/D5 y es del 
 2. Grabar por lotes, un contenedor por lote, cada uno con su `--out` (así no compiten por `report.json`), con los datos
    de la caché del host (sin `MAL_UI_DATA_HOST` el motor no encuentra `accra-coastal-test` y L1, L4 y L45 fallan):
    `MAL_UI_DATA_HOST=$HOME/.cache/malariasentinel/data mal-ui/docker/run.sh /work/mal-ui/docker/record-scenarios.sh --ids L5,L6,… --out /work/mal-ui/.rec/g0`
-   (`record-scenarios.sh` es `run-scenarios.sh` más `tools/record_scenarios.py`; ~25 s por escenario, L34 ~220 s, L30 ~110 s).
+   (`record-scenarios.sh` es `run-tests.sh` más `tools/record_scenarios.py`; ~25 s por escenario, L34 ~220 s, L30 ~110 s).
 3. Fundir los lotes y regenerar el catálogo: `python3 mal-ui/tools/record_scenarios.py --merge mal-ui/.rec/g0 mal-ui/.rec/g1 …`
    (copia las grabaciones, funde los informes —el último gana— y reescribe `catalogue.json`). Solo catálogo:
    `python3 mal-ui/tools/record_scenarios.py --no-run`.
@@ -318,4 +318,4 @@ conjunto elegido. Cualquiera cambia el formato o la política de D2/D5 y es del 
 
 **Verificado.** `frontend/src/scenarios-real.test.ts` (no es un `V`): cada grabación real de la carpeta se analiza y la
 pestaña abre una y llega al último fotograma (probado con L3, L12, L14, L34 y L62; en el repo solo queda L3, y sin grabaciones el
-test se omite). En Docker, `run-scenarios-parallel.sh -n 2 -k "V4…V8 or V17 or V18"`: 7 passed (80 s).
+test se omite). En Docker, `run-tests-parallel.sh -n 2 -k "V4…V8 or V17 or V18"`: 7 passed (80 s).

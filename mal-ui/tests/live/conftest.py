@@ -18,7 +18,7 @@ collect_ignore = ["driver_checks", "fixtures"]
 
 def pytest_configure(config):
     for m in ("host", "ui", "view"):
-        config.addinivalue_line("markers", f"{m}: scenario level [{m}] of the plan abm-en-directo")
+        config.addinivalue_line("markers", f"{m}: test level [{m}]")
 
 
 @pytest.fixture
