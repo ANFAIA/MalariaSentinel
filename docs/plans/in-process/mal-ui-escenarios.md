@@ -1,72 +1,86 @@
-# Pestaña «Scenarios»: cargar los escenarios de aceptación en la app y reproducirlos paso a paso
+# Pestaña «Scenarios»: cargar los escenarios ABM en la app, ejecutarlos y reproducirlos paso a paso
 
-Plan EGM + ATDD. **Estado: propuesta para validar por el autor.** La capa 1 (escenarios `V1`–`V18`, sección 2) todavía NO está
-aprobada ni congelada: el autor la revisa primero (y las decisiones abiertas de la sección 9). Los escenarios usan el prefijo `V`
-(viewer) para no chocar con los `L` de `abm-en-directo.md` ni con los `DA` de `mal-ui-datos.md`.
+Plan EGM + ATDD. **Estado: en implementación.** La capa 1 (escenarios `V1`–`V23`, sección 2) queda como la enmienda de la
+sección 8 la deja, aprobada por el autor el 2026-12-21; desde ahora solo cambia por enmiendas registradas en esa sección. Los
+escenarios usan el prefijo `V` (viewer) para no chocar con los `L` de `abm-en-directo.md` ni con los `DA` de `mal-ui-datos.md`.
 
 ## 1. Contexto y objetivos
 
-Los escenarios `L1`–`L61` y `DA1`–`DA18` comprueban que la app funciona; hoy solo se leen en los planes y se ejecutan en el
-contenedor con pytest. El autor quiere poder **cargarlos en la app** para verlos: una pestaña nueva, «Scenarios».
+La app tiene dos cosas que no deben mezclarse:
 
-Lo que se pide (lectura del coordinador, a validar):
+- **Tests**: los pytest de `mal-ui/tests/live/test_*.py` (`L1`–`L68`, `DA1`–`DA18`, y los propios `V`). Comprueban que la app
+  funciona. Se ejecutan con los runners de pytest (`mal-ui/docker/run-tests.sh`). **Nunca se listan en la app.**
+- **Escenarios ABM**: 32 casos de comportamiento del motor, en `mal-core/src/mal_core/abm/tests/scenarios/`: `E00`–`E22`,
+  `E24`–`E28`, `E-DF`, `E40`–`E42`. Cada uno tiene un JSON con su mundo sintético y una entrada en `catalog.yaml` con título,
+  propósito, montaje, qué implica, qué se espera y qué cierra. **Son lo que la pestaña lista, ejecuta y reproduce.**
 
-1. **Búsqueda** arriba: filtra por id, título y descripción.
-2. **Lista** debajo, como entradas de blog: título y descripción de cada escenario.
-3. **Visor**: al elegir uno se carga el MISMO visualizador que el del ABM en directo (mapa, resumen, series, zoom), pero
-   **de solo lectura**: sin formulario de lanzamiento, sin barra lateral izquierda, sin herramientas de edición, sin
-   «continue/pause» del motor. La barra lateral derecha solo trae la información del test: id, título, texto Gherkin, pasos
-   y si pasa o no.
-4. **Reproducción de una ejecución grabada**: además de play/pausa, paso atrás y paso adelante.
-5. **Cargador y ejecutor**: la app no «controla» el escenario por dentro (eso es el ABM en directo): lo ejecuta, graba la
-   secuencia de estados y la reproduce.
+Ver `mal-ui/docs/tests-vs-scenarios.md`.
+
+La pestaña «Scenarios» de la app tiene que:
+
+1. **Buscar** arriba: filtra por id, título y descripción.
+2. **Listar** debajo, como entradas de blog: título, descripción, id y resultado de la última ejecución.
+3. **Abrir** un escenario en el mismo visor del ABM en directo (mapa, resumen, series, zoom), **de solo lectura**: sin
+   formulario de lanzamiento, sin barra lateral izquierda, sin herramientas de edición, sin continuar/pausar el motor. La
+   barra lateral derecha trae solo la información del escenario, su resultado y, si falla, el check que falló.
+4. **Reproducir** la última ejecución grabada: play/pausa, paso atrás y paso adelante.
+5. **Ejecutar** con «Run scenario»: la app lanza la ejecución real del escenario en el harness como subproceso; un listener
+   graba lo que el motor publica cada día; el visor reproduce esa grabación. La pestaña nunca controla el motor por dentro (eso
+   es el ABM en directo).
 
 ### Hechos del repositorio que condicionan el diseño (leídos)
 
-- Los tests son pytest en `mal-ui/tests/live/test_*.py`: el id va en el nombre (`test_L56_…`, `test_DA7_…`) y el texto Gherkin
-  en el docstring, con la primera línea `«ID: título»` y después `Given/When/Then/And`. Eso se puede extraer **de forma estática
-  (AST)**, sin ejecutar nada. Los parametrizados (L2, L5, L12, L13, L35) son un escenario con varios casos.
-- No hay «descripción» separada en los docstrings (la capa 1 está congelada): se **deriva** (sección 4).
-- El resultado «pasa/no pasa» sale de `junit.xml` de pytest o, para los `L` ya verdes, de `mal-ui/tests/live/green.txt`.
-- Los tests `[UI]` ejecutan la app real en el contenedor (Selenium + tauri-driver); los `[host]` el backend sin ventana
-  (`sim_host`); los `[view]` lógica TypeScript pura. Solo los dos primeros producen eventos `sim-update`. Los `DA` no tienen
-  mapa (trabajos de datos) y los `[view]` tampoco.
+- `catalog.yaml` tiene 32 claves de primer nivel. Cada entrada trae `title`, `purpose`, `setup`, `implies`, `expected`,
+  `closes`, `today`, y además `verified_now`, `executable_today` y `gif`. Cada JSON trae `id`, `mode`, `seed`, `days`, `agents`,
+  `aquatic`, `humans`, `livestock`, `overrides` y `expectations` (la lista de comprobaciones del escenario, a veces vacía).
+- Los tests asociados a escenarios están en `mal-core/src/mal_core/abm/tests/`: `test_scenarios.py`, `test_bite_scenarios.py`,
+  `test_pool_scenarios.py`. Se asocian por id (sección 4.1). No son entradas de la pestaña; son comprobaciones dentro de una.
 - El visualizador es `mount(doc, root, backend)` de `frontend/src/ui.ts`, que depende solo de la interfaz `Backend`
-  (`backend.ts`). Existe ya un `MockBackend`. Un `ReplayBackend` que implemente `Backend` reutiliza el visualizador entero.
-- Cada `sim-update` lleva el `history` completo: grabarlo tal cual crece al cuadrado con los días (ver 4.2).
+  (`backend.ts`). `MockBackend` ya la implementa. Un backend de reproducción (`RecordingBackend`, en `replay.ts`; el nombre
+  `ReplayBackend` ya lo usa `backend.ts`) reutiliza el visualizador entero.
+- Cada `sim-update` lleva el `history` completo: guardarlo en cada fotograma crece al cuadrado con los días (ver 4.2).
+- En el árbol de trabajo de esta worktree, sin confirmar: `harness.py` ya acepta `listener=` (se da al primer run del motor:
+  primera variante, primera semilla) y `recording.py` es nuevo (`RecordingListener`); los lectores `read_summary` y
+  `read_cell_layers` del motor están en curso (`mal_abm_state.h`, `pybind_module.cpp`).
 
 ## 2. Escenarios de aceptación (capa 1)
 
+Vocabulario de esta sección: **fotograma** (`frame`) = el estado que el motor publica al terminar un día, en la forma del
+`SimUpdate` que recibe el visor; **grabación** = la secuencia ordenada de fotogramas de una ejecución, con su mapa; **check**
+= una comprobación del escenario (una expectativa de su JSON o un test asociado por id); **resultado** = `passed`, `failed` o
+`not run`, de la última ejecución.
+
 Niveles: `[catalog]` extracción del catálogo (Python, sin app); `[replay]` el modelo de reproducción (TypeScript puro);
-`[screen]` la pestaña (frontend con DOM simulado); `[record]` ejecutar y grabar (necesita el contenedor).
+`[screen]` la pestaña (frontend con DOM simulado); `[run]` ejecutar y grabar el escenario en el harness (necesita el workspace
+y el motor compilado); `[app]` el camino de «Run scenario» desde la app.
 Sin azar propio: toda ejecución usa la semilla fija del escenario; se afirman propiedades, no valores aleatorios.
 
 ```gherkin
-Scenario V1: the catalogue lists every acceptance scenario of both plans
-  Given the tests of the live-simulation plan and of the data plan
+Scenario V1: the catalogue holds the 32 ABM scenarios
+  Given the catalogue sources: catalog.yaml, the 32 scenario specifications and the three scenario test files
   When the catalogue is built
-  Then it holds one entry for each scenario id from L1 to L68 and from DA1 to DA18 that has a test
+  Then it holds one entry for each of the 32 scenario ids: E00 to E22, E24 to E28, E-DF and E40 to E42
   And no id appears twice
-  And a scenario that is run with several cases is one entry, not several
+  And the entries are the ids of catalog.yaml, never the names of the test functions
 
-Scenario V2: each entry carries what the test says about itself
-  Given the test of scenario L56
-  When the catalogue is built
-  Then its entry has the id "L56", the title written in its test and the text of its scenario
-  And its steps are the lines of the text, in order, each tagged Given, When, Then or And
-  And the text of the entry is exactly the text written in the test
+Scenario V2: each entry carries what the scenario says about itself
+  Given the catalogue
+  When I open the entry of E05
+  Then it shows the id "E05", its title, its description, its setup, implies, expected, closes and today
+  And each of those texts is exactly the text written in catalog.yaml
+  And the fields verified_now, executable_today and gif are not shown
 
-Scenario V3: each entry says whether its test passes
-  Given a record of the last test run in which L56 passed, L57 failed and L58 was not run
-  When the catalogue is built with that record
-  Then the entry of L56 says passed, the entry of L57 says failed with the reason, and the entry of L58 says not run
-  And a catalogue built without any record says not run for every entry
+Scenario V3: each entry shows the result of its last run
+  Given a record of the last runs in which E05 passed, E06 failed and E07 has never run
+  When the catalogue is shown with that record
+  Then the entry of E05 says passed, the entry of E06 says failed, and the entry of E07 says not run
+  And a catalogue shown without any record says not run for every entry
 
 Scenario V4: the search filters by id, title and description
   Given the catalogue
   When I type "swarm" in the search
   Then only the scenarios whose id, title or description contain "swarm" are listed, whatever the letter case
-  And typing an exact id such as "L12" lists that scenario and no other
+  And typing an exact id such as "E05" lists that scenario and no other
   And with several words every word must appear
 
 Scenario V5: a search that matches nothing says so
@@ -78,244 +92,262 @@ Scenario V5: a search that matches nothing says so
 Scenario V6: the list reads like a blog
   Given the Scenarios tab with no search typed
   When I look at the list
-  Then each entry shows its title and its description, and its id and its result
+  Then each entry shows its title, its description, its id and its result
   And the list holds no control of the simulation
 
-Scenario V7: choosing a scenario opens the viewer at its first step, read only
+Scenario V7: choosing a scenario opens the viewer at its first frame, read only
   Given the list of scenarios
-  When I choose a scenario that has a recording
+  When I choose a scenario that has a recorded run
   Then the viewer shows the same map, summary and series that the live simulation shows
-  And it shows the first recorded step
-  And there is no launch form, no left sidebar, no edit tools and no continue or pause of the engine
+  And it shows the first frame of the recording
+  And there is no launch form, no left sidebar, no edit tools, no continue or pause of the engine, no precise zoom and no zoom buttons
+  And the only zoom is the wheel and the drag
 
-Scenario V8: the right sidebar shows only the information of the test
-  Given the viewer open on scenario L56
+Scenario V8: the right sidebar shows the information of the scenario and its result
+  Given the viewer open on E05
   When I look at the right sidebar
-  Then it shows the id, the title, the text of the scenario, its steps and whether its test passes
-  And it shows nothing else
+  Then it shows the id, title, description, setup, implies, expected, closes and today of E05
+  And it shows the result of its last run, and the failed checks when there are any, as in V15
+  And it shows the Run scenario control and nothing else
 
-Scenario V9: play advances through the recorded steps
-  Given the viewer open on a recording of 30 steps at its first step
+Scenario V9: play advances through the recorded frames
+  Given the viewer open on a recording of 30 frames at its first frame
   When I press play
-  Then the steps are shown in order, one after the other, up to the last one
-  And at the last step the playback stops by itself
+  Then the frames are shown in order, one after the other, up to the last one
+  And at the last frame the playback stops by itself
 
-Scenario V10: pause holds the step
+Scenario V10: pause holds the frame
   Given a playback that is running
   When I press pause
-  Then the step shown stays the same for as long as I do not act
+  Then the frame shown stays the same for as long as I do not act
 
-Scenario V11: stepping forward and back moves one step at a time
-  Given the viewer paused at step 10 of a recording
+Scenario V11: stepping forward and back moves one frame at a time
+  Given the viewer paused at frame 10 of a recording
   When I step forward
-  Then step 11 is shown
+  Then frame 11 is shown
   When I step back twice
-  Then step 9 is shown
+  Then frame 9 is shown
 
 Scenario V12: going back shows exactly what was shown before
-  Given the viewer that showed step 10 while playing forward
-  When I step back from step 11 to step 10
-  Then the map, the summary and the series equal those shown the first time at step 10
+  Given the viewer that showed frame 10 while playing forward
+  When I step back from frame 11 to frame 10
+  Then the map, the summary and the series equal those shown the first time at frame 10
 
-Scenario V13: the first and the last step are the limits
-  Given the viewer at the first step
+Scenario V13: the first and the last frame are the limits
+  Given the viewer at the first frame
   Then stepping back is not offered
-  Given the viewer at the last step
+  Given the viewer at the last frame
   Then stepping forward is not offered and play is not offered
 
-Scenario V14: a scenario without a recording still shows its information
-  Given a scenario that has no simulation to show, such as a data-screen scenario
+Scenario V14: a scenario that has not run yet shows its information and no playback
+  Given a scenario that has no recorded run yet
   When I choose it
-  Then the sidebar shows its information
-  And the viewer says that this scenario has no recording
+  Then the sidebar shows its information and the result not run
+  And the viewer says that the scenario has not been run and offers Run scenario
   And no playback control is offered
 
-Scenario V15: a failing test is shown as failed with its reason
-  Given a scenario whose test failed in its last run
+Scenario V15: a failed scenario shows the exact check that failed
+  Given a scenario whose last run has a failed check
   When I choose it
-  Then the sidebar says failed and gives the reason
-  And the steps recorded before the failure can be played
+  Then the sidebar says failed
+  And for each failed check it shows the check name, its assertion, the observed value and the expected value
+  And the frames recorded before the end of the run can be played
 
 Scenario V16: going back to the list keeps the search
   Given the viewer opened from a list filtered by "swarm"
   When I go back to the list
   Then the list is filtered by "swarm" as before
 
-Scenario V17: running a scenario records the steps the application showed
-  Given a scenario that launches a simulation
-  When the scenario is run
-  Then a recording is made holding one step for each state the application published, in order
-  And replaying it shows the same day, summary and map as the application showed at each step
+Scenario V17: running a scenario records the frames the engine published
+  Given a scenario with a fixed seed
+  When I press Run scenario
+  Then the recording holds one frame for each day the engine published, in order
+  And each frame has the shape of the update the viewer receives from the live simulation
+  And replaying it shows, at each frame, the same day, summary and map that the live simulation builds for that day
 
 Scenario V18: the recording of the same scenario run twice is the same
   Given a scenario with a fixed seed
   When it is run twice
-  Then both recordings hold the same steps
+  Then both recordings hold the same frames, in the same order
+  And the summary and the map are the same at each frame
+
+Scenario V19: the tests are never listed
+  Given the test files of mal-ui/tests/live and the three scenario test files
+  When the catalogue is built and the tab is shown with every scenario
+  Then no entry, search result or sidebar shows a test name or a test file of mal-ui/tests/live
+  And the tests of the scenario files appear only as checks inside an entry, never as an entry
+
+Scenario V20: a new run replaces the latest result
+  Given E05 whose last run passed and whose recording is shown
+  When I press Run scenario on E05 and the new run fails
+  Then the result and the recording of E05 are the ones of the new run
+  And the previous result and recording are no longer kept
+  And the results of the other scenarios do not change
+
+Scenario V21: only one run at a time
+  Given a run of E05 in progress
+  When I look at the list
+  Then the progress of E05 is shown
+  And the Run scenario control of every scenario is disabled
+  And when the run ends the controls are enabled again
+
+Scenario V22: a run that ends with an error still gives a result
+  Given a scenario whose run stops with an error on day 3, before the end of its checks
+  When the run ends
+  Then the result says failed and gives the error message
+  And the frames recorded before the error can be played as in V15
+  And when no frame was recorded the viewer says that the run recorded no frames
+
+Scenario V23: running needs the development workspace
+  Given the application opened without a development workspace
+  When I look at the Run scenario control
+  Then the control is disabled
+  And the page says that running a scenario needs the workspace
+  And the recordings already stored can still be played
 ```
 
-Notas para el autor: V14 y V15 dependen de la decisión D3; V17 de D1 y D2. Ninguno enmienda un escenario existente.
+Notas para el autor: el paso de la reproducción se llama `frame` en el Gherkin (es un día del motor). V14 y V15 dependen de la
+sección 9 (no hay grabación hasta la primera ejecución). V17 y V18 dependen del listener y de los lectores del motor. V20 depende
+de D4 (último resultado). V23 depende de D1 (la app ejecuta, con workspace).
 
 ## 3. Vocabulario DSL (capa 2)
 
-Fichero nuevo `mal-ui/tests/live/dsl_scenarios.py` (patrón de `dsl_escala.py`); no toca `dsl.py`.
+Fichero `mal-ui/tests/live/dsl_scenarios.py` (patrón de `dsl_escala.py`); no toca `dsl.py`.
 
 ```
-given_test_files(w, dirs)                 given_test_run_record(w, passed, failed, not_run)
-when_catalogue_is_built(w, record=None)   then_catalogue_has_ids(w, ids)  then_no_duplicates(w)
-then_entry_has(w, id, title, text, steps) then_entry_result(w, id, status, reason=None)
-given_catalogue(w)                        when_search(w, text)            then_listed(w, ids) / then_nothing_listed(w)
-given_scenarios_tab(w)                    when_choose(w, id)              when_back_to_list(w)
-then_viewer_is_read_only(w)               then_viewer_shows_step(w, n)    then_sidebar_shows_only_test_info(w, id)
-given_recording(w, steps)                 when_play(w)  when_pause(w)  when_step_forward(w)  when_step_back(w)
-then_step_is(w, n)  then_playback_stopped_at_end(w)  then_control_offered(w, name, bool)
-then_view_equals_first_time(w, step)      then_no_recording_notice(w)
-when_run_scenario(w, id)                  then_recording_matches_published_states(w)
+given_catalogue_sources(w)                 when_catalogue_is_built(w, runs=None)
+then_catalogue_has_ids(w, ids)             then_no_duplicates(w)
+then_entry_has(w, id, fields)              then_entry_result(w, id, status)
+then_no_test_listed(w)                     given_catalogue(w)
+when_search(w, text)                       then_listed(w, ids)   then_nothing_listed(w)
+given_scenarios_tab(w)                     when_choose(w, id)    when_back_to_list(w)
+then_viewer_is_read_only(w)                then_viewer_shows_frame(w, n)
+then_sidebar_shows_only_scenario_info(w, id)
+then_failed_check_shown(w, id, name, assertion, observed, expected)
+given_recording(w, frames)                 when_play(w)   when_pause(w)
+when_step_forward(w)                       when_step_back(w)
+then_frame_is(w, n)                        then_playback_stopped_at_end(w)
+then_control_offered(w, name, bool)        then_view_equals_first_time(w, n)
+then_no_playback_offered(w)                then_not_run_notice(w)
+when_run_scenario(w, id)                   when_run_scenario_again(w, id)
+then_run_in_progress(w, id)                then_run_controls_disabled(w)
+then_result_replaced(w, id)                then_recording_matches_published_frames(w)
+then_recording_same_twice(w, id)           then_run_error_shown(w, id, message)
+then_run_needs_workspace(w)
 ```
 
 ## 4. Drivers y simulaciones de dependencias (capa 3)
 
-- `[catalog]`: driver Python que llama al extractor real (`mal-ui/tools/scenario_catalogue.py`) sobre ficheros de prueba y
-  sobre los tests reales. Sin simulación de dependencias.
-- `[replay]` y `[screen]`: driver que lanza Node (JSON por líneas, como `frontend/tools/view_rpc.ts`) sobre el módulo de
-  reproducción y sobre la pestaña montada con `linkedom`. Misma estrategia que los `[view]` existentes.
-- `[record]`: driver que ejecuta un test con el plugin de grabación (`mal-ui/tests/live/scenario_recorder.py`) y lee el
-  fichero grabado. Corre en el contenedor.
+- `[catalog]`: driver Python que llama al extractor real (`mal-ui/tools/abm_scenarios_catalogue.py`) sobre ficheros de
+  prueba y sobre los reales. Sin simulación de dependencias. Cubre V1–V3 y V19.
+- `[replay]`: driver Node (JSON por líneas, como `frontend/tools/view_rpc.ts`) sobre el modelo de reproducción
+  (`frontend/src/replay.ts`). Cubre V9–V13.
+- `[screen]`: driver Node sobre la pestaña montada con `linkedom` (`frontend/tools/screen_rpc.ts`). Cubre V4–V8, V14–V16 y V23.
+- `[run]`: driver que ejecuta `mal-ui/tools/run_scenario.py --id <ID> --out DIR` contra el harness real y lee `DIR`. Necesita
+  el workspace y el motor compilado (en macOS, con la biblioteca de `mal-ui/README.md`). Cubre V17, V18 y V22.
+- `[app]`: driver que lanza el comando «Run scenario» de `src-tauri/src/scenario_jobs.rs` con `sim_host` (headless, macOS) o
+  con la ventana en el contenedor. Cubre V20, V21 y V23.
 
-### 4.1 Cómo se extrae la información de los tests (propuesta)
+### 4.1 Cómo se construye el catálogo (propuesta)
 
-Extractor estático por AST (`ast.parse`, sin importar los tests ni ejecutarlos). Por cada `test_<ID>_*`: id del nombre,
-título = primera línea del docstring tras `ID:`, texto = el docstring entero, pasos = las líneas que empiezan por
-`Given/When/Then/And/But`. Parametrizados: un escenario, los casos se cuentan. **Descripción** (derivada, no escrita en la
-capa 1): la primera línea `When` más la primera `Then` en una frase; si falta alguna, la primera línea disponible. Resultado:
-`junit.xml` si se da (`--junit`), si no `green.txt` (verde ⇒ `passed`; ausente ⇒ `not run`).
+Lo escribe `mal-ui/tools/abm_scenarios_catalogue.py`, que se ejecuta con `python mal-ui/tools/abm_scenarios_catalogue.py` y
+escribe `mal-ui/scenarios/catalogue.json` (versión 2, versionado en git).
 
-### 4.2 Cómo se ejecuta y se graba (propuesta, ver D1/D2)
+- **Entradas**: una por clave de `catalog.yaml` (32). Campos: `id`, `title`, `description` (= `purpose`, ver D6), `setup`,
+  `implies`, `expected`, `closes`, `today`.
+- **Datos del JSON** (sin ejecutar nada): `mode`, `seed`, `days`, contadores sembrados (agentes, humanos, acuáticos, ganado),
+  `variant` (las variantes del escenario, si las tiene), `paper_refs` (si el escenario los declara) y `checks`.
+- **Checks**: las `expectations` del JSON, más los tests asociados por id. Un test está asociado a `E05` si su nombre o la primera
+  línea de su docstring contiene `E05` como palabra completa. Se lee por AST (`ast.parse`); no se importa ni se ejecuta.
+  Solo se leen los tres ficheros de `mal-core/src/mal_core/abm/tests/`; los tests de `mal-ui/tests/live` no entran.
+- **Resultado**: el catálogo no guarda resultados. El resultado sale de la última ejecución de cada escenario (4.2).
 
-Registrar en el backend Rust, cuando la variable `MAL_UI_RECORD=<fichero>` esté puesta, cada payload `sim-update` que
-publica (una línea JSON por paso). El plugin pytest `scenario_recorder.py` pone la variable por test y, al terminar,
-escribe `recordings/<ID>.json` = `{id, version, frames, result}`. Para no crecer al cuadrado, un frame guarda `history`
-solo como longitud y el resto se recompone del último (el `ReplayBackend` lo reconstruye). El visualizador lee la
-grabación por un `ReplayBackend` que implementa la interfaz `Backend` existente en modo de solo lectura (las órdenes de
-edición, lanzar y continuar responden «not available in the replay»).
+### 4.2 Cómo se ejecuta y se graba (propuesta)
+
+- **`mal-ui/tools/run_scenario.py --id E05 --out DIR`** ejecuta el escenario en el harness con `run_scenario(..., listener=...)`.
+  El listener se da al primer run del motor (primera variante, primera semilla), igual que en `harness.py`. Si el AOI sintético
+  `accra-synth-10x10` no existe, lo genera en la caché de la app (nunca en `data/`). Escribe en `DIR`:
+  - `<id>.recording.json`: `{version, id, days_total, cell_m, map, frames}`. El `history` no se repite en cada fotograma: se
+    guarda una vez (la serie diaria solo crece) y el visor recompone en cada fotograma el prefijo que le corresponde. Así el
+    fotograma que ve el visor es el mismo que publicaría la app.
+  - `result.json`: `{id, status, checks, error}`. `status` es `passed`, `failed` o `not run`. Cada check trae `name`,
+    `status`; los fallidos traen además `assertion`, `observed`, `expected` y `message`.
+- **`RecordingListener`** (`recording.py`): `on_start`, `on_day`, `on_failure`, `on_end`. Por cada día construye un fotograma
+  con la forma de `backend.rs`: `state`, `day`, `days_total`, `summary`, `history`, `map`, `layers`. El resumen y las capas
+  salen de dos lectores nuevos del módulo Python del motor, `read_summary` y `read_cell_layers`, que reflejan los de la C ABI.
+  El listener no rompe el run: sus excepciones se capturan.
+- **La app** (`src-tauri/src/scenario_jobs.rs`) lanza `run_scenario.py` como subproceso, igual que los trabajos de datos. Emite
+  eventos `scenario-run` (id, estado, día, días totales) y, al terminar, copia la grabación y el resultado a la carpeta de datos
+  de la app, `<datos de la app>/scenarios/<id>/`, reemplazando la anterior (D4). La pestaña lee `catalogue.json` (empaquetado) y,
+  por cada escenario, `result.json` y la grabación de esa carpeta. Sin workspace el lanzamiento no está disponible (V23).
+- **Reproducción**: `RecordingBackend` implementa `Backend` en solo lectura; las órdenes de edición, lanzar y continuar responden
+  «not available in the replay». `mount(..., { readOnly })` ya existe en `ui.ts`.
 
 ## 5. Esqueleto andante
 
-`V1`+`V7`+`V9` con una grabación de ejemplo: el catálogo de dos tests sintéticos, la pestaña lo lista, se elige uno y se
-reproduce su grabación de 5 pasos hasta el final. Cruza extractor, modelo de reproducción, pestaña y visualizador.
+`V1` + `V7` + `V9` con un catálogo de dos entradas (`E00` y `E05`, tomadas de `catalog.yaml`) y una grabación de cinco
+fotogramas producida por un listener de prueba (sin motor). La pestaña lista las dos, se elige una, y se reproduce su grabación
+hasta el último fotograma. Cruza el extractor, el modelo de reproducción, la pestaña y el visor.
 
 ## 6. Fases
 
-1. Extractor del catálogo (V1–V3).
-2. Modelo de reproducción y `ReplayBackend` (V9–V13).
-3. Pestaña: búsqueda, lista, visor de solo lectura, barra derecha (V4–V8, V14–V16).
-4. Ejecutor y grabador (V17–V18): **espera a las decisiones D1–D2**.
+1. Extractor del catálogo (`V1`–`V3`, `V19`): `abm_scenarios_catalogue.py` y `catalogue.json` versión 2.
+2. Modelo de reproducción y `RecordingBackend` (`V9`–`V13`).
+3. Pestaña: búsqueda, lista, visor de solo lectura, barra derecha (`V4`–`V8`, `V14`–`V16`, `V23` en lo visual).
+4. Ejecutor y grabador (`V17`, `V18`, `V20`–`V22`): `recording.py`, listener en `harness.py`, lectores `read_summary` y
+   `read_cell_layers`, `run_scenario.py`, `scenario_jobs.rs`, AOI sintético.
 5. Verificación dirigida de los `V` y, al final, pase completo por el coordinador.
 
 ## 7. Non-Goals
 
 - Editar escenarios desde la app (el visor es de solo lectura).
-- Cambiar el texto de L1–L61 o DA1–DA18 (capa 1 congelada) ni sus tests.
-- Sustituir la ejecución de los tests en el contenedor por la de la app instalada (ver D1).
-- Grabar los escenarios `DA` con su registro de trabajos de datos como «reproducción» (ver D3).
-- Vídeo o GIF de los escenarios.
+- Mostrar en la pestaña ningún test de `mal-ui/tests/live`, ni como entrada ni como resultado.
+- Versionar grabaciones o resultados: no se committean (`mal-ui/scenarios/recordings/*` está fuera de git).
+- Cambiar el texto de `catalog.yaml` o de los JSON de los escenarios para que la pestaña lo muestre mejor.
+- Reproducir los `DA` o cualquier trabajo de datos: no están en el catálogo.
+- Vídeo o GIF de los escenarios (el `gif` de `catalog.yaml` no se muestra).
+- Sustituir la ejecución de los tests en el contenedor por la de la app instalada.
 
 ## 8. Registro de cambios de la especificación
 
 | Fecha | Escenario | Antes | Después | Motivo |
 |---|---|---|---|---|
 | 2026-12-20 | V1 | «desde L1 hasta L61» | «desde L1 hasta L68» | Tras fusionar el grupo K (L62–L68, rueda/arrastre) el catálogo los lista; ajuste de rango, no de comportamiento. |
+| 2026-12-21 | V1, V2, V3, V4, V6, V7, V8, V14, V15, V17, V18 cambian; V19, V20, V21, V22, V23 se añaden; V5, V9–V13 y V16 sin cambio | La pestaña listaba y reproducía los tests de aceptación (`L`, `DA`, `V`) con sus pasos y su docstring, con grabaciones precalculadas y resultado de `junit.xml` o `green.txt`. | La pestaña lista, busca, ejecuta y reproduce los 32 escenarios ABM (`E00`–`E22`, `E24`–`E28`, `E-DF`, `E40`–`E42`) desde `catalog.yaml`, los JSON y los tres ficheros de tests de `mal-core` (como checks). Cada escenario se ejecuta en vivo con «Run scenario»; el resultado es el de la última ejecución, y el check que falla se muestra con su nombre, aserción, valor observado y valor esperado. Los tests de `mal-ui/tests/live` no se listan nunca. | «approved by the author 2026-12-21, in these words: the tests are one thing and the scenarios another; the tab loads the 32 ABM scenarios» |
 
 Cualquier cambio de capa 1 de L/DA se propondrá aquí como enmienda y esperará al autor.
-Propuestas de enmienda a L/DA: **ninguna por ahora**. Cambios aditivos de capa 3 a anotar cuando existan (el plugin de
-grabación se carga con `-p`, sin tocar `conftest.py`).
+Propuestas de enmienda a L/DA: **ninguna por ahora**.
 
-## 9. Decisiones abiertas (las toma el autor)
+## 9. Decisiones (las toma el autor)
 
-**D1. Quién ejecuta el escenario y de dónde sale la grabación.**
-(a) Grabador fuera de la app (CLI/plugin pytest en el contenedor); la app solo carga grabaciones. Simple y fiel (corre el test
-real), pero «ejecutar» no se hace desde la pestaña. (b) La pestaña lanza el grabador como subproceso (como los trabajos de
-datos); necesita workspace + contenedor para los `[UI]`, inviable en la app instalada. (c) La app ejecuta en-proceso solo los
-pasos Given/When de nivel motor con su Python embebido y graba; fiel solo en los `[host]`.
-*El coordinador implementa lo que no depende de la elección (formato de grabación, reproducción, pestaña).*
+Estado tras la enmienda del 2026-12-21.
 
-**D2. Qué se graba del mapa.** (a) Lo que la app publicó (la vista del test; el zoom del visor queda limitado a esa vista).
-(b) Siempre el mapa completo (zoom libre en el visor; ficheros mayores).
+| Id | Decisión | Estado |
+|---|---|---|
+| D1 | La app ejecuta el escenario como subproceso (`run_scenario.py`) y graba con el listener del harness. Requiere workspace (V23). | Cerrada (autor, 2026-12-20; confirmada 2026-12-21). |
+| D2 | Se graba el mapa completo en cada fotograma; el zoom del visor es libre dentro del mapa. | Cerrada (autor, 2026-12-20). |
+| D3 | Escenarios sin simulación (`DA`, `[view]`). | Sin efecto: el catálogo son los 32 `E*`, y todos tienen una ejecución visualizable (autor, 2026-12-21). |
+| D4 | El resultado y la grabación de una ejecución reemplazan a los de la anterior (V20). No hay historial. | Cerrada (autor, 2026-12-21). |
+| D5 | `catalogue.json` se versiona en `mal-ui/scenarios/`; las grabaciones y los resultados no se versionan y viven en la carpeta de datos de la app. | Cerrada (autor, 2026-12-21). Sustituye al versionado de informe y grabaciones de 2026-12-20. |
+| D6 | Descripción de cada entrada = campo `purpose` de `catalog.yaml`. | **Propuesta de este plan, pendiente de confirmación del autor.** Sustituye a la descripción derivada de When/Then, que ya no aplica porque no hay docstrings Gherkin. |
+| D7 | Cómo se ejecutan los tests asociados por id desde `run_scenario.py` (propuesta: subproceso `pytest -k <id>` sobre los tres ficheros). Si no se pueden ejecutar en el entorno, el check queda `not run` y se dice. | **Abierta**: se mide en la fase 4. |
 
-**D3. Escenarios sin simulación (`DA`, `[view]`).** (a) Solo información, sin reproducción (V14, propuesta). (b) Reproducir el
-registro del trabajo de datos como líneas de log paso a paso. (c) Excluirlos de la lista.
+## 10. Estado (2026-12-21)
 
-**D4. Origen del resultado.** (a) Fichero de la última ejecución (`junit.xml`/`green.txt`), como en V3. (b) Re-ejecutar al abrir.
+- **Pendiente de implementar.** La pestaña y las mediciones anteriores (grabaciones de los tests `L`/`DA`, informe de la pasada
+  de 2026-12-20, cifras de tamaño y de fallos) ya no aplican a esta versión y se han retirado de este documento. No hay
+  resultado medido para los 32 escenarios.
+- **En el árbol de trabajo, sin confirmar**: `mal-core/src/mal_core/abm/tests/scenarios/harness.py` (parámetro `listener=`),
+  `recording.py` (`RecordingListener`, nuevo), y `mal_abm_state.h` y `pybind_module.cpp` (lectores del motor en curso).
+- **Verificación**: los `V1`–`V23` se verifican de nuevo en la fase 5, con la versión de esta enmienda. Ningún `V` se da por
+  verde hasta entonces.
 
-**D5. Dónde viven catálogo y grabaciones.** (a) Dentro del bundle (estático, versión fija). (b) En la carpeta de datos del
-usuario (se regeneran sin recompilar).
+### 10.1 Cómo regenerar y ejecutar (procedimiento)
 
-**D6. Descripción.** (a) Derivada de When/Then (propuesta). (b) Añadir una línea `Description:` a cada docstring (cambia 79
-tests de capa 1/2: sería una enmienda registrada, no se aplica sin aprobación). (c) Tomarla del encabezado de grupo del plan.
-
-## 10. Estado del harness (2026-12-20)
-
-Rojo/verde por escenario (`mal-ui/tests/live/status_scenarios.py`, `green_scenarios.txt`):
-
-- **Verde**: V1, V2, V3 (extractor `mal-ui/tools/scenario_catalogue.py`; 78 entradas reales: L48 no tiene test en el repo), V9–V13
-  (`frontend/src/replay.ts`: `Player` y `RecordingBackend`, sin DOM).
-- **Verde también**: V4–V8 y V14–V16 (driver `screen` sobre `frontend/tools/screen_rpc.ts`, linkedom). V17–V18 son verdes
-  **solo en el contenedor** (driver `RecordDriver`; en el host siguen rojos por «empty SUT»). Pasada dirigida de Docker
-  (2026-12-20): `run-tests-parallel.sh -n 2 -k "test_V17_ or test_V18_"` → 2 passed (31 s y 55 s).
-- **Decisiones del autor (2026-12-20)**: D1 = (a) con lanzamiento desde la app (la app arranca el grabador como subproceso:
-  comandos `scenario_run*` de `src-tauri/src/scenario_jobs.rs`, disponible solo con workspace válido; los `[UI]` además
-  necesitan el contenedor); D2 = mapa completo; D3 = solo información; D4 = último informe salvo que se lance (el resultado
-  nuevo reemplaza al del informe: `mal-ui/scenarios/report.json` en el repo, `<datos de la app>/scenarios` en la app);
-  D5 = catálogo, informe y grabaciones versionados en `mal-ui/scenarios/` y copiados a `dist/scenarios` por la build;
-  D6 = descripción derivada.
-- V17/V18 usan L56 (fijado en `test_09`); su test interno falla por `ScaleDriverPending` y no importa: V17 solo comprueba los
-  fotogramas. `mal-ui/scenarios/recordings/` está vacío: las grabaciones se generan con
-  `python mal-ui/tools/record_scenarios.py --ids <ID>` (en el contenedor para los `[UI]`) y se versionan.
-- Capa 3 aditiva: `drivers_scenarios.py`, `real_scenarios.py`, `frontend/tools/replay_rpc.ts`. `red_check_scenarios.py` queda
-  como foto del arnés rojo inicial (hoy informa 8 «inesperados»: es lo esperado); el control vigente es `status_scenarios.py`.
-- Los marcadores `catalog/replay/screen/record` no se registran (`--strict-markers` en `pyproject.toml`): se usa un decorador
-  `@level(...)`. Registrarlos exige editar un fichero compartido: pendiente de OK.
-- Nombre: la clase de reproducción es `RecordingBackend` (en `backend.ts` ya existía un `ReplayBackend` distinto; los
-  nombres de 4.2 se leen con ese cambio).
-- `ui.ts` gana `mount(..., { readOnly })` (aditivo). Solo verificado con DOM simulado, no en navegador ni en Docker.
-- La pestaña lee `scenarios/catalogue.json` y `scenarios/recordings/<id>.json` (`FetchScenarioSource`); generarlos y
-  empaquetarlos depende de D1/D5.
-
-### 10.1 Grabaciones, informe y cómo regenerarlos (grupo AR, 2026-12-20)
-
-**Estado.** `catalogue.json` tiene 85 entradas (L1–L68 sin L48, que no tiene test, y DA1–DA18; los `V` no entran). `report.json`
-sale de la pasada de grabación de ese día (62 ids con resultado medido en el contenedor: 40 `passed` y 22 `failed`); los ids
-sin entrada (L17, L19, L20, L21, L27 `[view]`) toman su resultado de `green.txt` (D4) y L48 no existe. Los `DA` no se
-ejecutan al grabar (D3): figuran «not run», sin resultado conocido. No se inventó ningún resultado.
-Fallos medidos (informe, no grabación): L13, L18, L22, L24, L33, L37, L40, L41, L42, L43, L46, L53, L54, L57–L61, L64, L66–L68. Quedan
-en el informe tal cual; varios son selenium `NoSuchElement` de los grupos de zoom/rueda (L57–L68) y de L18/L22. Estudiarlos no
-corresponde a este paso.
-
-**Qué se graba.** Son grabables los `L` `[UI]`/`[host]` que publican `sim-update` desde la app: 59 de los 62 ejecutados. No
-producen fotogramas y no se graban: L1 (compara motores sin la app), L5 (opciones inválidas, no lanza nada) y L47 (constantes del
-motor). Los `[view]` (L17, L19, L20, L21, L27) y los `DA` son solo información (D3).
-
-**Tamaño (decisión pendiente del autor).** Las 59 grabaciones pesan 181 MB (30 MB comprimidas con gzip); con D2 (mapa completo
-en cada fotograma, ~3400 celdas) la mediana ronda 2 MB y L34 sola 23 MB (147 fotogramas). Es mucho para el repositorio y para
-`dist/scenarios` (la build las empotra en el binario). Por eso **solo se versiona L3** (0,3 MB, como ejemplo y para el test
-real) y el resto está fuera del repo, en `~/.cache/malariasentinel-ui/AR-scenario-recordings/`. Opciones: git-lfs; menos
-fotogramas (tope, o uno de cada N días); mapa en columnas en lugar de una lista de objetos por celda; o grabar solo un
-conjunto elegido. Cualquiera cambia el formato o la política de D2/D5 y es del autor.
-
-**Regenerar** (el catálogo se regenera sin contenedor; las grabaciones lo necesitan):
-
-1. `mal-ui/docker/run.sh /work/mal-ui/docker/build-app.sh` (app construida; la caché del contenedor es por directorio).
-2. Grabar por lotes, un contenedor por lote, cada uno con su `--out` (así no compiten por `report.json`), con los datos
-   de la caché del host (sin `MAL_UI_DATA_HOST` el motor no encuentra `accra-coastal-test` y L1, L4 y L45 fallan):
-   `MAL_UI_DATA_HOST=$HOME/.cache/malariasentinel/data mal-ui/docker/run.sh /work/mal-ui/docker/record-scenarios.sh --ids L5,L6,… --out /work/mal-ui/.rec/g0`
-   (`record-scenarios.sh` es `run-tests.sh` más `tools/record_scenarios.py`; ~25 s por escenario, L34 ~220 s, L30 ~110 s).
-3. Fundir los lotes y regenerar el catálogo: `python3 mal-ui/tools/record_scenarios.py --merge mal-ui/.rec/g0 mal-ui/.rec/g1 …`
-   (copia las grabaciones, funde los informes —el último gana— y reescribe `catalogue.json`). Solo catálogo:
-   `python3 mal-ui/tools/record_scenarios.py --no-run`.
-4. Versionar `catalogue.json`, `report.json` y las grabaciones elegidas; borrar `mal-ui/.rec`.
-5. Build: `npm run build` en `mal-ui/frontend` copia `mal-ui/scenarios/` a `dist/scenarios` (`tools/build.ts`) y
-   `src-tauri/tauri.conf.json` (`frontendDist: ../frontend/dist`) lo empotra en el binario al compilar (`build-app.sh app`):
-   no hay recursos aparte ni `.app` (`bundle.active` es `false`). Verificado: el binario contiene `/scenarios/recordings/<id>.json`.
-
-**Verificado.** `frontend/src/scenarios-real.test.ts` (no es un `V`): cada grabación real de la carpeta se analiza y la
-pestaña abre una y llega al último fotograma (probado con L3, L12, L14, L34 y L62; en el repo solo queda L3, y sin grabaciones el
-test se omite). En Docker, `run-tests-parallel.sh -n 2 -k "V4…V8 or V17 or V18"`: 7 passed (80 s).
+1. Catálogo (sin motor, sin contenedor): `python mal-ui/tools/abm_scenarios_catalogue.py`. Escribe `mal-ui/scenarios/catalogue.json`.
+2. Un escenario en vivo: `python mal-ui/tools/run_scenario.py --id E05 --out DIR`. Escribe `DIR/E05.recording.json` y
+   `DIR/result.json`. Requiere el workspace y el motor compilado (la biblioteca de `mal-ui/README.md`).
+3. Desde la app: pestaña «Scenarios», escenario, «Run scenario». Las grabaciones quedan en la carpeta de datos de la app y no
+   en el repositorio.
+4. Empaquetado: `npm run build` en `mal-ui/frontend` copia `mal-ui/scenarios/catalogue.json` a `dist/scenarios` (`tools/build.ts`);
+   el binario lo empotra al compilar (`frontendDist: ../frontend/dist`). Las grabaciones no se empaquetan.

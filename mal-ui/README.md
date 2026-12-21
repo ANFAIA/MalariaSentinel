@@ -152,6 +152,8 @@ The engine supplies these data through two readings added to the C ABI (`mal_abm
 
 ## Tests (automated checks)
 
+The ABM scenarios shown in the Scenarios tab are not these tests: see [docs/tests-vs-scenarios.md](docs/tests-vs-scenarios.md).
+
 The test suite is in `tests/live/` and follows `docs/ui-contract.md`. The layers are: `[host]` tests the engine
 through the Python bridge, `[vista]` tests the frontend logic with Node, `[UI]` drives the real window.
 
