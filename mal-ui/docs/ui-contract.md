@@ -512,6 +512,7 @@ Visor (`section[aria-label="scenario viewer"]`, oculto fuera del visor):
 
 | Selector | Qué es |
 |---|---|
+| `div.viewer-bar` (primer hijo de `div.viewer-main`) | la barra de controles encima del visor: `back to list`, `run scenario`, `p[aria-label="run status"]` y `replay controls` (con `step n of N`). Solo clase, ningún `aria-label` nuevo. El visor (`div.viewer-app`) va debajo, y la tarjeta `aside[aria-label="scenario info"]` es la segunda columna de `div.viewer-layout` (con su propio desplazamiento); sin desbordamiento horizontal de la página a 1280 y 390 px (`frontend/tools/layout_snapshot.ts`) |
 | `button[aria-label="back to list"]` | vuelve a la lista; la búsqueda se conserva |
 | `p.empty` (texto `This scenario has no recording yet`, `hidden` si hay grabación) | el escenario no tiene grabación; el visor no ofrece reproducción |
 | `p.empty` (segundo, texto `Press Run scenario to run it`, `hidden` salvo sin grabación y con lanzamiento disponible) | indica cómo obtener la grabación |
@@ -535,14 +536,14 @@ Barra derecha del visor (`aside[aria-label="scenario info"]`, clase `scenario-in
 | `section[aria-label="closes"]` (`h3` «Closes», `p`) | lo que cierra el escenario |
 | `section[aria-label="paper references"]` (`hidden` sin referencias) > `ul > li` | las referencias de papers |
 | `section[aria-label="seeded"]` > `dl > dd[data-field]` | `data-field` = `mosquitoes`, `people`, `livestock`, `aquatic` (recuentos), `mode`, `seed`, `days`; y `p[data-variant]` con «Variant shown: X» (`hidden` si la variante es `null`) |
-| `section[aria-label="checks"] > ul > li[data-source]` | los checks declarados: `span.source-badge[data-source]` (`expectation` o `test`), `strong.check-name`, `p.check-asserts` |
+| `section[aria-label="checks"] > ul > li[data-source][data-status]` | los checks declarados: `span.source-badge[data-source]` (`expectation` o `test`), `strong.check-name`, `span.check-status[data-status]` y `p.check-asserts`. El estado de **cada** check es el suyo en la última ejecución (`checks[].status` de `result.json`): `passed`, `failed`, `skipped` o `not run` (antes de ejecutar, o `pending`). La palabra visible del `span.check-status` es el mismo valor que su `data-status` (estado en palabra y en color: verde, rojo, ámbar, neutro; nunca solo color). Los nombres largos se parten dentro de la barra |
 | `section[aria-label="result"]` > `p[aria-label="scenario result"][data-status]` | el resultado: `passed`, `failed` o `not run` |
 | `section[aria-label="result"]` > `p[aria-label="scenario reason"]` (`hidden` sin motivo) | el motivo del fallo |
 | `section[aria-label="failed checks"]` (`hidden` si ninguno falla) > `ul > li[data-source]` | los checks que fallaron: `strong.check-name`, `p.check-assertion`, `dl.check-values` con `dt` «observed» y «expected» y `dd[data-observed]` / `dd[data-expected]` (JSON), y `p.check-message` si lo hay |
 
 Modo de solo lectura de `mount` (`ui.ts`): con `{ readOnly: true }` no se añaden el formulario de lanzamiento, su
 botón de plegar, la barra de continuar, pausar y «hasta el día», las herramientas de edición, el panel de constantes
-(sus botones aplican valores) ni las ediciones de un individuo; un lanzamiento no ocurre. Sin la opción, la página es la
+(sus botones aplican valores) ni las ediciones de un individuo; un lanzamiento no ocurre; tampoco se repite `header.app-header` (la pestaña ya está bajo el encabezado de la aplicación). Sin la opción, la página es la
 de siempre.
 
 ## Pestaña Scenarios: ejecutar (adición)

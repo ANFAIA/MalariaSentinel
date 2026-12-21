@@ -92,3 +92,18 @@ test("a read-only mount cannot launch: the launch path does nothing", async () =
   assert.equal(doc.querySelector(label("launch form")), null);
   app.destroy();
 });
+
+test("a read-only mount does not repeat the application header; the default mount keeps it", async () => {
+  const doc = pageDocument();
+  const root = doc.getElementById("app") as HTMLElement;
+  const app = mount(doc, root, new RecordingBackend(recording(3), { intervalMs: 0 }), { readOnly: true });
+  await app.settled();
+  assert.equal(doc.querySelector("header.app-header"), null, "no header inside a tab");
+  assert.equal(doc.querySelector("h1"), null, "no MalariaSentinel title either");
+  assert.ok(doc.querySelector("div.layout"), "the layout is there");
+  app.destroy();
+
+  const live = pageDocument();
+  mount(live, live.getElementById("app") as HTMLElement, new MockBackend({ tickMs: 0, rows: 4, cols: 5 }));
+  assert.ok(live.querySelector("header.app-header"), "the live page keeps its header");
+});

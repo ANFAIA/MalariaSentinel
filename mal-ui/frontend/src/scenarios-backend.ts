@@ -46,6 +46,7 @@ function merged(result: OverlayResult): Partial<ScenarioEntry> {
     status: result.status,
     reason: result.reason ?? null,
     failures: result.failed ?? [],
+    ...(result.checks !== undefined ? { check_results: result.checks } : {}),
     ...(result.duration_s !== undefined ? { duration_s: result.duration_s } : {}),
   };
 }

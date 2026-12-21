@@ -99,6 +99,20 @@ test("the catalogue is the bundled one with the overlay's result (status, reason
   }
 });
 
+test("the checks of a result become the entry's check_results, so each check shows its own status", async () => {
+  const restore = stubFetch();
+  try {
+    const checks = [{ source: "test", name: "test_a", status: "passed" }, { source: "test", name: "test_b", status: "skipped" }];
+    const overlay = { ok: true, report: { results: { E1: { status: "passed", reason: null, checks } } }, recordings: [] };
+    const { invoke } = stubInvoke({ scenario_overlay: () => overlay });
+    const list = await new TauriScenarioSource(invoke, async () => () => undefined).catalogue();
+    assert.deepEqual(list[0]?.check_results, checks);
+    assert.equal(list[1]?.check_results, undefined, "no result: no per-check status");
+  } finally {
+    restore();
+  }
+});
+
 test("a result without failed checks has no failures, and a recording in the overlay marks the entry", async () => {
   const restore = stubFetch();
   try {
