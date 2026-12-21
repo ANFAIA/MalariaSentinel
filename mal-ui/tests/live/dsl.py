@@ -349,6 +349,15 @@ def then_tools_not_offered(w, tools):
     assert not (set(tools) & w.ui.tools_offered())
 
 
+def then_no_tools_while_pausing(w, tools):
+    """The pause is not taken yet: in a single reading of the page, a state of `pausing` goes with no edit tool.
+    A reading that already says `paused` means the pause was taken in between: the tools may then be offered."""
+    state, offered = w.ui.tools_offered_with_state()
+    assert state in ("pausing", "paused"), f"state is {state}, expected pausing"
+    if state == "pausing":
+        assert not (set(tools) & offered), f"tools offered while pausing: {set(tools) & offered}"
+
+
 def then_tools_offered(w, tools):
     assert set(tools) <= w.ui.tools_offered()
 

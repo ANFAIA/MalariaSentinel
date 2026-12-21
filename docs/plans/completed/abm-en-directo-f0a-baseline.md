@@ -1,6 +1,6 @@
 # F0a: línea base de `abm_state_api` (antes de tocar el motor)
 
-Plan: `docs/plans/in-process/abm-en-directo.md`, fase F0a. Rama `sim/handle-core`, partiendo de `sim/abm-state-api` (08ed668).
+Plan: `docs/plans/completed/abm-en-directo.md`, fase F0a. Rama `sim/handle-core`, partiendo de `sim/abm-state-api` (08ed668).
 
 ## Cómo se midió
 

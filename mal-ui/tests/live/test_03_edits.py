@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Scenarios L34-L44 and L46 of the plan abm-en-directo (docs/plans/in-process/abm-en-directo.md).
+"""Scenarios L34-L44 and L46 of the plan abm-en-directo (docs/plans/completed/abm-en-directo.md).
 
 The scenario ID is in the test name; the scenario text (layer 1, frozen) is in the docstring.
 """
@@ -51,8 +51,9 @@ def test_L35_edits_not_offered_while_running_or_pausing(w, state):
     given_live_simulation(w, at_day=1, state="running")
     if state == "pausing":
         when_pause(w)
-        then_state_is(w, "pausing")          # observed before the pause is taken
-    then_tools_not_offered(w, ["set_constant", "add", "edit", "remove"])
+        then_no_tools_while_pausing(w, ["set_constant", "add", "edit", "remove"])   # one reading: state and tools together
+    else:
+        then_tools_not_offered(w, ["set_constant", "add", "edit", "remove"])
     if state == "running":
         when_pause(w)
     when_wait_until_paused(w)

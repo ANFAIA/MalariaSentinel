@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Scenarios DA1-DA12 of the plan mal-ui-datos (docs/plans/in-process/mal-ui-datos.md): the application prepares the data.
+"""Scenarios DA1-DA12 of the plan mal-ui-datos (docs/plans/completed/mal-ui-datos.md): the application prepares the data.
 
 The scenario ID is in the test name; the scenario text (layer 1, frozen) is in the docstring. All scenarios are [UI]:
 they run against the application (Linux container, tauri-driver). DA2-DA11 use the test double of malariasim

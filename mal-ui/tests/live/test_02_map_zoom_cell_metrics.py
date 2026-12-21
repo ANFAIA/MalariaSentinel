@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Scenarios L14-L33 of the plan abm-en-directo (docs/plans/in-process/abm-en-directo.md).
+"""Scenarios L14-L33 of the plan abm-en-directo (docs/plans/completed/abm-en-directo.md).
 
 The scenario ID is in the test name; the scenario text (layer 1, frozen) is in the docstring.
 Level [vista] scenarios run against the view logic alone (``w.view``) in the green loop.

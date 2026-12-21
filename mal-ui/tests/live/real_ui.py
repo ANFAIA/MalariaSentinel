@@ -530,6 +530,14 @@ class UiDriver:
             tools.add("launch")
         return tools
 
+    def tools_offered_with_state(self) -> tuple:
+        """(state, offered tools) from ONE page snapshot, so the two cannot belong to different moments."""
+        s = self._snap()
+        tools = {label.replace(" ", "_") for label in s["offered"]}
+        if s["launchEnabled"]:
+            tools.add("launch")
+        return s["state"], tools
+
     def _offered(self, label: str) -> bool:
         return label in self._snap()["offered"]
 

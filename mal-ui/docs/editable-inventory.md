@@ -1,6 +1,6 @@
 # Inventario de lo editable en la aplicación en directo
 
-* **Fecha:** 2026-12-14. **Rama:** `sim/N-complete`. **Plan:** `docs/plans/in-process/abm-en-directo.md`, Grupo I (L47–L55).
+* **Fecha:** 2026-12-14. **Rama:** `sim/N-complete`. **Plan:** `docs/plans/completed/abm-en-directo.md`, Grupo I (L47–L55).
 * **Qué es:** la lista de lo que el modelo tiene y de lo que la aplicación deja ver y editar. Se mide en el motor, no se
   supone: la columna "¿editable en directo?" viene de una sonda que, en un motor real (región `accra-coastal-test`,
   semilla 20261117, 30 días, 1 hilo, día 0, transmisión apagada), intenta `change_constant` con el valor que cada

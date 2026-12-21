@@ -51,7 +51,7 @@ UI_OPS = (
     "scale_label", "view_cells", "view_mode", "zoom_on", "move_view", "zoom_out",
     "listed", "open_individual", "find_cell_with_mosquitoes", "find_cell_without_mosquitoes",
     "find_cell_with_person", "set_constant", "add", "begin_add", "placement_limited_to",
-    "edit", "remove", "changes", "tools_offered", "error_shown", "reason",
+    "edit", "remove", "changes", "tools_offered", "tools_offered_with_state", "error_shown", "reason",
     "population_snapshot", "observe_updates", "message_names", "failed_day",
     "completed_days", "no_mosquitoes_notice", "hold_for", "region_size",
     "adults_by_cell", "no_days_notice", "series_shown",

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Scenarios L1-L13 and L45 of the plan abm-en-directo (docs/plans/in-process/abm-en-directo.md).
+"""Scenarios L1-L13 and L45 of the plan abm-en-directo (docs/plans/completed/abm-en-directo.md).
 
 The scenario ID is in the test name; the scenario text (layer 1, frozen) is in the docstring.
 """

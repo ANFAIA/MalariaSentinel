@@ -3,7 +3,7 @@
 Decisión del autor (2026-12-19): las distancias y medidas que se ven en la vista de zoom deben ser coherentes con la
 configuración y con la realidad del motor. Este documento audita cada elemento dibujado, dice qué se corrigió y cómo
 funciona la escala ahora. Código: `frontend/src/scale.ts` (geometría pura), `frontend/src/gif.ts` (dibujo y aciertos),
-`frontend/src/ui.ts` (la página). Escenarios: L56–L61 del plan `docs/plans/in-process/abm-en-directo.md`, Grupo J.
+`frontend/src/ui.ts` (la página). Escenarios: L56–L61 del plan `docs/plans/completed/abm-en-directo.md`, Grupo J.
 
 ## 1. Hechos del motor que condicionan la vista
 

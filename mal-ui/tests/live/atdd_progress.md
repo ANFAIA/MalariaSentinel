@@ -1,6 +1,6 @@
 # ATDD progress: ABM en directo
 
-Plan: `docs/plans/in-process/abm-en-directo.md` (layer 1 frozen, tag `atdd-layer1-frozen-abm-en-directo`).
+Plan: `docs/plans/completed/abm-en-directo.md` (layer 1 frozen, tag `atdd-layer1-frozen-abm-en-directo`).
 
 ## Red harness (2026-12-13)
 

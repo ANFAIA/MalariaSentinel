@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Scenarios DA14-DA16 of the plan mal-ui-datos (docs/plans/in-process/mal-ui-datos.md, section 2, addition of
+"""Scenarios DA14-DA16 of the plan mal-ui-datos (docs/plans/completed/mal-ui-datos.md, section 2, addition of
 2026-12-18): the application runs its embedded Python and keeps its data in a folder of the user.
 
 The scenario IDs are in the test names; the scenario texts (layer 1) are in the docstrings. All are [UI]: they run

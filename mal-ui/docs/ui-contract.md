@@ -3,7 +3,7 @@
 Fuente única para tres piezas que se construyen en paralelo: el backend Rust (`mal-ui/src-tauri`), el frontend
 (`mal-ui/frontend`) y el driver de pruebas de interfaz (`mal-ui/tests/live/real_ui.py`). Si una pieza necesita cambiar
 algo de aquí, lo dice en su informe; nadie lo cambia en silencio. Escenarios de referencia: L2, L3, L4, L5, L6, L7, L8…L13
-del plan `docs/plans/in-process/abm-en-directo.md`.
+del plan `docs/plans/completed/abm-en-directo.md`.
 
 ## 1. Estados y avance
 
@@ -269,7 +269,7 @@ es el por defecto (§3, `launch`). Son `rollouts` (más de 1), `gif` (y las de s
 
 La pantalla «Data» prepara los datos de una región con el `malariasim` del espacio de trabajo (workspace). Es independiente
 de la simulación en directo: un trabajo de datos y una simulación pueden correr a la vez. Escenarios: `DA1`–`DA12` del plan
-`docs/plans/in-process/mal-ui-datos.md`.
+`docs/plans/completed/mal-ui-datos.md`.
 
 ### 6.1 Comandos (`invoke`)
 
@@ -349,7 +349,7 @@ salida y una línea `MALARIASIM_DOWNLOAD_SUMMARY <json>` (`docs/concepts/downloa
 
 Solo añade. Decisión del autor (2026-12-19): un dato que la descarga no obtiene (también por falta de credenciales de
 Earth Engine) hace fallar la descarga; la ingesta no se ejecuta. `malariasim download` sale con código 4 (no hay código
-3). Escenario `DA17` de `docs/plans/in-process/mal-ui-datos.md`; `DA7` no cambia.
+3). Escenario `DA17` de `docs/plans/completed/mal-ui-datos.md`; `DA7` no cambia.
 
 **Retirado** (los selectores de arriba siguen en el contrato, pero ya no se producen):
 
@@ -372,7 +372,7 @@ Earth Engine) hace fallar la descarga; la ingesta no se ejecuta. `malariasim dow
 
 ### 6.6 Nota de 2026-12-19: el campo `years` (solo añade)
 
-Decisión del autor (2026-12-19): la descarga pide `--years`. Escenario `DA18` de `docs/plans/in-process/mal-ui-datos.md`.
+Decisión del autor (2026-12-19): la descarga pide `--years`. Escenario `DA18` de `docs/plans/completed/mal-ui-datos.md`.
 
 * **Comando nuevo** `data_years` con `{region}`: `{ok:true, years, source}`. `years` es la cadena por defecto del campo
   `years` (`2024` o `2024,2025`); `source` ∈ `manifest | previous-year`. `manifest`: los años que el manifiesto de la
