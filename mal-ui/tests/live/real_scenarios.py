@@ -346,13 +346,19 @@ def in_container() -> bool:
     return CONTAINER_LIVE_TESTS.is_dir() and bool(os.environ.get("MAL_UI_APP_BIN"))
 
 
+def engine_python() -> str:
+    """The interpreter that has the engine and the workspace packages: ``$MAL_UI_ENGINE_PYTHON`` (set by docker/run.sh),
+    else the one running the tests."""
+    return os.environ.get("MAL_UI_ENGINE_PYTHON") or sys.executable
+
+
 @functools.lru_cache(maxsize=1)
 def engine_importable() -> bool:
     """True when the compiled engine module (mal_abm_state) can be imported from this checkout. Asked in a subprocess,
     so the test process imports nothing of the engine; it is asked once."""
     env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(REPO / "mal-commonlib" / "src"), str(REPO / "mal-core" / "src")]))
     code = "import mal_core.abm.state_module as s; s.import_state_module()"
-    proc = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=120, check=False)
+    proc = subprocess.run([engine_python(), "-c", code], env=env, capture_output=True, text=True, timeout=120, check=False)
     return proc.returncode == 0
 
 
@@ -417,7 +423,7 @@ class RunDriver:
         out = out / "run"   # the runner replaces its out folder: the publish log lives beside it, not in it
         log = out.parent / "published.jsonl"
         env = run_environment(os.environ, log, self._fail_on.get(id_))
-        proc = subprocess.run([sys.executable, str(RUN_SCRIPT), "--id", id_, "--out", str(out), "--no-tests"],
+        proc = subprocess.run([engine_python(), str(RUN_SCRIPT), "--id", id_, "--out", str(out), "--no-tests"],
                               capture_output=True, text=True, timeout=RUN_TIMEOUT, check=False, env=env)
         run = {"id": id_, "result": out / "result.json", "recording": out / f"{id_}.recording.json", "published": log}
         if not run["result"].is_file():
