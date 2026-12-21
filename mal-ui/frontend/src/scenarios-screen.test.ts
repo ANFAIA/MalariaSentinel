@@ -399,6 +399,17 @@ test("viewer: at the first step stepping back is not offered; at the last step s
   assert.equal(p.q('[aria-label="play"]').hasAttribute("disabled"), true, "last step");
 });
 
+test("viewer: a recording with no frame says that the run recorded no frames; no replay control", async () => {
+  const p = page(new StaticScenarioSource(CATALOGUE, [{ id: "E12", version: 1, frames: [] }]));
+  await p.settle();
+  await open(p, "E12");
+  const note = p.q('[aria-label="scenario viewer"] p.empty');
+  assert.equal(note.textContent, "The run recorded no frames");
+  assert.equal(isHidden(note), false);
+  assert.equal(isHidden(p.q('[aria-label="replay controls"]')), true, "nothing to play");
+  assert.equal(p.q('aside[aria-label="scenario info"] [aria-label="scenario result"]').textContent, "failed", "the result is shown");
+});
+
 test("viewer: a scenario with no recording shows its information and says so; no replay control", async () => {
   const p = page();
   await p.settle();

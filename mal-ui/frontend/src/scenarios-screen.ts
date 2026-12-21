@@ -499,6 +499,13 @@ export function mountScenariosScreen(
       renderRun();
       return;
     }
+    if (recording.frames.length === 0) {
+      // a run that stopped before it recorded a frame (V22): the run's result is in the sidebar, there is nothing to play
+      noRecording.textContent = "The run recorded no frames";
+      setHidden(noRecording, false);
+      renderRun();
+      return;
+    }
     const backend = new RecordingBackend(recording, { intervalMs });
     const app = mount(doc, viewerRoot, backend, { readOnly: true });
     const off = backend.player.onChange(renderReplay);

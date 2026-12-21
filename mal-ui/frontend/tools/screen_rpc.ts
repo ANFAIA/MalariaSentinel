@@ -93,6 +93,7 @@ const VIEWER = '[aria-label="scenario viewer"]';
 const SIDEBAR = 'aside[aria-label="scenario info"]';
 const NO_RECORDING = "This scenario has no recording yet";
 const RUN_HINT = "Press Run scenario to run it";
+const NO_FRAMES = "The run recorded no frames";
 
 /** The entries of the list pane, in list order. */
 function listedArticles(doc: Document): HTMLElement[] {
@@ -151,6 +152,8 @@ async function handle(op: string, args: unknown[]): Promise<unknown> {
         [...doc.querySelectorAll(`${VIEWER} p.empty`)].some((p) => !hidden(p) && p.textContent === text);
       const result = doc.querySelector(`${SIDEBAR} [aria-label="scenario result"]`)?.textContent;
       if (shownText(NO_RECORDING) && shownText(RUN_HINT) && result === "not run") return "not_run";
+      // a recording with no frame: the run stopped before it recorded one
+      if (shownText(NO_FRAMES)) return "no_frames";
       return null;
     }
     case "entry_fields": {

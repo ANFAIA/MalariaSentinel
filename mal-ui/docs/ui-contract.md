@@ -606,3 +606,18 @@ Al terminar un run (evento `finished`), la pantalla vuelve a leer el escenario: 
 en la barra lateral (`aside[aria-label="scenario info"]`) y en el `span.badge[data-status]` de la lista. Si el visor muestra
 ese escenario, se reabre con la grabación nueva en el paso 1 (`step 1 of N`). Si no, la lista se actualiza y el visor
 queda como estaba.
+
+### Pestaña Scenarios: sin grabación y ganchos de prueba (adición)
+
+Visor: si la grabación del escenario existe pero no tiene ningún fotograma (una ejecución que se paró antes de grabar uno),
+`section[aria-label="scenario viewer"] p.empty` dice `The run recorded no frames`; no se ofrece reproducción y el resultado
+sigue en la barra derecha. Es distinto de `This scenario has no recording yet` (el escenario nunca se ejecutó).
+
+Ganchos de prueba del grabador (`mal_core/abm/tests/scenarios/recording.py`, leídos por `RecordingListener` al construirse; sin
+definir no cambian nada, y la aplicación no los define). Los usan las pruebas de aceptación V17 y V22 de la pestaña, a través de
+`mal-ui/tests/live/real_scenarios.py`, y V20 a través del espacio de trabajo de prueba de `real_scenarios_app.py`:
+
+| Variable | Efecto |
+|---|---|
+| `MAL_RECORDING_PUBLISH_LOG=<archivo>` | cada fotograma que el grabador construye se añade al archivo, una línea JSON con `day`, `summary` y `map` (lo que el motor publicó, antes de compactar) |
+| `MAL_RECORDING_FAIL_ON_DAY=<n>` | el grabador lanza `RuntimeError("injected failure on day n")` desde el bucle del motor en el día `n`: la ejecución acaba como un fallo del motor que nombra el día (`result.json` con estado `failed`). Con `n` ≤ 1 lanza antes del primer fotograma: no se graba ninguno y no se escribe archivo |
