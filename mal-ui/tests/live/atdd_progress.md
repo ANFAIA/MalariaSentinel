@@ -283,8 +283,12 @@ Open items:
   `seeded`, `checks` and `paper references`. V21 says the Run control of every scenario is disabled in the list; the list
   has no Run control. V23 says the control is disabled; the page hides it. V14 says "has not been run"; the page says "no
   recording yet".
-- Not implemented, so red for the empty SUT: the runner hooks (`published_frames`, the fault injection
-  `inject_error_on_day`), the application driver (`[app]`), and the viewer message for a recording with no frames (V22).
+- Layer 3 added (2026-12-21, not yet run in the container): `RunDriver.published_frames` and `inject_error_on_day` (the two
+  test hooks of `RecordingListener`, env `MAL_RECORDING_PUBLISH_LOG` and `MAL_RECORDING_FAIL_ON_DAY`, documented in
+  `ui-contract.md`), the application driver `real_scenarios_app.py` (the container's window through WebDriver; a test
+  workspace whose runner is a wrapper over the real one, `--no-tests`, with the failure of the next run on request), and the
+  viewer message `The run recorded no frames` (page + `screen_rpc.ts` `notice` -> `no_frames`). Unit tests of the helpers:
+  `test_10_scenario_driver_helpers.py`. V17, V18, V20-V23 stay red on the host (no engine, no window).
 - `record_available()` asks a subprocess to import `mal_core.abm.state_module`; on the host it is False (`mal_abm_state`
   is not compiled).
 

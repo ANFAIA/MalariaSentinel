@@ -9,12 +9,12 @@ Five drivers, one per execution level of the plan:
 * ``replay``: the playback model that implements the read-only ``Backend`` (``[replay]``, TypeScript, pure).
 * ``screen``: the Scenarios tab with its search, list, read-only viewer and right sidebar (``[screen]``).
 * ``run``: the runner and recorder of one scenario (``[run]``, ``run_scenario.py`` in a subprocess; needs the engine).
-* ``app``: the application itself (``[app]``: the Run control, the stored results, the workspace). No real driver yet:
-  it needs the window (or the container), so every app operation is the empty SUT.
+* ``app``: the application itself (``[app]``: the Run control, the stored results, the workspace): the real window of
+  the container, driven with WebDriver (``real_scenarios_app.py``); the empty SUT elsewhere.
 
 Wiring: the catalogue, the replay and the screen are real where ``real_scenarios.py`` implements them (``empty_world`` /
-``real_world``); the runner is real where the engine can run (``real_scenarios.record_available``); the application is
-always the empty SUT. Any declared operation of the empty SUT raises ``NotImplementedError`` ("empty SUT"), so a test
+``real_world``); the runner is real where the engine can run (``real_scenarios.record_available``); the application is real where
+the window can be driven (``real_scenarios_app.available``: the container). Any declared operation of the empty SUT raises ``NotImplementedError`` ("empty SUT"), so a test
 fails because the behaviour is missing and not because of a misconfiguration. An operation that is not declared in the
 driver's operation set is a typo in layer 2, and fails as ``AttributeError`` (not red).
 
@@ -28,6 +28,7 @@ Driver contract (all levels):
 """
 from __future__ import annotations
 
+import atexit
 import shutil
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -177,17 +178,46 @@ def wire_real_run(world: ScenariosWorld) -> ScenariosWorld:
     return replace(world, run=PartialDriver(real_scenarios.RunDriver(), world.run))
 
 
+_APP_DRIVERS: list = []   # the application drivers of the worlds made so far in this process
+
+
+def wire_real_app(world: ScenariosWorld) -> ScenariosWorld:
+    """The same world with the real application: the window of the container, through WebDriver. One window is open at a
+    time (one tauri-driver port): the application of the previous world is closed here, because the tests do not close
+    their world."""
+    import real_scenarios_app
+
+    while _APP_DRIVERS:
+        _APP_DRIVERS.pop().close()
+    app = real_scenarios_app.AppDriver()
+    _APP_DRIVERS.append(app)
+    return replace(world, app=PartialDriver(app, world.app))
+
+
+def close_apps() -> None:
+    """Closes the application window of the last world (also at the end of the process)."""
+    while _APP_DRIVERS:
+        _APP_DRIVERS.pop().close()
+
+
+atexit.register(close_apps)
+
+
 def real_world() -> ScenariosWorld:
     """The real drivers that can run here. The catalogue, replay and screen need node (the bridges) and the frontend's
-    sources. The runner is wired only where the engine can run (see real_scenarios.record_available); elsewhere it stays
-    the empty SUT, so the tests that run a scenario are red for "empty SUT". The application is always the empty SUT."""
+    sources. The runner is wired only where the engine can run (see real_scenarios.record_available) and the application
+    only where its window can be driven (real_scenarios_app.available); elsewhere they stay the empty SUT, so the tests that
+    run a scenario or use the window are red for "empty SUT"."""
     import real_scenarios
+    import real_scenarios_app
 
     world = _empty()
     if real_scenarios.catalog_replay_screen_available():
         world = wire_real_catalog_replay_screen(world)
     if real_scenarios.record_available():
         world = wire_real_run(world)
+    if real_scenarios_app.available():
+        world = wire_real_app(world)
     return world
 
 
