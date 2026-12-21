@@ -53,7 +53,7 @@
  *                add_entity {kind,data:{...}} -> {id}   remove_entity {kind,id}
  *                edit_entity {kind,ident,changes:{...}}   write_outputs {}
  *  The operations are those of the Python module `mal_abm_state` (same names, same meaning, same refusals) plus
- *  `read_summary`: {day, females, males, infectious, eggs, larvae, pupae, wet_pools, pools,
+ *  `read_summary` and `read_cell_layers`, which the Python module exposes too: `read_summary`: {day, females, males, infectious, eggs, larvae, pupae, wet_pools, pools,
  *  pools_with_immatures, rain_mm, temperature_c, moisture_z, transmission, people} (the "Now" panel and the weather of the
  *  GIF; `day` is the number of completed days it describes). rain_mm and temperature_c are land means of the day
  *  (null when the grid does not carry them); moisture_z is the mean of the pluvial moisture z in [0,1] (null when

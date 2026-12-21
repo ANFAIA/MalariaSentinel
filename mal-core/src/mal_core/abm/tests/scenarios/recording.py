@@ -1,0 +1,183 @@
+"""Recording of a scenario run as the UI viewer replays it (stdlib only at import time).
+
+The harness (``harness._run_handle``) calls a :class:`RecordingListener` at the points of its day loop:
+``on_start`` before the first day, ``on_day`` after each ``run_until(day)``, ``on_failure`` when the engine
+fails and ``on_end`` after ``write_outputs()``. The listener builds one frame per call in the shape of the
+``sim-update`` event of the UI (``mal-ui/frontend/src/backend.ts``, ``SimUpdate``), the same fields the Rust
+builder ``mal-ui/src-tauri/src/backend.rs`` (``event``, ``map_in``, ``run_loop``) gives the page, and writes
+them in the compact form of ``CompactRecording`` version 1 (``mal-ui/frontend/src/replay.ts``).
+
+A listener never breaks the engine run: an exception raised inside one of its methods is caught, the first
+one is kept in ``RecordingListener.error``, and nothing more is recorded or written.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+from typing import Any
+
+RECORDING_VERSION = 1
+
+
+def build_map(shape: Any, density_grid: Any, cell_m: float) -> dict[str, Any]:
+    """The map of the whole territory: every cell, row-major, with its adults.
+
+    ``shape`` is ``(rows, cols)`` (``Engine.grid_shape()``); ``density_grid`` is the list ``[[row, col, adults], ...]``
+    of ``Engine.read_density_grid()``, which lists only the cells with adults. A cell it does not list has 0 adults.
+    """
+    rows, cols = int(shape[0]), int(shape[1])
+    listed = {(int(r), int(c)): adults for r, c, adults in density_grid}
+    cells = [
+        {"row": row, "col": col, "adults": listed.get((row, col), 0)}
+        for row in range(rows)
+        for col in range(cols)
+    ]
+    return {"rows": rows, "cols": cols, "cells": cells, "cell_m": cell_m}
+
+
+def build_frame(
+    *,
+    state: str,
+    day: int,
+    days_total: int,
+    summary: Any,
+    history: list[Any],
+    map: dict[str, Any],
+    layers: Any = None,
+    failed_day: int | None = None,
+    reason: str | None = None,
+) -> dict[str, Any]:
+    """One ``sim-update`` frame. ``individuals`` and ``detail`` are always None (the recording keeps no single
+    cell); ``failed_day`` and ``reason`` are present only when given, as the Rust ``event`` does."""
+    frame: dict[str, Any] = {
+        "state": state,
+        "day": day,
+        "days_total": days_total,
+        "summary": summary,
+        "history": history,
+        "map": map,
+        "individuals": None,
+        "detail": None,
+        "layers": layers,
+    }
+    if failed_day is not None:
+        frame["failed_day"] = failed_day
+    if reason is not None:
+        frame["reason"] = reason
+    return frame
+
+
+def _finite(value: Any) -> Any:
+    """JSON has no NaN or infinity: such numbers become null (as the engine's readings already do)."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, dict):
+        return {k: _finite(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_finite(v) for v in value]
+    return value
+
+
+class RecordingListener:
+    """Records the frames of one run of a scenario and writes them to ``out_path`` (see the module docstring).
+
+    One-shot: :meth:`claim` is True the first time it is called and False afterwards, so the harness gives the
+    listener to the first engine run only (first variant, first seed). ``cell_m`` is the cell side of the map,
+    ``days_total`` the number of days of the run, ``humans`` whether the human layer is read.
+    """
+
+    def __init__(self, scenario_id: str, out_path: str | Path, *, cell_m: float, days_total: int, humans: bool) -> None:
+        self.scenario_id = scenario_id
+        self.out_path = Path(out_path)
+        self.cell_m = float(cell_m)
+        self.days_total = int(days_total)
+        self.humans = bool(humans)
+        self.error: str | None = None
+        self._claimed = False
+        self._frames: list[dict[str, Any]] = []
+        self._history: list[Any] = []
+        self._day = 0
+        self._summary: Any = None
+        self._map: dict[str, Any] | None = None
+        self._layers: Any = None
+
+    def claim(self) -> bool:
+        """True the first time, False afterwards."""
+        if self._claimed:
+            return False
+        self._claimed = True
+        return True
+
+    def on_start(self, engine: Any) -> None:
+        """Frame of day 0: state ``idle``, no history."""
+        self._call("on_start", self._start, engine)
+
+    def on_day(self, engine: Any, day: int) -> None:
+        """Frame after ``run_until(day)``: ``paused``, or ``finished`` on the last day."""
+        self._call("on_day", self._day_done, engine, day)
+
+    def on_failure(self, engine: Any, day: int, reason: str) -> None:
+        """Frame of the failed run: the last good summary and map, with ``failed_day`` and ``reason``. The file is
+        written here, because a failed run does not reach ``on_end``."""
+        self._call("on_failure", self._failed, day, reason)
+
+    def on_end(self, engine: Any = None) -> Path | None:
+        """Writes the recording; returns its path, or None when nothing was written (an error, or no frame)."""
+        return self._call("on_end", self._write)
+
+    # -- internals -------------------------------------------------------------------------------------------
+
+    def _call(self, action: str, fn: Any, *args: Any) -> Any:
+        if self.error is not None:
+            return None
+        try:
+            return fn(*args)
+        except Exception as exc:  # the engine run goes on whatever the listener does
+            self.error = f"{action}: {type(exc).__name__}: {exc}"
+            return None
+
+    def _capture(self, engine: Any) -> None:
+        self._summary = engine.read_summary()
+        self._map = build_map(engine.grid_shape(), engine.read_density_grid(), self.cell_m)
+        self._layers = engine.read_cell_layers(humans=self.humans)
+
+    def _append(self, state: str, day: int, failed_day: int | None = None, reason: str | None = None) -> None:
+        self._frames.append(build_frame(
+            state=state, day=day, days_total=self.days_total, summary=self._summary,
+            history=list(self._history), map=self._map, layers=self._layers,
+            failed_day=failed_day, reason=reason))
+
+    def _start(self, engine: Any) -> None:
+        self._capture(engine)
+        self._day = 0
+        self._append("idle", 0)
+
+    def _day_done(self, engine: Any, day: int) -> None:
+        self._capture(engine)
+        if day >= 1:
+            self._history.append(self._summary)
+        self._day = day
+        self._append("finished" if day >= self.days_total else "paused", day)
+
+    def _failed(self, day: int, reason: str) -> None:
+        # the state of the last completed day, as the page keeps it (the failed day is only named)
+        self._append("failed", self._day, failed_day=day, reason=str(reason))
+        self._write()
+
+    def _write(self) -> Path | None:
+        if not self._frames:
+            return None
+        last = len(self._frames) - 1
+        frames: list[dict[str, Any]] = []
+        for i, frame in enumerate(self._frames):
+            if i == last:
+                frames.append(frame)
+            else:
+                frames.append({("history_len" if k == "history" else k): (len(v) if k == "history" else v)
+                               for k, v in frame.items()})
+        payload = {"id": self.scenario_id, "version": RECORDING_VERSION, "frames": _finite(frames)}
+        self.out_path.parent.mkdir(parents=True, exist_ok=True)
+        self.out_path.write_text(json.dumps(payload, separators=(",", ":"), allow_nan=False), encoding="utf-8")
+        return self.out_path
