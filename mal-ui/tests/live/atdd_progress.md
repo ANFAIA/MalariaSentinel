@@ -257,3 +257,36 @@ parametrised). Frontend `npm test`: 42 pass. `cargo test` in `mal-ui/src-tauri`:
   cell by luck; L49 does not count the change entries; L55 has no explicit "When I continue" (it uses 91 days).
 - Engine finding (not fixed): a person's id is positional, `(cell << 32) | slot` (`human_state.cpp`); a move renumbers the
   people left in the cell, so an id can point to another person afterwards. `edit_entity` for persons ignores unknown keys.
+
+## Scenarios tab: acceptance tests V1-V23 (2026-12-21, Scenarios part only)
+
+The tests `test_V<n>_...` in `test_09_scenarios.py` are the acceptance tests OF THE TAB (plan
+`docs/plans/in-process/mal-ui-escenarios.md`, section 2, frozen). What the tab lists, searches, runs and replays are the
+32 ABM scenarios E00-E42, never these tests. Files: `dsl_scenarios.py` (layer 2), `drivers_scenarios.py` (layer 3: the
+empty SUT and the wiring), `real_scenarios.py` (the real catalogue, replay, screen and runner), `status_scenarios.py`,
+`red_check_scenarios.py`, `green_scenarios.txt`. The names of the last four keep the old `scenarios` name.
+
+Levels (plan section 4): catalog V1-V3, V19; replay V9-V13; screen V4-V8, V14-V16; run V17, V18, V22; app V20, V21, V23.
+
+Host (`status_scenarios.py`): 12 green (V1-V6, V9-V13, V16). Red for the right reason (empty SUT): V17, V18, V20-V23.
+Red for the wrong reason: V7, V8, V14, V15, V19, because `frontend/tools/screen_rpc.ts` is stale (see open items).
+
+Open items:
+- `frontend/tools/screen_rpc.ts` (outside this suite's files; needs an owner): add the ops `tab_text`,
+  `viewer_zoom_inputs`, `failed_checks`, `run_state`; the sidebar reads `aside[aria-label="scenario info"]` with the
+  sections of `scenarios-screen.ts` (today, result, failed checks), not `test info`; `notice` returns `not_run` for the "no
+  recording yet" text and `no_frames` when a recording has no frames; `viewer_read_only_report` adds `zoom_buttons` and
+  `precise_zoom`; `entry_fields` adds the running mark; the bridge's source must offer `run` (V8, V14), or the Run control
+  stays hidden.
+- Spec conflicts, reported to the author and not changed (the plan is frozen): V8 puts the Run control in the right
+  sidebar and says the sidebar shows nothing else; the page puts Run in the viewer column, and the sidebar also shows
+  `seeded`, `checks` and `paper references`. V21 says the Run control of every scenario is disabled in the list; the list
+  has no Run control. V23 says the control is disabled; the page hides it. V14 says "has not been run"; the page says "no
+  recording yet".
+- Not implemented, so red for the empty SUT: the runner hooks (`published_frames`, the fault injection
+  `inject_error_on_day`), the application driver (`[app]`), and the viewer message for a recording with no frames (V22).
+- `record_available()` asks a subprocess to import `mal_core.abm.state_module`; on the host it is False (`mal_abm_state`
+  is not compiled).
+
+Container command (V17, V18, V20-V23 need the engine or the window):
+`mal-ui/docker/run.sh /work/mal-ui/docker/run-tests.sh -k "test_V17_ or test_V18_ or test_V20_ or test_V21_ or test_V22_ or test_V23_"`
