@@ -74,7 +74,11 @@ export interface PoolEntry {
   id: number; cell: [number, number]; habitat: string; wet: boolean; eggs: number; larvae: number; pupae: number;
 }
 /** The individuals of the one cell in view (contract section 3). */
-export interface Individuals { cell: [number, number]; mosquitoes: MosquitoEntry[]; people: PersonEntry[]; pools: PoolEntry[] }
+export interface Individuals {
+  cell: [number, number]; mosquitoes: MosquitoEntry[]; people: PersonEntry[]; pools: PoolEntry[];
+  /** Said by the replay only, when the lists are a sample or the recording holds none (the live backend lists them all). */
+  note?: string;
+}
 
 /** Payload of the `sim-update` event. `history` = the summaries of the completed days (day 1 on); `map` holds only the
  * cells in view; `individuals` only when one cell is in view. */

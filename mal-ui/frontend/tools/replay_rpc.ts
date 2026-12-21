@@ -65,7 +65,7 @@ function controlsOffered(): string[] {
 }
 
 function loadRecording(steps: number): null {
-  install({ id: "synthetic", version: 1, frames: Array.from({ length: steps }, (_, i) => frame(i + 1, steps)) });
+  install({ id: "synthetic", version: 2, frames: Array.from({ length: steps }, (_, i) => frame(i + 1, steps)) });
   return null;
 }
 

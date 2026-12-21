@@ -5,6 +5,7 @@ import type {
   Backend, ConstantEntry, ConstantValue, Failure, IndividualChange, Reply, StateReply, Summary, SimUpdate, SimState,
 } from "./backend.ts";
 import type { LaunchOptions } from "./options.ts";
+import { viewIndividuals, type Census, type PoolTable } from "./census.ts";
 
 // ---------------------------------------------------------------------------------------------
 // The recording format
@@ -12,24 +13,33 @@ import type { LaunchOptions } from "./options.ts";
 export type RecordingStatus = "passed" | "failed" | "not run";
 export interface RecordingResult { status: RecordingStatus; reason?: string | null }
 
+/** The version of the recording format. Version 2 adds the individuals (`census` of each frame and the `pools` table). */
+export const RECORDING_VERSION = 2;
+
+/** A recorded frame: the `sim-update` the application published, and the individuals of its state when they were recorded. */
+export type RecordedFrame = SimUpdate & { census?: Census };
+
 /** A recorded run: one frame per `sim-update` the application published, in order. */
 export interface Recording {
   id: string;
-  version: 1;
-  frames: SimUpdate[];
+  version: 2;
+  frames: RecordedFrame[];
+  /** The breeding pools of the run (their place does not change), once; the frames list only the pools that hold water. */
+  pools?: PoolTable;
   result?: RecordingResult;
 }
 
 /** A frame of the compact form: every frame but the last carries `history_len` instead of its history. */
 export type CompactFrame =
-  | (Omit<SimUpdate, "history"> & { history: Summary[] })
-  | (Omit<SimUpdate, "history"> & { history_len: number });
+  | (Omit<RecordedFrame, "history"> & { history: Summary[] })
+  | (Omit<RecordedFrame, "history"> & { history_len: number });
 
 /** The compact form: the history of each frame is the prefix of the last frame's history of that length. */
 export interface CompactRecording {
   id: string;
-  version: 1;
+  version: 2;
   frames: CompactFrame[];
+  pools?: PoolTable;
   result?: RecordingResult;
 }
 
@@ -45,7 +55,7 @@ export function expandRecording(c: CompactRecording): Recording {
   if (!last) throw new Error("a recording needs at least one frame");
   if (!("history" in last)) throw new Error("the last frame of a recording must carry the full history");
   const full = last.history;
-  const frames = c.frames.map((f, i): SimUpdate => {
+  const frames = c.frames.map((f, i): RecordedFrame => {
     if ("history" in f) return f;
     const { history_len: n, ...rest } = f;
     if (!Number.isInteger(n) || n < 0 || n > full.length) {
@@ -53,7 +63,7 @@ export function expandRecording(c: CompactRecording): Recording {
     }
     return { ...rest, history: full.slice(0, n) };
   });
-  return { id: c.id, version: c.version, frames, ...(c.result ? { result: c.result } : {}) };
+  return { id: c.id, version: c.version, frames, ...(c.pools ? { pools: c.pools } : {}), ...(c.result ? { result: c.result } : {}) };
 }
 
 /** The compact form of a recording. Throws when a frame's history is not a prefix of the last frame's history. */
@@ -70,7 +80,7 @@ export function compactRecording(r: Recording): CompactRecording {
     }
     return { ...rest, history_len: history.length };
   });
-  return { id: r.id, version: r.version, frames, ...(r.result ? { result: r.result } : {}) };
+  return { id: r.id, version: r.version, frames, ...(r.pools ? { pools: r.pools } : {}), ...(r.result ? { result: r.result } : {}) };
 }
 
 // --- parsing (the JSON written by the recorder, full or compact) ---------------------------------
@@ -110,14 +120,19 @@ function parseResult(v: unknown): RecordingResult | undefined {
 export function parseRecording(json: unknown): Recording {
   if (!isObject(json)) throw new Error("a recording must be a JSON object");
   if (typeof json["id"] !== "string") throw new Error("a recording needs a string id");
-  if (json["version"] !== 1) throw new Error(`unsupported recording version ${String(json["version"])} (expected 1)`);
+  const version = json["version"];
+  if (typeof version === "number" && version < RECORDING_VERSION) {
+    throw new Error(`this recording was made by an older version of the recorder (version ${version}, expected ${RECORDING_VERSION}): run the scenario again`);
+  }
+  if (version !== RECORDING_VERSION) throw new Error(`unsupported recording version ${String(version)} (expected ${RECORDING_VERSION})`);
   const rawFrames = json["frames"];
   if (!Array.isArray(rawFrames) || rawFrames.length === 0) {
     throw new Error("a recording's frames must be a non-empty array");
   }
   const frames = rawFrames.map((f, i) => checkFrame(f, i));
   const result = parseResult(json["result"]);
-  return expandRecording({ id: json["id"], version: 1, frames, ...(result ? { result } : {}) });
+  const pools = json["pools"] === undefined ? undefined : (json["pools"] as PoolTable);
+  return expandRecording({ id: json["id"], version: 2, frames, ...(pools ? { pools } : {}), ...(result ? { result } : {}) });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -206,7 +221,8 @@ function refused(): Failure {
 
 export class RecordingBackend implements Backend {
   readonly player: Player;
-  readonly #frames: readonly SimUpdate[];
+  readonly #frames: readonly RecordedFrame[];
+  readonly #pools: PoolTable | undefined;
   readonly #intervalMs: number;
   readonly #timers: Timers;
   readonly #listeners = new Set<(u: SimUpdate) => void>();
@@ -216,6 +232,7 @@ export class RecordingBackend implements Backend {
 
   constructor(recording: Recording, options: ReplayOptions = {}) {
     this.#frames = recording.frames;
+    this.#pools = recording.pools;
     this.player = new Player(recording.frames.length);
     this.#intervalMs = options.intervalMs ?? 400;
     this.#timers = options.timers ?? defaultTimers;
@@ -283,7 +300,7 @@ export class RecordingBackend implements Backend {
 
   // --- internals -----------------------------------------------------------------------------
 
-  #frame(): SimUpdate {
+  #frame(): RecordedFrame {
     const frame = this.#frames[this.player.index];
     if (!frame) throw new Error(`no frame at step ${this.player.index}`);
     return frame;
@@ -301,7 +318,14 @@ export class RecordingBackend implements Backend {
       ? frame.map.cells.filter((c) =>
         c.row >= view.rows[0] && c.row <= view.rows[1] && c.col >= view.cols[0] && c.col <= view.cols[1])
       : frame.map.cells;
-    return { ...frame, state: this.#stateNow(frame), map: { ...frame.map, cells } };
+    // a view of one cell answers with that cell's individuals, 2 to 36 cells with the detail, as the live backend does;
+    // the census itself (the whole map's individuals) is not part of the update
+    const { census, ...update } = frame;
+    const shown = viewIndividuals(census, this.#pools, frame.map, view);
+    return {
+      ...update, state: this.#stateNow(frame), map: { ...frame.map, cells },
+      individuals: shown.individuals, detail: shown.detail,
+    };
   }
 
   #broadcast(): void {

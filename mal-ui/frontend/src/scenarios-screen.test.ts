@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseHTML } from "linkedom";
 import type { MapCell, SimUpdate, Summary } from "./backend.ts";
-import type { Recording } from "./replay.ts";
+import { parseRecording, type Recording } from "./replay.ts";
 import {
   FetchScenarioSource, filterScenarios, mountScenariosScreen, StaticScenarioSource, type RunAvailability, type RunEvent,
   type RunReply, type ScenarioCheck, type ScenarioEntry, type ScenarioRefresh, type ScenarioScreen, type ScenarioSource,
@@ -34,7 +34,7 @@ function frame(i: number, total: number): SimUpdate {
 }
 
 function recording(id: string, n: number): Recording {
-  return { id, version: 1, frames: Array.from({ length: n }, (_, i) => frame(i, n)) };
+  return { id, version: 2, frames: Array.from({ length: n }, (_, i) => frame(i, n)) };
 }
 
 /** A declared check of the catalogue (an expectation of the scenario's spec). */
@@ -400,7 +400,7 @@ test("viewer: at the first step stepping back is not offered; at the last step s
 });
 
 test("viewer: a recording with no frame says that the run recorded no frames; no replay control", async () => {
-  const p = page(new StaticScenarioSource(CATALOGUE, [{ id: "E12", version: 1, frames: [] }]));
+  const p = page(new StaticScenarioSource(CATALOGUE, [{ id: "E12", version: 2, frames: [] }]));
   await p.settle();
   await open(p, "E12");
   const note = p.q('[aria-label="scenario viewer"] p.empty');
@@ -791,4 +791,91 @@ test("run: a launch that is refused shows the reason in the alert", async () => 
   assert.equal(isHidden(alert), false);
   assert.equal(alert.textContent, "a run is already active");
   assert.equal(runButton(p).hasAttribute("disabled"), false);
+});
+
+test("viewer: a recording of an older format says so and asks to run the scenario again", async () => {
+  class OldRecordings extends StaticScenarioSource {
+    override async recording(): Promise<Recording | null> {
+      return parseRecording({ id: "E00", version: 1, frames: [] });
+    }
+  }
+  const p = page(new OldRecordings(CATALOGUE, []));
+  await p.settle();
+  await open(p, "E00");
+  const empty = p.all('section[aria-label="scenario viewer"] p.empty')[0];
+  assert.match(empty?.textContent ?? "", /could not be loaded.*older version of the recorder.*run the scenario again/);
+  assert.equal(isHidden(empty as HTMLElement), false);
+  assert.equal(p.doc.querySelector(".viewer-app")?.children.length, 0, "nothing is played");
+});
+
+// --- layout and the status of each check -----------------------------------------------------------------------
+
+test("viewer: the controls (back, run, replay) are in one bar above the viewer, and the card is the layout's own column", async () => {
+  const p = page(new StaticScenarioSource(CATALOGUE, [recording("E00", 5)]));
+  await p.settle();
+  await open(p, "E00");
+  const bar = p.q(".viewer-bar");
+  for (const sel of ['[aria-label="back to list"]', '[aria-label="replay controls"]', '[aria-label="step forward"]', "span.step-indicator"]) {
+    assert.ok(bar.querySelector(sel), `${sel} is in the bar`);
+  }
+  const main = p.q(".viewer-main");
+  assert.equal(main.firstElementChild, bar, "the bar comes first in the viewer column");
+  assert.ok(main.querySelector(".viewer-app"), "the viewer follows");
+  assert.equal(p.root.querySelectorAll("header.app-header").length, 0, "the application header is not repeated in the tab");
+  const info = p.q('aside[aria-label="scenario info"]');
+  assert.ok(p.q(".viewer-layout").contains(info), "the card is in the layout");
+  assert.ok(!main.contains(info), "the card is not inside the viewer column");
+});
+
+const TEST_CHECKS: ScenarioCheck[] = [
+  { source: "test", name: "test_green", asserts: "a" },
+  { source: "test", name: "test_red", asserts: "b" },
+  { source: "test", name: "test_skipped", asserts: "c" },
+  { source: "test", name: "test_pending", asserts: "d" },
+];
+
+async function openChecks(over: Partial<ScenarioEntry>): Promise<Page> {
+  const entry = scenario("E50", { checks: TEST_CHECKS, has_recording: true, ...over });
+  const p = page(new StaticScenarioSource([entry], [recording("E50", 3)]));
+  await p.settle();
+  await open(p, "E50");
+  return p;
+}
+
+const statusOf = (p: Page, name: string): { item: string | null; word: string; label: string | null } => {
+  const item = p.all('section[aria-label="checks"] li').find((li) => li.querySelector(".check-name")?.textContent === name);
+  assert.ok(item, `${name} is listed`);
+  const badge = item.querySelector(".check-status");
+  assert.ok(badge, `${name} has a status word`);
+  return { item: item.getAttribute("data-status"), word: badge.textContent ?? "", label: badge.getAttribute("data-status") };
+};
+
+test("checks: before a run every check shows the status 'not run'", async () => {
+  const p = await openChecks({});
+  for (const c of TEST_CHECKS) assert.deepEqual(statusOf(p, c.name), { item: "not run", word: "not run", label: "not run" });
+});
+
+test("checks: after a run each check shows its own status, as a word and as data-status", async () => {
+  const results: ScenarioCheck[] = [
+    { source: "test", name: "test_green", status: "passed", assertion: "a" },
+    { source: "test", name: "test_red", status: "failed", assertion: "b", observed: 2, expected: 0, message: "2 left" },
+    { source: "test", name: "test_skipped", status: "skipped", assertion: "c" },
+    { source: "test", name: "test_pending", status: "pending", assertion: "d" },
+  ];
+  const p = await openChecks({ status: "failed", failures: [results[1]!], check_results: results });
+  assert.deepEqual(statusOf(p, "test_green"), { item: "passed", word: "passed", label: "passed" });
+  assert.deepEqual(statusOf(p, "test_red"), { item: "failed", word: "failed", label: "failed" });
+  assert.deepEqual(statusOf(p, "test_skipped"), { item: "skipped", word: "skipped", label: "skipped" });
+  assert.deepEqual(statusOf(p, "test_pending"), { item: "not run", word: "not run", label: "not run" });
+  // a failed check keeps its assertion, its observed and expected values and its message in the failed checks
+  const failed = p.q('section[aria-label="failed checks"]');
+  assert.equal(failed.querySelector(".check-name")?.textContent, "test_red");
+  assert.equal(failed.querySelector("[data-observed]")?.textContent, "2");
+  assert.equal(failed.querySelector(".check-message")?.textContent, "2 left");
+});
+
+test("checks: a failed check known only by the failures list is still shown failed", async () => {
+  const p = await openChecks({ status: "failed", failures: [{ source: "test", name: "test_red", assertion: "b" }] });
+  assert.equal(statusOf(p, "test_red").word, "failed");
+  assert.equal(statusOf(p, "test_green").word, "not run");
 });

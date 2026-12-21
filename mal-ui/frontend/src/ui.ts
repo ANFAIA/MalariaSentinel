@@ -372,7 +372,9 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend, option
   // read-only: no launch panel on the left (the launch form is not in the page; nothing can be launched)
   if (readOnly) layout.append(centre, right);
   else layout.append(left, centre, right);
-  root.replaceChildren(header, layout);
+  // read-only: the page sits in a tab of the application, which has its own header: it is not repeated
+  if (readOnly) root.replaceChildren(layout);
+  else root.replaceChildren(header, layout);
   // the folds: open by default, and folded only by the user, for this page only (no storage). The launch form is never
   // folded by the page itself: a launch needs its fields.
   const panelPref: { left?: boolean; right?: boolean } = {};
@@ -1199,8 +1201,11 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend, option
     // the controls of the filter keep the focus across the update (the page rebuilds the list on each update)
     const focused = doc.activeElement === indivSearch ? indivSearch : doc.activeElement === indivKind ? indivKind : null;
     const section = el(doc, "section", { "aria-label": "individuals", "data-row": row, "data-col": col });
-    section.append(el(doc, "h3", {}, `Individuals in cell (${row}, ${col})`), indivTools);
-    if (data.mosquitoes.length === 0) {
+    section.append(el(doc, "h3", {}, `Individuals in cell (${row}, ${col})`));
+    // the replay may hold only a sample of the cell (or none): it says so, it never shows a smaller list in silence
+    if (data.note !== undefined) section.append(el(doc, "p", { class: "sample-note", "aria-label": "sample note" }, data.note));
+    section.append(indivTools);
+    if (data.mosquitoes.length === 0 && !(data.note ?? "").startsWith("This recording holds no individuals")) {
       section.append(el(doc, "p", { "data-no-mosquitoes": true }, "There are no mosquitoes in this cell."));
     }
     const mosquitoList = el(doc, "ul", { "aria-label": "mosquitoes" });

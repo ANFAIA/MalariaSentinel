@@ -16,7 +16,7 @@ const entry = (id: string, over: Partial<ScenarioEntry> = {}): ScenarioEntry => 
 
 /** A recording the parser accepts: `frames` frames (the screen does not read them here). */
 const recordingJson = (id: string, frames: number): unknown => ({
-  id, version: 1,
+  id, version: 2,
   frames: Array.from({ length: frames }, (_, day) => ({
     state: "running", day, days_total: frames, summary: {}, map: { rows: 0, cols: 0, cells: [] }, history: [],
   })),
@@ -94,6 +94,20 @@ test("the catalogue is the bundled one with the overlay's result (status, reason
     assert.equal(list[0]?.has_recording, false, "no recording in the overlay: the bundled flag stays");
     assert.equal(list[2]?.status, "not run");
     assert.equal(list[2]?.has_recording, true, "a bundled recording stays");
+  } finally {
+    restore();
+  }
+});
+
+test("the checks of a result become the entry's check_results, so each check shows its own status", async () => {
+  const restore = stubFetch();
+  try {
+    const checks = [{ source: "test", name: "test_a", status: "passed" }, { source: "test", name: "test_b", status: "skipped" }];
+    const overlay = { ok: true, report: { results: { E1: { status: "passed", reason: null, checks } } }, recordings: [] };
+    const { invoke } = stubInvoke({ scenario_overlay: () => overlay });
+    const list = await new TauriScenarioSource(invoke, async () => () => undefined).catalogue();
+    assert.deepEqual(list[0]?.check_results, checks);
+    assert.equal(list[1]?.check_results, undefined, "no result: no per-check status");
   } finally {
     restore();
   }

@@ -512,6 +512,7 @@ Visor (`section[aria-label="scenario viewer"]`, oculto fuera del visor):
 
 | Selector | Qué es |
 |---|---|
+| `div.viewer-bar` (primer hijo de `div.viewer-main`) | la barra de controles encima del visor: `back to list`, `run scenario`, `p[aria-label="run status"]` y `replay controls` (con `step n of N`). Solo clase, ningún `aria-label` nuevo. El visor (`div.viewer-app`) va debajo, y la tarjeta `aside[aria-label="scenario info"]` es la segunda columna de `div.viewer-layout` (con su propio desplazamiento); sin desbordamiento horizontal de la página a 1280 y 390 px (`frontend/tools/layout_snapshot.ts`) |
 | `button[aria-label="back to list"]` | vuelve a la lista; la búsqueda se conserva |
 | `p.empty` (texto `This scenario has no recording yet`, `hidden` si hay grabación) | el escenario no tiene grabación; el visor no ofrece reproducción |
 | `p.empty` (segundo, texto `Press Run scenario to run it`, `hidden` salvo sin grabación y con lanzamiento disponible) | indica cómo obtener la grabación |
@@ -535,15 +536,36 @@ Barra derecha del visor (`aside[aria-label="scenario info"]`, clase `scenario-in
 | `section[aria-label="closes"]` (`h3` «Closes», `p`) | lo que cierra el escenario |
 | `section[aria-label="paper references"]` (`hidden` sin referencias) > `ul > li` | las referencias de papers |
 | `section[aria-label="seeded"]` > `dl > dd[data-field]` | `data-field` = `mosquitoes`, `people`, `livestock`, `aquatic` (recuentos), `mode`, `seed`, `days`; y `p[data-variant]` con «Variant shown: X» (`hidden` si la variante es `null`) |
-| `section[aria-label="checks"] > ul > li[data-source]` | los checks declarados: `span.source-badge[data-source]` (`expectation` o `test`), `strong.check-name`, `p.check-asserts` |
+| `section[aria-label="checks"] > ul > li[data-source][data-status]` | los checks declarados: `span.source-badge[data-source]` (`expectation` o `test`), `strong.check-name`, `span.check-status[data-status]` y `p.check-asserts`. El estado de **cada** check es el suyo en la última ejecución (`checks[].status` de `result.json`): `passed`, `failed`, `skipped` o `not run` (antes de ejecutar, o `pending`). La palabra visible del `span.check-status` es el mismo valor que su `data-status` (estado en palabra y en color: verde, rojo, ámbar, neutro; nunca solo color). Los nombres largos se parten dentro de la barra |
 | `section[aria-label="result"]` > `p[aria-label="scenario result"][data-status]` | el resultado: `passed`, `failed` o `not run` |
 | `section[aria-label="result"]` > `p[aria-label="scenario reason"]` (`hidden` sin motivo) | el motivo del fallo |
 | `section[aria-label="failed checks"]` (`hidden` si ninguno falla) > `ul > li[data-source]` | los checks que fallaron: `strong.check-name`, `p.check-assertion`, `dl.check-values` con `dt` «observed» y «expected» y `dd[data-observed]` / `dd[data-expected]` (JSON), y `p.check-message` si lo hay |
 
 Modo de solo lectura de `mount` (`ui.ts`): con `{ readOnly: true }` no se añaden el formulario de lanzamiento, su
 botón de plegar, la barra de continuar, pausar y «hasta el día», las herramientas de edición, el panel de constantes
-(sus botones aplican valores) ni las ediciones de un individuo; un lanzamiento no ocurre. Sin la opción, la página es la
+(sus botones aplican valores) ni las ediciones de un individuo; un lanzamiento no ocurre; tampoco se repite `header.app-header` (la pestaña ya está bajo el encabezado de la aplicación). Sin la opción, la página es la
 de siempre.
+
+### Pestaña Scenarios: individuos de la grabación (formato versión 2)
+
+Con la vista en una sola celda, el visor de la pestaña lista los individuos de la celda (mosquitos, personas, charcas) y, con
+1 a 36 celdas, dibuja el zoom con sus individuos, igual que la pestaña Simulation. La grabación los lleva así
+(`recording.py`: `build_census`, `build_pool_table`; `frontend/src/census.ts`): cada fotograma tiene `census`
+(`{per_cell, cells: [{cell, m, m_total, p, p_total, l, s, b, b_total}]}`, por celda y en forma compacta con las posiciones en metros) y la
+grabación tiene `pools` (la tabla de las charcas, una vez: su lugar no cambia; cada fotograma lista solo las que tienen agua o inmaduros).
+`RecordingBackend` responde con una celda: `individuals` y `detail` de esa celda del fotograma actual; con 2 a 36: `detail`; con más:
+agregados (`individuals` y `detail` nulos). La forma es la del backend en vivo.
+
+Tope: por celda y por tipo se guardan a lo sumo `per_cell` individuos (muestra con paso fijo; `<tipo>_total` cuenta los de la celda).
+Cuando el visor muestra una muestra lo dice: `section[aria-label="individuals"] > p[aria-label="sample note"]` (clase `sample-note`, solo si hay
+nota) con el texto `Showing mosquitoes 100 of 1,234, …: the recording keeps at most 100 of each kind per cell.`, y el `detail` lleva
+`*_total` y `*_stride` (el zoom dibuja `p.zoom-sample`, como en vivo). Una grabación hecha sin individuos (`MAL_RECORDING_INDIVIDUALS_PER_CELL=0`)
+muestra en esa misma nota `This recording holds no individuals: run the scenario again` y no dice que la celda esté vacía.
+Variable de ambiente del grabador: `MAL_RECORDING_INDIVIDUALS_PER_CELL=<n>` (por defecto 100; 0 = sin individuos).
+
+El `version` de la grabación es 2. Una grabación de versión 1 (de antes) no se carga: el visor dice
+`The recording could not be loaded: this recording was made by an older version of the recorder (version 1, expected 2): run the scenario again`
+y ofrece `Run scenario` (la grabación se rehace ejecutando el escenario otra vez).
 
 ## Pestaña Scenarios: ejecutar (adición)
 

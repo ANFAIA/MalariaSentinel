@@ -613,7 +613,7 @@ ul[aria-label="mosquitoes"] input, ul[aria-label="people"] input, ul[aria-label=
 
 
 /* The Scenarios screen (mal-ui-escenarios): the blog list, and the read-only viewer with the scenario's information */
-.scenarios-app { padding: 16px; max-width: 1200px; margin: 0 auto; }
+.scenarios-app { padding: 16px; max-width: 1600px; margin: 0 auto; box-sizing: border-box; }
 .scenarios-app[hidden], .scenarios-app [hidden] { display: none; }
 .scenarios-app input[type="search"] { font: inherit; width: 100%; max-width: 560px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 12px; }
 .scenario-list { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
@@ -627,14 +627,16 @@ ul[aria-label="mosquitoes"] input, ul[aria-label="people"] input, ul[aria-label=
 .scenarios-app .badge[data-status="failed"] { color: #b42318; }
 .scenarios-app [role="status"], .scenarios-app [role="alert"] { color: var(--muted); }
 .scenarios-app [role="alert"] { color: #b42318; }
+/* the viewer: the controls bar and the viewer in one column that fits its pane, the scenario card in a column of its own that
+   scrolls on its own. Nothing here is wider than the window (no horizontal scroll at any width). */
+.scenarios-app { overflow-x: hidden; }
 .viewer-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 16px; align-items: start; }
-.viewer-main { min-width: 0; }
-.viewer-main > button { font: inherit; padding: 4px 12px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); color: var(--ink); cursor: pointer; }
-.replay-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
-.replay-controls button { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface-2); color: var(--ink); cursor: pointer; }
-.replay-controls button[disabled] { opacity: 0.45; cursor: default; }
+.viewer-main { min-width: 0; container-type: inline-size; }
+.viewer-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 8px; }
+.viewer-bar > .run-status, .viewer-bar > .run-note { margin: 0; }
+.replay-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; }
 .step-indicator { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); }
-.scenario-info { padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 13px; }
+.scenario-info { min-width: 0; overflow-wrap: anywhere; position: sticky; top: 8px; max-height: calc(100vh - 72px); overflow-y: auto; padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 13px; }
 .scenario-info h2 { margin: 2px 0 8px; font-size: 1rem; }
 .scenario-info h3 { margin: 10px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .scenario-info p { margin: 0; }
@@ -645,6 +647,17 @@ ul[aria-label="mosquitoes"] input, ul[aria-label="people"] input, ul[aria-label=
 .scenario-info .seeded-fields { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
 .scenario-info .seeded-fields dt { color: var(--muted); }
 .scenario-info .seeded-fields dd { margin: 0; }
+.scenario-info .check-name { overflow-wrap: anywhere; }
+.scenario-info .check-status { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 999px; border: 1px solid currentColor; font-size: 11px; font-weight: 700; color: var(--muted); }
+.scenario-info .check-status[data-status="passed"] { color: #067647; background: #d9f2e4; }
+.scenario-info .check-status[data-status="failed"] { color: #b42318; background: #fde4e1; }
+.scenario-info .check-status[data-status="skipped"] { color: #8a4b00; background: #fbeed2; }
+.scenario-info li[data-status="failed"] { border-left: 3px solid #b42318; padding-left: 6px; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .scenario-info .check-status[data-status="passed"] { color: #76e4a8; background: #113424; }
+  :root:not([data-theme="light"]) .scenario-info .check-status[data-status="failed"] { color: #ff9a8f; background: #3b1714; }
+  :root:not([data-theme="light"]) .scenario-info .check-status[data-status="skipped"] { color: #fcc66b; background: #3a2b0e; }
+}
 .scenario-info .source-badge { display: inline-block; padding: 0 6px; margin-right: 4px; border-radius: 999px; border: 1px solid var(--line); font-size: 11px; background: var(--surface-2); }
 .scenario-info .check-values { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 4px 0 0; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
 .scenario-info .check-values dd { margin: 0; word-break: break-all; }
@@ -653,12 +666,14 @@ ul[aria-label="mosquitoes"] input, ul[aria-label="people"] input, ul[aria-label=
 .scenario-info [aria-label="scenario result"][data-status="failed"] { color: #b42318; }
 .scenario-info [aria-label="scenario result"][data-status="not run"] { color: var(--muted); }
 .scenario-list .scenario-failures { margin: 4px 0 0; font-size: 12px; color: #b42318; }
-/* the read-only page has no launch panel: its grid is the map and the side panel */
-.viewer-app > .layout { grid-template-columns: minmax(0, 1fr) minmax(280px, 336px); }
-@media (max-width: 1100px) {
-  .viewer-app > .layout { grid-template-columns: minmax(0, 1fr); }
-  .viewer-app > .layout .side-panel { grid-column: auto; }
+/* the read-only page has no launch panel and no header: the map column and the "Now" column. In the viewer's own width
+   (a container query: the card takes a column of the window) they stack until there is room for both side by side. */
+.viewer-app > .layout { grid-template-columns: minmax(0, 1fr); padding: 0; }
+@container (min-width: 900px) {
+  .viewer-app > .layout { grid-template-columns: minmax(0, 1fr) minmax(280px, 336px); }
 }
-@media (max-width: 720px) {
+@media (max-width: 860px) {
+  .scenarios-app { padding: 12px; }
   .viewer-layout { grid-template-columns: minmax(0, 1fr); }
+  .scenario-info { position: static; max-height: none; overflow-y: visible; }
 }

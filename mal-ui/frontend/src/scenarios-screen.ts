@@ -51,6 +51,8 @@ export interface ScenarioEntry {
   reason: string | null;
   /** The checks that failed in the last run (empty or absent when none did). */
   failures?: ScenarioCheck[];
+  /** Every check of the last run with its own status (passed, failed, skipped, pending); absent before a run. */
+  check_results?: ScenarioCheck[];
   duration_s?: number;
   has_recording?: boolean;
 }
@@ -255,7 +257,10 @@ export function mountScenariosScreen(
   replay.append(backStep, playButton, pauseButton, forwardStep, stepIndicator);
   const viewerRoot = el(doc, "div", { class: "viewer-app" });
   const viewerMain = el(doc, "div", { class: "viewer-main" });
-  viewerMain.append(back, runButton, runStatus, runNote, noRecording, runHint, replay, viewerRoot);
+  // the controls sit in one bar above the viewer: back to the list, run, and the replay's own controls
+  const viewerBar = el(doc, "div", { class: "viewer-bar" });
+  viewerBar.append(back, runButton, runStatus, replay);
+  viewerMain.append(viewerBar, runNote, noRecording, runHint, viewerRoot);
 
   /** A labelled section of the information: its heading and its text. */
   const textSection = (heading: string, ariaLabel: string): { section: HTMLElement; body: HTMLElement } => {
@@ -401,9 +406,19 @@ export function mountScenariosScreen(
   };
 
   /** The scenario's information in the sidebar: its description, spec, declared checks, result and failed checks. */
-  const checkItem = (c: ScenarioCheck): HTMLElement => {
-    const item = el(doc, "li", { "data-source": c.source });
-    item.append(el(doc, "span", { class: "source-badge", "data-source": c.source }, c.source), el(doc, "strong", { class: "check-name" }, c.name));
+  /** The status word of one check: its own result in the last run, else "not run" (pending and unknown count as not run). */
+  const checkStatus = (entry: ScenarioEntry, c: ScenarioCheck): "passed" | "failed" | "skipped" | "not run" => {
+    const same = (r: ScenarioCheck): boolean => r.source === c.source && r.name === c.name;
+    const found = entry.check_results?.find(same) ?? entry.failures?.find(same);
+    const status = found?.status ?? (entry.failures?.some(same) ? "failed" : undefined);
+    return status === "passed" || status === "failed" || status === "skipped" ? status : "not run";
+  };
+
+  const checkItem = (entry: ScenarioEntry, c: ScenarioCheck): HTMLElement => {
+    const status = checkStatus(entry, c);
+    const item = el(doc, "li", { "data-source": c.source, "data-status": status });
+    item.append(el(doc, "span", { class: "source-badge", "data-source": c.source }, c.source), el(doc, "strong", { class: "check-name" }, c.name),
+      el(doc, "span", { class: "check-status", "data-status": status }, status));
     if (c.asserts) item.append(el(doc, "p", { class: "check-asserts" }, c.asserts));
     return item;
   };
@@ -445,7 +460,7 @@ export function mountScenariosScreen(
     setHidden(variantNote, entry.variant === null);
     variantNote.textContent = entry.variant === null ? "" : `Variant shown: ${entry.variant}`;
 
-    checksList.replaceChildren(...entry.checks.map(checkItem));
+    checksList.replaceChildren(...entry.checks.map((c) => checkItem(entry, c)));
 
     infoResult.textContent = entry.status;
     infoResult.setAttribute("data-status", entry.status);
@@ -499,6 +514,7 @@ export function mountScenariosScreen(
       if (opening !== openings) return;
       noRecording.textContent = `The recording could not be loaded: ${(e as Error).message}`;
       setHidden(noRecording, false);
+      viewingWithoutRecording = true;   // an old or unreadable recording is replaced by running the scenario again
       renderRun();
       return;
     }
