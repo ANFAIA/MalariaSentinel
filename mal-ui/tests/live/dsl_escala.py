@@ -2,7 +2,7 @@
 """Layer 2 of the Grupo J (scale and distances, plan abm-en-directo section 2, L56-L61): the vocabulary of the zoom's scale.
 
 Nothing here names a selector: the page's elements are read by the scale driver (``escala_driver``), which runs only where
-the app is built (the container). Until that driver exists each step says so, so a scenario is red for the reason it names
+the app is built (the container). Until that driver exists each step says so, so a test is red for the reason it names
 and not for an assertion about the page. Measures are in metres, the bar's length in metres (``bar_metres``).
 """
 from __future__ import annotations
@@ -42,7 +42,7 @@ def zoom_in_metric(w) -> None:
 
 
 def zoom_in_metric_until(w, max_m: int) -> None:
-    """Zooms in until the metric window is `max_m` metres or less (the scenarios L58-L59: 16 m, amendment of 2026-12-20)."""
+    """Zooms in until the metric window is `max_m` metres or less (the tests L58-L59: 16 m, amendment of 2026-12-20)."""
     escala_driver(w).zoom_in_metric_until(max_m)
 
 
@@ -158,7 +158,7 @@ MAX_DAY_FOR_SWARM = 30   # the swarm of a cell may take days to be occupied: the
 
 def given_swarm_with_males(w, max_day: int = MAX_DAY_FOR_SWARM):
     """A cell whose swarm site has males: the simulation advances (5 days at a time, paused) until a swarm of a cell in
-    the grid is occupied. Sets `w.cell`. Advancing past day 10 is a change of the scenario's text, reported as such."""
+    the grid is occupied. Sets `w.cell`. Advancing past day 10 is a change of the test's text, reported as such."""
     driver = escala_driver(w)
     while True:
         cell = driver.find_cell_with_swarm_males()
@@ -196,7 +196,7 @@ def given_mosquito_in(w, cell) -> int:
 
 
 def view_stage_px(w) -> tuple[int, int]:
-    """The size in px of the map's stage (diagnostic of the scale's scenarios: the bar's length depends on it)."""
+    """The size in px of the map's stage (diagnostic of the scale's tests: the bar's length depends on it)."""
     return escala_driver(w).view_stage_px()
 
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Layer 3: the real ``[UI]`` driver of the live-simulation scenarios (plan abm-en-directo, section 4).
+"""Layer 3: the real ``[UI]`` driver of the live-simulation acceptance tests (plan abm-en-directo, section 4).
 
 It drives the real application through ``tauri-driver`` (WebDriver, Selenium client) and reads the page ONLY
 through the published contract (``mal-ui/docs/ui-contract.md``, section 4): ARIA roles and labels plus ``data-*``
@@ -38,7 +38,7 @@ PAGE_READY_S = 15
 DEFAULT_TIMEOUT_S = 300
 TERMINAL = ("finished", "failed")
 
-# constants of the plan's scenarios -> engine paths (the alias `species.active.` is the active species)
+# constants of the plan's tests -> engine paths (the alias `species.active.` is the active species)
 CONSTANT_PATH = {"male_daily_survival": "species.active.male_daily_survival",
                  "initial_vector_infected_frac": "transmission.initial_vector_infected_frac"}
 
@@ -139,7 +139,7 @@ return [...block.querySelectorAll("li[data-day]")].map((li) => {
 });
 """
 
-# Name of a series or a scale in the page (contract section 4), by the kind the scenarios use.
+# Name of a series or a scale in the page (contract section 4), by the kind the tests use.
 SERIES_NAME = {"population": "population", "weather": "weather", "seir": "SEIR",
                "bites": "bites per day", "infectious_vectors": "infectious vectors"}
 SCALE_NAME = {"map": "map scale", "population": "population scale"}
@@ -303,9 +303,9 @@ class UiDriver:
         return self._d
 
     def _seed_workspace_setting(self) -> None:
-        """The saved workspace of the scenario, written before the first start of the application. A simulation
-        scenario starts with the real workspace; a data scenario (one that made a fixture) starts with none and
-        gives its own through the screen. The configuration folder is shared by a worker's scenarios, so it is reset
+        """The saved workspace of the test, written before the first start of the application. A simulation
+        test starts with the real workspace; a data test (one that made a fixture) starts with none and
+        gives its own through the screen. The configuration folder is shared by a worker's tests, so it is reset
         here, once per driver."""
         if getattr(self, "_seeded", False):
             return
@@ -322,7 +322,7 @@ class UiDriver:
 
     def _reset_app_data_folder(self) -> None:
         """Empties the data folder of the application (`<app data>/data`, the default data root). It is shared by a worker's
-        scenarios like the configuration folder: what DA15 puts there would change the default of the years field of
+        tests like the configuration folder: what DA15 puts there would change the default of the years field of
         DA16 (the years its manifest registers) and make the download of DA16 fetch what that manifest does not register."""
         data_home = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share"))
         shutil.rmtree(data_home / "org.anfaia.malui" / "data", ignore_errors=True)
@@ -337,13 +337,13 @@ class UiDriver:
     def use_embedded_python(self, on: bool = True) -> None:
         """Whether the application starts with its embedded Python (an installed application: DA14-DA16) or without it
         (a build without bundle: the screen asks for a workspace, DA10). Chosen before the application starts: each
-        scenario's driver places the resource at its first start, so a scenario never inherits another one's choice."""
+        test's driver places the resource at its first start, so a test never inherits another one's choice."""
         if getattr(self, "_d", None) is not None or getattr(self, "_seeded", False):
             raise RuntimeError("the embedded Python is chosen before the application starts")
         self._embedded = on
 
     def _place_embedded_python(self) -> None:
-        """The resource `python/` of the binary: a copy of the staged Python (`build-app.sh embedded`) when the scenario
+        """The resource `python/` of the binary: a copy of the staged Python (`build-app.sh embedded`) when the test
         wants it, none otherwise. Copied from the staging, never linked: the staging is the build's own copy."""
         dest = EMBEDDED_RESOURCE
         if not getattr(self, "_embedded", False):
@@ -371,7 +371,7 @@ class UiDriver:
                 self._proc.kill()
             self._proc = None
         # an application left running by a session that ended first would be counted by the next launch
-        # (`_application_pids`); this container runs its scenarios one after another, so none of them is still needed
+        # (`_application_pids`); this container runs its tests one after another, so none of them is still needed
         subprocess.run(["pkill", "-x", "mal-ui"], check=False, capture_output=True)
 
     @traced("ui.restart_application")
@@ -849,7 +849,7 @@ class UiDriver:
 
     # ------------------------------------------------------------------ zoom gestures (the wheel and the drag) ---
     # The map zooms by the mouse wheel and pans by a drag: no buttons (contract section 4, "Nota de zoom por rueda y
-    # arrastre"). These two methods are the driver's only gestures on the map; every scenario that zooms or moves the map
+    # arrastre"). These two methods are the driver's only gestures on the map; every test that zooms or moves the map
     # by the pointer goes through them. The numeric fields (zoom_on) stay the way to an exact range of cells.
     def _map_stage(self):
         """The map's stage: the parent of the grid (``[role="grid"][aria-label="map"]``), the box the pointer acts on."""
@@ -924,7 +924,7 @@ class UiDriver:
     @traced("ui.find_cell")
     def _find_cell(self, want, most_first: bool, limit: int = 25) -> tuple:
         """A cell whose adults satisfy `want`, and which lists at least one person when zoomed on it. The view is
-        taken whole first; each candidate is zoomed on (the scenario zooms on the cell it is given anyway)."""
+        taken whole first; each candidate is zoomed on (the test zooms on the cell it is given anyway)."""
         self.zoom_out()
         grid = self._grid(cells=True)
         cands = [(int(r), int(c), int(a)) for r, c, a in grid["cells"] if want(int(a))]
@@ -1175,7 +1175,7 @@ class UiDriver:
 
     # -------------------------------------------------------------- data preparation (plan mal-ui-datos, section 4) ---
     def _data_run_folder(self) -> Path:
-        """A folder for this driver's scenario: each scenario starts from a new one (one driver per scenario)."""
+        """A folder for this driver's test: each test starts from a new one (one driver per test)."""
         if getattr(self, "_run", None) is None:
             self._run = uuid.uuid4().hex[:8]
         return DATA_FIXTURE_ROOT / self._run
@@ -1188,7 +1188,7 @@ class UiDriver:
 
     @traced("ui.data.workspace_fixture")
     def workspace_fixture(self, mode: str = "ok", real: bool = False) -> str:
-        """The workspace of a scenario: the fake malariasim of `mode`, or the real checkout (`MAL_UI_REAL_WORKSPACE`)."""
+        """The workspace of a test: the fake malariasim of `mode`, or the real checkout (`MAL_UI_REAL_WORKSPACE`)."""
         self._fixture_made = True
         if real:
             ws = str(real_workspace())
@@ -1211,8 +1211,8 @@ class UiDriver:
         self._quit_session()
         app_setting_file().unlink(missing_ok=True)
         self._reset_app_data_folder()
-        self._place_embedded_python()   # the first start of this scenario: the resource is placed here, as in _seed
-        self._seeded = True  # a data scenario: the saved setting is not written again before the start
+        self._place_embedded_python()   # the first start of this test: the resource is placed here, as in _seed
+        self._seeded = True  # a data test: the saved setting is not written again before the start
         self._driver()
 
     def _data_field(self, label: str):

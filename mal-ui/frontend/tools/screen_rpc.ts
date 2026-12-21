@@ -7,13 +7,17 @@
 // screen plays on manual ticks only (intervalMs 0): nothing here reads a clock. Requests are answered one at a time,
 // in the order they arrive, so an operation that awaits the screen never overlaps the next one.
 //
-// Selectors are the screen's own (scenarios-screen.ts and ui.ts); nothing here depends on the zoom buttons of the viewer:
-// the zoom is seen through its numeric fields, which stay in the page.
+// Selectors are the screen's own (scenarios-screen.ts and ui.ts). The source is the one of a development workspace: the
+// Run scenario control is offered, and a run answers refused (the bridge launches nothing; the runs are RunDriver's).
+// The zoom is seen through the map's own hint text (the wheel and the drag it names); the page has no zoom buttons and no
+// numeric zoom fields.
 import { createInterface } from "node:readline";
 import { parseHTML } from "linkedom";
 import type { MapCell, SimUpdate, Summary } from "../src/backend.ts";
 import type { Recording } from "../src/replay.ts";
-import { mountScenariosScreen, StaticScenarioSource, type ScenarioEntry, type ScenarioScreen } from "../src/scenarios-screen.ts";
+import {
+  mountScenariosScreen, StaticScenarioSource, type RunAvailability, type RunReply, type ScenarioEntry, type ScenarioScreen,
+} from "../src/scenarios-screen.ts";
 
 interface Page {
   doc: Document;
@@ -46,6 +50,18 @@ function frame(n: number, total: number): SimUpdate {
   };
 }
 
+/** The catalogue and the recordings held in memory, with the launch of a development workspace: the Run scenario control
+ * is offered (availability true), and a run is refused, since the bridge does not launch scenarios. */
+class BridgeSource extends StaticScenarioSource {
+  async runAvailability(): Promise<RunAvailability> {
+    return { available: true };
+  }
+
+  async run(): Promise<RunReply> {
+    return { ok: false, reason: "the bridge does not launch scenarios" };
+  }
+}
+
 function currentPage(): Page {
   if (page === null) throw new Error("load has not been called");
   return page;
@@ -57,7 +73,7 @@ function mountPage(): Page {
   const { document } = parseHTML('<!doctype html><html><body><main id="scenarios-app" hidden></main></body></html>');
   const doc = document as unknown as Document;
   const root = doc.getElementById("scenarios-app") as HTMLElement;
-  const screen = mountScenariosScreen(doc, root, new StaticScenarioSource(catalogue, recordings), { intervalMs: 0 });
+  const screen = mountScenariosScreen(doc, root, new BridgeSource(catalogue, recordings), { intervalMs: 0 });
   page = { doc, screen };
   return page;
 }
@@ -74,7 +90,10 @@ function hidden(e: Element | null): boolean {
 
 const LIST = '[aria-label="scenario list"]';
 const VIEWER = '[aria-label="scenario viewer"]';
-const SIDEBAR = 'aside[aria-label="test info"]';
+const SIDEBAR = 'aside[aria-label="scenario info"]';
+const NO_RECORDING = "This scenario has no recording yet";
+const RUN_HINT = "Press Run scenario to run it";
+const NO_FRAMES = "The run recorded no frames";
 
 /** The entries of the list pane, in list order. */
 function listedArticles(doc: Document): HTMLElement[] {
@@ -107,9 +126,6 @@ async function settle(): Promise<null> {
   return null;
 }
 
-/** The sidebar's sections in order: the id, the title, the text, the steps, the result, and the reason when it is shown. */
-const SIDEBAR_SECTIONS = ["id", "title", "text", "steps", "result", "reason"] as const;
-
 async function handle(op: string, args: unknown[]): Promise<unknown> {
   switch (op) {
     case "load":
@@ -131,8 +147,13 @@ async function handle(op: string, args: unknown[]): Promise<unknown> {
     case "notice": {
       const { doc } = currentPage();
       if (!hidden(doc.querySelector(`${LIST} p[role="status"]`))) return "no_match";
-      const noRecording = doc.querySelector(`${VIEWER} p.empty`);
-      if (!hidden(noRecording) && noRecording?.textContent === "This scenario has no recording") return "no_recording";
+      // the viewer's "no recording yet" notice and its run hint, of a scenario that has never run, are the not-run notice
+      const shownText = (text: string): boolean =>
+        [...doc.querySelectorAll(`${VIEWER} p.empty`)].some((p) => !hidden(p) && p.textContent === text);
+      const result = doc.querySelector(`${SIDEBAR} [aria-label="scenario result"]`)?.textContent;
+      if (shownText(NO_RECORDING) && shownText(RUN_HINT) && result === "not run") return "not_run";
+      // a recording with no frame: the run stopped before it recorded one
+      if (shownText(NO_FRAMES)) return "no_frames";
       return null;
     }
     case "entry_fields": {
@@ -180,6 +201,14 @@ async function handle(op: string, args: unknown[]): Promise<unknown> {
         engine_controls: offered(['[aria-label="continue"]', '[aria-label="pause"]', '[aria-label="continue until"]']),
       };
     }
+    case "viewer_zoom_inputs": {
+      // the map's own hint names its inputs (ui.ts: the wheel zooms, the drag moves); the listeners are not visible in linkedom
+      const hint = viewerOf(currentPage().doc).querySelector(".drag-hint")?.textContent ?? "";
+      const inputs: string[] = [];
+      if (/mouse wheel zooms/i.test(hint)) inputs.push("wheel");
+      if (/drag moves the map/i.test(hint)) inputs.push("drag");
+      return inputs;
+    }
     case "viewer_step": {
       const { doc } = currentPage();
       const group = doc.querySelector('[role="group"][aria-label="replay controls"]');
@@ -188,28 +217,63 @@ async function handle(op: string, args: unknown[]): Promise<unknown> {
       return match === null ? null : Number(match[1]);
     }
     case "sidebar_sections": {
+      // the sidebar's shown children: the id and the title, then the sections by their aria-label (the page's own names)
       const aside = q(currentPage().doc, SIDEBAR);
       return [...aside.children]
-        .map((child, i) => ({ name: SIDEBAR_SECTIONS[i], child }))
-        .filter(({ name, child }) => name !== undefined && !child.hasAttribute("hidden"))
-        .map(({ name }) => name);
+        .filter((child) => !child.hasAttribute("hidden"))
+        .map((child) => {
+          if (child.matches(".scenario-id")) return "id";
+          if (child.matches("h2")) return "title";
+          return child.getAttribute("aria-label") ?? child.tagName.toLowerCase();
+        });
     }
     case "sidebar_info": {
+      // the text of each information section (its body paragraph); a section the page does not have reads null
       const aside = q(currentPage().doc, SIDEBAR);
-      const reason = aside.querySelector('[aria-label="test reason"]');
-      const steps = [...aside.querySelectorAll("ol > li")].map((li) => {
-        const kind = li.querySelector("strong")?.textContent ?? "";
-        return [kind, (li.textContent ?? "").slice(kind.length + 1)];
-      });
+      const section = (label: string): string | null =>
+        aside.querySelector(`section[aria-label="${label}"] > p`)?.textContent ?? null;
+      const reason = aside.querySelector('[aria-label="scenario reason"]');
       return {
-        id: aside.querySelector("p")?.textContent ?? null,
+        id: aside.querySelector(".scenario-id")?.textContent ?? null,
         title: aside.querySelector("h2")?.textContent ?? null,
-        text: aside.querySelector("pre")?.textContent ?? null,
-        steps,
-        status: aside.querySelector('[aria-label="test result"]')?.textContent ?? null,
+        description: section("purpose"),
+        setup: section("setup"),
+        implies: section("implies"),
+        expected: section("expected"),
+        closes: section("closes"),
+        today: section("today"),
+        status: aside.querySelector('[aria-label="scenario result"]')?.textContent ?? null,
         reason: hidden(reason) ? null : (reason?.textContent ?? null),
       };
     }
+    case "failed_checks": {
+      // each failed check of the sidebar: the name, the assertion, and the observed and expected values (JSON on the page)
+      const parse = (item: Element, attr: string): unknown => {
+        const dd = item.querySelector(`dd[${attr}]`);
+        return dd === null ? null : JSON.parse(dd.textContent ?? "null");
+      };
+      const items = [...q(currentPage().doc, '[aria-label="failed checks"]').querySelectorAll("li")];
+      return items.map((item) => ({
+        name: item.querySelector(".check-name")?.textContent ?? null,
+        assertion: item.querySelector(".check-assertion")?.textContent ?? null,
+        observed: parse(item, "data-observed"),
+        expected: parse(item, "data-expected"),
+      }));
+    }
+    case "run_state": {
+      const doc = currentPage().doc;
+      const button = doc.querySelector<HTMLButtonElement>(`${VIEWER} button[aria-label="run scenario"]`);
+      const status = doc.querySelector(`${VIEWER} [aria-label="run status"]`);
+      return {
+        offered: button !== null && !hidden(button),
+        disabled: button?.hasAttribute("disabled") ?? false,
+        running: status !== null && !hidden(status),
+        // the control sits in the viewer column, never in the right sidebar
+        in_sidebar: doc.querySelector(`${SIDEBAR} button[aria-label="run scenario"]`) !== null,
+      };
+    }
+    case "tab_text":
+      return currentPage().doc.getElementById("scenarios-app")?.textContent ?? "";
     default:
       throw new Error(`unknown operation: ${op}`);
   }

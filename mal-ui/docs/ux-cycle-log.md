@@ -23,7 +23,7 @@ Parada: dos buscadores limpios consecutivos que digan "la UX está bien", o 5 ro
   - Contenedor, `cargo test` (src-tauri): 18 + 9 + 2 pass, 0 fail. La primera pasada falló por entorno
     (no había intérprete del workspace antes de `build-app.sh`); relanzada tras el build: verde.
   - `build-app.sh`: salida 0.
-  - Escenarios [UI] (`-k "L3_ or L5_ or L7_ or L14_ or L18_ or L22_ or L26_ or L34_ or L37_"`): 13 passed, 0 failed
+  - Pruebas [UI] (`-k "L3_ or L5_ or L7_ or L14_ or L18_ or L22_ or L26_ or L34_ or L37_"`): 13 passed, 0 failed
     (474 s). La primera pasada se cortó por `unexpected EOF` del contenedor; la segunda no pudo arrancar porque el
     daemon de Docker (OrbStack) estaba caído: se levantó con `orb start` y se relanzó.
   - Capturas propias (dist nuevo, mock): el bocadillo sale a la derecha de la celda con sus cuatro opciones; "hasta el
@@ -44,7 +44,7 @@ Parada: dos buscadores limpios consecutivos que digan "la UX está bien", o 5 ro
   el contrato §4 lo fija y real_ui.py depende de él; N9 (región por defecto) es decisión de producto.
 - Verificación del gestor:
   - `npm test`: 128 pass, 0 fail. `npm run typecheck`: sin errores. `npm run build`: compila.
-  - Contenedor: `build-app.sh` salida 0; `cargo test` salida 0; escenarios [UI] (mismo filtro): 13 passed, 0 failed (476 s).
+  - Contenedor: `build-app.sh` salida 0; `cargo test` salida 0; pruebas [UI] (mismo filtro): 13 passed, 0 failed (476 s).
   - Capturas propias (mock, pausado en el día 13): métricas con etiqueta legible; series de población separadas con
     valores en los ejes; "No changes yet" visible; "until day" visible.
 - Resultado ronda 2: N1-N4 y N7 arreglados y verificados. Quedan N5, N6, N8, N9 (baja) y U9-U14 (baja).
@@ -61,7 +61,7 @@ Parada: dos buscadores limpios consecutivos que digan "la UX está bien", o 5 ro
 - Commits (base d06d797): 99d0d6c (M1), c1ac453 (M2), d9a6231 (M4).
 - Verificación del gestor:
   - `npm test`: 137 pass, 0 fail. `npm run typecheck`: sin errores. `npm run build`: compila.
-  - Contenedor: `build-app.sh` salida 0; `cargo test` salida 0; escenarios [UI] (mismo filtro): 12 passed, 1 failed.
+  - Contenedor: `build-app.sh` salida 0; `cargo test` salida 0; pruebas [UI] (mismo filtro): 12 passed, 1 failed.
     El fallo fue L3: `Remote end closed connection without response` (corte de conexión con el driver, no una aserción).
     Relanzado solo: `L3_` 1 passed (14.7 s). Ronda verde.
   - Captura propia (zoom 5→2 con columnas vacías): el aviso muestra ambos mensajes y los cuatro campos quedan marcados.
@@ -91,7 +91,7 @@ Parada: dos buscadores limpios consecutivos que digan "la UX está bien", o 5 ro
   espera el aviso nuevo, consecuencia directa de P3.
 - Verificación del gestor (ronda 4):
   - `npm test`: 156 pass, 0 fail. `npm run typecheck`: sin errores. `npm run build`: compila.
-  - Contenedor: `build-app.sh` salida 0; `cargo test` salida 0; escenarios [UI] del filtro: 13 passed, 0 failed (443 s).
+  - Contenedor: `build-app.sh` salida 0; `cargo test` salida 0; pruebas [UI] del filtro: 13 passed, 0 failed (443 s).
 - Resultado ronda 4: P3, P4 (tooltip) y P5 arreglados y verificados. Quedan P1/M3 y P2 (decisiones del autor), la paleta
   de P4 (decisión del autor) y P6 a P14 (baja).
 
@@ -107,7 +107,7 @@ Parada: dos buscadores limpios consecutivos que digan "la UX está bien", o 5 ro
 - Decisión del gestor: máximo de cinco rondas alcanzado; no se lanza implementador de la ronda 5. Q1 a Q6 quedan
   para el autor. Q4 y Q6 chocan con el contrato §4 (aria-label fijados), igual que P1/P2.
 - Parada: ninguna ronda ha dado dos veredictos "LA UX ESTÁ BIEN" seguidos; se para por máximo de rondas.
-- Lista verde completa (55 escenarios L1-L55, una vez, con build de la app): 59 passed, 4 failed (40 min).
+- Lista verde completa (55 pruebas L1-L55, una vez, con build de la app): 59 passed, 4 failed (40 min).
   - L1 y L4: falta el módulo pybind `mal_abm_state` (entorno). Arreglado con `malariasim abm --compile` en el
     contenedor (compilado OK).
   - L6 (segunda simulación rechazada): REGRESIÓN de U7 (ronda 1). El formulario se plegaba al lanzar y L6 escribe en
@@ -117,4 +117,4 @@ Parada: dos buscadores limpios consecutivos que digan "la UX está bien", o 5 ro
     Se relanza.
 - Relanzados tras ca54a0b: L1, L4, L6, L35 y la regresión de ronda (L3, L5, L7, L14, L18, L22, L26, L34, L37).
   Resultado: 18 passed, 0 failed (810 s), con build de la app. Frontend 157 pass. La lista completa se corrió UNA vez,
-  antes del arreglo de L6: los escenarios afectados por ese arreglo se relanzaron, no hubo una lista completa nueva.
+  antes del arreglo de L6: las pruebas afectadas por ese arreglo se relanzaron, no hubo una lista completa nueva.

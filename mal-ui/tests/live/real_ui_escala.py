@@ -17,7 +17,7 @@ from typing import Optional
 
 
 class ContractGap(NotImplementedError):
-    """The published contract does not say what the scenario reads: the missing piece is named in the message."""
+    """The published contract does not say what the test reads: the missing piece is named in the message."""
 
 
 class EscalaDriver:
@@ -157,7 +157,7 @@ class EscalaDriver:
                 return
             self.zoom_in_metric()
         raise AssertionError(f"the metric window is still {self.metric_window_side_metres()} m after {steps} zoom-ins; "
-                             f"the scenario needs {max_m} m or less")
+                             f"the test needs {max_m} m or less")
 
     def metric_window_corner_metres(self) -> tuple:
         """The north-west corner of the window, in metres from the cell's corner: (east, south). ``data-left-m`` and
@@ -206,7 +206,7 @@ class EscalaDriver:
 
     def await_view_shape(self, n_rows: int, n_cols: int, holds: tuple) -> None:
         """Waits until the map holds a block of `n_rows` by `n_cols` cells that contains the cell `holds`: for a zoom whose
-        exact range the scenario does not fix (the halving keeps the cell under the pointer)."""
+        exact range the test does not fix (the halving keeps the cell under the pointer)."""
         end = time.monotonic() + 60
         while True:
             cells = set(self._ui.view_cells())
@@ -357,7 +357,7 @@ class EscalaDriver:
     # ------------------------------------------------------------------ drawing and legend (L58, L59) ---
     def swarm_drawn_radius_metres(self) -> float:
         """The radius of the swarm's ring as drawn (metres), from the swarm site of the cell in view. A ring is drawn only
-        where it is 2 px or more (contract): a missing radius is a missing ring, and the scenario says so."""
+        where it is 2 px or more (contract): a missing radius is a missing ring, and the test says so."""
         sites = [d for d in self.drawn() if d["kind"] == "swarm"]
         if not sites:
             raise LookupError("no swarm site is drawn in the cell in view")
@@ -398,7 +398,7 @@ class EscalaDriver:
     def legend_says_males_illustrative(self) -> bool:
         return "illustrative" in self._hint()
 
-    # ------------------------------------------------------------------ givens (the world the scenarios start from) ---
+    # ------------------------------------------------------------------ givens (the world the tests start from) ---
     def find_cell_with_swarm_males(self, limit: int = 40) -> Optional[tuple[int, int]]:
         """A cell whose zoom draws a swarm site with males in it (the most populated cells first), or None."""
         ui = self._ui

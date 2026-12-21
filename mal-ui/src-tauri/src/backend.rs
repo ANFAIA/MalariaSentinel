@@ -12,9 +12,6 @@ use crate::abi::{AbiError, Api, Engine};
 use crate::config::{refused_live, ConfigProvider, LaunchError};
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::fs::{File, OpenOptions};
-use std::io::Write;
-use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -156,11 +153,6 @@ impl Core {
         self.map_in(self.bounds())
     }
 
-    /// The map of the whole territory, whatever the view: the cells recorded by `MAL_UI_RECORD` (decision D2).
-    fn whole_map(&self) -> Value {
-        self.map_in(self.bounds_in(None))
-    }
-
     /// Every cell of `bounds` with its adults, as `visible_map` builds it.
     fn map_in(&self, bounds: Option<[i64; 4]>) -> Value {
         let (Some(map), Some([r0, r1, c0, c1])) = (&self.map, bounds) else {
@@ -195,11 +187,6 @@ impl Core {
         self.event(self.visible_map())
     }
 
-    /// The line `MAL_UI_RECORD` writes for this update: the emitted event, with the whole territory as its `map`.
-    fn recorded_json(&self) -> Value {
-        self.event(self.whole_map())
-    }
-
     fn event(&self, map: Value) -> Value {
         let mut v = json!({"state": self.state.as_str(), "day": self.day, "days_total": self.days_total,
                            "summary": self.summary.clone().unwrap_or(Value::Null),
@@ -225,10 +212,6 @@ struct Shared {
     library: std::path::PathBuf,
     api: Mutex<Option<Arc<Api>>>,
     emit: Emit,
-    /// The file of `MAL_UI_RECORD`, read once when the backend is created; None = no recording.
-    record_path: Option<PathBuf>,
-    /// The recording file of the current simulation, opened by `launch` (append mode); None when not recording.
-    recorder: Mutex<Option<File>>,
 }
 
 impl Shared {
@@ -238,39 +221,8 @@ impl Shared {
 
     /// Publishes the current snapshot (under the lock, so events keep the order of the transitions) and wakes waiters.
     fn publish(&self, core: &Core) {
-        self.record(core);
         (self.emit)(core.update_json());
         self.changed.notify_all();
-    }
-
-    /// Opens the recording file for a new simulation. A file that cannot be opened is reported and not recorded.
-    fn start_recording(&self) {
-        let Some(path) = &self.record_path else {
-            return;
-        };
-        let opened = match path.parent().filter(|p| !p.as_os_str().is_empty()) {
-            Some(dir) => std::fs::create_dir_all(dir),
-            None => Ok(()),
-        }
-        .and_then(|()| OpenOptions::new().create(true).append(true).open(path));
-        *self.recorder.lock().unwrap_or_else(|p| p.into_inner()) = match opened {
-            Ok(file) => Some(file),
-            Err(e) => {
-                eprintln!("mal-ui: MAL_UI_RECORD: cannot open {}: {e}", path.display());
-                None
-            }
-        };
-    }
-
-    /// Appends the update as one JSON line, flushed. A failed write is reported and never stops the simulation.
-    fn record(&self, core: &Core) {
-        let mut slot = self.recorder.lock().unwrap_or_else(|p| p.into_inner());
-        if let Some(file) = slot.as_mut() {
-            let line = core.recorded_json().to_string();
-            if let Err(e) = writeln!(file, "{line}").and_then(|()| file.flush()) {
-                eprintln!("mal-ui: MAL_UI_RECORD: a line could not be written: {e}");
-            }
-        }
     }
 
     fn api(&self) -> Result<Arc<Api>, AbiError> {
@@ -642,20 +594,8 @@ pub struct Backend {
 }
 
 impl Backend {
-    /// The backend. `MAL_UI_RECORD=<file>`, when set, is read here once: every `sim-update` of each simulation launched
-    /// is appended to that file as one JSON line (see `Shared::record`).
+    /// The backend.
     pub fn new(provider: Arc<dyn ConfigProvider>, library: std::path::PathBuf, emit: Emit) -> Self {
-        let record = std::env::var_os("MAL_UI_RECORD").map(PathBuf::from);
-        Self::with_record(provider, library, emit, record)
-    }
-
-    /// The backend with the recording file given (None = no recording), whatever the environment says.
-    pub fn with_record(
-        provider: Arc<dyn ConfigProvider>,
-        library: std::path::PathBuf,
-        emit: Emit,
-        record: Option<PathBuf>,
-    ) -> Self {
         crate::abi::ensure_model_constants();
         Backend {
             shared: Arc::new(Shared {
@@ -665,8 +605,6 @@ impl Backend {
                 library,
                 api: Mutex::new(None),
                 emit,
-                record_path: record,
-                recorder: Mutex::new(None),
             }),
         }
     }
@@ -712,7 +650,6 @@ impl Backend {
                 c.reason = None;
                 c.pause_requested = false;
                 c.closing = false;
-                s.start_recording();
                 s.publish(&c);
                 json!({"ok": true, "state": "idle"})
             }

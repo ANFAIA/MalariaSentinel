@@ -45,7 +45,7 @@ import yaml
 from scenarios import harness as h
 
 pytestmark = pytest.mark.skipif(
-    sys.platform != "darwin", reason="binary is mal_abm_fast_darwin"
+    not h.engine_available(), reason="the engine module mal_abm_state is not available"
 )
 
 CELL_M = 1000.0

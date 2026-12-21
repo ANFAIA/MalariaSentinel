@@ -23,7 +23,7 @@ import yaml
 from scenarios import harness as h
 
 needs_binary = pytest.mark.skipif(
-    sys.platform != "darwin", reason="binary is mal_abm_fast_darwin")
+    not h.engine_available(), reason="the engine module mal_abm_state is not available")
 
 FIELD_H = {"coluzzii": 0.40, "gambiae_ss": 0.42, "funestus": 0.89, "arabiensis": 0.32}
 

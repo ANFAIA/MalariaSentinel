@@ -80,8 +80,10 @@ function install(recording: Recording): void {
   backend = fresh;
   log = [];
   // the subscription lives as long as the backend: it records every step the viewer shows (once per change)
-  fresh.onUpdate((u) => {
-    if (log.length === 0 || log[log.length - 1] !== u.day) log.push(u.day);
+  // (the step, not the day: a recorded run starts at day 0 and a failed run repeats its last day in its last frame)
+  fresh.onUpdate(() => {
+    const step = fresh.player.index + 1;
+    if (log.length === 0 || log[log.length - 1] !== step) log.push(step);
   });
   log = [];
 }

@@ -69,6 +69,8 @@ PYBIND11_MODULE(mal_abm_state, m) {
         .def("read_cohorts", json_reader(&state::read_cohorts))
         .def("read_swarms", json_reader(&state::read_swarms))
         .def("read_stats", json_reader(&state::read_stats))
+        .def("read_summary", json_reader(&state::read_summary))
+        .def("read_cell_layers", [](Handle& h, bool humans) { return pyjson::json_to_py(state::read_cell_layers(h, humans)); }, py::arg("humans") = true)
         .def("write_outputs", [](Handle& h) { state::write_outputs(h); })
         .def("read_one", [](Handle& h, const std::string& kind, int64_t id) { return pyjson::json_to_py(state::read_one(h, kind, id)); }, py::arg("kind"), py::arg("id"))
         .def("read_in_cells", [](Handle& h, const std::string& kind, const py::list& cells) { return pyjson::json_to_py(state::read_in_cells(h, kind, pyjson::py_arg_to_json(cells))); }, py::arg("kind"), py::arg("cells"))

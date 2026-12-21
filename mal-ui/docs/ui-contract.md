@@ -2,7 +2,7 @@
 
 Fuente única para tres piezas que se construyen en paralelo: el backend Rust (`mal-ui/src-tauri`), el frontend
 (`mal-ui/frontend`) y el driver de pruebas de interfaz (`mal-ui/tests/live/real_ui.py`). Si una pieza necesita cambiar
-algo de aquí, lo dice en su informe; nadie lo cambia en silencio. Escenarios de referencia: L2, L3, L4, L5, L6, L7, L8…L13
+algo de aquí, lo dice en su informe; nadie lo cambia en silencio. Pruebas de referencia: L2, L3, L4, L5, L6, L7, L8…L13
 del plan `docs/plans/completed/abm-en-directo.md`.
 
 ## 1. Estados y avance
@@ -268,7 +268,7 @@ es el por defecto (§3, `launch`). Son `rollouts` (más de 1), `gif` (y las de s
 ## 6. Pantalla de datos (plan `mal-ui-datos`)
 
 La pantalla «Data» prepara los datos de una región con el `malariasim` del espacio de trabajo (workspace). Es independiente
-de la simulación en directo: un trabajo de datos y una simulación pueden correr a la vez. Escenarios: `DA1`–`DA12` del plan
+de la simulación en directo: un trabajo de datos y una simulación pueden correr a la vez. Pruebas: `DA1`–`DA12` del plan
 `docs/plans/completed/mal-ui-datos.md`.
 
 ### 6.1 Comandos (`invoke`)
@@ -349,7 +349,7 @@ salida y una línea `MALARIASIM_DOWNLOAD_SUMMARY <json>` (`docs/concepts/downloa
 
 Solo añade. Decisión del autor (2026-12-19): un dato que la descarga no obtiene (también por falta de credenciales de
 Earth Engine) hace fallar la descarga; la ingesta no se ejecuta. `malariasim download` sale con código 4 (no hay código
-3). Escenario `DA17` de `docs/plans/completed/mal-ui-datos.md`; `DA7` no cambia.
+3). Prueba `DA17` de `docs/plans/completed/mal-ui-datos.md`; `DA7` no cambia.
 
 **Retirado** (los selectores de arriba siguen en el contrato, pero ya no se producen):
 
@@ -372,7 +372,7 @@ Earth Engine) hace fallar la descarga; la ingesta no se ejecuta. `malariasim dow
 
 ### 6.6 Nota de 2026-12-19: el campo `years` (solo añade)
 
-Decisión del autor (2026-12-19): la descarga pide `--years`. Escenario `DA18` de `docs/plans/completed/mal-ui-datos.md`.
+Decisión del autor (2026-12-19): la descarga pide `--years`. Prueba `DA18` de `docs/plans/completed/mal-ui-datos.md`.
 
 * **Comando nuevo** `data_years` con `{region}`: `{ok:true, years, source}`. `years` es la cadena por defecto del campo
   `years` (`2024` o `2024,2025`); `source` ∈ `manifest | previous-year`. `manifest`: los años que el manifiesto de la
@@ -456,7 +456,7 @@ se dibujan dentro de `swarm_radius_m` alrededor del sitio: su posición es ilust
 ## Nota de geometria del dibujo (2026-12-19, Grupo J: L58-L60)
 
 Selectores nuevos; ninguno de los anteriores cambia. Publican lo que el canvas de la celda en vista dibuja, para que los
-escenarios lo lean sin mirar pixeles. La lista es visualmente oculta (clase `visually-hidden`, fuera del ojo y del orden
+pruebas lo lean sin mirar pixeles. La lista es visualmente oculta (clase `visually-hidden`, fuera del ojo y del orden
 de tabulacion) y se rellena en cada pintado de la vista de una celda; con mas de una celda, o sin zoom, queda vacia.
 
 | Selector | Que es |
@@ -479,6 +479,17 @@ que los simbolos estan ampliados y que los machos del enjambre son ilustrativos)
 Selectores nuevos; ninguno de los anteriores cambia. El código está en `frontend/src/scenarios-screen.ts`; el visor
 es `mount(doc, root, backend, { readOnly: true })` de `ui.ts`.
 
+La pestaña lista **escenarios**, no pruebas. Un escenario es uno de los 32 casos de comportamiento del ABM (`E00`…`E22`,
+`E24`…`E28`, `E-DF`, `E40`…`E42`). Cada escenario tiene **checks**: las expectativas de su especificación (`source`
+`expectation`) y las pruebas de la suite ABM que lo ejercitan (`source` `test`). Una prueba (una función de pytest) no
+aparece nunca en la pestaña: ni como entrada de la lista ni en la barra derecha.
+
+Forma de una entrada del catálogo (`scenarios/catalogue.json`, `{version, source, scenarios: [...]}`; también una lista
+suelta): `id`, `title`, `description`, `setup`, `implies`, `expected`, `closes`, `today`, `executable_today`, `mode`,
+`seed`, `days`, `variant` (`string|null`), `variants`, `seeded` (`{mosquitoes, people, livestock, aquatic}`),
+`paper_refs` (`string[]`), `checks` (`{source, name, asserts, node_id?, ...}`), `status` (`passed|failed|not run`),
+`reason`, y opcionales `failures` (los checks que fallaron en la última ejecución), `duration_s` y `has_recording`.
+
 Botón de la barra y página:
 
 | Selector | Qué es |
@@ -494,30 +505,40 @@ Lista (sin controles de simulación):
 | `input[type="search"][aria-label="search scenarios"]` | búsqueda: filtra por id, título y descripción (sin distinguir mayúsculas; un id exacto lista solo ese; cada palabra debe aparecer) |
 | `p[role="status"]` (texto `No scenario matches`, `hidden` si hay coincidencias) | ningún escenario coincide |
 | `p[role="alert"]` (`hidden` si todo va bien) | el catálogo no se pudo cargar |
-| `article[aria-label="scenario"][data-id="<id>"]` | una entrada de la lista: `h3` con `button[data-open]` (el título, que abre el escenario), `p` con la descripción y `span.scenario-id` / `span.badge[data-status]` (`passed`, `failed`, `not run`) |
+| `article[aria-label="scenario"][data-id="<id>"]` | una entrada de la lista, como una entrada de blog: `h3` con `button[data-open]` (el título, que abre el escenario), `p.scenario-description` y `p.scenario-meta` con `span.scenario-id`, `span.badge[data-status]` (`passed`, `failed`, `not run`) y `span.running-mark[data-running]` (`hidden` si no corre) |
+| `p.scenario-failures` dentro de la entrada (texto `N failed checks`, una línea) | solo si el escenario está `failed` y tiene `failures`; `N failed check` en singular |
 
 Visor (`section[aria-label="scenario viewer"]`, oculto fuera del visor):
 
 | Selector | Qué es |
 |---|---|
 | `button[aria-label="back to list"]` | vuelve a la lista; la búsqueda se conserva |
-| `p.empty` (texto `This scenario has no recording`, `hidden` si hay grabación) | el escenario no tiene grabación; el visor no ofrece reproducción |
+| `p.empty` (texto `This scenario has no recording yet`, `hidden` si hay grabación) | el escenario no tiene grabación; el visor no ofrece reproducción |
+| `p.empty` (segundo, texto `Press Run scenario to run it`, `hidden` salvo sin grabación y con lanzamiento disponible) | indica cómo obtener la grabación |
 | `div[role="group"][aria-label="replay controls"]` (`hidden` sin grabación) | controles de la reproducción |
 | `button[aria-label="play"]` / `[aria-label="pause playback"]` | reproducir y pausar; `disabled` cuando no se ofrecen (al final, o mientras reproduce) |
 | `button[aria-label="step back"]` / `[aria-label="step forward"]` | un paso atrás y adelante; `disabled` en el primer y el último paso |
 | `span.step-indicator` (texto `step N of M`) | el paso mostrado, de M |
 | `div.viewer-app` (dentro de la sección del visor) | el visor de solo lectura: el mapa, el resumen, las series y el zoom son los del ABM en directo; no hay `[aria-label="launch form"]`, `[aria-label="toggle launch panel"]`, `[aria-label="edit tools"]`, `[aria-label="continue"]`, `[aria-label="pause"]` ni edición de individuos |
 
-Barra derecha del visor (`aside[aria-label="test info"]`): solo la información del test.
+Barra derecha del visor (`aside[aria-label="scenario info"]`, clase `scenario-info`): solo la información del escenario.
 
 | Selector | Qué es |
 |---|---|
-| `aside[aria-label="test info"]` > `p.test-id` | el id |
-| `aside[aria-label="test info"]` > `h2` | el título |
-| `aside[aria-label="test info"]` > `pre.test-text` | el texto del escenario |
-| `aside[aria-label="test info"]` > `ol[aria-label="steps"]` > `li[data-kind]` | los pasos (`strong` con la palabra clave y el resto de la línea) |
-| `aside[aria-label="test info"]` > `p[aria-label="test result"][data-status]` | el resultado: `passed`, `failed` o `not run` |
-| `aside[aria-label="test info"]` > `p[aria-label="test reason"]` (`hidden` sin motivo) | el motivo del fallo |
+| `aside[aria-label="scenario info"] > p.scenario-id` | el id |
+| `aside[aria-label="scenario info"] > h2` | el título |
+| `section[aria-label="purpose"]` (`h3` «Purpose», `p`) | la descripción |
+| `section[aria-label="setup"]` (`h3` «Setup», `p`) | la preparación |
+| `section[aria-label="implies"]` (`h3` «What a pass or a fail implies», `p`) | lo que implica un paso o un fallo |
+| `section[aria-label="expected"]` (`h3` «Expected», `p`) | lo esperado |
+| `section[aria-label="today"]` (`h3` «What the system does today», `p`) | lo que hace hoy el sistema (el campo `today` del catálogo); va después de «Expected» |
+| `section[aria-label="closes"]` (`h3` «Closes», `p`) | lo que cierra el escenario |
+| `section[aria-label="paper references"]` (`hidden` sin referencias) > `ul > li` | las referencias de papers |
+| `section[aria-label="seeded"]` > `dl > dd[data-field]` | `data-field` = `mosquitoes`, `people`, `livestock`, `aquatic` (recuentos), `mode`, `seed`, `days`; y `p[data-variant]` con «Variant shown: X» (`hidden` si la variante es `null`) |
+| `section[aria-label="checks"] > ul > li[data-source]` | los checks declarados: `span.source-badge[data-source]` (`expectation` o `test`), `strong.check-name`, `p.check-asserts` |
+| `section[aria-label="result"]` > `p[aria-label="scenario result"][data-status]` | el resultado: `passed`, `failed` o `not run` |
+| `section[aria-label="result"]` > `p[aria-label="scenario reason"]` (`hidden` sin motivo) | el motivo del fallo |
+| `section[aria-label="failed checks"]` (`hidden` si ninguno falla) > `ul > li[data-source]` | los checks que fallaron: `strong.check-name`, `p.check-assertion`, `dl.check-values` con `dt` «observed» y «expected» y `dd[data-observed]` / `dd[data-expected]` (JSON), y `p.check-message` si lo hay |
 
 Modo de solo lectura de `mount` (`ui.ts`): con `{ readOnly: true }` no se añaden el formulario de lanzamiento, su
 botón de plegar, la barra de continuar, pausar y «hasta el día», las herramientas de edición, el panel de constantes
@@ -526,44 +547,46 @@ de siempre.
 
 ## Pestaña Scenarios: ejecutar (adición)
 
-La aplicación lanza el grabador del espacio de trabajo guardado (`<workspace>/mal-ui/tools/record_scenarios.py`) como
+La aplicación lanza el ejecutor de escenarios del espacio de trabajo guardado (`<workspace>/mal-ui/tools/run_scenario.py`) como
 subproceso, de a uno. El código está en `src-tauri/src/scenario_jobs.rs`; los comandos en `src-tauri/src/app.rs`. Los
-comandos responden como los de datos: `{ok:true, ...}` o `{ok:false, reason}`. El grabador escribe en la carpeta
-superpuesta `<app data>/scenarios` (`report.json` y `recordings/<id>.json`).
+comandos responden como los de datos: `{ok:true, ...}` o `{ok:false, reason}`. El ejecutor escribe en la carpeta
+superpuesta `<app data>/scenarios` (`<id>/result.json` y `<id>/<id>.recording.json`).
 
 | Comando (`invoke`) | Argumentos | Respuesta |
 |---|---|---|
-| `scenario_run_available` | ninguno | `{ok:true, available:bool, reason?}`: `available` solo con un espacio de trabajo válido guardado, el grabador en él y un python (`.venv/bin/python`, o `python3` en el `PATH`); `reason` dice qué falta |
-| `scenario_run` | `{id}` | `{ok:true}` arranca la ejecución; `{ok:false, reason}` si el id no es `^(L\|DA)\d+$` (`the scenario id is not valid`), si ya hay una ejecución (`a scenario run is already active`) o si no se puede ejecutar (el motivo de `scenario_run_available`) |
-| `scenario_overlay` | ninguno | `{ok:true, report, recordings}`: `report` es el contenido de `report.json` de la carpeta superpuesta, o `null` si no hay; `recordings` son los ids con un archivo en `recordings/` |
-| `scenario_overlay_recording` | `{id}` | `{ok:true, recording}`: el JSON de `recordings/<id>.json`, o `null` si no hay; un id no válido es `{ok:false, reason}` |
+| `scenario_run_available` | ninguno | `{ok:true, available:bool, reason?}`: `available` solo con un espacio de trabajo válido guardado, el ejecutor en él y un python (`.venv/bin/python`, o `python3` en el `PATH`); `reason` dice qué falta |
+| `scenario_run` | `{id}` | `{ok:true}` arranca la ejecución; `{ok:false, reason}` si el id no es `E` seguido de dos o más dígitos, o `E-DF` (`the scenario id is not valid`), si ya hay una ejecución (`a scenario run is already active`) o si no se puede ejecutar (el motivo de `scenario_run_available`) |
+| `scenario_overlay` | ninguno | `{ok:true, report, recordings}`: `report` es el contenido de `report.json` de la carpeta superpuesta (`{generated, results: {<id>: {status, reason, duration_s, checks, failed}}}`), o `null` si no hay; `recordings` son los ids con un archivo en `recordings/`. La entrada del catálogo toma `status`, `reason` y `duration_s` del resultado, y `failures` de `failed`; sus `checks` declarados no cambian |
+| `scenario_overlay_recording` | `{id}` | `{ok:true, recording}`: el JSON de `<id>/<id>.recording.json`, o `null` si no hay; un id no válido es `{ok:false, reason}` |
 
 Evento `scenario-run`, con `{id, state, message?}`:
 
 | `state` | Cuándo | `message` |
 |---|---|---|
 | `running` | al arrancar la ejecución | no |
-| `finished` | el grabador acaba con código 0, o con código 1 y escribió un resultado del id durante esta ejecución | no |
-| `failed` | el grabador no arranca, acaba con otro código o por señal | la última línea de su salida de error (o `the recorder ended with code N`) |
+| `finished` | el ejecutor acaba con código 0 y escribió `result.json` durante esta ejecución | no |
+| `failed` | el ejecutor no arranca, acaba con otro código o por señal, o con código 0 sin resultado | la última línea de su salida de error (o `the scenario runner ended with code N`) |
 
-Un escenario que falla su prueba no es un fallo de la ejecución: el grabador devuelve el código de `pytest` (0 si todo
-pasa, 1 si una prueba falla, 5 si no se selecciona ninguna, 2 si los argumentos no valen), así que un escenario fallido
-sale con 1 y el resultado `failed` está en `report.json`. Mientras una ejecución está activa, la siguiente se rechaza.
+Un escenario que falla un check no es un fallo de la ejecución: el ejecutor sale con 0 siempre que escriba `result.json` (estado
+`passed`, `failed` o `not run`; 2 si los argumentos no valen, 3 si se cae). El resultado `failed` y sus checks fallidos están
+en `<id>/result.json`. Mientras una ejecución está activa, la siguiente se rechaza.
 
 ### Pestaña Scenarios: lanzar desde el visor (adición, frontend)
 
 Selectores nuevos; ninguno de los anteriores cambia. Código: `frontend/src/scenarios-screen.ts` (la pantalla) y
 `frontend/src/scenarios-backend.ts` (la fuente de la ventana, `createScenarioSource(hasTauri)`: lee el catálogo empaquetado
 y lo cubre con el informe de la superposición, y pide los comandos y el evento de arriba). En el navegador la fuente es
-`FetchScenarioSource`, sin lanzamiento: no aparece ningún control de lanzamiento.
+`FetchScenarioSource`, sin lanzamiento: no aparece ningún control de lanzamiento. Esa fuente lee
+`scenarios/catalogue.json` (una lista, o un objeto con `scenarios`) y `scenarios/recordings/<id>.recording.json`; un
+archivo que no existe (404) es `null`, que es lo normal en el navegador, pues las grabaciones no se versionan.
 
 Visor (`section[aria-label="scenario viewer"]`):
 
 | Selector | Qué es |
 |---|---|
-| `button[aria-label="run scenario"]` | lanza el escenario abierto; oculto si la fuente no lanza o `scenario_run_available` dice `available:false`; `disabled` mientras corre |
+| `button[aria-label="run scenario"]` | lanza el escenario abierto, en la columna del visor (nunca en la barra derecha). Oculto solo si la fuente no lanza (una página del navegador). Visible y `disabled` si `scenario_run_available` dice `available:false` (sin espacio de trabajo de desarrollo) o hasta que se sabe, y `disabled` mientras corre cualquier escenario (una ejecución a la vez) |
 | `p[aria-label="run status"]` (texto `Running…`, `hidden` si no corre) | el escenario abierto está corriendo |
-| `p[aria-label="run unavailable"]` (texto `Scenario runs are not available: <motivo>`, `hidden` salvo si no está disponible) | nota con el motivo por el que no se puede lanzar |
+| `p[aria-label="run unavailable"]` (texto `Running a scenario needs the development workspace (<motivo>)`, `hidden` salvo si no está disponible) | la nota que dice que ejecutar un escenario necesita el espacio de trabajo, con el motivo entre paréntesis |
 
 Entre la lista y el visor (visible en las dos vistas):
 
@@ -575,9 +598,26 @@ Lista:
 
 | Selector | Qué es |
 |---|---|
-| `article[aria-label="scenario"][data-id="<id>"] span.running-mark[data-running]` (texto `running`, `hidden` si no corre) | la entrada corre ahora |
+| `article[aria-label="scenario"][data-id="<id>"] span.running-mark[data-running]` (texto `running`, `hidden` si no corre) | la entrada corre ahora (es el progreso que se muestra en la lista) |
+
+La lista no tiene ningún control de lanzamiento: ni un botón «Run scenario» por entrada.
 
 Al terminar un run (evento `finished`), la pantalla vuelve a leer el escenario: el resultado nuevo sustituye al empaquetado
-en la barra lateral (`aside[aria-label="test info"]`) y en el `span.badge[data-status]` de la lista. Si el visor muestra
+en la barra lateral (`aside[aria-label="scenario info"]`) y en el `span.badge[data-status]` de la lista. Si el visor muestra
 ese escenario, se reabre con la grabación nueva en el paso 1 (`step 1 of N`). Si no, la lista se actualiza y el visor
 queda como estaba.
+
+### Pestaña Scenarios: sin grabación y ganchos de prueba (adición)
+
+Visor: si la grabación del escenario existe pero no tiene ningún fotograma (una ejecución que se paró antes de grabar uno),
+`section[aria-label="scenario viewer"] p.empty` dice `The run recorded no frames`; no se ofrece reproducción y el resultado
+sigue en la barra derecha. Es distinto de `This scenario has no recording yet` (el escenario nunca se ejecutó).
+
+Ganchos de prueba del grabador (`mal_core/abm/tests/scenarios/recording.py`, leídos por `RecordingListener` al construirse; sin
+definir no cambian nada, y la aplicación no los define). Los usan las pruebas de aceptación V17 y V22 de la pestaña, a través de
+`mal-ui/tests/live/real_scenarios.py`, y V20 a través del espacio de trabajo de prueba de `real_scenarios_app.py`:
+
+| Variable | Efecto |
+|---|---|
+| `MAL_RECORDING_PUBLISH_LOG=<archivo>` | cada fotograma que el grabador construye se añade al archivo, una línea JSON con `day`, `summary` y `map` (lo que el motor publicó, antes de compactar) |
+| `MAL_RECORDING_FAIL_ON_DAY=<n>` | el grabador lanza `RuntimeError("injected failure on day n")` desde el bucle del motor en el día `n`: la ejecución acaba como un fallo del motor que nombra el día (`result.json` con estado `failed`). Con `n` ≤ 1 lanza antes del primer fotograma: no se graba ninguno y no se escribe archivo |

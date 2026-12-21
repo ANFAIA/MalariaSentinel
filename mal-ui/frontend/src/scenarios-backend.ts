@@ -9,13 +9,24 @@ import {
   type RunAvailability,
   type RunEvent,
   type RunReply,
+  type ScenarioCheck,
   type ScenarioEntry,
   type ScenarioRefresh,
   type ScenarioSource,
 } from "./scenarios-screen.ts";
 
-/** One scenario's result in the overlay report (`scenario_overlay`, the `results` of the report). */
-export interface OverlayResult { status: ScenarioEntry["status"]; reason?: string | null; duration_s?: number }
+/**
+ * One scenario's result in the overlay report (`scenario_overlay`, the `results` of the report). The merged entry takes
+ * `status`, `reason` and `duration_s` from it, and its `failed` checks as the entry's `failures`; the declared checks of
+ * the catalogue stay as they are.
+ */
+export interface OverlayResult {
+  status: ScenarioEntry["status"];
+  reason?: string | null;
+  duration_s?: number;
+  checks?: ScenarioCheck[];
+  failed?: ScenarioCheck[];
+}
 
 /** `scenario_overlay`: the report of the runs (null when there is none) and the ids that have an overlay recording. */
 export interface ScenarioOverlay { report: { generated?: string; results: Record<string, OverlayResult> } | null; recordings: string[] }
@@ -27,6 +38,16 @@ const NO_OVERLAY: ScenarioOverlay = { report: null, recordings: [] };
 
 function failure(e: unknown): { ok: false; reason: string } {
   return { ok: false, reason: e instanceof Error ? e.message : String(e) };
+}
+
+/** The fields of an overlay result that replace the bundled entry's: its status, reason, duration and failed checks. */
+function merged(result: OverlayResult): Partial<ScenarioEntry> {
+  return {
+    status: result.status,
+    reason: result.reason ?? null,
+    failures: result.failed ?? [],
+    ...(result.duration_s !== undefined ? { duration_s: result.duration_s } : {}),
+  };
 }
 
 /** The window's source: the bundled catalogue and recordings, the overlay of the runs, and the launch. */
@@ -70,7 +91,7 @@ export class TauriScenarioSource implements ScenarioSource {
       const recorded = overlay.recordings.includes(entry.id);
       return {
         ...entry,
-        ...(result ? { status: result.status, reason: result.reason ?? null } : {}),
+        ...(result ? merged(result) : {}),
         ...(recorded ? { has_recording: true } : {}),
       };
     });

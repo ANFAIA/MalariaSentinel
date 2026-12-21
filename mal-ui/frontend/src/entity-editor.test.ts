@@ -1,5 +1,5 @@
 // Tests of the edit controls of an individual (completeness plan, Grupo I, L52-L54): what each control sends, and what it
-// refuses before sending. The window scenarios are in mal-ui/tests/live/test_04_completeness.py.
+// refuses before sending. The window tests are in mal-ui/tests/live/test_04_completeness.py.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseHTML } from "linkedom";

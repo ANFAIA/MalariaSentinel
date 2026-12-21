@@ -1,17 +1,17 @@
 #!/bin/bash
-# Desde el Mac: ejecuta los escenarios [UI]/[host]/[view] en N contenedores a la vez (cada uno con su Xvfb, su
+# Desde el Mac: ejecuta los tests [UI]/[host]/[view] en N contenedores a la vez (cada uno con su Xvfb, su
 # tauri-driver y su app: no comparten puertos ni display, porque cada contenedor tiene los suyos).
 #
-#   mal-ui/docker/run-scenarios-parallel.sh [-n N] [-k EXPR] [--fast]
+#   mal-ui/docker/run-tests-parallel.sh [-n N] [-k EXPR] [--fast]
 #
 #   -n N        contenedores en paralelo (por defecto 4; ~2 GiB de pico cada uno, OrbStack tiene ~15 GiB)
-#   -k EXPR     solo los escenarios que cumplen la expresion de pytest -k
-#   --fast      modo rapido para el dia a dia: omite los escenarios que costaron mas de 60 s (scenario-costs.txt)
+#   -k EXPR     solo los tests que cumplen la expresion de pytest -k
+#   --fast      modo rapido para el dia a dia: omite los tests que costaron mas de 60 s (test-costs.txt)
 #
-# Reparto: los escenarios se colectan dentro del contenedor y se reparten con LPT (el mas caro al grupo menos
-# cargado) segun mal-ui/docker/scenario-costs.txt (coste medido de la pasada base; sin entrada: 5 s).
+# Reparto: los tests se colectan dentro del contenedor y se reparten con LPT (el mas caro al grupo menos
+# cargado) segun mal-ui/docker/test-costs.txt (coste medido de la pasada base; sin entrada: 5 s).
 # Resultados: ~/.cache/malariasentinel-ui/<worktree>/runs/<fecha>/ (un log por contenedor y el resumen).
-# Los escenarios no cambian: solo se reparten entre contenedores; la semantica la fijan los tests.
+# Los tests no cambian: solo se reparten entre contenedores; la semantica la fijan los tests.
 set -eu
 
 N=4; K=""; FAST=0
@@ -27,15 +27,15 @@ done
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 RUNS="$HOME/.cache/malariasentinel-ui/$(basename "$ROOT")/runs/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$RUNS"
-COSTS="$ROOT/mal-ui/docker/scenario-costs.txt"
+COSTS="$ROOT/mal-ui/docker/test-costs.txt"
 START=$(date +%s)
 
-# 1) la lista de escenarios, colectada dentro del contenedor (mismo entorno que la ejecucion)
+# 1) la lista de tests, colectada dentro del contenedor (mismo entorno que la ejecucion)
 COLLECT_ARGS=(--collect-only -q -p no:cacheprovider --confcutdir=.)
 [ -n "$K" ] && COLLECT_ARGS+=(-k "$K")
 "$ROOT/mal-ui/docker/run.sh" bash -c "cd /work/mal-ui/tests/live && UV_NO_SYNC=1 pytest $(printf '%q ' "${COLLECT_ARGS[@]}")" \
   > "$RUNS/collected.raw" 2>&1 || { echo "la coleccion fallo: $RUNS/collected.raw" >&2; exit 1; }
-grep '::' "$RUNS/collected.raw" > "$RUNS/collected.txt" || { echo "no hay escenarios" >&2; exit 1; }
+grep '::' "$RUNS/collected.raw" > "$RUNS/collected.txt" || { echo "no hay tests" >&2; exit 1; }
 
 # 2) reparto LPT por coste; --fast omite lo que costo mas de 60 s
 python3 - "$COSTS" "$RUNS/collected.txt" "$N" "$FAST" "$RUNS" <<'PY'
@@ -46,7 +46,7 @@ for line in pathlib.Path(costs_path).read_text().splitlines():
     if line and not line.startswith("#"):
         name, secs = line.rsplit(" ", 1)
         costs[name] = float(secs)
-ids = ["/work/mal-ui/tests/live/" + l.strip().split("/")[-1] for l in pathlib.Path(collected).read_text().splitlines() if "::" in l]  # ids absolutos: run-scenarios.sh trabaja en su propio cwd
+ids = ["/work/mal-ui/tests/live/" + l.strip().split("/")[-1] for l in pathlib.Path(collected).read_text().splitlines() if "::" in l]  # ids absolutos: run-tests.sh trabaja en su propio cwd
 def cost(node):
     return costs.get(node.split("::", 1)[1], 5.0)
 if fast:
@@ -59,7 +59,7 @@ for node in sorted(ids, key=lambda i: -cost(i)):
     load[k] += cost(node)
 for k, g in enumerate(groups):
     pathlib.Path(out, f"worker-{k}.ids").write_text("\n".join(g) + "\n")
-print(f"{len(ids)} escenarios en {n} contenedores; carga estimada por contenedor (s): " +
+print(f"{len(ids)} tests en {n} contenedores; carga estimada por contenedor (s): " +
       ", ".join(f"{x:.0f}" for x in load))
 PY
 
@@ -72,7 +72,7 @@ for k in $(seq 0 $((N - 1))); do
   (
     set +e
     "$ROOT/mal-ui/docker/run.sh" env MAL_UI_TIMING="${MAL_UI_TIMING:-0}" \
-      /work/mal-ui/docker/run-scenarios.sh --durations=40 "${NODES[@]}" > "$RUNS/worker-$k.log" 2>&1
+      /work/mal-ui/docker/run-tests.sh --durations=40 "${NODES[@]}" > "$RUNS/worker-$k.log" 2>&1
     echo $? > "$RUNS/worker-$k.exit"
   ) &
   PIDS+=($!)

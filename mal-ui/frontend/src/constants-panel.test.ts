@@ -1,5 +1,5 @@
 // Tests of the constants panel (completeness plan, Grupo I): L48 (the filter) and the rules the panel shows
-// (grouping, edit state, value parsing). The scenarios that drive the real window are in
+// (grouping, edit state, value parsing). The acceptance tests that drive the real window are in
 // mal-ui/tests/live/test_04_completeness.py. Contract: mal-ui/docs/ui-contract.md section 4 (the additions).
 import { test } from "node:test";
 import assert from "node:assert/strict";

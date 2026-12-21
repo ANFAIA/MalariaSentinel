@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Layer 2: domain vocabulary of the live-simulation scenarios (plan abm-en-directo, section 3).
+"""Layer 2: domain vocabulary of the live-simulation acceptance tests (plan abm-en-directo, section 3).
 
 Nothing here names a selector, a URL, a JSON key or a file: that is layer 3 (``drivers.py``).
 Cells are ``(row, column)``, base 0; ranges are inclusive. ``Series`` is a list of dicts, one per day.
@@ -18,7 +18,7 @@ REGION = "accra-coastal-test"
 class World:
     sut: object          # the three drivers (drivers.Sut)
     cell: tuple | None = None
-    memo: dict = field(default_factory=dict)   # what a scenario remembers (the options it launched)
+    memo: dict = field(default_factory=dict)   # what a test remembers (the options it launched)
 
     @property
     def host(self):
@@ -572,7 +572,7 @@ def read_panel_shown(w): return w.ui.panel_shown()
 
 
 # ---- data preparation (plan mal-ui-datos, section 3): the application prepares the data ----------------------
-# The workspace and the fake malariasim are set up through the screen where the scenario says so; the commands the
+# The workspace and the fake malariasim are set up through the screen where the test says so; the commands the
 # fake received are read from the workspace. Option names are the keys of the screen (`data_root`, `ingest_scope`, ...).
 DATA_OPTIONS = ("region", "datasets", "outputs", "years", "months", "data_root", "ingest_year", "ingest_month",
                 "ingest_scope", "data_dir")
@@ -616,7 +616,7 @@ def given_data_root(w):
 
 
 def workspace_data_root(w):
-    """The data folder of the workspace given by the scenario: where the application sends the download by default."""
+    """The data folder of the workspace given by the test: where the application sends the download by default."""
     return f"{w.memo['workspace']}/data"
 
 
@@ -625,7 +625,7 @@ def given_job_process(w, kind):
     w.ui.set_job_mode(kind)
 
 
-# the real download of a region reaches the network: its wait is longer than the fake's (the scenarios say no time)
+# the real download of a region reaches the network: its wait is longer than the fake's (the tests say no time)
 REAL_JOB_S = 900
 
 

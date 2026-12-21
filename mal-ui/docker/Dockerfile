@@ -57,4 +57,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends xz-utils && rm 
 RUN apt-get update && apt-get install -y --no-install-recommends xdotool procps \
     && rm -rf /var/lib/apt/lists/*
 
+# 8) PyYAML for the tests of the Scenarios tab, which compare the page with catalog.yaml (mal-ui/tests/live/dsl_scenarios.py).
+RUN /opt/venv/bin/pip install --no-cache-dir pyyaml==6.0.2
+
 WORKDIR /work

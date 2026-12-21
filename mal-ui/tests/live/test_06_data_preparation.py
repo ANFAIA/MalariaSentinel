@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
-"""Scenarios DA1-DA12 of the plan mal-ui-datos (docs/plans/completed/mal-ui-datos.md): the application prepares the data.
+"""Acceptance tests DA1-DA12 of the plan mal-ui-datos (docs/plans/completed/mal-ui-datos.md): the application prepares the data.
 
-The scenario ID is in the test name; the scenario text (layer 1, frozen) is in the docstring. All scenarios are [UI]:
+The test ID is in the test name; the test text (layer 1, frozen) is in the docstring. All tests are [UI]:
 they run against the application (Linux container, tauri-driver). DA2-DA11 use the test double of malariasim
 (fake_malariasim.py); DA1 and DA12 use the real malariasim on accra-coastal-test.
 """
@@ -227,7 +227,7 @@ def test_DA12_after_preparing_the_data_the_simulation_can_be_launched(w):
 @pytest.mark.ui
 def test_DA13_with_the_data_already_present_preparing_them_skips_the_download(w):
     """DA13: with the data already present and valid, preparing them skips the download
-    (added 2026-12-16 at the author's request: a new scenario of plan section 2)
+    (added 2026-12-16 at the author's request: a new test of plan section 2)
     Given a valid workspace and the region accra-coastal-test whose data are present and valid
     When I press "Prepare data" without touching any option
     Then the download runs first, downloads nothing, and the ingest runs after it

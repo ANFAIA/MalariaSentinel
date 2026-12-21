@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
-"""Scenarios L34-L44 and L46 of the plan abm-en-directo (docs/plans/completed/abm-en-directo.md).
+"""Acceptance tests L34-L44 and L46 of the plan abm-en-directo (docs/plans/completed/abm-en-directo.md).
 
-The scenario ID is in the test name; the scenario text (layer 1, frozen) is in the docstring.
+The test ID is in the test name; the test text (layer 1, frozen) is in the docstring.
 """
 import pytest
 

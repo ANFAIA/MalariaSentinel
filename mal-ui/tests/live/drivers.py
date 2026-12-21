@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Layer 3: protocol drivers of the live-simulation scenarios (plan abm-en-directo, section 4).
+"""Layer 3: protocol drivers of the live-simulation acceptance tests (plan abm-en-directo, section 4).
 
 Three drivers, one per execution level of the plan:
 
@@ -10,8 +10,8 @@ Three drivers, one per execution level of the plan:
 * ``ViewDriver``: pure view logic (zoom, clipping), unit-level, level ``[vista]``.
 
 Red harness: every driver is an ``EmptyDriver``. Any operation raises ``NotImplementedError``
-("empty SUT"), so a scenario fails because the behaviour is missing, not because of a
-misconfiguration. The green loop replaces the empty drivers with the real ones, one scenario
+("empty SUT"), so a test fails because the behaviour is missing, not because of a
+misconfiguration. The green loop replaces the empty drivers with the real ones, one test
 at a time, without touching layers 1 and 2.
 
 Driver contract (all levels):
@@ -88,7 +88,7 @@ class EmptyDriver:
 
 
 class Sut:
-    """The three drivers a scenario can use."""
+    """The three drivers a test can use."""
 
     def __init__(self, host, ui, view) -> None:
         self.host, self.ui, self.view = host, ui, view

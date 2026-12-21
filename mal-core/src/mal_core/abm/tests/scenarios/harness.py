@@ -86,6 +86,17 @@ HARNESS_KEYS = frozenset({
 })
 
 
+def engine_available() -> bool:
+    """True when the compiled engine module ``mal_abm_state`` can be imported on this platform (any platform: the tests
+    of the scenarios need the engine, not a given operating system)."""
+    try:
+        from mal_core.abm.state_module import import_state_module
+        import_state_module()
+    except Exception:
+        return False
+    return True
+
+
 @dataclass
 class ScenarioRun:
     scenario_id: str
@@ -293,13 +304,15 @@ def run_scenario(
     seed_override: int | None = None,
     debug: bool = False,
     legacy: bool = False,
+    listener: Any = None,
 ) -> list[ScenarioRun]:
     """Run every variant of ``scenario_id`` through the manifest route.
 
     The pool route is the only route: the engine's own constants; the wrapper
     passes the 100 m class-fraction artefact from the manifest. ``legacy=True``
     (the removed patch route) raises. Pool scenarios go through
-    ``run_pool_scenario``.
+    ``run_pool_scenario``. ``listener`` (a ``recording.RecordingListener``, or None) is given to the
+    first engine run only; None changes nothing.
     """
     spec = load_spec(scenario_id)
     runs: list[ScenarioRun] = []
@@ -315,7 +328,7 @@ def run_scenario(
             out_dir.mkdir(parents=True)
             _run_engine_once(
                 scenario_id, label, eng_spec, _engine_spec(eng_spec, legacy=legacy),
-                out_dir, data_root, enable_transmission, month, debug)
+                out_dir, data_root, enable_transmission, month, debug, listener=listener)
             run = ScenarioRun(scenario_id, label, out_dir, eng_spec)
             run.observed = _collect(out_dir, int(eng_spec["seed"]))
             runs.append(run)
@@ -378,9 +391,11 @@ def _run_engine_once(
     enable_transmission: bool,
     month: int,
     debug: bool,
+    listener: Any = None,
 ) -> None:
     """One run on the Handle with ``run_spec`` as the scenario file the engine reads
-    (``eng_spec`` supplies days and seed)."""
+    (``eng_spec`` supplies days and seed). ``listener`` is used only when it is given and
+    ``listener.claim()`` is True (the first run of the listener)."""
     # Regenerate the AOI scenario copy with the (possibly expanded) spec.
     aoi_dir = data_root / AOI_SLUG
     target = aoi_dir / "scenarios" / f"{scenario_id}.json"
@@ -394,7 +409,8 @@ def _run_engine_once(
             month=month, enable_transmission=enable_transmission, debug=debug)
         track = (["emergence"] if any(e.get("kind") == "emergence_at_pool"
                                         for e in run_spec.get("expectations", [])) else None)
-        _run_handle(flags, track)
+        active = listener if (listener is not None and listener.claim()) else None
+        _run_handle(flags, track, listener=active)
     except RuntimeError as exc:
         raise RuntimeError(f"{scenario_id}{'/' + label if label else ''}: {exc}") from exc
     finally:
@@ -469,11 +485,14 @@ def _scenario_flags(
     return flags
 
 
-def _run_handle(flags: dict[str, Any], track: list[str] | None) -> None:
+def _run_handle(flags: dict[str, Any], track: list[str] | None, listener: Any = None) -> None:
     """One run in this process on the Handle, day by day, as the wrapper's rollout does it:
     ``create_engine_cli(config)``, ``run_until(day)`` for each day, ``write_outputs()``, then the engine is
     dropped (the command-line run closes there, so its debug log is complete). With ``track`` the
     first position of every adult that was not seeded is written to ``<stem>_api_observed.json``.
+    With ``listener`` (None by default: nothing changes) it is told of the run: ``on_start(engine)`` after the
+    engine is created, ``on_day(engine, day)`` after each day, ``on_failure(engine, day, reason)`` when the
+    run raises, and ``on_end(engine)`` after ``write_outputs()``.
     Raises ``RuntimeError`` (the engine's failure, naming the day) when the engine fails."""
     from mal_core.abm.state_module import create_engine_cli_with_cause, import_state_module
     from mal_core.abm.wrapper import clean_flags
@@ -484,15 +503,25 @@ def _run_handle(flags: dict[str, Any], track: list[str] | None) -> None:
     emerged = bool(track) and "emergence" in track
     first: dict[int, list[float]] = {}
     seeded = 0
+    day = 0
     try:
         seeded = len(engine.read_mosquitos()) if emerged else 0
+        if listener is not None:
+            listener.on_start(engine)
         for day in range(1, days + 1):
             engine.run_until(day)
             if emerged:
                 for row in engine.read_mosquitos():
                     first.setdefault(row["id"], [float(row["pos_x_m"]), float(row["pos_y_m"])])
+            if listener is not None:
+                listener.on_day(engine, day)
         engine.write_outputs()
+        if listener is not None:
+            listener.on_end(engine)
     except RuntimeError as exc:
+        if listener is not None:
+            failed = engine.broken_day() if engine.is_broken() and engine.broken_day() > 0 else day
+            listener.on_failure(engine, failed, str(exc))
         if engine.is_broken():
             raise RuntimeError(f"rollout 1: fallo del motor en el día {engine.broken_day()}: {exc}") from exc
         raise RuntimeError(f"rollout 1: error al escribir las salidas: {exc}") from exc
@@ -1153,6 +1182,7 @@ def run_pool_scenario(
     debug: bool = False,
     enable_transmission: bool = False,
     force: bool = False,
+    listener: Any = None,
 ) -> list[PoolVariantRun]:
     """Run every variant of a scenario through the manifest route with
     the pool route: one engine run per seed of the variant, a temp copy of the
@@ -1160,7 +1190,7 @@ def run_pool_scenario(
     ``config_overrides``, and the replicas aggregated.
 
     Raises unless ``POOLS_ENGINE_READY`` or ``force`` is true. ``max_replicas`` truncates the
-    seeds for smoke runs.
+    seeds for smoke runs. ``listener`` (None by default) is given to the first engine run only.
     """
     import os
 
@@ -1191,7 +1221,7 @@ def run_pool_scenario(
                 if gen and gen.get("per_replica"):
                     eng["humans"] = list(eng.get("humans", [])) + generate_humans({**gen, "seed": seed})
                 _run_engine_once(scenario_id, label, eng, eng, out_dir, data_root,
-                                 enable_transmission, month, debug)
+                                 enable_transmission, month, debug, listener=listener)
                 run = ScenarioRun(scenario_id, label, out_dir, eng)
                 run.observed = _collect_pool_observables(out_dir, seed, eng)
                 pv.runs.append(run)

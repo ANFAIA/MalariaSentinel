@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
-"""Layer 3: the real ``[host]`` driver of the live-simulation scenarios (plan abm-en-directo, section 4).
+"""Layer 3: the real ``[host]`` driver of the live-simulation acceptance tests (plan abm-en-directo, section 4).
 
-Partial on purpose: only the operations a green scenario needs are implemented (now ``run_previous_route`` and
+Partial on purpose: only the operations a green test needs are implemented (now ``run_previous_route`` and
 ``run_embedded``, for L1). Every other declared operation is the empty SUT's ``NotImplementedError``, so the red
 check still tells "behaviour missing" from "misconfiguration".
 
@@ -31,7 +31,7 @@ REPO = HERE.parents[2]
 TIMEOUT_S = 1800
 REGION = "accra-coastal-test"
 # the engine reads the real data where the container mounts it (MAL_UI_DATA_SRC, read-only): the data root of the
-# application is NOT imposed on every scenario (a data scenario needs a writable root of its own)
+# application is NOT imposed on every test (a data test needs a writable root of its own)
 DATA_ROOT = Path(os.environ.get("MAL_UI_DATA_ROOT") or os.environ.get("MAL_UI_DATA_SRC")
                  or Path.home() / ".cache" / "malariasentinel" / "data")
 CARGO_DIR = Path(os.environ.get("CARGO_TARGET_DIR", Path.home() / ".cache" / "malariasentinel-ui" / REPO.name / "cargo-target"))
@@ -211,7 +211,7 @@ class RealHost:
             raise RuntimeError(f"engine worker '{route}' failed ({done.returncode}):\n{done.stderr[-2000:]}")
         return json.loads(lines[-1][len("SERIES "):])
 
-    # ---- the application as a process (level [host], scenario L2) ----
+    # ---- the application as a process (level [host], test L2) ----
     _sims: list = []
 
     @traced("host.config_fixture")
@@ -321,7 +321,7 @@ class RealHost:
         RealHost._window_pids.update(tree)
         try:
             handle.ui.close()   # the WebDriver session and tauri-driver end after the window: not timed
-        except Exception as err:  # the application is gone; a session that cannot be deleted is not the scenario
+        except Exception as err:  # the application is gone; a session that cannot be deleted is not the test
             print(f"[host] L2: ending the WebDriver session: {err!r}")
         return seconds
 
