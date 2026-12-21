@@ -14,7 +14,10 @@
   can run (``record_available``): in the container, or with the engine compiled on the host.
 
 Operations that are not implemented here are not on these classes: ``drivers_scenarios`` keeps the empty SUT for them, so
-they fail with "empty SUT". The application (``[app]``) has no real driver yet.
+they fail with "empty SUT". The application (``[app]``) is ``real_scenarios_app.AppDriver`` (the container's window).
+
+``published_frames`` and ``inject_error_on_day`` of ``RunDriver`` use the two test hooks of the recording listener
+(``MAL_RECORDING_PUBLISH_LOG``, ``MAL_RECORDING_FAIL_ON_DAY``, documented in ``mal-ui/docs/ui-contract.md``).
 """
 from __future__ import annotations
 
@@ -363,34 +366,78 @@ def catalog_replay_screen_available() -> bool:
     return shutil.which("node") is not None and REPLAY_RPC.is_file() and SCREEN_RPC.is_file()
 
 
+PUBLISH_LOG_ENV = "MAL_RECORDING_PUBLISH_LOG"   # the listener's test hooks (mal_core/abm/tests/scenarios/recording.py)
+FAIL_ON_DAY_ENV = "MAL_RECORDING_FAIL_ON_DAY"
+
+
+def run_environment(base: dict, publish_log: Path | None, fail_on_day: int | None) -> dict:
+    """The environment of one run of the runner: ``base`` plus the listener's two test hooks, each only when asked for.
+    A hook the caller does not ask for is removed, so a hook left in the test process never leaks into a run."""
+    env = {k: v for k, v in base.items() if k not in (PUBLISH_LOG_ENV, FAIL_ON_DAY_ENV)}
+    if publish_log is not None:
+        env[PUBLISH_LOG_ENV] = str(publish_log)
+    if fail_on_day is not None:
+        env[FAIL_ON_DAY_ENV] = str(fail_on_day)
+    return env
+
+
+def read_published(log: Path) -> list[dict]:
+    """The frames the engine published (``day``, ``summary``, ``map``), from the listener's publish log; none when the run
+    published nothing (the log is not there)."""
+    if not log.is_file():
+        return []
+    return [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def recording_frames(path: Path) -> list[dict]:
+    """The raw frames of a recording file; none when the run wrote no recording."""
+    return _read_json(path)["frames"] if path.is_file() else []
+
+
 class RunDriver:
-    """``run_scenario``, ``run_result`` and ``recorded_frames`` over the runner: ``run_scenario`` runs
+    """``run_scenario``, ``run_result``, ``recorded_frames``, ``frame_shape``, ``published_frames`` and
+    ``inject_error_on_day`` over the runner: ``run_scenario`` runs
     ``mal-ui/tools/run_scenario.py --id <id> --out DIR --no-tests`` in a subprocess (this interpreter, so the container's
-    venv). A run is a result and a recording in DIR; the run's exit code is not the criterion, the files are: a scenario
-    whose checks fail still writes its result (exit 0)."""
+    venv). A run is a result in DIR and, when it recorded a frame, a recording; the run's exit code is not the criterion,
+    the files are: a scenario whose checks fail still writes its result (exit 0). The two operations that need the
+    engine's inside are test hooks of the recording listener, passed by environment (documented in recording.py and in
+    ui-contract.md): ``published_frames`` reads the listener's publish log of the run, ``inject_error_on_day`` makes the
+    next runs of that scenario stop with an error on that day."""
 
     def __init__(self) -> None:
         self._dirs: list[Path] = []
+        self._fail_on: dict[str, int] = {}
+
+    def inject_error_on_day(self, id_: str, day: int) -> None:
+        self._fail_on[id_] = day
 
     def run_scenario(self, id_: str) -> dict:
         out = Path(tempfile.mkdtemp(prefix=f"scenario-run-{id_}-"))
         self._dirs.append(out)
+        out = out / "run"   # the runner replaces its out folder: the publish log lives beside it, not in it
+        log = out.parent / "published.jsonl"
+        env = run_environment(os.environ, log, self._fail_on.get(id_))
         proc = subprocess.run([sys.executable, str(RUN_SCRIPT), "--id", id_, "--out", str(out), "--no-tests"],
-                              capture_output=True, text=True, timeout=RUN_TIMEOUT, check=False)
-        run = {"id": id_, "result": out / "result.json", "recording": out / f"{id_}.recording.json"}
-        if not (run["result"].is_file() and run["recording"].is_file()):
+                              capture_output=True, text=True, timeout=RUN_TIMEOUT, check=False, env=env)
+        run = {"id": id_, "result": out / "result.json", "recording": out / f"{id_}.recording.json", "published": log}
+        if not run["result"].is_file():
             tail = (proc.stdout + proc.stderr)[-800:]
             raise RuntimeError(f"no result of {id_} (run_scenario exit {proc.returncode}): {tail}")
+        if id_ not in self._fail_on and not run["recording"].is_file():
+            raise RuntimeError(f"no recording of {id_} (run_scenario exit {proc.returncode}): {(proc.stdout + proc.stderr)[-800:]}")
         return run
 
     def run_result(self, run: dict) -> dict:
         return _read_json(run["result"])
 
     def recorded_frames(self, run: dict) -> list[dict]:
-        return [_shown(f) for f in _read_json(run["recording"])["frames"]]
+        return [_shown(f) for f in recording_frames(run["recording"])]
 
     def frame_shape(self, run: dict) -> list[list[str]]:
-        return [sorted(f) for f in _read_json(run["recording"])["frames"]]
+        return [sorted(f) for f in recording_frames(run["recording"])]
+
+    def published_frames(self, run: dict) -> list[dict]:
+        return read_published(run["published"])
 
     def close(self) -> None:
         for d in self._dirs:
