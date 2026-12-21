@@ -647,6 +647,22 @@ test("run: without a development workspace the run button is shown but disabled,
   assert.equal(p.screen.player()?.playing, true);
 });
 
+test("run: a workspace chosen after the tab was mounted enables the run button when a scenario is opened", async () => {
+  const source = new FakeRunSource([E12], [recording("E12", 12)]);
+  source.availability = { available: false, reason: "no workspace is saved: choose the folder of the repository" };
+  const p = page(source);
+  await p.settle();
+  await open(p, "E12");
+  assert.equal(runButton(p).hasAttribute("disabled"), true, "no workspace yet");
+  source.availability = { available: true };            // the author chooses the workspace on the Data screen
+  p.q('[aria-label="back to list"]').click();
+  await p.settle();
+  await open(p, "E12");
+  await p.settle();
+  assert.equal(runButton(p).hasAttribute("disabled"), false, "the availability is asked again when a scenario is opened");
+  assert.equal(isHidden(p.q('[aria-label="run unavailable"]')), true, "and the note is gone");
+});
+
 test("run: while a run is in progress the Run scenario control of the viewer is disabled for every scenario, and the list has none", async () => {
   const source = new FakeRunSource(CATALOGUE, [recording("E00", 5), recording("E12", 12)]);
   const p = page(source);

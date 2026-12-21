@@ -469,8 +469,19 @@ export function mountScenariosScreen(
   };
 
   /** Opens the viewer on a scenario, at its first step. `known` is the recording already read (after a run). */
+  /** Asks the source again whether a run can start: the workspace may have been chosen on the Data screen since the last time. */
+  async function checkAvailability(): Promise<void> {
+    try {
+      availability = (await source.runAvailability?.()) ?? null;
+    } catch (e) {
+      availability = { available: false, reason: (e as Error).message };
+    }
+    renderRun();
+  }
+
   const openScenario = async (entry: ScenarioEntry, known?: { recording: Recording | null }): Promise<void> => {
     const opening = ++openings;
+    if (source.runAvailability !== undefined && running.size === 0) track(checkAvailability());
     closeRun();
     viewing = entry.id;
     viewingWithoutRecording = false;
@@ -613,16 +624,7 @@ export function mountScenariosScreen(
   })());
 
   // --- the launch availability (only a source that can run scenarios is asked) ----------------------------
-  if (source.runAvailability !== undefined) {
-    track((async () => {
-      try {
-        availability = (await source.runAvailability?.()) ?? null;
-      } catch (e) {
-        availability = { available: false, reason: (e as Error).message };
-      }
-      renderRun();
-    })());
-  }
+  if (source.runAvailability !== undefined) track(checkAvailability());
 
   const stopListening = source.onRunEvent?.((e) => track(onRunEvent(e)));
 
