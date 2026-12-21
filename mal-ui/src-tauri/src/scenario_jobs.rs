@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: MIT
-//! The scenario runs (plan mal-ui-escenarios, section 9, D1, D4, D5): the application launches the recorder of the saved
-//! workspace (`mal-ui/tools/record_scenarios.py`) as a subprocess, one run at a time, and reads what it wrote to the
-//! overlay folder (`<app data>/scenarios`: `report.json` and `recordings/<id>.json`). The result of the last report is
-//! shown until a scenario is run again; a run merges its result into the overlay (the recorder does the merge).
+//! The scenario runs (plan mal-ui-escenarios, section 9, D1, D4, D5): the application launches the scenario runner of
+//! the saved workspace (`mal-ui/tools/run_scenario.py`) as a subprocess, one run at a time, and reads what it wrote to
+//! the overlay folder (`<app data>/scenarios/<id>/`: `result.json` and `<id>.recording.json`). A scenario is one of the
+//! ABM behaviour cases E00..E22, E24..E28, E-DF, E40..E42. The result of the latest run of each scenario stays in the
+//! overlay until a new run of that scenario replaces it.
 //!
 //! Independent of the live simulation and of the data jobs: a scenario run never touches the engine.
 //!
-//! Exit codes of the recorder (`record_scenarios.main` returns the return code of `pytest`, after it has written the
-//! catalogue): 0 when every selected test passed; 1 when a test failed (the report then says `failed` for that id);
-//! 5 when no test was selected; 2 for a usage error. So a failing scenario exits 1, not 0. A run is `finished` when
-//! the recorder exits 0, or exits 1 and wrote a result for the id during this run (`result_written`): the failure of
-//! the scenario is in the report, not a failure of the job. Any other exit, or a spawn error, is `failed`.
+//! Exit codes of the runner: 0 whenever `result.json` was written (the scenario passed, failed or was not run: the
+//! status is in the result); 2 for a usage error; 3 for a crash (its last stderr line is the cause). A run is `finished`
+//! when the runner exits 0 and wrote a result for the scenario during this run (`result_written`). Any other exit, or a
+//! spawn error, is `failed`.
 
 use crate::data_jobs::Emit;
 use crate::workspace::{self, WorkspaceState};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use std::fs;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -25,18 +25,29 @@ use std::time::SystemTime;
 
 /// The event the window listens to: `{id, state: "running" | "finished" | "failed", message?}`.
 pub const EVENT: &str = "scenario-run";
-/// The recorder of a workspace, relative to the workspace.
-pub const RECORDER: &str = "mal-ui/tools/record_scenarios.py";
-/// The folder of the overlay's report and recordings, inside the overlay folder.
-pub const REPORT: &str = "report.json";
-pub const RECORDINGS: &str = "recordings";
-/// pytest's exit code when a selected test failed (the recorder returns it).
-pub const EXIT_TESTS_FAILED: i32 = 1;
+/// The scenario runner of a workspace, relative to the workspace.
+pub const RUNNER: &str = "mal-ui/tools/run_scenario.py";
+/// The file a run writes in its folder of the overlay (`<overlay>/<id>/result.json`).
+pub const RESULT: &str = "result.json";
+/// The recording of a scenario in its folder of the overlay (`<overlay>/<id>/<id>.recording.json`).
+pub fn recording_file(id: &str) -> String {
+    format!("{id}.recording.json")
+}
 
-/// A scenario id: `L<n>` or `DA<n>` (the recorder's rule, `record_scenarios.ID_RE`).
+/// A scenario id: `E` followed by two or more digits (E00..E42), or exactly `E-DF`.
 pub fn valid_id(id: &str) -> bool {
-    let digits = id.strip_prefix("DA").or_else(|| id.strip_prefix('L'));
-    matches!(digits, Some(d) if !d.is_empty() && d.chars().all(|c| c.is_ascii_digit()))
+    if id == "E-DF" {
+        return true;
+    }
+    matches!(id.strip_prefix('E'), Some(d) if d.len() >= 2 && d.chars().all(|c| c.is_ascii_digit()))
+}
+
+/// The catalogue order of the scenarios: the numeric ids, with E-DF after E28 (before E40).
+fn catalogue_key(id: &str) -> (u64, u8) {
+    if id == "E-DF" {
+        return (28, 1);
+    }
+    (id[1..].parse().unwrap_or(0), 0)
 }
 
 fn refusal(reason: impl Into<String>) -> Value {
@@ -56,35 +67,32 @@ pub fn find_python(workspace: &Path, path_dirs: &[PathBuf]) -> Option<PathBuf> {
 struct Ready {
     workspace: PathBuf,
     python: PathBuf,
-    recorder: PathBuf,
+    runner: PathBuf,
 }
 
-/// The decision of a finished recorder process (see the module note). `result_written`: the report got a result for the
-/// id during this run. `last_err`: the last non-empty line of its error stream, which is the message of a failure.
+/// The decision of a finished runner process (see the module note). `result_written`: the runner wrote a result for
+/// the scenario during this run. `last_err`: the last non-empty line of its error stream, which is the message of a
+/// failure.
 pub fn classify(code: Option<i32>, result_written: bool, last_err: Option<&str>) -> Result<(), String> {
     match code {
-        Some(0) => Ok(()),
-        Some(EXIT_TESTS_FAILED) if result_written => Ok(()),
+        Some(0) if result_written => Ok(()),
+        Some(0) => Err("the scenario runner wrote no result".to_string()),
         _ => Err(match last_err {
             Some(line) => line.to_string(),
             None => match code {
-                Some(code) => format!("the recorder ended with code {code}"),
-                None => "the recorder ended by a signal".to_string(),
+                Some(code) => format!("the scenario runner ended with code {code}"),
+                None => "the scenario runner ended by a signal".to_string(),
             },
         }),
     }
 }
 
-/// Whether the overlay's report got a result for `id` written at or after `since` (this run).
+/// Whether the scenario's folder of the overlay got its result written at or after `since` (this run).
 fn result_written(overlay: &Path, id: &str, since: SystemTime) -> bool {
-    let path = overlay.join(REPORT);
-    let written = fs::metadata(&path).and_then(|m| m.modified()).map(|t| t >= since).unwrap_or(false);
-    written
-        && read_json(&path)
-            .ok()
-            .flatten()
-            .and_then(|report| report.get("results").and_then(|r| r.get(id)).cloned())
-            .is_some()
+    fs::metadata(overlay.join(id).join(RESULT))
+        .and_then(|m| m.modified())
+        .map(|t| t >= since)
+        .unwrap_or(false)
 }
 
 /// The JSON of a file: None when the file is not there, an error when it cannot be read or parsed.
@@ -96,22 +104,49 @@ fn read_json(path: &Path) -> Result<Option<Value>, String> {
     serde_json::from_str(&text).map(Some).map_err(|e| format!("{} is not JSON: {e}", path.display()))
 }
 
-/// The recording ids of the overlay: the files `recordings/<id>.json` whose names are scenario ids.
-fn list_recordings(overlay: &Path) -> Vec<String> {
-    let Ok(entries) = fs::read_dir(overlay.join(RECORDINGS)) else {
+/// The scenario folders of the overlay (their names are scenario ids), in catalogue order.
+fn scenario_folders(overlay: &Path) -> Vec<String> {
+    let Ok(entries) = fs::read_dir(overlay) else {
         return Vec::new();
     };
     let mut ids: Vec<String> = entries
         .filter_map(Result::ok)
-        .filter_map(|e| {
-            let name = e.file_name().into_string().ok()?;
-            let id = name.strip_suffix(".json")?;
-            valid_id(id).then(|| id.to_string())
-        })
+        .filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false))
+        .filter_map(|e| e.file_name().into_string().ok())
+        .filter(|name| valid_id(name))
         .collect();
-    // L2 before L10, the L ids before the DA ids
-    ids.sort_by_key(|id| (id.starts_with("DA"), id.trim_start_matches("DA").trim_start_matches('L').parse::<u64>().unwrap_or(0)));
+    ids.sort_by_key(|id| catalogue_key(id));
     ids
+}
+
+/// The overlay's report: the result of every scenario that has one, and the latest `generated` among them. None when no
+/// scenario has a result. An unreadable result is an error naming its file.
+fn overlay_report(overlay: &Path) -> Result<Option<Value>, String> {
+    let mut results = Map::new();
+    let mut generated: Option<String> = None;
+    for id in scenario_folders(overlay) {
+        let Some(result) = read_json(&overlay.join(&id).join(RESULT))? else {
+            continue;
+        };
+        if let Some(g) = result.get("generated").and_then(Value::as_str) {
+            if generated.as_deref().map_or(true, |latest| g > latest) {
+                generated = Some(g.to_string());
+            }
+        }
+        results.insert(id, result);
+    }
+    if results.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(json!({ "generated": generated, "results": results })))
+}
+
+/// The recording ids of the overlay: the scenarios whose folder holds their recording file, in catalogue order.
+fn list_recordings(overlay: &Path) -> Vec<String> {
+    scenario_folders(overlay)
+        .into_iter()
+        .filter(|id| overlay.join(id).join(recording_file(id)).is_file())
+        .collect()
 }
 
 /// The one scenario run of the application (or none), its events to the window, and the overlay it writes to.
@@ -140,7 +175,7 @@ impl ScenarioJobs {
         }
     }
 
-    /// What a run needs, or why it cannot run: a valid saved workspace, its recorder, a python.
+    /// What a run needs, or why it cannot run: a valid saved workspace, its scenario runner, a python.
     fn check(&self) -> Result<Ready, String> {
         let Some(ws) = self.workspace.workspace() else {
             return Err(match self.workspace.saved() {
@@ -150,9 +185,9 @@ impl ScenarioJobs {
                 None => "no workspace is saved: choose the folder of the repository on the Data screen".to_string(),
             });
         };
-        let recorder = ws.join(RECORDER);
-        if !recorder.is_file() {
-            return Err(format!("the workspace has no scenario recorder: {} does not exist", recorder.display()));
+        let runner = ws.join(RUNNER);
+        if !runner.is_file() {
+            return Err(format!("the workspace has no scenario runner: {} does not exist", runner.display()));
         }
         let python = find_python(&ws, &self.path_dirs).ok_or_else(|| {
             format!(
@@ -163,7 +198,7 @@ impl ScenarioJobs {
         Ok(Ready {
             workspace: ws,
             python,
-            recorder,
+            runner,
         })
     }
 
@@ -197,7 +232,7 @@ impl ScenarioJobs {
         let overlay = self.overlay.clone();
         let id = id.to_string();
         thread::spawn(move || {
-            let outcome = run_recorder(&ready, &overlay, &id);
+            let outcome = run_runner(&ready, &overlay, &id);
             // the run is no longer active before its final event: a window that starts the next run on it is not refused
             *active.lock().unwrap_or_else(|e| e.into_inner()) = None;
             match outcome {
@@ -208,15 +243,16 @@ impl ScenarioJobs {
         json!({ "ok": true })
     }
 
-    /// `{ok:true, report, recordings}`: the overlay's report (null when there is none) and the ids that have a recording.
+    /// `{ok:true, report, recordings}`: the overlay's report (null when no scenario has a result) and the ids that have
+    /// a recording. An unreadable result is a refusal naming its file.
     pub fn overlay(&self) -> Value {
-        match read_json(&self.overlay.join(REPORT)) {
+        match overlay_report(&self.overlay) {
             Ok(report) => json!({
                 "ok": true,
                 "report": report,
                 "recordings": list_recordings(&self.overlay),
             }),
-            Err(reason) => refusal(format!("the overlay report is unreadable: {reason}")),
+            Err(reason) => refusal(format!("the overlay result is unreadable: {reason}")),
         }
     }
 
@@ -225,7 +261,7 @@ impl ScenarioJobs {
         if !valid_id(id) {
             return refusal("the scenario id is not valid");
         }
-        let path = self.overlay.join(RECORDINGS).join(format!("{id}.json"));
+        let path = self.overlay.join(id).join(recording_file(id));
         match read_json(&path) {
             Ok(recording) => json!({ "ok": true, "recording": recording }),
             Err(reason) => refusal(format!("the recording of {id} is unreadable: {reason}")),
@@ -241,20 +277,27 @@ fn event(id: &str, state: &str, message: Option<&str>) -> Value {
     ev
 }
 
-/// One run: the recorder with `--ids <id> --out <overlay>`, in the workspace. `Err` carries the message of a failure.
-fn run_recorder(ready: &Ready, overlay: &Path, id: &str) -> Result<(), String> {
+/// One run: the runner with `--id <id> --out <overlay>/<id> --data-root <overlay>/../synthetic-aoi`, in the workspace.
+/// The environment is inherited, as the data jobs inherit it (`PYTHONUNBUFFERED` set as they set it). `Err` carries the
+/// message of a failure.
+fn run_runner(ready: &Ready, overlay: &Path, id: &str) -> Result<(), String> {
     let since = SystemTime::now();
     fs::create_dir_all(overlay).map_err(|e| format!("the scenario folder could not be created: {e}"))?;
+    let out = overlay.join(id);
+    let data_root = overlay.parent().unwrap_or(overlay).join("synthetic-aoi");
     let mut child = Command::new(&ready.python)
-        .arg(&ready.recorder)
-        .args(["--ids", id, "--out"])
-        .arg(overlay)
+        .arg(&ready.runner)
+        .args(["--id", id, "--out"])
+        .arg(&out)
+        .arg("--data-root")
+        .arg(&data_root)
         .current_dir(&ready.workspace)
+        .env("PYTHONUNBUFFERED", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("the recorder could not start: {e}"))?;
+        .map_err(|e| format!("the scenario runner could not start: {e}"))?;
     let mut last_err: Option<String> = None;
     if let Some(stderr) = child.stderr.take() {
         // lossy UTF-8 line by line, so a bad byte never stops the reading and blocks the child
@@ -273,7 +316,7 @@ fn run_recorder(ready: &Ready, overlay: &Path, id: &str) -> Result<(), String> {
             }
         }
     }
-    let status = child.wait().map_err(|e| format!("the recorder could not be followed: {e}"))?;
+    let status = child.wait().map_err(|e| format!("the scenario runner could not be followed: {e}"))?;
     let written = result_written(overlay, id, since);
     classify(status.code(), written, last_err.as_deref())
 }
@@ -283,34 +326,39 @@ mod tests {
     use super::*;
     use std::time::{Duration, Instant};
 
-    /// The fake recorder: it takes `--ids` and `--out` like record_scenarios.py, merges a result per id into
-    /// report.json (as the recorder plugin does), writes recordings/<id>.json with the working directory, and exits as
-    /// pytest does. L2 fails its test (exit 1), L3 crashes before writing (exit 3, a stderr line), L4 is slow.
-    const FAKE_RECORDER: &str = r#"
-import json, os, sys, time
+    /// The fake runner: it takes `--id`, `--out` and `--data-root` like run_scenario.py, empties its out folder, writes
+    /// `result.json` and `<id>.recording.json` (the working directory and the arguments, so the tests can check them),
+    /// and exits as the runner does. E02 fails one check (exit 0: a failed scenario is a finished run), E03 crashes with
+    /// a stderr line (exit 3, nothing written), E04 is slow (2 s), E-DF works like any other.
+    const FAKE_RUNNER: &str = r#"
+import json, os, shutil, sys, time
 from pathlib import Path
 
 args = sys.argv[1:]
-ids = args[args.index("--ids") + 1].split(",")
+sid = args[args.index("--id") + 1]
 out = Path(args[args.index("--out") + 1])
-failed = False
-for sid in ids:
-    if sid == "L3":
-        print("", file=sys.stderr)
-        print("boom: the recorder crashed", file=sys.stderr)
-        sys.exit(3)
-    if sid == "L4":
-        time.sleep(2)
-    passed = sid != "L2"
-    failed = failed or not passed
-    out.mkdir(parents=True, exist_ok=True)
-    report = out / "report.json"
-    results = json.loads(report.read_text())["results"] if report.is_file() else {}
-    results[sid] = {"status": "passed" if passed else "failed", "reason": None if passed else "assert 1 == 2"}
-    report.write_text(json.dumps({"generated": "test", "results": results}))
-    (out / "recordings").mkdir(exist_ok=True)
-    (out / "recordings" / (sid + ".json")).write_text(json.dumps({"id": sid, "cwd": os.getcwd()}))
-sys.exit(1 if failed else 0)
+data_root = args[args.index("--data-root") + 1]
+if sid == "E03":
+    print("", file=sys.stderr)
+    print("boom: the scenario runner crashed", file=sys.stderr)
+    sys.exit(3)
+if sid == "E04":
+    time.sleep(2)
+shutil.rmtree(out, ignore_errors=True)
+out.mkdir(parents=True)
+failed_check = {"source": "abm", "name": "behaviour", "status": "failed", "assertion": "==", "observed": 1,
+                "expected": 2, "message": "assert 1 == 2", "node_id": sid}
+passed = sid != "E02"
+result = {
+    "id": sid, "version": "test", "status": "passed" if passed else "failed",
+    "reason": None if passed else "assert 1 == 2", "variant": None, "variants_run": 1,
+    "generated": "2026-12-21T00:00:00+00:00", "duration_s": 0.1,
+    "checks": [] if passed else [failed_check], "failed": [] if passed else [sid],
+}
+(out / "result.json").write_text(json.dumps(result))
+recording = {"id": sid, "cwd": os.getcwd(), "out": str(out), "data_root": data_root}
+(out / (sid + ".recording.json")).write_text(json.dumps(recording))
+sys.exit(0)
 "#;
 
     fn system_python() -> PathBuf {
@@ -321,7 +369,7 @@ sys.exit(1 if failed else 0)
             .expect("the scenario tests need a python3 on the PATH")
     }
 
-    /// A temporary workspace (saved or not), its recorder and python, the overlay, and the events the jobs emit.
+    /// A temporary workspace (saved or not), its runner and python, the overlay, and the events the jobs emit.
     struct Fixture {
         ws: PathBuf,
         overlay: PathBuf,
@@ -330,7 +378,7 @@ sys.exit(1 if failed else 0)
     }
 
     impl Fixture {
-        fn new(name: &str, saved: bool, recorder: bool, python: bool, path_dirs: Vec<PathBuf>) -> Fixture {
+        fn new(name: &str, saved: bool, runner: bool, python: bool, path_dirs: Vec<PathBuf>) -> Fixture {
             let root = std::env::temp_dir().join(format!("mal-ui-scen-{name}-{}", std::process::id()));
             let _ = fs::remove_dir_all(&root);
             let ws = root.join("ws");
@@ -340,10 +388,10 @@ sys.exit(1 if failed else 0)
             if python {
                 std::os::unix::fs::symlink(system_python(), bin.join("python")).unwrap();
             }
-            if recorder {
+            if runner {
                 let tools = ws.join("mal-ui/tools");
                 fs::create_dir_all(&tools).unwrap();
-                fs::write(tools.join("record_scenarios.py"), FAKE_RECORDER).unwrap();
+                fs::write(tools.join("run_scenario.py"), FAKE_RUNNER).unwrap();
             }
             let state = Arc::new(WorkspaceState::new(&root.join("config"), None, path_dirs.clone(), vec![]));
             if saved {
@@ -382,11 +430,11 @@ sys.exit(1 if failed else 0)
     }
 
     #[test]
-    fn the_ids_are_l_or_da_and_digits() {
-        for ok in ["L1", "L56", "DA1", "DA12"] {
+    fn the_ids_are_e_with_two_digits_or_e_df() {
+        for ok in ["E00", "E22", "E24", "E42", "E-DF"] {
             assert!(valid_id(ok), "{ok}");
         }
-        for bad in ["", "L", "DA", "l1", "LDA1", "X1", "L1 ", " L1", "L1;rm", "L-1", "L١"] {
+        for bad in ["", "E", "E1", "E-", "E-df", "DA1", "L1", "e00", "E0a", "E 01", " E00", "E00 ", "E00;rm", "E٠١", "EDF"] {
             assert!(!valid_id(bad), "{bad:?}");
         }
     }
@@ -398,10 +446,10 @@ sys.exit(1 if failed else 0)
         assert_eq!(r["available"], false);
         assert!(r["reason"].as_str().unwrap().contains("no workspace is saved"), "{r}");
 
-        let no_recorder = Fixture::new("avail-recorder", true, false, true, vec![]);
-        let r = no_recorder.jobs.available();
+        let no_runner = Fixture::new("avail-runner", true, false, true, vec![]);
+        let r = no_runner.jobs.available();
         assert_eq!(r["available"], false);
-        assert!(r["reason"].as_str().unwrap().contains("record_scenarios.py"), "{r}");
+        assert!(r["reason"].as_str().unwrap().contains("run_scenario.py"), "{r}");
 
         let no_python = Fixture::new("avail-python", true, true, false, vec![]);
         let r = no_python.jobs.available();
@@ -432,7 +480,7 @@ sys.exit(1 if failed else 0)
     #[test]
     fn an_invalid_id_is_refused_and_starts_nothing() {
         let f = Fixture::ready("bad-id");
-        for id in ["", "L", "l1", "LDA1", "L1 ", "X1", "DA", "L1;rm"] {
+        for id in ["", "E", "E1", "e00", "E-df", "E00 ", "DA1", "E00;rm"] {
             let r = f.jobs.start(id);
             assert_eq!(r, json!({ "ok": false, "reason": "the scenario id is not valid" }), "{id:?}");
         }
@@ -441,55 +489,75 @@ sys.exit(1 if failed else 0)
     }
 
     #[test]
-    fn a_passing_scenario_runs_to_finished_and_the_overlay_holds_its_report_and_recording() {
+    fn a_passing_scenario_runs_to_finished_and_the_overlay_holds_its_result_and_recording() {
         let f = Fixture::ready("pass");
-        assert_eq!(f.jobs.start("L1"), json!({ "ok": true }));
-        let end = f.wait_end("L1");
-        assert_eq!(end, json!({ "id": "L1", "state": "finished" }));
-        assert_eq!(f.events.lock().unwrap()[0], json!({ "id": "L1", "state": "running" }));
+        assert_eq!(f.jobs.start("E01"), json!({ "ok": true }));
+        let end = f.wait_end("E01");
+        assert_eq!(end, json!({ "id": "E01", "state": "finished" }));
+        assert_eq!(f.events.lock().unwrap()[0], json!({ "id": "E01", "state": "running" }));
 
         let overlay = f.jobs.overlay();
         assert_eq!(overlay["ok"], true);
-        assert_eq!(overlay["report"]["results"]["L1"]["status"], "passed");
-        assert_eq!(overlay["recordings"], json!(["L1"]));
+        assert_eq!(overlay["report"]["results"]["E01"]["status"], "passed");
+        assert_eq!(overlay["report"]["generated"], "2026-12-21T00:00:00+00:00");
+        assert_eq!(overlay["recordings"], json!(["E01"]));
 
-        let rec = f.jobs.overlay_recording("L1");
+        let rec = f.jobs.overlay_recording("E01");
         assert_eq!(rec["ok"], true);
         let cwd = PathBuf::from(rec["recording"]["cwd"].as_str().unwrap());
-        assert_eq!(cwd.canonicalize().unwrap(), f.ws.canonicalize().unwrap(), "the recorder runs in the workspace");
+        assert_eq!(cwd.canonicalize().unwrap(), f.ws.canonicalize().unwrap(), "the runner runs in the workspace");
+        assert_eq!(PathBuf::from(rec["recording"]["out"].as_str().unwrap()), f.overlay.join("E01"));
+        assert_eq!(
+            PathBuf::from(rec["recording"]["data_root"].as_str().unwrap()),
+            f.overlay.parent().unwrap().join("synthetic-aoi"),
+            "the data root is the app-cache sibling of the overlay"
+        );
 
-        assert_eq!(f.jobs.overlay_recording("L9"), json!({ "ok": true, "recording": null }));
+        assert_eq!(f.jobs.overlay_recording("E09"), json!({ "ok": true, "recording": null }));
         assert_eq!(f.jobs.overlay_recording("../x")["ok"], false);
     }
 
     #[test]
-    fn a_failing_test_is_a_finished_run_and_the_report_says_failed() {
-        let f = Fixture::ready("fail-test");
-        f.jobs.start("L2");
-        assert_eq!(f.wait_end("L2"), json!({ "id": "L2", "state": "finished" }));
-        let overlay = f.jobs.overlay();
-        assert_eq!(overlay["report"]["results"]["L2"]["status"], "failed");
+    fn the_e_df_scenario_runs_like_any_other() {
+        let f = Fixture::ready("e-df");
+        f.jobs.start("E-DF");
+        assert_eq!(f.wait_end("E-DF"), json!({ "id": "E-DF", "state": "finished" }));
+        assert_eq!(f.jobs.overlay()["report"]["results"]["E-DF"]["status"], "passed");
+        assert_eq!(f.jobs.overlay_recording("E-DF")["recording"]["id"], "E-DF");
     }
 
     #[test]
-    fn a_crashed_recorder_fails_the_run_with_its_last_error_line() {
+    fn a_failing_scenario_is_a_finished_run_and_the_overlay_holds_its_failed_check() {
+        let f = Fixture::ready("fail-check");
+        f.jobs.start("E02");
+        assert_eq!(f.wait_end("E02"), json!({ "id": "E02", "state": "finished" }));
+        let overlay = f.jobs.overlay();
+        let result = &overlay["report"]["results"]["E02"];
+        assert_eq!(result["status"], "failed");
+        assert_eq!(result["failed"], json!(["E02"]));
+        assert_eq!(result["checks"].as_array().unwrap().len(), 1);
+        assert_eq!(result["checks"][0]["status"], "failed");
+    }
+
+    #[test]
+    fn a_crashed_runner_fails_the_run_with_its_last_error_line() {
         let f = Fixture::ready("crash");
-        f.jobs.start("L3");
-        let end = f.wait_end("L3");
-        assert_eq!(end, json!({ "id": "L3", "state": "failed", "message": "boom: the recorder crashed" }));
+        f.jobs.start("E03");
+        let end = f.wait_end("E03");
+        assert_eq!(end, json!({ "id": "E03", "state": "failed", "message": "boom: the scenario runner crashed" }));
         // the failed run is no longer active: the next one starts
-        assert_eq!(f.jobs.start("L1"), json!({ "ok": true }));
-        f.wait_end("L1");
+        assert_eq!(f.jobs.start("E01"), json!({ "ok": true }));
+        f.wait_end("E01");
     }
 
     #[test]
     fn a_second_run_is_refused_while_one_is_active() {
         let f = Fixture::ready("concurrent");
-        assert_eq!(f.jobs.start("L4"), json!({ "ok": true }));
-        assert_eq!(f.jobs.start("L1"), json!({ "ok": false, "reason": "a scenario run is already active" }));
-        assert_eq!(f.wait_end("L4"), json!({ "id": "L4", "state": "finished" }));
-        assert_eq!(f.jobs.start("L1"), json!({ "ok": true }));
-        f.wait_end("L1");
+        assert_eq!(f.jobs.start("E04"), json!({ "ok": true }));
+        assert_eq!(f.jobs.start("E01"), json!({ "ok": false, "reason": "a scenario run is already active" }));
+        assert_eq!(f.wait_end("E04"), json!({ "id": "E04", "state": "finished" }));
+        assert_eq!(f.jobs.start("E01"), json!({ "ok": true }));
+        f.wait_end("E01");
     }
 
     #[test]
@@ -500,49 +568,69 @@ sys.exit(1 if failed else 0)
         fs::remove_file(&python).unwrap();
         fs::write(&python, "").unwrap();
         assert_eq!(f.jobs.available()["available"], true);
-        f.jobs.start("L1");
-        let end = f.wait_end("L1");
+        f.jobs.start("E01");
+        let end = f.wait_end("E01");
         assert_eq!(end["state"], "failed");
-        assert!(end["message"].as_str().unwrap().starts_with("the recorder could not start"), "{end}");
+        assert!(end["message"].as_str().unwrap().starts_with("the scenario runner could not start"), "{end}");
     }
 
     #[test]
-    fn an_overlay_without_a_report_is_empty() {
+    fn an_overlay_without_a_result_is_empty() {
         let f = Fixture::ready("empty");
         assert_eq!(f.jobs.overlay(), json!({ "ok": true, "report": null, "recordings": [] }));
     }
 
     #[test]
-    fn an_unreadable_overlay_report_is_refused() {
-        let f = Fixture::ready("bad-report");
-        fs::create_dir_all(&f.overlay).unwrap();
-        fs::write(f.overlay.join(REPORT), "{not json").unwrap();
-        assert_eq!(f.jobs.overlay()["ok"], false);
+    fn an_unreadable_result_is_refused_naming_the_file() {
+        let f = Fixture::ready("bad-result");
+        fs::create_dir_all(f.overlay.join("E01")).unwrap();
+        fs::write(f.overlay.join("E01").join(RESULT), "{not json").unwrap();
+        let r = f.jobs.overlay();
+        assert_eq!(r["ok"], false);
+        assert!(r["reason"].as_str().unwrap().contains("result.json"), "{r}");
     }
 
     #[test]
-    fn the_recorder_exit_codes_are_read_as_the_recorder_writes_them() {
-        // exit 0: finished; exit 1 with a result written during the run: finished (the test failed, the report says so)
-        assert!(classify(Some(0), false, None).is_ok());
-        assert!(classify(Some(1), true, None).is_ok());
-        // exit 1 without a result (a crash inside pytest, or nothing selected): failed, with the last line
-        assert_eq!(classify(Some(1), false, Some("Traceback")), Err("Traceback".to_string()));
-        // usage error (2), no test collected (5), a signal: failed
-        assert_eq!(classify(Some(2), true, None), Err("the recorder ended with code 2".to_string()));
-        assert_eq!(classify(Some(5), false, Some("no tests ran")), Err("no tests ran".to_string()));
-        assert_eq!(classify(None, false, None), Err("the recorder ended by a signal".to_string()));
-    }
-
-    #[test]
-    fn the_recordings_are_listed_in_order_and_only_the_scenario_ids_count() {
-        let dir = std::env::temp_dir().join(format!("mal-ui-scen-list-{}", std::process::id()));
-        let rec = dir.join(RECORDINGS);
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&rec).unwrap();
-        for name in ["DA1.json", "L10.json", "L2.json", "notes.txt", "x.json", "L3.json.bak"] {
-            fs::write(rec.join(name), "{}").unwrap();
+    fn the_report_takes_the_latest_generated_of_the_results() {
+        let f = Fixture::ready("latest");
+        for (id, generated) in [("E01", "2026-01-01T00:00:00Z"), ("E02", "2026-06-01T00:00:00Z")] {
+            let dir = f.overlay.join(id);
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join(RESULT), json!({ "id": id, "status": "passed", "generated": generated }).to_string()).unwrap();
         }
-        assert_eq!(list_recordings(&dir), vec!["L2", "L10", "DA1"]);
+        let r = f.jobs.overlay();
+        assert_eq!(r["report"]["generated"], "2026-06-01T00:00:00Z");
+        assert_eq!(r["report"]["results"]["E01"]["generated"], "2026-01-01T00:00:00Z");
+    }
+
+    #[test]
+    fn the_exit_codes_are_read_as_the_runner_writes_them() {
+        // exit 0 with a result written during the run: finished (a failed scenario is in the result)
+        assert!(classify(Some(0), true, None).is_ok());
+        assert!(classify(Some(0), true, Some("a warning")).is_ok());
+        // exit 0 without a result: failed
+        assert_eq!(classify(Some(0), false, None), Err("the scenario runner wrote no result".to_string()));
+        // a crash (3) with its last line, a usage error (2) without one, and a signal: failed
+        assert_eq!(classify(Some(3), false, Some("boom")), Err("boom".to_string()));
+        assert_eq!(classify(Some(2), false, None), Err("the scenario runner ended with code 2".to_string()));
+        assert_eq!(classify(Some(3), true, None), Err("the scenario runner ended with code 3".to_string()));
+        assert_eq!(classify(None, false, None), Err("the scenario runner ended by a signal".to_string()));
+    }
+
+    #[test]
+    fn the_recordings_are_listed_in_catalogue_order_and_only_the_scenarios_with_a_recording_count() {
+        let dir = std::env::temp_dir().join(format!("mal-ui-scen-list-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        for id in ["E40", "E-DF", "E10", "E02", "E28", "E00"] {
+            let folder = dir.join(id);
+            fs::create_dir_all(&folder).unwrap();
+            fs::write(folder.join(recording_file(id)), "{}").unwrap();
+        }
+        // a folder without a recording, a folder that is not a scenario id, and a recording in the wrong place
+        fs::create_dir_all(dir.join("E03")).unwrap();
+        fs::create_dir_all(dir.join("DA1")).unwrap();
+        fs::write(dir.join("E01.recording.json"), "{}").unwrap();
+        assert_eq!(list_recordings(&dir), vec!["E00", "E02", "E10", "E28", "E-DF", "E40"]);
         assert!(list_recordings(&dir.join("missing")).is_empty());
     }
 }
