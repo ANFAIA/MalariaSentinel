@@ -321,6 +321,9 @@ def test_aoi_generator_failure_is_not_run(env, monkeypatch, tmp_path):
 
 
 def test_src_comes_from_the_environment_when_not_given(monkeypatch, tmp_path):
+    # MAL_SYNTHETIC_SRC wins over MAL_UI_DATA_SRC, so a shell that exports it (the Docker runner does) would
+    # make this test read the wrong variable: the test isolates itself from it.
+    monkeypatch.delenv("MAL_SYNTHETIC_SRC", raising=False)
     monkeypatch.setenv("MAL_UI_DATA_SRC", str(tmp_path / "srcroot"))
     assert rs.resolve_src(None) == (tmp_path / "srcroot" / "accra-coastal-test").resolve()
     monkeypatch.delenv("MAL_UI_DATA_SRC")
@@ -389,3 +392,10 @@ def test_a_classname_with_the_package_path_still_matches_the_catalogue():
     cat = [{"node_id": "test_scenarios.py::test_x[E05]", "name": "test_x"}]
     assert rs._match_catalogue(cat, "test_x[E05]", "mal_core.abm.tests.test_scenarios") is cat[0]
     assert rs._match_catalogue(cat, "test_x[E05]", "mal_core.abm.tests.test_other") is None
+
+
+def test_synthetic_src_wins_over_the_data_src(monkeypatch, tmp_path):
+    monkeypatch.setenv("MAL_UI_DATA_SRC", str(tmp_path / "srcroot"))
+    monkeypatch.setenv("MAL_SYNTHETIC_SRC", str(tmp_path / "copy"))
+    assert rs.resolve_src(None) == (tmp_path / "copy").resolve()
+    assert rs.resolve_src(str(tmp_path / "arg")) == (tmp_path / "arg").resolve()
