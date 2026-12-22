@@ -188,15 +188,19 @@ def test_generated_areas_are_truncated_and_correlated_with_xi():
     assert spearmanr(areas, [p["xi"] for p in pools]).statistic < -0.8   # more area, lower xi
 
 
-# --- E07: default route (pools on) and the legacy file it still reproduces ----
+# --- E07: default route (pools on): the pool is inside the perception radius of both females ----
+# (the legacy route is gone: the harness raises for legacy=True, so no file is kept for it)
 
-def test_e07_pool_route_puts_the_pool_within_70_m_of_the_female():
+def test_e07_pool_route_puts_the_pool_within_70_m_of_the_females():
     spec = h.load_spec("E07")
     eng = h._engine_spec(spec, legacy=False)
     (pool,) = eng["pools"]
-    (female,) = eng["agents"]
-    dist = ((pool["x"] - female["x"]) ** 2 + (pool["y"] - female["y"]) ** 2) ** 0.5
-    assert 0.0 < dist <= 70.0
+    host, gravid = eng["agents"]
+    assert (host["state"], gravid["state"]) == ("HOST_SEEKING", "GRAVID")
+    assert gravid["inseminated"] is True
+    for female in (host, gravid):
+        dist = ((pool["x"] - female["x"]) ** 2 + (pool["y"] - female["y"]) ** 2) ** 0.5
+        assert 0.0 < dist <= 70.0
     assert eng["aquatic"][0]["pool_id"] == pool["id"]
     (exp,) = spec["expectations"]
     assert exp["kind"] == "emergence_at_pool" and exp["applies_when"] == "pools_enabled"

@@ -35,6 +35,13 @@ E03 (an uninseminated female keeps host-seeking; no person outcome, bites of any
 * ``bites_on_fewer_days_alive``  alive on the last day, bitten on fewer days
 * ``female_dead``                dead on the last day
 
+E07 (a host-seeking female and a gravid, inseminated female; no person in reach; the outcome
+is that of the gravid female, the seeded agent with uid 1):
+
+* ``lays_at_pool_unbitten``  she lays in the pool within the window and took no bite before the lay day
+* ``bitten_before_lay``      she took a bite before her first lay (the gate of B fails)
+* ``no_lay_in_window``       she never lays in the pool within the window
+
 Exit status: 0 when the outcome asked for reaches ``--min-fraction`` (and, with
 ``--verify``, the two runs are identical); 1 otherwise. The scan runs the seeds one
 after the other: every run rewrites the AOI scenario copy, so runs must not overlap.
@@ -61,7 +68,10 @@ from scenarios import harness as h  # noqa: E402
 OUTCOMES = ("human_bite_at_person", "human_bite_elsewhere", "no_human_bite_alive", "no_human_bite_dead")
 E03_OUTCOMES = ("bites_on_3_days_alive", "bites_on_fewer_days_alive", "female_dead")
 E03_MIN_BITE_DAYS = 3          # the E03 gate: bites (any host) on at least this many days
-DEFAULT_OUTCOME = {"E03": "bites_on_3_days_alive"}
+E07_OUTCOMES = ("lays_at_pool_unbitten", "bitten_before_lay", "no_lay_in_window")
+E07_GRAVID_UID = 1             # seeded agents hold the smallest uids, in spec order: agent 1 is the gravid female
+E07_POOL_ID = 0
+DEFAULT_OUTCOME = {"E03": "bites_on_3_days_alive", "E07": "lays_at_pool_unbitten"}
 BITE_RADIUS_M = 1.0
 
 
@@ -88,7 +98,26 @@ def classify(alive_last_day: bool, human_bites: Any, person_xy: tuple[float, flo
 
 
 def outcomes_of(sid: str) -> tuple[str, ...]:
+    if sid == "E07":
+        return E07_OUTCOMES
     return E03_OUTCOMES if sid == "E03" else OUTCOMES
+
+
+def classify_e07(agents: Any, bites: Any) -> tuple[str, int | None]:
+    """The outcome of one E07 run and the day of the gravid female's first lay (None when she never lays).
+
+    The lay is the first day on which her ``pool_id`` (the target of the day's oviposition, set only by
+    an oviposition) is the breeding pool. Before that day she is OVIPOSITION_SEEKING or GRAVID, and those
+    states take no blood meal, so a bite before the lay is a failure of the gate."""
+    g = agents[agents["uid"] == E07_GRAVID_UID].sort_values("day")
+    laid = g[g["pool_id"] == E07_POOL_ID]
+    if not len(laid):
+        return "no_lay_in_window", None
+    lay_day = int(laid.iloc[0]["day"])
+    mine = bites[bites["mosquito_uid"] == E07_GRAVID_UID]
+    if len(mine[mine["day"] < lay_day]):
+        return "bitten_before_lay", lay_day
+    return "lays_at_pool_unbitten", lay_day
 
 
 def classify_e03(alive_last_day: bool, bite_days: int) -> str:
@@ -132,7 +161,12 @@ def run_one(sid: str, seed: int, scratch: Path, spec: dict[str, Any], keep: bool
     alive = run.observed["alive_by_day"][-1] == 1
     bite_days = len({b["day"] for b in run.observed.get("bites_by_day", [])
                      if b["human_successful"] + b["animal_successful"] > 0})
-    outcome = classify_e03(alive, bite_days) if sid == "E03" else classify(alive, human, person)
+    lay_day = None
+    if sid == "E07":
+        agents = h._read_frame(next(run.out_dir.glob("*_agents.parquet")))
+        outcome, lay_day = classify_e07(agents, bites)
+    else:
+        outcome = classify_e03(alive, bite_days) if sid == "E03" else classify(alive, human, person)
     row = {
         "seed": seed,
         "outcome": outcome,
@@ -141,6 +175,7 @@ def run_one(sid: str, seed: int, scratch: Path, spec: dict[str, Any], keep: bool
         "human_bites": int(len(human)),
         "animal_bites": int(run.observed.get("animal_bites_total", 0)),
         "first_human_day": int(human.sort_values(["day", "phase"]).iloc[0]["day"]) if len(human) else None,
+        "lay_day": lay_day,
         "digest": h.artifact_digests(run.out_dir),
     }
     if not keep:
@@ -156,10 +191,11 @@ def scan(sid: str, seeds: list[int], scratch: Path, distance_m: float | None, ke
 def report(rows: list[dict[str, Any]], outcome: str, min_fraction: float, outcomes: tuple[str, ...] = OUTCOMES) -> bool:
     total = len(rows)
     counts = Counter(r["outcome"] for r in rows)
-    print(f"{'seed':>10}  {'outcome':<22} {'alive_d10':>9} {'bite_days':>9} {'human':>5} {'animal':>6} {'1st_human_day':>13}")
+    print(f"{'seed':>10}  {'outcome':<22} {'alive_d10':>9} {'bite_days':>9} {'human':>5} {'animal':>6} "
+          f"{'1st_human_day':>13} {'lay_day':>7}")
     for r in rows:
         print(f"{r['seed']:>10}  {r['outcome']:<22} {r['alive_last_day']:>9} {r['bite_days']:>9} {r['human_bites']:>5} "
-              f"{r['animal_bites']:>6} {str(r['first_human_day'] or '-'):>13}")
+              f"{r['animal_bites']:>6} {str(r['first_human_day'] or '-'):>13} {str(r.get('lay_day') or '-'):>7}")
     print("\noutcome                 runs   fraction   lowest seed")
     for o in outcomes:
         n = counts.get(o, 0)
@@ -186,8 +222,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("scenario", help="scenario id, e.g. E01A")
     ap.add_argument("--seeds", default="20261101-20261200", help="range a-b or a list (default 20261101-20261200)")
-    ap.add_argument("--outcome", choices=OUTCOMES + E03_OUTCOMES, default=None,
-                    help="default: no_human_bite_alive (bites_on_3_days_alive for E03)")
+    ap.add_argument("--outcome", choices=OUTCOMES + E03_OUTCOMES + E07_OUTCOMES, default=None,
+                    help="default: no_human_bite_alive (bites_on_3_days_alive for E03, lays_at_pool_unbitten for E07)")
     ap.add_argument("--min-fraction", type=float, default=0.05)
     ap.add_argument("--distance-m", type=float, default=None,
                     help="person this many metres east of the female (default: the spec's geometry)")

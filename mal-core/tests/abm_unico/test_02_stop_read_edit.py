@@ -7,7 +7,7 @@ from unico_dsl import *  # noqa: F401,F403
 def test_S3_stop_when_a_condition_is_met(w):
     """S3. Parar cuando se cumple una condición.
 
-    Dado E07 (20 pupas en una charca y una hembra), semilla 1, y una ejecución normal de 10 días que cuenta
+    Dado E07 (20 pupas en una charca, una hembra y una hembra grávida), semilla 1, y una ejecución normal de 10 días que cuenta
       los adultos vivos cada día; D* es el primer día con más adultos vivos que los sembrados
     Cuando se avanza hasta que haya más adultos vivos que los sembrados, con un máximo de 10 días
     Entonces se detiene en el día D*, y el estado leído es igual al de la ejecución normal en el día D*

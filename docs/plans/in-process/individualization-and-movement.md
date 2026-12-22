@@ -450,7 +450,11 @@ implementación o se declaran como tales en el documento final.
 *   **Given**: una hembra oviposita en una celda elegible, en un punto que no es el centro
     de la celda.
 *   **When**: la cohorte se desarrolla y los adultos emergen.
-*   **Then**: el adulto emerge en la posición de la madre (campo `mother_x`/`mother_y`
+*   **Then**: el adulto emerge en la **charca** donde se pusieron los huevos (*nota de
+    2026-12-22: antes decía «en la posición de la madre»; la posición de la madre al poner
+    es la de la charca, porque la hembra va a la charca para poner; la que cuenta para el
+    adulto es la de la charca, y la hembra puede estar ya lejos cuando nace*). El diseño
+    de abajo (campo `mother_x`/`mother_y`
     **añadido** a la cohorte de huevos: hoy no existe y el adulto emerge snapado al
     centro de la celda, `mosquito_submodel.cpp:530-535`), y la cohorte se indexa por
     celda para la competencia acuática, sin ruta de error por celda sin estado.
@@ -2783,7 +2787,7 @@ visualización **en el mismo commit**. Lo que no está aquí no se redibuja.
 | 3 | Multipicadura y ciclo | Mostrar en la hembra el número de picaduras de la noche. |
 | 5 | Cascada de movimiento | Trazo = polilínea de las posiciones diarias (fuente: el estado del motor en memoria, no `_agents.parquet`). |
 | 6 | Arresto ovárico en seca | Estado `ARRESTED` con un tercer tratamiento visual (no un color nuevo de la paleta). |
-| 7 | Emergencia en la posición de la madre | Las hembras nacen en el punto de la madre, no en el centro de la celda. |
+| 7 | Emergencia en la posición de la charca | Los adultos nacen en el punto de la charca donde se pusieron los huevos (no en la posición de la hembra, ni en el centro de la celda). *Nota de 2026-12-22: antes decía «de la madre»; ver la nota del Paso 7.* |
 | **Puesta de huevos** (cambio pedido) | Lote de huevos ∝ volumen de sangre (`eggs_per_ul`, Paso 3) y oviposición en el sitio del hábitat (Paso 9) | Marcar en el mapa el **punto de oviposición**, no la celda; la serie de huevos pasa a usar el lote real, no el de la celda. |
 | 8 | Machos con sitio y enjambre | Enjambres como marcadores puntuales (`swarm_sites`). |
 
@@ -2889,9 +2893,9 @@ criterio es una banda que se revisa, no un fallo de CI.
 | 4 | **paridad de configuración** (E01 se cierra en el Paso 5) | `gate` | cada clave nueva devuelve el valor del YAML en las **cinco** superficies (pydantic, `struct` C++, enlace por nombre, volcado, golden). El Paso 4 no escribe expectativas: su criterio es la **paridad de las cinco superficies**, que es un test, no un escenario |
 | 5 | E01A + E01B + E02 + E10 + **E18** | `gate` + `report` | E01A y E01B (`gate`, sustituyen a E01): a 200 m, la persona no es encontrada con la semilla de E01A y sí, por vuelo aleatorio, con la de E01B; la cascada respeta su banda de activación (100 m) y no hay contacto sin señal en E01A; E18 (`gate`): con campo de viento cargado, el vuelo se desvía *upwind* y el vuelo nocturno se bloquea; E02 (`report`): banda de distancia **derivada del modelo** (≤ `daily_move_capacity_m` de longitud de trayectoria; desplazamiento neto por noche ≤ 2 × `exploration_range_m`); E10 (`report`): sensibilidad de los tres radios de la cascada |
 | 6 | E12 | `gate` | fracción de hembras alimentadas sin pasar de estadio 2 = 19,23–34,85 % (*coluzzii*) |
-| 7 | E07 (aserción A) | `gate` | la emergencia ocurre **en la posición de la madre**, no en el centro de la celda |
+| 7 | E07 (aserción A) | `gate` | la emergencia ocurre **en la posición de la charca** donde se pusieron los huevos (40 m de la hembra), no en la de la hembra ni en el centro de la celda. *Nota de 2026-12-22: antes decía «en la posición de la madre».* |
 | 8 | E14 + E15 | `gate` | E14: los machos asignados no entran al enjambre antes de su ventana y se emite la alarma `hembras_sin_inseminar`; E15: el *swarm killing* deja el sitio sin oferta. **E13** (`report`) y **E16** (`report`) se revisan como bandas, no cierran el paso |
-| 9 | E07 (aserción B) | `gate` | el sitio de oviposición es el del **hábitat**, no el del hospedero (multi-sitio, señal por tipo de hábitat). E07 lleva **dos** aserciones: la de emergencia (Paso 7) y la de elección de sitio (Paso 9) |
+| 9 | E07 (aserción B) | `gate` | la hembra grávida, inseminada, pone en la charca dentro de su radio de percepción y no pica antes de poner. *Nota de 2026-12-22:* la elección entre charca y hospedero **al alcance** no se mide (el hospedero está a 2 000 m); en el motor, una hembra que busca sitio de oviposición no toma comidas, y el hábitat no compite con el hospedero por una ruleta. E07 lleva **dos** aserciones: la de emergencia (Paso 7) y la de puesta (Paso 9) |
 | 10 | E17 | `gate` | `cupos(s)` baja de forma proporcional a los machos estériles asignados y sube la fracción de hembras sin inseminar. El **versionado** (una sola banda, contrato 5.0) es del **Paso 11**; aquí sólo el **determinismo**: dos corridas idénticas byte a byte (Nivel 5) |
 | 11 | **Niveles 5/6** (sin escenario propio: es un contrato y una regresión de la cadena) | `gate` | el COG de estado publica **una sola** banda con `contract_version` = "5.0" y **no** se publica 4.1; D1 y D8 se adaptan al plano de hábitat por celda; la corrida de Accra registra **picaduras humanas > 0** y la población de vectores no colapsa (§10, Nivel 6) |
 
@@ -3833,6 +3837,8 @@ se publica en el documento ABM, apéndice «Scenario harness», generada por
 
 ### Paso 7 — Estado acuático por celda
 
+*Nota de 2026-12-22 (E07, aserción A).* El criterio que comprueba E07 es la posición de la **charca**: cada adulto que emerge de una cohorte de una charca nace en `(x, y)` de esa charca (`mosquito_submodel.cpp`, `emerge_from_pools_`, `set_position_(si, aoi, pool.x, pool.y)`), no en el centro de la celda y no en la posición de ninguna hembra. El motor no guarda la hembra que puso los huevos. La posición de la hembra al poner es la de la charca, porque la búsqueda de sitio la lleva allí (`pool_search_`); después la hembra se mueve. El campo `mother_x`/`mother_y` descrito abajo es un diseño anterior: con la clave `pool_id` la posición de la charca ya basta para E07. Si hace falta además la hembra (por ejemplo, para el macho del Paso 8), es una decisión aparte.
+
 *   **`mal-core/src/mal_core/abm/include/mal_abm_fast/wire.hpp`** (modifica) —
     `PatchState` → `CellState`: `patch_id` → `cell_id`, `activated` → `eligible`; se
     documenta que "patch" es un filtro de elegibilidad y no un contenedor de
@@ -4266,7 +4272,7 @@ AOI** (§13.3).
 | E04 | `gate` | Comida parcial | 1 hembra, 1 persona, `blood_volume_ul` sembrado por debajo del umbral | sigue en `HOST_SEEKING` esa noche; el ciclo gonotrófico **no** arranca |
 | E05 | `gate` | Umbral alcanzado | 2 hembras: una parcial + una completa | el ciclo arranca; el lote de huevos ∝ volumen acumulado (`eggs_per_ul` = 223) |
 | E06 | `gate` | Primer ciclo (`PRE_GRAVID`) | 1 hembra que necesita 2 comidas | hacen falta 2 comidas; se respeta `first_cycle_target_ul` (0,8 µL) |
-| E07 | `gate` | El criadero gana al hospedero | 1 hembra, 1 criadero a 300 m, 1 persona a 2 000 m | **dos aserciones**: **(A)** la emergencia ocurre en la **posición de la madre**, no en el centro de la celda (cierra el **Paso 7**); **(B)** la hembra va al **hábitat**, no al hospedero (cierra el **Paso 9**; la oviposición natal no está modelada: §16.1) |
+| E07 | `gate` | Los adultos nacen en la charca; la grávida pone antes de picar | 1 hembra en búsqueda de hospedero y 1 grávida inseminada a 40 m de 1 criadero; 1 persona a 2 000 m | *Nota de 2026-12-22: antes «El criadero gana al hospedero», 1 hembra y un criadero a 300 m; la premisa de (A) decía «la posición de la madre».* **dos aserciones**: **(A)** la emergencia ocurre en la **posición de la charca** donde se pusieron los huevos, no en la de la hembra ni en el centro de la celda (cierra el **Paso 7**); **(B)** la hembra grávida pone en la charca y no pica antes de poner (cierra el **Paso 9**; la elección frente a un hospedero al alcance no se mide; la oviposición natal no está modelada: §16.1) |
 | E08 | `gate` | Dos hembras, dos personas | 2 hembras en celdas distintas, 2 personas | cada una pica a la persona que le corresponde por **ruleta ponderada por `pref`** entre las que hay dentro de su radio de percepción, con la **distancia como criterio de tramo** (no de puntuación de atracción); **no** hay "celda ganadora"; `human_id` distintos y estables |
 | E09 | `gate` | Vector infeccioso | 1 hembra `infective=true`, ≥3 personas | varias picaduras infecciosas; P(>1 persona infectada) > 0; una picadura infecciosa infecta **como máximo** a la persona picada |
 | E10 | `report` | Sensibilidad a los radios | tres variantes en el mismo JSON (`variants`) | activación 50/100/200 m; olfativa 10/30/70 m; visual 0,25/0,72 m; enjambre: olfativo 10/30/70 m y visual 1/10/20 m — cuantifica el peso de cada tramo de la cascada; los valores por defecto son los **verificados** |

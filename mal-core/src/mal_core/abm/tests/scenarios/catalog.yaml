@@ -390,48 +390,65 @@ E06:
     is read from the debug agents file (`blood_volume_ul`).
 
 E07:
-  title: "Breeding site beats the host"
+  title: "Adults born at the pool; the gravid female lays"
   purpose: >-
-    Two assertions in one scenario. Assertion A: an emerging adult appears at the
-    position of its mother cohort, not at the centre of the cell. Assertion B: a
-    gravid female chooses the breeding habitat, not the host, when both are on
-    offer. Assertion B needs a gravid female, which the JSON does not seed yet.
+    Two assertions in one scenario. Assertion A: an adult that emerges from a
+    breeding pool appears at the position of that pool, where the eggs of its cohort
+    were laid, not at the position of a female and not at the centre of the cell.
+    Assertion B: a gravid, inseminated female looks for an oviposition site, lays in
+    the pool within her perception radius, and takes no blood meal before she lays.
   setup: >-
-    One host-seeking female, a nearly emerged pupal cohort with high development a
-    short distance from her, and one person far beyond her reach. The layout puts
-    the breeding site nearer than the host, so the choice is between them.
+    Two females at (4800, 5200) m, 40 m west of an open breeding pool at (4840, 5200) m:
+    one host-seeking female and one gravid female, inseminated, in state GRAVID. The
+    pool holds 20 pupae at development 0.9. One susceptible person at (6800, 5200) m,
+    2 000 m east of the females, beyond the reach of both. The run lasts ten days with
+    the pinned seed 20261117. Animals are not seeded; the host layer of the AOI holds
+    animals in every cell, and the host-seeking female takes animal meals.
   implies: >-
-    For A, emergence at the cell centre would leak the cell scale into the
-    individual and lose the mother's location. For B, a female that goes to the
-    person ignores the habitat signal, and biting is then driven by proximity
-    rather than by the oviposition choice. Either failure would misplace the
-    transmission the model reports.
+    For A, emergence at a female's position or at the cell centre would place the new
+    adults where their cohort never was: the eggs were laid in the pool and the pupae
+    developed there, so the pool is the only place the individual can be born. For B,
+    a gravid female that bites before she lays would not be looking for the oviposition
+    site, and the laying would depend on her feeding. Either failure would misplace the
+    mosquitoes and the transmission the model reports.
   expected: >-
-    Gate with two assertions. A, closing Step 7: the emergence location equals the
-    mother position, not the cell centre. B, closing Step 9: the oviposition site
-    is the habitat site, not the host. Oviposition in natal habitat is not modelled
-    (section 16.1), so B is about choosing habitat over host, not about the natal
-    site. With the pool route on (wave W2) the breeding site is an explicit pool
-    40 m from the female, inside the 70 m perception radius, and assertion A also
-    requires the adults to emerge at the position of that pool; the legacy file
-    is unchanged.
-  closes: 'Step 7 and Step 9'
-  executable_today: 'seeding-only'
+    Gate with two assertions. A, closing Step 7: every adult that was not seeded first
+    appears within 1 m of the pool position (4840, 5200) m. The pool is 40 m from both
+    females, and the test checks that gap first, so a birth at a female's position fails.
+    B, closing Step 9: the gravid female lays in the pool within the ten days (the pool
+    holds eggs on that day), and she takes no blood meal on any day before that lay.
+    Not asserted: a choice between the pool and a host within reach. The person is out
+    of reach, and a female seeking an oviposition site takes no meal at all, so the
+    engine has no weighed choice between the two; the scenario does not measure one.
+  closes: 'Step 7 and Step 9 (B without a host in reach, see today)'
+  executable_today: 'full'
   today: >-
-    Not meaningful yet: depends on Step 7 (emergence at the mother position) and
-    Step 9 (oviposition site choice).
+    Both assertions are measured on the default route. A: with seed 20261117 every new
+    adult in the first-day records (15 of them) sits on the pool position, 0.0 m from
+    it, and 40 m from the host-seeking female's starting point. B: the gravid female
+    explores on the first day without a meal, lays in the pool on the second day (the
+    pool holds eggs that day), and then takes an animal meal on that same day, after the
+    lay, because the engine runs the lay before the host search of the day. Over the
+    seeds 20261101 to 20261200 she lays in the window in 69 of the 100 seeds, and no
+    seed has a bite before the lay; in the other 31 she never lays in the window. The
+    choice between the pool and a host is not measured: the person is 2 000 m away.
   verified_now:
     - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
     - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
     - "Seeded pupae emerge: between one and the seeded number of adults emerge from the pupae seeded at the breeding site outside the candidate cells, so aquatic seeding at a metric position is live"
+    - "GATE (assertion A): every new adult is within 1 m of the pool position and the pool is at least 35 m from the host-seeking female (test_e07_adults_emerge_at_the_pool_position); the same positions are read through the state API without --debug (test_e07_emergence_is_observable_through_the_state_api_without_debug)"
+    - "GATE (assertion B): the gravid female lays in the pool, the pool holds eggs that day, and she takes no blood meal before that day (test_e07_gravid_female_lays_at_the_pool_before_any_blood_meal). Pinned seed 20261117, one of the seeds that lay (repin_seeds.py E07)"
+    - "Pool route: the pool lies inside the 70 m perception radius of both females (test_e07_pool_route_puts_the_pool_within_70_m_of_the_females)"
   gif: >-
     The standard transmission GIF: one frame per simulated day, cells in
     neutral grey, a one-cell scale bar, people as 1-pixel dots coloured by
     SEIR state, mosquitoes as circles (female filled, male hollow) with a
     polyline of their daily positions, bites as point events, and a red ring
-    on infected agents. For E07 look for the new female appearing on the
-    mother's point and not at the cell centre (case A), and for the
-    oviposition cross on the habitat site and not on the person (case B).
+    on infected agents. For E07 look for the new adults appearing on the pool's
+    point and not on either female's starting point (case A). The GIF has no
+    oviposition marker: a gravid female is drawn in the gravid colour until she
+    lays, and the lay is read from the debug agents file (`pool_id`), not from
+    the picture (case B).
 
 E08:
   title: "Two females, two persons, distinct identities"

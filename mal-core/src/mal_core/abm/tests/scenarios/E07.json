@@ -10,6 +10,14 @@
       "sex": "FEMALE",
       "state": "HOST_SEEKING",
       "age_days": 0
+    },
+    {
+      "x": 4800,
+      "y": 5200,
+      "sex": "FEMALE",
+      "state": "GRAVID",
+      "age_days": 0,
+      "inseminated": true
     }
   ],
   "aquatic": [
@@ -61,7 +69,7 @@
       "applies_when": "pools_enabled",
       "pool_id": 0,
       "tolerance_m": 1.0,
-      "note": "pool 40 m from the female (inside r_p = 70 m); adults emerge at the pool position, not at the cell centre"
+      "note": "pool 40 m from the host-seeking female and 40 m from the gravid one (inside r_p = 70 m); adults emerge at the pool position, not at the cell centre and not at a female's position"
     }
   ]
 }

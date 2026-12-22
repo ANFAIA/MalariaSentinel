@@ -42,7 +42,7 @@ class FakeClock:
 # ---------------------------------------------------------------- S7: an engine failure
 
 def test_S7_engine_failure_on_day_1_is_reported_with_rollout_and_day(tmp_path):
-    """E07 with a population limit of 5 (21 seeded): the engine fails on day 1."""
+    """E07 with a population limit of 5 (22 seeded): the engine fails on day 1."""
     from mal_core.abm.wrapper import run_abm_from_manifest
 
     harness = _harness()
