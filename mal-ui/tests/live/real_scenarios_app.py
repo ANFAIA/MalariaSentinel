@@ -41,7 +41,7 @@ PAGE_WAIT_S = 60       # the tab appears, the list is read
 AVAILABILITY_WAIT_S = 20   # the application answers whether a run can start
 RUN_WAIT_S = 1800      # one run in the engine (the same bound as RunDriver)
 PLAY_WAIT_S = 120      # the playback of a stored recording to its last step
-FAIL_DAY = 3           # the day a "next run fails" run stops on (E05 runs more days than that)
+FAIL_DAY = 3           # the day a "next run fails" run stops on (E07 runs more days than that)
 STORED_FRAMES = 6      # the frames of the recording V23 finds stored
 
 FAIL_FLAG = "fail-next"   # <workspace>/fail-next: "<id> <day>", read and removed by the wrapper for the next run of the id
@@ -237,7 +237,7 @@ class AppDriver:
         else:
             self._workspace = None
             setting.unlink(missing_ok=True)
-            write_stored_run(self._overlay, "E05")
+            write_stored_run(self._overlay, "E07")
         self._ui = ui
         self._last = None
         ui._driver()

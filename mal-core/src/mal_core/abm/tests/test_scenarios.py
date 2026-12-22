@@ -378,7 +378,7 @@ def test_baseline_gif_has_one_frame_per_day():
 # Catalogue coverage (documentation is part of the contract)
 # ----------------------------------------------------------------------------
 
-CATALOG_FIELDS = {"title", "purpose", "setup", "implies", "expected", "closes",
+CATALOG_FIELDS = {"title", "implemented", "purpose", "setup", "implies", "expected", "closes",
                   "executable_today", "today", "verified_now", "gif"}
 
 
@@ -390,6 +390,7 @@ def test_catalog_documents_every_scenario():
     for sid, entry in catalog.items():
         assert CATALOG_FIELDS <= set(entry), f"{sid}: missing {CATALOG_FIELDS - set(entry)}"
         assert all(str(entry[k]).strip() for k in CATALOG_FIELDS), f"{sid}: empty field"
+        assert isinstance(entry["implemented"], bool), f"{sid}: 'implemented' is true or false"
 
 
 # ----------------------------------------------------------------------------

@@ -136,7 +136,7 @@ contract change and is made by the integrator, not by a package.
 New unit tests: `test_pool_registry`, `test_pool_search_index`,
 `test_pool_world`, `test_pool_artifact_reader` (geo); `test_competition`,
 `test_rain_loss`, `test_cohort_merge`, `test_desiccation` (aquatic);
-`test_gravid_search`, `test_exploration` (female). Scenarios E20-E22 and E24-E26 (there is no E23) live in
+`test_gravid_search`, `test_exploration` (female). Scenarios E20-E22 and E24-E26 (there is no E12, E17 or E23: they are retired) live in
 `tests/scenarios/` and are described in the plan (TP section 10).
 
 ## Non-human bites (plan `individualization-calibracion-picaduras`, stages C1 and C2)

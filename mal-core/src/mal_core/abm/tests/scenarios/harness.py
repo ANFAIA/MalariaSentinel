@@ -49,7 +49,7 @@ CHECK_DIR = REPO_ROOT / "runs" / "_check_current"
 # E00-E19 on the default route (pools on). E01 is replaced by two gates with their own pinned seeds
 # (E01A: the person is not found; E01B: found by a random flight). Re-pin a seed with
 # ``scenarios/repin_seeds.py`` when its gate stops giving the outcome.
-ALL_IDS = ["E00", "E01A", "E01B"] + [f"E{i:02d}" for i in range(2, 20)]
+ALL_IDS = ["E00", "E01A", "E01B"] + [f"E{i:02d}" for i in range(2, 20) if i not in (12, 17)]   # E12 and E17 are retired (author, 2026-12-22)
 POOL_IDS = ["E20", "E21", "E22", "E24", "E25", "E26"]   # E23 is retired (plan charcas-individuales)
 # Non-human bites (plan individualization-calibracion-picaduras): E28 adjusts P_animal
 # against the field human fraction h (objective B); E-DF is the smoke gate of the

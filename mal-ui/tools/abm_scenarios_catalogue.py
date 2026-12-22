@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes mal-ui/scenarios/catalogue.json: the catalogue of the 33 ABM behaviour scenarios that the app bundles.
+"""Writes mal-ui/scenarios/catalogue.json: the catalogue of the 31 ABM behaviour scenarios that the app bundles.
 
 The scenarios are read, never run: the catalogue text comes from mal-core/.../scenarios/catalog.yaml, the variants,
 seeded counts, days and expectations from each <id>.json (through the harness's own loader and variant expansion),
@@ -34,10 +34,11 @@ TEST_FILES = [ABM_TESTS / name for name in ("test_scenarios.py", "test_bite_scen
 SOURCE = "mal-core/src/mal_core/abm/tests/scenarios/catalog.yaml"
 VERSION = 2
 
-# E23 is retired; E01 is replaced by E01A and E01B (two gates, two pinned seeds); E-DF sorts between E28 and E40.
+# E12, E17 and E23 are retired (their ids are not reused); E01 is replaced by E01A and E01B (two gates, two pinned
+# seeds); E-DF sorts between E28 and E40.
 SCENARIO_IDS: list[str] = (
     ["E00", "E01A", "E01B"]
-    + [f"E{i:02d}" for i in range(2, 23)]
+    + [f"E{i:02d}" for i in range(2, 23) if i not in (12, 17)]
     + [f"E{i:02d}" for i in range(24, 29)]
     + ["E-DF"]
     + [f"E{i:02d}" for i in range(40, 43)]
@@ -47,6 +48,8 @@ SCENARIO_IDS: list[str] = (
 PARAM_CONSTANTS = ("ALL_IDS", "POOL_IDS", "BITE_IDS", "SWARM_IDS")
 
 TEXT_FIELDS = ("title", "purpose", "setup", "implies", "expected", "closes", "executable_today", "today")
+# A scenario whose behaviour the chain does not have yet: listed and greyed in the app, never run (default: implemented).
+IMPLEMENTED_DEFAULT = True
 REF_TEXT_FIELDS = ("purpose", "setup", "implies", "expected", "today")
 
 # "Muriu et al. 2013", "Stone and Smith et al., 2011", "Bimbile Somda et al. 2018", "Muriu 2013".
@@ -256,6 +259,13 @@ def _required_text(catalog_entry: dict[str, Any], scenario_id: str, field: str) 
     return text
 
 
+def _implemented(catalog_entry: dict[str, Any], scenario_id: str) -> bool:
+    value = catalog_entry.get("implemented", IMPLEMENTED_DEFAULT)
+    if not isinstance(value, bool):
+        raise ValueError(f"{scenario_id}: catalog.yaml 'implemented' must be true or false, not {value!r}")
+    return value
+
+
 def build_entry(
     scenario_id: str,
     catalog_entry: dict[str, Any],
@@ -278,6 +288,7 @@ def build_entry(
         "closes": _flat(catalog_entry.get("closes")),
         "executable_today": _flat(catalog_entry.get("executable_today")),
         "today": _flat(catalog_entry.get("today")),
+        "implemented": _implemented(catalog_entry, scenario_id),
         "mode": raw_spec["mode"],
         "seed": raw_spec["seed"],
         "days": raw_spec["days"],

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 """Acceptance tests V1-V23 of the Scenarios tab (plan mal-ui-escenarios, section 2). The text is in each docstring.
 
-These tests are the acceptance tests OF THE TAB. What the tab lists, searches, runs and replays are the 33 ABM scenarios
-(E00-E42, with E01A and E01B in place of E01), and each of those has checks; a test is a pytest function and the tab never lists it.
+These tests are the acceptance tests OF THE TAB. What the tab lists, searches, runs and replays are the 31 ABM scenarios
+(E00-E42, with E01A and E01B in place of E01, and without the retired E12 and E17), and each of those has checks; a test is a pytest function and the tab never lists it.
 
 Each test goes only through the steps of dsl_scenarios.py, on the world ``sv`` (drivers_scenarios.ScenariosWorld). The
 levels are: V1-V3, V19 catalog; V4-V8, V14-V16 screen; V9-V13 replay; V17, V18, V22 run; V20, V21, V23 app. On the host,
@@ -32,9 +32,10 @@ from dsl_scenarios import (
 )
 from drivers_scenarios import close_apps, empty_world
 
-# the 33 ABM scenarios: E00, E01A, E01B, E02 to E22, E24 to E28, E-DF and E40 to E42 (E23 is retired; E01 is
-# replaced by E01A and E01B, two gates with their own pinned seeds)
-ABM_IDS = (["E00", "E01A", "E01B"] + [f"E{n:02d}" for n in list(range(2, 23)) + list(range(24, 29)) + list(range(40, 43))]
+# the 31 ABM scenarios: E00, E01A, E01B, E02 to E22, E24 to E28, E-DF and E40 to E42 (E12, E17 and E23 are retired; E01
+# is replaced by E01A and E01B, two gates with their own pinned seeds)
+ABM_IDS = (["E00", "E01A", "E01B"]
+           + [f"E{n:02d}" for n in list(range(2, 23)) + list(range(24, 29)) + list(range(40, 43)) if n not in (12, 17)]
            + ["E-DF"])
 
 PASSED = {"status": "passed", "reason": None, "failed": []}
@@ -68,11 +69,11 @@ def sv():
 # --- catalog ---------------------------------------------------------------------------------------------------------
 
 @level("catalog")
-def test_V1_catalogue_holds_the_33_abm_scenarios(sv):
-    """V1: the catalogue holds the 33 ABM scenarios
-    Given the catalogue sources: catalog.yaml, the 33 scenario specifications and the three scenario test files
+def test_V1_catalogue_holds_the_31_abm_scenarios(sv):
+    """V1: the catalogue holds the 31 ABM scenarios
+    Given the catalogue sources: catalog.yaml, the 31 scenario specifications and the three scenario test files
     When the catalogue is built
-    Then it holds one entry for each of the 33 scenario ids: E00, E01A, E01B, E02 to E22, E24 to E28, E-DF and E40 to E42
+    Then it holds one entry for each of the 31 scenario ids: E00, E01A, E01B, E02 to E22 without E12 and E17, E24 to E28, E-DF and E40 to E42
     And no id appears twice
     And the entries are the ids of catalog.yaml, never the names of the test functions
     """
@@ -87,29 +88,29 @@ def test_V1_catalogue_holds_the_33_abm_scenarios(sv):
 def test_V2_each_entry_carries_what_the_catalogue_says_about_itself(sv):
     """V2: each entry carries what the catalogue says about itself
     Given the catalogue
-    When I open the entry of E05
-    Then it shows the id "E05", its title, its description, its setup, implies, expected, closes and today
+    When I open the entry of E07
+    Then it shows the id "E07", its title, its description, its setup, implies, expected, closes and today
     And each of those texts is exactly the text written in catalog.yaml
     And the fields verified_now, executable_today and gif are not shown
     """
     given_catalogue(sv)
-    then_entry_has_catalog_text(sv, "E05", ("title", "description", "setup", "implies", "expected", "closes", "today"))
-    then_entry_hides(sv, "E05", ("verified_now", "executable_today", "gif"))
+    then_entry_has_catalog_text(sv, "E07", ("title", "description", "setup", "implies", "expected", "closes", "today"))
+    then_entry_hides(sv, "E07", ("verified_now", "executable_today", "gif"))
 
 
 @level("catalog")
 def test_V3_each_entry_shows_the_result_of_its_last_run(sv):
     """V3: each entry shows the result of its last run
-    Given a record of the last runs in which E05 passed, E06 failed and E07 has never run
+    Given a record of the last runs in which E07 passed, E08 failed and E09 has never run
     When the catalogue is shown with that record
-    Then the entry of E05 says passed, the entry of E06 says failed, and the entry of E07 says not run
+    Then the entry of E07 says passed, the entry of E08 says failed, and the entry of E09 says not run
     And a catalogue shown without any record says not run for every entry
     """
-    given_run_record(sv, {"E05": PASSED, "E06": FAILED_E06})
+    given_run_record(sv, {"E07": PASSED, "E08": FAILED_E06})
     when_catalogue_is_built(sv)
-    then_entry_result(sv, "E05", "passed")
-    then_entry_result(sv, "E06", "failed", reason=EGG_REASON)
-    then_entry_result(sv, "E07", "not run")
+    then_entry_result(sv, "E07", "passed")
+    then_entry_result(sv, "E08", "failed", reason=EGG_REASON)
+    then_entry_result(sv, "E09", "not run")
     when_catalogue_is_built(sv, with_record=False)
     then_every_entry_status_is(sv, "not run")
 
@@ -137,7 +138,7 @@ def test_V4_search_filters_by_id_title_and_description(sv):
     Given the catalogue
     When I type "swarm" in the search
     Then only the scenarios whose id, title or description contain "swarm" are listed, whatever the letter case
-    And typing an exact id such as "E05" lists that scenario and no other
+    And typing an exact id such as "E07" lists that scenario and no other
     And with several words every word must appear
     """
     given_catalogue(sv)
@@ -146,8 +147,8 @@ def test_V4_search_filters_by_id_title_and_description(sv):
     then_only_matching_listed(sv, "swarm")
     when_search(sv, "Swarm")
     then_only_matching_listed(sv, "Swarm")
-    when_search(sv, "E05")
-    then_listed(sv, ["E05"])
+    when_search(sv, "E07")
+    then_listed(sv, ["E07"])
     when_search(sv, "swarm radius")
     then_only_matching_listed(sv, "swarm radius")
 
@@ -193,10 +194,10 @@ def test_V7_choosing_a_scenario_opens_the_viewer_at_its_first_frame_read_only(sv
     And there is no launch form, no left sidebar, no edit tools, no continue or pause of the engine, no precise zoom and no zoom buttons
     And the only zoom is the wheel and the drag
     """
-    given_run_record(sv, {"E05": PASSED}, recorded={"E05": 30})
+    given_run_record(sv, {"E07": PASSED}, recorded={"E07": 30})
     given_catalogue(sv)
     given_scenarios_tab(sv)
-    when_choose(sv, "E05")
+    when_choose(sv, "E07")
     then_viewer_shows_live_parts(sv)
     then_viewer_shows_frame(sv, 1)
     then_viewer_is_read_only(sv)
@@ -206,7 +207,7 @@ def test_V7_choosing_a_scenario_opens_the_viewer_at_its_first_frame_read_only(sv
 @level("screen")
 def test_V8_the_right_sidebar_shows_the_information_of_the_scenario_and_its_result(sv):
     """V8: the right sidebar shows the information of the scenario and its result
-    Given the viewer open on E05
+    Given the viewer open on E07
     When I look at the right sidebar
     Then it shows the id, title, description, setup, implies, expected, today, closes, paper references, seeded counts,
     declared checks, the result of its last run and the failed checks when there are any, as in V15
@@ -214,8 +215,8 @@ def test_V8_the_right_sidebar_shows_the_information_of_the_scenario_and_its_resu
     """
     given_catalogue(sv)
     given_scenarios_tab(sv)
-    when_choose(sv, "E05")
-    then_sidebar_shows_only_scenario_info(sv, "E05")
+    when_choose(sv, "E07")
+    then_sidebar_shows_only_scenario_info(sv, "E07")
     then_run_control_in_viewer(sv)
 
 
@@ -230,8 +231,8 @@ def test_V14_scenario_that_has_not_run_shows_its_information_and_no_playback(sv)
     """
     given_catalogue(sv)
     given_scenarios_tab(sv)
-    when_choose(sv, "E07")
-    then_sidebar_shows_only_scenario_info(sv, "E07")
+    when_choose(sv, "E09")
+    then_sidebar_shows_only_scenario_info(sv, "E09")
     then_not_run_notice(sv)
     then_no_playback_offered(sv)
 
@@ -245,12 +246,12 @@ def test_V15_failed_scenario_shows_the_exact_check_that_failed(sv):
     And for each failed check it shows the check name, its assertion, the observed value and the expected value
     And the frames recorded before the end of the run can be played
     """
-    given_run_record(sv, {"E06": FAILED_E06}, recorded={"E06": 12})
+    given_run_record(sv, {"E08": FAILED_E06}, recorded={"E08": 12})
     given_catalogue(sv)
     given_scenarios_tab(sv)
-    when_choose(sv, "E06")
+    when_choose(sv, "E08")
     then_sidebar_result(sv, "failed", reason=EGG_REASON)
-    then_failed_checks_shown(sv, "E06", [EGG_CHECK])
+    then_failed_checks_shown(sv, "E08", [EGG_CHECK])
     then_recorded_frames_playable(sv)
 
 
@@ -357,8 +358,8 @@ def test_V17_running_a_scenario_records_the_frames_the_engine_published(sv):
     And each frame has the shape of the update the viewer receives from the live simulation
     And replaying it shows, at each frame, the same day, summary and map that the live simulation builds for that day
     """
-    given_scenario_with_fixed_seed(sv, "E05")
-    run = when_run_scenario(sv, "E05")
+    given_scenario_with_fixed_seed(sv, "E07")
+    run = when_run_scenario(sv, "E07")
     then_recording_matches_published_frames(sv, run)
 
 
@@ -370,9 +371,9 @@ def test_V18_the_recording_of_the_same_scenario_run_twice_is_the_same(sv):
     Then both recordings hold the same frames, in the same order
     And the summary and the map are the same at each frame
     """
-    given_scenario_with_fixed_seed(sv, "E05")
-    first = when_run_scenario(sv, "E05")
-    second = when_run_scenario(sv, "E05")
+    given_scenario_with_fixed_seed(sv, "E07")
+    first = when_run_scenario(sv, "E07")
+    second = when_run_scenario(sv, "E07")
     then_recordings_same(sv, first, second)
 
 
@@ -385,12 +386,12 @@ def test_V22_a_run_that_ends_with_an_error_still_gives_a_result(sv):
     And the frames recorded before the error can be played as in V15
     And when no frame was recorded the viewer says that the run recorded no frames
     """
-    given_run_fails_on_day(sv, "E05", 3)
-    run = when_run_scenario(sv, "E05")
+    given_run_fails_on_day(sv, "E07", 3)
+    run = when_run_scenario(sv, "E07")
     then_run_failed_with(sv, run, "day 3")
     then_recorded_frames_playable(sv, run)
-    given_run_fails_on_day(sv, "E06", 1)
-    empty_run = when_run_scenario(sv, "E06")
+    given_run_fails_on_day(sv, "E08", 1)
+    empty_run = when_run_scenario(sv, "E08")
     then_no_frames_notice(sv, empty_run)
 
 
@@ -399,38 +400,38 @@ def test_V22_a_run_that_ends_with_an_error_still_gives_a_result(sv):
 @level("app")
 def test_V20_a_new_run_replaces_the_latest_result(sv):
     """V20: a new run replaces the latest result
-    Given E05 whose last run passed and whose recording is shown
-    When I press Run scenario on E05 and the new run fails
-    Then the result and the recording of E05 are the ones of the new run
+    Given E07 whose last run passed and whose recording is shown
+    When I press Run scenario on E07 and the new run fails
+    Then the result and the recording of E07 are the ones of the new run
     And the previous result and recording are no longer kept
     And the results of the other scenarios do not change
     """
     given_app_with_workspace(sv)
-    given_app_last_run(sv, "E05", "passed")
+    given_app_last_run(sv, "E07", "passed")
     before = snapshot_results(sv)
-    given_next_run_fails(sv, "E05")
-    run = when_press_run(sv, "E05")
-    then_result_replaced(sv, "E05", run)
-    then_other_results_unchanged(sv, before, "E05")
+    given_next_run_fails(sv, "E07")
+    run = when_press_run(sv, "E07")
+    then_result_replaced(sv, "E07", run)
+    then_other_results_unchanged(sv, before, "E07")
 
 
 @level("app")
 def test_V21_only_one_run_at_a_time(sv):
     """V21: only one run at a time
-    Given a run of E05 in progress
+    Given a run of E07 in progress
     When I look at the list
-    Then the progress of E05 is shown in its entry
+    Then the progress of E07 is shown in its entry
     And the list holds no Run scenario control
-    When I open E05
+    When I open E07
     Then its progress is shown and the Run scenario control of the viewer is disabled, whatever scenario it shows
     And when the run ends the Run scenario control is enabled again
     """
     given_app_with_workspace(sv)
     given_catalogue(sv)
-    given_run_in_progress(sv, "E05")
-    then_run_in_progress(sv, "E05")
+    given_run_in_progress(sv, "E07")
+    then_run_in_progress(sv, "E07")
     then_list_holds_no_simulation_control(sv)
-    when_choose(sv, "E05")
+    when_choose(sv, "E07")
     then_run_control_disabled(sv)
     when_run_ends(sv)
     then_run_control_enabled(sv)
@@ -448,4 +449,4 @@ def test_V23_running_a_scenario_needs_the_development_workspace(sv):
     given_app_without_workspace(sv)
     then_run_control_disabled(sv)
     then_page_says_workspace_needed(sv)
-    then_stored_recording_playable(sv, "E05")
+    then_stored_recording_playable(sv, "E07")

@@ -21,14 +21,14 @@ _spec.loader.exec_module(tool)
 
 EXPECTED_IDS = (
     ["E00", "E01A", "E01B"]
-    + [f"E{i:02d}" for i in range(2, 23)]
+    + [f"E{i:02d}" for i in range(2, 23) if i not in (12, 17)]    # E12 and E17 are retired
     + [f"E{i:02d}" for i in range(24, 29)]
     + ["E-DF"]
     + ["E40", "E41", "E42"]
 )
 ENTRY_KEYS = [
     "id", "title", "description", "setup", "implies", "expected", "closes", "executable_today", "today",
-    "mode", "seed", "days", "variant", "variants", "seeded", "paper_refs", "checks", "status", "reason",
+    "implemented", "mode", "seed", "days", "variant", "variants", "seeded", "paper_refs", "checks", "status", "reason",
     "has_recording",
 ]
 TEXT_KEYS = ["title", "description", "setup", "implies", "expected"]
@@ -114,9 +114,10 @@ def test_nothing_here():
 
 # --- the catalogue itself -------------------------------------------------------------------------------------------
 
-def test_catalogue_has_the_33_ids_in_the_expected_order(catalogue):
+def test_catalogue_has_the_31_ids_in_the_expected_order(catalogue):
     assert [entry["id"] for entry in catalogue["scenarios"]] == EXPECTED_IDS
-    assert len(catalogue["scenarios"]) == 33
+    assert len(catalogue["scenarios"]) == 31
+    assert not {"E12", "E17", "E23"} & {entry["id"] for entry in catalogue["scenarios"]}
     assert catalogue["version"] == 2
     assert catalogue["source"] == "mal-core/src/mal_core/abm/tests/scenarios/catalog.yaml"
 
@@ -131,6 +132,18 @@ def test_entries_have_the_documented_keys_in_order(catalogue):
 def test_every_entry_has_non_empty_text(by_id, field):
     empty = [sid for sid, entry in by_id.items() if not entry[field].strip()]
     assert empty == []
+
+
+UNIMPLEMENTED = ["E04", "E05", "E06", "E11", "E16"]
+
+
+def test_the_five_unimplemented_scenarios_are_greyed_and_say_what_is_missing(catalogue, by_id):
+    flags = {entry["id"]: entry["implemented"] for entry in catalogue["scenarios"]}
+    assert [sid for sid, ok in flags.items() if ok is False] == UNIMPLEMENTED
+    assert all(ok is True for sid, ok in flags.items() if sid not in UNIMPLEMENTED)
+    for sid in UNIMPLEMENTED:
+        assert re.match(r"^Not implemented: needs Step \d+ \(.+\)\.$", by_id[sid]["today"]), sid
+    assert by_id["E16"]["today"].startswith("Not implemented: needs Step 8 (bed nets")
 
 
 def test_e_df_sits_between_e28_and_e40(catalogue):
@@ -210,6 +223,18 @@ def test_muriu_reference_belongs_to_e20(by_id):
 
 def test_committed_file_matches_what_the_tool_generates():
     assert tool.main(["--check"]) == 0
+
+
+def test_implemented_defaults_to_true_and_must_be_a_boolean(tmp_path, harness):
+    specs = {"E1": dict(SYNTH_SPEC), "E2": dict(SYNTH_SPEC)}
+    catalog = {"E1": _catalog_entry("One"), "E2": {**_catalog_entry("Two"), "implemented": False}}
+    kwargs = _write_synthetic_tree(tmp_path, specs, catalog, "def test_plain():\n    pass\n")
+    built = tool.build_catalogue(ids=["E1", "E2"], harness=harness, **kwargs)
+    assert [e["implemented"] for e in built["scenarios"]] == [True, False]
+    catalog["E2"]["implemented"] = "no"
+    (tmp_path / "scenarios" / "catalog.yaml").write_text(yaml.safe_dump(catalog, sort_keys=False), encoding="utf-8")
+    with pytest.raises(ValueError, match="E2: catalog.yaml 'implemented' must be true or false"):
+        tool.build_catalogue(ids=["E1", "E2"], harness=harness, **kwargs)
 
 
 def test_check_mode_fails_on_a_stale_file_and_write_mode_repairs_it(tmp_path):

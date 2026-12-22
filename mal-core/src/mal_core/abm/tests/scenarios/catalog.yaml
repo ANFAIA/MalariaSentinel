@@ -1,5 +1,6 @@
 E00:
   title: "Minimum harness case: one seeded female"
+  implemented: true
   purpose: >-
     Checks the scenario harness itself with the smallest possible world: one
     seeded female adult, one day, and no biology. It answers whether a seeded
@@ -49,6 +50,7 @@ E00:
 
 E01A:
   title: "Person 200 m away, not found"
+  implemented: true
   purpose: >-
     Tests that a host-seeking female with no host cue does not reach a person 200 m
     away, beyond her 100 m carbon dioxide activation radius and her 50 m olfactory
@@ -101,6 +103,7 @@ E01A:
 
 E01B:
   title: "Person 200 m away, found by a random flight"
+  implemented: true
   purpose: >-
     Tests that a host-seeking female with no host cue can find a person 200 m away,
     beyond her 100 m carbon dioxide activation radius and her 50 m olfactory radius,
@@ -156,6 +159,7 @@ E01B:
 
 E02:
   title: "Night trajectory versus net displacement"
+  implemented: true
   purpose: >-
     Reports how far a female travels in one night and how far she ends from her
     start, when the person is far beyond any single night's reach. It checks the
@@ -221,6 +225,7 @@ E02:
 
 E03:
   title: "Uninseminated female keeps biting"
+  implemented: true
   purpose: >-
     Checks that a female who has not been inseminated does not stop host-seeking after a
     blood meal. She goes back to host-seeking without starting a gonotrophic cycle and makes
@@ -282,6 +287,7 @@ E03:
 
 E04:
   title: "Partial meal does not start the cycle"
+  implemented: false
   purpose: >-
     Checks that a female whose blood meal is below target does not start the
     gonotrophic cycle: she keeps host-seeking that night and nothing is laid.
@@ -300,8 +306,7 @@ E04:
     cycle does not start. The threshold is 'blood_meal_target_ul' = 0.5 uL [EP].
   closes: 'Step 3'
   executable_today: 'seeding-only'
-  today: >-
-    Not meaningful yet: depends on Step 3 (blood-meal volume and the cycle clock).
+  today: "Not implemented: needs Step 3 (the blood-meal volume and the gonotrophic cycle clock)."
   verified_now:
     - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
     - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
@@ -316,6 +321,7 @@ E04:
 
 E05:
   title: "Egg batch proportional to accumulated blood"
+  implemented: false
   purpose: >-
     Checks that the egg batch scales with the accumulated blood volume a female
     actually took, not with a fixed binomial batch, by comparing a partially fed
@@ -338,9 +344,7 @@ E05:
     one.
   closes: 'Step 3'
   executable_today: 'seeding-only'
-  today: >-
-    Not meaningful yet: depends on Step 3 (egg batch proportional to blood
-    volume).
+  today: "Not implemented: needs Step 3 (the egg batch proportional to the accumulated blood volume)."
   verified_now:
     - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
     - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
@@ -356,6 +360,7 @@ E05:
 
 E06:
   title: "First cycle needs two meals"
+  implemented: false
   purpose: >-
     Checks that a teneral female, which has to complete a first gonotrophic cycle,
     needs two blood meals, because the first-cycle target is above the usual meal
@@ -375,8 +380,7 @@ E06:
     [EP]. The first cycle closes only once the first-cycle target is reached.
   closes: 'Step 3'
   executable_today: 'seeding-only'
-  today: >-
-    Not meaningful yet: depends on Step 3 (first-cycle target of two meals).
+  today: "Not implemented: needs Step 3 (the first-cycle target of two meals)."
   verified_now:
     - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
     - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
@@ -391,6 +395,7 @@ E06:
 
 E07:
   title: "Adults born at the pool; the gravid female lays"
+  implemented: true
   purpose: >-
     Two assertions in one scenario. Assertion A: an adult that emerges from a
     breeding pool appears at the position of that pool, where the eggs of its cohort
@@ -452,6 +457,7 @@ E07:
 
 E08:
   title: "Two females, two persons, distinct identities"
+  implemented: true
   purpose: >-
     Checks that each person has a unique, stable identifier and that each female
     is linked to the person she is matched with. The plan closes it at Step 2
@@ -493,6 +499,7 @@ E08:
 
 E09:
   title: "Infective female, several persons"
+  implemented: true
   purpose: >-
     Checks the one-way rule of transmission at the bite: an infective female gives
     several infectious bites across the run when several persons are around, the
@@ -531,6 +538,7 @@ E09:
 
 E10:
   title: "Sensitivity to the three perception radii"
+  implemented: true
   purpose: >-
     Quantifies how much each stage of the sensory cascade (carbon dioxide
     activation, olfactory tracking, visual approach) moves the outcome, by sweeping
@@ -578,6 +586,7 @@ E10:
 
 E11:
   title: "Postprandial window after a full meal"
+  implemented: false
   purpose: >-
     Checks that a female that has completed a meal cannot try again before the
     postprandial window closes, and records how the return to host-seeking rises
@@ -600,8 +609,7 @@ E11:
     reopening is not a failure criterion.
   closes: 'Step 3'
   executable_today: 'seeding-only'
-  today: >-
-    Not meaningful yet: depends on Step 3 (post-meal refractory window).
+  today: "Not implemented: needs Step 3 (the post-meal refractory window)."
   verified_now:
     - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
     - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
@@ -615,46 +623,9 @@ E11:
     resolution. Read the time of the first new attempt from the `phase` and
     `tick` of the debug bites file.
 
-E12:
-  title: "Ovarian arrest in the dry season"
-  purpose: >-
-    Checks that the fraction of fed females that stop ovarian development during a
-    dry spell (arrest, not death) falls inside the published band for coluzzii. The
-    band is the published data, not a parameter of the scenario.
-  setup: >-
-    A group of host-seeking females in one cell, with a few persons nearby, run
-    for thirty days. The climate input rains on days 8 and 24 only (set in the climate
-    input rather than in the scenario file). The pool slots dry out between the rains.
-    The females are seeded uninseminated, so none lays in the run.
-  implies: >-
-    If too few females arrest, dry-season egg production and population are too
-    high and the seasonal dip the data show is missing. If too many arrest, the
-    recovery after the dry season is overstated. Because the band is published
-    data, a fail points to the model, not to a tuned parameter.
-  expected: >-
-    Gate. The fraction of fed females that do not pass stage 2 lies within 19.23 to
-    34.85 percent, the published range for coluzzii [P]. The scenario measures the
-    fraction and compares it with the band; the band is not adjusted.
-  closes: 'Step 6'
-  executable_today: 'seeding-only'
-  today: >-
-    Not meaningful yet: depends on Step 6 (arrested state and the dry-spell
-    trigger).
-  verified_now:
-    - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
-    - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
-  gif: >-
-    The standard transmission GIF: one frame per simulated day, cells in
-    neutral grey, a one-cell scale bar, people as 1-pixel dots coloured by
-    SEIR state, mosquitoes as circles (female filled, male hollow) with a
-    polyline of their daily positions, bites as point events, and a red ring
-    on infected agents. For E12 look for the female circles with the third
-    visual treatment of the arrested state (not a new palette colour)
-    growing in number during the dry spell. The `ovarian_stage` of each
-    female is in the debug agents file.
-
 E13:
   title: "Males and mating supply at one swarm site"
+  implemented: true
   purpose: >-
     Reports the mating supply one swarm site can offer and the curve of females that
     remain uninseminated, night by night. It is a report, not a gate: since the
@@ -711,6 +682,7 @@ E13:
 
 E14:
   title: "Males present before the swarm window"
+  implemented: true
   purpose: >-
     Checks that freshly emerged males assigned to a site do not enter the swarm
     before their first swarm window, so they cannot inseminate a female early, and
@@ -750,6 +722,7 @@ E14:
 
 E15:
   title: "Swarm killing empties the site"
+  implemented: true
   purpose: >-
     Checks that the swarm field is a static, discrete layer: killing the males
     assigned to one marker removes that site's supply, so the share of uninseminated
@@ -788,6 +761,7 @@ E15:
 
 E16:
   title: "Nets at 60 percent do not offset swarm supply"
+  implemented: false
   purpose: >-
     Counter-scenario that records a model limit: individual protection from
     insecticide-treated nets at 60 percent coverage does not restore the swarm
@@ -810,9 +784,7 @@ E16:
     of the model, not as a result.
   closes: 'none'
   executable_today: 'seeding-only'
-  today: >-
-    Not meaningful yet: depends on Step 8 (the swarm supply the nets are compared
-    against).
+  today: "Not implemented: needs Step 8 (bed nets, and the swarm supply the nets are compared against)."
   verified_now:
     - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
     - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
@@ -825,46 +797,9 @@ E16:
     E15; the nets are not drawn. Read the weakened supply of the sites from
     the debug mating file.
 
-E17:
-  title: "Sterile males compete for site supply"
-  purpose: >-
-    Checks that sterile males assigned to the same swarm sites as the fertile males
-    take a proportional share of the supply, so that supply per site falls with
-    their number and the uninseminated share rises. It is the sterile-insect test on
-    site supply.
-  setup: >-
-    Equal numbers of females and males assigned to the swarm sites, with sterile
-    males added and assigned to the same sites, so they compete for the same supply.
-    Run for ten days. The sterility flag is not in the JSON yet; it enters with
-    Step 10.
-  implies: >-
-    If supply does not fall with the number of sterile males assigned, the model
-    cannot represent sterile-insect release, an intervention a programme may run.
-    Competition among individual sterile males inside a swarm is not simulated
-    (N11, section 8.6), so the test covers supply per site, not competition within
-    the swarm.
-  expected: >-
-    Gate. Supply per site falls in proportion to the number of sterile males
-    assigned to it, and the uninseminated female share rises. The Step 10 criterion
-    also requires that two identical runs match byte for byte (Level 5).
-  closes: 'Step 10'
-  executable_today: 'seeding-only'
-  today: >-
-    Not meaningful yet: depends on Step 10 (sterile males on the site supply).
-  verified_now:
-    - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
-    - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
-  gif: >-
-    The standard transmission GIF: one frame per simulated day, cells in
-    neutral grey, a one-cell scale bar, people as 1-pixel dots coloured by
-    SEIR state, mosquitoes as circles (female filled, male hollow) with a
-    polyline of their daily positions, bites as point events, and a red ring
-    on infected agents. For E17 the sites show their males as hollow
-    circles; fertile and sterile males are not told apart in the GIF. The
-    supply per site and the sterile share are in the debug mating file.
-
 E18:
   title: "Wind deflection and night blocking"
+  implemented: true
   purpose: >-
     Checks the wind branch of the movement law: a female flying against the wind
     is deflected upwind, and forward progress is blocked when the tail-wind component
@@ -912,6 +847,7 @@ E18:
 
 E19:
   title: "Weak wind does not block the approach"
+  implemented: true
   purpose: >-
     Complements E18. E18 shows that a wind above her flight speed blocks the
     advance. E19 loads the same wind field scaled down to a breeze (at most
@@ -945,6 +881,7 @@ E19:
 
 E20:
   title: "Larval competition by lot (Muriu 2013)"
+  implemented: true
   purpose: >-
     Checks the Beverton-Holt survival of one lot of larvae in one pool against
     the curve fitted to the field density experiment of Muriu et al. 2013. It
@@ -985,6 +922,7 @@ E20:
 
 E21:
   title: "Loss of larvae to rain (Paaijmans 2007)"
+  implemented: true
   purpose: >-
     Checks the excess loss of larvae caused by rain against the container
     experiment of Paaijmans et al. 2007, for first-instar and fourth-instar
@@ -1023,6 +961,7 @@ E21:
 
 E22:
   title: "Fraction of wet pools equals the rain moisture"
+  implemented: true
   purpose: >-
     Unit-level check that, when the moisture index of a cell is held fixed, the
     fraction of the random pools of the cell that hold water equals that index.
@@ -1051,6 +990,7 @@ E22:
 
 E24:
   title: "One cell of Mbita Point for a year (persistence report)"
+  implemented: true
   purpose: >-
     Reports how long the pools of one cell of open terrain keep water over a year
     of real rain, to calibrate the rain-fill scale of the moisture index against
@@ -1083,6 +1023,7 @@ E24:
 
 E25:
   title: "Gravid-female search sweep (report)"
+  implemented: true
   purpose: >-
     Reports the fraction of gravid females that lay eggs within seven days as the
     perception radius, the weight of the option of not laying and the exploration
@@ -1115,6 +1056,7 @@ E25:
 
 E26:
   title: "Salinity cap and late desiccation (non-regression)"
+  implemented: true
   purpose: >-
     Non-regression check that two rules inherited from the patch model survive the
     move to individual pools: a pool above the salinity tolerance attracts no
@@ -1150,6 +1092,7 @@ E26:
 
 E28:
   title: "Adjustment of P_animal against the field human fraction (objective B)"
+  implemented: true
   purpose: >-
     Adjusts, species by species, the probability P_animal that a human round is
     split to an animal in phase 2 of the non-human bite mechanism, so that the
@@ -1202,6 +1145,7 @@ E28:
 
 E27:
   title: "Concentration of the bites with the daily mobility of people (informative)"
+  implemented: true
   purpose: >-
     Measures whether letting the people move changes how concentrated the human
     bites are. The concentration s is the share of the human bites that fall on
@@ -1254,6 +1198,7 @@ E27:
 
 E-DF:
   title: "Smoke gate of the cycle with animals and no people (D-F)"
+  implemented: true
   purpose: >-
     Checks that a female with no people in reach runs the whole gonotrophic cycle
     on animals: she bites an animal of her cell (rule D-F), lays eggs in a pool,
@@ -1295,6 +1240,7 @@ E-DF:
 
 E40:
   title: "Person against swarm: depth of band, tie roulette and swarm window"
+  implemented: true
   purpose: >-
     Checks the rule of competition of the two types of source of stimulus of the perception
     cascade (plan individualization-and-movement section 4.1, option A): a person and a male
@@ -1339,6 +1285,7 @@ E40:
 
 E41:
   title: "Bite first or mate first (Charlwood 2003)"
+  implemented: true
   purpose: >-
     Reports, for freshly emerged females between a house and a swarm, which comes first: the
     bite or the mating, and how many of the females that end up mated had bitten before. It is
@@ -1400,6 +1347,7 @@ E41:
 
 E42:
   title: "Queue of not inseminated females (cohort by age)"
+  implemented: true
   purpose: >-
     Measures how many females of one cohort of newly emerged, host-seeking females stay
     uninseminated in a village with a field of swarm markers, day by day, and what they do while

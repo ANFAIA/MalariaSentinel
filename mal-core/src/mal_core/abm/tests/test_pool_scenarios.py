@@ -85,7 +85,7 @@ def test_example_fixture_respects_the_schema():
 
 def test_pool_ids_are_the_plan_numbers_and_ids_stay_legacy():
     assert h.POOL_IDS == ["E20", "E21", "E22", "E24", "E25", "E26"]    # E23 is retired
-    assert h.ALL_IDS == ["E00", "E01A", "E01B"] + [f"E{i:02d}" for i in range(2, 20)]   # E01 split into E01A/E01B
+    assert h.ALL_IDS == ["E00", "E01A", "E01B"] + [f"E{i:02d}" for i in range(2, 20) if i not in (12, 17)]   # E01 split into E01A/E01B; E12, E17 retired
     for sid in h.POOL_IDS:
         assert (h.SCENARIOS_DIR / f"{sid}.json").exists()
 
