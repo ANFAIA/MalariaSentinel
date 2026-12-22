@@ -496,7 +496,7 @@ Forma de una entrada del catálogo (`scenarios/catalogue.json`, `{version, sourc
 suelta): `id`, `title`, `description`, `setup`, `implies`, `expected`, `closes`, `today`, `implemented` (`boolean`; `false`
 para un escenario que el sistema aún no implementa: se lista en gris y no se abre ni se ejecuta), `executable_today`, `mode`,
 `seed`, `days`, `variant` (`string|null`), `variants`, `seeded` (`{mosquitoes, people, aquatic}`),
-`paper_refs` (`string[]`), `checks` (`{source, name, asserts, node_id?, ...}`), `status` (`passed|failed|not run`),
+`paper_refs` (`string[]`), `checks` (`{source, name, asserts, node_id?, ...}`), `status` (`passed|failed|not run|reported`; `reported` solo en los escenarios que reportan valores, ver más abajo),
 `reason`, y opcionales `failures` (los checks que fallaron en la última ejecución), `duration_s` y `has_recording`.
 
 Botón de la barra y página:
@@ -588,7 +588,7 @@ superpuesta `<app data>/scenarios` (`<id>/result.json` y `<id>/<id>.recording.js
 |---|---|---|
 | `scenario_run_available` | ninguno | `{ok:true, available:bool, reason?}`: `available` solo con un espacio de trabajo válido guardado, el ejecutor en él y un python (`.venv/bin/python`, o `python3` en el `PATH`); `reason` dice qué falta |
 | `scenario_run` | `{id}` | `{ok:true}` arranca la ejecución; `{ok:false, reason}` si el id no es `E` seguido de dos o más dígitos, o `E-DF` (`the scenario id is not valid`), si ya hay una ejecución (`a scenario run is already active`) o si no se puede ejecutar (el motivo de `scenario_run_available`) |
-| `scenario_overlay` | ninguno | `{ok:true, report, recordings}`: `report` es el contenido de `report.json` de la carpeta superpuesta (`{generated, results: {<id>: {status, reason, duration_s, checks, failed}}}`), o `null` si no hay; `recordings` son los ids con un archivo en `recordings/`. La entrada del catálogo toma `status`, `reason` y `duration_s` del resultado, y `failures` de `failed`; sus `checks` declarados no cambian |
+| `scenario_overlay` | ninguno | `{ok:true, report, recordings}`: `report` es el contenido de `report.json` de la carpeta superpuesta (`{generated, results: {<id>: {status, reason, duration_s, checks, failed}}}`), o `null` si no hay; `recordings` son los ids con un archivo en `recordings/`. La entrada del catálogo toma `status`, `reason` y `duration_s` del resultado, y `failures` de `failed`; sus `checks` declarados no cambian. Si el resultado trae `mismatches`, la entrada los toma también (ver «escenarios que reportan valores») |
 | `scenario_overlay_recording` | `{id}` | `{ok:true, recording}`: el JSON de `<id>/<id>.recording.json`, o `null` si no hay; un id no válido es `{ok:false, reason}` |
 
 Evento `scenario-run`, con `{id, state, message?}`:
@@ -653,3 +653,40 @@ definir no cambian nada, y la aplicación no los define). Los usan las pruebas d
 |---|---|
 | `MAL_RECORDING_PUBLISH_LOG=<archivo>` | cada fotograma que el grabador construye se añade al archivo, una línea JSON con `day`, `summary` y `map` (lo que el motor publicó, antes de compactar) |
 | `MAL_RECORDING_FAIL_ON_DAY=<n>` | el grabador lanza `RuntimeError("injected failure on day n")` desde el bucle del motor en el día `n`: la ejecución acaba como un fallo del motor que nombra el día (`result.json` con estado `failed`). Con `n` ≤ 1 lanza antes del primer fotograma: no se graba ninguno y no se escribe archivo |
+
+### Pestaña Scenarios: escenarios que reportan valores del paper (adición)
+
+Un escenario **reporta** cuando su catálogo declara `targets`: valores del paper contra los que se compara la simulación.
+No tiene `passed` ni `failed`: su estado es `reported` y su tarjeta muestra la diferencia en lugar del veredicto. Un
+escenario sin `targets` (o con la lista vacía) se ve como siempre. La pantalla no sabe qué escenarios son; lo sabe el
+catálogo. Lo que escribe el ejecutor (`result.json`, `report.json`) lo fija el backend; esta sección describe lo que la
+pantalla lee.
+
+Forma del catálogo: `targets` = lista de `{id, quantity, unit, expected:{point, se, low, high, stated_as}, source:{ref, locator}, seeds:{first, count}}`,
+con `stated_as` = `point|point_se|interval|range`. `point` y `se` para valores puntuales; `low` y `high` para intervalos y rangos.
+
+Forma del resultado: `mismatches` = lista, una por target, de `{target, quantity, unit, expected, source, simulated:{mean, sd, se, n, ci95:[lo, hi], values}, mismatch:{signed, relative_pct, interval_distance, interval_status, z}}`.
+`interval_status` es `inside`, `outside` o `overlap-only` (o `null` si el target no es intervalo); `relative_pct` y `ci95` pueden ser `null`. Un resultado anterior sin `mismatches` se muestra igual, con la expectativa y sin veredicto.
+
+Tarjeta de la lista (la misma `article[aria-label="scenario"][data-id]` de arriba):
+
+| Selector | Qué es |
+|---|---|
+| `span.badge[data-status]` de un escenario que reporta | texto `reported` (no `passed`, `failed` ni `not run`); `data-status` sigue siendo el estado (`not run`, `reported`) |
+| `ul.target-lines > li` (una por target) | antes de ejecutar: `<quantity>: Expected <valor> (<ref>)`, p. ej. `Days with water per pool: Expected 61.8 (Minakawa 2005)`; sin veredicto. Tras ejecutar, con su mismatch: `<quantity>: expected <valor>, simulated <media>, mismatch <signo><valor>`, más ` (<signo><relative_pct> %)` solo si `relative_pct` no es `null`, y `, inside|outside|overlap-only` al final si el target es intervalo. Ejemplo: `Days with water per pool: expected 61.8, simulated 58.2, mismatch -3.6 (-6 %)` |
+
+En la tarjeta de un escenario que reporta no aparece `passed`, `failed` ni `p.scenario-failures`.
+
+Visor (`section[aria-label="mismatch"]`, dentro de `div.viewer-main`, justo después de `div.viewer-app`; `hidden` si no hay `mismatches`):
+
+| Selector | Qué es |
+|---|---|
+| `h3` «Mismatch with the paper» | el título de la sección |
+| `ul.mismatch-list > li[data-target]` | un target: `p.target-quantity` con `<quantity> (<unit>)` y, en `dl.target-values`, tres pares `dt`/`dd`: `dd[data-expected]` (`61.8, SE 10.5, Minakawa 2005, Table 1`; en un intervalo, `interval 40 to 80, <ref>, <locator>`), `dd[data-simulated]` (`58.2, 95 % CI 55.6 to 60.8, 10 seeds`; `no 95 % CI` si no hay intervalo) y `dd[data-mismatch]` (el signo en texto: `-3.6 (-6 %)`, o `+28, outside`) |
+| `svg.mismatch-plot[role="img"][aria-label]` (dentro de cada `li`) | el gráfico: eje divergente centrado en el valor del paper (cero; el punto medio del intervalo si el paper no da punto). `line.plot-zero` (el cero), `rect.plot-expected` (la banda del paper, discontinua: ±SE, o el intervalo), `line.plot-ci` ×3 (el intervalo simulado de 95 % con sus topes) y `circle.plot-mean` (la media simulada). Su `aria-label` es la misma frase que la línea de la tarjeta tras ejecutar |
+
+Color: secundario. Cada elemento tiene además su forma (banda discontinua, topes, punto relleno) y el texto lleva el signo y el veredicto.
+Contraste (la paleta del proyecto, en claro y en oscuro): el texto (`--ink`, `--muted`, `--accent`) queda por encima de 4,5:1 (5,8:1 o más); los gráficos (`--ser-eggs` y `--ser-adults`) por encima de 3:1 (mínimo 3,9:1 en claro, en `--ser-eggs`).
+Accesibilidad: ni la sección ni sus valores llevan `aria-live`; no hay controles nuevos.
+
+En la barra derecha, `section[aria-label="result"] > p[aria-label="scenario result"][data-status]` dice `reported` para un escenario que reporta; `data-status` es su estado (`not run` antes de ejecutar, `reported` después).

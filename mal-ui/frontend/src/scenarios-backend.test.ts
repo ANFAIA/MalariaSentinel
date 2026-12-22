@@ -243,3 +243,28 @@ test("the implemented flag is the bundled catalogue's, and an overlay result doe
     globalThis.fetch = realFetch;
   }
 });
+
+test("the overlay's mismatches of a report scenario replace the bundled entry's; an old result has none", async () => {
+  const restore = stubFetch();
+  try {
+    const mismatch = {
+      target: "T1", quantity: "Days with water per pool", unit: "days",
+      expected: { point: 61.8, se: 10.5, low: null, high: null, stated_as: "point_se" },
+      source: { ref: "Minakawa 2005", locator: "Table 1" },
+      simulated: { mean: 58.2, sd: 4.1, se: 1.3, n: 10, ci95: [55.6, 60.8], values: [] },
+      mismatch: { signed: -3.6, relative_pct: -6, interval_distance: null, interval_status: null, z: -0.34 },
+    };
+    const overlay = {
+      ok: true,
+      report: { results: { E1: { status: "reported", reason: null, mismatches: [mismatch] }, E2: { status: "failed", reason: null } } },
+      recordings: [],
+    };
+    const { invoke } = stubInvoke({ scenario_overlay: () => overlay });
+    const list = await new TauriScenarioSource(invoke, async () => () => undefined).catalogue();
+    assert.equal(list[0]?.status, "reported");
+    assert.deepEqual(list[0]?.mismatches, [mismatch], "the mismatches of the run");
+    assert.equal(list[1]?.mismatches, undefined, "an ordinary result has no mismatches");
+  } finally {
+    restore();
+  }
+});

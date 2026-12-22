@@ -10,7 +10,7 @@ import { viewIndividuals, type Census, type PoolTable } from "./census.ts";
 // ---------------------------------------------------------------------------------------------
 // The recording format
 
-export type RecordingStatus = "passed" | "failed" | "not run";
+export type RecordingStatus = "passed" | "failed" | "not run" | "reported";
 export interface RecordingResult { status: RecordingStatus; reason?: string | null }
 
 /** The version of the recording format. Version 2 adds the individuals (`census` of each frame and the `pools` table). */
@@ -43,7 +43,7 @@ export interface CompactRecording {
   result?: RecordingResult;
 }
 
-const STATUSES: readonly RecordingStatus[] = ["passed", "failed", "not run"];
+const STATUSES: readonly RecordingStatus[] = ["passed", "failed", "not run", "reported"];
 
 function sameJson(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);

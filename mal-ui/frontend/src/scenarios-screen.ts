@@ -28,6 +28,70 @@ export interface ScenarioCheck {
 /** How many individuals of each kind a scenario starts with. */
 export interface ScenarioSeeded { mosquitoes: number; people: number; aquatic: number }
 
+/**
+ * The status of a scenario. A scenario that reports paper values (its `targets`) is "reported": it is never passed or
+ * failed, and its card shows the mismatches instead.
+ */
+export type ScenarioStatus = "passed" | "failed" | "not run" | "reported";
+
+/** How the paper states a value: a point, a point with its standard error, an interval, or a range of observations. */
+export type TargetStatedAs = "point" | "point_se" | "interval" | "range";
+
+/** The paper's value of a target. `point` and `se` for point-like values; `low` and `high` for intervals and ranges. */
+export interface TargetExpected {
+  point: number | null;
+  se: number | null;
+  low: number | null;
+  high: number | null;
+  stated_as: TargetStatedAs;
+}
+
+/** Where a value of the paper is: the reference and the place in it (a table, a figure). */
+export interface TargetSource { ref: string; locator: string }
+
+/** A paper value the scenario reports against: declared in the catalogue, compared with the simulation after a run. */
+export interface ScenarioTarget {
+  id: string;
+  quantity: string;
+  unit: string;
+  expected: TargetExpected;
+  source: TargetSource;
+  seeds: { first: number; count: number };
+}
+
+/** The simulated value of a target over its seeds: the mean, the spread, and the 95 % interval of the mean. */
+export interface SimulatedMetrics {
+  mean: number;
+  sd: number | null;
+  se: number | null;
+  n: number;
+  ci95: [number, number] | null;
+  values: number[];
+}
+
+/** Where a simulated interval falls against the paper's interval. */
+export type IntervalStatus = "inside" | "outside" | "overlap-only";
+
+/** The distance of the simulation from the paper value. `relative_pct` and the interval fields are null when they do not apply. */
+export interface MismatchValue {
+  signed: number;
+  relative_pct: number | null;
+  interval_distance: number | null;
+  interval_status: IntervalStatus | null;
+  z: number | null;
+}
+
+/** One target of a run's result: the paper value, the simulated value and the mismatch between them. */
+export interface TargetMismatch {
+  target: string;
+  quantity: string;
+  unit: string;
+  expected: TargetExpected;
+  source: TargetSource;
+  simulated: SimulatedMetrics;
+  mismatch: MismatchValue;
+}
+
 /** One scenario of the catalogue: what its spec says about it, its declared checks, and its last result. */
 export interface ScenarioEntry {
   id: string;
@@ -49,12 +113,16 @@ export interface ScenarioEntry {
   seeded: ScenarioSeeded;
   paper_refs: string[];
   checks: ScenarioCheck[];
-  status: "passed" | "failed" | "not run";
+  status: ScenarioStatus;
   reason: string | null;
   /** The checks that failed in the last run (empty or absent when none did). */
   failures?: ScenarioCheck[];
   /** Every check of the last run with its own status (passed, failed, skipped, pending); absent before a run. */
   check_results?: ScenarioCheck[];
+  /** The paper values the scenario reports against (empty or absent for an ordinary scenario). */
+  targets?: ScenarioTarget[];
+  /** The mismatches of the last run, one per target (absent before a run, and in a result written before they existed). */
+  mismatches?: TargetMismatch[];
   duration_s?: number;
   has_recording?: boolean;
 }
@@ -103,6 +171,75 @@ export function filterScenarios(entries: readonly ScenarioEntry[], query: string
     const haystack = `${e.id} ${e.title} ${e.description}`.toLowerCase();
     return words.every((w) => haystack.includes(w));
   });
+}
+
+// ---------------------------------------------------------------------------------------------
+// The paper values (pure)
+
+/** A number as the screen shows it: at most two decimals, no trailing zeros. A missing value is "n/a". */
+export function fmtNum(v: number | null | undefined): string {
+  return v === null || v === undefined ? "n/a" : String(Number(v.toFixed(2)));
+}
+
+/** A signed number, the sign in text: "+1.2" or "-3.6". */
+export function fmtSigned(v: number): string {
+  return `${v > 0 ? "+" : ""}${fmtNum(v)}`;
+}
+
+/** Whether the scenario reports paper values (it declares targets, or its status is "reported") rather than checks. */
+export function isReportScenario(e: ScenarioEntry): boolean {
+  return (e.targets?.length ?? 0) > 0 || e.status === "reported";
+}
+
+/** The status word of a scenario's badge: "reported" for a report scenario, else its status. */
+export function badgeText(e: ScenarioEntry): string {
+  return isReportScenario(e) ? "reported" : e.status;
+}
+
+/** The paper value as text: "61.8", "61.8, SE 10.5", "interval 40 to 80", "range 3 to 9". */
+export function expectedText(x: TargetExpected): string {
+  if (x.stated_as === "interval" || x.stated_as === "range") return `${x.stated_as} ${fmtNum(x.low)} to ${fmtNum(x.high)}`;
+  if (x.stated_as === "point_se" && x.se !== null) return `${fmtNum(x.point)}, SE ${fmtNum(x.se)}`;
+  return fmtNum(x.point);
+}
+
+/** The paper value of a card line: the point, or the interval or range when the paper gives no point ("interval 40 to 80"). */
+export function expectedShort(x: TargetExpected): string {
+  return x.point !== null ? fmtNum(x.point) : expectedText(x);
+}
+
+/** A target before its run: its declared expectation and the paper it comes from. Carries no verdict. */
+export function expectationLine(t: ScenarioTarget): string {
+  return `${t.quantity}: Expected ${expectedShort(t.expected)} (${t.source.ref})`;
+}
+
+/** The mismatch as text: the signed value, the relative one when there is one, and the interval verdict when there is one. */
+export function verdictText(v: MismatchValue): string {
+  const rel = v.relative_pct === null ? "" : ` (${fmtSigned(v.relative_pct)} %)`;
+  const interval = v.interval_status === null ? "" : `, ${v.interval_status}`;
+  return `${fmtSigned(v.signed)}${rel}${interval}`;
+}
+
+/** A target after its run: the expectation, the simulated mean, and the mismatch with its sign and its verdict in text. */
+export function mismatchLine(m: TargetMismatch): string {
+  return `${m.quantity}: expected ${expectedShort(m.expected)}, simulated ${fmtNum(m.simulated.mean)}, mismatch ${verdictText(m.mismatch)}`;
+}
+
+/**
+ * The lines of a report scenario's card, one per target: the mismatch of the target when the last run has one, else its
+ * expectation (before a run, or for a result written before the mismatches). A mismatch without a target is listed last.
+ */
+export function reportLines(e: ScenarioEntry): string[] {
+  const targets = e.targets ?? [];
+  const mismatches = e.mismatches ?? [];
+  const lines = targets.map((t) => {
+    const m = mismatches.find((x) => x.target === t.id);
+    return m ? mismatchLine(m) : expectationLine(t);
+  });
+  for (const m of mismatches) {
+    if (!targets.some((t) => t.id === m.target)) lines.push(mismatchLine(m));
+  }
+  return lines;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -262,7 +399,11 @@ export function mountScenariosScreen(
   // the controls sit in one bar above the viewer: back to the list, run, and the replay's own controls
   const viewerBar = el(doc, "div", { class: "viewer-bar" });
   viewerBar.append(back, runButton, runStatus, replay);
-  viewerMain.append(viewerBar, runNote, noRecording, runHint, viewerRoot);
+  // the mismatches of the last run sit below the recording: the comparison with the paper, one section per target
+  const mismatchSection = el(doc, "section", { "aria-label": "mismatch", hidden: "" });
+  const mismatchList = el(doc, "ul", { class: "mismatch-list" });
+  mismatchSection.append(el(doc, "h3", {}, "Mismatch with the paper"), mismatchList);
+  viewerMain.append(viewerBar, runNote, noRecording, runHint, viewerRoot, mismatchSection);
 
   /** A labelled section of the information: its heading and its text. */
   const textSection = (heading: string, ariaLabel: string): { section: HTMLElement; body: HTMLElement } => {
@@ -369,10 +510,17 @@ export function mountScenariosScreen(
       meta.append(el(doc, "span", { class: "badge badge-unimplemented", "data-implemented": "false" }, "Not implemented"));
     }
     meta.append(
-      el(doc, "span", { class: "badge", "data-status": entry.status }, entry.status),
+      el(doc, "span", { class: "badge", "data-status": entry.status }, badgeText(entry)),
       runningMark,
     );
     article.append(heading, el(doc, "p", { class: "scenario-description" }, entry.description), meta);
+    if (isReportScenario(entry)) {
+      // a report scenario shows its paper values (before a run) or its mismatches (after it), never a pass or a fail
+      const lines = el(doc, "ul", { class: "target-lines" });
+      lines.append(...reportLines(entry).map((text) => el(doc, "li", {}, text)));
+      article.append(lines);
+      return article;
+    }
     const failed = entry.failures?.length ?? 0;
     if (entry.status === "failed" && failed > 0) {
       article.append(el(doc, "p", { class: "scenario-failures" }, failedNote(failed)));
@@ -453,6 +601,82 @@ export function mountScenariosScreen(
     return item;
   };
 
+  /** An SVG element of the page's document. */
+  const svgNode = (tag: string, attrs: Attrs): SVGElement => {
+    const node = doc.createElementNS("http://www.w3.org/2000/svg", tag) as SVGElement;
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    return node;
+  };
+
+  /**
+   * The mismatch on a diverging axis, centred on the paper's point (zero; the middle of its interval when it has no point).
+   * The band is the paper's uncertainty (SE either side of zero, or its interval), the whisker the simulated 95 % interval
+   * and the dot its mean. Colour is secondary: the band is dashed, the whisker has caps, the dot is filled.
+   */
+  const mismatchPlot = (m: TargetMismatch): SVGElement => {
+    const x = m.expected;
+    const hasInterval = x.stated_as === "interval" || x.stated_as === "range";
+    const zero = x.point ?? (x.low !== null && x.high !== null ? (x.low + x.high) / 2 : 0);
+    const band: [number, number] | null = hasInterval
+      ? (x.low !== null && x.high !== null ? [x.low - zero, x.high - zero] : null)
+      : (x.se !== null ? [-x.se, x.se] : null);
+    const ci: [number, number] | null = m.simulated.ci95 ? [m.simulated.ci95[0] - zero, m.simulated.ci95[1] - zero] : null;
+    const mean = m.simulated.mean - zero;
+    const values = [0, mean, ...(band ?? []), ...(ci ?? [])];
+    let lo = Math.min(...values);
+    let hi = Math.max(...values);
+    if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+    const pad = (hi - lo) * 0.08;
+    lo -= pad;
+    hi += pad;
+    const W = 240;
+    const H = 56;
+    const M = 10;
+    const sx = (v: number): string => (M + ((v - lo) / (hi - lo)) * (W - 2 * M)).toFixed(1);
+    const mid = H / 2;
+    const svg = svgNode("svg", {
+      class: "mismatch-plot", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": mismatchLine(m), focusable: "false",
+    });
+    svg.append(svgNode("line", { class: "plot-zero", x1: sx(0), y1: "4", x2: sx(0), y2: String(H - 4) }));
+    if (band !== null) {
+      const [b0, b1] = band;
+      svg.append(svgNode("rect", {
+        class: "plot-expected", x: sx(b0), y: "14", width: String(Math.max(Number(sx(b1)) - Number(sx(b0)), 1).toFixed(1)),
+        height: String(H - 28),
+      }));
+    }
+    if (ci !== null) {
+      const [c0, c1] = ci;
+      svg.append(
+        svgNode("line", { class: "plot-ci", x1: sx(c0), y1: String(mid), x2: sx(c1), y2: String(mid) }),
+        svgNode("line", { class: "plot-ci", x1: sx(c0), y1: String(mid - 6), x2: sx(c0), y2: String(mid + 6) }),
+        svgNode("line", { class: "plot-ci", x1: sx(c1), y1: String(mid - 6), x2: sx(c1), y2: String(mid + 6) }),
+      );
+    }
+    svg.append(svgNode("circle", { class: "plot-mean", cx: sx(mean), cy: String(mid), r: "4" }));
+    return svg;
+  };
+
+  /** One target of the run: its paper value and source, the simulated value with its interval and seeds, the mismatch, and the plot. */
+  const mismatchItem = (m: TargetMismatch): HTMLElement => {
+    const item = el(doc, "li", { "data-target": m.target });
+    const unit = m.unit ? ` (${m.unit})` : "";
+    item.append(el(doc, "p", { class: "target-quantity" }, `${m.quantity}${unit}`));
+    const ci = m.simulated.ci95 === null
+      ? "no 95 % CI"
+      : `95 % CI ${fmtNum(m.simulated.ci95[0])} to ${fmtNum(m.simulated.ci95[1])}`;
+    const seeds = `${m.simulated.n} ${m.simulated.n === 1 ? "seed" : "seeds"}`;
+    const values = el(doc, "dl", { class: "target-values" });
+    const rows: Array<[string, string, string]> = [
+      ["expected", `${expectedText(m.expected)}, ${m.source.ref}, ${m.source.locator}`, "data-expected"],
+      ["simulated", `${fmtNum(m.simulated.mean)}, ${ci}, ${seeds}`, "data-simulated"],
+      ["mismatch", verdictText(m.mismatch), "data-mismatch"],
+    ];
+    for (const [label, text, attr] of rows) values.append(el(doc, "dt", {}, label), el(doc, "dd", { [attr]: "" }, text));
+    item.append(values, mismatchPlot(m));
+    return item;
+  };
+
   const fillInfo = (entry: ScenarioEntry): void => {
     infoId.textContent = entry.id;
     infoTitle.textContent = entry.title;
@@ -476,7 +700,7 @@ export function mountScenariosScreen(
 
     checksList.replaceChildren(...entry.checks.map((c) => checkItem(entry, c)));
 
-    infoResult.textContent = entry.status;
+    infoResult.textContent = badgeText(entry);
     infoResult.setAttribute("data-status", entry.status);
     infoReason.textContent = entry.reason ?? "";
     setHidden(infoReason, !entry.reason);
@@ -484,6 +708,10 @@ export function mountScenariosScreen(
     const failures = entry.failures ?? [];
     failuresList.replaceChildren(...failures.map(failureItem));
     setHidden(failuresSection, failures.length === 0);
+
+    const mismatches = entry.mismatches ?? [];
+    mismatchList.replaceChildren(...mismatches.map(mismatchItem));
+    setHidden(mismatchSection, mismatches.length === 0);
   };
 
   /** Takes the open page and its backend down. */

@@ -4,8 +4,10 @@ import { parseHTML } from "linkedom";
 import type { MapCell, SimUpdate, Summary } from "./backend.ts";
 import { parseRecording, type Recording } from "./replay.ts";
 import {
-  FetchScenarioSource, filterScenarios, mountScenariosScreen, StaticScenarioSource, type RunAvailability, type RunEvent,
+  badgeText, expectationLine, FetchScenarioSource, filterScenarios, fmtNum, fmtSigned, isReportScenario, mismatchLine,
+  mountScenariosScreen, reportLines, StaticScenarioSource, verdictText, type RunAvailability, type RunEvent,
   type RunReply, type ScenarioCheck, type ScenarioEntry, type ScenarioRefresh, type ScenarioScreen, type ScenarioSource,
+  type ScenarioTarget, type TargetMismatch,
 } from "./scenarios-screen.ts";
 
 // The Scenarios screen: the search, the list of scenarios as blog entries, the read-only viewer and the scenario's
@@ -926,4 +928,162 @@ test("not implemented: a click on the entry opens nothing, and the entry stays i
 test("not implemented: the filter matches it like any scenario", () => {
   assert.deepEqual(filterScenarios([E00, E04], "partial").map((e) => e.id), ["E04"]);
   assert.deepEqual(filterScenarios([E00, E04], "E04").map((e) => e.id), ["E04"]);
+});
+
+// --- the scenarios that report paper values (targets and mismatches) -----------------------------
+
+/** A point with its standard error, stated by a paper (the target of a report scenario). */
+const MINAKAWA: ScenarioTarget = {
+  id: "T1", quantity: "Days with water per pool", unit: "days",
+  expected: { point: 61.8, se: 10.5, low: null, high: null, stated_as: "point_se" },
+  source: { ref: "Minakawa 2005", locator: "Table 1" }, seeds: { first: 1, count: 10 },
+};
+
+/** An interval stated by a paper, with no point. */
+const ADULTS_INTERVAL: ScenarioTarget = {
+  id: "T2", quantity: "Adults per cell", unit: "adults",
+  expected: { point: null, se: null, low: 40, high: 80, stated_as: "interval" },
+  source: { ref: "Kelly et al. (2012)", locator: "Figure 3" }, seeds: { first: 1, count: 5 },
+};
+
+/** The mismatch of the point target: the simulated mean 58.2, its 95 % interval, 10 seeds, a signed -3.6 (-6 %). */
+const MM_POINT: TargetMismatch = {
+  target: "T1", quantity: "Days with water per pool", unit: "days", expected: MINAKAWA.expected, source: MINAKAWA.source,
+  simulated: { mean: 58.2, sd: 4.1, se: 1.3, n: 10, ci95: [55.6, 60.8], values: [] },
+  mismatch: { signed: -3.6, relative_pct: -6, interval_distance: null, interval_status: null, z: -0.34 },
+};
+
+/** The mismatch of the interval target: the simulated mean 88 lies outside 40 to 80 (signed against its midpoint 60). */
+const MM_INTERVAL: TargetMismatch = {
+  target: "T2", quantity: "Adults per cell", unit: "adults", expected: ADULTS_INTERVAL.expected, source: ADULTS_INTERVAL.source,
+  simulated: { mean: 88, sd: 2.5, se: 1.1, n: 5, ci95: [84.2, 91.8], values: [] },
+  mismatch: { signed: 28, relative_pct: null, interval_distance: 8, interval_status: "outside", z: null },
+};
+
+/** A report scenario before its run: its declared targets, status not run, no result. */
+const R30_BEFORE = scenario("R30", {
+  title: "Water pools against the field table", description: "Days with water per pool and adults per cell, against the papers",
+  mode: "behaviour", targets: [MINAKAWA, ADULTS_INTERVAL], has_recording: false,
+});
+
+/** The same report scenario after its run: reported, with its mismatches and a recording. */
+const R30_RUN: ScenarioEntry = {
+  ...R30_BEFORE, status: "reported", reason: null, has_recording: true, mismatches: [MM_POINT, MM_INTERVAL],
+};
+
+/** The verdict words that must never read as a pass or a fail on a report card. */
+const VERDICT_WORDS = /\b(passed|failed|pass|fail)\b/;
+
+test("report: before a run the card shows the declared expectation, no verdict, and the badge says reported", async () => {
+  const p = page(new StaticScenarioSource([R30_BEFORE]));
+  await p.settle();
+  const article = p.q('[aria-label="scenario"][data-id="R30"]');
+  assert.equal(article.querySelector(".badge")?.textContent, "reported", "the badge text");
+  assert.equal(article.querySelector(".badge")?.getAttribute("data-status"), "not run", "the status is still not run");
+  const lines = [...article.querySelectorAll("ul.target-lines > li")].map((li) => li.textContent);
+  assert.deepEqual(lines, [
+    "Days with water per pool: Expected 61.8 (Minakawa 2005)",
+    "Adults per cell: Expected interval 40 to 80 (Kelly et al. (2012))",
+  ], "one line per target, the declared expectation");
+  assert.doesNotMatch(article.textContent ?? "", /mismatch|inside|outside|overlap-only/, "no verdict before the run");
+  assert.doesNotMatch(article.textContent ?? "", VERDICT_WORDS, "no passed or failed on the card");
+  assert.equal(article.querySelector(".scenario-failures"), null, "no failed-checks note");
+});
+
+test("report: after a run the card shows each mismatch in place of a pass or a fail, with its sign and its verdict in text", async () => {
+  const p = page(new StaticScenarioSource([R30_RUN], [recording("R30", 3)]));
+  await p.settle();
+  const article = p.q('[aria-label="scenario"][data-id="R30"]');
+  assert.equal(article.querySelector(".badge")?.textContent, "reported");
+  assert.equal(article.querySelector(".badge")?.getAttribute("data-status"), "reported");
+  const lines = [...article.querySelectorAll("ul.target-lines > li")].map((li) => li.textContent);
+  assert.deepEqual(lines, [
+    "Days with water per pool: expected 61.8, simulated 58.2, mismatch -3.6 (-6 %)",
+    "Adults per cell: expected interval 40 to 80, simulated 88, mismatch +28, outside",
+  ]);
+  assert.doesNotMatch(article.textContent ?? "", VERDICT_WORDS, "no passed or failed on the card");
+});
+
+test("report: an old result without mismatches still renders, with the expectation and no verdict", async () => {
+  const old: ScenarioEntry = { ...R30_BEFORE, status: "reported", has_recording: true };
+  const p = page(new StaticScenarioSource([old], [recording("R30", 2)]));
+  await p.settle();
+  const article = p.q('[aria-label="scenario"][data-id="R30"]');
+  assert.equal(article.querySelectorAll("ul.target-lines > li").length, 2, "the two targets are listed");
+  assert.equal(article.querySelector("ul.target-lines > li")?.textContent, "Days with water per pool: Expected 61.8 (Minakawa 2005)");
+  await open(p, "R30");
+  assert.equal(p.doc.querySelector('section[aria-label="mismatch"]')?.hasAttribute("hidden"), true, "no mismatch section");
+  assert.equal(p.q('[aria-label="scenario result"]').textContent, "reported", "the sidebar says reported");
+});
+
+test("report: an ordinary scenario is unchanged, with no target lines and its pass or fail", async () => {
+  const p = page();
+  await p.settle();
+  assert.equal(p.doc.querySelectorAll('[aria-label="scenario"][data-id="E00"] ul.target-lines').length, 0);
+  assert.equal(p.q('[aria-label="scenario"][data-id="E00"] .badge').textContent, "passed");
+  assert.equal(p.q('[aria-label="scenario"][data-id="E09"] .badge').textContent, "failed");
+});
+
+test("report: the viewer of the first run shows the point target with its SE, source, simulated interval, seeds and signed mismatch", async () => {
+  const p = page(new StaticScenarioSource([R30_RUN], [recording("R30", 3)]));
+  await p.settle();
+  await open(p, "R30");
+  const section = p.q('section[aria-label="mismatch"]');
+  assert.equal(isHidden(section), false, "the mismatch section is shown");
+  const viewerApp = p.q(".viewer-app");
+  assert.equal(section.previousElementSibling, viewerApp, "the section sits after the recording");
+  const item = section.querySelector('li[data-target="T1"]');
+  assert.ok(item, "the item of the point target");
+  assert.equal(item?.querySelector(".target-quantity")?.textContent, "Days with water per pool (days)");
+  assert.equal(item?.querySelector("dd[data-expected]")?.textContent, "61.8, SE 10.5, Minakawa 2005, Table 1");
+  assert.equal(item?.querySelector("dd[data-simulated]")?.textContent, "58.2, 95 % CI 55.6 to 60.8, 10 seeds");
+  assert.equal(item?.querySelector("dd[data-mismatch]")?.textContent, "-3.6 (-6 %)", "the sign is in the text");
+});
+
+test("report: the interval target shows its verdict in text, and its plot is an image with the same sentence", async () => {
+  const p = page(new StaticScenarioSource([R30_RUN], [recording("R30", 3)]));
+  await p.settle();
+  await open(p, "R30");
+  const item = p.q('section[aria-label="mismatch"] li[data-target="T2"]');
+  assert.equal(item.querySelector("dd[data-mismatch]")?.textContent, "+28, outside");
+  assert.equal(item.querySelector("dd[data-expected]")?.textContent, "interval 40 to 80, Kelly et al. (2012), Figure 3");
+  assert.equal(item.querySelector("dd[data-simulated]")?.textContent, "88, 95 % CI 84.2 to 91.8, 5 seeds");
+  const svg = item.querySelector("svg.mismatch-plot") as HTMLElement;
+  assert.ok(svg, "the plot");
+  assert.equal(svg.getAttribute("role"), "img");
+  assert.equal(svg.getAttribute("aria-label"), mismatchLine(MM_INTERVAL), "the plot is named by the sentence of the mismatch");
+  assert.ok(svg.querySelector("line.plot-zero"), "the zero line");
+  assert.ok(svg.querySelector("rect.plot-expected"), "the expected band");
+  assert.ok(svg.querySelector("circle.plot-mean"), "the simulated mean");
+  assert.equal(svg.querySelectorAll("line.plot-ci").length, 3, "the simulated interval whisker with its caps");
+});
+
+test("report: the mismatch section has no live region, and its values carry no aria-live", async () => {
+  const p = page(new StaticScenarioSource([R30_RUN], [recording("R30", 3)]));
+  await p.settle();
+  await open(p, "R30");
+  const section = p.q('section[aria-label="mismatch"]');
+  assert.equal(section.querySelectorAll("[aria-live]").length, 0, "no aria-live on the values");
+  assert.equal(section.hasAttribute("role"), false, "the section is not a status");
+});
+
+test("report: a mismatch of a target the catalogue does not declare is listed after the targets", () => {
+  const extra: TargetMismatch = { ...MM_POINT, target: "T9", quantity: "Extra" };
+  const lines = reportLines({ ...R30_RUN, mismatches: [MM_POINT, extra] });
+  assert.equal(lines.length, 3);
+  assert.equal(lines[2], "Extra: expected 61.8, simulated 58.2, mismatch -3.6 (-6 %)");
+});
+
+test("report: the helpers give the sign, the verdict and the relative value in text", () => {
+  assert.equal(fmtSigned(-3.6), "-3.6");
+  assert.equal(fmtSigned(28), "+28");
+  assert.equal(fmtNum(58.2345), "58.23");
+  assert.equal(fmtNum(null), "n/a");
+  assert.equal(verdictText(MM_POINT.mismatch), "-3.6 (-6 %)", "no verdict word for a point target");
+  assert.equal(verdictText(MM_INTERVAL.mismatch), "+28, outside");
+  assert.equal(expectationLine(MINAKAWA), "Days with water per pool: Expected 61.8 (Minakawa 2005)");
+  assert.equal(badgeText(R30_RUN), "reported");
+  assert.equal(badgeText(E00), "passed", "an ordinary scenario keeps its status");
+  assert.equal(isReportScenario(E00), false);
+  assert.equal(isReportScenario(R30_BEFORE), true);
 });

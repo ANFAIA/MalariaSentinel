@@ -13,6 +13,7 @@ import {
   type ScenarioEntry,
   type ScenarioRefresh,
   type ScenarioSource,
+  type TargetMismatch,
 } from "./scenarios-screen.ts";
 
 /**
@@ -26,6 +27,8 @@ export interface OverlayResult {
   duration_s?: number;
   checks?: ScenarioCheck[];
   failed?: ScenarioCheck[];
+  /** The mismatches of a report scenario's run (absent in a result written before them, and for an ordinary scenario). */
+  mismatches?: TargetMismatch[];
 }
 
 /** `scenario_overlay`: the report of the runs (null when there is none) and the ids that have an overlay recording. */
@@ -40,7 +43,7 @@ function failure(e: unknown): { ok: false; reason: string } {
   return { ok: false, reason: e instanceof Error ? e.message : String(e) };
 }
 
-/** The fields of an overlay result that replace the bundled entry's: its status, reason, duration and failed checks. */
+/** The fields of an overlay result that replace the bundled entry's: its status, reason, duration, failed checks and mismatches. */
 function merged(result: OverlayResult): Partial<ScenarioEntry> {
   return {
     status: result.status,
@@ -48,6 +51,7 @@ function merged(result: OverlayResult): Partial<ScenarioEntry> {
     failures: result.failed ?? [],
     ...(result.checks !== undefined ? { check_results: result.checks } : {}),
     ...(result.duration_s !== undefined ? { duration_s: result.duration_s } : {}),
+    ...(result.mismatches !== undefined ? { mismatches: result.mismatches } : {}),
   };
 }
 

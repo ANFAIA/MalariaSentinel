@@ -675,6 +675,27 @@ ul[aria-label="mosquitoes"] input, ul[aria-label="people"] input, ul[aria-label=
 .scenario-info [aria-label="scenario result"][data-status="failed"] { color: #b42318; }
 .scenario-info [aria-label="scenario result"][data-status="not run"] { color: var(--muted); }
 .scenario-list .scenario-failures { margin: 4px 0 0; font-size: 12px; color: #b42318; }
+/* a report scenario (it reports paper values, never a pass or a fail): its badge is neutral, its card lines are the
+   expectation before a run or the mismatch after it */
+.scenarios-app .badge[data-status="reported"] { color: var(--accent); }
+.scenario-list .target-lines { margin: 8px 0 0; padding-left: 1.2em; color: var(--ink); font-size: 13px; }
+.scenario-list .target-lines li { margin-bottom: 2px; overflow-wrap: anywhere; }
+.scenario-info [aria-label="scenario result"][data-status="reported"] { color: var(--accent); }
+/* the mismatch section, below the recording of the first run: one item per target, the plot beside its values */
+.viewer-main section[aria-label="mismatch"] { margin-top: 12px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.viewer-main section[aria-label="mismatch"] h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.mismatch-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.mismatch-list li { padding-top: 8px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.mismatch-list li:first-child { border-top: 0; padding-top: 0; }
+.mismatch-list .target-quantity { margin: 0 0 4px; font-weight: 700; }
+.mismatch-list .target-values { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.mismatch-list .target-values dt { color: var(--muted); }
+.mismatch-list .target-values dd { margin: 0; }
+.mismatch-plot { display: block; width: 100%; max-width: 360px; height: auto; margin-top: 6px; overflow: visible; }
+.mismatch-plot .plot-zero { stroke: var(--ink); stroke-width: 1.5; }
+.mismatch-plot .plot-expected { fill: var(--ser-eggs); fill-opacity: 0.16; stroke: var(--ser-eggs); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.mismatch-plot .plot-ci { stroke: var(--ser-adults); stroke-width: 2; }
+.mismatch-plot .plot-mean { fill: var(--ser-adults); }
 /* the read-only page has no launch panel and no header: the map column and the "Now" column. In the viewer's own width
    (a container query: the card takes a column of the window) they stack until there is room for both side by side. */
 .viewer-app > .layout { grid-template-columns: minmax(0, 1fr); padding: 0; }
