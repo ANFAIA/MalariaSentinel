@@ -138,7 +138,7 @@
 \par\smallskip\noindent\textbf{Setup.} One host-seeking female and one susceptible person placed next to each other, so a meal is possible. The intent is that the female starts with a partial blood volume below the target. The JSON does not yet carry a blood-volume field, so the partial volume is seeded when Step 3 adds it.
 \par\smallskip\noindent\textbf{What passing or failing implies.} Without this rule a single small feed would start the cycle, overstating egg production and the turnover of biting females. If the cycle advances after a partial meal, the physiology is not using the target volume. Real females need a sufficient meal before they mature eggs.
 \par\smallskip\noindent\textbf{Expected behaviour.} Gate. After a partial meal the female remains host-seeking that night and the cycle does not start. The threshold is 'blood\_meal\_target\_ul' = 0.5 uL [EP].
-\par\smallskip\noindent\textbf{What the current chain does.} Not meaningful yet: depends on Step 3 (blood-meal volume and the cycle clock).
+\par\smallskip\noindent\textbf{What the current chain does.} Not implemented: needs Step 3 (the blood-meal volume and the gonotrophic cycle clock).
 \par\smallskip\noindent\textbf{Checked today by the test suite.}
 \begin{itemize}
 \item Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults
@@ -160,7 +160,7 @@
 \par\smallskip\noindent\textbf{Setup.} Two host-seeking females next to the same susceptible person. One is meant to start with a partial blood volume and the other with a full meal. The JSON does not yet seed volumes, so the two females start identical until Step 3 adds the volume field.
 \par\smallskip\noindent\textbf{What passing or failing implies.} Egg output must follow the blood volume the female took, which is the link the calibration rests on. If both females lay the same batch, the model loses the feeding-fecundity link that the literature measures, and the egg count no longer responds to host access.
 \par\smallskip\noindent\textbf{Expected behaviour.} Gate. The egg count equals the blood volume times 223 eggs per uL [EP], rounded. This is calibrated so that a 0.5 uL meal gives about 112 eggs, close to the 111.67 plus or minus 5.36 measured in coluzzii [P]. The batch is proportional to the accumulated volume, so the fully fed female lays more than the partial one.
-\par\smallskip\noindent\textbf{What the current chain does.} Not meaningful yet: depends on Step 3 (egg batch proportional to blood volume).
+\par\smallskip\noindent\textbf{What the current chain does.} Not implemented: needs Step 3 (the egg batch proportional to the accumulated blood volume).
 \par\smallskip\noindent\textbf{Checked today by the test suite.}
 \begin{itemize}
 \item Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults
@@ -182,7 +182,7 @@
 \par\smallskip\noindent\textbf{Setup.} One teneral female adult, freshly emerged, next to one susceptible person. The JSON seeds the teneral state; the two-meal rule comes from the first-cycle and usual meal targets that Step 3 introduces.
 \par\smallskip\noindent\textbf{What passing or failing implies.} If one meal completes the first cycle, the model underestimates the time to first oviposition and therefore the pace at which young females transmit. Requiring two meals keeps the young-female pace in line with the physiology the plan adopts.
 \par\smallskip\noindent\textbf{Expected behaviour.} Gate. One meal is not enough. The female needs two, because 'first\_cycle\_target\_ul' = 0.8 uL [EP] is above 'blood\_meal\_target\_ul' = 0.5 uL [EP]. The first cycle closes only once the first-cycle target is reached.
-\par\smallskip\noindent\textbf{What the current chain does.} Not meaningful yet: depends on Step 3 (first-cycle target of two meals).
+\par\smallskip\noindent\textbf{What the current chain does.} Not implemented: needs Step 3 (the first-cycle target of two meals).
 \par\smallskip\noindent\textbf{Checked today by the test suite.}
 \begin{itemize}
 \item Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults
@@ -299,35 +299,13 @@
 \par\smallskip\noindent\textbf{Setup.} One host-seeking female, fed on day zero, in the same cell as a susceptible person, so that she would try to feed again at once if no window existed. The JSON does not yet seed a fed state; the fed state comes from the Step 3 physiology.
 \par\smallskip\noindent\textbf{What passing or failing implies.} If the female bites again immediately, the blood-feeding rate is too high and transmission is inflated. The reopening curve describes how fast a fed female resumes host-seeking. It is an estimate without a direct source, so it is reported with its band, not gated.
 \par\smallskip\noindent\textbf{Expected behaviour.} Gate. The first attempt after the target is reached is not before 12 hours, given 'blood\_meal\_refractory\_days' = 0.5 day [EP], and falls in a band of 12 hours plus one phase. Reported only, with [EP] tier: progressive reopening of 7 percent at 40 hours, 27 percent at 48 hours and 68 percent at 72 hours. The reopening is not a failure criterion.
-\par\smallskip\noindent\textbf{What the current chain does.} Not meaningful yet: depends on Step 3 (post-meal refractory window).
+\par\smallskip\noindent\textbf{What the current chain does.} Not implemented: needs Step 3 (the post-meal refractory window).
 \par\smallskip\noindent\textbf{Checked today by the test suite.}
 \begin{itemize}
 \item Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults
 \item The run completes through the manifest route ('validate\_completeness', resolve, binary) with exit code 0
 \end{itemize}
 \par\noindent\textbf{What to look for in the GIF.} The standard transmission GIF: one frame per simulated day, cells in neutral grey, a one-cell scale bar, people as 1-pixel dots coloured by SEIR state, mosquitoes as circles (female filled, male hollow) with a polyline of their daily positions, bites as point events, and a red ring on infected agents. For E11 the daily frame shows the female and her bite marker; the 12-hour postprandial window is not visible at day resolution. Read the time of the first new attempt from the `phase` and `tick` of the debug bites file.
-
-\subsection*{E12 --- Ovarian arrest in the dry season}
-\begin{tabular}{@{}ll@{}}
-\textit{Mode} & gate \\
-\textit{Seed / days} & 20261117 / 30 \\
-\textit{Mosquitoes seeded} & 20 female, 0 male \\
-\textit{People} & 5; distance from the first mosquito: 141 m, 424 m, 707 m, 728 m, 728 m \\
-\textit{Closes} & Step 6 \\
-\textit{Runs a behaviour test today} & seeding-only \\
-\end{tabular}
-
-\par\smallskip\noindent\textbf{Purpose.} Checks that the fraction of fed females that stop ovarian development during a dry spell (arrest, not death) falls inside the published band for coluzzii. The band is the published data, not a parameter of the scenario.
-\par\smallskip\noindent\textbf{Setup.} A group of host-seeking females in one cell, with a few persons nearby, run for thirty days. The climate input rains on days 8 and 24 only (set in the climate input rather than in the scenario file). The pool slots dry out between the rains. The females are seeded uninseminated, so none lays in the run.
-\par\smallskip\noindent\textbf{What passing or failing implies.} If too few females arrest, dry-season egg production and population are too high and the seasonal dip the data show is missing. If too many arrest, the recovery after the dry season is overstated. Because the band is published data, a fail points to the model, not to a tuned parameter.
-\par\smallskip\noindent\textbf{Expected behaviour.} Gate. The fraction of fed females that do not pass stage 2 lies within 19.23 to 34.85 percent, the published range for coluzzii [P]. The scenario measures the fraction and compares it with the band; the band is not adjusted.
-\par\smallskip\noindent\textbf{What the current chain does.} Not meaningful yet: depends on Step 6 (arrested state and the dry-spell trigger).
-\par\smallskip\noindent\textbf{Checked today by the test suite.}
-\begin{itemize}
-\item Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults
-\item The run completes through the manifest route ('validate\_completeness', resolve, binary) with exit code 0
-\end{itemize}
-\par\noindent\textbf{What to look for in the GIF.} The standard transmission GIF: one frame per simulated day, cells in neutral grey, a one-cell scale bar, people as 1-pixel dots coloured by SEIR state, mosquitoes as circles (female filled, male hollow) with a polyline of their daily positions, bites as point events, and a red ring on infected agents. For E12 look for the female circles with the third visual treatment of the arrested state (not a new palette colour) growing in number during the dry spell. The `ovarian\_stage` of each female is in the debug agents file.
 
 \subsection*{E13 --- Males and mating supply at one swarm site}
 \begin{tabular}{@{}ll@{}}
@@ -409,34 +387,13 @@
 \par\smallskip\noindent\textbf{Setup.} The same swarm-site field as the swarm-killing scenario, with equal numbers of males and females, run for ten days, with net coverage set to 60 percent. The net coverage belongs to the scenario definition; the JSON does not carry a net field yet.
 \par\smallskip\noindent\textbf{What passing or failing implies.} If nets appeared to restore supply, the model would be suggesting that individual protection can compensate for lost swarm sites, which the plan does not support. Keeping the limit in the report stops a reader from taking net coverage as a mating-supply intervention.
 \par\smallskip\noindent\textbf{Expected behaviour.} Report only, with no band in the plan. The report records the uninseminated share and the supply per site with nets and without, and states that the nets do not compensate for the supply loss. The plan records this as a documented limit of the model, not as a result.
-\par\smallskip\noindent\textbf{What the current chain does.} Not meaningful yet: depends on Step 8 (the swarm supply the nets are compared against).
+\par\smallskip\noindent\textbf{What the current chain does.} Not implemented: needs Step 8 (bed nets, and the swarm supply the nets are compared against).
 \par\smallskip\noindent\textbf{Checked today by the test suite.}
 \begin{itemize}
 \item Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults
 \item The run completes through the manifest route ('validate\_completeness', resolve, binary) with exit code 0
 \end{itemize}
 \par\noindent\textbf{What to look for in the GIF.} The standard transmission GIF: one frame per simulated day, cells in neutral grey, a one-cell scale bar, people as 1-pixel dots coloured by SEIR state, mosquitoes as circles (female filled, male hollow) with a polyline of their daily positions, bites as point events, and a red ring on infected agents. For E16 the GIF shows the same swarm sites as in E15; the nets are not drawn. Read the weakened supply of the sites from the debug mating file.
-
-\subsection*{E17 --- Sterile males compete for site supply}
-\begin{tabular}{@{}ll@{}}
-\textit{Mode} & gate \\
-\textit{Seed / days} & 20261117 / 10 \\
-\textit{Mosquitoes seeded} & 50 female, 50 male \\
-\textit{Closes} & Step 10 \\
-\textit{Runs a behaviour test today} & seeding-only \\
-\end{tabular}
-
-\par\smallskip\noindent\textbf{Purpose.} Checks that sterile males assigned to the same swarm sites as the fertile males take a proportional share of the supply, so that supply per site falls with their number and the uninseminated share rises. It is the sterile-insect test on site supply.
-\par\smallskip\noindent\textbf{Setup.} Equal numbers of females and males assigned to the swarm sites, with sterile males added and assigned to the same sites, so they compete for the same supply. Run for ten days. The sterility flag is not in the JSON yet; it enters with Step 10.
-\par\smallskip\noindent\textbf{What passing or failing implies.} If supply does not fall with the number of sterile males assigned, the model cannot represent sterile-insect release, an intervention a programme may run. Competition among individual sterile males inside a swarm is not simulated (N11, section 8.6), so the test covers supply per site, not competition within the swarm.
-\par\smallskip\noindent\textbf{Expected behaviour.} Gate. Supply per site falls in proportion to the number of sterile males assigned to it, and the uninseminated female share rises. The Step 10 criterion also requires that two identical runs match byte for byte (Level 5).
-\par\smallskip\noindent\textbf{What the current chain does.} Not meaningful yet: depends on Step 10 (sterile males on the site supply).
-\par\smallskip\noindent\textbf{Checked today by the test suite.}
-\begin{itemize}
-\item Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults
-\item The run completes through the manifest route ('validate\_completeness', resolve, binary) with exit code 0
-\end{itemize}
-\par\noindent\textbf{What to look for in the GIF.} The standard transmission GIF: one frame per simulated day, cells in neutral grey, a one-cell scale bar, people as 1-pixel dots coloured by SEIR state, mosquitoes as circles (female filled, male hollow) with a polyline of their daily positions, bites as point events, and a red ring on infected agents. For E17 the sites show their males as hollow circles; fertile and sterile males are not told apart in the GIF. The supply per site and the sterile share are in the debug mating file.
 
 \subsection*{E18 --- Wind deflection and night blocking}
 \begin{tabular}{@{}ll@{}}

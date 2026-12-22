@@ -10,8 +10,8 @@ La app tiene dos cosas que no deben mezclarse:
 
 - **Tests**: los pytest de `mal-ui/tests/live/test_*.py` (`L1`–`L68`, `DA1`–`DA18`, y los propios `V`). Comprueban que la app
   funciona. Se ejecutan con los runners de pytest (`mal-ui/docker/run-tests.sh`). **Nunca se listan en la app.**
-- **Escenarios ABM**: 32 casos de comportamiento del motor, en `mal-core/src/mal_core/abm/tests/scenarios/`: `E00`–`E22`,
-  `E24`–`E28`, `E-DF`, `E40`–`E42`. Cada uno tiene un JSON con su mundo sintético y una entrada en `catalog.yaml` con título,
+- **Escenarios ABM**: 31 casos de comportamiento del motor, en `mal-core/src/mal_core/abm/tests/scenarios/`: `E00`–`E22` sin
+  `E12` ni `E17`, `E24`–`E28`, `E-DF`, `E40`–`E42` (`E12`, `E17` y `E23` están retirados). Cada uno tiene un JSON con su mundo sintético y una entrada en `catalog.yaml` con título,
   propósito, montaje, qué implica, qué se espera y qué cierra. **Son lo que la pestaña lista, ejecuta y reproduce.**
 
 Ver `mal-ui/docs/tests-vs-scenarios.md`.
@@ -30,7 +30,7 @@ La pestaña «Scenarios» de la app tiene que:
 
 ### Hechos del repositorio que condicionan el diseño (leídos)
 
-- `catalog.yaml` tiene 32 claves de primer nivel. Cada entrada trae `title`, `purpose`, `setup`, `implies`, `expected`,
+- `catalog.yaml` tiene 31 claves de primer nivel. Cada entrada trae `title`, `purpose`, `setup`, `implies`, `expected`,
   `closes`, `today`, y además `verified_now`, `executable_today` y `gif`. Cada JSON trae `id`, `mode`, `seed`, `days`, `agents`,
   `aquatic`, `humans`, `overrides` y `expectations` (la lista de comprobaciones del escenario, a veces vacía).
 - Los tests asociados a escenarios están en `mal-core/src/mal_core/abm/tests/`: `test_scenarios.py`, `test_bite_scenarios.py`,
@@ -56,24 +56,26 @@ y el motor compilado); `[app]` el camino de «Run scenario» desde la app.
 Sin azar propio: toda ejecución usa la semilla fija del escenario; se afirman propiedades, no valores aleatorios.
 
 ```gherkin
-Scenario V1: the catalogue holds the 33 ABM scenarios
-  Given the catalogue sources: catalog.yaml, the 33 scenario specifications and the three scenario test files
+Scenario V1: the catalogue holds the 31 ABM scenarios
+  Given the catalogue sources: catalog.yaml, the 31 scenario specifications and the three scenario test files
   When the catalogue is built
-  Then it holds one entry for each of the 33 scenario ids: E00, E01A, E01B, E02 to E22, E24 to E28, E-DF and E40 to E42
+  Then it holds one entry for each of the 31 scenario ids: E00, E01A, E01B, E02 to E22 without E12 and E17, E24 to E28, E-DF and E40 to E42
+  And the retired ids E12, E17 and E23 are not entries of the catalogue
   And no id appears twice
   And the entries are the ids of catalog.yaml, never the names of the test functions
 
 Scenario V2: each entry carries what the scenario says about itself
   Given the catalogue
-  When I open the entry of E05
-  Then it shows the id "E05", its title, its description, its setup, implies, expected, closes and today
+  When I open the entry of E07
+  Then it shows the id "E07", its title, its description, its setup, implies, expected, closes and today
   And each of those texts is exactly the text written in catalog.yaml
   And the fields verified_now, executable_today and gif are not shown
+  And the field implemented is not shown as a field: it only decides how an entry is drawn (V24)
 
 Scenario V3: each entry shows the result of its last run
-  Given a record of the last runs in which E05 passed, E06 failed and E07 has never run
+  Given a record of the last runs in which E07 passed, E08 failed and E09 has never run
   When the catalogue is shown with that record
-  Then the entry of E05 says passed, the entry of E06 says failed, and the entry of E07 says not run
+  Then the entry of E07 says passed, the entry of E08 says failed, and the entry of E09 says not run
   And a catalogue shown without any record says not run for every entry
 
 Scenario V4: the search filters by id, title and description
@@ -104,9 +106,9 @@ Scenario V7: choosing a scenario opens the viewer at its first frame, read only
   And the only zoom is the wheel and the drag
 
 Scenario V8: the right sidebar shows the information of the scenario and its result
-  Given the viewer open on E05
+  Given the viewer open on E07
   When I look at the right sidebar
-  Then it shows the id, title, description, setup, implies, expected, today, closes, paper references, seeded counts and declared checks of E05
+  Then it shows the id, title, description, setup, implies, expected, today, closes, paper references, seeded counts and declared checks of E07
   And it shows the result of its last run, and the failed checks when there are any, as in V15
   And the Run scenario control is in the viewer column, not in the sidebar
 
@@ -139,12 +141,13 @@ Scenario V13: the first and the last frame are the limits
   Given the viewer at the last frame
   Then stepping forward is not offered and play is not offered
 
-Scenario V14: a scenario that has not run yet shows its information and no playback
-  Given a scenario that has no recorded run yet
+Scenario V14: an implemented scenario that has not run yet shows its information and no playback
+  Given an implemented scenario that has no recorded run yet
   When I choose it
   Then the sidebar shows its information and the result not run
   And the viewer says This scenario has no recording yet and Press Run scenario to run it
   And no playback control is offered
+  And a scenario that is not implemented is not chosen at all: see V24
 
 Scenario V15: a failed scenario shows the exact check that failed
   Given a scenario whose last run has a failed check
@@ -178,18 +181,18 @@ Scenario V19: the tests are never listed
   And the tests of the scenario files appear only as checks inside an entry, never as an entry
 
 Scenario V20: a new run replaces the latest result
-  Given E05 whose last run passed and whose recording is shown
-  When I press Run scenario on E05 and the new run fails
-  Then the result and the recording of E05 are the ones of the new run
+  Given E07 whose last run passed and whose recording is shown
+  When I press Run scenario on E07 and the new run fails
+  Then the result and the recording of E07 are the ones of the new run
   And the previous result and recording are no longer kept
   And the results of the other scenarios do not change
 
 Scenario V21: only one run at a time
-  Given a run of E05 in progress
+  Given a run of E07 in progress
   When I look at the list
-  Then the progress of E05 is shown in its entry
+  Then the progress of E07 is shown in its entry
   And the list holds no Run scenario control
-  When I open E05
+  When I open E07
   Then its progress is shown and the Run scenario control of the viewer is disabled, whatever scenario it shows
   And when the run ends the Run scenario control is enabled again
 
@@ -206,6 +209,16 @@ Scenario V23: running needs the development workspace
   Then the control is shown but disabled
   And the page says that running a scenario needs the development workspace
   And the recordings already stored can still be played
+```
+
+Scenario V24: a scenario that is not implemented is greyed and cannot be opened or run
+  Given the catalogue, in which E04 is marked as not implemented and says what is missing
+  When I look at the list
+  Then the entry of E04 is greyed, its title is plain text and it shows the badge Not implemented
+  And the entry of E04 has no open control, and a click on it opens nothing
+  And the entry of E04 is listed and found by the search like any other scenario
+  And no Run scenario control is offered for E04
+  And a run of E04 asked for in any other way is refused, and nothing starts
 ```
 
 Notas para el autor: el paso de la reproducción se llama `frame` en el Gherkin (es un día del motor). V14 y V15 dependen de la
@@ -255,7 +268,7 @@ then_run_needs_workspace(w)
 Lo escribe `mal-ui/tools/abm_scenarios_catalogue.py`, que se ejecuta con `python mal-ui/tools/abm_scenarios_catalogue.py` y
 escribe `mal-ui/scenarios/catalogue.json` (versión 2, versionado en git).
 
-- **Entradas**: una por clave de `catalog.yaml` (32). Campos: `id`, `title`, `description` (= `purpose`, ver D6), `setup`,
+- **Entradas**: una por clave de `catalog.yaml` (31). Campos: `id`, `title`, `description` (= `purpose`, ver D6), `setup`,
   `implies`, `expected`, `closes`, `today`.
 - **Datos del JSON** (sin ejecutar nada): `mode`, `seed`, `days`, contadores sembrados (agentes, humanos, acuáticos, ganado),
   `variant` (las variantes del escenario, si las tiene), `paper_refs` (si el escenario los declara) y `checks`.
@@ -318,6 +331,14 @@ hasta el último fotograma. Cruza el extractor, el modelo de reproducción, la p
 | 2026-12-21 | V1, V2, V3, V4, V6, V7, V8, V14, V15, V17, V18 cambian; V19, V20, V21, V22, V23 se añaden; V5, V9–V13 y V16 sin cambio | La pestaña listaba y reproducía los tests de aceptación (`L`, `DA`, `V`) con sus pasos y su docstring, con grabaciones precalculadas y resultado de `junit.xml` o `green.txt`. | La pestaña lista, busca, ejecuta y reproduce los 32 escenarios ABM (`E00`–`E22`, `E24`–`E28`, `E-DF`, `E40`–`E42`) desde `catalog.yaml`, los JSON y los tres ficheros de tests de `mal-core` (como checks). Cada escenario se ejecuta en vivo con «Run scenario»; el resultado es el de la última ejecución, y el check que falla se muestra con su nombre, aserción, valor observado y valor esperado. Los tests de `mal-ui/tests/live` no se listan nunca. | «approved by the author 2026-12-21, in these words: the tests are one thing and the scenarios another; the tab loads the 32 ABM scenarios» |
 | 2026-12-21 | V8, V14, V21, V23 | V8: la barra debía mostrar el control Run scenario y nada más (sin «today»); V14: el texto decía «offers Run scenario» y no citaba los textos del visor; V21: el texto pedía que estuvieran deshabilitados los controles Run de todos los escenarios de la lista; V23: el texto pedía el control deshabilitado y la página lo ocultaba sin workspace. | V8: el control Run scenario está en la columna del visor, no en la barra; la barra muestra id, título, descripción, preparación, lo que implica, lo esperado, lo que hace hoy el sistema («today», después de «Expected»), lo que cierra, referencias de papers, recuentos sembrados, checks declarados, el resultado y los checks fallidos (se quita «and nothing else»). V14: la barra muestra su información y el resultado «not run»; el visor dice «This scenario has no recording yet» y «Press Run scenario to run it»; no se ofrece control de reproducción. V21: con una ejecución en curso se muestra su progreso en la entrada de la lista, la lista no tiene ningún control Run y el control Run del visor queda deshabilitado (cualquiera que sea el escenario que muestre); al terminar vuelve a estar activo. V23: sin espacio de trabajo el control Run se muestra deshabilitado (no oculto) y la página dice que ejecutar un escenario necesita el espacio de trabajo; las grabaciones guardadas se siguen reproduciendo. | «approved by the author 2026-12-21: adjust the plan text to the page; show today» |
 | 2026-12-22 | V1 (escenarios ABM E01 → E01A, E01B) | V1: «the 32 ABM scenarios», con E00–E22 (E01 incluido), E24–E28, E-DF y E40–E42. | V1: «the 33 ABM scenarios», con E00, E01A, E01B, E02–E22, E24–E28, E-DF y E40–E42. E01A: la persona a 200 m no es encontrada (ninguna picadura humana en diez días, hembra viva el día 10). E01B: la persona a 200 m es encontrada por un vuelo aleatorio (al menos una picadura humana en diez días, en su posición). | E01 pedía «0 comidas» a 200 m, lo que no es una afirmación del modelo: sin señal la hembra vuela un paseo aleatorio y puede encontrar a la persona según la semilla. Se sustituye por dos gates, cada uno con su semilla fijada (E01A 20261102, E01B 20261118), que cubren los dos resultados posibles. Si una semilla deja de dar su resultado, no se cambia a mano: se ejecuta `mal-core/src/mal_core/abm/tests/scenarios/repin_seeds.py` (escaneo de semillas, tabla de resultados y semilla más baja por resultado). «aceptado por el autor 2026-12-22» |
+| 2026-12-22 | V1 (retirados E12 y E17) | V1: «the 33 ABM scenarios», con E00, E01A, E01B, E02 a E22, E24 a E28, E-DF y E40 a E42. | V1: «the 31 ABM scenarios», con E00, E01A, E01B, E02 a E22 sin E12 ni E17, E24 a E28, E-DF y E40 a E42; E12, E17 y E23 no son entradas del catálogo. | Decisión del autor (2026-12-22): E12 y E17 se eliminan del catálogo, con sus JSON, sus tests y sus referencias; sus ids quedan retirados como E23. |
+| 2026-12-22 | V2 (E05 → E07; `implemented`) | V2: «When I open the entry of E05»; «the fields verified_now, executable_today and gif are not shown». | V2: «When I open the entry of E07»; y «the field implemented is not shown as a field: it only decides how an entry is drawn (V24)». | E05 no está implementado (V24) y no se puede abrir; el campo `implemented` del catálogo decide el dibujo de la entrada, no es un campo que se muestre. |
+| 2026-12-22 | V3 (E05, E06 → E07, E08, E09) | «a record of the last runs in which E05 passed, E06 failed and E07 has never run»; «the entry of E05 says passed, the entry of E06 says failed, and the entry of E07 says not run». | «E07 passed, E08 failed and E09 has never run»; «the entry of E07 says passed, the entry of E08 says failed, and the entry of E09 says not run». | E05 y E06 no están implementados y no tienen ejecución que registrar (V24). |
+| 2026-12-22 | V8 (E05 → E07) | «Given the viewer open on E05» y «the ... of E05». | «Given the viewer open on E07» y «the ... of E07». | E05 no está implementado: no se abre (V24). |
+| 2026-12-22 | V14 (solo escenarios implementados) | «Given a scenario that has no recorded run yet». | «Given an implemented scenario that has no recorded run yet»; y «a scenario that is not implemented is not chosen at all: see V24». | Un escenario no implementado no tiene grabación ni se puede elegir; su caso es V24. |
+| 2026-12-22 | V20 (E05 → E07) | «Given E05 whose last run passed …», «When I press Run scenario on E05 …», «Then the result and the recording of E05 …». | Los mismos pasos con E07. | E05 no se ejecuta (V24); E07 es el escenario implementado que ejercita la misma regla. |
+| 2026-12-22 | V21 (E05 → E07) | «Given a run of E05 in progress» y los pasos sobre E05. | Los mismos pasos con E07. | E05 no se ejecuta (V24). |
+| 2026-12-22 | V24 (nuevo) | — | «Scenario V24: a scenario that is not implemented is greyed and cannot be opened or run»: E04 gris, con el título como texto plano y la insignia «Not implemented»; sin control de apertura ni de ejecución; listado y buscable; una ejecución pedida de otra forma se rechaza. | Decisión del autor (2026-12-22): E04, E05, E06, E11 y E16 siguen en el catálogo, pero la pestaña los muestra en gris y no clicables. E14, E15, E25, E08, E10, E00, E13 y E24 no cambian. |
 
 Cualquier cambio de capa 1 de L/DA se propondrá aquí como enmienda y esperará al autor.
 Propuestas de enmienda a L/DA: **ninguna por ahora**.

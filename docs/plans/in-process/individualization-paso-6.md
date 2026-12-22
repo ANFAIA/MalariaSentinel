@@ -4,6 +4,8 @@
 
 **Contexto mínimo.** Es uno de los pasos del plan madre `docs/plans/in-process/individualization-and-movement.md` (individualización de los agentes del ABM). *E12* es el escenario de prueba de este paso en `mal-core/src/mal_core/abm/tests/scenarios/catalog.yaml`. *Paso 3* (`individualization-paso-3.md`, mismo directorio) reforma el ciclo gonotrófico de la hembra y añade el valor vacío `ARRESTED` al enum `GonotrophicState` (`gonotrophic_cycle.hpp`). *El autor* es el responsable del proyecto. Disociación gonotrófica: la hembra se alimenta pero sus ovarios no maduran; estadio 2 de Christophers: estadio ovárico intermedio de esa escala.
 
+**Nota de 2026-12-22.** E12 (y E17, del mismo plan madre) están retirados del catálogo por decisión del autor: sus ids no se reutilizan y sus JSON y tests se han eliminado. Las menciones de E12 en este documento describen el diseño de entonces y son históricas.
+
 **Origen de la decisión.** El autor (2026-12-03) retira el paso de las mejoras actuales: «es algo tremendamente específico que depende demasiado de especies y que es añadir demasiada especificidad». Se deja como versión reducida, sin detalles de implementación.
 
 **Leyenda de tiers:** **[M]** medido en el repositorio; **[P]** publicado, con resumen en `papers/anopheles-dynamics/`; **[A]** ajustado a un dato; **[EP]** estimación propia, sin respaldo directo.

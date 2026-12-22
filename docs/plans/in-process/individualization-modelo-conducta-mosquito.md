@@ -117,7 +117,7 @@ Consecuencia ya documentada en el Paso 3 (P-l, Apéndice C, C.3) y comprobada ot
 | `src/seeding.cpp`, `include/mal_abm_fast/seeding.hpp` | los nombres de estado de los escenarios pasan a ser *presets* de propiedades; claves nuevas opcionales `blood_volume_ul`, `hours_since_meal` | pequeño |
 | `src/bite_ledger.hpp`/`BiteEvent` | `meal_ul` y `blood_ul_after` (el Paso 3 ya lo pedía, C.8.1) | pequeño |
 | `tests/test_gonotrophic.cpp` (499 líneas, 50 referencias a estados) | se reescribe como pruebas de funciones puras; `test_scenario_seeding.cpp` (12 referencias), `test_transmission.cpp` (4) | medio |
-| `tests/scenarios/*.json`, `catalog.yaml`, `harness.py`, `test_scenarios.py` | E03–E06, E11 (criterios), E07, E12, E01/E02 (siembra) | medio |
+| `tests/scenarios/*.json`, `catalog.yaml`, `harness.py`, `test_scenarios.py` | E03–E06, E11 (criterios), E07, E12 (retirado 2026-12-22), E01/E02 (siembra) | medio |
 | `docs/concepts/abm/odd-2010-malariasentinel.tex`, `docs/concepts/generated/`, `tools/gen_concepts_values.py`, `tools/check_no_constants.sh`, `tools/comment_audit_allowlist.txt` | documentación de la etapa (AGENTS.md exige el mismo PR) | medio |
 
 ---
@@ -395,7 +395,7 @@ Las siembras con nombre de estado (`HOST_SEEKING`, `TENERAL`, `BLOOD_FED`, `REST
 | E07 (charca antes que hospedador) | `HOST_SEEKING` | Una hembra con hambre no pone: la prueba B (oviposición) requería sembrar `gravid`; con B se siembra V = V*, Δ = M | Cambiar la siembra, mantener la afirmación |
 | E08–E10, E18, E19 | `HOST_SEEKING` | Sin cambio hasta la primera picadura | Verificar identidad del prefijo |
 | E11 (ventana postprandial) | `HOST_SEEKING` | **Cambia de naturaleza**: ya no es un `gate` de "12 h" sino la **rampa** r(Δ) | Reescribir (véase abajo) |
-| E12 (arresto en seca) | `HOST_SEEKING` | Diferido (Paso 6) | Sin cambio |
+| E12 (retirado 2026-12-22) (arresto en seca) | `HOST_SEEKING` | Diferido (Paso 6) | Sin cambio |
 | E13–E17 (machos y enjambres) | `HOST_SEEKING` | Paso 8 | Presets; sin otro efecto |
 | E20–E22, E24 | sin hembras de estado | — | Ninguno |
 | E25, E26 | `gravid` | Preset `V = V*, Δ = M` | Ninguno |
