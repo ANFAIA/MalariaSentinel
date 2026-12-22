@@ -16,14 +16,11 @@ on:
   push:
     tags:
       - "mal-ui-v*"
-  # A pull request that touches the app or the engine builds every bundle (uploaded as run artifacts, 14 days) so the
-  # executables can be tried before merging. The release job does not run for it: nothing is published from a PR.
+  # A pull request builds every bundle (run artifacts, 14 days) only while it carries the label `build-bundles`:
+  # adding the label starts a build, and every push to the PR rebuilds until the label is removed. The release job
+  # never runs for a PR: nothing is published from it.
   pull_request:
-    paths:
-      - "mal-ui/**"
-      - "mal-core/src/mal_core/abm/**"
-      - "mal-core/config/model_constants.yaml"
-      - ".github/workflows/mal-ui-release.yml"
+    types: [labeled, synchronize]
   workflow_dispatch:
     inputs:
       version:
@@ -42,6 +39,7 @@ concurrency:
 jobs:
   build:
     name: build ${{ matrix.name }}
+    if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'build-bundles') }}
     runs-on: ${{ matrix.os }}
     # Best-effort platforms do not fail the workflow (the release job still runs with what was built).
     continue-on-error: ${{ matrix.best_effort }}
