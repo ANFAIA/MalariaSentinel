@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Layer 3 of the Scenarios tab acceptance tests V1-V23 (plan mal-ui-escenarios, section 4).
 
-The tests are the acceptance tests OF THE TAB. What the tab lists and runs are the 32 ABM scenarios (E00-E42).
+The tests are the acceptance tests OF THE TAB. What the tab lists and runs are the 33 ABM scenarios (E00-E42, with E01A and E01B in place of E01).
 
 Five drivers, one per execution level of the plan:
 

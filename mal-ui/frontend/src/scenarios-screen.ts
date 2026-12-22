@@ -1,6 +1,6 @@
 // The Scenarios screen (plan docs/plans/in-process/mal-ui-escenarios.md, phase 3): a search, the scenarios as blog
 // entries, and a read-only viewer of a scenario's recorded run (the live page's visualiser, its replay controls, and the
-// scenario's information beside it). A SCENARIO is one of the 32 ABM behaviour cases; the tab lists scenarios, never the
+// scenario's information beside it). A SCENARIO is one of the 33 ABM behaviour cases; the tab lists scenarios, never the
 // tests of the application. The page is in English. Selectors are in mal-ui/docs/ui-contract.md (the Scenarios section).
 
 import { parseRecording, Player, RecordingBackend, type Recording } from "./replay.ts";

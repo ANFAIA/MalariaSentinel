@@ -9,7 +9,7 @@ import {
 } from "./scenarios-screen.ts";
 
 // The Scenarios screen: the search, the list of scenarios as blog entries, the read-only viewer and the scenario's
-// information beside it. The tab lists scenarios (the 32 ABM behaviour cases), never the tests of the application.
+// information beside it. The tab lists scenarios (the 33 ABM behaviour cases), never the tests of the application.
 
 // --- fixtures ----------------------------------------------------------------------------------
 

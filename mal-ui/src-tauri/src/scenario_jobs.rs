@@ -34,20 +34,30 @@ pub fn recording_file(id: &str) -> String {
     format!("{id}.recording.json")
 }
 
-/// A scenario id: `E` followed by two or more digits (E00..E42), or exactly `E-DF`.
+/// A scenario id: `E` followed by two or more digits and at most one uppercase letter (E00, E01A, E42), or exactly
+/// `E-DF`. The letter splits a replaced scenario in two (E01A and E01B replace E01).
 pub fn valid_id(id: &str) -> bool {
     if id == "E-DF" {
         return true;
     }
-    matches!(id.strip_prefix('E'), Some(d) if d.len() >= 2 && d.chars().all(|c| c.is_ascii_digit()))
+    let Some(rest) = id.strip_prefix('E') else {
+        return false;
+    };
+    let digits = rest.strip_suffix(|c: char| c.is_ascii_uppercase()).unwrap_or(rest);
+    digits.len() >= 2 && digits.chars().all(|c| c.is_ascii_digit())
 }
 
-/// The catalogue order of the scenarios: the numeric ids, with E-DF after E28 (before E40).
-fn catalogue_key(id: &str) -> (u64, u8) {
+/// The catalogue order of the scenarios: the numeric ids, then the letter (E01A before E01B before E02), with E-DF
+/// after E28 (before E40).
+fn catalogue_key(id: &str) -> (u64, u8, u8) {
     if id == "E-DF" {
-        return (28, 1);
+        return (28, 1, 0);
     }
-    (id[1..].parse().unwrap_or(0), 0)
+    let rest = &id[1..];
+    match rest.strip_suffix(|c: char| c.is_ascii_uppercase()) {
+        Some(digits) => (digits.parse().unwrap_or(0), 0, rest.as_bytes()[rest.len() - 1]),
+        None => (rest.parse().unwrap_or(0), 0, 0),
+    }
 }
 
 fn refusal(reason: impl Into<String>) -> Value {
@@ -431,12 +441,22 @@ sys.exit(0)
 
     #[test]
     fn the_ids_are_e_with_two_digits_or_e_df() {
-        for ok in ["E00", "E22", "E24", "E42", "E-DF"] {
+        for ok in ["E00", "E22", "E24", "E42", "E-DF", "E01A", "E01B"] {
             assert!(valid_id(ok), "{ok}");
         }
-        for bad in ["", "E", "E1", "E-", "E-df", "DA1", "L1", "e00", "E0a", "E 01", " E00", "E00 ", "E00;rm", "E٠١", "EDF"] {
+        for bad in [
+            "", "E", "E1", "E-", "E-df", "DA1", "L1", "e00", "E0a", "E01a", "E01AB", "E1A", "E 01", " E00", "E00 ",
+            "E00;rm", "E٠١", "EDF",
+        ] {
             assert!(!valid_id(bad), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn the_catalogue_order_puts_the_letter_between_its_number_and_the_next() {
+        let mut ids = vec!["E40", "E02", "E01B", "E-DF", "E00", "E28", "E01A"];
+        ids.sort_by_key(|id| catalogue_key(id));
+        assert_eq!(ids, ["E00", "E01A", "E01B", "E02", "E28", "E-DF", "E40"]);
     }
 
     #[test]

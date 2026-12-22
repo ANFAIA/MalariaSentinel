@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 """Acceptance tests V1-V23 of the Scenarios tab (plan mal-ui-escenarios, section 2). The text is in each docstring.
 
-These tests are the acceptance tests OF THE TAB. What the tab lists, searches, runs and replays are the 32 ABM scenarios
-(E00-E42), and each of those has checks; a test is a pytest function and the tab never lists it.
+These tests are the acceptance tests OF THE TAB. What the tab lists, searches, runs and replays are the 33 ABM scenarios
+(E00-E42, with E01A and E01B in place of E01), and each of those has checks; a test is a pytest function and the tab never lists it.
 
 Each test goes only through the steps of dsl_scenarios.py, on the world ``sv`` (drivers_scenarios.ScenariosWorld). The
 levels are: V1-V3, V19 catalog; V4-V8, V14-V16 screen; V9-V13 replay; V17, V18, V22 run; V20, V21, V23 app. On the host,
@@ -32,8 +32,10 @@ from dsl_scenarios import (
 )
 from drivers_scenarios import close_apps, empty_world
 
-# the 32 ABM scenarios: E00 to E22, E24 to E28, E-DF and E40 to E42 (E23 is retired)
-ABM_IDS = [f"E{n:02d}" for n in list(range(0, 23)) + list(range(24, 29)) + list(range(40, 43))] + ["E-DF"]
+# the 33 ABM scenarios: E00, E01A, E01B, E02 to E22, E24 to E28, E-DF and E40 to E42 (E23 is retired; E01 is
+# replaced by E01A and E01B, two gates with their own pinned seeds)
+ABM_IDS = (["E00", "E01A", "E01B"] + [f"E{n:02d}" for n in list(range(2, 23)) + list(range(24, 29)) + list(range(40, 43))]
+           + ["E-DF"])
 
 PASSED = {"status": "passed", "reason": None, "failed": []}
 EGG_REASON = "the egg batch does not follow the blood volume"
@@ -66,11 +68,11 @@ def sv():
 # --- catalog ---------------------------------------------------------------------------------------------------------
 
 @level("catalog")
-def test_V1_catalogue_holds_the_32_abm_scenarios(sv):
-    """V1: the catalogue holds the 32 ABM scenarios
-    Given the catalogue sources: catalog.yaml, the 32 scenario specifications and the three scenario test files
+def test_V1_catalogue_holds_the_33_abm_scenarios(sv):
+    """V1: the catalogue holds the 33 ABM scenarios
+    Given the catalogue sources: catalog.yaml, the 33 scenario specifications and the three scenario test files
     When the catalogue is built
-    Then it holds one entry for each of the 32 scenario ids: E00 to E22, E24 to E28, E-DF and E40 to E42
+    Then it holds one entry for each of the 33 scenario ids: E00, E01A, E01B, E02 to E22, E24 to E28, E-DF and E40 to E42
     And no id appears twice
     And the entries are the ids of catalog.yaml, never the names of the test functions
     """

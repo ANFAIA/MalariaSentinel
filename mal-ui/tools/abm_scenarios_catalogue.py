@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes mal-ui/scenarios/catalogue.json: the catalogue of the 32 ABM behaviour scenarios that the app bundles.
+"""Writes mal-ui/scenarios/catalogue.json: the catalogue of the 33 ABM behaviour scenarios that the app bundles.
 
 The scenarios are read, never run: the catalogue text comes from mal-core/.../scenarios/catalog.yaml, the variants,
 seeded counts, days and expectations from each <id>.json (through the harness's own loader and variant expansion),
@@ -34,9 +34,10 @@ TEST_FILES = [ABM_TESTS / name for name in ("test_scenarios.py", "test_bite_scen
 SOURCE = "mal-core/src/mal_core/abm/tests/scenarios/catalog.yaml"
 VERSION = 2
 
-# E23 is retired; E-DF sorts between E28 and E40.
+# E23 is retired; E01 is replaced by E01A and E01B (two gates, two pinned seeds); E-DF sorts between E28 and E40.
 SCENARIO_IDS: list[str] = (
-    [f"E{i:02d}" for i in range(23)]
+    ["E00", "E01A", "E01B"]
+    + [f"E{i:02d}" for i in range(2, 23)]
     + [f"E{i:02d}" for i in range(24, 29)]
     + ["E-DF"]
     + [f"E{i:02d}" for i in range(40, 43)]

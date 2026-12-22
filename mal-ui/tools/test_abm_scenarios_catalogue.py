@@ -20,7 +20,8 @@ sys.modules["abm_scenarios_catalogue"] = tool
 _spec.loader.exec_module(tool)
 
 EXPECTED_IDS = (
-    [f"E{i:02d}" for i in range(23)]
+    ["E00", "E01A", "E01B"]
+    + [f"E{i:02d}" for i in range(2, 23)]
     + [f"E{i:02d}" for i in range(24, 29)]
     + ["E-DF"]
     + ["E40", "E41", "E42"]
@@ -113,9 +114,9 @@ def test_nothing_here():
 
 # --- the catalogue itself -------------------------------------------------------------------------------------------
 
-def test_catalogue_has_the_32_ids_in_the_expected_order(catalogue):
+def test_catalogue_has_the_33_ids_in_the_expected_order(catalogue):
     assert [entry["id"] for entry in catalogue["scenarios"]] == EXPECTED_IDS
-    assert len(catalogue["scenarios"]) == 32
+    assert len(catalogue["scenarios"]) == 33
     assert catalogue["version"] == 2
     assert catalogue["source"] == "mal-core/src/mal_core/abm/tests/scenarios/catalog.yaml"
 

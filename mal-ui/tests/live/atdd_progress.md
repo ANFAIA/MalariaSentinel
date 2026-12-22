@@ -262,7 +262,7 @@ parametrised). Frontend `npm test`: 42 pass. `cargo test` in `mal-ui/src-tauri`:
 
 The tests `test_V<n>_...` in `test_09_scenarios.py` are the acceptance tests OF THE TAB (plan
 `docs/plans/in-process/mal-ui-escenarios.md`, section 2, frozen). What the tab lists, searches, runs and replays are the
-32 ABM scenarios E00-E42, never these tests. Files: `dsl_scenarios.py` (layer 2), `drivers_scenarios.py` (layer 3: the
+33 ABM scenarios E00-E42 (E01A and E01B in place of E01), never these tests. Files: `dsl_scenarios.py` (layer 2), `drivers_scenarios.py` (layer 3: the
 empty SUT and the wiring), `real_scenarios.py` (the real catalogue, replay, screen and runner), `status_scenarios.py`,
 `red_check_scenarios.py`, `green_scenarios.txt`. The names of the last four keep the old `scenarios` name.
 

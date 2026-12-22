@@ -73,7 +73,7 @@ export const FIELDS: readonly Field[] = [
   // --- the advanced fields: every other flag of `malariasim abm`, in the order of its help --------------
   adv("bbox", "bbox", "text", "", "Custom AOI bounding box 'lon_min,lat_min,lon_max,lat_max' (needed for regions outside the catalogue)."),
   adv("data_root", "data root", "text", "", "Root folder containing the AOI manifest (empty = default data folder)."),
-  adv("scenario", "scenario", "text", "", "Scenario id (e.g. E01): runs the manifest key scenario:<id>. Must be declared in the AOI manifest."),
+  adv("scenario", "scenario", "text", "", "Scenario id (e.g. E01A): runs the manifest key scenario:<id>. Must be declared in the AOI manifest."),
   adv("snapshot_every", "snapshot every", "int", 1, "Snapshot interval in days (0 = final only).", { min: 0, max: COUNT_MAX }),
   off("cohort_log", "cohort log", "text", "", "Daily cohort JSON path (--cohort-log)."),
   off("timeout", "timeout", "int", "", "Subprocess timeout in seconds (--timeout)."),
