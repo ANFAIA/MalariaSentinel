@@ -102,33 +102,52 @@ E02:
     limits of the movement law, not contact, so the arrival of the female at the
     person is not a pass or fail criterion.
   setup: >-
-    One host-seeking female adult and one susceptible person placed far beyond
-    what the female can cover in one night, with no aquatic habitat. The run lasts
-    ten days. The person stays out of reach for the whole run unless the walk
-    happens to drift towards it.
+    One host-seeking female adult and one susceptible person 2 km away, beyond
+    what the female can cover in one night. Every animal meal is blocked by the
+    scenario's config_overrides: species.coluzzii.p_animal = 0.0 and
+    host_seeking.animal_search_radius_m = 0.001 m (the smallest value the validator
+    accepts). So she has no meal of any kind. No aquatic cohorts are seeded
+    (aquatic: []); the AOI has breeding-pool slots, which are formed by rain but
+    stay empty because no female lays eggs in the run. June rain falls on 4 of the
+    10 days of the AOI climate (2, 4, 7 and 8 June, area mean), and it changes
+    nothing here. The run lasts ten days.
   implies: >-
-    The bounds say the movement law cannot produce a trajectory longer than the
-    daily flight budget, nor a net shift beyond the exploration disc, so females
-    cannot be carried across the landscape in one step. If either bound is
-    exceeded, the macro-step or the exploration disc is wrong. A female reaching
-    the person is not a failure, because the direction of the walk decides it.
+    The movement bounds say the movement law cannot produce a trajectory longer
+    than the daily flight budget, nor a net shift beyond the exploration disc, so
+    females cannot be carried across the landscape in one step. If either bound is
+    exceeded, the macro-step or the exploration disc is wrong.
+    The death is starvation: with no meal, the female's starvation counter starts at
+    seeding and rises by one each day, and she dies on the day it reaches
+    host_seeking.starvation_days (7). The override is there because without it the
+    female is not starved: with no person in reach she still bites an animal in her
+    cell every day (rule D-F, search radius 50 m) and a split of her human round
+    onto an animal (p_animal 0.6), and each bite resets the counter. Blocking both
+    routes leaves starvation as the only way she can die, so the scenario tests
+    starvation and nothing else. It is a scenario device, not a claim about the field.
   expected: >-
-    Report only. Per night, the trajectory length is at most 590 m
-    ('daily_move_capacity_m', [P], the mean distance travelled per day in the
+    Movement (report band, unchanged). Per night, the trajectory length is at most
+    590 m ('daily_move_capacity_m', [P], the mean distance travelled per day in the
     literature). Per night, the net displacement is at most 200 m, which is 2 x
     'exploration_range_m' (100 m, [EP]). The earlier band of 1,410 to 2,000 m is
     withdrawn because it cannot be reached under these bounds.
+    Starvation (gate). Zero human and zero animal bites in ten days; the female dies
+    on day host_seeking.starvation_days (7), the only death, and is alive before it.
+    The derivation of that day is in the docstring of
+    test_e02_no_bite_of_any_kind_and_death_by_starvation_on_the_derived_day.
   closes: 'none'
   executable_today: 'seeding-only'
   today: >-
-    The female never reaches a person 2 km away and has no human meal in ten days.
-    With no human round she looks for an animal in her cell (D-F, assumption S1) and
-    bites one on the first day, so she does not starve; she dies on day 7 of this
-    seed, not before host_seeking.starvation_days (7)
+    With the overrides the female takes no meal in ten days. On the default seed she
+    dies on day 7, the starvation day; across nine seeds (the default and 1 to 8) six
+    die on day 7, and three die earlier, on days 1, 1 and 4, of ordinary adult
+    mortality (before day 7 starvation cannot happen). Her agent record is on days 1
+    to 6 and she moves while she searches (about 230 m on the first day). Without the
+    overrides she bites an animal on most days and does not starve: on the default
+    seed she bites on days 1 to 9 and dies on day 9, not of starvation.
   verified_now:
     - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
     - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
-    - "GATE (Step 5): no human bite in ten days, and the female does not die before day host_seeking.starvation_days (7); animal bites of the D-F rule do not count as human bites"
+    - "GATE (Step 5): zero human and zero animal bites in ten days, and the only death is the female's, on day host_seeking.starvation_days (7), the day the starvation rule derives; the death day is read from the engine's counter, not typed in"
     - "Net displacement between consecutive days never exceeds the 590 m daily path budget (read from the debug agents file)"
   gif: >-
     The standard transmission GIF: one frame per simulated day, cells in

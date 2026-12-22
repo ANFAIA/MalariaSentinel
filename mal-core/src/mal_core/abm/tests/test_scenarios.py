@@ -207,21 +207,43 @@ def test_e01_no_bite_in_the_first_three_days():
     assert sum(_bites_per_day(run)[:3]) == 0
 
 
-def test_e02_no_bite_and_death_by_starvation():
-    """GATE (Paso 5). A person 2 km away is not reached by a walk bounded by
-    590 m of path per day: no HUMAN bite in ten days, and the female does not die
-    before host_seeking.starvation_days. With no human round she looks for an
-    animal in her cell (rule D-F), so since the non-human bites exist she is not
-    starved by the lack of a person."""
+def test_e02_no_bite_of_any_kind_and_death_by_starvation_on_the_derived_day():
+    """GATE (E02, starvation with no host in reach). One HOST_SEEKING female, one
+    person 2 km away, and every animal meal blocked by the scenario's
+    config_overrides (species.coluzzii.p_animal = 0, host_seeking.animal_search_radius_m
+    = 0.001). So she takes no meal of any kind, and she dies of starvation.
+
+    Derivation of the death day (engine, mal-core/src/mal_core/abm/src/mosquito_submodel.cpp):
+      1. seed_scenario, line 297: a seeded female starts with gonotrophic_timer = 0.
+      2. The G4 loop, lines 411-416, runs once per simulated day, BEFORE the
+         cascade of that day (line 431): a HOST_SEEKING female gets timer += 1
+         (line 412), and dies when timer >= host_seeking.starvation_days (line 413).
+         advance_gonotrophic_one_day does nothing in HOST_SEEKING.
+      3. A blood meal (animal, lines 1188-1189, or human, lines 1257-1258) resets
+         the timer to 0, after the check of its day. No meal, no reset.
+      4. Hence with no meal the timer equals the day number d on day d, and the
+         first day with d >= N (N = starvation_days, 7 in config/model_constants.yaml,
+         host_seeking.starvation_days) is d = N. The death is recorded on that day:
+         deaths_by_day[N - 1] (the cohort log lists day k at index k - 1, the
+         agents file has her on days 1..N-1 and not on day N).
+    So the expected death day is N = starvation_days, exactly; any other day, or
+    any earlier death, is a failure. The test first checks that there was no meal
+    at all, which is what makes step 4 apply."""
     from mal_core.habitat.config import CONFIG
     starvation_days = int(CONFIG["host_seeking"]["starvation_days"])
     (run,) = runs_of("E02")
+    days = int(run.spec["days"])
+    assert starvation_days <= days
+    # No meal of any kind: no human bite, no animal bite, on any day.
     assert run.observed["human_bites_total"] == 0
+    assert run.observed["animal_bites_total"] == 0
+    assert [b["animal_successful"] for b in run.observed["bites_by_day"]] == [0] * days
+    # One individual, one death, on the day the rule derives; alive before it, dead after.
     deaths = run.observed["deaths_by_day"]
     assert sum(deaths) == 1
-    first_death_day = deaths.index(1) + 1
-    assert first_death_day >= starvation_days
-    assert run.observed["alive_by_day"][-1] == 0
+    first_death_day = deaths.index(1) + 1          # 1-based simulated day
+    assert first_death_day == starvation_days
+    assert run.observed["alive_by_day"] == [1] * (starvation_days - 1) + [0] * (days - starvation_days + 1)
 
 
 @pytest.mark.parametrize("scenario_id", ["E00", "E01", "E02"])
@@ -425,12 +447,21 @@ def test_e02_net_displacement_per_day_is_bounded_by_the_path_budget(tmp_path):
     between consecutive days never exceeds the 590 m daily path budget."""
     run = _debug_run("E02", tmp_path)
     agents = _parquet(run, "agents").sort_values("day")
+    # Not vacuous: she is recorded on each day she is alive (days 1 .. starvation_days - 1, the
+    # day of her death is not recorded; see test_e02_no_bite_of_any_kind_and_death_by_starvation_on_the_derived_day)
+    # and she moves while she searches.
+    from mal_core.habitat.config import CONFIG
+    starvation_days = int(CONFIG["host_seeking"]["starvation_days"])
+    assert list(agents["day"]) == list(range(1, starvation_days))
     x0, y0 = run.spec["agents"][0]["x"], run.spec["agents"][0]["y"]
     prev = (x0, y0)
+    moved = 0.0
     for _, r in agents.iterrows():
         step = ((r["x_m"] - prev[0]) ** 2 + (r["y_m"] - prev[1]) ** 2) ** 0.5
         assert step <= 590.0 + 1e-3
+        moved += step
         prev = (r["x_m"], r["y_m"])
+    assert moved > 0.0
 
 
 # ----------------------------------------------------------------------------

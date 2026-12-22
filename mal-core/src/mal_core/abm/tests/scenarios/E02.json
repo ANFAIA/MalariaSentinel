@@ -23,5 +23,9 @@
   ],
   "livestock": [],
   "overrides": {},
+  "config_overrides": {
+    "species.coluzzii.p_animal": 0.0,
+    "host_seeking.animal_search_radius_m": 0.001
+  },
   "expectations": []
 }
