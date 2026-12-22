@@ -16,6 +16,7 @@ dependencies = [
     "geopandas>=0.14",
     "cdsapi>=0.7",
     "earthaccess>=0.12",
+    "earthengine-api>=1.7.48",
     "requests>=2.32",
     "h5py>=3.10",
     "pyhdf>=0.11",

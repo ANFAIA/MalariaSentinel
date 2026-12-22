@@ -3,8 +3,7 @@
 # file the staging script exports from it). Not here, on purpose: pytest and its plugins (mal-core declares them as
 # runtime dependencies by mistake), torch, marimo, polars, jupyter, sympy, matplotlib and the test suites.
 #
-# earthengine-api is not declared by mal-commonlib, yet mal_commonlib.data.loaders.dynamic_world and
-# mal_commonlib.data.era5_earthengine import `ee`: it is listed here until mal-commonlib declares it.
+# earthengine-api is declared by mal-commonlib (its loaders dynamic_world and era5_earthengine import `ee`).
 
 # mal-commonlib (its declared dependencies)
 numpy>=2.5.0
@@ -36,5 +35,5 @@ duckdb>=1.5.5
 # mal-core (its declared dependencies, without pytest)
 typer>=0.12
 
-# not declared by mal-commonlib, imported by its loaders
+# mal-commonlib, imported by its loaders
 earthengine-api==1.7.48
