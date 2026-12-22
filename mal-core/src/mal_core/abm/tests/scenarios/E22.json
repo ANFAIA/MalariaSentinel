@@ -10,7 +10,6 @@
   "agents": [],
   "aquatic": [],
   "humans": [],
-  "livestock": [],
   "overrides": {},
   "pools_generate": {
     "count": 10000,

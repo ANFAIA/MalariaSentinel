@@ -149,7 +149,7 @@ def scenario_spec(seed: int, days: int, females: np.ndarray, people: np.ndarray,
         "agents": [{"x": round(float(x), 1), "y": round(float(y), 1), "sex": "FEMALE",
                     "state": "HOST_SEEKING", "age_days": 0, "inseminated": bool(i)}
                    for (x, y), i in zip(females[:, :2], ins_col)],
-        "aquatic": [], "livestock": [], "overrides": {},
+        "aquatic": [], "overrides": {},
         "humans": [{"x": round(float(x), 1), "y": round(float(y), 1), "state": "SUSCEPTIBLE", "timer": 0}
                    for x, y in people],
     }

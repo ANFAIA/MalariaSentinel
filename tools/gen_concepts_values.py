@@ -2226,8 +2226,6 @@ def _scenario_facts(spec: dict[str, Any]) -> list[tuple[str, str]]:
             "People",
             f"{len(humans)}; distance from the first mosquito: {dist}{more}",
         ))
-    if spec.get("livestock"):
-        facts.append(("Livestock", str(len(spec["livestock"]))))
     variants = spec.get("variants") or []
     if variants:
         facts.append(("Variants", ", ".join(v.get("label", "?") for v in variants)))

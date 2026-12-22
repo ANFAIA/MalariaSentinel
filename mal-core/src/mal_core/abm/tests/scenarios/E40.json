@@ -19,7 +19,6 @@
       "timer": 0
     }
   ],
-  "livestock": [],
   "overrides": {},
   "agents_generate": {
     "count": 10000,

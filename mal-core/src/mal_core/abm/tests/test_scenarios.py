@@ -515,7 +515,7 @@ def _one_female_on_a_person(sid: str, inseminated: bool, days: int = 10) -> dict
         agent["inseminated"] = True
     return {"id": sid, "mode": "gate", "seed": 20261117, "days": days, "agents": [agent],
             "aquatic": [], "humans": [{"x": 5200, "y": 5200, "state": "SUSCEPTIBLE", "timer": 0}],
-            "livestock": [], "overrides": {}, "expectations": []}
+            "overrides": {}, "expectations": []}
 
 
 def _run_inline(monkeypatch, tmp_path, spec: dict, constants: dict | None = None) -> h.ScenarioRun:

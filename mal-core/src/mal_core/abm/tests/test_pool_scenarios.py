@@ -20,7 +20,7 @@ FIXTURE = h.SCENARIOS_DIR.parent / "fixtures" / "pool_scenario_example.json"
 # Engine-side keys of the frozen schema (what the engine parser reads in W2)
 # plus the base keys every scenario already has.
 ENGINE_KEYS = {
-    "id", "mode", "seed", "days", "agents", "aquatic", "humans", "livestock",
+    "id", "mode", "seed", "days", "agents", "aquatic", "humans",
     "overrides", "variants", "expectations",
     "pools", "z_fixed", "rain_series_mm", "rain_sample", "salinity_psu", "females",
     "observe_from_day",
@@ -94,7 +94,7 @@ def test_pool_ids_are_the_plan_numbers_and_ids_stay_legacy():
 def test_pool_scenario_loads_expands_and_respects_the_schema(scenario_id):
     spec = h.load_spec(scenario_id)
     assert spec["mode"] in {"gate", "report"}
-    assert spec["agents"] == [] and spec["humans"] == [] and spec["livestock"] == []
+    assert spec["agents"] == [] and spec["humans"] == []
     expanded = h.expand_variants(spec)
     labels = [lab for lab, _ in expanded]
     assert len(set(labels)) == len(labels)

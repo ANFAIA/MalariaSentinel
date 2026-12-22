@@ -35,7 +35,6 @@
     "per_replica": true
   },
   "humans": [],
-  "livestock": [],
   "overrides": {},
   "tolerances": {
     "s_control_min": 0.5,
