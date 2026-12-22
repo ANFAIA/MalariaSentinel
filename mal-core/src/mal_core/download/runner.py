@@ -113,6 +113,32 @@ def _nc_years(path: Path) -> list[int]:
     return list(range(int(m.group(1)), int(m.group(2)) + 1)) if m else []
 
 
+def _nc_months(path: Path, year: int) -> set[int]:
+    """The months of ``year`` that the time axis of a NetCDF holds (empty when it cannot be read)."""
+    try:
+        with xr.open_dataset(path) as ds:
+            for dim in ("time", "valid_time"):
+                if dim in ds.coords:
+                    t = ds[dim]
+                    return {int(m) for m in t.dt.month.values[t.dt.year.values == year]}
+    except Exception:
+        pass
+    return set()
+
+
+def _years_covering_months(out_dir: Path, entry: dict, years: set[int], months: list[int] | None) -> set[int]:
+    """Of the years on disk, those whose file holds every requested month.
+
+    A file is registered by year, so a year whose file stops at March counted as present for a request of the whole
+    year and the missing months were never fetched. Without ``months`` the request is the year as the file has it.
+    """
+    if not months:
+        return years
+    names = registered_years(entry)
+    wanted = set(months)
+    return {y for y in years if y in names and wanted <= _nc_months(out_dir / names[y], y)}
+
+
 def _years_on_disk(aoi: str, spec: DownloaderSpec, output_name: str, out_dir: Path, fmt: str) -> set[int]:
     """The requested-years bookkeeping of a multi-year NetCDF output: the years whose file is registered and valid.
 
@@ -221,6 +247,8 @@ def _run_daily_or_monthly(aoi, aoi_obj, out_dir, cache, years, months, spec, out
     # fetches nothing.
     have = _years_on_disk(aoi, spec, output_name, out_dir, fmt)
     years = sorted(set(years))
+    # A year is present only when its file holds the months asked for (all of them, when --months names some).
+    have = _years_covering_months(out_dir, load_local_manifest(out_dir).get(key, {}), have, months) | (have - set(years))
     todo = [y for y in years if y not in have]
     if not todo:
         entry = load_local_manifest(out_dir).get(key, {})

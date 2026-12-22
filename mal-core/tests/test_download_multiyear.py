@@ -156,3 +156,37 @@ def test_an_old_entry_registered_by_update_dataset_without_covers_keeps_working(
     entry = json.loads((tmp_path / AOI / "manifest.json").read_text())["datasets"][KEY]
     assert entry["files"] == {KEY: "a.nc"}
     assert set(registered_years(entry)) == {2024, 2025}
+
+
+class _MonthLoader:
+    """Returns the 1st of every requested month (January when none is named) for every requested year."""
+
+    def __init__(self):
+        self.asked: list[tuple[list[int], list[int] | None]] = []
+
+    def __call__(self, *, years, months=None, **kwargs):
+        self.asked.append((list(years), None if months is None else list(months)))
+        times = pd.DatetimeIndex([f"{y}-{m:02d}-01" for y in sorted(years) for m in (months or [1])])
+        return xr.DataArray(np.ones((len(times), 2, 2), np.float32), dims=("time", "y", "x"),
+                            coords={"time": times}, name="rain")
+
+
+def test_a_year_whose_file_lacks_the_requested_months_is_fetched_again(tmp_path, monkeypatch):
+    """The defect: a file with January to March counted as the year 2024 and a request for 1..12 fetched nothing."""
+    loader = _MonthLoader()
+    monkeypatch.setattr(runner_mod, "discover_downloaders", lambda: {"rain": _spec(loader)})
+    out = tmp_path / AOI
+    runner_mod.run_download(AOI, datasets=["rain"], years=[2024], months=[1, 2, 3], output_dir=out)
+    loader.asked.clear()
+    # the same months: present, nothing is fetched
+    result = runner_mod.run_download(AOI, datasets=["rain"], years=[2024], months=[1, 2, 3], output_dir=out)
+    assert loader.asked == []
+    assert summarise(result)["items"]["rain.rain_daily"]["status"] == "present"
+    # more months: the year is fetched again with them
+    runner_mod.run_download(AOI, datasets=["rain"], years=[2024], months=list(range(1, 13)), output_dir=out)
+    assert loader.asked == [([2024], list(range(1, 13)))]
+    with xr.open_dataset(out / _name(2024, 2024)) as ds:
+        assert len(ds["time"]) == 12
+    loader.asked.clear()
+    runner_mod.run_download(AOI, datasets=["rain"], years=[2024], months=list(range(1, 13)), output_dir=out)
+    assert loader.asked == [], "the whole year is on disk now"

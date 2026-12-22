@@ -1011,7 +1011,10 @@ are valid and registered in the manifest is \emph{present} and is skipped
 (Section~\ref{sec:result}); the others are fetched again. For a time series
 the check is per year and per file: each requested year must be registered and
 its file valid, and only the years that are not are fetched. A run repeated
-with years already present and valid fetches nothing and exits 0. A valid
+with years already present and valid fetches nothing and exits 0. When
+\texttt{--months} names months, a year is present only if its file's time axis
+holds every one of them; a file that stops earlier (January to March for a
+request of the whole year) is fetched again for that year. A valid
 multi-year NetCDF that follows the naming convention and is on disk but not
 registered (a manifest from before every year was registered) is adopted by
 the download stage: its years are read from its time axis and registered. This
