@@ -37,7 +37,7 @@ writeFileSync(join(site, "scenarios", "recordings", `${recording.id}.recording.j
 const entry = {
   id: recording.id, title: `Scenario ${recording.id}`, description: "A scenario used by the layout check.", setup: "setup",
   implies: "implies", expected: "expected", closes: "closes", today: "today", executable_today: true, mode: "gate", seed: 1,
-  days: 10, variant: null, variants: [], seeded: { mosquitoes: 2, people: 1, livestock: 0, aquatic: 0 }, paper_refs: [],
+  days: 10, variant: null, variants: [], seeded: { mosquitoes: 2, people: 1, aquatic: 0 }, paper_refs: [],
   status: "not run", reason: null,
   checks: [{ source: "test", name: "test_a_rather_long_test_name_that_must_wrap_inside_the_sidebar_and_not_be_cut_off", asserts: "an assertion" }],
 };

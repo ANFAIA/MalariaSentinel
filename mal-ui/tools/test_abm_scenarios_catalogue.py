@@ -71,7 +71,7 @@ def _catalog_entry(title: str) -> dict:
 
 
 SYNTH_SPEC = {"mode": "gate", "seed": 7, "days": 2, "agents": [{"x": 1, "y": 1, "sex": "FEMALE"}],
-              "aquatic": [{"count": 3}, {"count": 4}], "humans": [], "livestock": [], "expectations": []}
+              "aquatic": [{"count": 3}, {"count": 4}], "humans": [], "expectations": []}
 
 SYNTH_TESTS = '''
 import pytest
@@ -124,7 +124,7 @@ def test_catalogue_has_the_33_ids_in_the_expected_order(catalogue):
 def test_entries_have_the_documented_keys_in_order(catalogue):
     for entry in catalogue["scenarios"]:
         assert list(entry.keys()) == ENTRY_KEYS, entry["id"]
-        assert list(entry["seeded"].keys()) == ["mosquitoes", "people", "livestock", "aquatic"]
+        assert list(entry["seeded"].keys()) == ["mosquitoes", "people", "aquatic"]
 
 
 @pytest.mark.parametrize("field", TEXT_KEYS)
@@ -145,7 +145,6 @@ def test_e27_variant_and_seeded_counts_match_the_harness(by_id, harness):
     assert entry["variants"] == ["control", "treatment"]
     assert entry["seeded"]["mosquitoes"] == len(first["agents"]) + len(first.get("females", []))
     assert entry["seeded"]["people"] == len(first["humans"])
-    assert entry["seeded"]["livestock"] == len(first["livestock"])
     assert entry["seeded"]["aquatic"] == sum(lot["count"] for lot in first["aquatic"])
 
 
@@ -295,7 +294,7 @@ def test_variants_and_seeded_counts_come_from_the_first_expanded_variant(synthet
     e10 = synthetic["scenarios"][1]
     assert e10["variant"] == "a"
     assert e10["variants"] == ["a", "b"]
-    assert e10["seeded"] == {"mosquitoes": 1, "people": 0, "livestock": 0, "aquatic": 7}
+    assert e10["seeded"] == {"mosquitoes": 1, "people": 0, "aquatic": 7}
     assert e10["status"] == "not run" and e10["reason"] is None and e10["has_recording"] is False
 
 

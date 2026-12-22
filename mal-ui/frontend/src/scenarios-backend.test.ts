@@ -9,7 +9,7 @@ import { FetchScenarioSource, type RunEvent, type ScenarioCheck, type ScenarioEn
 const entry = (id: string, over: Partial<ScenarioEntry> = {}): ScenarioEntry => ({
   id, title: `title ${id}`, description: `description ${id}`, setup: "", implies: "", expected: "", closes: "",
   today: "", executable_today: true, mode: "gate", seed: 1, days: 1, variant: null, variants: [],
-  seeded: { mosquitoes: 0, people: 0, livestock: 0, aquatic: 0 }, paper_refs: [],
+  seeded: { mosquitoes: 0, people: 0, aquatic: 0 }, paper_refs: [],
   checks: [{ source: "expectation", name: `check of ${id}`, asserts: "holds" }],
   status: "passed", reason: null, has_recording: false, ...over,
 });

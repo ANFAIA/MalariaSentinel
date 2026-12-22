@@ -26,7 +26,7 @@ export interface ScenarioCheck {
 }
 
 /** How many individuals of each kind a scenario starts with. */
-export interface ScenarioSeeded { mosquitoes: number; people: number; livestock: number; aquatic: number }
+export interface ScenarioSeeded { mosquitoes: number; people: number; aquatic: number }
 
 /** One scenario of the catalogue: what its spec says about it, its declared checks, and its last result. */
 export interface ScenarioEntry {
@@ -288,7 +288,7 @@ export function mountScenariosScreen(
   const seededFields = el(doc, "dl", { class: "seeded-fields" });
   const seededValues = new Map<string, HTMLElement>();
   for (const [key, label] of [
-    ["mosquitoes", "Mosquitoes"], ["people", "People"], ["livestock", "Livestock"], ["aquatic", "Aquatic"],
+    ["mosquitoes", "Mosquitoes"], ["people", "People"], ["aquatic", "Aquatic"],
     ["mode", "Mode"], ["seed", "Seed"], ["days", "Days"],
   ] as const) {
     const value = el(doc, "dd", { "data-field": key });
@@ -453,7 +453,7 @@ export function mountScenariosScreen(
 
     const seeded: Record<string, string> = {
       mosquitoes: String(entry.seeded.mosquitoes), people: String(entry.seeded.people),
-      livestock: String(entry.seeded.livestock), aquatic: String(entry.seeded.aquatic),
+      aquatic: String(entry.seeded.aquatic),
       mode: entry.mode, seed: String(entry.seed), days: String(entry.days),
     };
     for (const [key, text] of Object.entries(seeded)) seededValues.get(key)?.replaceChildren(text);

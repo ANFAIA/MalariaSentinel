@@ -494,7 +494,7 @@ aparece nunca en la pestaña: ni como entrada de la lista ni en la barra derecha
 
 Forma de una entrada del catálogo (`scenarios/catalogue.json`, `{version, source, scenarios: [...]}`; también una lista
 suelta): `id`, `title`, `description`, `setup`, `implies`, `expected`, `closes`, `today`, `executable_today`, `mode`,
-`seed`, `days`, `variant` (`string|null`), `variants`, `seeded` (`{mosquitoes, people, livestock, aquatic}`),
+`seed`, `days`, `variant` (`string|null`), `variants`, `seeded` (`{mosquitoes, people, aquatic}`),
 `paper_refs` (`string[]`), `checks` (`{source, name, asserts, node_id?, ...}`), `status` (`passed|failed|not run`),
 `reason`, y opcionales `failures` (los checks que fallaron en la última ejecución), `duration_s` y `has_recording`.
 
@@ -543,7 +543,7 @@ Barra derecha del visor (`aside[aria-label="scenario info"]`, clase `scenario-in
 | `section[aria-label="today"]` (`h3` «What the system does today», `p`) | lo que hace hoy el sistema (el campo `today` del catálogo); va después de «Expected» |
 | `section[aria-label="closes"]` (`h3` «Closes», `p`) | lo que cierra el escenario |
 | `section[aria-label="paper references"]` (`hidden` sin referencias) > `ul > li` | las referencias de papers |
-| `section[aria-label="seeded"]` > `dl > dd[data-field]` | `data-field` = `mosquitoes`, `people`, `livestock`, `aquatic` (recuentos), `mode`, `seed`, `days`; y `p[data-variant]` con «Variant shown: X» (`hidden` si la variante es `null`) |
+| `section[aria-label="seeded"]` > `dl > dd[data-field]` | `data-field` = `mosquitoes`, `people`, `aquatic` (recuentos), `mode`, `seed`, `days`; y `p[data-variant]` con «Variant shown: X» (`hidden` si la variante es `null`) |
 | `section[aria-label="checks"] > ul > li[data-source][data-status]` | los checks declarados: `span.source-badge[data-source]` (`expectation` o `test`), `strong.check-name`, `span.check-status[data-status]` y `p.check-asserts`. El estado de **cada** check es el suyo en la última ejecución (`checks[].status` de `result.json`): `passed`, `failed`, `skipped` o `not run` (antes de ejecutar, o `pending`). La palabra visible del `span.check-status` es el mismo valor que su `data-status` (estado en palabra y en color: verde, rojo, ámbar, neutro; nunca solo color). Los nombres largos se parten dentro de la barra |
 | `section[aria-label="result"]` > `p[aria-label="scenario result"][data-status]` | el resultado: `passed`, `failed` o `not run` |
 | `section[aria-label="result"]` > `p[aria-label="scenario reason"]` (`hidden` sin motivo) | el motivo del fallo |

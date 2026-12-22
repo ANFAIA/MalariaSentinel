@@ -47,7 +47,7 @@ function scenario(id: string, over: Partial<ScenarioEntry> = {}): ScenarioEntry 
   return {
     id, title: `title ${id}`, description: `description ${id}`, setup: `setup ${id}`, implies: `implies ${id}`,
     expected: `expected ${id}`, closes: "Step 1", today: "", executable_today: true, mode: "gate", seed: 20261117,
-    days: 5, variant: null, variants: [], seeded: { mosquitoes: 1, people: 0, livestock: 0, aquatic: 0 },
+    days: 5, variant: null, variants: [], seeded: { mosquitoes: 1, people: 0, aquatic: 0 },
     paper_refs: [], checks: [declared(`check of ${id}`)], status: "not run", reason: null, has_recording: false,
     ...over,
   };
@@ -98,7 +98,7 @@ const E21 = scenario("E21", {
   description: "Males gather at the swarm site of their cell and wait for females",
   mode: "behaviour",
   checks: [declared("Males stay at the swarm site")],
-  seeded: { mosquitoes: 4, people: 0, livestock: 0, aquatic: 0 },
+  seeded: { mosquitoes: 4, people: 0, aquatic: 0 },
 });
 
 /** The three-scenario catalogue of the tests: one passed with a recording, one failed with failures, one not run. */
@@ -299,7 +299,6 @@ test("viewer: the right sidebar shows the scenario's information and nothing els
   assert.deepEqual([...section("paper references").querySelectorAll("li")].map((li) => li.textContent), ["Kelly et al. (2012)"]);
   assert.equal(section("seeded").querySelector('[data-field="mosquitoes"]')?.textContent, "1");
   assert.equal(section("seeded").querySelector('[data-field="people"]')?.textContent, "0");
-  assert.equal(section("seeded").querySelector('[data-field="livestock"]')?.textContent, "0");
   assert.equal(section("seeded").querySelector('[data-field="aquatic"]')?.textContent, "0");
   assert.equal(section("seeded").querySelector('[data-field="mode"]')?.textContent, "gate");
   assert.equal(section("seeded").querySelector('[data-field="seed"]')?.textContent, "20261117");

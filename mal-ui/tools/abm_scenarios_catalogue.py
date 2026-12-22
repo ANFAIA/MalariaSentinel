@@ -245,7 +245,6 @@ def _seeded(expanded: dict[str, Any]) -> dict[str, int]:
     return {
         "mosquitoes": len(expanded.get("agents", [])) + len(expanded.get("females", [])),
         "people": len(expanded.get("humans", [])),
-        "livestock": len(expanded.get("livestock", [])),
         "aquatic": sum(int(lot.get("count", 0)) for lot in expanded.get("aquatic", [])),
     }
 
