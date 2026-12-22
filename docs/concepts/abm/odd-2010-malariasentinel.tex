@@ -1010,8 +1010,7 @@ bookkeeping stay in the home cell), so the position of an event can lie outside 
 phase is farther than the olfactory radius loses the lock at her first step of that phase and goes back to activation (the current rule of the
 cascade; nothing was added for it). The result does not depend on the order or on the number of threads: each female draws from a stream keyed by
 her identifier, the day and the phase, and the people of a phase are a pure function of the seed. With the mechanism off no person is ever
-moved, the index is built once and the run is byte-identical to the run without mobility (scenario regression of \code{tools/abm_regression.py}
-and the E00 hashes). The cost measured on 5.8 million people (62 by 57 cells) and 34\,756 females that all fly every day: 0.8\,s of wall time per day on
+moved, the index is built once and the run is byte-identical to the run without mobility (scenario regression of \code{tools/abm_regression.py}). The cost measured on 5.8 million people (62 by 57 cells) and 34\,756 females that all fly every day: 0.8\,s of wall time per day on
 one thread above the run without mobility, 0.3\,s per day on eight (the positions are written over
 \code{cur_x/cur_y} and the index is rebuilt in place). Measured on the whole engine in the Accra AOI (5.64 million people, about 41\,000 females seeded
 uniformly, 60 days, five seeds, the control being the same run with \mskey{mobility.out_radius_person_m} at 0): 15 s more of wall time (10--18 s) and 73\,MB more of peak memory

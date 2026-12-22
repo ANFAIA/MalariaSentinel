@@ -14,7 +14,7 @@ asserts four kinds of fact, and every test says which one it is:
   obey the conservation identity ``adults(d) = adults(d-1) - deaths(d) +
   emerged(d)`` on every day; seeded pupae emerge; the COG snapshot and the
   cohort log agree on the number of adults.
-* **Baseline pins** (E00/E02): facts about the *current* chain, measured
+* **Baseline pins** (E00): facts about the *current* chain, measured
   in Paso 1. They are known failures, not expectations. If the chain changes,
   the pin fails on purpose and whoever changed it updates the pin and the
   catalogue entry in the same commit.
@@ -500,36 +500,6 @@ def test_e02_net_displacement_per_day_is_bounded_by_the_path_budget(tmp_path):
         moved += step
         prev = (r["x_m"], r["y_m"])
     assert moved > 0.0
-
-
-# ----------------------------------------------------------------------------
-# Paso 2d (F2), case A: the mechanism off is the run before the mechanism existed
-# ----------------------------------------------------------------------------
-
-def test_e00_with_the_mobility_off_keeps_the_pre_mobility_parquet_bytes(tmp_path):
-    """REGRESSION (plan individualization-paso-2d, section 4.7). E00 with
-    ``mobility.out_radius_person_m = 0`` writes the same four ``--debug`` Parquet files,
-    byte for byte, as the integration branch before the phase-major flight loop
-    (hashes recorded on that commit; the Parquet bytes depend on the platform, so
-    the file is keyed by it). ``tools/abm_regression.py`` pins the whole output of
-    four larger cases; this is the small catalogue scenario of the plan."""
-    import hashlib
-    import platform
-
-    golden_path = (h.SCENARIOS_DIR.parent / "golden"
-                   / f"e00_mobility_off_{platform.system()}_{platform.machine()}.json".lower())
-    if not golden_path.exists():
-        pytest.skip(f"no recorded hashes for this platform ({golden_path.name})")
-    want = json.loads(golden_path.read_text())["parquet_sha256"]
-    # The golden predates gonotrophic.require_insemination: the reproduction keeps the old
-    # cycle (every meal enters BLOOD_FED), so the bytes are the recorded ones.
-    with h._spec_constants({"mobility.out_radius_person_m": 0.0, "host_seeking.heuristic_mode": "oracle",
-                            "gonotrophic.require_insemination": False},
-                           tmp_path / "constants"):    # no trained q without the mobility
-        (run,) = h.run_scenario("E00", out_root=tmp_path / "out", debug=True)
-    got = {kind: hashlib.sha256(next(run.out_dir.glob(f"*_{kind}.parquet")).read_bytes()).hexdigest()
-           for kind in want}
-    assert got == want
 
 
 # ----------------------------------------------------------------------------
