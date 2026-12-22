@@ -238,10 +238,13 @@ def _collect(out_dir: Path, seed: int) -> dict[str, Any]:
                     "human_attempts": h["attempts"],
                     "human_successful": h["successful"],
                     "human_infectious": h["infectious"],
+                    # every non-human meal (D-F forage, animal jump): all host types but human
+                    "animal_successful": rec["bites"]["animal"]["successful"],
                     "events_by_cell": rec["bites"]["events_by_cell"],
                 })
         obs["bites_by_day"] = bites
         obs["human_bites_total"] = sum(b["human_successful"] for b in bites)
+        obs["animal_bites_total"] = sum(b["animal_successful"] for b in bites)
     obs["eggs_by_day"] = [d.get("n_eggs", 0) for d in daily]
     obs["larvae_by_day"] = [d.get("n_larvae", 0) for d in daily]
     manifest = out_dir / f"{stem}_run_manifest.json"

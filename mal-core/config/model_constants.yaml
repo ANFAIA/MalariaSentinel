@@ -368,6 +368,7 @@ gonotrophic:      # ciclo gonotrófico (gonotrophic_cycle.hpp); fuente única de
   egg_batch_min: 30            # [huevos] cota inferior del lote (solo sorteos positivos; un sorteo de 0 queda en 0)
   egg_batch_max: 170           # [huevos] cota superior del lote
   resting_duration_days: 0.5   # [días] BLOOD_FED→RESTING (redondeo int)
+  require_insemination: true   # [booleano] una hembra sin inseminar que se alimenta vuelve a HOST_SEEKING (sin digestión, sin lote de huevos, sigue picando); falso = todas las hembras entran en BLOOD_FED como antes [EP: base para refinar con los estudios de inseminación]
 
 dispersal:
   wind_migration_prob: 0.05   # [1/día] probabilidad diaria de migración eólica

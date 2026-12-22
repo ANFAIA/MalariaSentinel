@@ -268,6 +268,8 @@ TEST(AnimalMechanism, FemaleWithNoPeopleBitesAnAnimalWithProbabilityOneMinusExpM
     // D-F. 4 000 chickens in a 1 km^2 cell: rho = 0.004 per m^2, lambda = 31.4,
     // so every female finds an animal. No people: no human round, no human meal.
     Rig dense(200, -1.0, 4000.0, 1000.0, 0.6);
+    // Inseminated: the meal starts the cycle (BLOOD_FED). The unmated case is the test below.
+    for (auto& v : dense.sub->soa_mutable().inseminated) v = 1;
     dense.run_day();
     const RoundStats& s = dense.sub->round_stats();
     EXPECT_EQ(s.female_days, 200);
@@ -277,7 +279,7 @@ TEST(AnimalMechanism, FemaleWithNoPeopleBitesAnAnimalWithProbabilityOneMinusExpM
     EXPECT_EQ(s.human_meals, 0);
     EXPECT_EQ(dense.feeds_, 200);
     for (const auto& [uid, host] : dense.meals()) EXPECT_EQ(host, HostType::OTHER) << uid;
-    // The meal puts the female in BLOOD_FED, like a human meal.
+    // The meal puts an inseminated female in BLOOD_FED, like a human meal.
     for (int64_t i = 0; i < dense.sub->soa().n_alive; ++i) {
         EXPECT_EQ(dense.sub->soa().gonotrophic_state[static_cast<size_t>(i)],
                   static_cast<uint8_t>(GonotrophicState::BLOOD_FED));
@@ -292,6 +294,21 @@ TEST(AnimalMechanism, FemaleWithNoPeopleBitesAnAnimalWithProbabilityOneMinusExpM
     const double sd = std::sqrt(n * p * (1.0 - p));
     EXPECT_NEAR(static_cast<double>(sparse.sub->round_stats().df_encounters), n * p, 5.0 * sd + 1.0);
     EXPECT_EQ(sparse.sub->round_stats().df_encounters + sparse.sub->round_stats().df_misses, 2000);
+}
+
+TEST(AnimalMechanism, UnmatedFemaleMealOnAnAnimalReturnsToHostSeeking) {
+    // gonotrophic.require_insemination (default true): the same meal on an unmated female
+    // leaves her HOST_SEEKING with the timer at 0; no BLOOD_FED, no egg maturation.
+    Rig dense(200, -1.0, 4000.0, 1000.0, 0.6);
+    dense.run_day();
+    EXPECT_EQ(dense.feeds_, 200);
+    for (int64_t i = 0; i < dense.sub->soa().n_alive; ++i) {
+        const size_t si = static_cast<size_t>(i);
+        EXPECT_EQ(dense.sub->soa().inseminated[si], 0);
+        EXPECT_EQ(dense.sub->soa().gonotrophic_state[si],
+                  static_cast<uint8_t>(GonotrophicState::HOST_SEEKING));
+        EXPECT_EQ(dense.sub->soa().gonotrophic_timer[si], 0);
+    }
 }
 
 TEST(AnimalMechanism, NoAnimalsNoDfBite) {

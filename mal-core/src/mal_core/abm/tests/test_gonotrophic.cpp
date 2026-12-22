@@ -499,3 +499,38 @@ TEST(MosquitoSubmodelG4, GonotrophicStatsInDailyStats) {
     EXPECT_GE(stats.n_successful_feeds, 0);
     EXPECT_GE(stats.n_ovipositions, 0);
 }
+
+// ---------------------------------------------------------------------------
+// Insemination gates the cycle after a blood meal (gonotrophic.require_insemination)
+// ---------------------------------------------------------------------------
+
+TEST(GonotrophicInsemination, ConfigDefaultIsTrue) {
+    const auto cfg = mal_abm_fast::parse_config_file(
+        mal_abm_fast::resolve_config_path());
+    EXPECT_TRUE(cfg.gonotrophic.require_insemination);
+    mal_abm_fast::GonotrophicParams p;
+    EXPECT_TRUE(p.require_insemination);
+}
+
+TEST(GonotrophicInsemination, UnmatedMealReturnsToHostSeeking) {
+    mal_abm_fast::GonotrophicParams p;
+    p.require_insemination = true;
+    EXPECT_EQ(mal_abm_fast::state_after_blood_meal(false, p),
+              mal_abm_fast::GonotrophicState::HOST_SEEKING);
+}
+
+TEST(GonotrophicInsemination, InseminatedMealStartsTheCycle) {
+    mal_abm_fast::GonotrophicParams p;
+    p.require_insemination = true;
+    EXPECT_EQ(mal_abm_fast::state_after_blood_meal(true, p),
+              mal_abm_fast::GonotrophicState::BLOOD_FED);
+}
+
+TEST(GonotrophicInsemination, ConstantFalseKeepsOldBehaviour) {
+    mal_abm_fast::GonotrophicParams p;
+    p.require_insemination = false;
+    EXPECT_EQ(mal_abm_fast::state_after_blood_meal(false, p),
+              mal_abm_fast::GonotrophicState::BLOOD_FED);
+    EXPECT_EQ(mal_abm_fast::state_after_blood_meal(true, p),
+              mal_abm_fast::GonotrophicState::BLOOD_FED);
+}

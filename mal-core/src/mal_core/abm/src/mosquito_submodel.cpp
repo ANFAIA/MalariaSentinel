@@ -1183,7 +1183,8 @@ void MosquitoSubmodel::cascade_feeding_pass(
     // state change; the volume rule comes with the blood accumulation, decision 7).
     auto feed_animal = [&](size_t si, int32_t row, int32_t col, double x, double y) {
         bite_ledger_.record_attempt(row, col, HostType::OTHER);
-        soa_.gonotrophic_state[si] = static_cast<uint8_t>(GonotrophicState::BLOOD_FED);
+        soa_.gonotrophic_state[si] = static_cast<uint8_t>(
+            state_after_blood_meal(soa_.inseminated[si] != 0, gonotrophic_params_));
         soa_.gonotrophic_timer[si] = 0;
         soa_.feeding_success[si] = 1;
         ++n_feeds;
@@ -1251,7 +1252,8 @@ void MosquitoSubmodel::cascade_feeding_pass(
             const bool was_sus = soa_.vector_state[si] ==
                 static_cast<uint8_t>(VectorTransmissionState::SUSCEPTIBLE);
             bite_ledger_.record_attempt(prow, pcol, HostType::HUMAN);
-            soa_.gonotrophic_state[si] = static_cast<uint8_t>(GonotrophicState::BLOOD_FED);
+            soa_.gonotrophic_state[si] = static_cast<uint8_t>(
+                state_after_blood_meal(soa_.inseminated[si] != 0, gonotrophic_params_));
             soa_.gonotrophic_timer[si] = 0;
             soa_.feeding_success[si] = 1;
             ++n_feeds;
@@ -1566,7 +1568,10 @@ void MosquitoSubmodel::male_swarm_flight_pass(const AOI& aoi, int64_t day_idx) {
     }
 }
 
-// K-8: insemination is recorded; it gates neither oviposition nor biting (Paso 3 is deferred).
+// K-8: insemination is recorded and gates the gonotrophic cycle, not biting. An unmated
+// female that takes a blood meal stays HOST_SEEKING (gonotrophic.require_insemination,
+// state_after_blood_meal): no digestion, no egg lot, and she keeps biting. The first meal after
+// insemination starts the normal cycle. Biting itself is not capped (Paso 3 is deferred).
 //
 // Pairing rules (plan §8.1), with their sources:
 //  - Female monandry: a female is inseminated once. Tripet et al. 2003 (field, Mali): 6 of

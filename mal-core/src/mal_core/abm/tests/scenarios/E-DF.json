@@ -13,7 +13,8 @@
     "y": 1500.0,
     "sex": "FEMALE",
     "state": "HOST_SEEKING",
-    "age_days": 0
+    "age_days": 0,
+    "inseminated": true
   },
   "agents": [],
   "aquatic": [],

@@ -304,6 +304,7 @@ class Gonotrophic(_StrictModel):
     egg_batch_min: int
     egg_batch_max: int
     resting_duration_days: float
+    require_insemination: bool
 
 
 class Dispersal(_StrictModel):

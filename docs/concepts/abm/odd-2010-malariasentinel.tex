@@ -1583,7 +1583,10 @@ $\to$ OVIPOSITION\_SEEKING $\to$ OVIPOSITING $\to$ HOST\_SEEKING.
 \end{center}
 Mating is instantaneous (MATE\_SEEKING lasts one update). The female
 remains in HOST\_SEEKING until the host-seeking submodel gives her a
-blood meal. After feeding, BLOOD\_FED lasts one daily update (the
+blood meal. After feeding, an unmated female (\code{gonotrophic.require\_insemination}, true by
+default) returns at once to HOST\_SEEKING: she does not digest, mature eggs or oviposit, and she
+keeps seeking hosts and biting. Only an inseminated female (the male swarm, Section~\ref{sec:swarm})
+enters BLOOD\_FED at her meal; with the switch false every female does, as before. BLOOD\_FED lasts one daily update (the
 configured \mskey{gonotrophic.resting_duration_days}\,d is rounded down to zero completed days), then RESTING
 lasts one update, and EGG\_MATURING lasts
 $\lceil\mskey{gonotrophic.first_cycle_days}\rceil=\mskey{gonotrophic.first_cycle_days}$ days on the
@@ -1633,6 +1636,7 @@ applies only to a positive draw, so the thermal response, not the floor, sets th
 \code{egg_batch_min} & lower clamp (positive draws only) & eggs & \mskey{gonotrophic.egg_batch_min} & engineering prior \\
 \code{egg_batch_max} & upper clamp & eggs & \mskey{gonotrophic.egg_batch_max} & engineering prior \\
 \code{resting_duration_days} & post-feed rest & d & \mskey{gonotrophic.resting_duration_days} & engineering prior; rounded down, one update \\
+\code{require_insemination} & unmated meal returns to HOST\_SEEKING (boolean) & -- & true (YAML) & engineering prior, a firm base to refine from the mating studies (Gabrieli et al.\ 2014; Dahalan et al.\ 2019; Lounibos et al.\ 1998) \\
 \code{efd_max_eggs_per_day} & EFD scale & eggs female$^{-1}$ d$^{-1}$ & \mskey{thermal.efd_max_eggs_per_day} & calibration scale, not absolute EFD \\
 \code{efd_tmin_c}, \code{efd_tmax_c}, \code{efd_topt_c} & EFD thresholds and optimum & $^\circ$C & \mskey{thermal.efd_tmin_c}, \mskey{thermal.efd_tmax_c}, \mskey{thermal.efd_topt_c} & Mordecai et al.\ (2013) form \\
 \end{longtable}
@@ -2143,8 +2147,9 @@ of the site (\mskey{mating.swarm_capture_radius_m}\,m), by the swarm stimulus of
 falls back to the position inside the disc.
 
 \textbf{What this step does not do.} Insemination is recorded but
-does not gate oviposition or biting (a not-inseminated female may keep biting; the gating belongs to
-the gonotrophic cycle, deferred, and the state \code{MATE\_SEEKING} is not touched). A female that
+gates the gonotrophic cycle after a meal, not biting: a not-inseminated female that feeds returns to
+HOST\_SEEKING (\code{gonotrophic.require\_insemination}, true by default), so she lays no eggs and keeps
+biting; the state \code{MATE\_SEEKING} is not touched. A female that
 The rain
 suppression, the window times and the height of the swarm are keys of the
 configuration that no code reads (reserved, as the plan lists them in the \code{mating:} block). Occupancy is limited only by $K(s)$: there is no site-choice weight and no feedback beyond the capacity.

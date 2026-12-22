@@ -1147,7 +1147,9 @@ E-DF:
     One cell of the synthetic AOI (row 8, column 4) with its animals of
     host_static and no people at all; 800 candidate pools generated in the cell;
     five millimetres of rain every day for fourteen days, so the pools form and
-    fill; one hundred host-seeking females at the centre of the cell. Fixed seed
+    fill; one hundred host-seeking females at the centre of the cell, seeded
+    inseminated (gonotrophic.require_insemination: an unmated female that feeds
+    stays host-seeking and lays nothing, so the cycle needs the seed). Fixed seed
     20262099.
   implies: >-
     A pass means that D-F, the blood meal on an animal, the gonotrophic cycle, the
@@ -1167,7 +1169,8 @@ E-DF:
   executable_today: 'full'
   today: >-
     The hundred females bite animals on the first day, the first clutch (3 743 eggs)
-    appears on day 7 and hatches into 3 449 larvae on day 8
+    appears on day 8 of the run and hatches into 3 443 larvae on day 9; without the
+    seed of insemination the females lay nothing (the rule of the insemination)
   verified_now:
     - "The scenario file expands, generates one hundred females and respects the frozen schema"
     - "GATE: the maximum of eggs and of larvae over the days is greater than zero"

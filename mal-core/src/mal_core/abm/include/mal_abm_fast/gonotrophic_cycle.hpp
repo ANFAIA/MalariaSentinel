@@ -60,6 +60,7 @@ struct GonotrophicParams {
     int32_t egg_batch_min;
     int32_t egg_batch_max;
     float resting_duration_days;  // post-feed rest (BLOOD_FED -> RESTING)
+    bool require_insemination;    // an unmated blood meal does not start the cycle
 
     GonotrophicParams();
 };
@@ -74,6 +75,18 @@ inline GonotrophicParams::GonotrophicParams() {
     egg_batch_min = cfg.egg_batch_min;
     egg_batch_max = cfg.egg_batch_max;
     resting_duration_days = static_cast<float>(cfg.resting_duration_days);
+    require_insemination = cfg.require_insemination;
+}
+
+/// State a female enters at a blood meal (animal or person). With
+/// `require_insemination` an unmated female stays HOST_SEEKING: she does not
+/// digest, mature eggs or oviposit, and keeps seeking hosts. Insemination (the
+/// male swarm, mosquito_submodel.cpp) makes the next meal start the cycle.
+inline GonotrophicState state_after_blood_meal(bool inseminated,
+                                               const GonotrophicParams& params) {
+    return (params.require_insemination && !inseminated)
+        ? GonotrophicState::HOST_SEEKING
+        : GonotrophicState::BLOOD_FED;
 }
 
 /// Advance one female's gonotrophic state by one day.

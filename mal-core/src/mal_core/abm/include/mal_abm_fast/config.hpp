@@ -427,6 +427,10 @@ struct GonotrophicCfg {
     /// Resting time (days, rounded to whole days) between blood feeding and
     /// the start of egg maturation (`gonotrophic.resting_duration_days`).
     double resting_duration_days = 0.0;
+    /// When true (default), a female that takes a blood meal without being
+    /// inseminated stays HOST_SEEKING: no digestion, no egg maturation, no
+    /// oviposition, so she keeps seeking hosts (`gonotrophic.require_insemination`).
+    bool require_insemination = true;
 };
 
 /// Movement of the adult stage: local diffusion, wind-driven migration and

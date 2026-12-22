@@ -315,6 +315,8 @@ namespace mal_abm_fast {
     out["gonotrophic.egg_batch_max"] = cfg.gonotrophic.egg_batch_max;
     out["gonotrophic.resting_duration_days"] =
         cfg.gonotrophic.resting_duration_days;
+    out["gonotrophic.require_insemination"] =
+        cfg.gonotrophic.require_insemination;
     out["mobility.out_radius_person_m"] = cfg.mobility.out_radius_person_m;
     out["mobility.male_fraction_default"] = cfg.mobility.male_fraction_default;
     {

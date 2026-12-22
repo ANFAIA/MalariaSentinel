@@ -358,7 +358,7 @@ limitation must the document state?**
   Each male has `male_females_per_night_max` = 3 slots a night (laboratory sources, Ekechukwu
   & Tripet 2019; [M] in the field); a female takes a slot drawn without replacement, and only
   females become `inseminated` (monandry: Tripet et al. 2003 [P]).
-  Not yet: insemination does not gate oviposition or biting, and the rain suppression, the window times and the swarm height
+  Insemination gates the cycle after a meal (`gonotrophic.require_insemination`): an unmated female that feeds stays host-seeking and lays no eggs. Not yet: the rain suppression, the window times and the swarm height
   are keys that no code reads. The accumulation of males in few sites is measured
   (study E43: 150 days over the Accra test AOI, no monotonic growth, largest swarm under
   about 200 males), not corrected. The default density of 1 marker per km2 is a placeholder:

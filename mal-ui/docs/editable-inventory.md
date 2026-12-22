@@ -83,6 +83,7 @@ en qué tabla están.
 | `gonotrophic.feeding_success_rate` | number | 0.825 | fracción | 0 a 1 (fracción) | PROBING→BLOOD_FED | sí | no | read by the Python pipeline, not by the engine | sí | L47 |
 | `gonotrophic.first_cycle_days` | number | 4.0 | días | — | maduración del primer ciclo (ceil) | sí | sí | — | sí | L47 |
 | `gonotrophic.resting_duration_days` | number | 0.5 | días | — | BLOOD_FED→RESTING (redondeo int) | sí | sí | — | sí | L47 |
+| `gonotrophic.require_insemination` | boolean | true | — | — | una hembra sin inseminar que se alimenta vuelve a HOST_SEEKING (sin lote de huevos) | sí | sí | — | sí | L47 |
 | `habitat_types.dynamics.crop_pluvial` | string | pluvial | categórico | — | cultivo estacional (lluvia) | sí | no | texto: la ABI solo edita números, booleanos y listas de números | sí (solo lectura) | L47 |
 | `habitat_types.dynamics.open_pluvial` | string | pluvial | categórico | — | agua abierta estacional (lluvia) | sí | no | texto: la ABI solo edita números, booleanos y listas de números | sí (solo lectura) | L47 |
 | `habitat_types.dynamics.surface_persistent` | string | persistent | categórico | — | agua superficial permanente | sí | no | texto: la ABI solo edita números, booleanos y listas de números | sí (solo lectura) | L47 |

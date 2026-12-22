@@ -452,9 +452,71 @@ def test_e00_with_the_mobility_off_keeps_the_pre_mobility_parquet_bytes(tmp_path
     if not golden_path.exists():
         pytest.skip(f"no recorded hashes for this platform ({golden_path.name})")
     want = json.loads(golden_path.read_text())["parquet_sha256"]
-    with h._spec_constants({"mobility.out_radius_person_m": 0.0, "host_seeking.heuristic_mode": "oracle"},
+    # The golden predates gonotrophic.require_insemination: the reproduction keeps the old
+    # cycle (every meal enters BLOOD_FED), so the bytes are the recorded ones.
+    with h._spec_constants({"mobility.out_radius_person_m": 0.0, "host_seeking.heuristic_mode": "oracle",
+                            "gonotrophic.require_insemination": False},
                            tmp_path / "constants"):    # no trained q without the mobility
         (run,) = h.run_scenario("E00", out_root=tmp_path / "out", debug=True)
     got = {kind: hashlib.sha256(next(run.out_dir.glob(f"*_{kind}.parquet")).read_bytes()).hexdigest()
            for kind in want}
     assert got == want
+
+
+# ----------------------------------------------------------------------------
+# gonotrophic.require_insemination: an unmated blood meal does not start the cycle
+# ----------------------------------------------------------------------------
+
+def _one_female_on_a_person(sid: str, inseminated: bool, days: int = 10) -> dict:
+    """One host-seeking female and one susceptible person on her cell (no aquatic seed):
+    the inline spec of the insemination rule. Not a catalogue scenario."""
+    agent = {"x": 5200, "y": 5200, "sex": "FEMALE", "state": "HOST_SEEKING", "age_days": 0}
+    if inseminated:
+        agent["inseminated"] = True
+    return {"id": sid, "mode": "gate", "seed": 20261117, "days": days, "agents": [agent],
+            "aquatic": [], "humans": [{"x": 5200, "y": 5200, "state": "SUSCEPTIBLE", "timer": 0}],
+            "livestock": [], "overrides": {}, "expectations": []}
+
+
+def _run_inline(monkeypatch, tmp_path, spec: dict, constants: dict | None = None) -> h.ScenarioRun:
+    monkeypatch.setattr(h, "load_spec", lambda scenario_id, *a, **k: spec)
+    with h._spec_constants(constants, tmp_path / "constants"):
+        (run,) = h.run_scenario(spec["id"], out_root=tmp_path / "out")
+    return run
+
+
+def _cohort_eggs(run: h.ScenarioRun) -> int:
+    cohort = json.loads(next(run.out_dir.glob("*_cohort.json")).read_text())
+    return sum(d["n_eggs"] for d in cohort["daily"])
+
+
+def test_unmated_female_keeps_biting_and_lays_no_egg(monkeypatch, tmp_path):
+    """gonotrophic.require_insemination (default true). An unmated female that feeds goes back
+    to HOST_SEEKING, so she bites again on later nights and no egg lot is ever made."""
+    run = _run_inline(monkeypatch, tmp_path, _one_female_on_a_person("GI-unmated", inseminated=False))
+    bitten_days = [b["day"] for b in run.observed["bites_by_day"]
+                   if b["human_successful"] + b["animal_successful"] > 0]
+    assert len(bitten_days) >= 3
+    assert _cohort_eggs(run) == 0
+
+
+def test_inseminated_female_starts_the_cycle_and_lays(monkeypatch, tmp_path):
+    """An inseminated female enters BLOOD_FED at her meal and runs the cycle to oviposition
+    (E01's setup, with the pools formed by the rain of day 8)."""
+    run = _run_inline(monkeypatch, tmp_path, _one_female_on_a_person("GI-insem", inseminated=True))
+    assert _cohort_eggs(run) > 0
+
+
+def test_switch_false_restores_the_old_cycle(monkeypatch, tmp_path):
+    """With the switch false every meal starts the cycle: after the first meal she rests and matures
+    her eggs, and she bites again only once she is back in HOST_SEEKING after oviposition. The gap
+    between the two bite days is the cycle itself: BLOOD_FED lasts 1 update, RESTING 1, EGG_MATURING
+    4 days on the first cycle (gonotrophic.first_cycle_days, ceil), so the gap is at least 6 days
+    (mosquito_submodel.cpp advance_day G4; gonotrophic_cycle.hpp advance_gonotrophic_one_day)."""
+    run = _run_inline(monkeypatch, tmp_path, _one_female_on_a_person("GI-old", inseminated=False),
+                      constants={"gonotrophic.require_insemination": False})
+    bitten_days = [b["day"] for b in run.observed["bites_by_day"]
+                   if b["human_successful"] + b["animal_successful"] > 0]
+    assert 1 <= len(bitten_days) <= 2
+    if len(bitten_days) == 2:
+        assert bitten_days[1] - bitten_days[0] >= 6

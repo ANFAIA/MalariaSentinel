@@ -1122,6 +1122,9 @@ ModelConfig parse_config_file(const std::string& path) {
     cfg.gonotrophic.resting_duration_days = L.num(
         L.key(gon, "gonotrophic", "resting_duration_days"),
         "gonotrophic.resting_duration_days");
+    cfg.gonotrophic.require_insemination = L.boolean(
+        L.key(gon, "gonotrophic", "require_insemination"),
+        "gonotrophic.require_insemination");
 
     // -- mobility (plan individualization-paso-2d, section 4.4) --------------
     // Phase order DAY, EVENING, NIGHT, DAWN; sex order female, male.

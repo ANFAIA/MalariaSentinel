@@ -158,6 +158,10 @@ export const CONSTANT_META: Record<string, { unit: string; description: string; 
   "unit": "días",
   "description": "maduración del primer ciclo (ceil)"
  },
+ "gonotrophic.require_insemination": {
+  "unit": "booleano",
+  "description": "una hembra sin inseminar que se alimenta vuelve a HOST_SEEKING (sin digestión, sin lote de huevos, sigue picando)"
+ },
  "gonotrophic.resting_duration_days": {
   "unit": "días",
   "description": "BLOOD_FED→RESTING (redondeo int)"
