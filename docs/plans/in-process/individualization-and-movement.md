@@ -2469,7 +2469,6 @@ versionados: hoy **no existe**.
 | `agents` | list[`AgentSpec`] | — | sí (puede estar vacía) | mosquitos a sembrar |
 | `aquatic` | list[`AquaticSpec`] | — | no (por defecto `[]`) | cohortas acuáticas a sembrar |
 | `humans` | list[`HumanSpec`] | — | no (por defecto `[]`) | personas con posición y estado |
-| `livestock` | list[`LivestockSpec`] | — | no (por defecto `[]`) | animales (bovino/caprino/ovino) |
 | `overrides` | map[string → number] | según la clave | no | claves de `model_constants.yaml` que el escenario sobreescribe (bandas de sensibilidad) |
 | `variants` | list[map] | — | no (por defecto `[]`) | **variantes de un mismo escenario** (sólo E10): cada elemento declara los mismos campos del `ScenarioSpec` raíz más sus `overrides` y sus `expectations` propios; el arnés ejecuta **una variante por elemento**, con la misma semilla, y compara cada una con su propia banda |
 | `expectations` | list[`Expectation`] | — | **obligatoria si `mode` = `gate`** | resultado esperado y tolerancia pre-registrada |
@@ -3499,7 +3498,7 @@ se publica en el documento ABM, apéndice «Scenario harness», generada por
     sitios de enjambre y `swarm_site_id` (E13–E17), ITN (E16) ni machos estériles (E17):
     cada paso amplía el esquema que necesita.
 *   `cell_id` de las cohortes acuáticas se valida en el motor (`engine.cpp`), sin test
-    unitario. `mode`, `humans[].state` y `livestock[].species` no validan el tipo antes de
+    unitario. `mode` y `humans[].state` no validan el tipo antes de
     leer (lanzan `type_error` en vez del error con ruta).
 *   Los GIF de escenario son los del visualizador actual (1 fotograma por día) y no
     prueban nada: ver §15.1.2.

@@ -7,8 +7,9 @@ E00:
     is tested.
   setup: >-
     One host-seeking female adult of age zero, seeded at (2500, 2500) m, with no
-    humans, no seeded aquatic cohorts (aquatic: []) and no livestock. The AOI's
-    breeding-pool slots stay dry: no rain falls on the one day of the run, so no
+    humans and no seeded aquatic cohorts (aquatic: []). Animals are not seeded; the
+    AOI's host layer has animals in every cell, so a female can find and bite one.
+    The AOI's breeding-pool slots stay dry: no rain falls on the one day of the run, so no
     pool forms. The run lasts one day. The
     scenario is the first step of the harness, so it also checks that the
     manifest declares exactly one scenario key.
@@ -229,8 +230,9 @@ E03:
     One host-seeking female adult of age zero at (4500, 4500) m, uninseminated, with no
     males. Three susceptible people within 100 m of her, her carbon dioxide activation
     band, so a human bite is possible. No config overrides block any host: she may bite a
-    person or an animal of her cell. No seeded aquatic cohorts (aquatic: []) and no
-    livestock. The AOI's breeding-pool slots are dry until it rains, and no female lays in
+    person or an animal of her cell. No seeded aquatic cohorts (aquatic: []). Animals are
+    not seeded; the AOI's host layer has animals in every cell, so the female can find and
+    bite one. The AOI's breeding-pool slots are dry until it rains, and no female lays in
     the run, so the rain does not change the result. The run lasts ten days. The pinned
     seed is 20261102.
   implies: >-

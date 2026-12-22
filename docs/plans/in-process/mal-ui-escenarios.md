@@ -32,7 +32,7 @@ La pestaña «Scenarios» de la app tiene que:
 
 - `catalog.yaml` tiene 32 claves de primer nivel. Cada entrada trae `title`, `purpose`, `setup`, `implies`, `expected`,
   `closes`, `today`, y además `verified_now`, `executable_today` y `gif`. Cada JSON trae `id`, `mode`, `seed`, `days`, `agents`,
-  `aquatic`, `humans`, `livestock`, `overrides` y `expectations` (la lista de comprobaciones del escenario, a veces vacía).
+  `aquatic`, `humans`, `overrides` y `expectations` (la lista de comprobaciones del escenario, a veces vacía).
 - Los tests asociados a escenarios están en `mal-core/src/mal_core/abm/tests/`: `test_scenarios.py`, `test_bite_scenarios.py`,
   `test_pool_scenarios.py`. Se asocian por id (sección 4.1). No son entradas de la pestaña; son comprobaciones dentro de una.
 - El visualizador es `mount(doc, root, backend)` de `frontend/src/ui.ts`, que depende solo de la interfaz `Backend`
