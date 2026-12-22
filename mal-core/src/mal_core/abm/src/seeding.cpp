@@ -478,9 +478,17 @@ ScenarioSpec load_scenario_spec(const std::string& path) {
 }
 
 ScenarioSpec parse_scenario_spec(const nlohmann::json& root, const std::string& path) {
+    // The livestock key was removed (it was never seeded). Animals are not
+    // individuals of a spec: they are a per-cell density of the AOI host layer.
+    // Named here, so an old spec gets a reason and not just "unknown key".
+    if (root.is_object() && root.contains("livestock")) {
+        scenario_fail(path, "$.livestock",
+                      "removed key: a scenario does not seed animals; the AOI host layer "
+                      "gives animals to every cell. Delete this key.");
+    }
     check_keys(root,
                {"id", "mode", "seed", "days", "agents", "aquatic", "humans",
-                "livestock", "overrides", "variants", "expectations",
+                "overrides", "variants", "expectations",
                 // pool route (plan charcas-individuales, DIP section 2)
                 "pools", "z_fixed", "rain_series_mm", "rain_sample", "salinity_psu",
                 "females", "observe_from_day",
@@ -614,20 +622,6 @@ ScenarioSpec parse_scenario_spec(const nlohmann::json& root, const std::string& 
             }
             hu.timer_days = optional_number(h, "timer", 0.0, path, where);
             spec.humans.push_back(hu);
-        }
-    }
-
-    // -- livestock (declared now, seeded later) ----------------------------
-    if (root.contains("livestock")) {
-        for (size_t i = 0; i < root.at("livestock").size(); ++i) {
-            const std::string where = "$.livestock[" + std::to_string(i) + "]";
-            const Json& l = root.at("livestock")[i];
-            check_keys(l, {"x", "y", "species"}, path, where);
-            ScenarioLivestock ls;
-            ls.x = number_field(l, "x", path, where);
-            ls.y = number_field(l, "y", path, where);
-            if (l.contains("species")) ls.species = l.at("species").get<std::string>();
-            spec.livestock.push_back(ls);
         }
     }
 

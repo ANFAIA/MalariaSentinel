@@ -111,13 +111,6 @@ struct ScenarioHuman {
     double timer_days = 0.0;
 };
 
-// Livestock individual. Declared and validated here; seeded by a later step.
-struct ScenarioLivestock {
-    double x = 0.0;
-    double y = 0.0;
-    std::string species = "cattle";
-};
-
 struct ScenarioSpec {
     std::string id;
     std::string mode = "report";      // "gate" | "report"
@@ -126,7 +119,6 @@ struct ScenarioSpec {
     std::vector<ScenarioAgent> agents;
     std::vector<ScenarioAquatic> aquatic;
     std::vector<ScenarioHuman> humans;
-    std::vector<ScenarioLivestock> livestock;
     std::map<std::string, double> overrides;   // cascade keys, applied by the engine (Paso 5)
 
     // -- Male layer (plan §8, Paso 8). `swarm_sites`: the explicit swarm sites of

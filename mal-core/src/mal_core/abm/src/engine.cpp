@@ -87,11 +87,6 @@ void Engine::seed_scenario_population_(const SeedingConfig& cfg, uint64_t sub_se
     std::cout << "Engine: SCENARIO '" << spec.id << "' seeded "
               << spec.agents.size() << " agents and " << spec.aquatic.size()
               << " aquatic cohorts (pools)\n";
-    if (!spec.livestock.empty()) {
-        std::cout << "Engine: SCENARIO '" << spec.id << "' declares "
-                  << spec.livestock.size()
-                  << " livestock; not seeded yet (livestock: Paso 2c)\n";
-    }
 }
 
 // Individual people + perception cascade wiring. Without a scenario the default

@@ -257,7 +257,6 @@ TEST(ScenarioSeeding, LoadsEveryField) {
              "development": 0.25, "count": 120}
         ],
         "humans": [{"x": 1.0, "y": 2.0, "state": "INFECTIOUS", "timer": 3.5}],
-        "livestock": [{"x": 4.0, "y": 5.0, "species": "goat"}],
         "overrides": {},
         "variants": [],
         "expectations": {"anything": true}
@@ -295,9 +294,6 @@ TEST(ScenarioSeeding, LoadsEveryField) {
     EXPECT_EQ(s.humans[0].state, "INFECTIOUS");
     EXPECT_DOUBLE_EQ(s.humans[0].timer_days, 3.5);
 
-    ASSERT_EQ(s.livestock.size(), 1u);
-    EXPECT_EQ(s.livestock[0].species, "goat");
-
     EXPECT_TRUE(s.overrides.empty());
 }
 
@@ -311,7 +307,6 @@ TEST(ScenarioSeeding, MinimalDocumentTakesDefaults) {
     EXPECT_TRUE(s.agents.empty());
     EXPECT_TRUE(s.aquatic.empty());
     EXPECT_TRUE(s.humans.empty());
-    EXPECT_TRUE(s.livestock.empty());
 }
 
 TEST(ScenarioSeeding, FullRangeSeedIsAccepted) {
@@ -471,6 +466,14 @@ TEST(ScenarioSeeding, CascadeOverridesAreParsed) {
         R"({"id":"s","seed":1,"days":1,"agents":[],"overrides":{"olfactory_radius_m":30,"co2_activation_radius_m":50}})"));
     ASSERT_EQ(s.overrides.size(), 2u);
     EXPECT_DOUBLE_EQ(s.overrides.at("olfactory_radius_m"), 30.0);
+}
+
+TEST(ScenarioSeeding, RemovedLivestockKeyIsRejectedByName) {
+    const std::string msg = load_error("livestock_removed",
+        R"({"id":"s","seed":1,"days":1,"agents":[],"livestock":[]})");
+    EXPECT_NE(msg.find("$.livestock"), std::string::npos) << msg;
+    EXPECT_NE(msg.find("removed key"), std::string::npos) << msg;
+    EXPECT_EQ(msg.find("unknown key"), std::string::npos) << msg;
 }
 
 TEST(ScenarioSeeding, AgentsArrayIsRequired) {
