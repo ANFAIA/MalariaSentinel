@@ -6,7 +6,7 @@
       "id": "E00",
       "title": "Minimum harness case: one seeded female",
       "description": "Checks the scenario harness itself with the smallest possible world: one seeded female adult, one day, and no biology. It answers whether a seeded individual is placed, counted and kept by the chain before any behaviour is tested.",
-      "setup": "One host-seeking female adult of age zero, seeded at (2500, 2500) m, with no humans, no seeded aquatic cohorts (aquatic: []) and no livestock. The AOI's breeding-pool slots stay dry: no rain falls on the one day of the run, so no pool forms. The run lasts one day. The scenario is the first step of the harness, so it also checks that the manifest declares exactly one scenario key.",
+      "setup": "One host-seeking female adult of age zero, seeded at (2500, 2500) m, with no humans and no seeded aquatic cohorts (aquatic: []). Animals are not seeded; the AOI's host layer has animals in every cell, so a female can find and bite one. The AOI's breeding-pool slots stay dry: no rain falls on the one day of the run, so no pool forms. The run lasts one day. The scenario is the first step of the harness, so it also checks that the manifest declares exactly one scenario key.",
       "implies": "If the seeded female is not where it was seeded, or the day-0 count differs from the seeded count, the harness is not reproducing its inputs and no later result can be trusted. A pass says only that seeding and the manifest route are faithful; it says nothing about movement or biology.",
       "expected": "Cell, sex and state after one day match the seeded values (she moves within her cell, so the metres are not pinned). These are verifiable by construction, not from a biological band. The manifest declares exactly one scenario key, scenario:E00. This is a gate that closes Step 0 (harness and manifest route), with no tolerance band.",
       "closes": "Step 0",
@@ -20,7 +20,6 @@
       "seeded": {
         "mosquitoes": 1,
         "people": 0,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -128,7 +127,6 @@
       "seeded": {
         "mosquitoes": 1,
         "people": 1,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -220,7 +218,6 @@
       "seeded": {
         "mosquitoes": 1,
         "people": 1,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -312,7 +309,6 @@
       "seeded": {
         "mosquitoes": 1,
         "people": 1,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -374,7 +370,7 @@
       "id": "E03",
       "title": "Uninseminated female keeps biting",
       "description": "Checks that a female who has not been inseminated does not stop host-seeking after a blood meal. She goes back to host-seeking without starting a gonotrophic cycle and makes no egg lot, so over several days she bites many times. It is the gate of the insemination rule (gonotrophic.require_insemination).",
-      "setup": "One host-seeking female adult of age zero at (4500, 4500) m, uninseminated, with no males. Three susceptible people within 100 m of her, her carbon dioxide activation band, so a human bite is possible. No config overrides block any host: she may bite a person or an animal of her cell. No seeded aquatic cohorts (aquatic: []) and no livestock. The AOI's breeding-pool slots are dry until it rains, and no female lays in the run, so the rain does not change the result. The run lasts ten days. The pinned seed is 20261102.",
+      "setup": "One host-seeking female adult of age zero at (4500, 4500) m, uninseminated, with no males. Three susceptible people within 100 m of her, her carbon dioxide activation band, so a human bite is possible. No config overrides block any host: she may bite a person or an animal of her cell. No seeded aquatic cohorts (aquatic: []). Animals are not seeded; the AOI's host layer has animals in every cell, so the female can find and bite one. The AOI's breeding-pool slots are dry until it rains, and no female lays in the run, so the rain does not change the result. The run lasts ten days. The pinned seed is 20261102.",
       "implies": "If an unmated meal started the cycle, the female would rest and mature eggs, stop biting for days, and bite on too few days; the gate would fail. A pass means the rule holds in the engine: she keeps host-seeking after each meal, makes no egg lot, and is still uninseminated when the run ends. It is not a claim about how often a field female bites.",
       "expected": "Gate. Bites of any kind (on a person or an animal of her cell) on at least three of the ten days. She is never in BLOOD_FED, RESTING, EGG_MATURING or GRAVID in the debug agents file, and the cohort log shows no egg lot from her. She is alive on every day from the starvation day to the last day, the starvation day being host_seeking.starvation_days read from the configuration: every bite resets her starvation counter. She is still uninseminated on the last day. Which host she bites is not asserted, because people move with the daily mobility. Pinned seed 20261102, the lowest seed of 20261101 to 20261200 that gives this outcome. If it stops giving it, run mal-core/src/mal_core/abm/tests/scenarios/repin_seeds.py E03 --outcome bites_on_3_days_alive; do not edit the seed by hand.",
       "closes": "Step 3",
@@ -388,7 +384,6 @@
       "seeded": {
         "mosquitoes": 1,
         "people": 3,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -464,7 +459,6 @@
       "seeded": {
         "mosquitoes": 1,
         "people": 1,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -508,7 +502,6 @@
       "seeded": {
         "mosquitoes": 2,
         "people": 1,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -552,7 +545,6 @@
       "seeded": {
         "mosquitoes": 1,
         "people": 1,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -580,23 +572,22 @@
     },
     {
       "id": "E07",
-      "title": "Breeding site beats the host",
-      "description": "Two assertions in one scenario. Assertion A: an emerging adult appears at the position of its mother cohort, not at the centre of the cell. Assertion B: a gravid female chooses the breeding habitat, not the host, when both are on offer. Assertion B needs a gravid female, which the JSON does not seed yet.",
-      "setup": "One host-seeking female, a nearly emerged pupal cohort with high development a short distance from her, and one person far beyond her reach. The layout puts the breeding site nearer than the host, so the choice is between them.",
-      "implies": "For A, emergence at the cell centre would leak the cell scale into the individual and lose the mother's location. For B, a female that goes to the person ignores the habitat signal, and biting is then driven by proximity rather than by the oviposition choice. Either failure would misplace the transmission the model reports.",
-      "expected": "Gate with two assertions. A, closing Step 7: the emergence location equals the mother position, not the cell centre. B, closing Step 9: the oviposition site is the habitat site, not the host. Oviposition in natal habitat is not modelled (section 16.1), so B is about choosing habitat over host, not about the natal site. With the pool route on (wave W2) the breeding site is an explicit pool 40 m from the female, inside the 70 m perception radius, and assertion A also requires the adults to emerge at the position of that pool; the legacy file is unchanged.",
-      "closes": "Step 7 and Step 9",
-      "executable_today": "seeding-only",
-      "today": "Not meaningful yet: depends on Step 7 (emergence at the mother position) and Step 9 (oviposition site choice).",
+      "title": "Adults born at the pool; the gravid female lays",
+      "description": "Two assertions in one scenario. Assertion A: an adult that emerges from a breeding pool appears at the position of that pool, where the eggs of its cohort were laid, not at the position of a female and not at the centre of the cell. Assertion B: a gravid, inseminated female looks for an oviposition site, lays in the pool within her perception radius, and takes no blood meal before she lays.",
+      "setup": "Two females at (4800, 5200) m, 40 m west of an open breeding pool at (4840, 5200) m: one host-seeking female and one gravid female, inseminated, in state GRAVID. The pool holds 20 pupae at development 0.9. One susceptible person at (6800, 5200) m, 2 000 m east of the females, beyond the reach of both. The run lasts ten days with the pinned seed 20261117. Animals are not seeded; the host layer of the AOI holds animals in every cell, and the host-seeking female takes animal meals.",
+      "implies": "For A, emergence at a female's position or at the cell centre would place the new adults where their cohort never was: the eggs were laid in the pool and the pupae developed there, so the pool is the only place the individual can be born. For B, a gravid female that bites before she lays would not be looking for the oviposition site, and the laying would depend on her feeding. Either failure would misplace the mosquitoes and the transmission the model reports.",
+      "expected": "Gate with two assertions. A, closing Step 7: every adult that was not seeded first appears within 1 m of the pool position (4840, 5200) m. The pool is 40 m from both females, and the test checks that gap first, so a birth at a female's position fails. B, closing Step 9: the gravid female lays in the pool within the ten days (the pool holds eggs on that day), and she takes no blood meal on any day before that lay. Not asserted: a choice between the pool and a host within reach. The person is out of reach, and a female seeking an oviposition site takes no meal at all, so the engine has no weighed choice between the two; the scenario does not measure one.",
+      "closes": "Step 7 and Step 9 (B without a host in reach, see today)",
+      "executable_today": "full",
+      "today": "Both assertions are measured on the default route. A: with seed 20261117 every new adult in the first-day records (15 of them) sits on the pool position, 0.0 m from it, and 40 m from the host-seeking female's starting point. B: the gravid female explores on the first day without a meal, lays in the pool on the second day (the pool holds eggs that day), and then takes an animal meal on that same day, after the lay, because the engine runs the lay before the host search of the day. Over the seeds 20261101 to 20261200 she lays in the window in 69 of the 100 seeds, and no seed has a bite before the lay; in the other 31 she never lays in the window. The choice between the pool and a host is not measured: the person is 2 000 m away.",
       "mode": "gate",
       "seed": 20261117,
       "days": 10,
       "variant": null,
       "variants": [],
       "seeded": {
-        "mosquitoes": 1,
+        "mosquitoes": 2,
         "people": 1,
-        "livestock": 0,
         "aquatic": 20
       },
       "paper_refs": [],
@@ -635,7 +626,7 @@
         {
           "source": "test",
           "name": "test_e07_adults_emerge_at_the_pool_position",
-          "asserts": "GATE (E07, emergence at the pool). The pool is 40 m from the female, inside r_p = 70 m; every adult that was not seeded first appears at the pool's position, not at the cell centre (the expectation of the scenario, checked on the --debug agents file).",
+          "asserts": "GATE (E07, assertion A: emergence at the breeding site). Every adult that was not seeded first appears at the position of the pool where its cohort developed, within 1 m: the pool (4840, 5200) m, not the position of a female (4800, 5200) m, which is 40 m away, and not the centre of the 1 km cell. The gap between the pool and the host-seeking female is checked first, so the 1 m tolerance tells the two positions apart. Read from the --debug agents file.",
           "file": "test_scenarios.py",
           "variant": null,
           "node_id": "test_scenarios.py::test_e07_adults_emerge_at_the_pool_position"
@@ -643,18 +634,26 @@
         {
           "source": "test",
           "name": "test_e07_emergence_is_observable_through_the_state_api_without_debug",
-          "asserts": "GATE (E07 through the state API). The emergence positions need no ``--debug``: the run is driven through the API, which reads them from the engine; same expectation.",
+          "asserts": "GATE (E07, assertion A through the state API). The emergence positions need no ``--debug``: the run is driven through the API, which reads the first position of each new adult from the engine. Same assertion: every new adult is at the pool, 40 m from the female.",
           "file": "test_scenarios.py",
           "variant": null,
           "node_id": "test_scenarios.py::test_e07_emergence_is_observable_through_the_state_api_without_debug"
         },
         {
           "source": "test",
-          "name": "test_e07_pool_route_puts_the_pool_within_70_m_of_the_female",
+          "name": "test_e07_gravid_female_lays_at_the_pool_before_any_blood_meal",
+          "asserts": "GATE (E07, assertion B: the oviposition site). The seeded gravid, inseminated female (agent 1) searches for a site within her perception radius. The gate needs three things: she lays in the breeding pool within the window (the first day her target pool is the pool, and the pool receives eggs that day); and she takes no blood meal on any day before that lay (she is OVIPOSITION_SEEKING or GRAVID until then, and those states take no meal: mosquito_submodel.cpp, the G4 loop, then the cascade pass). The bites of the lay day itself are not part of the gate: the engine lays before the cascade pass of the same day, so a bite on that day comes after the lay. Read from the --debug agents and bites files.",
+          "file": "test_scenarios.py",
+          "variant": null,
+          "node_id": "test_scenarios.py::test_e07_gravid_female_lays_at_the_pool_before_any_blood_meal"
+        },
+        {
+          "source": "test",
+          "name": "test_e07_pool_route_puts_the_pool_within_70_m_of_the_females",
           "asserts": "",
           "file": "test_pool_scenarios.py",
           "variant": null,
-          "node_id": "test_pool_scenarios.py::test_e07_pool_route_puts_the_pool_within_70_m_of_the_female"
+          "node_id": "test_pool_scenarios.py::test_e07_pool_route_puts_the_pool_within_70_m_of_the_females"
         }
       ],
       "status": "not run",
@@ -679,7 +678,6 @@
       "seeded": {
         "mosquitoes": 2,
         "people": 2,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -723,7 +721,6 @@
       "seeded": {
         "mosquitoes": 1,
         "people": 3,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -785,7 +782,6 @@
       "seeded": {
         "mosquitoes": 1,
         "people": 1,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -829,7 +825,6 @@
       "seeded": {
         "mosquitoes": 1,
         "people": 1,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -873,7 +868,6 @@
       "seeded": {
         "mosquitoes": 20,
         "people": 5,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -917,7 +911,6 @@
       "seeded": {
         "mosquitoes": 200,
         "people": 0,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [
@@ -995,7 +988,6 @@
       "seeded": {
         "mosquitoes": 21,
         "people": 0,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -1039,7 +1031,6 @@
       "seeded": {
         "mosquitoes": 100,
         "people": 0,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -1091,7 +1082,6 @@
       "seeded": {
         "mosquitoes": 100,
         "people": 0,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -1135,7 +1125,6 @@
       "seeded": {
         "mosquitoes": 100,
         "people": 0,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -1179,7 +1168,6 @@
       "seeded": {
         "mosquitoes": 1,
         "people": 1,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -1231,7 +1219,6 @@
       "seeded": {
         "mosquitoes": 1,
         "people": 1,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -1297,7 +1284,6 @@
       "seeded": {
         "mosquitoes": 0,
         "people": 0,
-        "livestock": 0,
         "aquatic": 32
       },
       "paper_refs": [
@@ -1407,7 +1393,6 @@
       "seeded": {
         "mosquitoes": 0,
         "people": 0,
-        "livestock": 0,
         "aquatic": 160
       },
       "paper_refs": [
@@ -1509,7 +1494,6 @@
       "seeded": {
         "mosquitoes": 0,
         "people": 0,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -1602,7 +1586,6 @@
       "seeded": {
         "mosquitoes": 0,
         "people": 0,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [
@@ -1698,7 +1681,6 @@
       "seeded": {
         "mosquitoes": 1,
         "people": 0,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -1795,7 +1777,6 @@
       "seeded": {
         "mosquitoes": 1,
         "people": 0,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -1894,7 +1875,6 @@
       "seeded": {
         "mosquitoes": 1000,
         "people": 0,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -1998,7 +1978,6 @@
       "seeded": {
         "mosquitoes": 1000,
         "people": 3,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [
@@ -2148,7 +2127,6 @@
       "seeded": {
         "mosquitoes": 100,
         "people": 0,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -2221,7 +2199,6 @@
       "seeded": {
         "mosquitoes": 10000,
         "people": 1,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [],
@@ -2329,7 +2306,6 @@
       "seeded": {
         "mosquitoes": 400,
         "people": 3,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [
@@ -2396,7 +2372,6 @@
       "seeded": {
         "mosquitoes": 450,
         "people": 20,
-        "livestock": 0,
         "aquatic": 0
       },
       "paper_refs": [
