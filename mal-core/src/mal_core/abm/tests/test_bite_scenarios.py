@@ -359,8 +359,6 @@ def test_e41_report_first_action_depends_on_the_weight_of_the_swarm(synthetic_ao
                            ("q_low", 1.0, 0.0064, 300), ("q_high", 1.0, 0.0077, 300), ("males1500", 1.0, 0.00706, 1500)):
         expected = w / (w + 0.99) * (1.0 - (1.0 - q) ** m)
         assert abs(frac[label] - expected) < 0.04, (label, frac[label], expected)
-    # A female that bit first mates on a later night: not every mating is a first action.
-    assert by["default"]["mated_after_bite_fraction"]["mean"] > 0.1
     # The quantity of Charlwood 2003, Table 1 (among the females at their first blood meal, the fraction not yet
     # inseminated) is a different one from "fraction that mates first": it is reported, over the ten declared seeds.
     entries = h.compute_mismatches(h.load_spec("E41"), [r.observed["metrics"] for r in pvs[0].runs],

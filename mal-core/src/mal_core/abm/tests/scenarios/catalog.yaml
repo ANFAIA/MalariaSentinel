@@ -1155,14 +1155,14 @@ E41:
     The report gives the mean over ten seeds and its difference from 0.49. The
     fraction of females that mate before biting is a different quantity and is not
     compared with it. Asserted: the fraction that mates first grows with the swarm
-    weight and follows its closed form, and some mated females had bitten first.
+    weight and follows its closed form.
   closes: 'none'
   executable_today: 'full'
   today: >-
     The mismatch with 0.49 is reported on every run.
   verified_now:
     - "The scenario expands into six variants"
-    - "REPORT: the first action of every female is classified; the fraction that mates first follows the closed form within 0.04, grows with the swarm weight, levels off with more males, and the females that bit first mate on a later night"
+    - "REPORT: the first action of every female is classified; the fraction that mates first follows the closed form within 0.04, grows with the swarm weight and levels off with more males; the fraction not yet inseminated at the first blood meal is reported against the paper"
   gif: >-
     The standard transmission animation. For E41 look for the females leaving the common
     point towards the house or the swarm marker, and for the ones that come back to the
