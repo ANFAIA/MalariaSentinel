@@ -6,8 +6,10 @@ E00:
     individual is placed, counted and kept by the chain before any behaviour
     is tested.
   setup: >-
-    One host-seeking female adult of age zero, seeded at a known position, with
-    no humans, no aquatic habitat and no livestock. The run lasts one day. The
+    One host-seeking female adult of age zero, seeded at (2500, 2500) m, with no
+    humans, no seeded aquatic cohorts (aquatic: []) and no livestock. The AOI's
+    breeding-pool slots stay dry: no rain falls on the one day of the run, so no
+    pool forms. The run lasts one day. The
     scenario is the first step of the harness, so it also checks that the
     manifest declares exactly one scenario key.
   implies: >-
@@ -16,17 +18,19 @@ E00:
     result can be trusted. A pass says only that seeding and the manifest route
     are faithful; it says nothing about movement or biology.
   expected: >-
-    Position, sex and state after one day match the seeded values. These are
-    verifiable by construction, not from a biological band. The manifest declares
+    Cell, sex and state after one day match the seeded values (she moves within
+    her cell, so the metres are not pinned). These are verifiable by construction,
+    not from a biological band. The manifest declares
     exactly one scenario key, scenario:E00. This is a gate that closes Step 0
     (harness and manifest route), with no tolerance band.
   closes: 'Step 0'
   executable_today: 'full'
   today: >-
     The current chain keeps the single adult in its seeded cell for the whole run
-    and records one successful human bite on day 1 and none afterwards; the bite
-    is drawn against the cell-aggregated human population (about 127,000 people),
-    not against the seeded person
+    and records one successful bite on day 1, on an animal (host OTHER) in the same
+    cell. No human is seeded, the humans output is empty and there are no human
+    attempts: the female has no human round, so her meal is the animal bite of the
+    no-human rule (D-F)
   verified_now:
     - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
     - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
@@ -37,8 +41,8 @@ E00:
     neutral grey, a one-cell scale bar, people as 1-pixel dots coloured by
     SEIR state, mosquitoes as circles (female filled, male hollow) with a
     polyline of their daily positions, bites as point events, and a red ring
-    on infected agents. For E00 the single female is one filled circle at
-    its seeded position and stays inside its cell; there are no people. One
+    on infected agents. For E00 the single female is one filled circle inside
+    its seeded cell; there are no people. One
     frame, because the run lasts one day. Position, sex and state in detail
     are in the debug agents file (Step 2b).
 
@@ -53,8 +57,8 @@ E01A:
   setup: >-
     One host-seeking female adult at (5200, 5200) m and one susceptible person at
     (5400, 5200) m, 200 m east of her. No seeded aquatic cohorts (aquatic: []); the
-    AOI has breeding-pool slots that stay dry until rain (in the synthetic AOI, rain
-    falls on June 2, 4, 7 and 8, 2024, and the pools fill then). The run lasts ten
+    AOI has breeding-pool slots that stay dry until rain (the pools fill with the
+    rain of run day 8, about 7.8 mm area mean). The run lasts ten
     days. The pinned seed is 20261102.
   implies: >-
     A pass means the cascade does not invent a contact: a person beyond the activation
@@ -107,8 +111,8 @@ E01B:
     One host-seeking female adult at (5200, 5200) m and one susceptible person at
     (5400, 5200) m, 200 m east of her; the same geometry as E01A. No seeded aquatic
     cohorts (aquatic: []); the AOI has breeding-pool slots that stay dry until rain
-    (in the synthetic AOI, rain falls on June 2, 4, 7 and 8, 2024, and the pools fill
-    then). The run lasts ten days. The pinned seed is 20261118.
+    (the pools fill with the rain of run day 8, about 7.8 mm area mean). The run
+    lasts ten days. The pinned seed is 20261118.
   implies: >-
     A pass means a female with no cue finds a person 200 m away by a random flight
     within ten days, and that the bite is on the seeded person (the individual bite
@@ -163,10 +167,10 @@ E02:
     scenario's config_overrides: species.coluzzii.p_animal = 0.0 and
     host_seeking.animal_search_radius_m = 0.001 m (the smallest value the validator
     accepts). So she has no meal of any kind. No aquatic cohorts are seeded
-    (aquatic: []); the AOI has breeding-pool slots, which are formed by rain but
-    stay empty because no female lays eggs in the run. June rain falls on 4 of the
-    10 days of the AOI climate (2, 4, 7 and 8 June, area mean), and it changes
-    nothing here. The run lasts ten days.
+    (aquatic: []). The AOI's breeding-pool slots fill with the rain of run day 8
+    only (about 7.8 mm, area mean), and no female lays in the run. She has starved
+    by day 7, before that rain, so the rain changes nothing here. The run lasts
+    ten days.
   implies: >-
     The movement bounds say the movement law cannot produce a trajectory longer
     than the daily flight budget, nor a net shift beyond the exploration disc, so
@@ -223,8 +227,9 @@ E03:
     cell-level count. It is the first test of the multi-bite ledger.
   setup: >-
     A cluster of host-seeking females with a few susceptible people placed among
-    them, so that contacts occur in several places during the run, in an area with
-    no aquatic habitat. The design freezes the probing success rate so that the
+    them, so that contacts occur in several places during the run, in an AOI whose
+    breeding-pool slots fill with the rain of run day 8 (no cohorts seeded). The
+    design freezes the probing success rate so that the
     expected count is a closed-form product. The JSON does not yet carry that
     override (its overrides are empty); the field enters with Step 3.
   implies: >-
@@ -582,9 +587,10 @@ E12:
     band is the published data, not a parameter of the scenario.
   setup: >-
     A group of host-seeking females in one cell, with a few persons nearby, run
-    for thirty days. The environment has a burst of rain followed by a long dry
-    spell, set in the climate input rather than in the scenario file. The cell has
-    no eligible breeding site during the dry spell, so fed females cannot lay.
+    for thirty days. The climate input rains on days 8 and 24 only (set in the climate
+    input rather than in the scenario file). The pool slots dry out gradually (about
+    78 percent wet on day 9 and 5 percent on day 23), so the dry spell does not remove
+    all breeding sites. The females are seeded uninseminated, so none lays in the run.
   implies: >-
     If too few females arrest, dry-season egg production and population are too
     high and the seasonal dip the data show is missing. If too many arrest, the

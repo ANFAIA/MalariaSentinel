@@ -2884,7 +2884,7 @@ criterio es una banda que se revisa, no un fallo de CI.
 | Paso | Escenario | Modo | Cálculo a mano pre-registrado (criterio del paso) |
 |---|---|---|---|
 | 0 | E00 | `gate` | 1 mosquito sembrado, 1 día: posición, sexo y estado; y el manifiesto declara **una sola** clave `scenario:E00` |
-| 1 | E01 + E02 | `gate` + `report` | E01: 1 hembra, 1 persona a 200 m, 0 criaderos. **Objetivo** (xfail estricto hasta el Paso 5; E01 se sustituyó en el Paso 5 por E01A y E01B, §13.3.1): **0 comidas** (la distancia no permite el contacto) y entrada en inanición el día 3. **Baseline medido hoy** (regresión, no expectativa): 1 picadura el día 1 —sale del agregado de la celda (≈127 000 personas), no de la persona sembrada— y la hembra sigue viva los 3 días. Los pasos 2a y 5 lo acercan al objetivo; E02: banda de distancia **derivada del modelo** (`report`) |
+| 1 | E01 + E02 | `gate` + `report` | E01: 1 hembra, 1 persona a 200 m, 0 criaderos. **Objetivo** (xfail estricto hasta el Paso 5; E01 se sustituyó en el Paso 5 por E01A y E01B, §13.3.1): **0 comidas** (la distancia no permite el contacto) y entrada en inanición el día 3. **Baseline medido hoy** (regresión, no expectativa): 1 picadura el día 1 —sale del agregado de la celda (≈127 000 personas), no de la persona sembrada— y la hembra sigue viva los 3 días. (Nota de 2026-12-22: medida anterior; sobre la cadena actual, ver la nota de la línea 3596.) Los pasos 2a y 5 lo acercan al objetivo; E02: banda de distancia **derivada del modelo** (`report`) |
 | 2 | E08 + E09 | `gate` | E08: `human_id = cell_id * SLOTS_PER_CELL + slot` y nº de personas por celda, verificables **por construcción** (unicidad y estabilidad), sin "celda ganadora"; E09: una picadura infecciosa infecta **como máximo** a la persona picada |
 | 3 | E03, E04, E05, E06, E11 | `gate` | E03: nº de eventos por noche en el ledger (multipicadura) = N·p·P(contacto); E04: comida parcial ⇒ el ciclo **no** arranca; E05: umbral alcanzado ⇒ lote de huevos ∝ volumen acumulado (`eggs_per_ul` = 223); E06: `first_cycle_target_ul` (0,8 µL) exige dos comidas; E11: la ventana postprandial no se reabre antes de 12 h |
 | 4 | **paridad de configuración** (E01 se cierra en el Paso 5) | `gate` | cada clave nueva devuelve el valor del YAML en las **cinco** superficies (pydantic, `struct` C++, enlace por nombre, volcado, golden). El Paso 4 no escribe expectativas: su criterio es la **paridad de las cinco superficies**, que es un test, no un escenario |
@@ -3593,7 +3593,7 @@ se publica en el documento ABM, apéndice «Scenario harness», generada por
     (corrige la suposición anterior de «0 picaduras»): la hembra sembrada **no sale de
     su celda en 3 días** y la cadena registra **1 picadura humana el día 1** y ninguna
     después, **también en E02 (persona a 2 000 m)**: la picadura se sortea contra el
-    agregado de la celda (≈127 000 personas), no contra la persona sembrada. Ese hecho
+    agregado de la celda (≈127 000 personas), no contra la persona sembrada. (Nota de 2026-12-22: esta medida ya no describe la cadena. E00 no siembra humanos y su picadura del día 1 es a un animal, regla D-F; el catálogo lo corrige.) Ese hecho
     es el fallo que cierran el Paso 2a y el Paso 5; está fijado por
     `test_baseline_bite_is_drawn_from_cell_aggregate` y los objetivos `xfail` estrictos
     `test_target_e01_no_bite_at_200_m` / `test_target_e02_no_bite_at_2000_m`. El Paso 1 **no escribe expectativas**: escribe el
