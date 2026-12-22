@@ -136,3 +136,33 @@ def test_scenario_route_with_explicit_pools_is_deterministic(tmp_path):
     assert _digests(tmp_path / "a") == _digests(tmp_path / "b")
     metrics = json.loads((tmp_path / "a" / "state_pool_metrics.json").read_text())
     assert metrics["oviposited_fraction_7d"] > 0.0
+
+
+def test_engine_applies_each_cascade_override_of_the_scenario_file(tmp_path, capfd):
+    """Interface test (the override plumbing that the retired scenario E10 checked). Every cascade
+    override in a scenario file is applied by the engine before the run: the engine reports each one
+    with its value, and a run that sets two of them reports both and completes."""
+    spec = {
+        "id": "overrides", "mode": "report", "seed": 20261117, "days": 3,
+        "agents": [{"x": 5200, "y": 5200, "sex": "FEMALE", "state": "HOST_SEEKING", "age_days": 0}],
+        "aquatic": [],
+        "humans": [{"x": 5350, "y": 5200, "state": "SUSCEPTIBLE", "timer": 0}],
+        "overrides": {"co2_activation_radius_m": 200, "olfactory_radius_m": 10},
+        "expectations": [],
+    }
+    scenario = tmp_path / "overrides.json"
+    scenario.write_text(json.dumps(spec))
+    constants = h.write_pool_constants(tmp_path / "mc.yaml")
+    out = tmp_path / "out"
+    out.mkdir()
+    res = _handle_run({
+        "bbox": BBOX_LIST, "year": 2024, "month": 1, "seed": 20261117, "days": 3, "scenario": str(scenario),
+        "env": str(FIXTURES / "tiny_env.nc"),
+        "lc_class_fractions": str(FIXTURES / "tiny_lc_class_fractions_100m.nc"),
+        "debug": True, "heuristic_mode": "oracle",        # no trained q for these fixtures (stage C2)
+        "output": str(out / "state.tif")}, constants)
+    assert res.returncode == 0, res.stderr[-1500:]
+    captured = capfd.readouterr()
+    text = captured.out + captured.err + (res.stdout or "")
+    assert "override co2_activation_radius_m = 200" in text
+    assert "override olfactory_radius_m = 10" in text

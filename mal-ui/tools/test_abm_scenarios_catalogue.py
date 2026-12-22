@@ -21,7 +21,7 @@ _spec.loader.exec_module(tool)
 
 EXPECTED_IDS = (
     ["E00", "E01A", "E01B"]
-    + [f"E{i:02d}" for i in range(2, 23) if i not in (12, 17)]    # E12 and E17 are retired
+    + [f"E{i:02d}" for i in range(2, 23) if i not in (8, 10, 12, 17)]    # E08, E10, E12 and E17 are retired
     + [f"E{i:02d}" for i in range(24, 29)]
     + ["E-DF"]
     + ["E40", "E41", "E42"]
@@ -78,11 +78,11 @@ import pytest
 import mal_core_placeholder as h
 
 
-def test_e10_bites_twice():
+def test_e19_bites_twice():
     """Bites twice.
 
     A second paragraph that must not appear."""
-    h.run_scenario("E10")
+    h.run_scenario("E19")
 
 
 def test_e1_only():
@@ -104,7 +104,7 @@ def test_over_all_ids(scenario_id):
 
 
 def test_body_string_only():
-    assert h.runs_of("E10")
+    assert h.runs_of("E19")
 
 
 def test_nothing_here():
@@ -114,10 +114,10 @@ def test_nothing_here():
 
 # --- the catalogue itself -------------------------------------------------------------------------------------------
 
-def test_catalogue_has_the_31_ids_in_the_expected_order(catalogue):
+def test_catalogue_has_the_29_ids_in_the_expected_order(catalogue):
     assert [entry["id"] for entry in catalogue["scenarios"]] == EXPECTED_IDS
-    assert len(catalogue["scenarios"]) == 31
-    assert not {"E12", "E17", "E23"} & {entry["id"] for entry in catalogue["scenarios"]}
+    assert len(catalogue["scenarios"]) == 29
+    assert not {"E08", "E10", "E12", "E17", "E23"} & {entry["id"] for entry in catalogue["scenarios"]}
     assert catalogue["version"] == 2
     assert catalogue["source"] == "mal-core/src/mal_core/abm/tests/scenarios/catalog.yaml"
 
@@ -167,9 +167,9 @@ def test_e07_has_the_emergence_expectation_and_its_test(by_id):
     assert [c["name"] for c in expectations] == ["emergence_at_pool:expectation"]
     assert "pool 0 within 1.0 m" in expectations[0]["asserts"]
     tests = {c["name"]: c for c in checks if c["source"] == "test"}
-    assert "test_e07_adults_emerge_at_the_pool_position" in tests
-    assert tests["test_e07_adults_emerge_at_the_pool_position"]["node_id"] == (
-        "test_scenarios.py::test_e07_adults_emerge_at_the_pool_position")
+    assert "test_e07_female_lays_in_the_pool_and_later_her_adults_emerge_there" in tests
+    assert tests["test_e07_female_lays_in_the_pool_and_later_her_adults_emerge_there"]["node_id"] == (
+        "test_scenarios.py::test_e07_female_lays_in_the_pool_and_later_her_adults_emerge_there")
 
 
 def test_test_parametrised_over_all_ids_is_associated_with_e05_by_node_id(by_id):
@@ -278,31 +278,31 @@ def synthetic(tmp_path, harness):
             {"kind": "metric_target", "metric": "wet_fraction", "target": 0.2, "tol": 0.02, "variant": "v1"},
             {"metric": "unkinded"},
         ]},
-        "E10": {**SYNTH_SPEC, "variants": [{"label": "a", "seed": 2}, {"label": "b"}], "expectations": []},
+        "E19": {**SYNTH_SPEC, "variants": [{"label": "a", "seed": 2}, {"label": "b"}], "expectations": []},
     }
-    catalog = {"E1": _catalog_entry("One"), "E10": _catalog_entry("Ten")}
+    catalog = {"E1": _catalog_entry("One"), "E19": _catalog_entry("Ten")}
     kwargs = _write_synthetic_tree(tmp_path, specs, catalog, SYNTH_TESTS)
-    return tool.build_catalogue(ids=["E1", "E10"], harness=harness, **kwargs)
+    return tool.build_catalogue(ids=["E1", "E19"], harness=harness, **kwargs)
 
 
 def test_a_short_id_does_not_match_longer_ids(synthetic):
     by_id = {entry["id"]: entry for entry in synthetic["scenarios"]}
     e1 = {c["name"] for c in by_id["E1"]["checks"] if c["source"] == "test"}
-    e10 = {c["name"] for c in by_id["E10"]["checks"] if c["source"] == "test"}
-    assert e1 == {"test_e1_only", "test_literal_list"}      # not test_e1x_... (a letter follows), not test_e10_...
-    assert e10 == {"test_e10_bites_twice", "test_over_all_ids", "test_body_string_only"}
+    e19 = {c["name"] for c in by_id["E19"]["checks"] if c["source"] == "test"}
+    assert e1 == {"test_e1_only", "test_literal_list"}      # not test_e1x_... (a letter follows), not test_e19_...
+    assert e19 == {"test_e19_bites_twice", "test_over_all_ids", "test_body_string_only"}
 
 
 def test_node_ids_carry_the_id_only_for_parametrised_association(synthetic):
     checks = {c["name"]: c for entry in synthetic["scenarios"] for c in entry["checks"]
-              if c["source"] == "test" and entry["id"] == "E10"}
-    assert checks["test_over_all_ids"]["node_id"] == "test_synthetic.py::test_over_all_ids[E10]"
-    assert checks["test_e10_bites_twice"]["node_id"] == "test_synthetic.py::test_e10_bites_twice"
+              if c["source"] == "test" and entry["id"] == "E19"}
+    assert checks["test_over_all_ids"]["node_id"] == "test_synthetic.py::test_over_all_ids[E19]"
+    assert checks["test_e19_bites_twice"]["node_id"] == "test_synthetic.py::test_e19_bites_twice"
     assert checks["test_body_string_only"]["node_id"] == "test_synthetic.py::test_body_string_only"
 
 
 def test_the_docstring_contributes_only_its_first_paragraph(synthetic):
-    check = next(c for c in synthetic["scenarios"][1]["checks"] if c["name"] == "test_e10_bites_twice")
+    check = next(c for c in synthetic["scenarios"][1]["checks"] if c["name"] == "test_e19_bites_twice")
     assert check["asserts"] == "Bites twice."
 
 
@@ -316,11 +316,11 @@ def test_expectation_names_fall_back_and_unkinded_ones_are_pending(synthetic):
 
 
 def test_variants_and_seeded_counts_come_from_the_first_expanded_variant(synthetic):
-    e10 = synthetic["scenarios"][1]
-    assert e10["variant"] == "a"
-    assert e10["variants"] == ["a", "b"]
-    assert e10["seeded"] == {"mosquitoes": 1, "people": 0, "aquatic": 7}
-    assert e10["status"] == "not run" and e10["reason"] is None and e10["has_recording"] is False
+    e19 = synthetic["scenarios"][1]
+    assert e19["variant"] == "a"
+    assert e19["variants"] == ["a", "b"]
+    assert e19["seeded"] == {"mosquitoes": 1, "people": 0, "aquatic": 7}
+    assert e19["status"] == "not run" and e19["reason"] is None and e19["has_recording"] is False
 
 
 def test_a_missing_text_field_is_an_error(tmp_path, harness):

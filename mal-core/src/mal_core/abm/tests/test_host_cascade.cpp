@@ -158,7 +158,7 @@ TEST(Cascade, StrongHeadwindBlocksTheAdvanceButABreezeDoesNot) {
 }
 
 TEST(Cascade, SweepsStepPastTheBandEdgeSoTheSameEntryIsNotRetriggered) {
-    // E10 shapes: tiny olfactory radius, wide activation radius. A step that
+    // Shape of a radius sweep: tiny olfactory radius, wide activation radius. A step that
     // stopped exactly ON the band edge used to re-trigger the same entry with
     // 1 mm steps for the rest of the day.
     auto g = world({{5150.0, 5000.0}});

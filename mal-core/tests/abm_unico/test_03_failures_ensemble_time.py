@@ -5,11 +5,11 @@ from unico_dsl import *  # noqa: F401,F403
 def test_S7_an_engine_failure_arrives_as_an_error(w):
     """S7. Un fallo del motor llega como error.
 
-    Dado E07, semilla 1, con un límite de población de 5 (el escenario siembra 22; el motor lo supera el día 1)
+    Dado E14, semilla 1, con un límite de población de 5 (el escenario siembra 21; el motor lo supera el día 1)
     Cuando se ejecuta el ABM
     Entonces el código es distinto de 0 y el mensaje contiene «rollout 1» y «día 1»
     """
-    run = when_run_abm(w, given_max_population(given_scenario("E07", seed=1, days=10), 5))
+    run = when_run_abm(w, given_max_population(given_scenario("E14", seed=1, days=10), 5))
     then_failed_and_message_has(run, "rollout 1", "día 1")
 
 

@@ -85,7 +85,7 @@ def test_example_fixture_respects_the_schema():
 
 def test_pool_ids_are_the_plan_numbers_and_ids_stay_legacy():
     assert h.POOL_IDS == ["E20", "E21", "E22", "E24", "E25", "E26"]    # E23 is retired
-    assert h.ALL_IDS == ["E00", "E01A", "E01B"] + [f"E{i:02d}" for i in range(2, 20) if i not in (12, 17)]   # E01 split into E01A/E01B; E12, E17 retired
+    assert h.ALL_IDS == ["E00", "E01A", "E01B"] + [f"E{i:02d}" for i in range(2, 20) if i not in (8, 10, 12, 17)]   # E01 split into E01A/E01B; E08, E10, E12, E17 retired
     for sid in h.POOL_IDS:
         assert (h.SCENARIOS_DIR / f"{sid}.json").exists()
 
@@ -188,20 +188,18 @@ def test_generated_areas_are_truncated_and_correlated_with_xi():
     assert spearmanr(areas, [p["xi"] for p in pools]).statistic < -0.8   # more area, lower xi
 
 
-# --- E07: default route (pools on): the pool is inside the perception radius of both females ----
+# --- E07: default route (pools on): the pool is within reach of the one gravid female ----
 # (the legacy route is gone: the harness raises for legacy=True, so no file is kept for it)
 
-def test_e07_pool_route_puts_the_pool_within_70_m_of_the_females():
+def test_e07_pool_route_puts_the_pool_within_reach_of_the_female():
     spec = h.load_spec("E07")
     eng = h._engine_spec(spec, legacy=False)
     (pool,) = eng["pools"]
-    host, gravid = eng["agents"]
-    assert (host["state"], gravid["state"]) == ("HOST_SEEKING", "GRAVID")
-    assert gravid["inseminated"] is True
-    for female in (host, gravid):
-        dist = ((pool["x"] - female["x"]) ** 2 + (pool["y"] - female["y"]) ** 2) ** 0.5
-        assert 0.0 < dist <= 70.0
-    assert eng["aquatic"][0]["pool_id"] == pool["id"]
+    (female,) = eng["agents"]
+    assert (female["state"], female["inseminated"]) == ("GRAVID", True)
+    assert "humans" not in eng and eng["aquatic"] == []
+    dist = ((pool["x"] - female["x"]) ** 2 + (pool["y"] - female["y"]) ** 2) ** 0.5
+    assert 0.0 < dist <= 70.0
     (exp,) = spec["expectations"]
     assert exp["kind"] == "emergence_at_pool" and exp["applies_when"] == "pools_enabled"
 

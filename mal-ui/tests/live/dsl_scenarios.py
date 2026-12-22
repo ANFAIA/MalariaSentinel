@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 """Layer 2 of the Scenarios tab acceptance tests V1-V23 (plan mal-ui-escenarios, sections 2 and 3): the vocabulary.
 
-The tests are the acceptance tests OF THE TAB. The things the tab lists, searches, runs and replays are the 31 ABM
-scenarios (E00-E42, with E01A and E01B in place of E01, and without the retired E12 and E17), so every step here names a scenario by its id.
+The tests are the acceptance tests OF THE TAB. The things the tab lists, searches, runs and replays are the 29 ABM
+scenarios (E00-E42, with E01A and E01B in place of E01, and without the retired E08, E10, E12 and E17), so every step here names a scenario by its id.
 
 Every step takes ``sv`` (a ``ScenariosWorld``) and goes through its five drivers only: ``sv.catalog``, ``sv.replay``,
 ``sv.screen``, ``sv.run``, ``sv.app``. Nothing here names a selector or a technology. The DSL keeps what a Given remembers

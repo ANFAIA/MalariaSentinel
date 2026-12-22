@@ -7,17 +7,18 @@ from unico_dsl import *  # noqa: F401,F403
 def test_S3_stop_when_a_condition_is_met(w):
     """S3. Parar cuando se cumple una condición.
 
-    Dado E07 (20 pupas en una charca, una hembra y una hembra grávida), semilla 1, y una ejecución normal de 10 días que cuenta
-      los adultos vivos cada día; D* es el primer día con más adultos vivos que los sembrados
-    Cuando se avanza hasta que haya más adultos vivos que los sembrados, con un máximo de 10 días
+    Dado E07 (una hembra grávida inseminada que pone en una charca; sus adultos nacen en la charca tras unas tres semanas),
+      semilla 1, y una ejecución normal de 25 días que cuenta los adultos vivos cada día; D* es el primer día con más adultos
+      vivos que los sembrados
+    Cuando se avanza hasta que haya más adultos vivos que los sembrados, con un máximo de 25 días
     Entonces se detiene en el día D*, y el estado leído es igual al de la ejecución normal en el día D*
     """
-    inp = given_scenario("E07", seed=1, days=10)
-    counts = when_run_plain_counting_adults(w, inp, 10)
+    inp = given_scenario("E07", seed=1, days=25)
+    counts = when_run_plain_counting_adults(w, inp, 25)
     d_star = next(d for d, c in enumerate(counts) if d > 0 and c > counts[0])
     engine = given_engine(w, inp)
-    until = when_advance_until_more_adults_than(w, engine, counts[0], 10)
-    then_stopped_on_day(until, d_star, 10)
+    until = when_advance_until_more_adults_than(w, engine, counts[0], 25)
+    then_stopped_on_day(until, d_star, 25)
     then_state_equals_plain_run(w, engine, inp, d_star)
 
 

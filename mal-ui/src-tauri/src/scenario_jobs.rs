@@ -684,7 +684,7 @@ sys.exit(0)
     fn the_recordings_are_listed_in_catalogue_order_and_only_the_scenarios_with_a_recording_count() {
         let dir = std::env::temp_dir().join(format!("mal-ui-scen-list-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
-        for id in ["E40", "E-DF", "E10", "E02", "E28", "E00"] {
+        for id in ["E40", "E-DF", "E13", "E02", "E28", "E00"] {
             let folder = dir.join(id);
             fs::create_dir_all(&folder).unwrap();
             fs::write(folder.join(recording_file(id)), "{}").unwrap();
@@ -693,7 +693,7 @@ sys.exit(0)
         fs::create_dir_all(dir.join("E03")).unwrap();
         fs::create_dir_all(dir.join("DA1")).unwrap();
         fs::write(dir.join("E01.recording.json"), "{}").unwrap();
-        assert_eq!(list_recordings(&dir), vec!["E00", "E02", "E10", "E28", "E-DF", "E40"]);
+        assert_eq!(list_recordings(&dir), vec!["E00", "E02", "E13", "E28", "E-DF", "E40"]);
         assert!(list_recordings(&dir.join("missing")).is_empty());
     }
 }

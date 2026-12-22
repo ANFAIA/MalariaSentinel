@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 """Acceptance tests V1-V23 of the Scenarios tab (plan mal-ui-escenarios, section 2). The text is in each docstring.
 
-These tests are the acceptance tests OF THE TAB. What the tab lists, searches, runs and replays are the 31 ABM scenarios
-(E00-E42, with E01A and E01B in place of E01, and without the retired E12 and E17), and each of those has checks; a test is a pytest function and the tab never lists it.
+These tests are the acceptance tests OF THE TAB. What the tab lists, searches, runs and replays are the 29 ABM scenarios
+(E00-E42, with E01A and E01B in place of E01, and without the retired E08, E10, E12 and E17), and each of those has checks; a test is a pytest function and the tab never lists it.
 
 Each test goes only through the steps of dsl_scenarios.py, on the world ``sv`` (drivers_scenarios.ScenariosWorld). The
 levels are: V1-V3, V19 catalog; V4-V8, V14-V16 screen; V9-V13 replay; V17, V18, V22 run; V20, V21, V23 app. On the host,
@@ -32,7 +32,7 @@ from dsl_scenarios import (
 )
 from drivers_scenarios import close_apps, empty_world
 
-# the 31 ABM scenarios: E00, E01A, E01B, E02 to E22, E24 to E28, E-DF and E40 to E42 (E12, E17 and E23 are retired; E01
+# the 29 ABM scenarios: E00, E01A, E01B, E02 to E22, E24 to E28, E-DF and E40 to E42 (E08, E10, E12, E17 and E23 are retired; E01
 # is replaced by E01A and E01B, two gates with their own pinned seeds)
 ABM_IDS = (["E00", "E01A", "E01B"]
            + [f"E{n:02d}" for n in list(range(2, 23)) + list(range(24, 29)) + list(range(40, 43)) if n not in (12, 17)]
@@ -69,11 +69,11 @@ def sv():
 # --- catalog ---------------------------------------------------------------------------------------------------------
 
 @level("catalog")
-def test_V1_catalogue_holds_the_31_abm_scenarios(sv):
-    """V1: the catalogue holds the 31 ABM scenarios
-    Given the catalogue sources: catalog.yaml, the 31 scenario specifications and the three scenario test files
+def test_V1_catalogue_holds_the_29_abm_scenarios(sv):
+    """V1: the catalogue holds the 29 ABM scenarios
+    Given the catalogue sources: catalog.yaml, the 29 scenario specifications and the three scenario test files
     When the catalogue is built
-    Then it holds one entry for each of the 31 scenario ids: E00, E01A, E01B, E02 to E22 without E12 and E17, E24 to E28, E-DF and E40 to E42
+    Then it holds one entry for each of the 29 scenario ids: E00, E01A, E01B, E02 to E22 without E08, E10, E12 and E17, E24 to E28, E-DF and E40 to E42
     And no id appears twice
     And the entries are the ids of catalog.yaml, never the names of the test functions
     """
@@ -101,16 +101,16 @@ def test_V2_each_entry_carries_what_the_catalogue_says_about_itself(sv):
 @level("catalog")
 def test_V3_each_entry_shows_the_result_of_its_last_run(sv):
     """V3: each entry shows the result of its last run
-    Given a record of the last runs in which E07 passed, E08 failed and E09 has never run
+    Given a record of the last runs in which E07 passed, E09 failed and E13 has never run
     When the catalogue is shown with that record
-    Then the entry of E07 says passed, the entry of E08 says failed, and the entry of E09 says not run
+    Then the entry of E07 says passed, the entry of E09 says failed, and the entry of E13 says not run
     And a catalogue shown without any record says not run for every entry
     """
-    given_run_record(sv, {"E07": PASSED, "E08": FAILED_E06})
+    given_run_record(sv, {"E07": PASSED, "E09": FAILED_E06})
     when_catalogue_is_built(sv)
     then_entry_result(sv, "E07", "passed")
-    then_entry_result(sv, "E08", "failed", reason=EGG_REASON)
-    then_entry_result(sv, "E09", "not run")
+    then_entry_result(sv, "E09", "failed", reason=EGG_REASON)
+    then_entry_result(sv, "E13", "not run")
     when_catalogue_is_built(sv, with_record=False)
     then_every_entry_status_is(sv, "not run")
 
@@ -246,12 +246,12 @@ def test_V15_failed_scenario_shows_the_exact_check_that_failed(sv):
     And for each failed check it shows the check name, its assertion, the observed value and the expected value
     And the frames recorded before the end of the run can be played
     """
-    given_run_record(sv, {"E08": FAILED_E06}, recorded={"E08": 12})
+    given_run_record(sv, {"E09": FAILED_E06}, recorded={"E09": 12})
     given_catalogue(sv)
     given_scenarios_tab(sv)
-    when_choose(sv, "E08")
+    when_choose(sv, "E09")
     then_sidebar_result(sv, "failed", reason=EGG_REASON)
-    then_failed_checks_shown(sv, "E08", [EGG_CHECK])
+    then_failed_checks_shown(sv, "E09", [EGG_CHECK])
     then_recorded_frames_playable(sv)
 
 
@@ -390,8 +390,8 @@ def test_V22_a_run_that_ends_with_an_error_still_gives_a_result(sv):
     run = when_run_scenario(sv, "E07")
     then_run_failed_with(sv, run, "day 3")
     then_recorded_frames_playable(sv, run)
-    given_run_fails_on_day(sv, "E08", 1)
-    empty_run = when_run_scenario(sv, "E08")
+    given_run_fails_on_day(sv, "E09", 1)
+    empty_run = when_run_scenario(sv, "E09")
     then_no_frames_notice(sv, empty_run)
 
 

@@ -2,15 +2,8 @@
   "id": "E07",
   "mode": "gate",
   "seed": 20261117,
-  "days": 10,
+  "days": 30,
   "agents": [
-    {
-      "x": 4800,
-      "y": 5200,
-      "sex": "FEMALE",
-      "state": "HOST_SEEKING",
-      "age_days": 0
-    },
     {
       "x": 4800,
       "y": 5200,
@@ -20,23 +13,7 @@
       "inseminated": true
     }
   ],
-  "aquatic": [
-    {
-      "pool_id": 0,
-      "stage": "pupa",
-      "instar": 0,
-      "count": 20,
-      "development": 0.9
-    }
-  ],
-  "humans": [
-    {
-      "x": 6800,
-      "y": 5200,
-      "state": "SUSCEPTIBLE",
-      "timer": 0
-    }
-  ],
+  "aquatic": [],
   "overrides": {},
   "pools": [
     {
@@ -49,27 +26,13 @@
     }
   ],
   "z_fixed": 0.5,
-  "legacy_overrides": {
-    "pools": null,
-    "z_fixed": null,
-    "aquatic": [
-      {
-        "x": 5100,
-        "y": 5200,
-        "cell_id": 45,
-        "stage": "PUPA",
-        "count": 20,
-        "development": 0.9
-      }
-    ]
-  },
   "expectations": [
     {
       "kind": "emergence_at_pool",
       "applies_when": "pools_enabled",
       "pool_id": 0,
       "tolerance_m": 1.0,
-      "note": "pool 40 m from the host-seeking female and 40 m from the gravid one (inside r_p = 70 m); adults emerge at the pool position, not at the cell centre and not at a female's position"
+      "note": "the adults that emerge from the pool appear at the pool where the eggs were laid, not at the female's position"
     }
   ]
 }

@@ -56,11 +56,11 @@ y el motor compilado); `[app]` el camino de «Run scenario» desde la app.
 Sin azar propio: toda ejecución usa la semilla fija del escenario; se afirman propiedades, no valores aleatorios.
 
 ```gherkin
-Scenario V1: the catalogue holds the 31 ABM scenarios
-  Given the catalogue sources: catalog.yaml, the 31 scenario specifications and the three scenario test files
+Scenario V1: the catalogue holds the 29 ABM scenarios
+  Given the catalogue sources: catalog.yaml, the 29 scenario specifications and the three scenario test files
   When the catalogue is built
-  Then it holds one entry for each of the 31 scenario ids: E00, E01A, E01B, E02 to E22 without E12 and E17, E24 to E28, E-DF and E40 to E42
-  And the retired ids E12, E17 and E23 are not entries of the catalogue
+  Then it holds one entry for each of the 29 scenario ids: E00, E01A, E01B, E02 to E22 without E08, E10, E12 and E17, E24 to E28, E-DF and E40 to E42
+  And the retired ids E08, E10, E12, E17 and E23 are not entries of the catalogue
   And no id appears twice
   And the entries are the ids of catalog.yaml, never the names of the test functions
 
@@ -73,9 +73,9 @@ Scenario V2: each entry carries what the scenario says about itself
   And the field implemented is not shown as a field: it only decides how an entry is drawn (V24)
 
 Scenario V3: each entry shows the result of its last run
-  Given a record of the last runs in which E07 passed, E08 failed and E09 has never run
+  Given a record of the last runs in which E07 passed, E09 failed and E13 has never run
   When the catalogue is shown with that record
-  Then the entry of E07 says passed, the entry of E08 says failed, and the entry of E09 says not run
+  Then the entry of E07 says passed, the entry of E09 says failed, and the entry of E13 says not run
   And a catalogue shown without any record says not run for every entry
 
 Scenario V4: the search filters by id, title and description
@@ -339,6 +339,8 @@ hasta el último fotograma. Cruza el extractor, el modelo de reproducción, la p
 | 2026-12-22 | V20 (E05 → E07) | «Given E05 whose last run passed …», «When I press Run scenario on E05 …», «Then the result and the recording of E05 …». | Los mismos pasos con E07. | E05 no se ejecuta (V24); E07 es el escenario implementado que ejercita la misma regla. |
 | 2026-12-22 | V21 (E05 → E07) | «Given a run of E05 in progress» y los pasos sobre E05. | Los mismos pasos con E07. | E05 no se ejecuta (V24). |
 | 2026-12-22 | V24 (nuevo) | — | «Scenario V24: a scenario that is not implemented is greyed and cannot be opened or run»: E04 gris, con el título como texto plano y la insignia «Not implemented»; sin control de apertura ni de ejecución; listado y buscable; una ejecución pedida de otra forma se rechaza. | Decisión del autor (2026-12-22): E04, E05, E06, E11 y E16 siguen en el catálogo, pero la pestaña los muestra en gris y no clicables. E14, E15, E25, E08, E10, E00, E13 y E24 no cambian. |
+| 2026-12-22 | V1 (retirados E08 y E10) | V1: «the 31 ABM scenarios», con E00, E01A, E01B, E02 a E22 sin E12 ni E17, E24 a E28, E-DF y E40 a E42; E12, E17 y E23 no son entradas del catálogo. | V1: «the 29 ABM scenarios», con E00, E01A, E01B, E02 a E22 sin E08, E10, E12 ni E17, E24 a E28, E-DF y E40 a E42; E08, E10, E12, E17 y E23 no son entradas del catálogo. | Decisión del autor (2026-12-22): E08 y E10 se retiran del catálogo (sus ids quedan retirados como E12 y E17). E08 (identidad de las personas) queda cubierta por `test_human_state.cpp`; las aserciones de E10 (paso de los overrides al motor) pasan a un test de interfaz, no de escenario. |
+| 2026-12-22 | V3 (E08 → E09; E09 → E13) | «E07 passed, E08 failed and E09 has never run»; «the entry of E07 says passed, the entry of E08 says failed, and the entry of E09 says not run». | «E07 passed, E09 failed and E13 has never run»; «the entry of E07 says passed, the entry of E09 says failed, and the entry of E13 says not run». | E08 queda retirado (ver V1); el ejemplo usa escenarios implementados y que existen en el catálogo. |
 
 Cualquier cambio de capa 1 de L/DA se propondrá aquí como enmienda y esperará al autor.
 Propuestas de enmienda a L/DA: **ninguna por ahora**.

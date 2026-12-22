@@ -42,7 +42,7 @@ class FakeClock:
 # ---------------------------------------------------------------- S7: an engine failure
 
 def test_S7_engine_failure_on_day_1_is_reported_with_rollout_and_day(tmp_path):
-    """E07 with a population limit of 5 (22 seeded): the engine fails on day 1."""
+    """E14 with a population limit of 5 (21 seeded): the engine fails on day 1."""
     from mal_core.abm.wrapper import run_abm_from_manifest
 
     harness = _harness()
@@ -52,16 +52,16 @@ def test_S7_engine_failure_on_day_1_is_reported_with_rollout_and_day(tmp_path):
     out_dir = tmp_path / "out"
     out_dir.mkdir()
 
-    spec = harness.load_spec("E07")
+    spec = harness.load_spec("E14")
     eng = {**next(e for label, e in harness.expand_variants(spec) if label is None), "seed": 1, "days": 10}
     aoi_dir = data_root / harness.AOI_SLUG
     (aoi_dir / "scenarios").mkdir(parents=True, exist_ok=True)
-    (aoi_dir / "scenarios" / "E07.json").write_text(json.dumps(harness._engine_spec(eng, legacy=False), indent=2))
-    harness._declare(aoi_dir, "E07", data_root)
+    (aoi_dir / "scenarios" / "E14.json").write_text(json.dumps(harness._engine_spec(eng, legacy=False), indent=2))
+    harness._declare(aoi_dir, "E14", data_root)
 
     with harness._constants_for(False, consts), harness._spec_constants(spec.get("config_overrides"), consts / "E07"):
         result = run_abm_from_manifest(
-            aoi=harness.AOI_SLUG, data_root=data_root, scenario="E07", bbox=harness.AOI_BBOX,
+            aoi=harness.AOI_SLUG, data_root=data_root, scenario="E14", bbox=harness.AOI_BBOX,
             year=2024, month=1, days=10, seed=1, output_dir=out_dir,
             enable_transmission=True, debug=False, max_population=5)
 
