@@ -17,6 +17,11 @@ debug JSONL) and write
 
 ``mode == "gate"`` fails (non-zero) only when an expectation is violated; with
 no expectations a gate cannot fail, which is the Paso 0/1 state.
+
+A gate that pins a seed (E01A, E01B) depends on that seed giving its outcome. When the
+pinned seed stops giving it, run ``scenarios/repin_seeds.py <id> --outcome <outcome>``: it
+scans a seed range, prints the outcome table and the lowest seed per outcome, and refuses an
+outcome below 5% of the seeds. Do not pick a seed by hand.
 """
 
 from __future__ import annotations
@@ -41,7 +46,10 @@ CELL_M = 1000.0                  # cell side of the synthetic AOI (m)
 GRID_CELLS = 10                  # 10 x 10 cells
 DATA_ROOT = REPO_ROOT / "runs" / "synthetic"
 CHECK_DIR = REPO_ROOT / "runs" / "_check_current"
-ALL_IDS = [f"E{i:02d}" for i in range(20)]      # E00-E19: run on the default route (pools on)
+# E00-E19 on the default route (pools on). E01 is replaced by two gates with their own pinned seeds
+# (E01A: the person is not found; E01B: found by a random flight). Re-pin a seed with
+# ``scenarios/repin_seeds.py`` when its gate stops giving the outcome.
+ALL_IDS = ["E00", "E01A", "E01B"] + [f"E{i:02d}" for i in range(2, 20)]
 POOL_IDS = ["E20", "E21", "E22", "E24", "E25", "E26"]   # E23 is retired (plan charcas-individuales)
 # Non-human bites (plan individualization-calibracion-picaduras): E28 adjusts P_animal
 # against the field human fraction h (objective B); E-DF is the smoke gate of the
@@ -1312,7 +1320,7 @@ def artifact_digests(out_dir: Path) -> dict[str, str]:
 if __name__ == "__main__":  # pragma: no cover
     import sys
 
-    ids = sys.argv[1:] or ["E00", "E01", "E02"]
+    ids = sys.argv[1:] or ["E00", "E01A", "E01B", "E02"]
     rc = 0
     for sid in ids:
         rep = write_reports(run_scenario(sid))

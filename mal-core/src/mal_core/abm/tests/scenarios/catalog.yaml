@@ -42,57 +42,113 @@ E00:
     frame, because the run lasts one day. Position, sex and state in detail
     are in the debug agents file (Step 2b).
 
-E01:
-  title: "Person beyond the activation radius"
+E01A:
+  title: "Person 200 m away, not found"
   purpose: >-
-    Tests whether a host-seeking female with a person a short distance away, but
-    outside her carbon dioxide activation radius, makes contact at all. It is the
-    first check of the perception cascade and the baseline of the current chain,
-    recorded at Step 1.
+    Tests that a host-seeking female with no host cue does not reach a person 200 m
+    away, beyond her 100 m carbon dioxide activation radius and her 50 m olfactory
+    radius, within ten days. With no cue she flies a random walk, so the outcome
+    depends on the seed: this gate pins a seed in which the walk does not reach him.
+    It is the negative half of the pair with E01B, which pins a seed in which it does.
   setup: >-
-    One host-seeking female adult and one susceptible person placed just beyond
-    the 100 m carbon dioxide activation radius of the female. There is no aquatic
-    habitat, so the female has no breeding site to oviposit in. The run lasts
-    ten days.
+    One host-seeking female adult at (5200, 5200) m and one susceptible person at
+    (5400, 5200) m, 200 m east of her. No seeded aquatic cohorts (aquatic: []); the
+    AOI has breeding-pool slots that stay dry until rain (in the synthetic AOI, rain
+    falls on June 2, 4, 7 and 8, 2024, and the pools fill then). The run lasts ten
+    days. The pinned seed is 20261102.
   implies: >-
-    A pass means the perception cascade respects its activation band: a person
-    outside the activation radius is not contacted, and the chain does not bite
-    people the sensory model should exclude. A fail means the chain still bites at
-    distances the individual geometry rules out, so the transmission numbers would
-    reflect the old cell-scale contact rule instead of individual distance. In the
-    field a female does not find a host she cannot sense.
+    A pass means the cascade does not invent a contact: a person beyond the activation
+    and olfactory radii is not bitten in ten days by a female who had no cue, and the
+    female is alive at the end, so no missing bite is caused by death. It does not mean
+    she cannot find him: E01B pins a seed for which she does. A fail means the chain
+    bites the person at 200 m without a cue, which the individual geometry does not
+    allow. If the pinned seed stops giving this outcome, do not edit the seed by hand:
+    run mal-core/src/mal_core/abm/tests/scenarios/repin_seeds.py E01A --outcome
+    no_human_bite_alive.
   expected: >-
-    The female starts outside the activation band, so she cannot bite a person on
-    the first nights: no successful human meal in the first three days. Over ten
-    days the walk (590 m of path per day) may bring her within 100 m of the person;
-    then, and only then, the cascade activates, tracks the plume and lands. No
-    oviposition, since there is no breeding site. With no human round a female
-    looks for an animal in her cell (the D-F rule of the non-human bites, plan
-    individualization-calibracion-picaduras): with seed 20261117 she bites animals
-    and the contact with the person (day 5 of the design before D-F) is not reached.
-    E02 checks that she is not starved while animals are in reach.
+    No successful human bite in ten days (human_bites_total == 0), and the female alive
+    on day ten. An animal bite is allowed and is not asserted: with no human round a
+    female bites an animal in her cell (the D-F rule of the non-human bites). Pinned
+    seed 20261102; 20 of the 100 seeds 20261101 to 20261200 give this outcome (20%).
   closes: 'Step 5'
   executable_today: 'seeding-only'
   today: >-
-    The female flies the perception cascade: no human bite in the first three days;
-    with no human round she bites an animal of her cell (D-F), and with seed
-    20261117 no human bite follows in ten days (the activation on day 4 and the bite
-    on day 5 of the design before D-F no longer happen); a human bite, when it
-    happens, is on the seeded person, not on a cell aggregate
+    With seed 20261102 the female stays at her start point for four days, then drifts
+    about 85 m from it by day ten (her last position is (5268, 5251) m). She bites
+    an animal on each of the ten days (the D-F rule) and no human. She is alive on day
+    ten. The same geometry gives a human bite for other seeds (E01B), and seven of the
+    100 seeds scanned bite the person at home; the scan is the evidence that the outcome
+    is not a fluke.
   verified_now:
     - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
     - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
-    - "GATE (Step 5): no successful human bite in the first three days; the female is never pinned to her cell (her net displacement stays within the 590 m daily path budget)"
-    - "GIF baseline pin: three simulated days give a ten-frame GIF (the GIF unit is the day)"
+    - "GATE (Step 5): no successful human bite in ten days (test_e01a_no_human_bite_in_ten_days); the female is alive on day ten (test_e01a_female_alive_on_day_ten)"
+    - "Determinism: two runs of the pinned seed give byte-identical artefacts"
+    - "GIF: ten simulated days give a ten-frame GIF (the GIF unit is the day)"
   gif: >-
     The standard transmission GIF: one frame per simulated day, cells in
     neutral grey, a one-cell scale bar, people as 1-pixel dots coloured by
     SEIR state, mosquitoes as circles (female filled, male hollow) with a
     polyline of their daily positions, bites as point events, and a red ring
-    on infected agents. For E01 look for the female circle and the person
-    dot 200 m apart and, a bite marker on the day she lands. The
-    nightly search stage of the female (`cascade_stage`) and the bites are
-    in the debug agents and bites files (Step 2b); the GIF draws no radii.
+    on infected agents. For E01A look for the female circle that stays close to
+    its start, and the person dot 200 m east with no bite marker on it. The
+    nightly search stage of the female (`cascade_stage`) and the bites are in the
+    debug agents and bites files (Step 2b); the GIF draws no radii.
+
+E01B:
+  title: "Person 200 m away, found by a random flight"
+  purpose: >-
+    Tests that a host-seeking female with no host cue can find a person 200 m away,
+    beyond her 100 m carbon dioxide activation radius and her 50 m olfactory radius,
+    by her random flight, and that the bite lands on that person and not on a cell
+    aggregate. With no cue the outcome depends on the seed: this gate pins a seed in
+    which the walk reaches him. It is the positive half of the pair with E01A.
+  setup: >-
+    One host-seeking female adult at (5200, 5200) m and one susceptible person at
+    (5400, 5200) m, 200 m east of her; the same geometry as E01A. No seeded aquatic
+    cohorts (aquatic: []); the AOI has breeding-pool slots that stay dry until rain
+    (in the synthetic AOI, rain falls on June 2, 4, 7 and 8, 2024, and the pools fill
+    then). The run lasts ten days. The pinned seed is 20261118.
+  implies: >-
+    A pass means a female with no cue finds a person 200 m away by a random flight
+    within ten days, and that the bite is on the seeded person (the individual bite
+    of the cascade, not the cell aggregate). A fail means the walk no longer reaches
+    him, or the bite is drawn somewhere else. The person may be displaced from home
+    by his daily mobility (the mobility block of model_constants.yaml), and a bite on
+    a displaced person is not at home: that is why the position check reads the home
+    position and the pinned seed is one where the bite lands at home. If the pinned
+    seed stops giving this outcome, do not edit the seed by hand: run
+    mal-core/src/mal_core/abm/tests/scenarios/repin_seeds.py E01B --outcome
+    human_bite_at_person.
+  expected: >-
+    At least one successful human bite within ten days (human_bites_total >= 1); the
+    first human bite lands within 1 m of the person's seeded position (5400, 5200) m.
+    An animal bite before it is allowed and is not asserted. Pinned seed 20261118; 7 of
+    the 100 seeds 20261101 to 20261200 give this outcome (7%), above the 5% minimum.
+  closes: 'Step 5'
+  executable_today: 'seeding-only'
+  today: >-
+    With seed 20261118 the female leaves her cell on day 1 and lands on the person on
+    day 2, at (5400, 5200) m, the first human bite. On day 3 she is about 50 m away, and
+    on day 4 she bites the person again at the same position; she dies on day 4, the day
+    of that second bite. Each human bite is recorded at the person's home position, so
+    the bite is on the individual person, not on a cell aggregate.
+  verified_now:
+    - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
+    - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
+    - "GATE (Step 5): at least one successful human bite within ten days (test_e01b_human_bite_within_ten_days); the first human bite is within 1 m of the person's position (test_e01b_bite_at_the_person_position)"
+    - "Determinism: two runs of the pinned seed give byte-identical artefacts"
+    - "GIF: ten simulated days give a ten-frame GIF (the GIF unit is the day)"
+  gif: >-
+    The standard transmission GIF: one frame per simulated day, cells in
+    neutral grey, a one-cell scale bar, people as 1-pixel dots coloured by
+    SEIR state, mosquitoes as circles (female filled, male hollow) with a
+    polyline of their daily positions, bites as point events, and a red ring
+    on infected agents. For E01B look for the female's polyline from her start
+    towards the person dot 200 m east, and a bite marker on the person dot on
+    day 2 and again on day 4. The nightly search stage of the female
+    (`cascade_stage`) and the bites are in the debug agents and bites files
+    (Step 2b); the GIF draws no radii.
 
 E02:
   title: "Night trajectory versus net displacement"

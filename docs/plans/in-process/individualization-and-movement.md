@@ -393,9 +393,13 @@ implementación o se declaran como tales en el documento final.
     alcanza el umbral, **vuelve a `HOST_SEEKING` la misma noche** y el ciclo gonotrófico
     no arranca.
     *   **Por qué 0,72 m y no 200 m**: el contacto es **geométricamente posible** a
-        0,72 m (banda de aproximación visual) y **no** a 200 m. El escenario con la
-        persona a 200 m es **E01** (`gate`), cuya expectativa es **0 comidas**; este CUJ
-        describe el escenario en el que el contacto sí es posible.
+        0,72 m (banda de aproximación visual). A 200 m el contacto **no** es una
+        afirmación del modelo: sin señal la hembra vuela un paseo aleatorio y puede
+        encontrar a la persona según la semilla. Los escenarios con la persona a 200 m
+        son **E01A** (`gate`: la persona no es encontrada en diez días, hembra viva el día
+        10) y **E01B** (`gate`: la persona es encontrada por el vuelo aleatorio, con una
+        semilla fijada); este CUJ describe el escenario en el que el contacto sí es
+        posible a 0,72 m.
 
 ### CUJ 2 — Una comida completa cierra el ciclo y produce una puesta
 
@@ -2438,7 +2442,7 @@ un `AgentSpec`: la especificación del Apéndice A que hoy dice «1 hembra en (l
 queda corregida a metros.
 
 Los humanos pasan de "recuento por celda" a **individuos con posición**, que es el
-requisito de E01 (una persona a 200 m del mosquito: 200 m está por debajo de la
+requisito de E01A y E01B (una persona a 200 m del mosquito: 200 m está por debajo de la
 resolución de 1 km, así que la granularidad sub-celda es obligatoria).
 
 #### 13.3.1 — Especificación normativa del escenario
@@ -2880,11 +2884,11 @@ criterio es una banda que se revisa, no un fallo de CI.
 | Paso | Escenario | Modo | Cálculo a mano pre-registrado (criterio del paso) |
 |---|---|---|---|
 | 0 | E00 | `gate` | 1 mosquito sembrado, 1 día: posición, sexo y estado; y el manifiesto declara **una sola** clave `scenario:E00` |
-| 1 | E01 + E02 | `gate` + `report` | E01: 1 hembra, 1 persona a 200 m, 0 criaderos. **Objetivo** (xfail estricto hasta el Paso 5): **0 comidas** (la distancia no permite el contacto) y entrada en inanición el día 3. **Baseline medido hoy** (regresión, no expectativa): 1 picadura el día 1 —sale del agregado de la celda (≈127 000 personas), no de la persona sembrada— y la hembra sigue viva los 3 días. Los pasos 2a y 5 lo acercan al objetivo; E02: banda de distancia **derivada del modelo** (`report`) |
+| 1 | E01 + E02 | `gate` + `report` | E01: 1 hembra, 1 persona a 200 m, 0 criaderos. **Objetivo** (xfail estricto hasta el Paso 5; E01 se sustituyó en el Paso 5 por E01A y E01B, §13.3.1): **0 comidas** (la distancia no permite el contacto) y entrada en inanición el día 3. **Baseline medido hoy** (regresión, no expectativa): 1 picadura el día 1 —sale del agregado de la celda (≈127 000 personas), no de la persona sembrada— y la hembra sigue viva los 3 días. Los pasos 2a y 5 lo acercan al objetivo; E02: banda de distancia **derivada del modelo** (`report`) |
 | 2 | E08 + E09 | `gate` | E08: `human_id = cell_id * SLOTS_PER_CELL + slot` y nº de personas por celda, verificables **por construcción** (unicidad y estabilidad), sin "celda ganadora"; E09: una picadura infecciosa infecta **como máximo** a la persona picada |
 | 3 | E03, E04, E05, E06, E11 | `gate` | E03: nº de eventos por noche en el ledger (multipicadura) = N·p·P(contacto); E04: comida parcial ⇒ el ciclo **no** arranca; E05: umbral alcanzado ⇒ lote de huevos ∝ volumen acumulado (`eggs_per_ul` = 223); E06: `first_cycle_target_ul` (0,8 µL) exige dos comidas; E11: la ventana postprandial no se reabre antes de 12 h |
 | 4 | **paridad de configuración** (E01 se cierra en el Paso 5) | `gate` | cada clave nueva devuelve el valor del YAML en las **cinco** superficies (pydantic, `struct` C++, enlace por nombre, volcado, golden). El Paso 4 no escribe expectativas: su criterio es la **paridad de las cinco superficies**, que es un test, no un escenario |
-| 5 | E01 + E02 + E10 + **E18** | `gate` + `report` | E01 (`gate`): a 200 m la hembra **no** contacta —la cascada respeta su banda de activación (100 m)—; E18 (`gate`): con campo de viento cargado, el vuelo se desvía *upwind* y el vuelo nocturno se bloquea; E02 (`report`): banda de distancia **derivada del modelo** (≤ `daily_move_capacity_m` de longitud de trayectoria; desplazamiento neto por noche ≤ 2 × `exploration_range_m`); E10 (`report`): sensibilidad de los tres radios de la cascada |
+| 5 | E01A + E01B + E02 + E10 + **E18** | `gate` + `report` | E01A y E01B (`gate`, sustituyen a E01): a 200 m, la persona no es encontrada con la semilla de E01A y sí, por vuelo aleatorio, con la de E01B; la cascada respeta su banda de activación (100 m) y no hay contacto sin señal en E01A; E18 (`gate`): con campo de viento cargado, el vuelo se desvía *upwind* y el vuelo nocturno se bloquea; E02 (`report`): banda de distancia **derivada del modelo** (≤ `daily_move_capacity_m` de longitud de trayectoria; desplazamiento neto por noche ≤ 2 × `exploration_range_m`); E10 (`report`): sensibilidad de los tres radios de la cascada |
 | 6 | E12 | `gate` | fracción de hembras alimentadas sin pasar de estadio 2 = 19,23–34,85 % (*coluzzii*) |
 | 7 | E07 (aserción A) | `gate` | la emergencia ocurre **en la posición de la madre**, no en el centro de la celda |
 | 8 | E14 + E15 | `gate` | E14: los machos asignados no entran al enjambre antes de su ventana y se emite la alarma `hembras_sin_inseminar`; E15: el *swarm killing* deja el sitio sin oferta. **E13** (`report`) y **E16** (`report`) se revisan como bandas, no cierran el paso |
@@ -3389,7 +3393,7 @@ en una sesión nueva debe leer esta sección y §15.1.2.
     no arranca (0 picaduras infecciosas; los 30 casos sembrados están a ≥ 165 m de todo adulto).
     El motor anterior también tenía 0 picaduras infecciosas en esta corrida, pero por otra causa.
 *   **Escenarios a 10 días:** con 3 días E01 parecía «sin contacto»; a 10 días la hembra llega a la
-    persona a 200 m el día 5 (semilla 20261117). Gates actuales: E01 sin picadura los 3 primeros días;
+    persona a 200 m el día 5 (semilla 20261117). Gates actuales (E01 se sustituyó por E01A y E01B, 2026-12-22): E01A sin picadura humana en 10 días con la hembra viva el día 10, y E01B con picadura humana en la posición de la persona (semilla 20261118); E01 sin picadura los 3 primeros días (retirado);
     E02 sin picadura y muerte por inanición no antes del día 7; E18 (viento fuerte, persona a favor
     del viento) primera picadura el día 6 frente al día 1 de **E19** (viento débil, escenario nuevo).
     E10 corre una sola variante por etiqueta (un valor de *override* por variante del JSON).
@@ -4193,7 +4197,9 @@ empeora, y la suite Python de `mal-core` está verde.
     cinco superficies y el contrato 5.0 más los Niveles 5/6. Los
     escenarios en **modo `gate`** **fallan el CI**; los de **modo `report`** llevan
     banda de tolerancia pre-registrada y se revisan, y **no cierran** ningún paso. En
-    particular: **E01** (`gate`) = 0 comidas, la distancia no permite el contacto;
+    particular: **E01A** (`gate`) = ninguna comida humana en diez días y la hembra viva el día 10
+    (la persona no es encontrada); **E01B** (`gate`) = al menos una comida humana en la posición
+    de la persona en diez días (encontrada por vuelo aleatorio), con semillas fijadas;
     **E02** (`report`) = banda de distancia derivada del modelo; **E13** (`report`) =
     banda de hembras sin inseminar derivada de la fórmula de §8.1; **E18** (`gate`) =
     desvío *upwind* y bloqueo nocturno con campo de viento.
@@ -4254,7 +4260,8 @@ AOI** (§13.3).
 | ID | Modo | Qué ejercita | Escenario | Expectación |
 |---|---|---|---|---|
 | E00 | `gate` | Mínimo del arnés | 1 mosquito sembrado, 1 día | posición, sexo y estado tras 1 día, verificables por construcción; el manifiesto declara **una sola** clave `scenario:E00` |
-| E01 | `gate` | Cadena mínima: una hembra, una persona a 200 m, sin criadero | 1 hembra en (x, y) en metros; `humans` con 1 persona a 200 m; `aquatic = []`; 3 días | 0 comidas (la distancia no permite el contacto); **ninguna** oviposición; la hembra entra en inanición al día 3 |
+| E01A | `gate` | Persona a 200 m no encontrada: una hembra sin señal, una persona a 200 m, semilla fijada en la que el vuelo aleatorio no la alcanza | 1 hembra en (5200, 5200) m; `humans` con 1 persona en (5400, 5200) m; `aquatic = []`; 10 días; semilla 20261102 | ninguna comida humana (`human_bites_total` = 0); la hembra viva el día 10. Comidas de animal permitidas, no se afirman |
+| E01B | `gate` | Persona a 200 m encontrada por vuelo aleatorio: la misma geometría, otra semilla | igual que E01A; semilla 20261118 | al menos una comida humana en diez días; la primera en la posición de la persona (1 m). Comidas de animal previas permitidas |
 | E02 | `report` | El mosquito **no** está donde el humano | 1 hembra, persona a 2 000 m | **banda derivada del modelo**: la longitud de trayectoria por noche no puede superar `daily_move_capacity_m` = 590 m, y el desplazamiento neto por noche no puede superar 2 × `exploration_range_m` (= 200 m con el valor por defecto de 100 m, §4). Se publica (`report`), **no** es criterio de fallo: la llegada depende de la dirección del paseo. La banda anterior **[1 410, 2 000] m se retira**: es inalcanzable |
 | E03 | `gate` | Multipicadura y Contacto | N hembras con `probing_success_rate` congelado, personas en contacto | comidas = N·p·P(contacto); el ledger muestra **varios** eventos por noche (nº de eventos = nº de picaduras, no el agregado por celda) |
 | E04 | `gate` | Comida parcial | 1 hembra, 1 persona, `blood_volume_ul` sembrado por debajo del umbral | sigue en `HOST_SEEKING` esa noche; el ciclo gonotrófico **no** arranca |

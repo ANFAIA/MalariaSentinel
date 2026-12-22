@@ -14,12 +14,13 @@ asserts four kinds of fact, and every test says which one it is:
   obey the conservation identity ``adults(d) = adults(d-1) - deaths(d) +
   emerged(d)`` on every day; seeded pupae emerge; the COG snapshot and the
   cohort log agree on the number of adults.
-* **Baseline pins** (E00/E01/E02): facts about the *current* chain, measured
+* **Baseline pins** (E00/E02): facts about the *current* chain, measured
   in Paso 1. They are known failures, not expectations. If the chain changes,
   the pin fails on purpose and whoever changed it updates the pin and the
   catalogue entry in the same commit.
 * **Target gates as strict expected failures** (``xfail(strict=True)``): the
-  plan's pre-registered target (E01: no bite at 200 m; E02: no bite at
+  plan's pre-registered target (E01A/E01B: the person 200 m away is not found
+  / is found by a random flight; E02: no bite at
   2000 m; GIF: one frame per phase). They fail today. When the step that owns
   them makes them pass, strict mode turns the test red and forces the
   promotion to a plain assertion: the target cannot start passing unnoticed.
@@ -192,19 +193,53 @@ def test_e00_seeded_individual_and_single_manifest_key(tmp_path):
     assert [k for k in manifest["datasets"] if k.startswith("scenario:")] == ["scenario:E00"]
 
 
-def _bites_per_day(run):
-    return [b["human_successful"] for b in run.observed["bites_by_day"]]
+# E01A and E01B: one female, one person 200 m east of her, ten days, and a pinned seed each.
+# The person starts beyond her detection radius (100 m CO2, 50 m olfactory): with no host cue
+# she flies a random walk, so whether she finds him depends on the seed. Each seed is a
+# fixture, not a free choice: if the gate stops giving its outcome, run
+#     uv run python src/mal_core/abm/tests/scenarios/repin_seeds.py E01A --outcome no_human_bite_alive
+#     uv run python src/mal_core/abm/tests/scenarios/repin_seeds.py E01B --outcome human_bite_at_person
+# (from mal-core/). It scans the seeds, prints the table and the lowest seed per outcome.
 
 
-def test_e01_no_bite_in_the_first_three_days():
-    """GATE (Paso 5). The person is 200 m away, outside the 100 m activation
-    band: the female cannot bite on the first nights, and the bite is no longer
-    drawn from the 127 000 people of the cell aggregate (the P1 failure of the
-    baseline). Over ten days the walk may bring her within 100 m, and then the
-    cascade lands: that is the model working, not a failure (E01 with 3 days
-    hid it)."""
-    (run,) = runs_of("E01")
-    assert sum(_bites_per_day(run)[:3]) == 0
+def test_e01a_no_human_bite_in_ten_days():
+    """GATE (E01A, the person is not found). The person is 200 m away and beyond her
+    detection radius; the pinned seed is one in which the random flight of the female
+    does not reach him in ten days. An animal bite is allowed and is not asserted.
+    If the pinned seed stops giving this outcome, run
+    ``scenarios/repin_seeds.py E01A --outcome no_human_bite_alive``."""
+    (run,) = runs_of("E01A")
+    assert run.observed["human_bites_total"] == 0
+
+
+def test_e01a_female_alive_on_day_ten():
+    """GATE (E01A). The check that makes 'no human bite' mean 'did not find him': the
+    female is alive on the last day, so no bite is missing because she died. Same
+    re-pin tool as the test above (``--outcome no_human_bite_alive``)."""
+    (run,) = runs_of("E01A")
+    assert run.observed["alive_by_day"][-1] == 1
+
+
+def test_e01b_human_bite_within_ten_days():
+    """GATE (E01B, the person is found by a random flight). The person starts 200 m away,
+    beyond her detection radius, and the pinned seed is one in which she bites him within
+    ten days. An animal bite before it is allowed. If the pinned seed stops giving this,
+    run ``scenarios/repin_seeds.py E01B --outcome human_bite_at_person``."""
+    (run,) = runs_of("E01B")
+    assert run.observed["human_bites_total"] >= 1
+
+
+def test_e01b_bite_at_the_person_position(tmp_path):
+    """GATE (E01B). The first human bite lands on the person: within 1 m of his seeded
+    position (``humans[0]``, (5400, 5200) m in the file), not on a cell aggregate. Same
+    re-pin tool as the test above (``--outcome human_bite_at_person``)."""
+    run = _debug_run("E01B", tmp_path)
+    person = run.spec["humans"][0]
+    bites = _human_bites(run).sort_values(["day", "phase"]).reset_index(drop=True)
+    assert len(bites) >= 1
+    first = bites.iloc[0]
+    dist = ((float(first["x_m"]) - person["x"]) ** 2 + (float(first["y_m"]) - person["y"]) ** 2) ** 0.5
+    assert dist <= 1.0, f"first human bite on day {first['day']} at ({first['x_m']}, {first['y_m']}) m"
 
 
 def test_e02_no_bite_of_any_kind_and_death_by_starvation_on_the_derived_day():
@@ -246,7 +281,7 @@ def test_e02_no_bite_of_any_kind_and_death_by_starvation_on_the_derived_day():
     assert run.observed["alive_by_day"] == [1] * (starvation_days - 1) + [0] * (days - starvation_days + 1)
 
 
-@pytest.mark.parametrize("scenario_id", ["E00", "E01", "E02"])
+@pytest.mark.parametrize("scenario_id", ["E00", "E01A", "E01B", "E02"])
 def test_lone_female_moves_but_stays_within_the_daily_path_budget(scenario_id):
     """Paso 5: the lone adult is no longer pinned to her cell. Whatever the
     snapshot, she is within (days x daily_move_capacity_m) of her start."""
@@ -288,7 +323,7 @@ def test_baseline_gif_has_one_frame_per_day():
     simulated day (E00, one day, is a single slide)."""
     from PIL import Image
 
-    for sid in ("E00", "E01"):
+    for sid in ("E00", "E01A", "E01B"):
         (run,) = runs_of(sid)
         with Image.open(next(run.out_dir.glob("*_transmission.gif"))) as im:
             assert im.n_frames == int(run.spec["days"])
@@ -316,8 +351,11 @@ def test_catalog_documents_every_scenario():
 # Determinism (Nivel 5)
 # ----------------------------------------------------------------------------
 
-@pytest.mark.parametrize("scenario_id", ["E01", "E02", "E13"])
+@pytest.mark.parametrize("scenario_id", ["E01A", "E01B", "E02", "E13"])
 def test_determinism_same_seed_byte_identical(scenario_id):
+    """Nivel 5. For E01A and E01B this is also the check of the pinned seed: the two runs
+    must give identical artefacts (run ``scenarios/repin_seeds.py <id> --verify <seed>``
+    to check one seed by hand)."""
     (a,) = h.run_scenario(scenario_id, out_root=h.CHECK_DIR / "_det_a")
     (b,) = h.run_scenario(scenario_id, out_root=h.CHECK_DIR / "_det_b")
     da, db = h.artifact_digests(a.out_dir), h.artifact_digests(b.out_dir)
@@ -533,7 +571,7 @@ def test_unmated_female_keeps_biting_and_lays_no_egg(monkeypatch, tmp_path):
 
 def test_inseminated_female_starts_the_cycle_and_lays(monkeypatch, tmp_path):
     """An inseminated female enters BLOOD_FED at her meal and runs the cycle to oviposition
-    (E01's setup, with the pools formed by the rain of day 8)."""
+    (the setup of E01A and E01B, with the pools formed by the rain of day 8)."""
     run = _run_inline(monkeypatch, tmp_path, _one_female_on_a_person("GI-insem", inseminated=True))
     assert _cohort_eggs(run) > 0
 

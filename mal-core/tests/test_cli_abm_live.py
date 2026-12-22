@@ -159,7 +159,7 @@ def test_every_option_sent_is_a_key_of_the_app_form(fake_app, no_batch, tmp_path
     result = _invoke([
         "--live", "--live-app", str(script), "--aoi", "ghana", "--days", "2", "--year", "2024", "--month", "1",
         "--seed", "1", "--seeding-mode", "uniform", "--snapshot-every", "1", "--bbox", "1,2,3,4",
-        "--scenario", "E01", "--enable-transmission", "--enable-immunity", "--debug", "--clean",
+        "--scenario", "E01A", "--enable-transmission", "--enable-immunity", "--debug", "--clean",
         "--n-rollouts", "1", "--human-foci-coords", "1,2:3", "--beta-hv", "0.5",
         "--transmission-snapshot-every", "0", "--human-seeding-mode", "none",
         "--immunity-duration-days", "30", "--detection-points", "1,2;3,4", "--n-detections", "2",
