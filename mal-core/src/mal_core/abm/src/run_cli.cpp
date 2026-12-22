@@ -47,6 +47,7 @@
 #include <omp.h>
 
 #include "engine.hpp"
+#include "env_reader.hpp"
 #include "output_contract.hpp"
 #include "prng.hpp"
 #include "seeding.hpp"
@@ -514,26 +515,29 @@ static void build_config(const nlohmann::json& dict, int rollout_index, int ense
         const bool is_nc = env_path.size() >= 3
             && env_path.substr(env_path.size() - 3) == ".nc";
         if (is_nc) {
-            shared_climate->load_from_env_nc(env_path, aoi,
-                                             warmup_bands > 0
-                                                 ? warmup_bands + days
-                                                 : days);
+            // The band of day 1 is the env band dated start_date (--month selects it).
+            // Warm-up bands precede that band, as before.
+            const mal_abm_fast::env_reader::EnvTime env_time =
+                mal_abm_fast::env_reader::read_env_time(env_path);
             int32_t required =
                 (warmup_bands > 0) ? (warmup_bands + days) : days;
             // A pool scenario with its own rain series may outlast the env NC:
             // only temperature comes from it, and the last band repeats.
             if (seeding_config.scenario &&
                 !seeding_config.scenario->rain_series_mm.empty() && warmup_bands == 0) {
-                required = std::min(required, shared_climate->n_days());
+                required = std::min(required, env_time.n_days);
             }
-            if (required > 0 && shared_climate->n_days() < required) {
+            const int32_t offset = mal_abm_fast::env_reader::start_band_offset(
+                env_time, start_date, required, env_path);
+            shared_climate->load_from_env_nc(env_path, aoi, offset + required);
+            if (required > 0 && shared_climate->n_days() < offset + required) {
                 throw std::runtime_error(
                     "env NC file has " + std::to_string(shared_climate->n_days())
-                    + " days but simulation requests " + std::to_string(required)
-                    + " days (sim horizon"
+                    + " days but simulation requests " + std::to_string(offset + required)
+                    + " days from band " + std::to_string(offset) + " (sim horizon"
                     + (warmup_bands > 0 ? " + warm-up)" : ")"));
             }
-            shared_climate->set_base_day(warmup_bands);
+            shared_climate->set_base_day(offset + warmup_bands);
         } else {
             throw std::runtime_error(
                 "env must be a daily NetCDF (.nc); got '" + env_path

@@ -11,6 +11,7 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -47,6 +48,26 @@ struct DailyEnvBands {
 // empty when the NC predates it (freshwater everywhere). Throws
 // std::runtime_error on any IO or shape error.
 DailyEnvBands read_env_nc(const std::string& path, int32_t max_days = 0);
+
+// The time axis of the env NC: the date of band 0 and the number of bands.
+// `has_time` is false when the file has no `time` variable or its units are
+// not "days since <YYYY-MM-DD>": the start date then selects no band.
+struct EnvTime {
+    bool has_time = false;
+    std::chrono::sys_days first_date{};
+    int32_t n_days = 0;
+};
+
+// Read the time axis only (no data). Throws when a decodable axis is not daily.
+EnvTime read_env_time(const std::string& path);
+
+// Band of simulation day 1 for `start`: the env band whose date is `start`
+// (band = days from the first date). Throws std::runtime_error when the
+// `horizon_days` bands from there are not all inside the env's time span.
+// Without a decodable time axis it returns 0 (the band-0 behaviour) and
+// warns once on stderr.
+int32_t start_band_offset(const EnvTime& t, std::chrono::sys_days start, int32_t horizon_days,
+                          const std::string& path);
 
 }  // namespace env_reader
 }  // namespace mal_abm_fast

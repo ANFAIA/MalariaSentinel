@@ -23,7 +23,7 @@ def m():
 
 
 def _files(tmp_path) -> dict:
-    return {"bbox": BBOX, "env": ENV, "year": 2024, "month": 6, "days": 2, "output": str(tmp_path / "o.tif"),
+    return {"bbox": BBOX, "env": ENV, "year": 2024, "month": 1, "days": 2, "output": str(tmp_path / "o.tif"),
             "lc_class_fractions": str(FIXTURES / "tiny_lc_class_fractions_100m.nc"), "heuristic_mode": "oracle"}
 
 
@@ -32,7 +32,7 @@ def _world(**extra) -> dict:
              "pools": [{"x": 2400.0, "y": 2800.0, "area_m2": 100.0, "xi": 0.0, "type": "Open"}],
              "adults": [{"x": 2400.0, "y": 2800.0, "sex": "female"}]}
     world.update(extra)
-    return {"world": world, "env": ENV, "year": 2024, "month": 6, "days": 2, "seed": 3, "heuristic_mode": "oracle"}
+    return {"world": world, "env": ENV, "year": 2024, "month": 1, "days": 2, "seed": 3, "heuristic_mode": "oracle"}
 
 
 def _refused(m, config, *needles):

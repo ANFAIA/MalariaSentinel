@@ -99,7 +99,7 @@ std::vector<Option> build_table() {
     t.push_back(opt_enum("scale", &Config::scale_str, N, {"regional", "national", "continental"}, "regional",
                          "AOI scale."));
     t.push_back(opt_int("year", &Config::year, Req::Always, N, 1900, 2200, Json(), "Start year."));
-    t.push_back(opt_int("month", &Config::month, Req::Always, N, 1, 12, Json(), "Start month."));
+    t.push_back(opt_int("month", &Config::month, Req::Always, N, 1, 12, Json(), "Start month: day 1 reads the env band dated the 1st of this month."));
     t.push_back(opt_int("seed", &Config::seed, Req::No, N, 0, 2147483647.0, 1,
                         "RNG seed; rollout i of an ensemble gets seed + i."));
     t.push_back(opt_int("days", &Config::days, Req::No, N, 1, 731, 30, "Days of the run (1..731)."));

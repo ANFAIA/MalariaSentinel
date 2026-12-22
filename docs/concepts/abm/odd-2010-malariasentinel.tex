@@ -881,7 +881,13 @@ the first call to \code{step()}, the following holds.
 \item The environment is loaded: daily rainfall and air temperature for
   the requested horizon (plus any warm-up bands), the five static habitat
   planes, and optional salinity. The active day is the first simulation
-  band.
+  band, and that band is the env band dated the start date: its index is the
+  number of days from the first date of the env's time axis (the first value of
+  the axis, in the units \code{days since <date>}). \code{--month} therefore
+  selects the rain and temperature of that month. A start date outside the env's
+  time span, or a horizon that runs past its last band, is an error that names
+  the span. An env without a decodable time axis has no date to match: it is
+  read from band 0, with a warning.
 \item The rain state is not yet advanced:
   $z=0$ in every cell and the dry-day counters are 0. They are
   advanced by the first \code{update_habitat_day()} call, which consumes

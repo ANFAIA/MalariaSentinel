@@ -49,7 +49,7 @@ std::string config_text(int days, int seed = 7) {
     json c = {{"aoi", "state-api"}, {"bbox", {0.0, 0.0, 0.0719, 0.0719}}, {"resolution_m", 1000},
               {"env", (fx / "tiny_env.nc").string()},
               {"lc_class_fractions", (fx / "tiny_lc_class_fractions_100m.nc").string()},
-              {"days", days}, {"seed", seed}, {"year", 2024}, {"month", 6}, {"threads", 1},
+              {"days", days}, {"seed", seed}, {"year", 2024}, {"month", 1}, {"threads", 1},
               {"heuristic_mode", "oracle"}, {"output", (out / "ref.tif").string()}};
     return c.dump();
 }

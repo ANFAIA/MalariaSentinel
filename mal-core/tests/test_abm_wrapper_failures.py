@@ -62,7 +62,7 @@ def test_S7_engine_failure_on_day_1_is_reported_with_rollout_and_day(tmp_path):
     with harness._constants_for(False, consts), harness._spec_constants(spec.get("config_overrides"), consts / "E07"):
         result = run_abm_from_manifest(
             aoi=harness.AOI_SLUG, data_root=data_root, scenario="E07", bbox=harness.AOI_BBOX,
-            year=2024, month=6, days=10, seed=1, output_dir=out_dir,
+            year=2024, month=1, days=10, seed=1, output_dir=out_dir,
             enable_transmission=True, debug=False, max_population=5)
 
     assert result["returncode"] != 0
@@ -85,7 +85,7 @@ def test_S9_time_limit_stops_after_two_days_with_code_124(tmp_path):
 
     with harness._constants_for(False, consts):
         result = run_abm_from_manifest(
-            aoi=harness.AOI_SLUG, data_root=data_root, bbox=harness.AOI_BBOX, year=2024, month=6,
+            aoi=harness.AOI_SLUG, data_root=data_root, bbox=harness.AOI_BBOX, year=2024, month=1,
             days=365, seed=1, output_dir=out_dir, enable_transmission=True, debug=False,
             timeout=2, clock=clock)
 
@@ -104,7 +104,7 @@ def test_S9_a_second_engine_runs_after_a_timeout(tmp_path):
     consts.mkdir()
     out_dir = tmp_path / "out"
     out_dir.mkdir()
-    common = dict(aoi=harness.AOI_SLUG, data_root=data_root, bbox=harness.AOI_BBOX, year=2024, month=6,
+    common = dict(aoi=harness.AOI_SLUG, data_root=data_root, bbox=harness.AOI_BBOX, year=2024, month=1,
                   seed=1, output_dir=out_dir, enable_transmission=True, debug=False)
 
     with harness._constants_for(False, consts):

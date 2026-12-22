@@ -276,7 +276,7 @@ class BindingStateApi(EmptyStateApi):
         config = {"aoi": "state-api", "bbox": list(self._BBOX), "resolution_m": 1000,
                   "env": str(self._fx / "tiny_env.nc"),
                   "lc_class_fractions": str(self._fx / "tiny_lc_class_fractions_100m.nc"),
-                  "days": days, "seed": seed, "year": 2024, "month": 6,
+                  "days": days, "seed": seed, "year": 2024, "month": 1,
                   "heuristic_mode": "oracle", "output": str(out / "ref.tif")}
         config.update(flags)
         config = clean_flags(config)

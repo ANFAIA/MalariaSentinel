@@ -19,6 +19,9 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <chrono>
+#include <cstdio>
+#include <cmath>
 
 #include "gdal.h"
 
@@ -332,6 +335,100 @@ DailyEnvBands read_env_nc(const std::string& path, int32_t max_days) {
             "env_reader::read_env_nc: rainfall size mismatch");
     }
     return out;
+}
+
+}  // namespace env_reader
+}  // namespace mal_abm_fast
+
+namespace mal_abm_fast {
+namespace env_reader {
+
+namespace {
+
+std::string iso_date(std::chrono::sys_days d) {
+    const std::chrono::year_month_day ymd{d};
+    char buf[16];
+    std::snprintf(buf, sizeof buf, "%04d-%02u-%02u", static_cast<int>(ymd.year()),
+                  static_cast<unsigned>(ymd.month()), static_cast<unsigned>(ymd.day()));
+    return buf;
+}
+
+}  // namespace
+
+EnvTime read_env_time(const std::string& path) {
+    EnvTime out;
+    int ncid = -1;
+    if (nc_open(path.c_str(), NC_NOWRITE, &ncid) != NC_NOERR) return out;
+    int varid = -1;
+    if (nc_inq_varid(ncid, "time", &varid) != NC_NOERR) {
+        nc_close(ncid);
+        return out;
+    }
+    int ndims = 0, dimids[1] = {-1};
+    size_t len = 0;
+    nc_inq_var(ncid, varid, nullptr, nullptr, &ndims, dimids, nullptr);
+    if (ndims != 1 || nc_inq_dimlen(ncid, dimids[0], &len) != NC_NOERR) {
+        nc_close(ncid);
+        return out;
+    }
+    size_t units_len = 0;
+    std::string units;
+    if (nc_inq_attlen(ncid, varid, "units", &units_len) == NC_NOERR) {
+        units.resize(units_len);
+        nc_get_att_text(ncid, varid, "units", units.data());
+    }
+    nc_close(ncid);
+    const std::string prefix = "days since ";
+    int y = 0;
+    unsigned m = 0, d = 0;
+    if (units.rfind(prefix, 0) != 0
+        || std::sscanf(units.c_str() + prefix.size(), "%d-%u-%u", &y, &m, &d) != 3) {
+        return out;   // not decodable: no band selection by date
+    }
+    if (len == 0) return out;
+    std::vector<double> t(len);
+    ncid = -1;
+    if (nc_open(path.c_str(), NC_NOWRITE, &ncid) != NC_NOERR) return out;
+    nc_get_var_double(ncid, varid, t.data());
+    nc_close(ncid);
+    for (size_t k = 1; k < len; ++k) {
+        if (std::llround(t[k] - t[0]) != static_cast<long long>(k)) {
+            throw std::runtime_error("env_reader::read_env_time: the time axis of " + path
+                                     + " is not daily (band " + std::to_string(k) + ")");
+        }
+    }
+    const std::chrono::sys_days ref =
+        std::chrono::sys_days{std::chrono::year{y} / std::chrono::month{m} / std::chrono::day{d}};
+    out.first_date = ref + std::chrono::days{static_cast<long long>(std::llround(t[0]))};
+    out.n_days = static_cast<int32_t>(len);
+    out.has_time = true;
+    return out;
+}
+
+int32_t start_band_offset(const EnvTime& t, std::chrono::sys_days start, int32_t horizon_days,
+                          const std::string& path) {
+    static bool warned = false;
+    if (!t.has_time) {
+        if (!warned) {
+            warned = true;
+            std::cerr << "abm: " << path << " has no decodable time axis (days since <date>): "
+                      << "the start date selects no climate band, band 0 is used as before\n";
+        }
+        return 0;
+    }
+    const int32_t offset = static_cast<int32_t>((start - t.first_date).count());
+    const int32_t need = horizon_days > 0 ? horizon_days : 1;
+    if (offset < 0 || offset + need > t.n_days) {
+        const std::chrono::sys_days last = t.first_date + std::chrono::days{t.n_days - 1};
+        throw std::runtime_error(
+            "start date " + iso_date(start) + " with " + std::to_string(need)
+            + " day(s) of run needs env bands " + std::to_string(offset) + ".."
+            + std::to_string(offset + need - 1) + ", but " + path + " covers "
+            + iso_date(t.first_date) + " to " + iso_date(last) + " ("
+            + std::to_string(t.n_days) + " days); choose a start month inside that span or "
+            + "regenerate the env");
+    }
+    return offset;
 }
 
 }  // namespace env_reader

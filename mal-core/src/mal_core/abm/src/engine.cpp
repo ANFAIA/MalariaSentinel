@@ -5,6 +5,7 @@
 // (individual breeding pools) and a `MosquitoSubmodel` (adults), and runs the
 // per-day order of TP section 8 (see engine.hpp).
 #include "engine.hpp"
+#include "env_reader.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -326,12 +327,18 @@ Engine::Engine(AOI aoi,
         const bool is_nc = env_path.size() >= 3
             && env_path.substr(env_path.size() - 3) == ".nc";
         if (is_nc) {
-            climate->load_from_env_nc(env_path, aoi_, max_days);
-            if (max_days > 0 && climate->n_days() < max_days) {
+            // The band of day 1 is the env band dated start_date (see start_band_offset).
+            const env_reader::EnvTime env_time = env_reader::read_env_time(env_path);
+            const int32_t offset =
+                env_reader::start_band_offset(env_time, start_date, max_days, env_path);
+            climate->load_from_env_nc(env_path, aoi_, max_days > 0 ? offset + max_days : 0);
+            if (max_days > 0 && climate->n_days() < offset + max_days) {
                 throw std::runtime_error(
                     "Engine: env NC file has " + std::to_string(climate->n_days())
-                    + " days but simulation requests " + std::to_string(max_days) + " days");
+                    + " days but simulation requests " + std::to_string(offset + max_days)
+                    + " days from band " + std::to_string(offset));
             }
+            climate->set_base_day(offset);
         } else {
             throw std::runtime_error(
                 "Engine: env must be a daily NetCDF (.nc); got '" + env_path

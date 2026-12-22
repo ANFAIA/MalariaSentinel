@@ -10,6 +10,9 @@
 
 #include <gtest/gtest.h>
 
+#include <chrono>
+#include "env_reader.hpp"
+
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -44,9 +47,11 @@ fs::path MakeTmpEnvNC() {
 //               surrounded by finite gradient values;
 //           2 = day-1 fully NaN temperature slice (degenerate).
 void WriteSyntheticEnvNC(const fs::path& path, int n_days,
-                         bool with_salinity = false, int nan_mode = 0) {
+                         bool with_salinity = false, int nan_mode = 0,
+                         const char* time_units = nullptr, bool rain_is_day = false) {
     int ncid, dimids[3], vid[4], vidsal;
     int dimid_time, dimid_y, dimid_x;
+    int vidt = -1;
 
     ASSERT_EQ(nc_create(path.string().c_str(),
                         NC_CLOBBER | NC_NETCDF4, &ncid), NC_NOERR);
@@ -68,6 +73,11 @@ void WriteSyntheticEnvNC(const fs::path& path, int n_days,
         const float nanfill = std::numeric_limits<float>::quiet_NaN();
         ASSERT_EQ(nc_put_att_float(ncid, vid[1], "_FillValue", NC_FLOAT, 1,
                                    &nanfill), NC_NOERR);
+    }
+    if (time_units != nullptr) {
+        // A daily time axis: values 0..n-1 (days), units as given.
+        ASSERT_EQ(nc_def_var(ncid, "time", NC_INT64, 1, &dimid_time, &vidt), NC_NOERR);
+        ASSERT_EQ(nc_put_att_text(ncid, vidt, "units", std::strlen(time_units), time_units), NC_NOERR);
     }
     ASSERT_EQ(nc_put_att_text(ncid, NC_GLOBAL, "Conventions", 6, "CF-1.8"), NC_NOERR);
     ASSERT_EQ(nc_enddef(ncid), NC_NOERR);
@@ -98,7 +108,7 @@ void WriteSyntheticEnvNC(const fs::path& path, int n_days,
 
     for (int d = 0; d < n_days; ++d) {
         start[0] = d;
-        std::fill(buf, buf + kH * kW, rain_vals[d % 3]);
+        std::fill(buf, buf + kH * kW, rain_is_day ? static_cast<float>(d) : rain_vals[d % 3]);
         ASSERT_EQ(nc_put_vara_float(ncid, vid[0], start, count, buf), NC_NOERR);
         if (nan_mode == 2 && d == 1) {
             std::fill(buf, buf + kH * kW,
@@ -123,6 +133,11 @@ void WriteSyntheticEnvNC(const fs::path& path, int n_days,
             std::fill(buf, buf + kH * kW, sal_vals[d % 3]);
             ASSERT_EQ(nc_put_vara_float(ncid, vidsal, start, count, buf), NC_NOERR);
         }
+    }
+    if (vidt >= 0) {
+        std::vector<long long> days(static_cast<size_t>(n_days));
+        for (int d = 0; d < n_days; ++d) days[static_cast<size_t>(d)] = d;
+        ASSERT_EQ(nc_put_var_longlong(ncid, vidt, days.data()), NC_NOERR);
     }
     ASSERT_EQ(nc_close(ncid), NC_NOERR);
 }
@@ -376,4 +391,88 @@ TEST(ClimateEngine, AllNanTempSliceServesDegenerateGuard) {
     EXPECT_FLOAT_EQ(eng.temp_at(0, 0), 20.0f);
 
     fs::remove(path);
+}
+
+// -- The start date selects the climate band (gonotrophic forcing of --month) --
+
+namespace {
+
+std::chrono::sys_days Date(int y, unsigned m, unsigned d) {
+    return std::chrono::sys_days{std::chrono::year{y} / std::chrono::month{m} / std::chrono::day{d}};
+}
+
+}  // namespace
+
+TEST(EnvTimeAxis, ReadsTheDateOfBandZeroAndTheLength) {
+    const fs::path path = MakeTmpEnvNC();
+    WriteSyntheticEnvNC(path, 366, false, 0, "days since 2024-01-01 00:00:00", true);
+    const auto t = mal_abm_fast::env_reader::read_env_time(path.string());
+    EXPECT_TRUE(t.has_time);
+    EXPECT_EQ(t.first_date, Date(2024, 1, 1));
+    EXPECT_EQ(t.n_days, 366);
+}
+
+TEST(EnvTimeAxis, StartMonthSelectsTheBandDatedThatDay) {
+    const fs::path path = MakeTmpEnvNC();
+    WriteSyntheticEnvNC(path, 366, false, 0, "days since 2024-01-01 00:00:00", true);
+    const auto t = mal_abm_fast::env_reader::read_env_time(path.string());
+    // 2024 is a leap year: 1 June is day 152 after 1 January.
+    EXPECT_EQ(mal_abm_fast::env_reader::start_band_offset(t, Date(2024, 6, 1), 10, path.string()), 152);
+    // Month 1 is band 0: the old behaviour.
+    EXPECT_EQ(mal_abm_fast::env_reader::start_band_offset(t, Date(2024, 1, 1), 10, path.string()), 0);
+}
+
+TEST(EnvTimeAxis, ClimateReadsTheRainOfTheStartMonth) {
+    const fs::path path = MakeTmpEnvNC();
+    WriteSyntheticEnvNC(path, 366, false, 0, "days since 2024-01-01 00:00:00", true);
+    const auto t = mal_abm_fast::env_reader::read_env_time(path.string());
+    const int32_t offset =
+        mal_abm_fast::env_reader::start_band_offset(t, Date(2024, 6, 1), 3, path.string());
+    mal_abm_fast::ClimateEngine eng;
+    eng.load_from_env_nc(path.string(), MakeAoi(), offset + 3);
+    eng.set_base_day(offset);          // warm-up 0: day 1 is the band dated 1 June
+    eng.set_day(0);
+    EXPECT_FLOAT_EQ(eng.rain_at(0, 0), 152.0f);   // June's band, not January's band 0
+    eng.set_day(2);
+    EXPECT_FLOAT_EQ(eng.rain_at(0, 0), 154.0f);
+}
+
+TEST(EnvTimeAxis, Month1ReadsBandZeroAsBefore) {
+    const fs::path path = MakeTmpEnvNC();
+    WriteSyntheticEnvNC(path, 366, false, 0, "days since 2024-01-01 00:00:00", true);
+    const auto t = mal_abm_fast::env_reader::read_env_time(path.string());
+    const int32_t offset =
+        mal_abm_fast::env_reader::start_band_offset(t, Date(2024, 1, 1), 3, path.string());
+    mal_abm_fast::ClimateEngine eng;
+    eng.load_from_env_nc(path.string(), MakeAoi(), offset + 3);
+    eng.set_base_day(offset);
+    eng.set_day(0);
+    EXPECT_FLOAT_EQ(eng.rain_at(0, 0), 0.0f);
+}
+
+TEST(EnvTimeAxis, StartOutsideTheSpanErrorsNamingTheSpan) {
+    const fs::path path = MakeTmpEnvNC();
+    WriteSyntheticEnvNC(path, 366, false, 0, "days since 2024-01-01 00:00:00", true);
+    const auto t = mal_abm_fast::env_reader::read_env_time(path.string());
+    try {
+        mal_abm_fast::env_reader::start_band_offset(t, Date(2025, 3, 1), 10, path.string());
+        FAIL() << "expected a span error";
+    } catch (const std::runtime_error& e) {
+        const std::string msg = e.what();
+        EXPECT_NE(msg.find("2025-03-01"), std::string::npos) << msg;
+        EXPECT_NE(msg.find("2024-01-01"), std::string::npos) << msg;
+        EXPECT_NE(msg.find("2024-12-31"), std::string::npos) << msg;
+        EXPECT_NE(msg.find("10 day"), std::string::npos) << msg;
+    }
+    // A run that ends past the last band is also outside the span.
+    EXPECT_THROW(mal_abm_fast::env_reader::start_band_offset(t, Date(2024, 12, 25), 10, path.string()),
+                 std::runtime_error);
+}
+
+TEST(EnvTimeAxis, NoDecodableTimeAxisFallsBackToBandZero) {
+    const fs::path path = MakeTmpEnvNC();
+    WriteSyntheticEnvNC(path, 366);          // no time variable
+    const auto t = mal_abm_fast::env_reader::read_env_time(path.string());
+    EXPECT_FALSE(t.has_time);
+    EXPECT_EQ(mal_abm_fast::env_reader::start_band_offset(t, Date(2024, 6, 1), 10, path.string()), 0);
 }

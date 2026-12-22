@@ -295,7 +295,7 @@ def abm(
     ctx: typer.Context,
     aoi: str | None = typer.Option(None, "--aoi", help="AOI slug (e.g. ghana). Required for simulation."),
     year: int = typer.Option(2024, "--year", help="Simulation start year."),
-    month: int = typer.Option(1, "--month", help="Simulation start month."),
+    month: int = typer.Option(1, "--month", help="Simulation start month: day 1 reads the env band dated the 1st of this month in --year."),
     seed: int = typer.Option(1, "--seed", help="PRNG seed for reproducibility."),
     days: int = typer.Option(30, "--days", help="Simulation duration in days."),
     n_rollouts: int = typer.Option(1, "--n-rollouts", help="Parallel rollouts for ensemble runs."),

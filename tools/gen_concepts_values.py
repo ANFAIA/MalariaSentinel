@@ -2251,8 +2251,8 @@ def emit_scenarios() -> str:
     import yaml
 
     catalog = yaml.safe_load((SCENARIO_DIR / "catalog.yaml").read_text())
-    # E00..E28 by number, then the named ones (E-DF, the smoke gate of D-F).
-    ids = sorted(p.stem for p in SCENARIO_DIR.glob("E[0-9][0-9].json")) + sorted(
+    # E00..E28 by number (with the variants E01A, E01B), then the named ones (E-DF).
+    ids = sorted(p.stem for p in SCENARIO_DIR.glob("E[0-9][0-9]*.json")) + sorted(
         p.stem for p in SCENARIO_DIR.glob("E-*.json"))
     if sorted(catalog) != sorted(ids):
         _fail(
