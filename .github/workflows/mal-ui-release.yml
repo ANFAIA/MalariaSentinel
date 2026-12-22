@@ -16,6 +16,14 @@ on:
   push:
     tags:
       - "mal-ui-v*"
+  # A pull request that touches the app or the engine builds every bundle (uploaded as run artifacts, 14 days) so the
+  # executables can be tried before merging. The release job does not run for it: nothing is published from a PR.
+  pull_request:
+    paths:
+      - "mal-ui/**"
+      - "mal-core/src/mal_core/abm/**"
+      - "mal-core/config/model_constants.yaml"
+      - ".github/workflows/mal-ui-release.yml"
   workflow_dispatch:
     inputs:
       version:
@@ -28,8 +36,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: mal-ui-release-${{ github.ref_name }}
-  cancel-in-progress: false
+  group: mal-ui-release-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -276,7 +284,7 @@ jobs:
     needs: build
     # Runs when the builds ended, whatever their result (a build cancelled by its timeout included: the matrix result
     # then reads cancelled); it fails only when nothing was built.
-    if: ${{ always() }}
+    if: ${{ always() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write

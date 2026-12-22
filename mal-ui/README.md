@@ -214,6 +214,8 @@ workflow merges `tauri.release.conf.json` over it, which turns the bundling on a
 1. Push a tag `mal-ui-v<version>` (for example `mal-ui-v0.1.0`), or start the workflow by hand (Actions, *mal-ui-release*,
    *Run workflow*, optional `version`; empty means the version of `src-tauri/tauri.conf.json`). The version of a bundle
    must be `X.Y.Z`, or `X.Y.Z-N` with a numeric N: the Windows installer (MSI) rejects any other pre-release.
+   A pull request that touches `mal-ui/`, the engine (`mal-core/src/mal_core/abm/`) or this workflow also builds every
+   platform; its bundles are run artifacts (14 days) and no release is created for it.
 2. The workflow builds every platform in parallel and creates a **draft** release `mal-ui-v<version>` with the bundles
    and `SHA256SUMS.txt`. Review it and publish it by hand. Nothing in the workflow publishes, signs or pushes.
 
