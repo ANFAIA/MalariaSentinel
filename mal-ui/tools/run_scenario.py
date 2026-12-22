@@ -320,6 +320,10 @@ def _run(args: argparse.Namespace) -> int:
     scenario_id = args.id
     if scenario_id not in known_ids(h):
         raise UsageError(f"unknown scenario id {scenario_id!r} (known: {', '.join(known_ids(h))})")
+    entry = next((e for e in load_catalogue(Path(args.catalogue)) if e.get("id") == scenario_id), None)
+    if entry is not None and entry.get("implemented", True) is not True:
+        # the app greys such a scenario and never offers its run; this refuses a run asked for another way
+        raise UsageError(f"scenario {scenario_id} is not implemented, so it cannot run: {entry.get('today') or 'see catalog.yaml'}")
 
     out = Path(args.out).expanduser().resolve()
     data_root = Path(args.data_root or os.environ.get("MAL_UI_DATA_ROOT") or DEFAULT_DATA_ROOT).expanduser().resolve()

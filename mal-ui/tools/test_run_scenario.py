@@ -278,6 +278,16 @@ def test_unknown_id_is_a_usage_error_and_writes_nothing(env):
     assert not env["out"].exists()
 
 
+def test_an_unimplemented_scenario_is_refused_as_a_usage_error_and_writes_nothing(env):
+    env["use"](make_harness())
+    env["catalogue"].write_text(json.dumps({"version": 2, "scenarios": [
+        {"id": "E04", "implemented": False, "today": "Not implemented: needs Step 3 (the blood-meal volume)."}]}))
+    assert rs.main(["--id", "E04", "--out", str(env["out"]), "--data-root", str(env["data_root"]),
+                    "--catalogue", str(env["catalogue"])]) == 2
+    assert not env["out"].exists()
+    assert LISTENERS == []
+
+
 def test_out_inside_the_repository_data_folder_is_refused(env):
     env["use"](make_harness())
     assert rs.main(["--id", "E05", "--out", str(rs.REPO / "data" / "x"), "--data-root", str(env["data_root"]),

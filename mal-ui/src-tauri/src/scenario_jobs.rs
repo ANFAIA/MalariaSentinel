@@ -2,7 +2,8 @@
 //! The scenario runs (plan mal-ui-escenarios, section 9, D1, D4, D5): the application launches the scenario runner of
 //! the saved workspace (`mal-ui/tools/run_scenario.py`) as a subprocess, one run at a time, and reads what it wrote to
 //! the overlay folder (`<app data>/scenarios/<id>/`: `result.json` and `<id>.recording.json`). A scenario is one of the
-//! ABM behaviour cases E00..E22, E24..E28, E-DF, E40..E42. The result of the latest run of each scenario stays in the
+//! ABM behaviour cases E00..E22 (without the retired E12 and E17), E24..E28, E-DF, E40..E42. A scenario the catalogue
+//! marks `implemented: false` is listed and never started. The result of the latest run of each scenario stays in the
 //! overlay until a new run of that scenario replaces it.
 //!
 //! Independent of the live simulation and of the data jobs: a scenario run never touches the engine.
@@ -29,6 +30,8 @@ pub const EVENT: &str = "scenario-run";
 pub const RUNNER: &str = "mal-ui/tools/run_scenario.py";
 /// The file a run writes in its folder of the overlay (`<overlay>/<id>/result.json`).
 pub const RESULT: &str = "result.json";
+/// The scenarios catalogue of a workspace, relative to it (its `implemented` flags say what can run).
+pub const CATALOGUE: &str = "mal-ui/scenarios/catalogue.json";
 /// The recording of a scenario in its folder of the overlay (`<overlay>/<id>/<id>.recording.json`).
 pub fn recording_file(id: &str) -> String {
     format!("{id}.recording.json")
@@ -62,6 +65,20 @@ fn catalogue_key(id: &str) -> (u64, u8, u8) {
 
 fn refusal(reason: impl Into<String>) -> Value {
     json!({ "ok": false, "reason": reason.into() })
+}
+
+/// The reason a scenario cannot run because the catalogue of the workspace marks it `implemented: false`, or None.
+/// Only that flag refuses: a missing catalogue or entry is left to the runner, which refuses the same way (defence in
+/// depth, the screen never offers such a run).
+fn unimplemented_reason(workspace: &Path, id: &str) -> Option<String> {
+    let catalogue = read_json(&workspace.join(CATALOGUE)).ok()??;
+    let entries = catalogue.get("scenarios").and_then(Value::as_array).or_else(|| catalogue.as_array())?;
+    let entry = entries.iter().find(|e| e["id"] == id)?;
+    if entry["implemented"] != Value::Bool(false) {
+        return None;
+    }
+    let today = entry["today"].as_str().unwrap_or("see catalog.yaml");
+    Some(format!("scenario {id} is not implemented, so it cannot run: {today}"))
 }
 
 /// The python of a workspace: `.venv/bin/python`, else `python3` on the `PATH` folders. None when neither is there.
@@ -229,6 +246,9 @@ impl ScenarioJobs {
             Ok(ready) => ready,
             Err(reason) => return refusal(reason),
         };
+        if let Some(reason) = unimplemented_reason(&ready.workspace, id) {
+            return refusal(reason);
+        }
         {
             let mut active = self.active.lock().unwrap_or_else(|e| e.into_inner());
             if active.is_some() {
@@ -568,6 +588,29 @@ sys.exit(0)
         // the failed run is no longer active: the next one starts
         assert_eq!(f.jobs.start("E01"), json!({ "ok": true }));
         f.wait_end("E01");
+    }
+
+    #[test]
+    fn an_unimplemented_scenario_is_refused_and_starts_nothing() {
+        let f = Fixture::ready("unimplemented");
+        let dir = f.ws.join("mal-ui/scenarios");
+        fs::create_dir_all(&dir).unwrap();
+        let catalogue = json!({ "version": 2, "scenarios": [
+            { "id": "E01", "implemented": true, "today": "" },
+            { "id": "E04", "implemented": false, "today": "Not implemented: needs Step 3 (the blood-meal volume)." },
+        ] });
+        fs::write(dir.join("catalogue.json"), catalogue.to_string()).unwrap();
+        let reply = f.jobs.start("E04");
+        assert_eq!(reply["ok"], json!(false));
+        assert_eq!(
+            reply["reason"],
+            json!("scenario E04 is not implemented, so it cannot run: Not implemented: needs Step 3 (the blood-meal volume).")
+        );
+        assert!(f.events.lock().unwrap().is_empty(), "no running event for a refused run");
+        assert!(!f.overlay.join("E04").exists());
+        // an implemented scenario of the same catalogue still runs
+        assert_eq!(f.jobs.start("E01"), json!({ "ok": true }));
+        assert_eq!(f.wait_end("E01"), json!({ "id": "E01", "state": "finished" }));
     }
 
     #[test]
