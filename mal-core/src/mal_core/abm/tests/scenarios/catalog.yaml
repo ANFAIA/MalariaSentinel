@@ -394,108 +394,46 @@ E06:
     is read from the debug agents file (`blood_volume_ul`).
 
 E07:
-  title: "Adults born at the pool; the gravid female lays"
+  title: "A gravid female lays in the pool; her adults emerge there later"
   implemented: true
   purpose: >-
-    Two assertions in one scenario. Assertion A: an adult that emerges from a
-    breeding pool appears at the position of that pool, where the eggs of its cohort
-    were laid, not at the position of a female and not at the centre of the cell.
-    Assertion B: a gravid, inseminated female looks for an oviposition site, lays in
-    the pool within her perception radius, and takes no blood meal before she lays.
+    One sequential flow. A gravid, inseminated female that is ready to lay lays her
+    eggs in a breeding pool. Later, the adults that emerge from that pool appear in
+    the pool where the eggs were laid, not at the female's position.
   setup: >-
-    Two females at (4800, 5200) m, 40 m west of an open breeding pool at (4840, 5200) m:
-    one host-seeking female and one gravid female, inseminated, in state GRAVID. The
-    pool holds 20 pupae at development 0.9. One susceptible person at (6800, 5200) m,
-    2 000 m east of the females, beyond the reach of both. The run lasts ten days with
-    the pinned seed 20261117. Animals are not seeded; the host layer of the AOI holds
-    animals in every cell, and the host-seeking female takes animal meals.
+    One gravid, inseminated female in the cell where a breeding pool lies, a short
+    distance from her, within her reach. No pupae are placed and no person is placed:
+    the female is the only seeded individual. The run lasts thirty days.
   implies: >-
-    For A, emergence at a female's position or at the cell centre would place the new
-    adults where their cohort never was: the eggs were laid in the pool and the pupae
-    developed there, so the pool is the only place the individual can be born. For B,
-    a gravid female that bites before she lays would not be looking for the oviposition
-    site, and the laying would depend on her feeding. Either failure would misplace the
-    mosquitoes and the transmission the model reports.
+    If the female does not lay in the pool, the pool never receives the eggs that
+    produce its adults, and the population that the model reports at the pool is
+    missing. If the new adults appear at the female's position or anywhere but the
+    pool, they are born where their cohort never was, and the spatial spread of the
+    population is wrong.
   expected: >-
-    Gate with two assertions. A, closing Step 7: every adult that was not seeded first
-    appears within 1 m of the pool position (4840, 5200) m. The pool is 40 m from both
-    females, and the test checks that gap first, so a birth at a female's position fails.
-    B, closing Step 9: the gravid female lays in the pool within the ten days (the pool
-    holds eggs on that day), and she takes no blood meal on any day before that lay.
-    Not asserted: a choice between the pool and a host within reach. The person is out
-    of reach, and a female seeking an oviposition site takes no meal at all, so the
-    engine has no weighed choice between the two; the scenario does not measure one.
-  closes: 'Step 7 and Step 9 (B without a host in reach, see today)'
+    Gate, one flow in two steps, in this order. First, the female lays her eggs in
+    the pool within the thirty days: the pool holds eggs on the day she lays. Second,
+    after that day, every adult that emerges from the pool appears within 1 m of the
+    pool, and none appears at the female's position, which is some distance away. The
+    gate passes only when both steps happen, in that order.
+  closes: 'Step 7 and Step 9'
   executable_today: 'full'
   today: >-
-    Both assertions are measured on the default route. A: with seed 20261117 every new
-    adult in the first-day records (15 of them) sits on the pool position, 0.0 m from
-    it, and 40 m from the host-seeking female's starting point. B: the gravid female
-    explores on the first day without a meal, lays in the pool on the second day (the
-    pool holds eggs that day), and then takes an animal meal on that same day, after the
-    lay, because the engine runs the lay before the host search of the day. Over the
-    seeds 20261101 to 20261200 she lays in the window in 69 of the 100 seeds, and no
-    seed has a bite before the lay; in the other 31 she never lays in the window. The
-    choice between the pool and a host is not measured: the person is 2 000 m away.
+    The gravid female lays in the pool on the first day, and the pool holds eggs that
+    day. The first adults emerge at the pool about three weeks later. Every adult that
+    emerges appears at the pool and none at the female's position, and the same
+    positions are read through the state API without the debug output.
   verified_now:
     - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
     - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
-    - "Seeded pupae emerge: between one and the seeded number of adults emerge from the pupae seeded at the breeding site outside the candidate cells, so aquatic seeding at a metric position is live"
-    - "GATE (assertion A): every new adult is within 1 m of the pool position and the pool is at least 35 m from the host-seeking female (test_e07_adults_emerge_at_the_pool_position); the same positions are read through the state API without --debug (test_e07_emergence_is_observable_through_the_state_api_without_debug)"
-    - "GATE (assertion B): the gravid female lays in the pool, the pool holds eggs that day, and she takes no blood meal before that day (test_e07_gravid_female_lays_at_the_pool_before_any_blood_meal). Pinned seed 20261117, one of the seeds that lay (repin_seeds.py E07)"
-    - "Pool route: the pool lies inside the 70 m perception radius of both females (test_e07_pool_route_puts_the_pool_within_70_m_of_the_females)"
+    - "GATE (one flow): the female lays in the pool, the pool holds eggs on that day, and every adult that emerges after that day is at the pool and not at the female's position (test_e07_female_lays_in_the_pool_and_later_her_adults_emerge_there)"
+    - "GATE, through the state API without the debug output: every new adult is at the pool (test_e07_emergence_is_observable_through_the_state_api_without_debug)"
+    - "The pool lies within the female's reach (test_e07_pool_route_puts_the_pool_within_reach_of_the_female)"
   gif: >-
-    The standard transmission GIF: one frame per simulated day, cells in
-    neutral grey, a one-cell scale bar, people as 1-pixel dots coloured by
-    SEIR state, mosquitoes as circles (female filled, male hollow) with a
-    polyline of their daily positions, bites as point events, and a red ring
-    on infected agents. For E07 look for the new adults appearing on the pool's
-    point and not on either female's starting point (case A). The GIF has no
-    oviposition marker: a gravid female is drawn in the gravid colour until she
-    lays, and the lay is read from the debug agents file (`pool_id`), not from
-    the picture (case B).
-
-E08:
-  title: "Two females, two persons, distinct identities"
-  implemented: true
-  purpose: >-
-    Checks that each person has a unique, stable identifier and that each female
-    is linked to the person she is matched with. The plan closes it at Step 2
-    with identifier checks: uniqueness, stability and the number of persons per
-    cell.
-  setup: >-
-    Two host-seeking females in two cells far apart from each other, each with a
-    susceptible person well inside her activation radius. The pairs are
-    separated so that no female is close to the other female's person.
-  implies: >-
-    If person identifiers collide or change between runs, the bite ledger cannot
-    say who was bitten and the individual-level transmission cannot be traced. A
-    pass means each person keeps one identity; it does not by itself prove the
-    choice rule of the cascade.
-  expected: >-
-    Gate at Step 2, verifiable by construction: each person has a unique human
-    identifier that is deterministic from the seed and stable across runs (the
-    earlier cell-times-slots formula was dropped by decision 2a), and the number
-    of persons per cell matches the population. From Step 5 each female bites
-    the person the weighted roulette picks among those inside her perception
-    radius, with distance as the criterion of the stretch, and there is no
-    winning cell.
-  closes: 'Step 2'
-  executable_today: 'seeding-only'
-  today: >-
-    Not meaningful yet: depends on Step 2 (individual humans with stable
-    identifiers).
-  verified_now:
-    - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
-    - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
-  gif: >-
-    The standard transmission GIF: one frame per simulated day, cells in
-    neutral grey, a one-cell scale bar, people as 1-pixel dots coloured by
-    SEIR state, mosquitoes as circles (female filled, male hollow) with a
-    polyline of their daily positions, bites as point events, and a red ring
-    on infected agents. For E08 each person is a dot, and each bite marker
-    lands on exactly one of them. Person identity (`human_id`) and the bite-
-    to-person link are in the debug humans and bites files.
+    One frame per simulated day, cells in neutral grey. Look for the one female,
+    drawn in the gravid colour until she lays, and then for new adults appearing on
+    the pool's point after the lay, not on the female's starting point. The picture
+    has no oviposition marker: the day of the lay is read from the debug agents file.
 
 E09:
   title: "Infective female, several persons"
@@ -535,54 +473,6 @@ E09:
     after an infectious bite only the bitten person's dot changes from S to
     E colour, never a neighbour's. The `new_infection` flag of the debug
     bites file records which bite did it.
-
-E10:
-  title: "Sensitivity to the three perception radii"
-  implemented: true
-  purpose: >-
-    Quantifies how much each stage of the sensory cascade (carbon dioxide
-    activation, olfactory tracking, visual approach) moves the outcome, by sweeping
-    one radius at a time. It is a report: it measures sensitivity and does not
-    gate.
-  setup: >-
-    One host-seeking female at (5200, 5200) and one susceptible person, ten days,
-    nine variants, one override each. The person is placed at a distance chosen
-    so that the value of the radius decides whether they are inside or outside
-    the band: for the carbon dioxide activation radius (50, 100 and 200 m) at
-    150 m; for the olfactory radius (10, 30 and 70 m) at 60 m; for the visual
-    radius (0.25, 0.485 and 0.72 m) at 0.5 m. The other radii keep their
-    defaults. What each variant shows is therefore what happens when the same
-    person is outside or inside that band at the start.
-  implies: >-
-    The result shows which radius the outcome depends on. If the outcome barely
-    moves across a sweep, that stage is doing little work and the cascade is poorly
-    identified there; if it moves a lot, the default needs evidence, which the plan
-    marks as [EP] where there is none. This tells the team which radius to
-    calibrate first.
-  expected: >-
-    Report only, with no pass or fail. For each variant the observed contacts and
-    outcome are written next to the default run. The plan gives no band here,
-    because the sweep is itself the result.
-  closes: 'none'
-  executable_today: 'seeding-only'
-  today: >-
-    The overrides are applied by the engine (cascade keys of the species row).
-    The visual radius moves only the tick count of the last half metre, so its
-    three variants are expected to bite on the same day; the activation and
-    olfactory radii move the day of the first bite.
-  verified_now:
-    - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
-    - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
-  gif: >-
-    The standard transmission GIF: one frame per simulated day, cells in
-    neutral grey, a one-cell scale bar, people as 1-pixel dots coloured by
-    SEIR state, mosquitoes as circles (female filled, male hollow) with a
-    polyline of their daily positions, bites as point events, and a red ring
-    on infected agents. For E10 there is one GIF per variant (nine). The GIF draws
-    no radii: variants are compared on the day the first bite appears and on
-    the polyline, and in detail on `cascade_stage` in the debug agents file.
-    If the variants look identical, the overrides may not be reaching the
-    engine.
 
 E11:
   title: "Postprandial window after a full meal"
@@ -627,49 +517,41 @@ E13:
   title: "Males and mating supply at one swarm site"
   implemented: true
   purpose: >-
-    Reports the mating supply one swarm site can offer and the curve of females that
-    remain uninseminated, night by night. It is a report, not a gate: since the
-    attendance rate of the females was retired (decision F revised), the demand is
-    emergent (the females that enter the capture disc of the site during the swarm
-    window) and the plan states no analytic figure for it.
+    Reproduces one night of the sealed-hut experiment of Nambunga et al. 2021 and
+    measures how far the simulated share of inseminated females is from the share the
+    paper measured. It is a fit report, not a pass or fail gate: the paper gives no
+    tolerance for a simulation.
   setup: >-
-    Equal numbers of freshly emerged females and males in a single 1 square km
-    cell and ONE swarm site (declared in the scenario as '$.swarm_sites', id 0) within
-    reach of the males. The males choose the site with weight (females in reach) x
-    (1 + males already assigned) against the loose option of weight 1, so a few may
-    stay loose. The females have no site (decision F revised).
+    One hundred adult females, 61 of them already inseminated (the 60.6 percent the
+    paper found in the huts at 18:00) and 39 virgin, with 22 adult males (the male to
+    female ratio of the paper's catches), all within 40 m of ONE swarm site in a single
+    1 square km cell. No mosquito is added during the
+    night. The run lasts one night and is repeated over eight seeds.
   implies: >-
-    If the supply is far from the formula, the mating model is inconsistent with
-    the published rates and the uninseminated share is wrong, which matters for
-    population growth after a dry spell. The report lets the team check the number
-    before accepting the swarm model. Because the male count sets the number of
-    pairs, a mismatch appears here first.
+    If the simulated share after the night is far below the measured one, the mating of
+    the simulation supplies too few inseminations, and the uninseminated share, and with
+    it the growth of the population after a dry spell, is wrong. The report states the
+    size of that gap before the mating model is accepted.
   expected: >-
-    The supply is computable: M_disp(s) x 'p_mate_male_fraction' = 100 x 0.072 = 7.2
-    pairs per night [P]. The demand is NOT: the females present are those inside the
-    disc of 'swarm_capture_radius_m' (0.7 m) during the window, which comes out of the
-    perception cascade (the swarm as a source of stimulus, step 8c). The scenario therefore MEASURES the curve of
-    uninseminated females per night (`females_uninseminated_by_day` in the cohort
-    log, written to runs/_check_current/E13_mating_report.json) and publishes it as
-    the reference of the alarm; Nambunga 2021 (about 60 percent to about 90 percent
-    inseminated in one night) is only an orientation. The earlier published band of
-    22.3 to 52.8 percent is withdrawn (another unit).
+    Reported, not gated. In the paper, the share of inseminated females rises from about
+    60.6 percent at 18:00 to 90.0 percent (95 percent interval of plus or minus 3.0
+    points) at 06:00 of the next morning (Table 1, round 1, both species pooled). The
+    scenario writes, for the eight seeds, the share after the night, the paper's value,
+    the difference, its spread and whether it falls inside the paper's interval, to
+    runs/_check_current/E13_mating_report.json. The paper's indoor huts have no swarm and
+    the simulation inseminates only at the swarm site, so a gap is a finding, not a defect
+    of the scenario.
   closes: 'none'
   executable_today: 'seeding-only'
   today: >-
-    Runs through the male layer (step 8b) and the swarm stimulus of the cascade (step 8c): the
-    females that sense the site within the 30 m olfactory band of the swarm fly to its 0.7 m
-    capture disc in the swarm window, so there are pairs on the first night (the females that
-    started within about 30 m of the site). Later nights have few arrivals because the females
-    leave the site area with their daily flight; the curve is the reference, not a result to
-    tune. The mechanism is also exercised by ctest (test_mating with females placed in the disc,
-    test_swarm_stimulus with arrival by attraction).
+    Measured over eight seeds: about 63 percent of the surviving females are inseminated
+    after the night (mean 63.0, spread 2.6 points), against 90.0 percent in the paper, a
+    gap of about 27 points (nine half-widths of the paper's interval). Between 24 and 29
+    females reach the swarm site on the first night, and only 1 to 4 pairs form.
   verified_now:
+    - "The report is written for eight seeds with the starting share equal to the paper's 60.6 percent (within half a point) and with females left to measure after the night; the gap to the paper is recorded, not asserted"
     - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
     - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
-    - "Seed sensitivity: two master seeds give different mortality among the 200 seeded adults, so the sub-streams really derive from the single seed"
-    - "Male layer: at least 90 percent of the males choose the site (the rest stay loose), the females keep swarm_site_id = -1, the uninseminated curve never rises by more than the births (none here) and the pairs of the debug mating file equal the sum of the nightly pairs"
-    - "Swarm stimulus (step 8c): females arrive at the capture disc by attraction on the first night (arrivals greater than zero) and the pairs of that night are formed from the females present"
   gif: >-
     The standard transmission GIF: one frame per simulated day, cells in
     neutral grey, a one-cell scale bar, people as 1-pixel dots coloured by

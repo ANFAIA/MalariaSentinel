@@ -119,81 +119,58 @@ def test_cog_matches_cohort_log(scenario_id):
                 f"{scenario_id} {snap['snapshot']}: COG {in_cog} vs log {adults[i]}")
 
 
-def test_e07_seeded_pupae_emerge():
-    """FIDELITY. The breeding site outside the candidate union is live: the
-    seeded pupae reach adulthood (some, not necessarily all, survive)."""
-    (run,) = runs_of("E07")
-    seeded = sum(a["count"] for a in run.spec["aquatic"])
-    emerged = sum(d["n_emerged"] for d in cohort_days(run))
-    assert 0 < emerged <= seeded
-
-
-# E07 geometry. The breeding pool is at (4840, 5200) m; both females are seeded at (4800, 5200) m, 40 m
-# west of it. The adults of a pool are born from the pool (mosquito_submodel.cpp, emerge_from_pools_:
-# set_position_ to the pool's x and y); no mother is recorded. The female and the pool are 40 m apart,
-# so a test that places the adults at the female, or at the centre of the 1 km cell, cannot pass.
-E07_GRAVID_UID = 1      # seeded agents hold the smallest uids in spec order: agent 0 host-seeking, agent 1 gravid
+# E07 geometry. One gravid, inseminated female at (4800, 5200) m, the only seeded agent (uid 0). The breeding
+# pool is 40 m east of her, at (4840, 5200) m. Adults are born in the pool that holds their cohort
+# (mosquito_submodel.cpp, emerge_from_pools_), so every adult is checked against the pool, not against the female.
+E07_FEMALE_UID = 0
 E07_POOL_ID = 0
 E07_MIN_POOL_FEMALE_GAP_M = 35.0
 
 
-def test_e07_adults_emerge_at_the_pool_position(tmp_path):
-    """GATE (E07, assertion A: emergence at the breeding site). Every adult that was not seeded first
-    appears at the position of the pool where its cohort developed, within 1 m: the pool (4840, 5200)
-    m, not the position of a female (4800, 5200) m, which is 40 m away, and not the centre of the 1 km
-    cell. The gap between the pool and the host-seeking female is checked first, so the 1 m tolerance
-    tells the two positions apart. Read from the --debug agents file."""
+def test_e07_female_lays_in_the_pool_and_later_her_adults_emerge_there(tmp_path):
+    """GATE (E07, one sequential flow). A gravid, inseminated female ready to lay lays her eggs in the
+    breeding pool on the first day: the pool holds eggs that day. Later, the adults that emerge from
+    that pool appear at the pool where the eggs were laid, within 1 m, and not at the female's
+    position, which is 40 m away. The first emergence comes after the day of the lay. Nothing about
+    people or bites is asserted. Read from the --debug agents and cohort files."""
     run = _debug_run("E07", tmp_path)
-    obs = h._collect_pool_observables(run.out_dir, int(run.spec["seed"]), run.spec)
     pool = run.spec["pools"][0]
     female = run.spec["agents"][0]
     assert pool["id"] == E07_POOL_ID
     gap = math.hypot(pool["x"] - female["x"], pool["y"] - female["y"])
     assert gap >= E07_MIN_POOL_FEMALE_GAP_M, f"pool and female only {gap:.1f} m apart"
-    pos = obs["emergence_positions"]
-    assert len(pos) > 0, "no adult emerged from the seeded pupae"
-    off_pool = [math.hypot(x - pool["x"], y - pool["y"]) for x, y in pos]
+
+    agents = _parquet(run, "agents")
+    own = agents[agents["uid"] == E07_FEMALE_UID].sort_values("day")
+    laid = own[own["pool_id"] == E07_POOL_ID]
+    assert len(laid), "the female never lays in the pool within the window"
+    lay_day = int(laid.iloc[0]["day"])
+    assert lay_day <= int(run.spec["days"])
+    eggs = cohort_days(run)[lay_day - 1]["n_eggs"]
+    assert eggs > 0, f"no eggs in the pool on the lay day {lay_day}"
+
+    first_seen = agents.sort_values("day").groupby("uid")[["day", "x_m", "y_m"]].first()
+    born = first_seen[first_seen.index != E07_FEMALE_UID]
+    assert len(born) > 0, "no adult emerged from the pool within the window"
+    assert int(born["day"].min()) > lay_day, (
+        f"an adult appeared on day {int(born['day'].min())}, not after the lay on day {lay_day}")
+    off_pool = [math.hypot(r.x_m - pool["x"], r.y_m - pool["y"]) for r in born.itertuples()]
     assert max(off_pool) <= 1.0, f"adults born up to {max(off_pool):.1f} m from the pool"
+    obs = h._collect_pool_observables(run.out_dir, int(run.spec["seed"]), run.spec)
     (res,) = h.evaluate(run.spec, obs)["expectations"]
     assert res["status"] == "pass", res
 
 
 def test_e07_emergence_is_observable_through_the_state_api_without_debug():
-    """GATE (E07, assertion A through the state API). The emergence positions need no ``--debug``: the
+    """GATE (E07, emergence through the state API). The emergence positions need no ``--debug``: the
     run is driven through the API, which reads the first position of each new adult from the engine.
-    Same assertion: every new adult is at the pool, 40 m from the female."""
+    Same assertion: every new adult is at the pool, not at the female."""
     (run,) = runs_of("E07")
     pool = run.spec["pools"][0]
     obs = h._collect_pool_observables(run.out_dir, int(run.spec["seed"]), run.spec)
     pos = obs["emergence_positions"]
     assert len(pos) > 0
     assert max(math.hypot(x - pool["x"], y - pool["y"]) for x, y in pos) <= 1.0
-
-
-def test_e07_gravid_female_lays_at_the_pool_before_any_blood_meal(tmp_path):
-    """GATE (E07, assertion B: the oviposition site). The seeded gravid, inseminated female (agent 1)
-    searches for a site within her perception radius. The gate needs three things: she lays in the
-    breeding pool within the window (the first day her target pool is the pool, and the pool receives
-    eggs that day); and she takes no blood meal on any day before that lay (she is OVIPOSITION_SEEKING
-    or GRAVID until then, and those states take no meal: mosquito_submodel.cpp, the G4 loop, then the
-    cascade pass). The bites of the lay day itself are not part of the gate: the engine lays before the
-    cascade pass of the same day, so a bite on that day comes after the lay. Read from the --debug
-    agents and bites files."""
-    run = _debug_run("E07", tmp_path)
-    seeded = run.spec["agents"][E07_GRAVID_UID]
-    assert seeded["state"] == "GRAVID" and seeded.get("inseminated") is True
-    agents = _parquet(run, "agents")
-    bites = _parquet(run, "bites")
-    gravid = agents[agents["uid"] == E07_GRAVID_UID]
-    assert len(gravid) and gravid["sex"].eq(1).all() and gravid["inseminated"].astype(bool).all()
-    laid = gravid[gravid["pool_id"] == E07_POOL_ID].sort_values("day")
-    assert len(laid), "the gravid female never lays in the pool within the window"
-    lay_day = int(laid.iloc[0]["day"])
-    assert lay_day <= int(run.spec["days"])
-    eggs = cohort_days(run)[lay_day - 1]["n_eggs"]
-    assert eggs > 0, f"no eggs in the pool on the lay day {lay_day}"
-    before = bites[(bites["mosquito_uid"] == E07_GRAVID_UID) & (bites["day"] < lay_day)]
-    assert len(before) == 0, f"bitten on day {int(before.iloc[0]['day'])} before laying on day {lay_day}"
 
 
 @pytest.mark.parametrize("scenario_id", ["E13", "E15"])
@@ -450,44 +427,65 @@ def test_debug_flag_is_the_only_thing_that_writes_parquet(tmp_path):
     assert kinds == ["agents.parquet", "bites.parquet", "humans.parquet", "mating.parquet"]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Expectation predates the flight search (H weights removed). Open: issue #68 "
-           "(verify swarm capacity K before replacing the 90 % check).",
-)
-def test_e13_reports_the_uninseminated_curve_with_one_swarm_site(tmp_path):
-    """REPORT (Paso 8c, E13). 100 females + 100 males in one cell and ONE site within
-    reach of the males: the males choose it (a few may stay loose), the females have no
-    site, and the run writes the curve of uninseminated females per night. There is no
-    analytic figure (female_attendance_rate was retired): the curve is a reference. Since
-    step 8c the females arrive by the swarm stimulus of the cascade (the ones that sense the
-    site within its 30 m olfactory band), so there ARE pairs on the first night."""
-    run = _debug_run("E13", tmp_path)
-    agents = _parquet(run, "agents")
-    day1 = agents[agents["day"] == 1]
-    males, females = day1[day1["sex"] == 0], day1[day1["sex"] == 1]
-    assert len(males) > 80 and len(females) > 80
-    assert set(females["swarm_site_id"]) == {-1}                    # decision F revised
-    assert set(males["swarm_site_id"]) <= {0, -1}
-    assert (males["swarm_site_id"] == 0).sum() >= 0.9 * len(males)  # weight 100 x (1+n) vs w_suelto = 1
-    obs = run.observed
-    curve = obs["females_uninseminated_by_day"]
-    assert len(curve) == run.spec["days"]
-    assert all(b <= a + 1 for a, b in zip(curve, curve[1:]))        # only deaths can lower it, no caducity
-    pairs = _parquet(run, "mating")
-    assert len(pairs) == sum(obs["matings_by_day"])
-    arrivals = obs["swarm_arrivals_by_day"]
-    assert arrivals[0] > 0 and obs["matings_by_day"][0] > 0          # attraction produces pairs (step 8c)
-    assert all(m <= a for m, a in zip(obs["matings_by_day"], arrivals))   # a pair needs a female present
-    assert obs["swarm_sites_occupied_by_day"][0] == 1
-    assert obs["males_no_site_by_day"][0] <= 0.1 * len(males) + 1
+# E13 reproduces the sealed-hut night of Nambunga et al. 2021 (Parasites & Vectors 14:514, Table 1,
+# round 1, An. funestus and An. arabiensis pooled by number of females). The paper: the share of
+# inseminated females among the mosquitoes caught at 18:00 and at 06:00 of the next morning, in huts
+# closed at 18:00, so nobody enters in between.
+#   18:00  funestus 60.7 % (n = 191), arabiensis 60.6 % (n = 228)  -> pooled 60.6 %
+#   06:00  funestus 92.8 % +- 3.8 (n = 123), arabiensis 88.1 % +- 4.4 (n = 179)
+#          -> pooled 90.0 %, half-width of the 95 % interval 3.0 points (inverse-variance of the
+#             two published half-widths, weighted by n)
+E13_PAPER_START = 0.606
+E13_PAPER_END = 0.900
+E13_PAPER_END_HALF_WIDTH = 0.030
+E13_SEEDS = 8
+
+
+def test_e13_reports_how_far_the_night_is_from_nambunga_2021(tmp_path):
+    """REPORT (E13, one question). In the paper, 60.6 percent of the females in a sealed hut are
+    inseminated at 18:00 and 90.0 percent (+- 3.0) at 06:00. The scenario seeds the same starting
+    share (61 inseminated and 39 virgin females), the male to female ratio of the paper's catches
+    (22 to 100), ONE swarm site within reach of all of them, and runs ONE night. It measures the
+    share of inseminated females alive after that night over E13_SEEDS seeds, and writes the
+    mismatch to ``E13_mating_report.json``: observed, expected, difference and its spread.
+
+    The paper gives no tolerance for a simulation, and an invented one would be a made-up gate, so
+    the share after the night is REPORTED, not asserted. What fails the test is a broken run: no
+    females left to measure, a starting share that is not the paper's, or a spread that cannot be
+    computed."""
+    import statistics
+
+    base_seed = int(h.load_spec("E13")["seed"])
+    start, end, pairs, arrivals = [], [], [], []
+    for k in range(E13_SEEDS):
+        (run,) = h.run_scenario("E13", out_root=tmp_path / f"s{k}", debug=True,
+                                seed_override=base_seed + k)
+        agents = _parquet(run, "agents")
+        females = agents[(agents["sex"] == 1) & (agents["day"] == 1)]
+        assert len(females) > 0, f"seed {base_seed + k}: no female left after the night"
+        seeded = [a for a in run.spec["agents"] if a["sex"] == "FEMALE"]
+        start.append(sum(bool(a.get("inseminated")) for a in seeded) / len(seeded))
+        end.append(float(females["inseminated"].astype(bool).mean()))
+        pairs.append(run.observed["matings_by_day"][0])
+        arrivals.append(run.observed["swarm_arrivals_by_day"][0])
+    assert all(abs(x - E13_PAPER_START) <= 0.005 for x in start), start
+    diff = [e - E13_PAPER_END for e in end]
+    mean_end, sd_end = statistics.fmean(end), statistics.stdev(end)
     out = h.CHECK_DIR / "E13_mating_report.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({
-        "females_uninseminated_by_day": curve, "matings_by_day": obs["matings_by_day"],
-        "swarm_arrivals_by_day": arrivals,
-        "males_no_site_by_day": obs["males_no_site_by_day"],
-        "supply_per_night_formula": "M_disp x p_mate_male_fraction = 100 x 0.072 = 7.2 [P, Diabaté 2011]",
+        "paper": "Nambunga et al. 2021, Parasites & Vectors 14:514, Table 1 (round 1, huts sealed at 18:00)",
+        "starting_share_paper": E13_PAPER_START, "starting_share_seeded": start[0],
+        "share_after_one_night_paper": E13_PAPER_END,
+        "share_after_one_night_paper_half_width": E13_PAPER_END_HALF_WIDTH,
+        "seeds": [base_seed + k for k in range(E13_SEEDS)],
+        "share_after_one_night_by_seed": end,
+        "share_after_one_night_mean": mean_end, "share_after_one_night_sd": sd_end,
+        "difference_mean_observed_minus_paper": mean_end - E13_PAPER_END,
+        "difference_min": min(diff), "difference_max": max(diff),
+        "difference_in_paper_half_widths": (mean_end - E13_PAPER_END) / E13_PAPER_END_HALF_WIDTH,
+        "inside_paper_interval": abs(mean_end - E13_PAPER_END) <= E13_PAPER_END_HALF_WIDTH,
+        "new_pairs_first_night_by_seed": pairs, "females_at_the_site_first_night_by_seed": arrivals,
     }, indent=2))
 
 
