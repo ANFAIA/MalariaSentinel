@@ -1,6 +1,6 @@
 // The Scenarios screen (plan docs/plans/in-process/mal-ui-escenarios.md, phase 3): a search, the scenarios as blog
 // entries, and a read-only viewer of a scenario's recorded run (the live page's visualiser, its replay controls, and the
-// scenario's information beside it). A SCENARIO is one of the 33 ABM behaviour cases; the tab lists scenarios, never the
+// scenario's information beside it). A SCENARIO is one of the 31 ABM behaviour cases; the tab lists scenarios, never the
 // tests of the application. The page is in English. Selectors are in mal-ui/docs/ui-contract.md (the Scenarios section).
 
 import { parseRecording, Player, RecordingBackend, type Recording } from "./replay.ts";
@@ -38,6 +38,8 @@ export interface ScenarioEntry {
   expected: string;
   closes: string;
   today: string;
+  /** false: the chain does not have the behaviour yet. The scenario is listed and greyed, and it cannot be opened or run. */
+  implemented: boolean;
   executable_today: boolean;
   mode: string;
   seed: number;
@@ -344,17 +346,29 @@ export function mountScenariosScreen(
   };
 
   // --- the list --------------------------------------------------------------------------------------
+  /** An entry of a scenario that is not implemented: greyed, its title is not a control, and it says so. */
+  const isUnimplemented = (entry: ScenarioEntry): boolean => entry.implemented === false;
+
   const entryNode = (entry: ScenarioEntry): HTMLElement => {
+    const unimplemented = isUnimplemented(entry);
     const article = el(doc, "article", { "aria-label": "scenario", "data-id": entry.id });
     const heading = el(doc, "h3", {});
-    const open = el(doc, "button", { type: "button", "data-open": "" }, entry.title);
-    open.addEventListener("click", () => track(openScenario(entry)));
-    heading.append(open);
+    if (unimplemented) {
+      article.setAttribute("aria-disabled", "true");
+      heading.textContent = entry.title;
+    } else {
+      const open = el(doc, "button", { type: "button", "data-open": "" }, entry.title);
+      open.addEventListener("click", () => track(openScenario(entry)));
+      heading.append(open);
+    }
     const meta = el(doc, "p", { class: "scenario-meta" });
     const runningMark = el(doc, "span", { class: "running-mark", "data-running": "" }, "running");
     setHidden(runningMark, !running.has(entry.id));
+    meta.append(el(doc, "span", { class: "scenario-id" }, entry.id));
+    if (unimplemented) {
+      meta.append(el(doc, "span", { class: "badge badge-unimplemented", "data-implemented": "false" }, "Not implemented"));
+    }
     meta.append(
-      el(doc, "span", { class: "scenario-id" }, entry.id),
       el(doc, "span", { class: "badge", "data-status": entry.status }, entry.status),
       runningMark,
     );
@@ -495,6 +509,7 @@ export function mountScenariosScreen(
   }
 
   const openScenario = async (entry: ScenarioEntry, known?: { recording: Recording | null }): Promise<void> => {
+    if (isUnimplemented(entry)) return;      // listed and greyed; nothing to open or run
     const opening = ++openings;
     if (source.runAvailability !== undefined && running.size === 0) track(checkAvailability());
     closeRun();

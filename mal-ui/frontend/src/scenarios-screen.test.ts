@@ -9,7 +9,7 @@ import {
 } from "./scenarios-screen.ts";
 
 // The Scenarios screen: the search, the list of scenarios as blog entries, the read-only viewer and the scenario's
-// information beside it. The tab lists scenarios (the 33 ABM behaviour cases), never the tests of the application.
+// information beside it. The tab lists scenarios (the 31 ABM behaviour cases), never the tests of the application.
 
 // --- fixtures ----------------------------------------------------------------------------------
 
@@ -46,8 +46,8 @@ function declared(name: string): ScenarioCheck {
 function scenario(id: string, over: Partial<ScenarioEntry> = {}): ScenarioEntry {
   return {
     id, title: `title ${id}`, description: `description ${id}`, setup: `setup ${id}`, implies: `implies ${id}`,
-    expected: `expected ${id}`, closes: "Step 1", today: "", executable_today: true, mode: "gate", seed: 20261117,
-    days: 5, variant: null, variants: [], seeded: { mosquitoes: 1, people: 0, aquatic: 0 },
+    expected: `expected ${id}`, closes: "Step 1", today: "", implemented: true, executable_today: true, mode: "gate",
+    seed: 20261117, days: 5, variant: null, variants: [], seeded: { mosquitoes: 1, people: 0, aquatic: 0 },
     paper_refs: [], checks: [declared(`check of ${id}`)], status: "not run", reason: null, has_recording: false,
     ...over,
   };
@@ -70,7 +70,7 @@ const E00 = scenario("E00", {
   status: "passed", reason: null, has_recording: true,
 });
 
-const E12 = scenario("E12", {
+const E09 = scenario("E09", {
   title: "Water pools dry out",
   description: "Pools lose their water in the dry season",
   setup: "Pools with water at the start of the dry season, and no rain.",
@@ -84,13 +84,22 @@ const E12 = scenario("E12", {
   failures: [
     {
       source: "test", name: "test_pools_dry_in_season", assertion: "wet pools are zero on day 12", observed: 2, expected: 0,
-      message: "2 pools still hold water", node_id: "test_scenarios.py::test_pools_dry_in_season[E12]",
+      message: "2 pools still hold water", node_id: "test_scenarios.py::test_pools_dry_in_season[E09]",
     },
     { source: "expectation", name: "Pools drain in the dry season", assertion: "no pool refills", observed: null, expected: "none", message: null },
   ],
   duration_s: 1.2,
   has_recording: true,
   variant: "drought",
+});
+
+/** A scenario the chain does not implement yet: listed and greyed, never opened or run. */
+const E04 = scenario("E04", {
+  title: "Partial meal does not start the cycle",
+  description: "Checks that a female whose blood meal is below target does not start the cycle",
+  implemented: false,
+  today: "Not implemented: needs Step 3 (the blood-meal volume and the gonotrophic cycle clock).",
+  checks: [declared("No cycle after a partial meal")],
 });
 
 const E21 = scenario("E21", {
@@ -102,10 +111,10 @@ const E21 = scenario("E21", {
 });
 
 /** The three-scenario catalogue of the tests: one passed with a recording, one failed with failures, one not run. */
-const CATALOGUE: ScenarioEntry[] = [E00, E12, E21];
+const CATALOGUE: ScenarioEntry[] = [E00, E09, E21];
 
 function fixtureSource(): StaticScenarioSource {
-  return new StaticScenarioSource(CATALOGUE, [recording("E00", 5), recording("E12", 12)]);
+  return new StaticScenarioSource(CATALOGUE, [recording("E00", 5), recording("E09", 12)]);
 }
 
 interface Page {
@@ -167,7 +176,7 @@ const TEST_ID = /\b(L|DA|V)\d+\b/;
 // --- the search -----------------------------------------------------------------------------------
 
 test("search: filterScenarios matches the id, the title and the description, whatever the letter case", () => {
-  assert.deepEqual(filterScenarios(CATALOGUE, "dry").map((e) => e.id), ["E12"], "in the description and title");
+  assert.deepEqual(filterScenarios(CATALOGUE, "dry").map((e) => e.id), ["E09"], "in the description and title");
   assert.deepEqual(filterScenarios(CATALOGUE, "SWARM").map((e) => e.id), ["E21"], "the letter case does not matter");
   assert.deepEqual(filterScenarios(CATALOGUE, "minimum").map((e) => e.id), ["E00"], "in the title");
   assert.deepEqual(filterScenarios(CATALOGUE, "e21").map((e) => e.id), ["E21"], "in the id");
@@ -176,26 +185,26 @@ test("search: filterScenarios matches the id, the title and the description, wha
 
 test("search: an exact id lists that scenario only, and an empty query lists all", () => {
   const all = [...CATALOGUE, scenario("E-DF", { title: "dry fallback" })];
-  assert.deepEqual(filterScenarios(all, "E12").map((e) => e.id), ["E12"]);
+  assert.deepEqual(filterScenarios(all, "E09").map((e) => e.id), ["E09"]);
   assert.deepEqual(filterScenarios(all, "e-df").map((e) => e.id), ["E-DF"], "an exact id, with its hyphen");
-  assert.deepEqual(filterScenarios(all, "").map((e) => e.id), ["E00", "E12", "E21", "E-DF"]);
-  assert.deepEqual(filterScenarios(all, "   ").map((e) => e.id), ["E00", "E12", "E21", "E-DF"]);
+  assert.deepEqual(filterScenarios(all, "").map((e) => e.id), ["E00", "E09", "E21", "E-DF"]);
+  assert.deepEqual(filterScenarios(all, "   ").map((e) => e.id), ["E00", "E09", "E21", "E-DF"]);
 });
 
 test("search: with several words every word must appear", () => {
   assert.deepEqual(filterScenarios(CATALOGUE, "swarm site").map((e) => e.id), ["E21"]);
   assert.deepEqual(filterScenarios(CATALOGUE, "swarm dry").map((e) => e.id), []);
-  assert.deepEqual(filterScenarios(CATALOGUE, "pools dry").map((e) => e.id), ["E12"]);
+  assert.deepEqual(filterScenarios(CATALOGUE, "pools dry").map((e) => e.id), ["E09"]);
 });
 
 test("search: the search narrows the list on the page", async () => {
   const p = page();
   await p.settle();
-  assert.deepEqual(listed(p), ["E00", "E12", "E21"]);
+  assert.deepEqual(listed(p), ["E00", "E09", "E21"]);
   p.type("swarm");
   assert.deepEqual(listed(p), ["E21"]);
-  p.type("e12");
-  assert.deepEqual(listed(p), ["E12"]);
+  p.type("e09");
+  assert.deepEqual(listed(p), ["E09"]);
 });
 
 test("search: a search that matches nothing lists no entry and says so", async () => {
@@ -215,11 +224,11 @@ test("search: a search that matches nothing lists no entry and says so", async (
 test("list: each entry is a blog post with its title, its description, its id and its status; no control of a run in the list", async () => {
   const p = page();
   await p.settle();
-  const article = p.q('[aria-label="scenario"][data-id="E12"]');
+  const article = p.q('[aria-label="scenario"][data-id="E09"]');
   assert.equal(article.tagName, "ARTICLE");
   assert.equal(article.querySelector("h3 button")?.textContent, "Water pools dry out", "the title opens the scenario");
   assert.equal(article.querySelector("p.scenario-description")?.textContent, "Pools lose their water in the dry season");
-  assert.equal(article.querySelector(".scenario-id")?.textContent, "E12");
+  assert.equal(article.querySelector(".scenario-id")?.textContent, "E09");
   assert.equal(article.querySelector(".badge")?.textContent, "failed");
   assert.equal(p.all('[aria-label="scenario"]').length, 3);
   const listPane = p.q('[aria-label="scenario list"]');
@@ -231,7 +240,7 @@ test("list: each entry is a blog post with its title, its description, its id an
 test("list: a failed scenario says how many checks failed, in one line; a passed one says nothing of the kind", async () => {
   const p = page();
   await p.settle();
-  assert.equal(p.q('[aria-label="scenario"][data-id="E12"] .scenario-failures').textContent, "2 failed checks");
+  assert.equal(p.q('[aria-label="scenario"][data-id="E09"] .scenario-failures').textContent, "2 failed checks");
   assert.equal(p.doc.querySelectorAll('[aria-label="scenario"][data-id="E00"] .scenario-failures').length, 0);
 });
 
@@ -316,9 +325,9 @@ test("viewer: the right sidebar shows the scenario's information and nothing els
 });
 
 test("viewer: a variant is shown with its name, and a scenario with no variant shows none", async () => {
-  const p = page(new StaticScenarioSource([E12], [recording("E12", 3)]));
+  const p = page(new StaticScenarioSource([E09], [recording("E09", 3)]));
   await p.settle();
-  await open(p, "E12");
+  await open(p, "E09");
   const note = p.q('aside[aria-label="scenario info"] [data-variant]');
   assert.equal(isHidden(note), false);
   assert.equal(note.textContent, "Variant shown: drought");
@@ -347,7 +356,7 @@ test("viewer: play advances the steps in order up to the last one, and then stop
 test("viewer: pause holds the step shown, and play is offered again", async () => {
   const p = page();
   await p.settle();
-  await open(p, "E12");
+  await open(p, "E09");
   const player = p.screen.player();
   assert.ok(player);
   p.q('[aria-label="play"]').click();
@@ -364,7 +373,7 @@ test("viewer: pause holds the step shown, and play is offered again", async () =
 test("viewer: stepping forward and back moves one step at a time, and going back shows what was shown before", async () => {
   const p = page();
   await p.settle();
-  await open(p, "E12");
+  await open(p, "E09");
   const player = p.screen.player();
   assert.ok(player);
   for (let i = 0; i < 9; i++) p.q('[aria-label="step forward"]').click();
@@ -399,9 +408,9 @@ test("viewer: at the first step stepping back is not offered; at the last step s
 });
 
 test("viewer: a recording with no frame says that the run recorded no frames; no replay control", async () => {
-  const p = page(new StaticScenarioSource(CATALOGUE, [{ id: "E12", version: 2, frames: [] }]));
+  const p = page(new StaticScenarioSource(CATALOGUE, [{ id: "E09", version: 2, frames: [] }]));
   await p.settle();
-  await open(p, "E12");
+  await open(p, "E09");
   const note = p.q('[aria-label="scenario viewer"] p.empty');
   assert.equal(note.textContent, "The run recorded no frames");
   assert.equal(isHidden(note), false);
@@ -427,7 +436,7 @@ test("viewer: a scenario with no recording shows its information and says so; no
 test("viewer: a failed scenario shows its result and reason, and its recorded steps can be played", async () => {
   const p = page();
   await p.settle();
-  await open(p, "E12");
+  await open(p, "E09");
   const aside = p.q('aside[aria-label="scenario info"]');
   assert.equal(aside.querySelector('[aria-label="scenario result"]')?.textContent, "failed");
   assert.equal(aside.querySelector('[aria-label="scenario result"]')?.getAttribute("data-status"), "failed");
@@ -443,7 +452,7 @@ test("viewer: a failed scenario shows its result and reason, and its recorded st
 test("viewer: the failed checks show each name, its assertion, its observed and expected values, and its message", async () => {
   const p = page();
   await p.settle();
-  await open(p, "E12");
+  await open(p, "E09");
   const failed = p.q('section[aria-label="failed checks"]');
   assert.equal(isHidden(failed), false);
   const items = [...failed.querySelectorAll("li")];
@@ -472,7 +481,7 @@ test("viewer: the failed checks are hidden when no check failed", async () => {
 test("viewer: the sidebar and the list hold no text that looks like a test id (L1, DA1, V1)", async () => {
   const p = page();
   await p.settle();
-  await open(p, "E12");
+  await open(p, "E09");
   const aside = p.q('aside[aria-label="scenario info"]');
   assert.doesNotMatch(aside.textContent ?? "", TEST_ID);
   p.q('[aria-label="back to list"]').click();
@@ -511,14 +520,14 @@ test("the list shows an error when the catalogue cannot be loaded", async () => 
 test("a hidden alert is not an alert: without an error the screen holds no role=alert, and hiding it again removes it", async () => {
   // The screen is always mounted (its tab hidden): a hidden role="alert" would be the first one of the page
   // and the driver (and a screen reader) would read it as the page's alert, with an empty reason (AT).
-  const source = new FakeRunSource([E12], [recording("E12", 12)]);
+  const source = new FakeRunSource([E09], [recording("E09", 12)]);
   const p = page(source);
   await p.settle();
   assert.equal(p.all('[role="alert"]').length, 0, "no alert at rest");
-  await open(p, "E12");
+  await open(p, "E09");
   runButton(p).click();
   await p.settle();
-  source.emit({ id: "E12", state: "failed", message: "the engine exited with code 1" });
+  source.emit({ id: "E09", state: "failed", message: "the engine exited with code 1" });
   await p.settle();
   assert.equal(p.all('[role="alert"]').length, 1, "one alert while the failure is shown");
   runButton(p).click();
@@ -620,7 +629,7 @@ const runButton = (p: Page): HTMLElement => p.q('[aria-label="run scenario"]');
 test("run: without run support there is no run button and no note", async () => {
   const p = page(fixtureSource());
   await p.settle();
-  await open(p, "E12");
+  await open(p, "E09");
   assert.equal(isHidden(runButton(p)), true, "no run button");
   assert.equal(isHidden(p.q('[aria-label="run unavailable"]')), true, "no note");
   assert.equal(isHidden(p.q('[aria-label="run status"]')), true);
@@ -628,11 +637,11 @@ test("run: without run support there is no run button and no note", async () => 
 });
 
 test("run: without a development workspace the run button is shown but disabled, the page says it needs the workspace, and the recording still plays", async () => {
-  const source = new FakeRunSource([E12], [recording("E12", 12)]);
+  const source = new FakeRunSource([E09], [recording("E09", 12)]);
   source.availability = { available: false, reason: "no workspace is saved: choose the folder of the repository" };
   const p = page(source);
   await p.settle();
-  await open(p, "E12");
+  await open(p, "E09");
   assert.equal(isHidden(runButton(p)), false, "the run button is shown, not hidden");
   assert.equal(runButton(p).hasAttribute("disabled"), true, "and disabled");
   const note = p.q('[aria-label="run unavailable"]');
@@ -647,38 +656,38 @@ test("run: without a development workspace the run button is shown but disabled,
 });
 
 test("run: a workspace chosen after the tab was mounted enables the run button when a scenario is opened", async () => {
-  const source = new FakeRunSource([E12], [recording("E12", 12)]);
+  const source = new FakeRunSource([E09], [recording("E09", 12)]);
   source.availability = { available: false, reason: "no workspace is saved: choose the folder of the repository" };
   const p = page(source);
   await p.settle();
-  await open(p, "E12");
+  await open(p, "E09");
   assert.equal(runButton(p).hasAttribute("disabled"), true, "no workspace yet");
   source.availability = { available: true };            // the author chooses the workspace on the Data screen
   p.q('[aria-label="back to list"]').click();
   await p.settle();
-  await open(p, "E12");
+  await open(p, "E09");
   await p.settle();
   assert.equal(runButton(p).hasAttribute("disabled"), false, "the availability is asked again when a scenario is opened");
   assert.equal(isHidden(p.q('[aria-label="run unavailable"]')), true, "and the note is gone");
 });
 
 test("run: while a run is in progress the Run scenario control of the viewer is disabled for every scenario, and the list has none", async () => {
-  const source = new FakeRunSource(CATALOGUE, [recording("E00", 5), recording("E12", 12)]);
+  const source = new FakeRunSource(CATALOGUE, [recording("E00", 5), recording("E09", 12)]);
   const p = page(source);
   await p.settle();
   await open(p, "E00");
-  source.emit({ id: "E12", state: "running" });
+  source.emit({ id: "E09", state: "running" });
   await p.settle();
-  assert.equal(runButton(p).hasAttribute("disabled"), true, "E00 is open: disabled while E12 runs");
-  assert.equal(isHidden(p.q('[aria-label="run status"]')), true, "the progress is E12's, not E00's");
+  assert.equal(runButton(p).hasAttribute("disabled"), true, "E00 is open: disabled while E09 runs");
+  assert.equal(isHidden(p.q('[aria-label="run status"]')), true, "the progress is E09's, not E00's");
   p.q('[aria-label="back to list"]').click();
   await p.settle();
   assert.equal(p.all('[aria-label="scenario list"] [aria-label="run scenario"]').length, 0, "no run control in the list");
-  assert.equal(isHidden(p.q('[aria-label="scenario"][data-id="E12"] [data-running]')), false, "the list shows E12 running");
-  await open(p, "E12");
-  assert.equal(isHidden(p.q('[aria-label="run status"]')), false, "the progress of E12 is shown in its viewer");
+  assert.equal(isHidden(p.q('[aria-label="scenario"][data-id="E09"] [data-running]')), false, "the list shows E09 running");
+  await open(p, "E09");
+  assert.equal(isHidden(p.q('[aria-label="run status"]')), false, "the progress of E09 is shown in its viewer");
   assert.equal(runButton(p).hasAttribute("disabled"), true);
-  source.emit({ id: "E12", state: "finished" });
+  source.emit({ id: "E09", state: "finished" });
   await p.settle();
   assert.equal(runButton(p).hasAttribute("disabled"), false, "enabled again when the run ends");
 });
@@ -696,12 +705,12 @@ test("run: with no recording and runs available the viewer says how to run it", 
 });
 
 test("run: a run is disabled while it runs; its finished result replaces the old one in the sidebar, the list and the viewer", async () => {
-  const source = new FakeRunSource([E12], [recording("E12", 12)]);
-  source.refreshReply = { entry: { ...E12, status: "passed", reason: null, failures: [] }, recording: recording("E12", 7) };
+  const source = new FakeRunSource([E09], [recording("E09", 12)]);
+  source.refreshReply = { entry: { ...E09, status: "passed", reason: null, failures: [] }, recording: recording("E09", 7) };
   const p = page(source);
   await p.settle();
   assert.equal(source.listening, 1, "the screen listens to the run events");
-  await open(p, "E12");
+  await open(p, "E09");
   const button = runButton(p);
   assert.equal(isHidden(button), false, "the run button is shown");
   assert.equal(button.hasAttribute("disabled"), false);
@@ -711,20 +720,20 @@ test("run: a run is disabled while it runs; its finished result replaces the old
 
   button.click();
   await p.settle();
-  assert.deepEqual(source.runs, ["E12"]);
+  assert.deepEqual(source.runs, ["E09"]);
   assert.equal(button.hasAttribute("disabled"), true, "disabled while running");
   assert.equal(isHidden(p.q('[aria-label="run status"]')), false);
   assert.equal(p.q('[aria-label="run status"]').textContent, "Running…");
 
-  source.emit({ id: "E12", state: "running" });
+  source.emit({ id: "E09", state: "running" });
   await p.settle();
   p.q('[aria-label="back to list"]').click();
   await p.settle();
-  assert.equal(isHidden(p.q('[aria-label="scenario"][data-id="E12"] [data-running]')), false, "the list shows running");
-  await open(p, "E12");
+  assert.equal(isHidden(p.q('[aria-label="scenario"][data-id="E09"] [data-running]')), false, "the list shows running");
+  await open(p, "E09");
   assert.equal(button.hasAttribute("disabled"), true, "still disabled when the scenario is opened again");
 
-  source.emit({ id: "E12", state: "finished" });
+  source.emit({ id: "E09", state: "finished" });
   await p.settle();
   const result = p.q('aside[aria-label="scenario info"] [aria-label="scenario result"]');
   assert.equal(result.textContent, "passed", "the new result in the sidebar");
@@ -738,7 +747,7 @@ test("run: a run is disabled while it runs; its finished result replaces the old
 
   p.q('[aria-label="back to list"]').click();
   await p.settle();
-  const article = p.q('[aria-label="scenario"][data-id="E12"]');
+  const article = p.q('[aria-label="scenario"][data-id="E09"]');
   assert.equal(article.querySelector(".badge")?.textContent, "passed", "the list badge is the new result");
   assert.equal(isHidden(article.querySelector("[data-running]") as HTMLElement), true, "the running mark is gone");
   assert.equal(article.querySelector(".scenario-failures"), null, "no failure note once the result is passed");
@@ -746,29 +755,29 @@ test("run: a run is disabled while it runs; its finished result replaces the old
 });
 
 test("run: a finished run of another scenario updates the list only, the viewer stays", async () => {
-  const source = new FakeRunSource(CATALOGUE, [recording("E00", 5), recording("E12", 12)]);
-  source.refreshReply = { entry: { ...E12, status: "passed", reason: null, failures: [] }, recording: recording("E12", 3) };
+  const source = new FakeRunSource(CATALOGUE, [recording("E00", 5), recording("E09", 12)]);
+  source.refreshReply = { entry: { ...E09, status: "passed", reason: null, failures: [] }, recording: recording("E09", 3) };
   const p = page(source);
   await p.settle();
   await open(p, "E00");
-  source.emit({ id: "E12", state: "running" });
-  source.emit({ id: "E12", state: "finished" });
+  source.emit({ id: "E09", state: "running" });
+  source.emit({ id: "E09", state: "finished" });
   await p.settle();
   assert.equal(p.q(".step-indicator").textContent, "step 1 of 5", "the open scenario is unchanged");
   assert.equal(p.q('aside[aria-label="scenario info"] h2').textContent, "Minimum harness case: one seeded female");
   p.q('[aria-label="back to list"]').click();
   await p.settle();
-  assert.equal(p.q('[aria-label="scenario"][data-id="E12"] .badge').textContent, "passed");
+  assert.equal(p.q('[aria-label="scenario"][data-id="E09"] .badge').textContent, "passed");
 });
 
 test("run: a failed run shows its message in an alert, and the run is no longer running", async () => {
-  const source = new FakeRunSource([E12], [recording("E12", 12)]);
+  const source = new FakeRunSource([E09], [recording("E09", 12)]);
   const p = page(source);
   await p.settle();
-  await open(p, "E12");
+  await open(p, "E09");
   runButton(p).click();
   await p.settle();
-  source.emit({ id: "E12", state: "failed", message: "the engine exited with code 1" });
+  source.emit({ id: "E09", state: "failed", message: "the engine exited with code 1" });
   await p.settle();
   const alert = p.q('[aria-label="run failed"]');
   assert.equal(alert.getAttribute("role"), "alert");
@@ -779,11 +788,11 @@ test("run: a failed run shows its message in an alert, and the run is no longer 
 });
 
 test("run: a launch that is refused shows the reason in the alert", async () => {
-  const source = new FakeRunSource([E12], [recording("E12", 12)]);
+  const source = new FakeRunSource([E09], [recording("E09", 12)]);
   source.runReply = { ok: false, reason: "a run is already active" };
   const p = page(source);
   await p.settle();
-  await open(p, "E12");
+  await open(p, "E09");
   runButton(p).click();
   await p.settle();
   const alert = p.q('[aria-label="run failed"]');
@@ -877,4 +886,44 @@ test("checks: a failed check known only by the failures list is still shown fail
   const p = await openChecks({ status: "failed", failures: [{ source: "test", name: "test_red", assertion: "b" }] });
   assert.equal(statusOf(p, "test_red").word, "failed");
   assert.equal(statusOf(p, "test_green").word, "not run");
+});
+
+// --- not implemented: listed, greyed, never opened or run ------------------------------------------
+
+test("not implemented: the entry is greyed; its title is plain text, it has no open control, and a badge says Not implemented", async () => {
+  const p = page(new StaticScenarioSource([E00, E04]));
+  await p.settle();
+  const article = p.q('[aria-label="scenario"][data-id="E04"]');
+  assert.equal(article.getAttribute("aria-disabled"), "true", "the entry is disabled");
+  assert.equal(article.querySelector("[data-open]"), null, "no open control");
+  assert.equal(article.querySelector("button"), null, "no button in the entry");
+  assert.equal(article.querySelector("h3")?.textContent, "Partial meal does not start the cycle", "the title is text");
+  assert.equal(article.querySelector('[data-implemented="false"]')?.textContent, "Not implemented", "the badge");
+  assert.equal(article.querySelector(".scenario-description")?.textContent,
+    "Checks that a female whose blood meal is below target does not start the cycle");
+  assert.doesNotMatch(article.textContent ?? "", /Run scenario/, "no run control in the entry");
+  const implemented = p.q('[aria-label="scenario"][data-id="E00"]');
+  assert.equal(implemented.hasAttribute("aria-disabled"), false, "an implemented entry is not disabled");
+  assert.ok(implemented.querySelector("[data-open]"), "an implemented entry opens");
+  assert.equal(implemented.querySelector('[data-implemented="false"]'), null, "and has no badge");
+});
+
+test("not implemented: a click on the entry opens nothing, and the entry stays in the list and in the search", async () => {
+  const p = page(new StaticScenarioSource([E00, E04]));
+  await p.settle();
+  p.event("click", p.q('[aria-label="scenario"][data-id="E04"]'));
+  p.event("click", p.q('[aria-label="scenario"][data-id="E04"] h3'));
+  await p.settle();
+  assert.equal(isHidden(p.q('[aria-label="scenario list"]')), false, "the list is still shown");
+  assert.equal(isHidden(p.q('[aria-label="scenario viewer"]')), true, "the viewer is not opened");
+  assert.deepEqual(listed(p), ["E00", "E04"], "listed");
+  p.type("cycle");
+  assert.deepEqual(listed(p), ["E04"], "the search finds it by its description");
+  p.type("e04");
+  assert.deepEqual(listed(p), ["E04"], "and by its id");
+});
+
+test("not implemented: the filter matches it like any scenario", () => {
+  assert.deepEqual(filterScenarios([E00, E04], "partial").map((e) => e.id), ["E04"]);
+  assert.deepEqual(filterScenarios([E00, E04], "E04").map((e) => e.id), ["E04"]);
 });

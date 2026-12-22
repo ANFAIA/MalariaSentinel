@@ -8,7 +8,7 @@ import { FetchScenarioSource, type RunEvent, type ScenarioCheck, type ScenarioEn
 
 const entry = (id: string, over: Partial<ScenarioEntry> = {}): ScenarioEntry => ({
   id, title: `title ${id}`, description: `description ${id}`, setup: "", implies: "", expected: "", closes: "",
-  today: "", executable_today: true, mode: "gate", seed: 1, days: 1, variant: null, variants: [],
+  today: "", implemented: true, executable_today: true, mode: "gate", seed: 1, days: 1, variant: null, variants: [],
   seeded: { mosquitoes: 0, people: 0, aquatic: 0 }, paper_refs: [],
   checks: [{ source: "expectation", name: `check of ${id}`, asserts: "holds" }],
   status: "passed", reason: null, has_recording: false, ...over,
@@ -220,4 +220,26 @@ test("refresh reads the scenario again: its overlay result, its failed checks an
 test("createScenarioSource gives the plain bundled source in a browser", async () => {
   assert.ok((await createScenarioSource(false)) instanceof FetchScenarioSource);
   assert.equal(typeof (await createScenarioSource(false)).run, "undefined", "a browser page cannot launch");
+});
+
+test("the implemented flag is the bundled catalogue's, and an overlay result does not change it", async () => {
+  const realFetch = globalThis.fetch;
+  const bundled = [entry("E1"), entry("E4", { implemented: false, status: "not run", today: "Not implemented: needs Step 3 (x)." })];
+  globalThis.fetch = (async (input: string | URL | Request): Promise<Response> => {
+    if (String(input) === "scenarios/catalogue.json") return new Response(JSON.stringify({ scenarios: bundled }), { status: 200 });
+    return new Response("", { status: 404 });
+  }) as typeof fetch;
+  try {
+    const { invoke } = stubInvoke({
+      scenario_overlay: () => ({ ok: true, report: { results: { E1: { status: "failed", reason: "x", failed: [] } } }, recordings: [] }),
+    });
+    const source = new TauriScenarioSource(invoke, async () => () => undefined);
+    const list = await source.catalogue();
+    assert.deepEqual(list.map((e) => e.implemented), [true, false], "the flag of each entry");
+    assert.equal(list[0]?.status, "failed", "the overlay's result is merged into the implemented entry");
+    assert.equal(list[1]?.status, "not run", "the unimplemented entry has no result");
+    assert.equal(list[1]?.today, "Not implemented: needs Step 3 (x).", "its text is the bundled one");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

@@ -487,13 +487,14 @@ que los simbolos estan ampliados y que los machos del enjambre son ilustrativos)
 Selectores nuevos; ninguno de los anteriores cambia. El código está en `frontend/src/scenarios-screen.ts`; el visor
 es `mount(doc, root, backend, { readOnly: true })` de `ui.ts`.
 
-La pestaña lista **escenarios**, no pruebas. Un escenario es uno de los 32 casos de comportamiento del ABM (`E00`…`E22`,
-`E24`…`E28`, `E-DF`, `E40`…`E42`). Cada escenario tiene **checks**: las expectativas de su especificación (`source`
+La pestaña lista **escenarios**, no pruebas. Un escenario es uno de los 31 casos de comportamiento del ABM (`E00`…`E22` sin
+`E12` ni `E17`, `E24`…`E28`, `E-DF`, `E40`…`E42`; `E12`, `E17` y `E23` están retirados y sus ids no se reutilizan). Cada escenario tiene **checks**: las expectativas de su especificación (`source`
 `expectation`) y las pruebas de la suite ABM que lo ejercitan (`source` `test`). Una prueba (una función de pytest) no
 aparece nunca en la pestaña: ni como entrada de la lista ni en la barra derecha.
 
 Forma de una entrada del catálogo (`scenarios/catalogue.json`, `{version, source, scenarios: [...]}`; también una lista
-suelta): `id`, `title`, `description`, `setup`, `implies`, `expected`, `closes`, `today`, `executable_today`, `mode`,
+suelta): `id`, `title`, `description`, `setup`, `implies`, `expected`, `closes`, `today`, `implemented` (`boolean`; `false`
+para un escenario que el sistema aún no implementa: se lista en gris y no se abre ni se ejecuta), `executable_today`, `mode`,
 `seed`, `days`, `variant` (`string|null`), `variants`, `seeded` (`{mosquitoes, people, aquatic}`),
 `paper_refs` (`string[]`), `checks` (`{source, name, asserts, node_id?, ...}`), `status` (`passed|failed|not run`),
 `reason`, y opcionales `failures` (los checks que fallaron en la última ejecución), `duration_s` y `has_recording`.
@@ -514,6 +515,7 @@ Lista (sin controles de simulación):
 | `p[role="status"]` (texto `No scenario matches`, `hidden` si hay coincidencias) | ningún escenario coincide |
 | `p[role="alert"]` (`hidden` si todo va bien) | el catálogo no se pudo cargar |
 | `article[aria-label="scenario"][data-id="<id>"]` | una entrada de la lista, como una entrada de blog: `h3` con `button[data-open]` (el título, que abre el escenario), `p.scenario-description` y `p.scenario-meta` con `span.scenario-id`, `span.badge[data-status]` (`passed`, `failed`, `not run`) y `span.running-mark[data-running]` (`hidden` si no corre) |
+| `article[aria-label="scenario"][data-id="<id>"][aria-disabled="true"]` (solo si `implemented` es `false`) | una entrada en gris: el bloque entero con fondo `--surface-3` y borde discontinuo; el título es un `h3` con texto plano, **sin** `button[data-open]` ni ningún otro botón, y la entrada no abre el visor. Su texto es el color `--muted` (contraste 5,0:1 sobre el bloque en claro, 6,4:1 en oscuro), no opacidad. Lleva `span.badge.badge-unimplemented[data-implemented="false"]` con el texto `Not implemented`. Sigue en la lista y en la búsqueda, y no tiene control de ejecución |
 | `p.scenario-failures` dentro de la entrada (texto `N failed checks`, una línea) | solo si el escenario está `failed` y tiene `failures`; `N failed check` en singular |
 
 Visor (`section[aria-label="scenario viewer"]`, oculto fuera del visor):

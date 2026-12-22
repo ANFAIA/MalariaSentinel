@@ -629,6 +629,13 @@ ul[aria-label="mosquitoes"] input, ul[aria-label="people"] input, ul[aria-label=
 .scenarios-app .badge[data-status="failed"] { color: #b42318; }
 .scenarios-app [role="status"], .scenarios-app [role="alert"] { color: var(--muted); }
 .scenarios-app [role="alert"] { color: #b42318; }
+/* a scenario the chain does not implement yet: the whole block is shaded and dashed, its text is the muted colour (not
+   low opacity: 5.0:1 on the block in light, 6.4:1 in dark), its title is plain text and a badge says so (5.8:1 and 7.9:1) */
+.scenario-list article[aria-disabled="true"] { background: var(--surface-3); border: 1px dashed var(--line-strong); }
+.scenario-list article[aria-disabled="true"] h3 { color: var(--muted); }
+.scenario-list article[aria-disabled="true"] .scenario-description,
+.scenario-list article[aria-disabled="true"] .scenario-meta { color: var(--muted); }
+.scenarios-app .badge.badge-unimplemented { color: var(--muted); background: var(--surface); border-style: dashed; }
 /* the viewer: the controls bar and the viewer in one column that fits its pane, the scenario card in a column of its own that
    scrolls on its own. Nothing here is wider than the window (no horizontal scroll at any width). */
 .scenarios-app { overflow-x: hidden; }
