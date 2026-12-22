@@ -44,6 +44,7 @@ import sys
 import pytest
 import yaml
 from scenarios import harness as h
+from scenarios.repin_seeds import E03_MIN_BITE_DAYS
 
 pytestmark = pytest.mark.skipif(
     not h.engine_available(), reason="the engine module mal_abm_state is not available"
@@ -529,12 +530,17 @@ def _cohort_eggs(run: h.ScenarioRun) -> int:
     return sum(d["n_eggs"] for d in cohort["daily"])
 
 
+def _bitten_days(run: h.ScenarioRun) -> list[int]:
+    """The days with a successful bite of any host (a person or an animal)."""
+    return [b["day"] for b in run.observed["bites_by_day"]
+            if b["human_successful"] + b["animal_successful"] > 0]
+
+
 def test_unmated_female_keeps_biting_and_lays_no_egg(monkeypatch, tmp_path):
     """gonotrophic.require_insemination (default true). An unmated female that feeds goes back
     to HOST_SEEKING, so she bites again on later nights and no egg lot is ever made."""
     run = _run_inline(monkeypatch, tmp_path, _one_female_on_a_person("GI-unmated", inseminated=False))
-    bitten_days = [b["day"] for b in run.observed["bites_by_day"]
-                   if b["human_successful"] + b["animal_successful"] > 0]
+    bitten_days = _bitten_days(run)
     assert len(bitten_days) >= 3
     assert _cohort_eggs(run) == 0
 
@@ -554,8 +560,61 @@ def test_switch_false_restores_the_old_cycle(monkeypatch, tmp_path):
     (mosquito_submodel.cpp advance_day G4; gonotrophic_cycle.hpp advance_gonotrophic_one_day)."""
     run = _run_inline(monkeypatch, tmp_path, _one_female_on_a_person("GI-old", inseminated=False),
                       constants={"gonotrophic.require_insemination": False})
-    bitten_days = [b["day"] for b in run.observed["bites_by_day"]
-                   if b["human_successful"] + b["animal_successful"] > 0]
+    bitten_days = _bitten_days(run)
     assert 1 <= len(bitten_days) <= 2
     if len(bitten_days) == 2:
         assert bitten_days[1] - bitten_days[0] >= 6
+
+
+# ----------------------------------------------------------------------------
+# E03: an uninseminated female keeps host-seeking and bites over ten days
+# ----------------------------------------------------------------------------
+
+# E03 is one female, uninseminated, with three people within her activation band, ten days, and a
+# pinned seed (20261102, the lowest seed of 20261101-20261200 in which she survives the ten days and
+# bites on at least E03_MIN_BITE_DAYS days). The seed is a fixture, not a free choice: if the gate
+# stops giving its outcome, run, from mal-core/,
+#     uv run python src/mal_core/abm/tests/scenarios/repin_seeds.py E03 --outcome bites_on_3_days_alive
+# which scans the seeds, prints the table and the lowest seed per outcome. Do not edit the seed by hand.
+E03_DIGESTION_STATES = {"BLOOD_FED", "RESTING", "EGG_MATURING", "GRAVID"}
+
+
+def test_e03_bites_of_any_kind_on_at_least_three_days():
+    """GATE (E03, an uninseminated female keeps host-seeking after her meal: the rule of
+    gonotrophic.require_insemination). Bites of any kind count, on a person or on an animal of her
+    cell: the test does not say which host she bites, because people move with the daily mobility.
+    The minimum of bite days is E03_MIN_BITE_DAYS (repin_seeds.py). Pinned seed: see the comment above."""
+    (run,) = runs_of("E03")
+    assert len(set(_bitten_days(run))) >= E03_MIN_BITE_DAYS
+
+
+def test_e03_never_enters_the_digestion_states(tmp_path):
+    """GATE (E03). The female never enters BLOOD_FED, RESTING, EGG_MATURING or GRAVID: checked on the
+    debug agents file (gonotrophic_state on every day she is recorded) and in the cohort log (no egg
+    lot from her). Same observation as test_unmated_female_keeps_biting_and_lays_no_egg. Pinned seed:
+    see the comment above (repin_seeds.py E03)."""
+    run = _debug_run("E03", tmp_path)
+    agents = _parquet(run, "agents")
+    assert len(agents) > 0
+    assert not set(agents["gonotrophic_state"]) & E03_DIGESTION_STATES
+    assert _cohort_eggs(run) == 0
+
+
+def test_e03_female_survives_the_starvation_window():
+    """GATE (E03). Every bite resets her starvation counter, so she is alive on every day from the
+    starvation day to the last day (E02 derives that day: a female with no meal dies on it). The
+    window is host_seeking.starvation_days from CONFIG, not a typed number. Pinned seed: see above
+    (repin_seeds.py E03)."""
+    from mal_core.habitat.config import CONFIG
+    starvation_days = int(CONFIG["host_seeking"]["starvation_days"])
+    (run,) = runs_of("E03")
+    days = int(run.spec["days"])
+    assert starvation_days < days
+    assert run.observed["alive_by_day"][starvation_days - 1:] == [1] * (days - starvation_days + 1)
+
+
+def test_e03_female_is_still_uninseminated_on_the_last_day():
+    """GATE (E03). Nothing inseminates her in the run (there are no males), so on the last day the
+    cohort log still counts her as uninseminated. Pinned seed: see above (repin_seeds.py E03)."""
+    (run,) = runs_of("E03")
+    assert run.observed["females_uninseminated_by_day"][-1] == 1

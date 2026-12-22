@@ -15,6 +15,8 @@ outcome (the engine or the spec changed). Do not pick a new seed by hand.
         --seeds 20261101-20261200 --outcome human_bite_at_person --min-fraction 0.05
     # the same scan with the person 300 m away (the distance is an argument, the file is not edited)
     ... --distance-m 300
+    uv run python src/mal_core/abm/tests/scenarios/repin_seeds.py E03 \\
+        --seeds 20261101-20261200 --outcome bites_on_3_days_alive
 
     # determinism of one pinned seed: two runs, identical artefact digests
     ... --verify 20261117
@@ -25,6 +27,13 @@ Outcomes (one per run, from the debug bites file and the cohort log):
 * ``human_bite_elsewhere``  a human bite away from the person (should not happen with one person)
 * ``no_human_bite_alive``   no human bite and the female alive on the last day
 * ``no_human_bite_dead``    no human bite and the female dead on the last day
+
+E03 (an uninseminated female keeps host-seeking; no person outcome, bites of any kind count):
+
+* ``bites_on_3_days_alive``      alive on the last day and bitten (human or animal) on at least
+                                 ``E03_MIN_BITE_DAYS`` days
+* ``bites_on_fewer_days_alive``  alive on the last day, bitten on fewer days
+* ``female_dead``                dead on the last day
 
 Exit status: 0 when the outcome asked for reaches ``--min-fraction`` (and, with
 ``--verify``, the two runs are identical); 1 otherwise. The scan runs the seeds one
@@ -50,6 +59,9 @@ sys.path.insert(0, str(HERE.parent))      # ``import scenarios`` (the package of
 from scenarios import harness as h  # noqa: E402
 
 OUTCOMES = ("human_bite_at_person", "human_bite_elsewhere", "no_human_bite_alive", "no_human_bite_dead")
+E03_OUTCOMES = ("bites_on_3_days_alive", "bites_on_fewer_days_alive", "female_dead")
+E03_MIN_BITE_DAYS = 3          # the E03 gate: bites (any host) on at least this many days
+DEFAULT_OUTCOME = {"E03": "bites_on_3_days_alive"}
 BITE_RADIUS_M = 1.0
 
 
@@ -73,6 +85,17 @@ def classify(alive_last_day: bool, human_bites: Any, person_xy: tuple[float, flo
         dist = math.hypot(float(first["x_m"]) - person_xy[0], float(first["y_m"]) - person_xy[1])
         return "human_bite_at_person" if dist <= BITE_RADIUS_M else "human_bite_elsewhere"
     return "no_human_bite_alive" if alive_last_day else "no_human_bite_dead"
+
+
+def outcomes_of(sid: str) -> tuple[str, ...]:
+    return E03_OUTCOMES if sid == "E03" else OUTCOMES
+
+
+def classify_e03(alive_last_day: bool, bite_days: int) -> str:
+    """The outcome of one E03 run: the female alive on the last day, and on how many days she bit."""
+    if not alive_last_day:
+        return "female_dead"
+    return "bites_on_3_days_alive" if bite_days >= E03_MIN_BITE_DAYS else "bites_on_fewer_days_alive"
 
 
 def _spec_at_distance(spec: dict[str, Any], distance_m: float | None) -> dict[str, Any]:
@@ -107,10 +130,14 @@ def run_one(sid: str, seed: int, scratch: Path, spec: dict[str, Any], keep: bool
     human = bites[bites["host"] == "HUMAN"]
     person = (float(spec["humans"][0]["x"]), float(spec["humans"][0]["y"]))
     alive = run.observed["alive_by_day"][-1] == 1
+    bite_days = len({b["day"] for b in run.observed.get("bites_by_day", [])
+                     if b["human_successful"] + b["animal_successful"] > 0})
+    outcome = classify_e03(alive, bite_days) if sid == "E03" else classify(alive, human, person)
     row = {
         "seed": seed,
-        "outcome": classify(alive, human, person),
+        "outcome": outcome,
         "alive_last_day": int(alive),
+        "bite_days": bite_days,
         "human_bites": int(len(human)),
         "animal_bites": int(run.observed.get("animal_bites_total", 0)),
         "first_human_day": int(human.sort_values(["day", "phase"]).iloc[0]["day"]) if len(human) else None,
@@ -126,15 +153,15 @@ def scan(sid: str, seeds: list[int], scratch: Path, distance_m: float | None, ke
     return [run_one(sid, s, scratch, spec, keep) for s in seeds]
 
 
-def report(rows: list[dict[str, Any]], outcome: str, min_fraction: float) -> bool:
+def report(rows: list[dict[str, Any]], outcome: str, min_fraction: float, outcomes: tuple[str, ...] = OUTCOMES) -> bool:
     total = len(rows)
     counts = Counter(r["outcome"] for r in rows)
-    print(f"{'seed':>10}  {'outcome':<22} {'alive_d10':>9} {'human':>5} {'animal':>6} {'1st_human_day':>13}")
+    print(f"{'seed':>10}  {'outcome':<22} {'alive_d10':>9} {'bite_days':>9} {'human':>5} {'animal':>6} {'1st_human_day':>13}")
     for r in rows:
-        print(f"{r['seed']:>10}  {r['outcome']:<22} {r['alive_last_day']:>9} {r['human_bites']:>5} "
+        print(f"{r['seed']:>10}  {r['outcome']:<22} {r['alive_last_day']:>9} {r['bite_days']:>9} {r['human_bites']:>5} "
               f"{r['animal_bites']:>6} {str(r['first_human_day'] or '-'):>13}")
     print("\noutcome                 runs   fraction   lowest seed")
-    for o in OUTCOMES:
+    for o in outcomes:
         n = counts.get(o, 0)
         lowest = min((r["seed"] for r in rows if r["outcome"] == o), default=None)
         print(f"{o:<22} {n:>5}   {n / total:>8.3f}   {lowest if lowest is not None else '-'}")
@@ -159,7 +186,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("scenario", help="scenario id, e.g. E01A")
     ap.add_argument("--seeds", default="20261101-20261200", help="range a-b or a list (default 20261101-20261200)")
-    ap.add_argument("--outcome", choices=OUTCOMES, default="no_human_bite_alive")
+    ap.add_argument("--outcome", choices=OUTCOMES + E03_OUTCOMES, default=None,
+                    help="default: no_human_bite_alive (bites_on_3_days_alive for E03)")
     ap.add_argument("--min-fraction", type=float, default=0.05)
     ap.add_argument("--distance-m", type=float, default=None,
                     help="person this many metres east of the female (default: the spec's geometry)")
@@ -173,10 +201,15 @@ def main(argv: list[str] | None = None) -> int:
     if not h.engine_available():
         print("the engine module mal_abm_state is not available", file=sys.stderr)
         return 2
+    if args.scenario == "E03" and args.distance_m is not None:
+        ap.error("E03 has no person distance: its people are placed by its spec")
     if args.verify is not None:
         return 0 if verify(args.scenario, args.verify, args.scratch, args.distance_m) else 1
+    outcome = args.outcome or DEFAULT_OUTCOME.get(args.scenario, "no_human_bite_alive")
+    if outcome not in outcomes_of(args.scenario):
+        ap.error(f"outcome {outcome!r} does not apply to {args.scenario}")
     rows = scan(args.scenario, parse_seeds(args.seeds), args.scratch, args.distance_m, args.keep)
-    return 0 if report(rows, args.outcome, args.min_fraction) else 1
+    return 0 if report(rows, outcome, args.min_fraction, outcomes_of(args.scenario)) else 1
 
 
 if __name__ == "__main__":

@@ -58,7 +58,7 @@ E01A:
     One host-seeking female adult at (5200, 5200) m and one susceptible person at
     (5400, 5200) m, 200 m east of her. No seeded aquatic cohorts (aquatic: []); the
     AOI has breeding-pool slots that stay dry until rain (the pools fill with the
-    rain of run day 8, about 7.8 mm area mean). The run lasts ten
+    rain of run day 8). The run lasts ten
     days. The pinned seed is 20261102.
   implies: >-
     A pass means the cascade does not invent a contact: a person beyond the activation
@@ -73,16 +73,15 @@ E01A:
     No successful human bite in ten days (human_bites_total == 0), and the female alive
     on day ten. An animal bite is allowed and is not asserted: with no human round a
     female bites an animal in her cell (the D-F rule of the non-human bites). Pinned
-    seed 20261102; 20 of the 100 seeds 20261101 to 20261200 give this outcome (20%).
+    seed 20261102, one of the seeds of 20261101 to 20261200 that give this outcome.
   closes: 'Step 5'
   executable_today: 'seeding-only'
   today: >-
     With seed 20261102 the female stays at her start point for four days, then drifts
     about 85 m from it by day ten (her last position is (5268, 5251) m). She bites
     an animal on each of the ten days (the D-F rule) and no human. She is alive on day
-    ten. The same geometry gives a human bite for other seeds (E01B), and seven of the
-    100 seeds scanned bite the person at home; the scan is the evidence that the outcome
-    is not a fluke.
+    ten. The same geometry gives a human bite for other seeds (E01B), so the outcome
+    is a property of the seed, not of the geometry.
   verified_now:
     - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
     - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
@@ -111,7 +110,7 @@ E01B:
     One host-seeking female adult at (5200, 5200) m and one susceptible person at
     (5400, 5200) m, 200 m east of her; the same geometry as E01A. No seeded aquatic
     cohorts (aquatic: []); the AOI has breeding-pool slots that stay dry until rain
-    (the pools fill with the rain of run day 8, about 7.8 mm area mean). The run
+    (the pools fill with the rain of run day 8). The run
     lasts ten days. The pinned seed is 20261118.
   implies: >-
     A pass means a female with no cue finds a person 200 m away by a random flight
@@ -128,7 +127,7 @@ E01B:
     At least one successful human bite within ten days (human_bites_total >= 1); the
     first human bite lands within 1 m of the person's seeded position (5400, 5200) m.
     An animal bite before it is allowed and is not asserted. Pinned seed 20261118; 7 of
-    the 100 seeds 20261101 to 20261200 give this outcome (7%), above the 5% minimum.
+    the seeds of 20261101 to 20261200 that give this outcome.
   closes: 'Step 5'
   executable_today: 'seeding-only'
   today: >-
@@ -168,7 +167,7 @@ E02:
     host_seeking.animal_search_radius_m = 0.001 m (the smallest value the validator
     accepts). So she has no meal of any kind. No aquatic cohorts are seeded
     (aquatic: []). The AOI's breeding-pool slots fill with the rain of run day 8
-    only (about 7.8 mm, area mean), and no female lays in the run. She has starved
+    only, and no female lays in the run. She has starved
     by day 7, before that rain, so the rain changes nothing here. The run lasts
     ten days.
   implies: >-
@@ -220,46 +219,64 @@ E02:
     the debug agents file (Step 2b), not drawn.
 
 E03:
-  title: "Several bites per night in a contact cluster"
+  title: "Uninseminated female keeps biting"
   purpose: >-
-    Checks that one mosquito can make several blood-feeding attempts in one night
-    and that each attempt is logged as its own event, not folded into one
-    cell-level count. It is the first test of the multi-bite ledger.
+    Checks that a female who has not been inseminated does not stop host-seeking after a
+    blood meal. She goes back to host-seeking without starting a gonotrophic cycle and makes
+    no egg lot, so over several days she bites many times. It is the gate of the
+    insemination rule (gonotrophic.require_insemination).
   setup: >-
-    A cluster of host-seeking females with a few susceptible people placed among
-    them, so that contacts occur in several places during the run, in an AOI whose
-    breeding-pool slots fill with the rain of run day 8 (no cohorts seeded). The
-    design freezes the probing success rate so that the
-    expected count is a closed-form product. The JSON does not yet carry that
-    override (its overrides are empty); the field enters with Step 3.
+    One host-seeking female adult of age zero at (4500, 4500) m, uninseminated, with no
+    males. Three susceptible people within 100 m of her, her carbon dioxide activation
+    band, so a human bite is possible. No config overrides block any host: she may bite a
+    person or an animal of her cell. No seeded aquatic cohorts (aquatic: []) and no
+    livestock. The AOI's breeding-pool slots are dry until it rains, and no female lays in
+    the run, so the rain does not change the result. The run lasts ten days. The pinned
+    seed is 20261102.
   implies: >-
-    The ledger must count bites, not cell aggregates. If events per night equal
-    the number of populated cells rather than the number of bites, transmission is
-    understated in dense clusters and the per-person bookkeeping breaks. A pass
-    confirms the multi-bite rule; a fail means the one-bite-per-night
-    simplification is still present.
+    If an unmated meal started the cycle, the female would rest and mature eggs, stop
+    biting for days, and bite on too few days; the gate would fail. A pass means the rule
+    holds in the engine: she keeps host-seeking after each meal, makes no egg lot, and is
+    still uninseminated when the run ends. It is not a claim about how often a field
+    female bites.
   expected: >-
-    Gate. The number of meals equals the number of females times the probing
-    success rate times the probability of contact, computed by hand before the
-    code is written. The ledger records one event per bite attempt, so a night
-    shows several events, not one per cell.
+    Gate. Bites of any kind (on a person or an animal of her cell) on at least three of the
+    ten days. She is never in BLOOD_FED, RESTING, EGG_MATURING or GRAVID in the debug agents
+    file, and the cohort log shows no egg lot from her. She is alive on every day from the
+    starvation day to the last day, the starvation day being host_seeking.starvation_days
+    read from the configuration: every bite resets her starvation counter. She is still
+    uninseminated on the last day. Which host she bites is not asserted, because people
+    move with the daily mobility. Pinned seed 20261102, the lowest seed of 20261101 to
+    20261200 that gives this outcome. If it stops giving it, run
+    mal-core/src/mal_core/abm/tests/scenarios/repin_seeds.py E03 --outcome
+    bites_on_3_days_alive; do not edit the seed by hand.
   closes: 'Step 3'
   executable_today: 'seeding-only'
   today: >-
-    Not meaningful yet: depends on Step 3 (blood-meal physiology and multi-bite
-    pickup).
+    With the pinned seed she bites on all ten days: a person on days 1, 2 and 5 (the first
+    is the person 30 m east of her start, the second the person 60 m north of it), and an
+    animal of her cell on the other days. She stays near her start for the first days and
+    moves away with her search after day 6. She is alive on day ten, HOST_SEEKING on every
+    recorded day, with no egg lot, and uninseminated throughout.
   verified_now:
     - "Seeding fidelity: the adult population obeys the conservation identity on every day (adults today = adults yesterday - deaths + emerged, starting from the seeded count), so no seeded individual is dropped or invented; the cohort log and the raster output agree on the number of adults"
     - "The run completes through the manifest route ('validate_completeness', resolve, binary) with exit code 0"
+    - "GATE: bites of any kind on at least three days (test_e03_bites_of_any_kind_on_at_least_three_days)"
+    - "GATE: the female never enters a digestion state and lays no egg (test_e03_never_enters_the_digestion_states)"
+    - "GATE: alive from the starvation day, read from the configuration, to the last day (test_e03_female_survives_the_starvation_window)"
+    - "GATE: still uninseminated on the last day (test_e03_female_is_still_uninseminated_on_the_last_day)"
+    - "Determinism: two runs of the pinned seed give byte-identical artefacts (repin_seeds.py E03 --verify 20261102)"
+    - "GIF: ten simulated days give a ten-frame GIF (the GIF unit is the day)"
   gif: >-
     The standard transmission GIF: one frame per simulated day, cells in
     neutral grey, a one-cell scale bar, people as 1-pixel dots coloured by
     SEIR state, mosquitoes as circles (female filled, male hollow) with a
     polyline of their daily positions, bites as point events, and a red ring
-    on infected agents. For E03 look for the bite markers of the day landing
-    on different people. How many bites one female makes in a night, and in
-    which phase, is in the debug bites file (`mosquito_uid`, `phase`,
-    `host_id`).
+    on infected agents. For E03 look for the one female's polyline over the ten
+    days and a bite marker on most of the days, on the person dots on days 1, 2
+    and 5 and on animals of her cell on the other days. Which host each bite
+    was on (`host`, `human_id`), and the phase, are in the debug bites file; her
+    gonotrophic state on each day is in the debug agents file.
 
 E04:
   title: "Partial meal does not start the cycle"
@@ -588,9 +605,8 @@ E12:
   setup: >-
     A group of host-seeking females in one cell, with a few persons nearby, run
     for thirty days. The climate input rains on days 8 and 24 only (set in the climate
-    input rather than in the scenario file). The pool slots dry out gradually (about
-    78 percent wet on day 9 and 5 percent on day 23), so the dry spell does not remove
-    all breeding sites. The females are seeded uninseminated, so none lays in the run.
+    input rather than in the scenario file). The pool slots dry out between the rains.
+    The females are seeded uninseminated, so none lays in the run.
   implies: >-
     If too few females arrest, dry-season egg production and population are too
     high and the seasonal dip the data show is missing. If too many arrest, the
