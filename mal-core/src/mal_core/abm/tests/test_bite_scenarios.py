@@ -342,8 +342,8 @@ def test_e41_report_first_action_depends_on_the_weight_of_the_swarm(synthetic_ao
     bite must follow that product; it grows with swarm_attraction_weight, it moves little with
     male_detection_q inside its band and it saturates with the number of males. A female that bit first
     does come back to the swarm on a later night (the swarm-only flight of the females that are not
-    host seeking), so not every mating is a first action. The 0.49 of Charlwood 2003 is a reference
-    (and its own paper reads it both ways, see the catalogue), not asserted."""
+    host seeking), so not every mating is a first action. The 0.49 of Charlwood 2003 (females not yet
+    inseminated at their first blood meal) is reported as a mismatch, not asserted."""
     pvs, report = _swarm_run("E41")
     assert h.exit_code(report) == 0
     by = {pv.variant: pv.aggregate for pv in pvs}
@@ -360,14 +360,17 @@ def test_e41_report_first_action_depends_on_the_weight_of_the_swarm(synthetic_ao
         expected = w / (w + 0.99) * (1.0 - (1.0 - q) ** m)
         assert abs(frac[label] - expected) < 0.04, (label, frac[label], expected)
     # A female that bit first mates on a later night: not every mating is a first action.
-    assert of_mated["default"] < 0.9
     assert by["default"]["mated_after_bite_fraction"]["mean"] > 0.1
+    # The quantity of Charlwood 2003, Table 1 (among the females at their first blood meal, the fraction not yet
+    # inseminated) is a different one from "fraction that mates first": it is reported, over the ten declared seeds.
+    entries = h.compute_mismatches(h.load_spec("E41"), [r.observed["metrics"] for r in pvs[0].runs],
+                                   [int(r.spec["seed"]) for r in pvs[0].runs])
+    (entry,) = entries
+    assert entry["simulated"]["n"] == 10 and 0.0 <= entry["simulated"]["mean"] <= 1.0
+    h.write_mismatch("E41", entries)
     out = h.CHECK_DIR / "E41_first_action_report.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({"first_mating_fraction": frac, "first_mating_of_mated": of_mated,
-                               "charlwood_2003_first_feeding_virgin_fraction_table1": 0.49,
-                               "charlwood_2003_copulating_mated_before_feeding": 112 / 198,
-                               "stone_2011": "mating rarely before a meal (laboratory, sugar counted as a meal)"}, indent=2))
+    out.write_text(json.dumps({"first_mating_fraction": frac, "first_mating_of_mated": of_mated}, indent=2))
 
 
 @needs_binary

@@ -409,3 +409,25 @@ def test_synthetic_src_wins_over_the_data_src(monkeypatch, tmp_path):
     monkeypatch.setenv("MAL_SYNTHETIC_SRC", str(tmp_path / "copy"))
     assert rs.resolve_src(None) == (tmp_path / "copy").resolve()
     assert rs.resolve_src(str(tmp_path / "arg")) == (tmp_path / "arg").resolve()
+
+
+def test_a_scenario_with_targets_is_reported_with_its_mismatches(env):
+    h = make_harness()
+    entry = {"target": "E05.q", "unit": "days", "expected": {"point": 1.0, "stated_as": "point"},
+             "simulated": {"mean": 3.0, "n": 10, "ci95": [2.0, 4.0], "values": []},
+             "mismatch": {"signed": 2.0, "relative_pct": 200.0, "interval_distance": None,
+                          "interval_status": None, "z": None}}
+    h.load_spec = lambda scenario_id, scenarios_dir=None: {"id": scenario_id, "mode": "report", "days": 10,
+                                                           "expectations": [], "targets": [{"id": "E05.q"}]}
+
+    def run_targets(scenario_id, out_root, data_root, listener, report_root):
+        listener.claim()
+        listener.on_end(None)
+        return [[SimpleNamespace(variant=None, spec={"expectations": []}, observed={})]], [entry]
+
+    h.run_targets = run_targets
+    assert rs.main(_argv(env["use"](h) and env, "E05")) == 0
+    result = json.loads((env["out"] / "result.json").read_text())
+    assert result["status"] == "reported" and result["version"] == 1
+    assert result["mismatches"] == [entry]
+    assert json.loads((env["out"] / "E05.recording.json").read_text())["result"]["status"] == "reported"

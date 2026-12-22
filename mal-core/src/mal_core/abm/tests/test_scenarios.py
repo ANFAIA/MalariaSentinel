@@ -427,66 +427,33 @@ def test_debug_flag_is_the_only_thing_that_writes_parquet(tmp_path):
     assert kinds == ["agents.parquet", "bites.parquet", "humans.parquet", "mating.parquet"]
 
 
-# E13 reproduces the sealed-hut night of Nambunga et al. 2021 (Parasites & Vectors 14:514, Table 1,
-# round 1, An. funestus and An. arabiensis pooled by number of females). The paper: the share of
-# inseminated females among the mosquitoes caught at 18:00 and at 06:00 of the next morning, in huts
-# closed at 18:00, so nobody enters in between.
-#   18:00  funestus 60.7 % (n = 191), arabiensis 60.6 % (n = 228)  -> pooled 60.6 %
-#   06:00  funestus 92.8 % +- 3.8 (n = 123), arabiensis 88.1 % +- 4.4 (n = 179)
-#          -> pooled 90.0 %, half-width of the 95 % interval 3.0 points (inverse-variance of the
-#             two published half-widths, weighted by n)
-E13_PAPER_START = 0.606
-E13_PAPER_END = 0.900
-E13_PAPER_END_HALF_WIDTH = 0.030
-E13_SEEDS = 8
+# E13 reproduces the sealed-hut night of Nambunga et al. 2021 (Parasites & Vectors 14:514, Table 1, round 1):
+# the share of inseminated females caught at 18:00 and at 06:00 of the next morning, in huts closed at 18:00.
+#   18:00  funestus 60.7 % (n = 191), arabiensis 60.6 % (n = 228)
+#   06:00  funestus 92.8 % (95 % interval 89.0-96.6), arabiensis 88.1 % (83.7-92.5)
+# The "+-" of the paper is the half-width of that 95 % interval. The two species are two targets.
+E13_START_SHARE = 0.61            # the 61 inseminated of the 100 seeded females, the paper's 60.6-60.7 % at 18:00
 
 
 def test_e13_reports_how_far_the_night_is_from_nambunga_2021(tmp_path):
-    """REPORT (E13, one question). In the paper, 60.6 percent of the females in a sealed hut are
-    inseminated at 18:00 and 90.0 percent (+- 3.0) at 06:00. The scenario seeds the same starting
-    share (61 inseminated and 39 virgin females), the male to female ratio of the paper's catches
-    (22 to 100), ONE swarm site within reach of all of them, and runs ONE night. It measures the
-    share of inseminated females alive after that night over E13_SEEDS seeds, and writes the
-    mismatch to ``E13_mating_report.json``: observed, expected, difference and its spread.
-
-    The paper gives no tolerance for a simulation, and an invented one would be a made-up gate, so
-    the share after the night is REPORTED, not asserted. What fails the test is a broken run: no
-    females left to measure, a starting share that is not the paper's, or a spread that cannot be
-    computed."""
-    import statistics
-
-    base_seed = int(h.load_spec("E13")["seed"])
-    start, end, pairs, arrivals = [], [], [], []
-    for k in range(E13_SEEDS):
-        (run,) = h.run_scenario("E13", out_root=tmp_path / f"s{k}", debug=True,
-                                seed_override=base_seed + k)
-        agents = _parquet(run, "agents")
-        females = agents[(agents["sex"] == 1) & (agents["day"] == 1)]
-        assert len(females) > 0, f"seed {base_seed + k}: no female left after the night"
+    """REPORT (E13). The scenario seeds the starting share of the paper (61 inseminated and 39 virgin
+    females), the male to female ratio of its catches (22 to 100), ONE swarm site within reach of all of
+    them, and runs ONE night over the ten declared seeds. It reports the share of inseminated females alive
+    after that night as a mismatch with the paper's two values (funestus and arabiensis at 06:00) and
+    writes ``E13.mismatch.json``. Nothing is compared with a threshold: what fails the test is a broken run
+    (no females left to measure, a starting share that is not the paper's, a missing or invalid report)."""
+    runs, entries = h.run_targets("E13", out_root=tmp_path, report_root=tmp_path)
+    (seed_runs,) = runs
+    assert [r.spec["seed"] for r in seed_runs] == list(range(20261117, 20261127))
+    for run in seed_runs:
         seeded = [a for a in run.spec["agents"] if a["sex"] == "FEMALE"]
-        start.append(sum(bool(a.get("inseminated")) for a in seeded) / len(seeded))
-        end.append(float(females["inseminated"].astype(bool).mean()))
-        pairs.append(run.observed["matings_by_day"][0])
-        arrivals.append(run.observed["swarm_arrivals_by_day"][0])
-    assert all(abs(x - E13_PAPER_START) <= 0.005 for x in start), start
-    diff = [e - E13_PAPER_END for e in end]
-    mean_end, sd_end = statistics.fmean(end), statistics.stdev(end)
-    out = h.CHECK_DIR / "E13_mating_report.json"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({
-        "paper": "Nambunga et al. 2021, Parasites & Vectors 14:514, Table 1 (round 1, huts sealed at 18:00)",
-        "starting_share_paper": E13_PAPER_START, "starting_share_seeded": start[0],
-        "share_after_one_night_paper": E13_PAPER_END,
-        "share_after_one_night_paper_half_width": E13_PAPER_END_HALF_WIDTH,
-        "seeds": [base_seed + k for k in range(E13_SEEDS)],
-        "share_after_one_night_by_seed": end,
-        "share_after_one_night_mean": mean_end, "share_after_one_night_sd": sd_end,
-        "difference_mean_observed_minus_paper": mean_end - E13_PAPER_END,
-        "difference_min": min(diff), "difference_max": max(diff),
-        "difference_in_paper_half_widths": (mean_end - E13_PAPER_END) / E13_PAPER_END_HALF_WIDTH,
-        "inside_paper_interval": abs(mean_end - E13_PAPER_END) <= E13_PAPER_END_HALF_WIDTH,
-        "new_pairs_first_night_by_seed": pairs, "females_at_the_site_first_night_by_seed": arrivals,
-    }, indent=2))
+        assert abs(sum(bool(a.get("inseminated")) for a in seeded) / len(seeded) - E13_START_SHARE) <= 0.005
+    assert {e["target"] for e in entries} == {"E13.funestus_inseminated_morning", "E13.arabiensis_inseminated_morning"}
+    for e in entries:
+        assert e["simulated"]["n"] == 10 and e["mismatch"]["signed"] is not None
+        assert e["mismatch"]["interval_status"] in ("inside", "outside", "overlap-only")
+    assert (tmp_path / "E13.mismatch.json").exists()
+    h.write_mismatch("E13", entries)
 
 
 def test_swarm_accumulation_study_flags_only_monotonic_concentration():

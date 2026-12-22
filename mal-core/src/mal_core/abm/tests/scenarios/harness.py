@@ -90,7 +90,7 @@ _VARIANT_ONLY = {"label"}
 #                                from the seed of each replica (``run_pool_scenario``).
 HARNESS_KEYS = frozenset({
     "replicas", "seeds", "tolerances", "pools_generate", "rain_series_source",
-    "config_overrides", "legacy_overrides", "agents_generate", "humans_generate",
+    "config_overrides", "legacy_overrides", "agents_generate", "humans_generate", "targets",
 })
 
 
@@ -1125,6 +1125,11 @@ def swarm_metrics(out_dir: Path, stem: str, obs: dict[str, Any]) -> dict[str, fl
     if fb + fm:
         out["first_mating_fraction"] = fm / (fb + fm)
     out["mated_females"] = float(len(mated))
+    # Charlwood 2003, Table 1: among the females at their FIRST blood meal, the fraction not yet inseminated
+    # (the females that fed, mated or not; the mating of a night counts as before a bite of that night).
+    if first_bite:
+        out["first_meal_uninseminated_fraction"] = sum(
+            1 for u, b in first_bite.items() if mated.get(u) is None or mated[u] > b) / len(first_bite)
     # Charlwood 2003 reads the mated females only: of those with sperm, how many had not fed yet.
     mated_before = sum(1 for u, m in mated.items() if first_bite.get(u) is None or m <= first_bite[u])
     if mated:
@@ -1164,6 +1169,10 @@ def _collect_pool_observables(out_dir: Path, seed: int, spec: dict[str, Any]) ->
 
 
     obs["metrics"].update(swarm_metrics(out_dir, stem, obs))
+    wf = obs["metrics"].get("water_fraction_formed_pools")
+    if wf is not None:
+        # Minakawa 2005 counts DAYS with water per pool over the year: the fraction times the observed days
+        obs["metrics"]["days_with_water_per_formed_pool"] = wf * (int(spec["days"]) - int(spec.get("observe_from_day", 0)))
     pos = _emergence_positions(out_dir, stem, len(spec.get("agents", [])) + len(spec.get("females", [])))
     observed = out_dir / f"{stem}_api_observed.json"
     if pos is None and observed.exists():          # read through the state API, without --debug
@@ -1326,3 +1335,96 @@ if __name__ == "__main__":  # pragma: no cover
         rc = max(rc, exit_code(rep))
         print(sid, "ok" if exit_code(rep) == 0 else "FAIL")
     sys.exit(rc)
+
+
+# ----------------------------------------------------------------------------
+# Targets: the mismatch between the simulation and a value measured in a paper
+#
+# A scenario with ``targets`` does not pass or fail: it reports the mismatch (``mismatch.py``) over the
+# declared consecutive seeds. The FIRST seed's run (of the first variant) is the one the listener records.
+# ----------------------------------------------------------------------------
+
+def inseminated_share_after_night(run: "ScenarioRun") -> float | None:
+    """Share of the females alive at the end of day 1 that are inseminated (needs the debug Parquet)."""
+    try:
+        path = next(run.out_dir.glob("*_agents.parquet"))
+    except StopIteration:
+        return None
+    agents = _read_frame(path)
+    females = agents[(agents["sex"] == 1) & (agents["day"] == 1)]
+    if len(females) == 0:
+        return None
+    return float(females["inseminated"].astype(bool).mean())
+
+
+def run_scenario_seeds(
+    scenario_id: str,
+    out_root: Path = CHECK_DIR,
+    data_root: Path = DATA_ROOT,
+    *,
+    listener: Any = None,
+) -> list[ScenarioRun]:
+    """The default-route run of a scenario with targets: one run per declared seed, the first with the listener.
+    Each run carries ``observed["metrics"]`` with the quantities the targets name."""
+    from .mismatch import seeds_of
+
+    spec = load_spec(scenario_id)
+    seeds = seeds_of(spec["targets"][0])
+    runs: list[ScenarioRun] = []
+    for k, seed in enumerate(seeds):
+        (run,) = run_scenario(scenario_id, out_root=out_root / f"seed{seed}", data_root=data_root, debug=True,
+                              seed_override=seed, listener=listener if k == 0 else None)
+        share = inseminated_share_after_night(run)
+        run.observed["metrics"] = {} if share is None else {"inseminated_share_after_night": share}
+        runs.append(run)
+    return runs
+
+
+def compute_mismatches(spec: dict[str, Any], metrics_per_seed: list[dict[str, float]],
+                       seeds: list[int]) -> list[dict[str, Any]]:
+    """One mismatch entry per declared target from the metrics of each seed's run (in seed order)."""
+    from .mismatch import mismatch_of, seeds_of
+
+    out = []
+    for target in spec["targets"]:
+        if seeds_of(target) != list(seeds):
+            raise ValueError(f"{target['id']}: the runs used seeds {list(seeds)}, not the declared {seeds_of(target)}")
+        values = [m.get(target["metric"]) for m in metrics_per_seed]
+        if any(v is None for v in values):
+            raise ValueError(f"{target['id']}: metric {target['metric']!r} missing in a run")
+        out.append(mismatch_of(target, [float(v) for v in values]))
+    return out
+
+
+def write_mismatch(scenario_id: str, entries: list[dict[str, Any]], out_root: Path = CHECK_DIR) -> Path:
+    out_root.mkdir(parents=True, exist_ok=True)
+    path = out_root / f"{scenario_id}.mismatch.json"
+    path.write_text(json.dumps(entries, indent=2))
+    return path
+
+
+def run_targets(scenario_id: str, out_root: Path = CHECK_DIR, data_root: Path = DATA_ROOT, *,
+                listener: Any = None, report_root: Path | None = None) -> tuple[list[Any], list[dict[str, Any]]]:
+    """Runs a scenario with targets over its declared seeds and writes ``<id>.mismatch.json``.
+    Returns (what the route returned, the mismatch entries). The default-route scenarios (E13) run one engine
+    run per seed; the pool-route ones (E24, E41) run their variants over the seeds of the spec, and the
+    target is read from the FIRST variant, the one the listener records."""
+    spec = load_spec(scenario_id)
+    if not spec.get("targets"):
+        raise ValueError(f"{scenario_id} declares no targets")
+    for t in spec["targets"]:
+        from .mismatch import validate_target
+        validate_target(t)
+    if scenario_id in ALL_IDS:
+        runs = run_scenario_seeds(scenario_id, out_root, data_root, listener=listener)
+        returned: list[Any] = [runs]
+        metrics = [r.observed["metrics"] for r in runs]
+        seeds = [int(r.spec["seed"]) for r in runs]
+    else:
+        pvs = run_pool_scenario(scenario_id, out_root=out_root, data_root=data_root, debug=True, listener=listener)
+        returned = pvs
+        metrics = [r.observed["metrics"] for r in pvs[0].runs]
+        seeds = [int(r.spec["seed"]) for r in pvs[0].runs]
+    entries = compute_mismatches(spec, metrics, seeds)
+    write_mismatch(scenario_id, entries, report_root if report_root is not None else CHECK_DIR)
+    return returned, entries

@@ -44,5 +44,62 @@
   "aquatic": [],
   "humans": [],
   "overrides": {},
-  "expectations": []
+  "expectations": [],
+  "seeds": [
+    20261117,
+    20261118,
+    20261119,
+    20261120,
+    20261121,
+    20261122,
+    20261123,
+    20261124,
+    20261125,
+    20261126
+  ],
+  "replicas": 10,
+  "targets": [
+    {
+      "id": "E13.funestus_inseminated_morning",
+      "metric": "inseminated_share_after_night",
+      "quantity": "An. funestus females inseminated at 06:00, after 60.7 % at 18:00",
+      "unit": "fraction",
+      "expected": {
+        "point": 0.928,
+        "se": null,
+        "low": 0.89,
+        "high": 0.966,
+        "stated_as": "interval"
+      },
+      "source": {
+        "ref": "Nambunga et al. 2021",
+        "locator": "Table 1, round 1, 06:00"
+      },
+      "seeds": {
+        "first": 20261117,
+        "count": 10
+      }
+    },
+    {
+      "id": "E13.arabiensis_inseminated_morning",
+      "metric": "inseminated_share_after_night",
+      "quantity": "An. arabiensis females inseminated at 06:00, after 60.6 % at 18:00",
+      "unit": "fraction",
+      "expected": {
+        "point": 0.881,
+        "se": null,
+        "low": 0.837,
+        "high": 0.925,
+        "stated_as": "interval"
+      },
+      "source": {
+        "ref": "Nambunga et al. 2021",
+        "locator": "Table 1, round 1, 06:00"
+      },
+      "seeds": {
+        "first": 20261117,
+        "count": 10
+      }
+    }
+  ]
 }

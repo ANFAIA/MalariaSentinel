@@ -509,39 +509,28 @@ E13:
   title: "Males and mating supply at one swarm site"
   implemented: true
   purpose: >-
-    Reproduces one night of the sealed-hut experiment of Nambunga et al. 2021 and
-    measures how far the simulated share of inseminated females is from the share
-    the paper measured. It is a fit report, not a pass or fail gate: the paper gives
-    no tolerance for a simulation.
+    Reports how far the share of inseminated females after one night at a swarm site
+    is from the share measured in sealed huts by Nambunga et al. 2021.
   setup: >-
-    One hundred adult females, 61 of them already inseminated (the 60.6 percent the
-    paper found in the huts at 18:00) and 39 virgin, with 22 adult males (the male to
-    female ratio of the paper's catches), all within 40 m of ONE swarm site in a
-    single 1 square km cell. No mosquito is added during the night. The run lasts
-    one night and is repeated over eight seeds.
+    One hundred adult females, 61 of them already inseminated and 39 virgin, and 22
+    adult males, all within 40 m of one swarm site in a single 1 square km cell. One
+    night, ten seeds.
   implies: >-
-    If the simulated share after the night is far below the measured one, the mating
-    of the simulation supplies too few inseminations, and the uninseminated share,
-    and with it the growth of the population after a dry spell, is wrong. The report
-    states the size of that gap before the mating model is accepted.
+    A share far below the measured one means the mating of the simulation inseminates
+    too few females.
   expected: >-
-    Reported, not gated. In the paper, the share of inseminated females rises from
-    about 60.6 percent at 18:00 to 90.0 percent (95 percent interval of plus or minus
-    3.0 points) at 06:00 of the next morning (Table 1, round 1, both species pooled).
-    The scenario writes a summary for the eight seeds: the share after the night, the
-    paper's value, the difference, its spread and whether it falls inside the paper's
-    interval. The paper's indoor huts have no swarm and the simulation inseminates
-    only at the swarm site, so a gap is a finding, not a defect of the scenario.
+    Reported against the paper, with no pass or fail. Nambunga et al. 2021 (Table 1,
+    round 1): inseminated females rise from 60.7 percent at 18:00 to 92.8 percent (95
+    percent interval 89.0 to 96.6) at 06:00 for An. funestus, and from 60.6 to 88.1
+    percent (83.7 to 92.5) for An. arabiensis. Each species is one target; the report
+    gives the mean over ten seeds, the signed difference and whether the mean lies
+    inside the paper's interval.
   closes: 'none'
   executable_today: 'seeding-only'
   today: >-
-    Measured over eight seeds: about 63 percent of the surviving females are
-    inseminated after the night (mean 63.0, spread 2.6 points), against 90.0 percent
-    in the paper, a gap of about 27 points, far outside the paper's interval. Between
-    24 and 29 females reach the swarm site on the first night, and only 1 to 4 pairs
-    form.
+    The mismatch with both species is reported on every run.
   verified_now:
-    - "The summary is written for eight seeds, the starting share equals the paper's 60.6 percent (within half a point), and females are left to measure after the night; the gap to the paper is recorded, not asserted"
+    - "The report is written for ten seeds and both species, the starting share equals the paper's (within half a point), and females are left to measure after the night; the mismatch is reported, not asserted"
     - "Seeding fidelity: on every day the adult count follows from the seeded count, the deaths and the emergences, so no seeded individual is dropped or invented; the population counts in the run's output agree with each other"
     - "The run completes without error (exit code 0) after the area's data check"
   gif: >-
@@ -860,29 +849,28 @@ E24:
   title: "One cell of Mbita Point for a year (persistence report)"
   implemented: true
   purpose: >-
-    Reports how long the pools of one cell of open terrain keep water over a year of
-    real rain, to calibrate how fast pools fill against the persistence of the pools
-    of Minakawa et al. 2005. It is a calibration report, not a gate.
+    Reports how many days of the year the pools of one cell of open terrain hold
+    water, against the pools of Minakawa et al. 2005.
   setup: >-
     One cell with 32 potential pools (the expected number for the candidate density),
     rain of one year from March 1999 to February 2000 from the CHIRPS series, and a 60
     day warm-up before it. Three variants change how long the cell's moisture persists
-    after rain stops, to 2.5, 5 and 10 days. The rain series is prepared beforehand
+    after rain stops, to 5 (the first), 2.5 and 10 days. Ten seeds per variant. The rain series is prepared beforehand
     from the satellite record and read when the scenario is set up.
   implies: >-
-    The report says what fraction of the year the formed pools hold water, how many of
-    the 32 form, and how often six consecutive wet days occur, for each
-    moisture-persistence setting. Nothing fails: the numbers feed the calibration of
-    how fast pools fill and an open question on how pool size relates to persistence.
+    The report gives the days with water per pool that formed, and the occasions with
+    water for six days in a row, for each moisture-persistence setting.
   expected: >-
-    Report only. Target fraction of the year with water for the formed pools is 0.17,
-    within the range 0.11 to 0.22; occasions of six consecutive wet days are 8.0 plus
-    or minus 1.7. The fill rate is refitted by the calibration work, not by this
-    scenario, and the result sits outside every gate.
+    Reported against the paper, with no pass or fail. Minakawa et al. 2005 (Table 1,
+    32 pools, one year): 61.8 days with water per pool (standard error 10.5) and 8.0
+    occasions with water for six days in a row per pool (standard error 1.7). The
+    report gives, for the first setting, the mean over ten seeds, the signed
+    difference, its percentage of the paper's value and the difference in standard
+    errors.
   closes: 'none'
   executable_today: 'no (needs the individual breeding-pool model and the prepared rain series)'
   today: >-
-    Not meaningful yet: the individual breeding-pool model is not built yet.
+    The mismatch with both values is reported on every run.
   verified_now:
     - "The scenario loads and expands into three variants; its rain source and generated pools are valid"
   gif: >-
@@ -1145,20 +1133,8 @@ E41:
   title: "Bite first or mate first (Charlwood 2003)"
   implemented: true
   purpose: >-
-    Reports, for freshly emerged females between a house and a swarm, which comes first:
-    the bite or the mating, and how many of the females that end up mated had bitten
-    before. It is the observation against which the swarm's attraction is judged.
-    Charlwood et al. 2003 (Sao Tome and Principe, An. gambiae M form) give two numbers
-    that point the same way but not at the same quantity: 49 percent of the females
-    that take a first blood meal are virgins (Table 1; the sites range from 0.31 to
-    0.60), and of 198 females caught in copula 86 (43 percent) had fed as virgins, so 57
-    percent mated before their first meal. The abstract and the discussion state the 49
-    and the 51 the other way round (49 percent mated before feeding), so the reference
-    is "about half", not a decimal. Stone et al. 2011 (laboratory mesocosm) found mating
-    rare before a meal, but a sugar meal counts as a meal there and the model has no
-    sugar; they also found the females that had taken blood inseminated MORE (71 against
-    41 percent). It is a report, not a gate: the number depends on a weight that is an
-    engineering estimate.
+    Reports, among freshly emerged females at their first blood meal, the fraction not
+    yet inseminated, against Charlwood et al. 2003.
   setup: >-
     One hundred host-seeking females at one point, a house of three people 25 m to the
     west of it and one swarm site 25 m to the east with 300 males assigned to it (the
@@ -1170,41 +1146,20 @@ E41:
     0.9); 1500 males at the site. The calibration sweeps (seven variants, 10 replicas each)
     are not part of this report.
   implies: >-
-    The first night decides the first action: in the evening the house and the swarm
-    are both in the olfactory range, and a random choice sends the female to the swarm
-    with a probability of swarm weight / (swarm weight + 0.99); at the swarm she is
-    inseminated with probability 1 minus (1 minus the detection chance) to the power of
-    the number of males. The fraction that mates first is therefore close to that
-    choice probability times that insemination probability, within 0.03 (0.443 for the
-    default, measured 0.466). The weight is the lever; the detection chance moves it by
-    0.02 inside its range; past about a thousand males the insemination probability is 1
-    and more males change nothing. A female that bit first is not lost to the swarm: she
-    is not host-seeking, but she flies the swarm window alone each evening with the same
-    sensing ranges, and she mates if she reaches the swarm's capture area. The house is
-    50 m from the swarm, so she starts outside the swarm's range and reaches it only by
-    chance (the exploration of her flight), which is why the fraction of the mated that
-    mated first is 0.79 and not the 0.5 that a female inside the range would give; with
-    weight 0.25 it is 0.51. A weight that reproduces "about half" is a calibration of an
-    engineering estimate, not a measurement of the swarm's attraction.
+    A fraction far from the measured one means the swarm attracts females too much or
+    too little before their first meal.
   expected: >-
-    Report. For each female the first of her first landing on a person and her mating,
-    with the mating of a night placed in the evening. The fraction that mates first
-    (over the females that bite or mate, and over the mated ones) is reported next to
-    the references above. Asserted are the mechanism (the fraction grows with the
-    weight, follows the closed-form expectation within 0.04, moves little with the
-    detection chance and levels off with more males) and that some of the mated females
-    had bitten first; not the 0.49.
+    Reported against the paper, with no pass or fail. Charlwood et al. 2003 (Table 1):
+    among females at their first blood meal, 0.49 not yet inseminated (802 of 1649 at
+    Sao Tome, 294 of 605 at Principe); the nine collections range from 0.31 to 0.60.
+    The report gives the mean over ten seeds and its difference from 0.49. The
+    fraction of females that mate before biting is a different quantity and is not
+    compared with it. Asserted: the fraction that mates first grows with the swarm
+    weight and follows its closed form, and some mated females had bitten first.
   closes: 'none'
   executable_today: 'full'
   today: >-
-    Ten replicas, with the male detection rule and the evening flight to the swarm for
-    females that are not host-seeking. The fraction that mates first is 0.466 by
-    default, 0.181 with weight 0.25, 0.732 with weight 4, 0.44 and 0.48 with the
-    detection chance at the ends of its range, 0.521 with 1500 males. Over the mated
-    females the fraction that mated before their first bite is 0.79 by default (0.51
-    with weight 0.25, 0.92 with weight 4); Charlwood 2003 gives 0.57 in the females
-    caught in copula. Before the evening flight to the swarm was extended to females
-    that had fed, the figure was 0.99.
+    The mismatch with 0.49 is reported on every run.
   verified_now:
     - "The scenario expands into six variants"
     - "REPORT: the first action of every female is classified; the fraction that mates first follows the closed form within 0.04, grows with the swarm weight, levels off with more males, and the females that bit first mate on a later night"

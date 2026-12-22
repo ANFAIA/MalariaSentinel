@@ -667,6 +667,23 @@ sys.exit(0)
     }
 
     #[test]
+    fn the_report_carries_the_mismatches_of_a_reported_scenario() {
+        let f = Fixture::ready("mismatches");
+        let dir = f.overlay.join("E24");
+        fs::create_dir_all(&dir).unwrap();
+        let mismatch = json!({
+            "target": "E24.days_with_water", "unit": "days",
+            "expected": { "point": 61.8, "se": 10.5, "low": null, "high": null, "stated_as": "point_se" },
+            "simulated": { "mean": 190.0, "n": 10, "ci95": null, "values": [190.0] },
+            "mismatch": { "signed": 128.2, "relative_pct": 207.4, "interval_distance": null, "interval_status": null, "z": 12.2 }
+        });
+        fs::write(dir.join(RESULT), json!({ "id": "E24", "status": "reported", "mismatches": [mismatch.clone()] }).to_string()).unwrap();
+        let r = f.jobs.overlay();
+        assert_eq!(r["report"]["results"]["E24"]["status"], "reported");
+        assert_eq!(r["report"]["results"]["E24"]["mismatches"], json!([mismatch]));
+    }
+
+    #[test]
     fn the_exit_codes_are_read_as_the_runner_writes_them() {
         // exit 0 with a result written during the run: finished (a failed scenario is in the result)
         assert!(classify(Some(0), true, None).is_ok());

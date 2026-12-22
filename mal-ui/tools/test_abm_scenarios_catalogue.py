@@ -28,7 +28,7 @@ EXPECTED_IDS = (
 )
 ENTRY_KEYS = [
     "id", "title", "description", "setup", "implies", "expected", "closes", "executable_today", "today",
-    "implemented", "mode", "seed", "days", "variant", "variants", "seeded", "paper_refs", "checks", "status", "reason",
+    "implemented", "mode", "seed", "days", "variant", "variants", "seeded", "paper_refs", "checks", "targets", "status", "reason",
     "has_recording",
 ]
 TEXT_KEYS = ["title", "description", "setup", "implies", "expected"]
@@ -118,7 +118,7 @@ def test_catalogue_has_the_29_ids_in_the_expected_order(catalogue):
     assert [entry["id"] for entry in catalogue["scenarios"]] == EXPECTED_IDS
     assert len(catalogue["scenarios"]) == 29
     assert not {"E08", "E10", "E12", "E17", "E23"} & {entry["id"] for entry in catalogue["scenarios"]}
-    assert catalogue["version"] == 2
+    assert catalogue["version"] == 3
     assert catalogue["source"] == "mal-core/src/mal_core/abm/tests/scenarios/catalog.yaml"
 
 
@@ -329,3 +329,25 @@ def test_a_missing_text_field_is_an_error(tmp_path, harness):
     kwargs = _write_synthetic_tree(tmp_path, specs, catalog, "def test_plain():\n    pass\n")
     with pytest.raises(ValueError, match="E1: catalog.yaml has no 'implies'"):
         tool.build_catalogue(ids=["E1"], harness=harness, **kwargs)
+
+
+def test_targets_are_declared_for_e13_e24_e41_and_nowhere_else(by_id):
+    withs = {sid for sid, e in by_id.items() if e["targets"]}
+    assert withs == {"E13", "E24", "E41"}
+    e24 = {t["id"]: t for t in by_id["E24"]["targets"]}
+    assert e24["E24.days_with_water"]["expected"] == {
+        "point": 61.8, "se": 10.5, "low": None, "high": None, "stated_as": "point_se"}
+    assert e24["E24.days_with_water"]["unit"] == "days" and e24["E24.days_with_water"]["seeds"]["count"] == 10
+    assert all(t["source"]["ref"] and t["source"]["locator"] for e in by_id.values() for t in e["targets"])
+    assert "0.11" not in by_id["E24"]["expected"] and "0.22" not in by_id["E24"]["expected"]
+
+
+def test_a_target_without_unit_or_source_is_rejected(harness):
+    mismatch = tool.load_mismatch()
+    good = {"id": "X.q", "metric": "q", "quantity": "a quantity", "unit": "days",
+            "expected": {"point": 1.0, "stated_as": "point"}, "source": {"ref": "A et al. 2000", "locator": "Table 1"},
+            "seeds": {"first": 1, "count": 10}}
+    assert tool.build_targets("X", {"targets": [good]}, mismatch)[0]["id"] == "X.q"
+    for bad in ({**good, "unit": ""}, {**good, "source": {"ref": "A"}}, {**good, "expected": {"point": 1.0}}):
+        with pytest.raises(ValueError):
+            tool.build_targets("X", {"targets": [bad]}, mismatch)

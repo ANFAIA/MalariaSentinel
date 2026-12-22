@@ -265,8 +265,9 @@ def run_tests(cat_tests: list[dict[str, Any]], data_root: Path, src: Path | None
 # -- result -------------------------------------------------------------------------------------------------
 
 def make_result(scenario_id: str, status: str, reason: str | None, labels: list[str | None],
-                checks: list[dict[str, Any]], started: float) -> dict[str, Any]:
-    return {
+                checks: list[dict[str, Any]], started: float,
+                mismatches: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    result = {
         "id": scenario_id,
         "version": RESULT_VERSION,
         "status": status,
@@ -278,6 +279,9 @@ def make_result(scenario_id: str, status: str, reason: str | None, labels: list[
         "checks": checks,
         "failed": [c for c in checks if c["status"] == "failed"],
     }
+    if mismatches is not None:       # additive key: the report of a scenario with targets (version stays 1)
+        result["mismatches"] = mismatches
+    return result
 
 
 def write_result(out: Path, result: dict[str, Any]) -> None:
@@ -299,9 +303,19 @@ def load_catalogue(path: Path) -> list[dict[str, Any]]:
 # -- run ----------------------------------------------------------------------------------------------------
 
 def run_engine(h: Any, scenario_id: str, engine_dir: Path, data_root: Path, listener: Any
-               ) -> tuple[list[str | None], list[tuple[str | None, list[dict[str, Any]]]]]:
-    """Runs the scenario once (the listener rides on its first engine run). Returns the variant labels run
-    and, per variant, the evaluate() results of its expectations."""
+               ) -> tuple[list[str | None], list[tuple[str | None, list[dict[str, Any]]]], list[dict[str, Any]] | None]:
+    """Runs the scenario once (the listener rides on its first engine run). Returns the variant labels run,
+    per variant the evaluate() results of its expectations, and the mismatches (None for a scenario with no
+    targets). A scenario with targets runs its declared seeds; the first seed's run is the recorded one."""
+    if h.load_spec(scenario_id).get("targets"):
+        returned, entries = h.run_targets(scenario_id, out_root=engine_dir, data_root=data_root,
+                                          listener=listener, report_root=engine_dir)
+        if scenario_id in h.ALL_IDS:
+            first = returned[0][0]
+            return [first.variant], [(first.variant, h.evaluate(first.spec, first.observed, variant=first.variant)["expectations"])], entries
+        report = h.write_pool_reports(returned, out_root=engine_dir)
+        return ([pv.variant for pv in returned],
+                [(pv.variant, report[pv.variant or "base"]["expectations"]) for pv in returned], entries)
     if scenario_id in h.ALL_IDS:
         runs = h.run_scenario(scenario_id, out_root=engine_dir, data_root=data_root, listener=listener)
         labels = [r.variant for r in runs]
@@ -311,7 +325,7 @@ def run_engine(h: Any, scenario_id: str, engine_dir: Path, data_root: Path, list
         labels = [pv.variant for pv in pvs]
         report = h.write_pool_reports(pvs, out_root=engine_dir)
         evals = [(pv.variant, report[pv.variant or "base"]["expectations"]) for pv in pvs]
-    return labels, evals
+    return labels, evals, None
 
 
 def _run(args: argparse.Namespace) -> int:
@@ -342,8 +356,9 @@ def _run(args: argparse.Namespace) -> int:
         out.unlink()
     out.mkdir(parents=True)
 
-    def finish(status: str, reason: str | None, labels: list[str | None], checks: list[dict[str, Any]]) -> int:
-        result = make_result(scenario_id, status, reason, labels, checks, started)
+    def finish(status: str, reason: str | None, labels: list[str | None], checks: list[dict[str, Any]],
+               mismatches: list[dict[str, Any]] | None = None) -> int:
+        result = make_result(scenario_id, status, reason, labels, checks, started, mismatches)
         write_result(out, result)
         print(f"finished {scenario_id}: {status}", flush=True)
         return 0
@@ -367,9 +382,10 @@ def _run(args: argparse.Namespace) -> int:
     engine_dir.mkdir(parents=True)
     labels: list[str | None] = []
     evals: list[tuple[str | None, list[dict[str, Any]]]] = []
+    mismatches: list[dict[str, Any]] | None = None
     engine_error: str | None = None
     try:
-        labels, evals = run_engine(h, scenario_id, engine_dir, data_root, listener)
+        labels, evals, mismatches = run_engine(h, scenario_id, engine_dir, data_root, listener)
     except ImportError as exc:
         if recording.exists():
             recording.unlink()
@@ -393,7 +409,10 @@ def _run(args: argparse.Namespace) -> int:
         checks.extend(run_tests(cat_tests, data_root, src))
 
     failed = [c for c in checks if c["status"] == "failed"]
-    status = "failed" if failed or engine_error is not None else "passed"
+    if mismatches is not None and engine_error is None:
+        status = "reported"          # a scenario with targets reports a mismatch with the paper: never passed or failed
+    else:
+        status = "failed" if failed or engine_error is not None else "passed"
     parts = []
     if engine_error is not None:
         parts.append(engine_error)
@@ -411,7 +430,7 @@ def _run(args: argparse.Namespace) -> int:
         patch_recording(recording, status, reason)
     if not args.keep:
         shutil.rmtree(engine_dir, ignore_errors=True)
-    return finish(status, reason, labels, checks)
+    return finish(status, reason, labels, checks, mismatches)
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:

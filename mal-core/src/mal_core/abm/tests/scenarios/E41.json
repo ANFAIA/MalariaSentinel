@@ -132,6 +132,7 @@
       "kind": "report_only",
       "applies_when": "pools_enabled",
       "metrics": [
+        "first_meal_uninseminated_fraction",
         "first_bite",
         "first_mating",
         "first_mating_fraction",
@@ -143,5 +144,28 @@
   ],
   "config_overrides": {
     "species.coluzzii.p_animal": 0.0
-  }
+  },
+  "targets": [
+    {
+      "id": "E41.first_meal_uninseminated",
+      "metric": "first_meal_uninseminated_fraction",
+      "quantity": "among females at their first blood meal, the fraction not yet inseminated",
+      "unit": "fraction",
+      "expected": {
+        "point": 0.49,
+        "se": null,
+        "low": 0.31,
+        "high": 0.6,
+        "stated_as": "range"
+      },
+      "source": {
+        "ref": "Charlwood et al. 2003",
+        "locator": "Table 1"
+      },
+      "seeds": {
+        "first": 20262041,
+        "count": 10
+      }
+    }
+  ]
 }

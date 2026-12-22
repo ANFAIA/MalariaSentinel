@@ -149,6 +149,9 @@ def test_numbers_of_the_cases_match_the_plan():
     e24 = h.load_spec("E24")
     assert e24["mode"] == "report" and e24["pools_generate"]["count"] == 32
     assert e24["days"] == 366 and e24["rain_series_source"]["warmup_days"] == 60
+    assert "tolerances" not in e24                         # the band 0.11-0.22 is not in the paper
+    assert [t["id"] for t in e24["targets"]] == ["E24.days_with_water", "E24.six_day_occasions"]
+    assert e24["seeds"] == list(range(20262024, 20262034)) and e24["variants"][0]["label"] == "tau5"
 
     e25 = h.load_spec("E25")
     assert e25["mode"] == "report" and len(e25["variants"]) == 18
@@ -310,3 +313,34 @@ def test_aggregate_replicas_mean_and_standard_error():
     assert agg["m"]["mean"] == 2.0 and agg["m"]["n"] == 2
     assert agg["m"]["se"] == pytest.approx(1.0)
     assert "k" not in agg and h.aggregate_replicas([]) == {}
+
+
+needs_binary = pytest.mark.skipif(
+    not h.engine_available(), reason="the engine module mal_abm_state is not available")
+
+
+@pytest.fixture(scope="module")
+def synthetic_aoi():
+    import os
+    import subprocess
+    import sys
+
+    script = h.REPO_ROOT / "mal-execution" / "scripts" / "make_synthetic_aoi.py"
+    cmd = [sys.executable, str(script), "--out", str(h.DATA_ROOT / h.AOI_SLUG), "--scenario", "E00"]
+    if os.environ.get("MAL_SYNTHETIC_SRC"):
+        cmd += ["--src", os.environ["MAL_SYNTHETIC_SRC"]]
+    subprocess.run(cmd, check=True, cwd=h.REPO_ROOT, capture_output=True)
+
+
+@needs_binary
+def test_e24_reports_the_mismatch_with_minakawa_2005(synthetic_aoi, tmp_path):
+    """REPORT (E24). Over the ten declared seeds, the days with water per formed pool and the occasions of six
+    wet days in a row are reported against Minakawa et al. 2005 (Table 1: 61.8 days, standard error 10.5;
+    8.0 occasions, standard error 1.7) in ``E24.mismatch.json``. Nothing is compared with a band."""
+    pvs, entries = h.run_targets("E24", out_root=tmp_path, report_root=tmp_path)
+    assert [e["target"] for e in entries] == ["E24.days_with_water", "E24.six_day_occasions"]
+    days = entries[0]
+    assert days["simulated"]["n"] == 10 and days["mismatch"]["z"] is not None
+    assert 0.0 < days["simulated"]["mean"] <= 366
+    assert (tmp_path / "E24.mismatch.json").exists()
+    h.write_mismatch("E24", entries)

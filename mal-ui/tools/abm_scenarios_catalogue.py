@@ -32,7 +32,7 @@ CATALOG = SCENARIOS_DIR / "catalog.yaml"
 OUT = REPO / "mal-ui" / "scenarios" / "catalogue.json"
 TEST_FILES = [ABM_TESTS / name for name in ("test_scenarios.py", "test_bite_scenarios.py", "test_pool_scenarios.py")]
 SOURCE = "mal-core/src/mal_core/abm/tests/scenarios/catalog.yaml"
-VERSION = 2
+VERSION = 3
 
 # E08, E10, E12, E17 and E23 are retired (their ids are not reused); E01 is replaced by E01A and E01B (two gates, two
 # pinned seeds); E-DF sorts between E28 and E40.
@@ -59,6 +59,30 @@ REF_PATTERN = re.compile(
 )
 MONTHS = frozenset({"January", "February", "March", "April", "May", "June", "July", "August",
                     "September", "October", "November", "December"})
+
+
+def load_mismatch(path: Path = SCENARIOS_DIR / "mismatch.py") -> ModuleType:
+    """The engine-free mismatch module, imported by path (it validates the declared targets)."""
+    spec = importlib.util.spec_from_file_location("abm_scenarios_mismatch", path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot import mismatch from {path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["abm_scenarios_mismatch"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def build_targets(scenario_id: str, raw_spec: dict[str, Any], mismatch: ModuleType) -> list[dict[str, Any]]:
+    """The declared targets of a scenario, as the app shows them. A target with no unit, no source or no
+    stated_as is rejected (ValueError naming the scenario)."""
+    out = []
+    for target in raw_spec.get("targets", []):
+        try:
+            mismatch.validate_target(target)
+        except ValueError as exc:
+            raise ValueError(f"{scenario_id}: {exc}") from exc
+        out.append({k: target[k] for k in ("id", "quantity", "unit", "expected", "source", "seeds")})
+    return out
 
 
 def _flat(text: Any) -> str:
@@ -297,6 +321,7 @@ def build_entry(
         "seeded": _seeded(first_spec),
         "paper_refs": extract_refs(texts),
         "checks": checks,
+        "targets": build_targets(scenario_id, raw_spec, load_mismatch()),
         "status": "not run",
         "reason": None,
         "has_recording": False,

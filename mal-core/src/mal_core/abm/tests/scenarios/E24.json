@@ -3,9 +3,18 @@
   "mode": "report",
   "seed": 20262024,
   "days": 366,
-  "replicas": 1,
+  "replicas": 10,
   "seeds": [
-    20262024
+    20262024,
+    20262025,
+    20262026,
+    20262027,
+    20262028,
+    20262029,
+    20262030,
+    20262031,
+    20262032,
+    20262033
   ],
   "agents": [],
   "aquatic": [],
@@ -33,15 +42,15 @@
   "salinity_psu": 0.0,
   "variants": [
     {
-      "label": "tau2_5",
-      "config_overrides": {
-        "pluvial.dry_memory_days": 2.5
-      }
-    },
-    {
       "label": "tau5",
       "config_overrides": {
         "pluvial.dry_memory_days": 5.0
+      }
+    },
+    {
+      "label": "tau2_5",
+      "config_overrides": {
+        "pluvial.dry_memory_days": 2.5
       }
     },
     {
@@ -51,20 +60,63 @@
       }
     }
   ],
-  "tolerances": {
-    "water_fraction_lo": 0.11,
-    "water_fraction_hi": 0.22
-  },
   "expectations": [
     {
       "kind": "report_only",
       "applies_when": "pools_enabled",
       "metrics": [
+        "days_with_water_per_formed_pool",
         "water_fraction_formed_pools",
         "n_formed_pools",
         "six_day_runs"
       ],
-      "note": "target water fraction 0.17 (band 0.11-0.22), 6-day occasions 8.0 +- 1.7; rho is refitted by tools/calibrate_persistence.py, not by this scenario; report only, outside every gate"
+      "note": "reported against the paper's values (targets); the fill rate is refitted by tools/calibrate_persistence.py, not by this scenario"
+    }
+  ],
+  "targets": [
+    {
+      "id": "E24.days_with_water",
+      "metric": "days_with_water_per_formed_pool",
+      "quantity": "days with water per pool over the year",
+      "unit": "days",
+      "scale": 366,
+      "expected": {
+        "point": 61.8,
+        "se": 10.5,
+        "low": null,
+        "high": null,
+        "stated_as": "point_se"
+      },
+      "source": {
+        "ref": "Minakawa et al. 2005",
+        "locator": "Table 1"
+      },
+      "seeds": {
+        "first": 20262024,
+        "count": 10
+      }
+    },
+    {
+      "id": "E24.six_day_occasions",
+      "metric": "six_day_runs",
+      "quantity": "occasions with water for 6 days in a row, per pool",
+      "unit": "occasions",
+      "scale": 8.0,
+      "expected": {
+        "point": 8.0,
+        "se": 1.7,
+        "low": null,
+        "high": null,
+        "stated_as": "point_se"
+      },
+      "source": {
+        "ref": "Minakawa et al. 2005",
+        "locator": "Table 1"
+      },
+      "seeds": {
+        "first": 20262024,
+        "count": 10
+      }
     }
   ]
 }

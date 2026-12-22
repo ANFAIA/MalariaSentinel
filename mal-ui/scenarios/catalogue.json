@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "source": "mal-core/src/mal_core/abm/tests/scenarios/catalog.yaml",
   "scenarios": [
     {
@@ -106,6 +106,7 @@
           "node_id": "test_pool_scenarios.py::test_pool_ids_are_the_plan_numbers_and_ids_stay_legacy"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -198,6 +199,7 @@
           "node_id": "test_pool_scenarios.py::test_pool_ids_are_the_plan_numbers_and_ids_stay_legacy"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -290,6 +292,7 @@
           "node_id": "test_pool_scenarios.py::test_pool_ids_are_the_plan_numbers_and_ids_stay_legacy"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -366,6 +369,7 @@
           "node_id": "test_scenarios.py::test_e02_net_displacement_per_day_is_bounded_by_the_path_budget"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -442,6 +446,7 @@
           "node_id": "test_scenarios.py::test_e03_female_is_still_uninseminated_on_the_last_day"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -486,6 +491,7 @@
           "node_id": "test_scenarios.py::test_cog_matches_cohort_log[E04]"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -530,6 +536,7 @@
           "node_id": "test_scenarios.py::test_cog_matches_cohort_log[E05]"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -574,6 +581,7 @@
           "node_id": "test_scenarios.py::test_cog_matches_cohort_log[E06]"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -649,6 +657,7 @@
           "node_id": "test_pool_scenarios.py::test_e07_pool_route_puts_the_pool_within_reach_of_the_female"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -701,6 +710,7 @@
           "node_id": "test_scenarios.py::test_e09_infectious_bite_infects_at_most_the_person_bitten"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -745,6 +755,7 @@
           "node_id": "test_scenarios.py::test_cog_matches_cohort_log[E11]"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -752,13 +763,13 @@
     {
       "id": "E13",
       "title": "Males and mating supply at one swarm site",
-      "description": "Reproduces one night of the sealed-hut experiment of Nambunga et al. 2021 and measures how far the simulated share of inseminated females is from the share the paper measured. It is a fit report, not a pass or fail gate: the paper gives no tolerance for a simulation.",
-      "setup": "One hundred adult females, 61 of them already inseminated (the 60.6 percent the paper found in the huts at 18:00) and 39 virgin, with 22 adult males (the male to female ratio of the paper's catches), all within 40 m of ONE swarm site in a single 1 square km cell. No mosquito is added during the night. The run lasts one night and is repeated over eight seeds.",
-      "implies": "If the simulated share after the night is far below the measured one, the mating of the simulation supplies too few inseminations, and the uninseminated share, and with it the growth of the population after a dry spell, is wrong. The report states the size of that gap before the mating model is accepted.",
-      "expected": "Reported, not gated. In the paper, the share of inseminated females rises from about 60.6 percent at 18:00 to 90.0 percent (95 percent interval of plus or minus 3.0 points) at 06:00 of the next morning (Table 1, round 1, both species pooled). The scenario writes a summary for the eight seeds: the share after the night, the paper's value, the difference, its spread and whether it falls inside the paper's interval. The paper's indoor huts have no swarm and the simulation inseminates only at the swarm site, so a gap is a finding, not a defect of the scenario.",
+      "description": "Reports how far the share of inseminated females after one night at a swarm site is from the share measured in sealed huts by Nambunga et al. 2021.",
+      "setup": "One hundred adult females, 61 of them already inseminated and 39 virgin, and 22 adult males, all within 40 m of one swarm site in a single 1 square km cell. One night, ten seeds.",
+      "implies": "A share far below the measured one means the mating of the simulation inseminates too few females.",
+      "expected": "Reported against the paper, with no pass or fail. Nambunga et al. 2021 (Table 1, round 1): inseminated females rise from 60.7 percent at 18:00 to 92.8 percent (95 percent interval 89.0 to 96.6) at 06:00 for An. funestus, and from 60.6 to 88.1 percent (83.7 to 92.5) for An. arabiensis. Each species is one target; the report gives the mean over ten seeds, the signed difference and whether the mean lies inside the paper's interval.",
       "closes": "none",
       "executable_today": "seeding-only",
-      "today": "Measured over eight seeds: about 63 percent of the surviving females are inseminated after the night (mean 63.0, spread 2.6 points), against 90.0 percent in the paper, a gap of about 27 points, far outside the paper's interval. Between 24 and 29 females reach the swarm site on the first night, and only 1 to 4 pairs form.",
+      "today": "The mismatch with both species is reported on every run.",
       "implemented": true,
       "mode": "report",
       "seed": 20261117,
@@ -817,10 +828,52 @@
         {
           "source": "test",
           "name": "test_e13_reports_how_far_the_night_is_from_nambunga_2021",
-          "asserts": "REPORT (E13, one question). In the paper, 60.6 percent of the females in a sealed hut are inseminated at 18:00 and 90.0 percent (+- 3.0) at 06:00. The scenario seeds the same starting share (61 inseminated and 39 virgin females), the male to female ratio of the paper's catches (22 to 100), ONE swarm site within reach of all of them, and runs ONE night. It measures the share of inseminated females alive after that night over E13_SEEDS seeds, and writes the mismatch to ``E13_mating_report.json``: observed, expected, difference and its spread.",
+          "asserts": "REPORT (E13). The scenario seeds the starting share of the paper (61 inseminated and 39 virgin females), the male to female ratio of its catches (22 to 100), ONE swarm site within reach of all of them, and runs ONE night over the ten declared seeds. It reports the share of inseminated females alive after that night as a mismatch with the paper's two values (funestus and arabiensis at 06:00) and writes ``E13.mismatch.json``. Nothing is compared with a threshold: what fails the test is a broken run (no females left to measure, a starting share that is not the paper's, a missing or invalid report).",
           "file": "test_scenarios.py",
           "variant": null,
           "node_id": "test_scenarios.py::test_e13_reports_how_far_the_night_is_from_nambunga_2021"
+        }
+      ],
+      "targets": [
+        {
+          "id": "E13.funestus_inseminated_morning",
+          "quantity": "An. funestus females inseminated at 06:00, after 60.7 % at 18:00",
+          "unit": "fraction",
+          "expected": {
+            "point": 0.928,
+            "se": null,
+            "low": 0.89,
+            "high": 0.966,
+            "stated_as": "interval"
+          },
+          "source": {
+            "ref": "Nambunga et al. 2021",
+            "locator": "Table 1, round 1, 06:00"
+          },
+          "seeds": {
+            "first": 20261117,
+            "count": 10
+          }
+        },
+        {
+          "id": "E13.arabiensis_inseminated_morning",
+          "quantity": "An. arabiensis females inseminated at 06:00, after 60.6 % at 18:00",
+          "unit": "fraction",
+          "expected": {
+            "point": 0.881,
+            "se": null,
+            "low": 0.837,
+            "high": 0.925,
+            "stated_as": "interval"
+          },
+          "source": {
+            "ref": "Nambunga et al. 2021",
+            "locator": "Table 1, round 1, 06:00"
+          },
+          "seeds": {
+            "first": 20261117,
+            "count": 10
+          }
         }
       ],
       "status": "not run",
@@ -867,6 +920,7 @@
           "node_id": "test_scenarios.py::test_cog_matches_cohort_log[E14]"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -919,6 +973,7 @@
           "node_id": "test_scenarios.py::test_seed_sensitivity_of_mortality[E15]"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -963,6 +1018,7 @@
           "node_id": "test_scenarios.py::test_cog_matches_cohort_log[E16]"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -1015,6 +1071,7 @@
           "node_id": "test_scenarios.py::test_e18_strong_wind_delays_the_approach_that_e19_makes_on_day_1"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -1075,6 +1132,7 @@
           "node_id": "test_scenarios.py::test_e19_weak_wind_does_not_block_the_approach"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -1186,6 +1244,7 @@
           "node_id": "test_pool_scenarios.py::test_e20_target_and_deviation_checks"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -1289,6 +1348,7 @@
           "node_id": "test_pool_scenarios.py::test_e21_excess_is_taken_against_the_dry_control"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -1382,6 +1442,7 @@
           "node_id": "test_pool_scenarios.py::test_e22_generated_pools_are_deterministic_and_fill_to_z"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -1389,21 +1450,21 @@
     {
       "id": "E24",
       "title": "One cell of Mbita Point for a year (persistence report)",
-      "description": "Reports how long the pools of one cell of open terrain keep water over a year of real rain, to calibrate how fast pools fill against the persistence of the pools of Minakawa et al. 2005. It is a calibration report, not a gate.",
-      "setup": "One cell with 32 potential pools (the expected number for the candidate density), rain of one year from March 1999 to February 2000 from the CHIRPS series, and a 60 day warm-up before it. Three variants change how long the cell's moisture persists after rain stops, to 2.5, 5 and 10 days. The rain series is prepared beforehand from the satellite record and read when the scenario is set up.",
-      "implies": "The report says what fraction of the year the formed pools hold water, how many of the 32 form, and how often six consecutive wet days occur, for each moisture-persistence setting. Nothing fails: the numbers feed the calibration of how fast pools fill and an open question on how pool size relates to persistence.",
-      "expected": "Report only. Target fraction of the year with water for the formed pools is 0.17, within the range 0.11 to 0.22; occasions of six consecutive wet days are 8.0 plus or minus 1.7. The fill rate is refitted by the calibration work, not by this scenario, and the result sits outside every gate.",
+      "description": "Reports how many days of the year the pools of one cell of open terrain hold water, against the pools of Minakawa et al. 2005.",
+      "setup": "One cell with 32 potential pools (the expected number for the candidate density), rain of one year from March 1999 to February 2000 from the CHIRPS series, and a 60 day warm-up before it. Three variants change how long the cell's moisture persists after rain stops, to 5 (the first), 2.5 and 10 days. Ten seeds per variant. The rain series is prepared beforehand from the satellite record and read when the scenario is set up.",
+      "implies": "The report gives the days with water per pool that formed, and the occasions with water for six days in a row, for each moisture-persistence setting.",
+      "expected": "Reported against the paper, with no pass or fail. Minakawa et al. 2005 (Table 1, 32 pools, one year): 61.8 days with water per pool (standard error 10.5) and 8.0 occasions with water for six days in a row per pool (standard error 1.7). The report gives, for the first setting, the mean over ten seeds, the signed difference, its percentage of the paper's value and the difference in standard errors.",
       "closes": "none",
       "executable_today": "no (needs the individual breeding-pool model and the prepared rain series)",
-      "today": "Not meaningful yet: the individual breeding-pool model is not built yet.",
+      "today": "The mismatch with both values is reported on every run.",
       "implemented": true,
       "mode": "report",
       "seed": 20262024,
       "days": 366,
-      "variant": "tau2_5",
+      "variant": "tau5",
       "variants": [
-        "tau2_5",
         "tau5",
+        "tau2_5",
         "tau10"
       ],
       "seeded": {
@@ -1418,7 +1479,7 @@
         {
           "source": "expectation",
           "name": "report_only:expectation",
-          "asserts": "The metrics water_fraction_formed_pools, n_formed_pools, six_day_runs are reported without a pass or fail threshold (applies when pools_enabled).",
+          "asserts": "The metrics days_with_water_per_formed_pool, water_fraction_formed_pools, n_formed_pools, six_day_runs are reported without a pass or fail threshold (applies when pools_enabled).",
           "file": null,
           "variant": null
         },
@@ -1461,6 +1522,56 @@
           "file": "test_pool_scenarios.py",
           "variant": null,
           "node_id": "test_pool_scenarios.py::test_every_config_override_is_a_valid_configuration[E24]"
+        },
+        {
+          "source": "test",
+          "name": "test_e24_reports_the_mismatch_with_minakawa_2005",
+          "asserts": "REPORT (E24). Over the ten declared seeds, the days with water per formed pool and the occasions of six wet days in a row are reported against Minakawa et al. 2005 (Table 1: 61.8 days, standard error 10.5; 8.0 occasions, standard error 1.7) in ``E24.mismatch.json``. Nothing is compared with a band.",
+          "file": "test_pool_scenarios.py",
+          "variant": null,
+          "node_id": "test_pool_scenarios.py::test_e24_reports_the_mismatch_with_minakawa_2005"
+        }
+      ],
+      "targets": [
+        {
+          "id": "E24.days_with_water",
+          "quantity": "days with water per pool over the year",
+          "unit": "days",
+          "expected": {
+            "point": 61.8,
+            "se": 10.5,
+            "low": null,
+            "high": null,
+            "stated_as": "point_se"
+          },
+          "source": {
+            "ref": "Minakawa et al. 2005",
+            "locator": "Table 1"
+          },
+          "seeds": {
+            "first": 20262024,
+            "count": 10
+          }
+        },
+        {
+          "id": "E24.six_day_occasions",
+          "quantity": "occasions with water for 6 days in a row, per pool",
+          "unit": "occasions",
+          "expected": {
+            "point": 8.0,
+            "se": 1.7,
+            "low": null,
+            "high": null,
+            "stated_as": "point_se"
+          },
+          "source": {
+            "ref": "Minakawa et al. 2005",
+            "locator": "Table 1"
+          },
+          "seeds": {
+            "first": 20262024,
+            "count": 10
+          }
         }
       ],
       "status": "not run",
@@ -1573,6 +1684,7 @@
           "node_id": "test_pool_scenarios.py::test_every_config_override_is_a_valid_configuration[E25]"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -1675,6 +1787,7 @@
           "node_id": "test_pool_scenarios.py::test_e26_checks"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -1775,6 +1888,7 @@
           "node_id": "test_bite_scenarios.py::test_e27_runs_both_arms_and_reports_s"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -1932,6 +2046,7 @@
           "node_id": "test_bite_scenarios.py::test_e28_jump_sensitivity_30_versus_50_m"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -1998,6 +2113,7 @@
           "node_id": "test_bite_scenarios.py::test_e_df_gate_eggs_and_larvae_appear_with_animals_and_no_people"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -2106,6 +2222,7 @@
           "node_id": "test_bite_scenarios.py::test_e40_gate_depth_of_band_tie_roulette_and_swarm_window"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false
@@ -2113,13 +2230,13 @@
     {
       "id": "E41",
       "title": "Bite first or mate first (Charlwood 2003)",
-      "description": "Reports, for freshly emerged females between a house and a swarm, which comes first: the bite or the mating, and how many of the females that end up mated had bitten before. It is the observation against which the swarm's attraction is judged. Charlwood et al. 2003 (Sao Tome and Principe, An. gambiae M form) give two numbers that point the same way but not at the same quantity: 49 percent of the females that take a first blood meal are virgins (Table 1; the sites range from 0.31 to 0.60), and of 198 females caught in copula 86 (43 percent) had fed as virgins, so 57 percent mated before their first meal. The abstract and the discussion state the 49 and the 51 the other way round (49 percent mated before feeding), so the reference is \"about half\", not a decimal. Stone et al. 2011 (laboratory mesocosm) found mating rare before a meal, but a sugar meal counts as a meal there and the model has no sugar; they also found the females that had taken blood inseminated MORE (71 against 41 percent). It is a report, not a gate: the number depends on a weight that is an engineering estimate.",
+      "description": "Reports, among freshly emerged females at their first blood meal, the fraction not yet inseminated, against Charlwood et al. 2003.",
       "setup": "One hundred host-seeking females at one point, a house of three people 25 m to the west of it and one swarm site 25 m to the east with 300 males assigned to it (the house and the swarm are therefore 50 m apart, so the house lies outside the swarm's 30 m olfactory range), ten days, ten seeds, animal bites switched off for the landing. Variants: the default (swarm weight 1, per-male detection chance 0.00706); swarm weight 0.25 and 4; a per-male detection chance at the low and high ends of its range (0.0064 and 0.0077, from Diabate 2009 for a log-normal spread between 0.5 and 0.9); 1500 males at the site. The calibration sweeps (seven variants, 10 replicas each) are not part of this report.",
-      "implies": "The first night decides the first action: in the evening the house and the swarm are both in the olfactory range, and a random choice sends the female to the swarm with a probability of swarm weight / (swarm weight + 0.99); at the swarm she is inseminated with probability 1 minus (1 minus the detection chance) to the power of the number of males. The fraction that mates first is therefore close to that choice probability times that insemination probability, within 0.03 (0.443 for the default, measured 0.466). The weight is the lever; the detection chance moves it by 0.02 inside its range; past about a thousand males the insemination probability is 1 and more males change nothing. A female that bit first is not lost to the swarm: she is not host-seeking, but she flies the swarm window alone each evening with the same sensing ranges, and she mates if she reaches the swarm's capture area. The house is 50 m from the swarm, so she starts outside the swarm's range and reaches it only by chance (the exploration of her flight), which is why the fraction of the mated that mated first is 0.79 and not the 0.5 that a female inside the range would give; with weight 0.25 it is 0.51. A weight that reproduces \"about half\" is a calibration of an engineering estimate, not a measurement of the swarm's attraction.",
-      "expected": "Report. For each female the first of her first landing on a person and her mating, with the mating of a night placed in the evening. The fraction that mates first (over the females that bite or mate, and over the mated ones) is reported next to the references above. Asserted are the mechanism (the fraction grows with the weight, follows the closed-form expectation within 0.04, moves little with the detection chance and levels off with more males) and that some of the mated females had bitten first; not the 0.49.",
+      "implies": "A fraction far from the measured one means the swarm attracts females too much or too little before their first meal.",
+      "expected": "Reported against the paper, with no pass or fail. Charlwood et al. 2003 (Table 1): among females at their first blood meal, 0.49 not yet inseminated (802 of 1649 at Sao Tome, 294 of 605 at Principe); the nine collections range from 0.31 to 0.60. The report gives the mean over ten seeds and its difference from 0.49. The fraction of females that mate before biting is a different quantity and is not compared with it. Asserted: the fraction that mates first grows with the swarm weight and follows its closed form, and some mated females had bitten first.",
       "closes": "none",
       "executable_today": "full",
-      "today": "Ten replicas, with the male detection rule and the evening flight to the swarm for females that are not host-seeking. The fraction that mates first is 0.466 by default, 0.181 with weight 0.25, 0.732 with weight 4, 0.44 and 0.48 with the detection chance at the ends of its range, 0.521 with 1500 males. Over the mated females the fraction that mated before their first bite is 0.79 by default (0.51 with weight 0.25, 0.92 with weight 4); Charlwood 2003 gives 0.57 in the females caught in copula. Before the evening flight to the swarm was extended to females that had fed, the figure was 0.99.",
+      "today": "The mismatch with 0.49 is reported on every run.",
       "implemented": true,
       "mode": "report",
       "seed": 20262041,
@@ -2140,14 +2257,13 @@
       },
       "paper_refs": [
         "Charlwood et al. 2003",
-        "Stone et al. 2011",
         "Diabate et al. 2009"
       ],
       "checks": [
         {
           "source": "expectation",
           "name": "report_only:expectation",
-          "asserts": "The metrics first_bite, first_mating, first_mating_fraction, swarm_arrivals, mated_females, first_mating_of_mated are reported without a pass or fail threshold (applies when pools_enabled).",
+          "asserts": "The metrics first_meal_uninseminated_fraction, first_bite, first_mating, first_mating_fraction, swarm_arrivals, mated_females, first_mating_of_mated are reported without a pass or fail threshold (applies when pools_enabled).",
           "file": null,
           "variant": null
         },
@@ -2170,10 +2286,32 @@
         {
           "source": "test",
           "name": "test_e41_report_first_action_depends_on_the_weight_of_the_swarm",
-          "asserts": "REPORT (Paso 8c, E41; plan 4.1 and 8.1). The night-1 choice of a newly emerged female between a house and a swarm is ONE roulette (swarm with probability w / (w + pref.human)) followed by the insemination of the female at the swarm (1 - (1 - q)^M). The fraction that mates before its first bite must follow that product; it grows with swarm_attraction_weight, it moves little with male_detection_q inside its band and it saturates with the number of males. A female that bit first does come back to the swarm on a later night (the swarm-only flight of the females that are not host seeking), so not every mating is a first action. The 0.49 of Charlwood 2003 is a reference (and its own paper reads it both ways, see the catalogue), not asserted.",
+          "asserts": "REPORT (Paso 8c, E41; plan 4.1 and 8.1). The night-1 choice of a newly emerged female between a house and a swarm is ONE roulette (swarm with probability w / (w + pref.human)) followed by the insemination of the female at the swarm (1 - (1 - q)^M). The fraction that mates before its first bite must follow that product; it grows with swarm_attraction_weight, it moves little with male_detection_q inside its band and it saturates with the number of males. A female that bit first does come back to the swarm on a later night (the swarm-only flight of the females that are not host seeking), so not every mating is a first action. The 0.49 of Charlwood 2003 (females not yet inseminated at their first blood meal) is reported as a mismatch, not asserted.",
           "file": "test_bite_scenarios.py",
           "variant": null,
           "node_id": "test_bite_scenarios.py::test_e41_report_first_action_depends_on_the_weight_of_the_swarm"
+        }
+      ],
+      "targets": [
+        {
+          "id": "E41.first_meal_uninseminated",
+          "quantity": "among females at their first blood meal, the fraction not yet inseminated",
+          "unit": "fraction",
+          "expected": {
+            "point": 0.49,
+            "se": null,
+            "low": 0.31,
+            "high": 0.6,
+            "stated_as": "range"
+          },
+          "source": {
+            "ref": "Charlwood et al. 2003",
+            "locator": "Table 1"
+          },
+          "seeds": {
+            "first": 20262041,
+            "count": 10
+          }
         }
       ],
       "status": "not run",
@@ -2246,6 +2384,7 @@
           "node_id": "test_bite_scenarios.py::test_e42_report_the_queue_of_uninseminated_females"
         }
       ],
+      "targets": [],
       "status": "not run",
       "reason": null,
       "has_recording": false

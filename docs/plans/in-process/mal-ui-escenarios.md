@@ -209,7 +209,7 @@ Scenario V23: running needs the development workspace
   Then the control is shown but disabled
   And the page says that running a scenario needs the development workspace
   And the recordings already stored can still be played
-```
+
 
 Scenario V24: a scenario that is not implemented is greyed and cannot be opened or run
   Given the catalogue, in which E04 is marked as not implemented and says what is missing
@@ -219,6 +219,38 @@ Scenario V24: a scenario that is not implemented is greyed and cannot be opened 
   And the entry of E04 is listed and found by the search like any other scenario
   And no Run scenario control is offered for E04
   And a run of E04 asked for in any other way is refused, and nothing starts
+```
+
+```gherkin
+Scenario M1: a scenario with targets reports a mismatch instead of passing or failing
+  Given E24, whose target is the days with water per pool of Minakawa et al. 2005 (61.8, standard error 10.5)
+  When I run the scenario
+  Then its result is "reported", never "passed" or "failed"
+  And the card shows the simulated mean over ten seeds, the signed difference and the paper's value with its source
+  And the percentage difference is shown only when the paper's value is at least 5 percent of the scale of the quantity
+  And the pass or fail text is not shown
+
+Scenario M2: a value inside the paper's interval
+  Given E13, whose target is the share of inseminated females at 06:00 with the interval of the paper
+  When the simulated mean lies inside that interval
+  Then the card says inside, with a distance of 0
+  And when it lies outside, the card shows the signed distance to the nearest bound
+
+Scenario M3: a target with no unit or no source is rejected
+  Given a scenario that declares a target without unit, source or the way the paper states the value
+  When the catalogue is generated
+  Then the generation fails naming the scenario and the missing field
+
+Scenario M4: the same seeds give the same mismatch
+  Given the ten consecutive seeds declared by the target
+  When the scenario runs twice
+  Then the mean, the signed difference and the values of the ten seeds are identical
+
+Scenario M5: the first seed is the one shown
+  Given a scenario with targets run over ten seeds
+  When the run ends
+  Then the animation and the recording are those of the first declared seed, as in every other scenario
+  And the metrics of the ten seeds are shown after it
 ```
 
 Notas para el autor: el paso de la reproducción se llama `frame` en el Gherkin (es un día del motor). V14 y V15 dependen de la
@@ -341,6 +373,7 @@ hasta el último fotograma. Cruza el extractor, el modelo de reproducción, la p
 | 2026-12-22 | V24 (nuevo) | — | «Scenario V24: a scenario that is not implemented is greyed and cannot be opened or run»: E04 gris, con el título como texto plano y la insignia «Not implemented»; sin control de apertura ni de ejecución; listado y buscable; una ejecución pedida de otra forma se rechaza. | Decisión del autor (2026-12-22): E04, E05, E06, E11 y E16 siguen en el catálogo, pero la pestaña los muestra en gris y no clicables. E14, E15, E25, E08, E10, E00, E13 y E24 no cambian. |
 | 2026-12-22 | V1 (retirados E08 y E10) | V1: «the 31 ABM scenarios», con E00, E01A, E01B, E02 a E22 sin E12 ni E17, E24 a E28, E-DF y E40 a E42; E12, E17 y E23 no son entradas del catálogo. | V1: «the 29 ABM scenarios», con E00, E01A, E01B, E02 a E22 sin E08, E10, E12 ni E17, E24 a E28, E-DF y E40 a E42; E08, E10, E12, E17 y E23 no son entradas del catálogo. | Decisión del autor (2026-12-22): E08 y E10 se retiran del catálogo (sus ids quedan retirados como E12 y E17). E08 (identidad de las personas) queda cubierta por `test_human_state.cpp`; las aserciones de E10 (paso de los overrides al motor) pasan a un test de interfaz, no de escenario. |
 | 2026-12-22 | V3 (E08 → E09; E09 → E13) | «E07 passed, E08 failed and E09 has never run»; «the entry of E07 says passed, the entry of E08 says failed, and the entry of E09 says not run». | «E07 passed, E09 failed and E13 has never run»; «the entry of E07 says passed, the entry of E09 says failed, and the entry of E13 says not run». | E08 queda retirado (ver V1); el ejemplo usa escenarios implementados y que existen en el catálogo. |
+| 2026-12-22 | M1, M2, M3, M4, M5 (nuevos) | — | M1: un escenario con objetivos (E13, E24, E41) da un resultado «reported» con la diferencia con el valor del paper, en lugar de «passed» o «failed». M2: el valor dentro del intervalo del paper. M3: un objetivo sin unidad, fuente o forma de declarar el valor del paper se rechaza al generar el catálogo. M4: las mismas semillas dan el mismo resultado. M5: la animación es la de la primera semilla y las métricas de las diez se muestran después. | Decisión del autor (2026-12-22): los escenarios basados en papers dejan de ser pass/fail e informan del desajuste con un valor medido en el paper; todo lo mostrado (valor, rango, definición) sale directamente del paper, sin bandas ni tolerancias del equipo, con diez semillas consecutivas declaradas. |
 
 Cualquier cambio de capa 1 de L/DA se propondrá aquí como enmienda y esperará al autor.
 Propuestas de enmienda a L/DA: **ninguna por ahora**.
