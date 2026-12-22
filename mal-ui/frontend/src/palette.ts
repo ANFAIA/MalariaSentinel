@@ -79,6 +79,8 @@ export const SERIES_SCENE = {
   I: OKABE_ITO.blue,
   R: OKABE_ITO.reddishPurple,
   bites: CATEGORY.bite,
+  bitesHuman: OKABE_ITO.orange,        // bites on people: solid line
+  bitesAnimal: OKABE_ITO.skyBlue,      // bites on animals: dashed line (SERIES_DASH), sky blue reads on the dark canvas
   infectious: OKABE_ITO.vermilion,
   rain: OKABE_ITO.blue,
   temp: OKABE_ITO.yellow,
@@ -96,6 +98,8 @@ export const SERIES_LIGHT = {
   I: OKABE_ITO.reddishPurple,
   R: OKABE_ITO.bluishGreen,
   bites: OKABE_ITO.reddishPurple,
+  bitesHuman: OKABE_ITO.vermilion,     // bites on people (solid); vermilion, not orange: orange fails 3:1 on white
+  bitesAnimal: OKABE_ITO.blue,         // bites on animals (dashed)
   infectious: OKABE_ITO.vermilion,
   rain: OKABE_ITO.blue,
   temp: OKABE_ITO.vermilion,
@@ -112,6 +116,8 @@ export const SERIES_DARK = {
   I: OKABE_ITO.reddishPurple,
   R: OKABE_ITO.bluishGreen,
   bites: OKABE_ITO.reddishPurple,
+  bitesHuman: OKABE_ITO.orange,
+  bitesAnimal: OKABE_ITO.skyBlue,
   infectious: OKABE_ITO.vermilion,
   rain: OKABE_ITO.skyBlue,
   temp: OKABE_ITO.orange,
@@ -124,12 +130,14 @@ export const SERIES_DASH: Partial<Record<keyof typeof SERIES_LIGHT, string>> = {
   E: "6 3",
   pupae: "6 3 2 3",
   moisture: "2 3",
+  bitesAnimal: "6 3",
 };
 
 /** The name a chart line has in the page -> its key in SERIES_* (and the `.ser-<key>` class of the chart). */
 const SERIES_KEYS: Record<string, keyof typeof SERIES_LIGHT> = {
   adults: "adults", eggs: "eggs", larvae: "larvae", pupae: "pupae",
-  S: "S", E: "E", I: "I", R: "R", bites: "bites", "infectious vectors": "infectious",
+  S: "S", E: "E", I: "I", R: "R", bites: "bites", "human bites": "bitesHuman", "animal bites": "bitesAnimal",
+  "infectious vectors": "infectious",
   "rain mm": "rain", "temperature C": "temp", "moisture z": "moisture",
 };
 
@@ -207,6 +215,7 @@ export const PATTERN = {
   flightDash: [4, 2],    // the dashes of a flight
   inseminatedDash: [0.6, 1.8],  // the dots of an inseminated female's ring (fine, not dashes)
   dryDash: [6, 3],       // the long dashes of a dry pool
+  animalBitesDash: [6, 3],  // the dashes of the line of the bites on animals (the second cue of that series)
   haloDash: [3, 3],      // the dashes of the halo of the individual in focus (longer than the dots of an inseminated ring)
 } as const;
 

@@ -295,7 +295,15 @@ Json transmission_now(Handle& h) {
     Json t = Json::object();
     t["human_s"] = s.human_s; t["human_e"] = s.human_e; t["human_i"] = s.human_i; t["human_r"] = s.human_r;
     t["vector_i"] = s.vector_i;
-    t["bites"] = static_cast<int64_t>(h.engine->submodel().bite_ledger().events_today().size());
+    // The bites of the day, all hosts (`bites`) and split by host: a bite on a person has a human_id, one on an animal
+    // has none (read_bites reports it as "animal"). The split is additive: readers of `bites` alone are unchanged.
+    int64_t bites_human = 0;
+    const auto& events = h.engine->submodel().bite_ledger().events_today();
+    for (const auto& e : events) if (e.human_id >= 0) ++bites_human;
+    const auto bites_all = static_cast<int64_t>(events.size());
+    t["bites"] = bites_all;
+    t["bites_human"] = bites_human;
+    t["bites_animal"] = bites_all - bites_human;
     return t;
 }
 

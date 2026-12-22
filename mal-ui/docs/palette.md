@@ -60,7 +60,9 @@ Mapa y series:
 | Humanos (transmisión) | gris → `#d63030`; expuestos amarillo tenue | gris oscuro → bermellón; expuestos amarillo |
 | Series de población (adultos, huevos, larvas, pupas) | `#ffd680`, `#ffaa28`, `#3cc878`, `#e650b4` | naranja, azul cielo, verde azulado, púrpura rojizo |
 | Series SEIR (S, E, I, R) | las de las personas | las de las personas (E bermellón, I azul, R púrpura) |
-| Picaduras (barras) | `#ffd25a` | gris `#b8c0cc` |
+| Picaduras en personas (línea, sólida) | gris `#b8c0cc` (barra única) | canvas naranja `#E69F00`; SVG claro `#D55E00`, oscuro `#E69F00` |
+| Picaduras en animales (línea, discontinua `6 3`) | (no existía: el total iba en gris) | canvas azul cielo `#56B4E9`; SVG claro `#0072B2`, oscuro `#56B4E9` |
+| Picaduras totales (barra; solo grabaciones sin el reparto) | gris `#b8c0cc` | sin cambio |
 | Infecciosos (serie) | `#ff2828` | bermellón `#D55E00` |
 | Lluvia / temperatura | `rgba(70,130,220,.75)` / `#ff785a` | azul `#0072B2` / amarillo `#F0E442` |
 | Gráficos SVG, tema claro | `#1f5fa8 #b4530a #0d6b43 #7142c9` (por índice) | por nombre de serie (sección 4) |
@@ -101,7 +103,10 @@ página como `--ser-<clave>`.
   púrpura rojizo (3,06:1), la S en azul Okabe y la R en verde azulado.
 - **Tema oscuro**: azul cielo, bermellón, púrpura rojizo, verde azulado, amarillo y naranja (≥ 3:1 sobre `#131a24`).
 - **Redundancia**: algunas series van discontinuas (`SERIES_DASH`): huevos punteados, E discontinua, pupas en
-  trazo-punto y humedad discontinua.
+  trazo-punto, humedad discontinua y picaduras en animales discontinuas (la serie de personas va sólida).
+- **Picaduras**: las de personas y las de animales son dos series con su color y su nombre en la clave; el mapa del
+  canvas (la vista de transmisión) usa naranja y azul cielo, que se leen sobre su fondo oscuro (el azul Okabe da
+  2,5:1 sobre él). La barra gris queda para las grabaciones anteriores al reparto.
 
 ## 5. Trubetskoy y los neutros
 

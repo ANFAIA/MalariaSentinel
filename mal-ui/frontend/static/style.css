@@ -39,6 +39,7 @@
   --ser-S: #0072B2; --ser-E: #D55E00; --ser-I: #CC79A7; --ser-R: #009E73;
   --ser-bites: #CC79A7; --ser-infectious: #D55E00; --ser-rain: #0072B2; --ser-temp: #D55E00;
   --ser-moisture: #009E73;
+  --ser-bitesHuman: #D55E00; --ser-bitesAnimal: #0072B2;
   --bar: #0072B2;
   /* the colours of the zoom view and of its legend (palette.ts; the canvas is dark whatever the theme): see palette.test.ts */
   --pal-bg: #0d0f13; --pal-text: #e4e7ee; --pal-empty: #1c2026; --pal-outline: #000000; --pal-white: #ffffff;
@@ -87,6 +88,7 @@
       --ser-S: #56B4E9; --ser-E: #D55E00; --ser-I: #CC79A7; --ser-R: #009E73;
       --ser-bites: #CC79A7; --ser-infectious: #D55E00; --ser-rain: #56B4E9; --ser-temp: #E69F00;
       --ser-moisture: #009E73;
+      --ser-bitesHuman: #E69F00; --ser-bitesAnimal: #56B4E9;
     --bar: #56B4E9;
   }
 }

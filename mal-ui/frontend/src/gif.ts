@@ -7,7 +7,7 @@
 // strip (rain bars, temperature line); the population curves on a log axis; in the transmission view the human SEIR,
 // the bites of the day and the infectious females. Individuals are drawn when the view holds few cells (see zoomLevel).
 
-import type { Detail, DetailMosquito, DetailPool, Layers, MapCell, Summary } from "./backend.ts";
+import type { Detail, DetailMosquito, DetailPool, Layers, MapCell, Summary, Transmission } from "./backend.ts";
 import { alpha, CATEGORY, mixHex, OKABE_ITO, PATTERN, rampColor, SCENE, SERIES_SCENE } from "./palette.ts";
 import { DEFAULT_CELL_M, SWARM_CAPTURE_M, SWARM_RADIUS_M, swarmOffset } from "./scale.ts";
 
@@ -46,6 +46,8 @@ export const PAL = {
   dryPool: CATEGORY.dryPool,
   swarm: CATEGORY.swarm,
   bite: CATEGORY.bite,
+  bitesHuman: SERIES_SCENE.bitesHuman,
+  bitesAnimal: SERIES_SCENE.bitesAnimal,
   flight: CATEGORY.flight,
   hostSeek: CATEGORY.femaleHostSeeking,
   bloodFed: CATEGORY.femaleBloodFed,
@@ -175,32 +177,25 @@ export function drawDensity(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, cell
   }
 }
 
-/** The breeding-water map of the base view: share of wet pools per cell; a dot where the cell holds immatures. */
 /** The wet share of a cell as a colour of one blue ramp: 0 = pale, 1 = intense. */
 export function waterColor(share: number): string {
   return rampColor(Math.min(1, Math.max(0, share)));
 }
 
-/** The breeding-water map of the base view: the blue of each cell is its share of wet pools; no pools = dark grey. */
+/**
+ * The breeding-water map of the base view: the blue of each cell is its share of wet pools; no pools = dark grey. The
+ * cell is its colour only: the immatures of a cell (layers.pools[4]) are not marked here (the zoom view marks them, on
+ * the pool itself).
+ */
 export function drawWater(ctx: Ctx, rect: Rect, s: number, b: ViewBounds, layers: Layers | null, w: number, h: number): void {
   clear(ctx, w, h);
   ctx.fillStyle = PAL.land;
   ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
-  for (const [row, col, pools, wet, imm] of layers?.pools ?? []) {
+  for (const [row, col, pools, wet] of layers?.pools ?? []) {
     if (row < b.r0 || row > b.r1 || col < b.c0 || col > b.c1 || pools <= 0) continue;
     const x = rect.x + (col - b.c0) * s, y = rect.y + (row - b.r0) * s;
     ctx.fillStyle = waterColor(wet / pools);
     ctx.fillRect(x, y, s, s);
-    if (imm > 0 && s >= 8) {   // immatures: a small white dot with a black contour (the same mark as in the zoom view)
-      const r = Math.max(1.2, Math.min(s / 12, 2.5));
-      ctx.beginPath();
-      ctx.arc(x + s - 4, y + 4, r, 0, Math.PI * 2);
-      ctx.fillStyle = PAL.imm;
-      ctx.fill();
-      ctx.lineWidth = 0.8;
-      ctx.strokeStyle = PAL.outline;
-      ctx.stroke();
-    }
   }
   ctx.strokeStyle = PAL.cellLine;
   ctx.lineWidth = 1;
@@ -910,6 +905,7 @@ type Kind = "line" | "bar";
 interface Ser {
   name: string; color: string; kind: Kind; values: (number | null)[];
   fmt: (v: number) => string; unit: (v: number) => number;     // unit: value in [0, 1] on the panel's axis
+  dash?: readonly number[];   // a line drawn dashed: the second cue, besides the colour (the key shows the dashes too)
 }
 interface PanelBox { title: string; r: Rect; start: number; n: number; series: Ser[] }
 
@@ -939,7 +935,18 @@ function drawPanel(ctx: Ctx, p: PanelBox, plot: Rect, hover: number | null): voi
   ctx.font = "12px system-ui, sans-serif";
   for (const sr of p.series) {
     ctx.fillStyle = sr.color;
-    ctx.fillRect(kx, p.r.y + 28, 10, 10);
+    if (sr.dash) {   // a dashed line: its key is a dashed stroke
+      ctx.strokeStyle = sr.color;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([...sr.dash]);
+      ctx.beginPath();
+      ctx.moveTo(kx, p.r.y + 33);
+      ctx.lineTo(kx + 10, p.r.y + 33);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      ctx.fillRect(kx, p.r.y + 28, 10, 10);
+    }
     ctx.fillStyle = PAL.dim;
     ctx.fillText(sr.name, kx + 14, p.r.y + 37);
     kx += 14 + ctx.measureText(sr.name).width + 14;
@@ -971,6 +978,7 @@ function drawPanel(ctx: Ctx, p: PanelBox, plot: Rect, hover: number | null): voi
     ctx.strokeStyle = sr.color;
     ctx.lineWidth = 2;
     ctx.lineJoin = "round";
+    ctx.setLineDash(sr.dash ? [...sr.dash] : []);
     ctx.beginPath();
     let open = false;
     sr.values.forEach((_, k) => {
@@ -980,6 +988,7 @@ function drawPanel(ctx: Ctx, p: PanelBox, plot: Rect, hover: number | null): voi
       open = true;
     });
     ctx.stroke();
+    ctx.setLineDash([]);
     // the current value, at the end of the line, in its colour
     const last = sr.values.map((v, k) => (v === null ? -1 : k)).filter((k) => k >= 0).pop();
     if (last !== undefined) {
@@ -1039,8 +1048,30 @@ function drawPanel(ctx: Ctx, p: PanelBox, plot: Rect, hover: number | null): voi
   }
 }
 
+/**
+ * The series of the bites panel. With the split (every day carries bites_human and bites_animal) the bites on people
+ * and on animals are two lines on one axis from zero, the animal one dashed. A recording made before the split has the
+ * total only: one bar, as before.
+ */
+export function bitesSeries(tx: readonly (Transmission | null)[]): Ser[] {
+  const split = tx.every((t) => t === null || (t.bites_human !== undefined && t.bites_animal !== undefined));
+  if (split) {
+    const human = tx.map((t) => t?.bites_human ?? null), animal = tx.map((t) => t?.bites_animal ?? null);
+    const top = Math.max(1, ...human.map((v) => v ?? 0), ...animal.map((v) => v ?? 0));
+    const unit = (v: number): number => v / top;
+    return [
+      { name: "human bites", color: PAL.bitesHuman, kind: "line", values: human, fmt: fmtInt, unit },
+      { name: "animal bites", color: PAL.bitesAnimal, kind: "line", values: animal, fmt: fmtInt, unit, dash: PATTERN.animalBitesDash },
+    ];
+  }
+  return [{
+    name: "bites", color: SERIES_SCENE.bites, kind: "bar", values: tx.map((t) => t?.bites ?? null), fmt: fmtInt,
+    unit: (v) => v / Math.max(1, ...tx.map((t) => t?.bites ?? 0)),
+  }];
+}
+
 /** The panels for a history: base (population, weather) or transmission (SEIR, bites, infectious females). */
-function buildPanels(history: readonly Summary[], modality: Modality, w: number, h: number): PanelBox[] {
+export function buildPanels(history: readonly Summary[], modality: Modality, w: number, h: number): PanelBox[] {
   const n = history.length;
   const gap = 8;
   if (modality === "transmission") {
@@ -1054,10 +1085,7 @@ function buildPanels(history: readonly Summary[], modality: Modality, w: number,
         { name: "I", color: PAL.seirI, kind: "line", values: tx.map((t) => t?.human_i ?? null), fmt: fmtInt, unit: logUnit(top) },
         { name: "R", color: PAL.seirR, kind: "line", values: tx.map((t) => t?.human_r ?? null), fmt: fmtInt, unit: logUnit(top) },
       ] },
-      { title: "Bites per day", r: { x: pw + gap, y: 0, w: pw, h }, start: 0, n, series: [
-        { name: "bites", color: SERIES_SCENE.bites, kind: "bar", values: tx.map((t) => t?.bites ?? null), fmt: fmtInt,
-          unit: (v) => v / Math.max(1, ...tx.map((t) => t?.bites ?? 0)) },
-      ] },
+      { title: "Bites per day", r: { x: pw + gap, y: 0, w: pw, h }, start: 0, n, series: bitesSeries(tx) },
       { title: "Infectious females", r: { x: 2 * (pw + gap), y: 0, w: pw, h }, start: 0, n, series: [
         { name: "infectious females", color: PAL.infectious, kind: "line", values: tx.map((t) => t?.vector_i ?? null), fmt: fmtInt,
           unit: (v) => v / Math.max(1, ...tx.map((t) => t?.vector_i ?? 0)) },

@@ -2,7 +2,7 @@
 // No framework: `mount` builds the page once and updates it from the backend replies and `sim-update` events.
 
 import type {
-  Backend, Change, Detail, Individuals, Layers, MapData, MosquitoEntry, PersonEntry, SimState, SimUpdate, StateReply, Summary,
+  Backend, Change, Detail, Individuals, Layers, MapData, MosquitoEntry, PersonEntry, SimState, SimUpdate, StateReply, Summary, Transmission,
 } from "./backend.ts";
 import {
   ALL_LAYERS, boundsOf, countOf, decadeLabel, densityRamp, densityT, drawDensity, drawDetail, drawHumans,
@@ -1102,6 +1102,17 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend, option
       max: l.values.reduce<number>((m, v) => (v === null ? m : Math.max(m, v)), 0),
     })), caption);
 
+  /** Lines on one shared axis from zero to the largest value of all of them (the bites on people and on animals). */
+  const sharedZeroChart = (lines: { name: string; values: (number | null)[] }[], caption: string): HTMLElement => {
+    const all = lines.flatMap((l) => l.values);
+    const toUnit = axisOf(all, "zero");
+    const max = all.reduce<number>((m, v) => (v === null ? m : Math.max(m, v)), 0);
+    return lineChart(lines.map((l) => ({
+      name: l.name, values: l.values, toUnit,
+      max: l.values.reduce<number>((m, v) => (v === null ? m : Math.max(m, v)), 0),
+    })), caption, max);
+  };
+
   /**
    * Lines on one shared log axis, from 0 to the largest value of all of them (N4): the marks show that axis. Each
    * line's own largest value is still in its key.
@@ -1173,12 +1184,24 @@ export function mount(doc: Document, root: HTMLElement, backend: Backend, option
         day: h.day, attrs: { "data-s": t.human_s, "data-e": t.human_e, "data-i": t.human_i, "data-r": t.human_r },
         text: `day ${h.day}: S ${t.human_s}, E ${t.human_e}, I ${t.human_i}, R ${t.human_r}`,
       })), seirChart));
-      const biteChart = days.length === 0 ? null : chartOf([
-        { name: "bites", values: days.map(({ t }) => t.bites), kind: "zero" },
-      ], "Bites per day, from zero to the largest day.");
-      blocks.push(seriesBlock("bites per day", "Bites per day", days.map(({ h, t }) => ({
-        day: h.day, attrs: { "data-bites": t.bites }, text: `day ${h.day}: bites ${t.bites}`, bar: t.bites,
-      })), biteChart));
+      // the bites split by host, when every day carries the split (a recording from before it has the total only)
+      const split = days.every(({ t }) => t.bites_human !== undefined && t.bites_animal !== undefined);
+      const biteChart = days.length === 0 ? null : split
+        ? sharedZeroChart([
+          { name: "human bites", values: days.map(({ t }) => t.bites_human ?? null) },
+          { name: "animal bites", values: days.map(({ t }) => t.bites_animal ?? null) },
+        ], "Bites per day on people and on animals, on one axis from zero to the largest day.")
+        : chartOf([{ name: "bites", values: days.map(({ t }) => t.bites), kind: "zero" }],
+          "Bites per day, from zero to the largest day.");
+      const biteItem = ({ h, t }: { h: Summary; t: Transmission }): { day: number; attrs: Record<string, number>; text: string; bar: number } => {
+        if (!split) return { day: h.day, attrs: { "data-bites": t.bites }, text: `day ${h.day}: bites ${t.bites}`, bar: t.bites };
+        const people = t.bites_human ?? 0, animals = t.bites_animal ?? 0;
+        return {
+          day: h.day, attrs: { "data-bites": t.bites, "data-bites-human": people, "data-bites-animal": animals },
+          text: `day ${h.day}: bites ${t.bites} (people ${people}, animals ${animals})`, bar: t.bites,
+        };
+      };
+      blocks.push(seriesBlock("bites per day", "Bites per day", days.map(biteItem), biteChart));
       const vecChart = days.length === 0 ? null : chartOf([
         { name: "infectious vectors", values: days.map(({ t }) => t.vector_i), kind: "zero" },
       ], "Infectious female mosquitoes, from zero to the largest day.");

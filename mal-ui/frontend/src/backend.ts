@@ -7,7 +7,12 @@ export type SimState = "none" | "idle" | "running" | "pausing" | "paused" | "fin
 
 /** Transmission of the completed day (contract section 3); `null` in the summary when the run has no transmission. */
 export interface Transmission {
-  human_s: number; human_e: number; human_i: number; human_r: number; vector_i: number; bites: number;
+  human_s: number; human_e: number; human_i: number; human_r: number; vector_i: number;
+  /** The bites of the day, all hosts. */
+  bites: number;
+  /** The same bites split by host (added after the contract; absent in recordings made before the split):
+   * `bites_human + bites_animal === bites`. */
+  bites_human?: number; bites_animal?: number;
 }
 export interface Summary {
   day: number; females: number; males: number; infectious: number; eggs: number; larvae: number;
@@ -541,7 +546,8 @@ export class MockBackend implements Backend {
       people: 0,
       rain_mm: d === 0 ? null : 2 + (d % 5), temperature_c: d === 0 ? null : 26 + (d % 3), moisture_z: d === 0 ? null : 0.5,
       transmission: this.#options["enable_transmission"] === true
-        ? { human_s: 100 - d, human_e: d, human_i: 0, human_r: 0, vector_i: infectious, bites: d }
+        ? { human_s: 100 - d, human_e: d, human_i: 0, human_r: 0, vector_i: infectious, bites: d,
+          bites_human: d - Math.floor(d / 3), bites_animal: Math.floor(d / 3) }
         : null,
     };
   }

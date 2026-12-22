@@ -93,7 +93,9 @@ Campos añadidos a `sim-update` (solo añaden; `individuals` y sus reglas no cam
 `read_summary` (F3, ABI `mal_abm_state` v1, campos añadidos): `rain_mm` y `temperature_c` = medias sobre las celdas
 de tierra del día (la regla de la franja de clima del GIF; `null` si la malla no las trae), `moisture_z` = media de la
 humedad pluvial `z` sobre las celdas pluviales (`null` si no hay ninguna), `transmission` = `null` sin modelo de
-transmisión, o `{human_s, human_e, human_i, human_r, vector_i, bites}` del día.
+transmisión, o `{human_s, human_e, human_i, human_r, vector_i, bites}` del día. **Reparto de las picaduras** (añadido,
+solo añade): `bites_human` y `bites_animal` suman `bites`; una picadura en una persona cuenta en `bites_human`, una en un
+animal en `bites_animal`. Las grabaciones anteriores al reparto no lo traen: la interfaz muestra entonces solo el total.
 
 ## 4. DOM (D3 = b: ARIA + `data-*`)
 
@@ -116,7 +118,7 @@ El driver lee **solo** esto; ningún selector por clase CSS o texto.
 | Formulario de añadir | `<form aria-label="add form" hidden>` con `<select aria-label="kind">` (`mosquito` o `pool`), `<select aria-label="sex">` (`female`/`male`; oculto con `pool`, que no tiene sexo), `<button aria-label="cancel add">`, `<button aria-label="confirm add">`. Con una celda elegida: `<div aria-label="placement" data-row data-col hidden>` es un marco de tres por tres celdas cuyo centro es `<div aria-label="placement cell">` (la celda). Un clic dentro de la celda añade una posición; uno fuera lo refuta la interfaz con `position outside the cell` (no llega al backend). `<ol aria-label="pending positions">` lista las posiciones con `<li data-fx data-fy>`. Confirmar sin posiciones: `a position is required`. Elegir la celda: un clic en `role="gridcell"` del mapa completo |
 | Cambios | `<ol aria-label="changes">` con un `<li data-day data-kind data-target? data-value>` por cambio aceptado, en orden (L42). `kind` es `constant`, `mosquito`, `pool`, `person` o el tipo del individuo quitado (`target` = `remove`, `value` = id) o editado (`target` = `state=<estado>`, `value` = id) |
 | Series (F3) | `<div aria-label="population series">` y `<div aria-label="weather series">`: en cada una, `<p data-no-days="true">` si no hay días completados, o un `<li data-day="D">` por día. Población: `data-adults`, `data-eggs`, `data-larvae`, `data-pupae`; clima (últimos 90 días): `data-rain`, `data-temperature`, `data-moisture` (sin atributo si es `null`). Escala: `<div aria-label="population scale" data-log="true">` (cada barra de `li` se dibuja en escala log) |
-| Series de transmisión (F3) | solo con transmisión activa: `<div aria-label="SEIR series">` (`li`: `data-s`, `data-e`, `data-i`, `data-r`), `<div aria-label="bites per day series">` (`data-bites`), `<div aria-label="infectious vectors series">` (`data-infectious-vectors`). Sin transmisión, no están en la página |
+| Series de transmisión (F3) | solo con transmisión activa: `<div aria-label="SEIR series">` (`li`: `data-s`, `data-e`, `data-i`, `data-r`), `<div aria-label="bites per day series">` (`data-bites`; con el reparto también `data-bites-human` y `data-bites-animal`, y el gráfico tiene dos líneas, la de animales discontinua, con su clave "human bites" / "animal bites"), `<div aria-label="infectious vectors series">` (`data-infectious-vectors`). Sin transmisión, no están en la página |
 | Aviso de error | `<div role="alert" data-reason="..." data-option="...">` presente solo si hay error visible. Motivos de edición (F5): los de §3 y `the value is not valid: <motivo del motor>`, `the constant cannot be changed now: <motivo del motor>`, `the simulation is running`, `the sex is not valid`, `the cell is outside the map`, `the state is not valid`, `the kind is not valid`, `this kind of individual cannot be edited` |
 | Reglas de actualización | Cada acción (lanzar, continuar, pausar) quita el `alert` anterior antes de empezar; `status`, `summary` y `map` se actualizan en la misma tarea de DOM al llegar un `sim-update` |
 | Cierre | la ventana se cierra por el evento de cierre de Tauri (no solo al terminar la sesión WebDriver) |
@@ -409,6 +411,12 @@ fuente única es `frontend/src/palette.ts`, y el detalle está en `docs/palette.
   Las clases `.sw-*` cambian de nombre con ellas; el contrato no las nombra.
 - Las series de los gráficos SVG pintan con `var(--ser-<clave>)` en su estilo (`stroke`, `fill` o `background`) y, en algunas, una
   línea discontinua (`stroke-dasharray`). Los selectores y los `data-*` del contrato no cambian.
+
+## Nota del mapa de agua (2026-12-22)
+
+El mapa de agua (vista base, `canvas.water-stage`) pinta cada celda solo con el color de su parte de charcas húmedas
+(la rampa azul de la clave `div.water-key`). Ya no dibuja un punto blanco en las celdas con inmaduros: el dato sigue en
+`layers.pools` (quinto valor) y los inmaduros se marcan en la vista de zoom, en cada charca. No hay selector de ese punto.
 
 ## Nota de escala (2026-12-19, `docs/scale.md`)
 

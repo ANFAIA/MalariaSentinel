@@ -58,7 +58,8 @@
  *  GIF; `day` is the number of completed days it describes). rain_mm and temperature_c are land means of the day
  *  (null when the grid does not carry them); moisture_z is the mean of the pluvial moisture z in [0,1] (null when
  *  there is no pluvial cell); transmission is null without a transmission model, else
- *  {human_s, human_e, human_i, human_r, vector_i, bites} of the day (bites: the bites of that day).
+ *  {human_s, human_e, human_i, human_r, vector_i, bites, bites_human, bites_animal} of the day (bites: the bites of that
+ *  day, all hosts; bites_human + bites_animal = bites).
  *  `kind` of a reading is one of "mosquito", "persona", "picadura", "charca", "cohorte", "enjambre",
  *  "estadistica"; of an edit, one of "mosquito", "persona", "charca", "cohorte", "enjambre". A cell is the array [row, col] (never a tuple). Operations of the Python module that have no
  *  place here: launch/stop_in/wait_idle/release_*, the debug and legacy consumers.
