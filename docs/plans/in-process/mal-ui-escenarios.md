@@ -57,20 +57,20 @@ Sin azar propio: toda ejecución usa la semilla fija del escenario; se afirman p
 
 ```gherkin
 Scenario V1: the catalogue holds the 29 ABM scenarios
-  Given the catalogue sources: catalog.yaml, the 29 scenario specifications and the three scenario test files
+  Given the scenario catalogue, built from the 29 ABM scenarios and their checks
   When the catalogue is built
   Then it holds one entry for each of the 29 scenario ids: E00, E01A, E01B, E02 to E22 without E08, E10, E12 and E17, E24 to E28, E-DF and E40 to E42
   And the retired ids E08, E10, E12, E17 and E23 are not entries of the catalogue
   And no id appears twice
-  And the entries are the ids of catalog.yaml, never the names of the test functions
+  And the entries are the scenario ids, never the names of the checks
 
 Scenario V2: each entry carries what the scenario says about itself
   Given the catalogue
   When I open the entry of E07
   Then it shows the id "E07", its title, its description, its setup, implies, expected, closes and today
-  And each of those texts is exactly the text written in catalog.yaml
-  And the fields verified_now, executable_today and gif are not shown
-  And the field implemented is not shown as a field: it only decides how an entry is drawn (V24)
+  And each of those texts is exactly the text written for the scenario
+  And the internal status flags and the animation are not shown
+  And the implementation status is not shown as a field: it only decides how an entry is drawn (V24)
 
 Scenario V3: each entry shows the result of its last run
   Given a record of the last runs in which E07 passed, E09 failed and E13 has never run
@@ -102,13 +102,13 @@ Scenario V7: choosing a scenario opens the viewer at its first frame, read only
   When I choose a scenario that has a recorded run
   Then the viewer shows the same map, summary and series that the live simulation shows
   And it shows the first frame of the recording
-  And there is no launch form, no left sidebar, no edit tools, no continue or pause of the engine, no precise zoom and no zoom buttons
+  And there is no launch form, no left sidebar, no edit tools, no continue or pause of the simulation, no precise zoom and no zoom buttons
   And the only zoom is the wheel and the drag
 
 Scenario V8: the right sidebar shows the information of the scenario and its result
   Given the viewer open on E07
   When I look at the right sidebar
-  Then it shows the id, title, description, setup, implies, expected, today, closes, paper references, seeded counts and declared checks of E07
+  Then it shows the id, title, description, setup, implies, expected, today, closes, paper references, starting counts and declared checks of E07
   And it shows the result of its last run, and the failed checks when there are any, as in V15
   And the Run scenario control is in the viewer column, not in the sidebar
 
@@ -161,12 +161,12 @@ Scenario V16: going back to the list keeps the search
   When I go back to the list
   Then the list is filtered by "swarm" as before
 
-Scenario V17: running a scenario records the frames the engine published
+Scenario V17: running a scenario records the frames of the simulation
   Given a scenario with a fixed seed
   When I press Run scenario
-  Then the recording holds one frame for each day the engine published, in order
-  And each frame has the shape of the update the viewer receives from the live simulation
-  And replaying it shows, at each frame, the same day, summary and map that the live simulation builds for that day
+  Then the recording holds one frame for each simulated day, in order
+  And each frame holds the same information as a frame of the live simulation
+  And replaying it shows, at each frame, the same day, summary and map that the live simulation shows for that day
 
 Scenario V18: the recording of the same scenario run twice is the same
   Given a scenario with a fixed seed
@@ -175,10 +175,10 @@ Scenario V18: the recording of the same scenario run twice is the same
   And the summary and the map are the same at each frame
 
 Scenario V19: the tests are never listed
-  Given the test files of mal-ui/tests/live and the three scenario test files
+  Given the project's acceptance tests and the checks of the scenarios
   When the catalogue is built and the tab is shown with every scenario
-  Then no entry, search result or sidebar shows a test name or a test file of mal-ui/tests/live
-  And the tests of the scenario files appear only as checks inside an entry, never as an entry
+  Then no entry, search result or sidebar shows the name of an acceptance test
+  And the checks of the scenarios appear only inside an entry, never as an entry
 
 Scenario V20: a new run replaces the latest result
   Given E07 whose last run passed and whose recording is shown
@@ -238,8 +238,8 @@ Scenario M2: a value inside the paper's interval
 
 Scenario M3: a target with no unit or no source is rejected
   Given a scenario that declares a target without unit, source or the way the paper states the value
-  When the catalogue is generated
-  Then the generation fails naming the scenario and the missing field
+  When the catalogue is built
+  Then the build fails naming the scenario and the missing field
 
 Scenario M4: the same seeds give the same mismatch
   Given the ten consecutive seeds declared by the target
@@ -253,9 +253,9 @@ Scenario M5: the first seed is the one shown
   And the metrics of the ten seeds are shown after it
 ```
 
-Notas para el autor: el paso de la reproducción se llama `frame` en el Gherkin (es un día del motor). V14 y V15 dependen de la
-sección 9 (no hay grabación hasta la primera ejecución). V17 y V18 dependen del listener y de los lectores del motor. V20 depende
-de D4 (último resultado). V23 depende de D1 (la app ejecuta, con workspace).
+Notas para el autor: el paso de la reproducción se llama `frame` en el Gherkin (es un día de la simulación). V14 y V15 dependen de la
+sección 9 (no hay grabación hasta la primera ejecución). V17 y V18 dependen de que la ejecución grabe cada día y de que la grabación
+reproduzca el mismo estado. V20 depende de D4 (último resultado). V23 depende de D1 (la app ejecuta, con workspace).
 
 ## 3. Vocabulario DSL (capa 2)
 
@@ -374,6 +374,7 @@ hasta el último fotograma. Cruza el extractor, el modelo de reproducción, la p
 | 2026-12-22 | V1 (retirados E08 y E10) | V1: «the 31 ABM scenarios», con E00, E01A, E01B, E02 a E22 sin E12 ni E17, E24 a E28, E-DF y E40 a E42; E12, E17 y E23 no son entradas del catálogo. | V1: «the 29 ABM scenarios», con E00, E01A, E01B, E02 a E22 sin E08, E10, E12 ni E17, E24 a E28, E-DF y E40 a E42; E08, E10, E12, E17 y E23 no son entradas del catálogo. | Decisión del autor (2026-12-22): E08 y E10 se retiran del catálogo (sus ids quedan retirados como E12 y E17). E08 (identidad de las personas) queda cubierta por `test_human_state.cpp`; las aserciones de E10 (paso de los overrides al motor) pasan a un test de interfaz, no de escenario. |
 | 2026-12-22 | V3 (E08 → E09; E09 → E13) | «E07 passed, E08 failed and E09 has never run»; «the entry of E07 says passed, the entry of E08 says failed, and the entry of E09 says not run». | «E07 passed, E09 failed and E13 has never run»; «the entry of E07 says passed, the entry of E09 says failed, and the entry of E13 says not run». | E08 queda retirado (ver V1); el ejemplo usa escenarios implementados y que existen en el catálogo. |
 | 2026-12-22 | M1, M2, M3, M4, M5 (nuevos) | — | M1: un escenario con objetivos (E13, E24, E41) da un resultado «reported» con la diferencia con el valor del paper, en lugar de «passed» o «failed». M2: el valor dentro del intervalo del paper. M3: un objetivo sin unidad, fuente o forma de declarar el valor del paper se rechaza al generar el catálogo. M4: las mismas semillas dan el mismo resultado. M5: la animación es la de la primera semilla y las métricas de las diez se muestran después. | Decisión del autor (2026-12-22): los escenarios basados en papers dejan de ser pass/fail e informan del desajuste con un valor medido en el paper; todo lo mostrado (valor, rango, definición) sale directamente del paper, sin bandas ni tolerancias del equipo, con diez semillas consecutivas declaradas. |
+| 2026-12-23 | V1, V2, V7, V8, V17, V19, M3 (y las notas para el autor) | Redacción con nombres de implementación: V1 «the sources: catalog.yaml, the 29 scenario specifications and the three scenario test files», «the names of the test functions»; V2 «exactly the text written in catalog.yaml», «the fields verified_now, executable_today and gif», «the field implemented»; V7 «no continue or pause of the engine»; V8 «seeded counts»; V17 «the frames the engine published», «one frame for each day the engine published», «the shape of the update the viewer receives»; V19 «the test files of mal-ui/tests/live and the three scenario test files», «a test name or a test file of mal-ui/tests/live»; M3 «the catalogue is generated», «the generation fails»; notas: «es un día del motor», «listener». | V1 «the scenario catalogue, built from the 29 ABM scenarios and their checks»; «the names of the checks»; V2 «exactly the text written for the scenario», «the internal status flags and the animation», «the implementation status»; V7 «no continue or pause of the simulation»; V8 «starting counts»; V17 «the frames of the simulation», «one frame for each simulated day», «the same information as a frame of the live simulation»; V19 «the project's acceptance tests and the checks of the scenarios», «the name of an acceptance test»; M3 «the catalogue is built», «the build fails»; notas: «es un día de la simulación», «que la ejecución grabe cada día». | Limpieza de nombres de implementación (fichero, función, test, motor, formato, listener) en la capa 1, según la regla EGM+ATDD: la capa 1 describe comportamiento observable desde fuera. Solo cambia la redacción: no cambia ninguna aserción ni ningún escenario. Aprobado por el autor (2026-12-23). |
 
 Cualquier cambio de capa 1 de L/DA se propondrá aquí como enmienda y esperará al autor.
 Propuestas de enmienda a L/DA: **ninguna por ahora**.

@@ -114,14 +114,14 @@ def then_no_duplicates(sv) -> None:
 
 
 def then_ids_are_catalog_keys(sv) -> None:
-    """The entries are the ids of catalog.yaml, never the names of test functions."""
+    """The entries are the scenario ids, never the names of the checks."""
     keys = set(_catalog_yaml())
     stray = sorted(i for i in sv.catalog.ids() if i not in keys or i.startswith("test_"))
     assert not stray, f"entries that are not keys of catalog.yaml: {stray}"
 
 
 def then_entry_has_catalog_text(sv, id_, fields) -> None:
-    """The entry shows the given fields, and each text is the text catalog.yaml writes (whitespace folded, as the
+    """The entry shows the given fields, and each text is the text written for the scenario (whitespace folded, as the
     catalogue folds it)."""
     e = sv.catalog.entry(id_)
     assert e is not None, f"{id_} is not in the catalogue"
@@ -269,7 +269,7 @@ SIDEBAR_SECTIONS = ("id", "title", "purpose", "setup", "implies", "expected", "t
 
 def then_sidebar_shows_only_scenario_info(sv, id_) -> None:
     """The right sidebar shows the id, title, description, setup, implies, expected, today and closes of the scenario,
-    its paper references, seeded counts and declared checks, its result, and the failed checks when there are any."""
+    its paper references, starting counts and declared checks, its result, and the failed checks when there are any."""
     e = sv.catalog.entry(id_)
     info = sv.screen.sidebar_info()
     for field in SIDEBAR_INFO:
@@ -443,8 +443,8 @@ def when_run_scenario(sv, id_):
 
 
 def then_recording_matches_published_frames(sv, run) -> None:
-    """One recorded frame for each day the engine published, in order; each frame has the shape of the update the viewer
-    receives; replaying each frame shows the same day, summary and map as the live simulation built for that day."""
+    """One recorded frame for each simulated day, in order; each frame holds the same information as a frame of the live
+    simulation; replaying each frame shows the same day, summary and map as the live simulation shows for that day."""
     published = sv.run.published_frames(run)
     recorded = sv.run.recorded_frames(run)
     assert len(recorded) == len(published), f"{len(recorded)} frames recorded for {len(published)} published"

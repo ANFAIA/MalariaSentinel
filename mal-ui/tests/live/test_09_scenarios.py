@@ -71,11 +71,11 @@ def sv():
 @level("catalog")
 def test_V1_catalogue_holds_the_29_abm_scenarios(sv):
     """V1: the catalogue holds the 29 ABM scenarios
-    Given the catalogue sources: catalog.yaml, the 29 scenario specifications and the three scenario test files
+    Given the scenario catalogue, built from the 29 ABM scenarios and their checks
     When the catalogue is built
     Then it holds one entry for each of the 29 scenario ids: E00, E01A, E01B, E02 to E22 without E08, E10, E12 and E17, E24 to E28, E-DF and E40 to E42
     And no id appears twice
-    And the entries are the ids of catalog.yaml, never the names of the test functions
+    And the entries are the scenario ids, never the names of the checks
     """
     given_catalogue_sources(sv)
     when_catalogue_is_built(sv)
@@ -90,8 +90,8 @@ def test_V2_each_entry_carries_what_the_catalogue_says_about_itself(sv):
     Given the catalogue
     When I open the entry of E07
     Then it shows the id "E07", its title, its description, its setup, implies, expected, closes and today
-    And each of those texts is exactly the text written in catalog.yaml
-    And the fields verified_now, executable_today and gif are not shown
+    And each of those texts is exactly the text written for the scenario
+    And the internal status flags and the animation are not shown
     """
     given_catalogue(sv)
     then_entry_has_catalog_text(sv, "E07", ("title", "description", "setup", "implies", "expected", "closes", "today"))
@@ -118,10 +118,10 @@ def test_V3_each_entry_shows_the_result_of_its_last_run(sv):
 @level("catalog")
 def test_V19_the_tests_are_never_listed(sv):
     """V19: the tests are never listed
-    Given the test files of mal-ui/tests/live and the three scenario test files
+    Given the project's acceptance tests and the checks of the scenarios
     When the catalogue is built and the tab is shown with every scenario
-    Then no entry, search result or sidebar shows a test name or a test file of mal-ui/tests/live
-    And the tests of the scenario files appear only as checks inside an entry, never as an entry
+    Then no entry, search result or sidebar shows the name of an acceptance test
+    And the checks of the scenarios appear only inside an entry, never as an entry
     """
     given_catalogue_sources(sv)
     when_catalogue_is_built(sv)
@@ -191,7 +191,7 @@ def test_V7_choosing_a_scenario_opens_the_viewer_at_its_first_frame_read_only(sv
     When I choose a scenario that has a recorded run
     Then the viewer shows the same map, summary and series that the live simulation shows
     And it shows the first frame of the recording
-    And there is no launch form, no left sidebar, no edit tools, no continue or pause of the engine, no precise zoom and no zoom buttons
+    And there is no launch form, no left sidebar, no edit tools, no continue or pause of the simulation, no precise zoom and no zoom buttons
     And the only zoom is the wheel and the drag
     """
     given_run_record(sv, {"E07": PASSED}, recorded={"E07": 30})
@@ -209,7 +209,7 @@ def test_V8_the_right_sidebar_shows_the_information_of_the_scenario_and_its_resu
     """V8: the right sidebar shows the information of the scenario and its result
     Given the viewer open on E07
     When I look at the right sidebar
-    Then it shows the id, title, description, setup, implies, expected, today, closes, paper references, seeded counts,
+    Then it shows the id, title, description, setup, implies, expected, today, closes, paper references, starting counts,
     declared checks, the result of its last run and the failed checks when there are any, as in V15
     And the Run scenario control is in the viewer column, not in the sidebar
     """
@@ -351,12 +351,12 @@ def test_V13_the_first_and_the_last_frame_are_the_limits(sv):
 
 @level("run")
 def test_V17_running_a_scenario_records_the_frames_the_engine_published(sv):
-    """V17: running a scenario records the frames the engine published
+    """V17: running a scenario records the frames of the simulation
     Given a scenario with a fixed seed
     When I press Run scenario
-    Then the recording holds one frame for each day the engine published, in order
-    And each frame has the shape of the update the viewer receives from the live simulation
-    And replaying it shows, at each frame, the same day, summary and map that the live simulation builds for that day
+    Then the recording holds one frame for each simulated day, in order
+    And each frame holds the same information as a frame of the live simulation
+    And replaying it shows, at each frame, the same day, summary and map that the live simulation shows for that day
     """
     given_scenario_with_fixed_seed(sv, "E07")
     run = when_run_scenario(sv, "E07")
