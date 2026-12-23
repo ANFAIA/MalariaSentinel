@@ -54,13 +54,13 @@ def run_one(spec: dict, overrides: dict, seed: int, tag: str, *, worker: int = 0
     out_dir.mkdir(parents=True)
     sp = copy.deepcopy(spec)
     sp["config_overrides"] = dict(overrides)
-    prepared = h.prepare_pool_spec(sp)
+    prepared = h.prepare_pool_spec(sp, seed=seed)
     eng = {**prepared, "seed": seed}
     if days is not None:
         eng["days"] = days
     gen = sp.get("humans_generate")
     if gen:
-        eng["humans"] = list(eng.get("humans", [])) + h.generate_humans({**gen, "seed": seed})
+        eng["humans"] = list(eng.get("humans", [])) + h.generate_humans(gen, seed)
     consts = h.write_pool_constants(out_dir.parent / f"model_constants_seed{seed}.yaml", overrides)
     prev = os.environ.get("MAL_MODEL_CONSTANTS")
     os.environ["MAL_MODEL_CONSTANTS"] = str(consts)

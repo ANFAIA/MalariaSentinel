@@ -14,6 +14,7 @@
 #include <memory>
 #include <string>
 
+#include "mal_abm_fast/prng.hpp"
 #include "mal_abm_fast/state_api.hpp"
 #include "pybind_json.hpp"
 
@@ -100,6 +101,11 @@ PYBIND11_MODULE(mal_abm_state, m) {
         .def("edit_entity", [](Handle& h, const std::string& kind, const py::object& ident, const py::dict& changes) {
             return pyjson::json_to_py(state::edit_entity(h, kind, pyjson::py_arg_to_json(ident), pyjson::py_arg_to_json(changes)));
         });
+    // The engine's sub-stream derivation (prng.cpp): the scenario fixtures of the harness derive their draws from the
+    // master seed through it (a Python twin, tested against this one).
+    m.def("derive_substream_seed", [](uint64_t master, const std::string& label) {
+        return mal_abm_fast::derive_substream_seed(master, label);
+    }, py::arg("master"), py::arg("label"));
     m.def("create_engine_cli", &create_engine_cli, py::arg("config"), py::arg("rollout_index") = 0,
           py::arg("n_rollouts") = 1);
 }

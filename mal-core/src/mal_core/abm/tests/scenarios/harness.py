@@ -73,7 +73,9 @@ _VARIANT_ONLY = {"label"}
 # Keys the harness consumes and never sends to the engine (DIP section 2 plus
 # the harness-side conveniences of package F):
 #   replicas, seeds, tolerances  one engine run per seed; tolerances feed the checks
-#   pools_generate               expanded into the frozen ``pools`` list (see generate_pools)
+#   pools_generate               expanded into the frozen ``pools`` list (see generate_pools); it
+#                                declares NO seed: the layout is drawn from the run's master seed
+#                                (sub-stream label ``pools_generate``), so every replica has its own
 #   rain_series_source           a CSV resolved into ``rain_series_mm``
 #   config_overrides             dotted model_constants keys applied to a temp copy of the YAML
 #   legacy_overrides            keys that replace the spec's keys on the LEGACY route only
@@ -84,10 +86,12 @@ _VARIANT_ONLY = {"label"}
 #                                groups is also accepted; a group may carry ``spread_m`` (the
 #                                agents lie on a deterministic sunflower spiral of that radius
 #                                around (x, y)), ``swarm_site_id`` and ``inseminated``
-#   humans_generate              {count, seed, width_m, height_m, state, per_replica}: ``count``
+#   humans_generate              {count, width_m, height_m, state, per_replica}: ``count``
 #                                people uniform over the rectangle, appended to ``humans`` (E27:
-#                                100 000 people). With ``per_replica`` the layout is drawn again
-#                                from the seed of each replica (``run_pool_scenario``).
+#                                100 000 people). No declared seed: the layout is drawn from the
+#                                master seed (sub-stream ``humans_generate``). With ``per_replica``
+#                                it is drawn again from the seed of each replica
+#                                (``run_pool_scenario``).
 HARNESS_KEYS = frozenset({
     "replicas", "seeds", "tolerances", "pools_generate", "rain_series_source",
     "config_overrides", "legacy_overrides", "agents_generate", "humans_generate", "targets",
@@ -119,6 +123,29 @@ def load_spec(scenario_id: str, scenarios_dir: Path = SCENARIOS_DIR) -> dict[str
     if spec.get("id") != scenario_id:
         raise ValueError(f"{scenario_id}.json declares id {spec.get('id')!r}")
     return spec
+
+
+_M64 = 0xFFFFFFFFFFFFFFFF
+
+
+def derive_substream_seed(master: int, label: str) -> int:
+    """Python twin of ``derive_substream_seed`` (prng.cpp): FNV-1a 64 of ``label`` xor-ed into the master, then one
+    splitmix64 step. Every random draw of a scenario fixture derives from the run's master seed through this."""
+    h = 0xcbf29ce484222325
+    for c in label.encode():
+        h = ((h ^ c) * 0x100000001b3) & _M64
+    st = (int(master) ^ h) & _M64
+    st = (st + 0x9e3779b97f4a7c15) & _M64
+    z = ((st ^ (st >> 30)) * 0xbf58476d1ce4e5b9) & _M64
+    z = ((z ^ (z >> 27)) * 0x94d049bb133111eb) & _M64
+    return z ^ (z >> 31)
+
+
+def _reject_declared_seed(block: str, gen: dict[str, Any]) -> None:
+    if "seed" in gen:
+        raise ValueError(
+            f"${block}.seed: removed key: a generator draws from the run's master seed "
+            f"(sub-stream '{block}'); an independent seed would give every replica the same layout")
 
 
 def _generated_agents(gen: dict[str, Any]) -> list[dict[str, Any]]:
@@ -160,14 +187,15 @@ def expand_agent_generators(spec: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def generate_humans(gen: dict[str, Any]) -> list[dict[str, Any]]:
+def generate_humans(gen: dict[str, Any], master_seed: int) -> list[dict[str, Any]]:
     """A ``humans_generate`` block -> ``count`` susceptible people uniform over the
-    rectangle [0, width_m) x [0, height_m): a deterministic scenario fixture with its
-    own numpy stream (the engine receives explicit people, as the schema says)."""
+    rectangle [0, width_m) x [0, height_m): a scenario fixture drawn from the sub-stream
+    ``humans_generate`` of ``master_seed`` (the engine receives explicit people, as the schema says)."""
     import numpy as np
 
+    _reject_declared_seed("humans_generate", gen)
     n = int(gen["count"])
-    rng = np.random.default_rng(int(gen["seed"]))
+    rng = np.random.default_rng(derive_substream_seed(master_seed, "humans_generate"))
     xs = rng.random(n) * float(gen["width_m"])
     ys = rng.random(n) * float(gen["height_m"])
     state = gen.get("state", "SUSCEPTIBLE")
@@ -183,7 +211,7 @@ def expand_human_generators(spec: dict[str, Any]) -> dict[str, Any]:
     if not gen or gen.get("per_replica") or spec.get("_humans_generated"):
         return spec
     out = copy.deepcopy(spec)
-    out["humans"] = list(out.get("humans", [])) + generate_humans(gen)
+    out["humans"] = list(out.get("humans", [])) + generate_humans(gen, int(spec["seed"]))
     out["_humans_generated"] = True        # expanding twice must not double (harness-only marker)
     return out
 
@@ -731,16 +759,17 @@ def write_pool_constants(dest: Path, config_overrides: dict[str, Any] | None = N
     return dest
 
 
-def generate_pools(gen: dict[str, Any]) -> list[dict[str, Any]]:
+def generate_pools(gen: dict[str, Any], master_seed: int) -> list[dict[str, Any]]:
     """Expand a ``pools_generate`` block into the frozen ``pools`` list.
 
-    ``{count, seed, type, xi: "uniform"|"correlated", layout: {x0, y0,
+    ``{count, type, xi: "uniform"|"correlated", layout: {x0, y0,
     width_m, height_m}}``. Areas follow the truncated lognormal of TP section 3
     (constants from ``CONFIG['pools']``); ``xi = 1 - Phi(rho_c*Z_A +
     sqrt(1-rho_c^2)*eps)`` ("correlated") or a uniform ("uniform"). This is a
-    deterministic scenario FIXTURE with its own numpy stream, not the engine's
-    registry (which uses ``mix64`` per block): the engine receives explicit
-    pools, as the frozen schema says.
+    scenario FIXTURE drawn from the sub-stream ``pools_generate`` of ``master_seed`` (the run's
+    seed: the same master gives the same layout, another master another layout), not the
+    engine's registry (which uses ``mix64`` per block): the engine receives explicit pools,
+    as the frozen schema says. A declared ``seed`` is rejected.
     """
     import math
 
@@ -748,9 +777,10 @@ def generate_pools(gen: dict[str, Any]) -> list[dict[str, Any]]:
     from mal_core.habitat.config import CONFIG
     from scipy.special import ndtr, ndtri
 
+    _reject_declared_seed("pools_generate", gen)
     cfg = CONFIG["pools"]
     n = int(gen["count"])
-    rng = np.random.default_rng(int(gen["seed"]))
+    rng = np.random.default_rng(derive_substream_seed(master_seed, "pools_generate"))
     mu, sg = float(cfg["area_ln_mu"]), float(cfg["area_ln_sigma"])
     lo = ndtr((math.log(float(cfg["area_min_m2"])) - mu) / sg)
     hi = ndtr((math.log(float(cfg["area_max_m2"])) - mu) / sg)
@@ -815,13 +845,14 @@ def _engine_spec(spec: dict[str, Any], legacy: bool) -> dict[str, Any]:
     return out
 
 
-def prepare_pool_spec(spec: dict[str, Any], repo_root: Path = REPO_ROOT) -> dict[str, Any]:
+def prepare_pool_spec(spec: dict[str, Any], repo_root: Path = REPO_ROOT,
+                      seed: int | None = None) -> dict[str, Any]:
     """Engine-ready spec of one variant on the default route (pools on):
-    ``pools_generate`` and ``rain_series_source`` expanded, harness keys
+    ``pools_generate`` (drawn from the master ``seed``, default the spec's) and ``rain_series_source`` expanded, harness keys
     removed. ``days`` follows the rain series when the series is a file."""
     work = copy.deepcopy(spec)
     if "pools_generate" in work:
-        work["pools"] = generate_pools(work["pools_generate"])
+        work["pools"] = generate_pools(work["pools_generate"], int(spec["seed"] if seed is None else seed))
     if "rain_series_source" in work:
         series = resolve_rain_series(work["rain_series_source"], repo_root)
         work["rain_series_mm"] = series
@@ -1219,14 +1250,13 @@ def run_pool_scenario(
     spec = load_spec(scenario_id)
     out: list[PoolVariantRun] = []
     for label, vspec in expand_variants(spec):
-        prepared = prepare_pool_spec(vspec)
         seeds = [int(s) for s in (vspec.get("seeds") or [vspec["seed"]])]
         if max_replicas is not None:
             seeds = seeds[:max_replicas]
         sub = scenario_id if label is None else f"{scenario_id}_{label}"
         consts = write_pool_constants(out_root / sub / "model_constants.yaml",
                                       vspec.get("config_overrides"))
-        pv = PoolVariantRun(scenario_id, label, prepared)
+        pv = PoolVariantRun(scenario_id, label, prepare_pool_spec(vspec))
         previous = os.environ.get("MAL_MODEL_CONSTANTS")
         os.environ["MAL_MODEL_CONSTANTS"] = str(consts)
         try:
@@ -1235,10 +1265,10 @@ def run_pool_scenario(
                 if out_dir.exists():
                     shutil.rmtree(out_dir)
                 out_dir.mkdir(parents=True)
-                eng = {**prepared, "seed": seed}
+                eng = {**prepare_pool_spec(vspec, seed=seed), "seed": seed}
                 gen = vspec.get("humans_generate")
                 if gen and gen.get("per_replica"):
-                    eng["humans"] = list(eng.get("humans", [])) + generate_humans({**gen, "seed": seed})
+                    eng["humans"] = list(eng.get("humans", [])) + generate_humans(gen, seed)
                 _run_engine_once(scenario_id, label, eng, eng, out_dir, data_root,
                                  enable_transmission, month, debug, listener=listener)
                 run = ScenarioRun(scenario_id, label, out_dir, eng)

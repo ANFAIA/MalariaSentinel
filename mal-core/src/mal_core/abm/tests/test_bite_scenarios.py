@@ -254,14 +254,17 @@ def test_e27_spec_has_two_arms_ten_replicas_and_per_replica_people():
         assert v["humans"] == []                                 # drawn per replica, not at expansion
         assert len(v["agents"]) == 1000
         assert "humans_generate" not in h._engine_spec(v, legacy=False)
-    people = h.generate_humans({**spec["humans_generate"], "seed": 7})
+    assert "seed" not in spec["humans_generate"]                 # drawn from the master seed
+    people = h.generate_humans(spec["humans_generate"], 7)
     assert len(people) == 100_000
-    assert people == h.generate_humans({**spec["humans_generate"], "seed": 7})   # deterministic
-    assert people != h.generate_humans({**spec["humans_generate"], "seed": 8})
+    assert people == h.generate_humans(spec["humans_generate"], 7)   # same master seed, same layout
+    assert people != h.generate_humans(spec["humans_generate"], 8)
+    with pytest.raises(ValueError, match="removed key"):
+        h.generate_humans({**spec["humans_generate"], "seed": 7}, 7)
 
 
 def test_e27_a_fixed_layout_expands_once():
-    spec = {**h.load_spec("E27"), "humans_generate": {"count": 5, "seed": 1, "width_m": 10.0, "height_m": 10.0}}
+    spec = {**h.load_spec("E27"), "humans_generate": {"count": 5, "width_m": 10.0, "height_m": 10.0}}
     (_, once), (_, _) = h.expand_variants(spec)
     assert len(once["humans"]) == 5
     assert h.expand_human_generators(once) is once               # expanding twice must not double

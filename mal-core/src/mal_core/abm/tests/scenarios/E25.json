@@ -212,7 +212,6 @@
   "overrides": {},
   "pools_generate": {
     "count": 800,
-    "seed": 20262025,
     "type": "Open",
     "xi": "correlated",
     "layout": {

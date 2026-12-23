@@ -10,6 +10,7 @@ checks behave. They run on any platform.
 from __future__ import annotations
 
 import json
+import statistics
 
 import pytest
 import yaml
@@ -171,12 +172,60 @@ def test_numbers_of_the_cases_match_the_plan():
 
 def test_e22_generated_pools_are_deterministic_and_fill_to_z():
     gen = h.load_spec("E22")["pools_generate"]
-    pools = h.generate_pools(gen)
-    assert pools == h.generate_pools(gen)
+    pools = h.generate_pools(gen, 20262022)
+    assert pools == h.generate_pools(gen, 20262022)
     _validate_pools(pools)
     for z in (0.2, 0.5, 0.8):
         wet = sum(1 for p in pools if p["xi"] < z) / len(pools)
         assert abs(wet - z) <= 0.02
+
+
+# --- the master seed is the only seed: no generator declares its own ----------------------
+
+def test_no_generator_of_a_scenario_declares_a_seed():
+    """Every random draw of a run derives from the master seed the user sets; a ``seed`` inside
+    ``pools_generate`` or ``humans_generate`` would be a hidden fixed seed (every replica the same layout)."""
+    for path in sorted(h.SCENARIOS_DIR.glob("*.json")):
+        sid = path.stem
+        spec = json.loads(path.read_text())
+        for key in ("pools_generate", "humans_generate"):
+            assert "seed" not in spec.get(key, {}), f"{sid}.{key} declares a seed"
+
+
+def test_a_declared_generator_seed_is_rejected_with_a_message():
+    gen = {**h.load_spec("E24")["pools_generate"], "seed": 5}
+    with pytest.raises(ValueError, match=r"pools_generate\.seed: removed key"):
+        h.generate_pools(gen, 1)
+
+
+def test_the_python_substream_derivation_is_the_engines():
+    from mal_core.abm.state_module import import_state_module
+
+    if not h.engine_available():
+        pytest.skip("the engine module is not built")
+    eng = import_state_module()
+    for master, label in [(20262024, "pools_generate"), (7, "humans_generate"), (0, "swarm_sites"),
+                          (2**63 + 5, "pool_bank")]:
+        assert h.derive_substream_seed(master, label) == eng.derive_substream_seed(master, label)
+
+
+def test_same_master_seed_same_pool_layout_and_two_masters_two_layouts():
+    gen = h.load_spec("E24")["pools_generate"]
+    a = h.generate_pools(gen, 20262024)
+    assert a == h.generate_pools(gen, 20262024)               # byte-identical
+    b = h.generate_pools(gen, 20262025)
+    assert a != b
+    assert [(p["x"], p["y"]) for p in a] != [(p["x"], p["y"]) for p in b]
+    assert [p["area_m2"] for p in a] != [p["area_m2"] for p in b]
+
+
+def test_prepare_pool_spec_draws_the_layout_from_the_given_master_seed():
+    spec = h.load_spec("E24")
+    (_, v), = [(l, x) for l, x in h.expand_variants(spec)][:1]
+    p1, p1b = h.prepare_pool_spec(v, seed=11), h.prepare_pool_spec(v, seed=11)
+    p2 = h.prepare_pool_spec(v, seed=12)
+    assert p1["pools"] == p1b["pools"] and p1["pools"] != p2["pools"]
+    assert h.prepare_pool_spec(v)["pools"] == h.prepare_pool_spec(v, seed=int(v["seed"]))["pools"]
 
 
 def test_generated_areas_are_truncated_and_correlated_with_xi():
@@ -184,7 +233,7 @@ def test_generated_areas_are_truncated_and_correlated_with_xi():
     from scipy.stats import spearmanr
 
     gen = h.load_spec("E25")["pools_generate"]
-    pools = h.generate_pools(gen)
+    pools = h.generate_pools(gen, 20262025)
     areas = [p["area_m2"] for p in pools]
     assert min(areas) >= CONFIG["pools"]["area_min_m2"] - 1e-6
     assert max(areas) <= CONFIG["pools"]["area_max_m2"] + 1e-6
@@ -342,5 +391,8 @@ def test_e24_reports_the_mismatch_with_minakawa_2005(synthetic_aoi, tmp_path):
     days = entries[0]
     assert days["simulated"]["n"] == 10 and days["mismatch"]["z"] is not None
     assert 0.0 < days["simulated"]["mean"] <= 366
+    # the pool layout is drawn from each seed's own master seed: the ten seeds no longer share one water history
+    per_seed = days["simulated"]["values"]
+    assert len(set(per_seed)) > 1 and statistics.pvariance(per_seed) > 0.0
     assert (tmp_path / "E24.mismatch.json").exists()
     h.write_mismatch("E24", entries)

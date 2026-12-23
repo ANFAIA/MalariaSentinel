@@ -1517,6 +1517,30 @@
         },
         {
           "source": "test",
+          "name": "test_a_declared_generator_seed_is_rejected_with_a_message",
+          "asserts": "",
+          "file": "test_pool_scenarios.py",
+          "variant": null,
+          "node_id": "test_pool_scenarios.py::test_a_declared_generator_seed_is_rejected_with_a_message"
+        },
+        {
+          "source": "test",
+          "name": "test_same_master_seed_same_pool_layout_and_two_masters_two_layouts",
+          "asserts": "",
+          "file": "test_pool_scenarios.py",
+          "variant": null,
+          "node_id": "test_pool_scenarios.py::test_same_master_seed_same_pool_layout_and_two_masters_two_layouts"
+        },
+        {
+          "source": "test",
+          "name": "test_prepare_pool_spec_draws_the_layout_from_the_given_master_seed",
+          "asserts": "",
+          "file": "test_pool_scenarios.py",
+          "variant": null,
+          "node_id": "test_pool_scenarios.py::test_prepare_pool_spec_draws_the_layout_from_the_given_master_seed"
+        },
+        {
+          "source": "test",
           "name": "test_every_config_override_is_a_valid_configuration",
           "asserts": "",
           "file": "test_pool_scenarios.py",

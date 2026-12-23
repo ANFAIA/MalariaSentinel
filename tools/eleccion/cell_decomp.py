@@ -14,7 +14,7 @@ def decomp(arm, seed, day1=True):
     hb = pd.read_parquet(f)
     if day1:
         hb = hb[hb.day == 1]
-    g = lib.h.generate_humans({"count": 100000, "seed": seed, "width_m": 10000., "height_m": 10000., "state": "S"})
+    g = lib.h.generate_humans({"count": 100000, "width_m": 10000., "height_m": 10000., "state": "S"}, seed)
     hx = np.array([p["x"] for p in g]); hy = np.array([p["y"] for p in g])
     inside = np.hypot(hx - 5000, hy - 5000) <= 1500
     cell = (np.floor(hx / 1000) + 10 * np.floor(hy / 1000)).astype(int)
